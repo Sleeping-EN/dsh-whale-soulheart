@@ -10,6 +10,17 @@
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-19
+
+### Added
+
+- 新增英文 README（`README.en.md`），概括定位、模块、依赖与使用边界。
+- 新增隔离演练 `docs/walkthrough.md` 及 `examples/walkthrough/` 下的状态快照与 A+B+C+D 提示词，展示初始化、午间心情、睡眠静默与次日醒来的闭环。
+
+### Changed
+
+- 文档中的当前版本由 3.1.1 更新为 3.2.0（V3.2）。
+
 ## [3.1.1] - 2026-12-19
 
 ### Added

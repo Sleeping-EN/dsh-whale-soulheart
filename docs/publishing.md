@@ -1,6 +1,6 @@
 # 发布指南（维护者）
 
-首次公开发布 `3.1.0` 已于 2026-12-19 完成：GitHub 仓库、Discussions 与 npm 包均已建立。本指南适用于之后的补丁、次版本与主版本发布；以下以当前版本 `3.1.1` 为例。
+首次公开发布 `3.1.0` 已于 2026-12-19 完成：GitHub 仓库、Discussions 与 npm 包均已建立。本指南适用于之后的补丁、次版本与主版本发布；以下以当前版本 `3.2.0` 为例。
 
 版本号如何递增，见 [版本规则](versioning.md)。所有发布操作应由账号持有人确认后执行。
 
@@ -13,7 +13,7 @@
 - `docs/README.md`、`docs/versioning.md` 等文档中的当前版本；
 - [CHANGELOG.md](../CHANGELOG.md)：将 `[Unreleased]` 的内容归入新版本标题与日期；若该节为空，按本次实际变更填写。
 
-补丁版本用于向后兼容的修复与不改变约定的文档修订。本次 `3.1.1` 补充了 B 站、抖音主页链接，并整理了本发布指南。
+补丁版本用于向后兼容的修复与不改变约定的文档修订；新增向后兼容的示例或文档入口属于次版本。本次 `3.2.0` 新增英文 README 与隔离演练，未改动既有模块约定。
 
 在 PowerShell 中进入仓库后执行：
 
@@ -33,7 +33,7 @@ npm pack --dry-run
 
 ```powershell
 git add .
-git commit -m "docs: release 3.1.1"
+git commit -m "docs: release 3.2.0"
 git push origin main
 ```
 
@@ -64,30 +64,30 @@ npm view dsh-whale-soulheart version
 npm view dsh-whale-soulheart dist.tarball dist.fileCount
 ```
 
-预期 `latest` 与 `version` 均为 `3.1.1`。也可访问 <https://www.npmjs.com/package/dsh-whale-soulheart> 核对包页面。若数量与预期不符，不要用同一版本重发；先排查打包内容。
+预期 `latest` 与 `version` 均为 `3.2.0`。也可访问 <https://www.npmjs.com/package/dsh-whale-soulheart> 核对包页面。若数量与预期不符，不要用同一版本重发；先排查打包内容。
 
 ## 3. 推送标签与 GitHub Release
 
 先创建并推送带注释的标签：
 
 ```powershell
-git tag -a v3.1.1 -m "Soulheart 3.1.1"
-git push origin v3.1.1
+git tag -a v3.2.0 -m "Soulheart 3.2.0"
+git push origin v3.2.0
 ```
 
 随后在 GitHub 仓库页面右侧点击 **Releases** → **Draft a new release**：
 
-1. **Choose a tag** 选择 `v3.1.1`；
-2. **Release title** 填写 `Soulheart 3.1.1 · V3.1`；
-3. 正文从 [CHANGELOG.md](../CHANGELOG.md) 的 `[3.1.1]` 一节复制；
+1. **Choose a tag** 选择 `v3.2.0`；
+2. **Release title** 填写 `Soulheart 3.2.0 · V3.2`；
+3. 正文从 [CHANGELOG.md](../CHANGELOG.md) 的 `[3.2.0]` 一节复制；
 4. 确认无误后点击 **Publish release**。
 
-Git 标签沿用 `v` 前缀，例如 `v3.1.1`；npm 包版本写作 `3.1.1`。
+Git 标签沿用 `v` 前缀，例如 `v3.2.0`；npm 包版本写作 `3.2.0`。
 
 ## 4. 发布后核对
 
 - GitHub 的 Release 不是草稿，标签指向本次发布提交；
-- npm 的 `latest` 已指向 `3.1.1`，版本、许可证、仓库链接与文件数正确；
+- npm 的 `latest` 已指向 `3.2.0`，版本、许可证、仓库链接与文件数正确；
 - README 中的 B 站、抖音等外部链接可访问，并确实对应维护者账号；
 - 未改动已发布的 `v3.1.0` 标签或 npm 包内容。
 

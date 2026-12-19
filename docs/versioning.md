@@ -1,6 +1,6 @@
 # 版本规则
 
-最新公开发布版本为 **3.4.0**。当前 `main` 的 Candidate 4.0 还未决定正式版本号，也没有发布 4.0.0。npm 的 `version` 字段、Git 标签中的版本号与 CHANGELOG 标题均使用三段式 `X.Y.Z`；对外文案不再使用 `V3.x` 展示简称。
+最新公开发布版本为 **3.4.0**。当前 `main` 是 **4.0.0** 候选（Candidate），尚未发布、未打标签；最终发布由独立复核与项目策划者决定。npm 的 `version` 字段、Git 标签中的版本号与 CHANGELOG 标题均使用三段式 `X.Y.Z`；对外文案不再使用 `V3.x` 展示简称。
 
 自 3.1.0 起，Soulheart 遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。版本号表示兼容性，不表示主观上的改动规模或突破程度。
 

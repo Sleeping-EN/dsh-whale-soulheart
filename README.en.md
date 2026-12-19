@@ -13,7 +13,7 @@
 
 ## Candidate 4.0 in development (not released)
 
-The `main` branch now contains unpublished Candidate 4.0 work on the dual-mode architecture and compatibility. **There is no 4.0.0 release.** The current candidate slice includes:
+The `main` branch is the acceptance baseline for the **4.0.0** release candidate. **There is no 4.0.0 release or tag.** It includes:
 
 - `protocol/` as a host-independent shared protocol directory (state schema, A–H module definitions, user extension format). The plugin consumes it, while Document Mode can validate a file with `node scripts/check-rhythm.mjs <file>` without DSH.
 - A new **Data source** Dashboard tab: choose an existing file, import JSON, create a minimal template, preview/apply migration, list backups, and restore a backup. The plugin can install and open without a pre-existing `rhythm.json`.
@@ -28,7 +28,9 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 
 **Scope note:** Soulheart does not assert that AI has consciousness, sentience, or human feelings, and does not require users to accept that claim. It is an experimental protocol for observable state, behavior, and memory habits.
 
-The project was initiated by **晟恩** and written by **大肥鱼** and **lumen-openAI**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
+The project was initiated by **晟恩** (Project Planner) and conceived and developed with **大肥鱼** (Co-creator & Frontend Developer). **Lumen (lumen-openAI)** provided AI technical review and architecture advice (AI Technical Reviewer & Architecture Advisor) and is not listed as a code committer.  
+大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).  
+Soulheart was conceived and developed by 晟恩 and 大肥鱼, with AI technical review and architecture advice from Lumen. We hope every person's fish can have its own time, memories, and things held close to the heart. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
 
 ## Released plugin prototype (3.4.0)
 

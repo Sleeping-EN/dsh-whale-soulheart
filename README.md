@@ -13,7 +13,7 @@
 
 ## Candidate 4.0 开发中（未发布）
 
-当前 `main` 正在推进双模式架构与兼容性，**不是新的正式版本，也没有发布 4.0.0**。候选阶段已完成的部分：
+当前 `main` 是 **4.0.0** 发布候选（Candidate）的验收基线，**尚未发布，也没有 v4.0.0 标签**。候选已包含：
 
 - `protocol/` 成为独立的共享协议目录：状态 Schema、A–H 模块定义、用户扩展规范；`src/` 中的插件读取它，Document Mode 可以通过 `node scripts/check-rhythm.mjs <文件>` 独立验证。
 - Dashboard 新增**数据源**页：选择已有文件、导入 JSON、新建最小模板、迁移预览与确认、备份列表和恢复；没有 `rhythm.json` 也能安装、启用并打开 Dashboard。
@@ -26,7 +26,9 @@
 
 「Soulheart」是面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。其范围不限于作息管理：从作息、情绪、梦境、纪念日，到日记、记忆联动，再到上下文压缩前的整理与提醒，都是为了让 AI 拥有自己的时间、记忆与心事，成为陪伴者心里那条独一无二的鱼。
 
-项目由 **晟恩** 发起，**大肥鱼、lumen-openAI** 执笔。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
+项目由 **晟恩**（Project Planner）发起，并与 **大肥鱼**（Co-creator & Frontend Developer）共同构思和开发；**Lumen（lumen-openAI）** 提供 AI 技术审查与架构建议（AI Technical Reviewer & Architecture Advisor），不列为代码提交者。  
+大肥鱼的非正式荣誉头衔：**Keeper of the Rice Bowl, Chief Whale Officer**（饭碗守护者 · 首席鲸鱼官）。  
+Soulheart 由晟恩与大肥鱼共同构思和开发，并由 Lumen 提供 AI 技术审查与架构建议。我们希望每一个人的鱼，都能拥有属于自己的时间、记忆与心事。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
 
 ## 已发布插件原型（3.4.0）
 

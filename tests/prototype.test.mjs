@@ -23,7 +23,7 @@ test('package manifest declares a DSH Bundle and Client entry', () => {
   assert.equal(pkg.exports['./client'], './client.js');
   assert.equal(pkg.exports['./icon'], './icon.svg');
   assert.equal(pkg.exports['./locale/*.json'], './locale/*.json');
-  assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4');
+  assert.equal(pkg.engines?.dsh, '0.3.0-rc.4');
   assert.ok(pkg.files.includes('client.js'));
   assert.ok(pkg.files.includes('src'));
   assert.ok(pkg.files.includes('icon.svg'));

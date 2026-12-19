@@ -16,6 +16,42 @@ test('the named-pipe lock name normalizes the same path case-insensitively', asy
     const file = path.join(dir, 'rhythm.json');
     assert.equal(stateLockPipeName(file), stateLockPipeName(file.toUpperCase()));
     assert.match(stateLockPipeName(file), /^\\\\\.\\pipe\\soulheart-state-[0-9a-f]{32}$/);
+    const previousCwd = process.cwd();
+    try {
+      process.chdir(dir);
+      assert.equal(stateLockPipeName('rhythm.json'), stateLockPipeName(file));
+    } finally {
+      process.chdir(previousCwd);
+    }
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('four independent barrier-started writers: one succeeds and three get revision conflicts', { timeout: 30000 }, async () => {
+  const dir = await tempDir();
+  try {
+    const file = path.join(dir, 'rhythm.json');
+    const original = JSON.stringify(initialState('original'));
+    await fsp.writeFile(file, original, 'utf8');
+    const go = path.join(dir, 'go');
+    const workers = ['A', 'B', 'C', 'D'].map((name) => {
+      const ready = path.join(dir, `ready-${name}`);
+      const worker = runWorker(['barrier', file, contentRevision(original), `writer-${name}`, ready, go]);
+      return { name, ready, ...worker };
+    });
+    await Promise.all(workers.map((worker) => waitForFile(worker.ready)));
+    await fsp.writeFile(go, 'go', 'utf8');
+    const results = await Promise.all(workers.map((worker) => worker.done));
+    for (const done of results) assert.equal(done.code, 0);
+    const outcomes = results.map((done) => done.result);
+    assert.equal(outcomes.filter((result) => result.ok === true).length, 1, JSON.stringify(outcomes));
+    assert.equal(outcomes.filter((result) => result.code === 'revision-conflict').length, 3, JSON.stringify(outcomes));
+    const winner = workers[outcomes.findIndex((result) => result.ok === true)].name;
+    assert.equal(JSON.parse(await fsp.readFile(file, 'utf8')).mood, `writer-${winner}`);
+    for (const name of await backupsOf(dir, 'rhythm.json')) {
+      assert.equal(await fsp.readFile(path.join(dir, name), 'utf8'), original);
+    }
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
   }

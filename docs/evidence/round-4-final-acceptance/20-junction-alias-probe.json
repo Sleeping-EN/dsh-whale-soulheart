@@ -1,0 +1,17 @@
+{
+    "type":  "developer-junction-alias-probe",
+    "date":  "2026-12-19",
+    "os":  "Windows 10.0.26200 x64",
+    "junctionCreated":  true,
+    "sameFile":  true,
+    "sameLockName":  false,
+    "trials":  8,
+    "bothOk":  3,
+    "conflict":  0,
+    "other":  5,
+    "counts":  {
+                   "ok+ok":  3,
+                   "rename-failed+ok":  5
+               },
+    "note":  "Same physical file through directory junction; lock names differ; not protected in declared same-resolved-path boundary."
+}

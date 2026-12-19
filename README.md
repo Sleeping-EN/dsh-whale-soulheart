@@ -11,7 +11,7 @@
 >
 > 3.4.0 发布版不写入 `rhythm.json`，不创建、续期或修改定时任务，也不读取记忆或注入全局 Agent 提示/工具；A–H 仍以文档协议为主。完整插件 MVP 与 Phase 0 尚未完成。安装步骤、验收记录与边界见 [Phase 1.5 报告](docs/phase-1.5.md)。
 
-## Candidate 4.0 开发中（未发布）
+## Candidate 4.0.0（最终验收候选，未发布）
 
 当前 `main` 是 **4.0.0** 发布候选（Candidate）的验收基线，**尚未发布，也没有 v4.0.0 标签**。候选已包含：
 
@@ -20,7 +20,7 @@
 - 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。Windows 上同一主机、同一路径的 Soulheart 写入者通过命名管道锁串行；外部直接改文件的程序、路径别名和非 Windows 不在锁内。详见[并发安全边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 - 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
 
-正式版本号、完整验收状态与待决定事项见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)；共享格式见 [Soulheart Protocol](protocol/README.md)。本轮发布前审查材料：[版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)、[流程验证](docs/candidate-4.0-release-verification.md)。**本轮仍不建议发布 4.0.0。**
+最新最终验收见 [Candidate 4.0.0 最终验收报告](docs/candidate-4.0.0-final-acceptance.md) 与 [第四轮证据](docs/evidence/round-4-final-acceptance/README.md)（开发者自测，含真实 DSH 0.3.0-rc.4 环境、自动化、未测项和风险）。**本轮结论仍不建议现在直接发布 4.0.0；请先完成独立复核与报告列出的补测。** 架构与格式见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)、[Soulheart Protocol](protocol/README.md)；历史验证材料见 [版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)。
 
 ## 项目简介
 

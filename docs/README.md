@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 另含 **Candidate 4.0 开发中**的双模式、数据源和迁移能力，尚未发布。英文概览见 [README.en.md](../README.en.md)。
+最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：已完成开发者最终验收自测，尚未发布。见 [最终验收报告](candidate-4.0.0-final-acceptance.md)。英文概览见 [README.en.md](../README.en.md)。
 
 ## 新读者阅读顺序
 
@@ -19,6 +19,8 @@
 | --- | --- | --- |
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
+| [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md) | 维护者、审查者、策划者 | 16 节逐项状态、真实 DSH 环境、92 项自动化、包检查、未测项与暂缓发布建议 |
+| [第四轮最终验收证据](evidence/round-4-final-acceptance/README.md) | 维护者、审查者 | 最终日志、10 轮摘要、17 张真实 UI 截图、junction 反例与人工会话记录 |
 | [Candidate 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛（开发中） |
 | [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |

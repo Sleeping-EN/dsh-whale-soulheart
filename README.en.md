@@ -11,7 +11,7 @@
 >
 > The 3.4.0 release does not write `rhythm.json`, does not create, renew or change scheduled tasks, and does not access memory or inject Agent-wide prompts or tools. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the Phase 1.5 report](docs/phase-1.5.md) for verification and limits.
 
-## Candidate 4.0 in development (not released)
+## Candidate 4.0.0 — final-acceptance candidate (not released)
 
 The `main` branch is the acceptance baseline for the **4.0.0** release candidate. **There is no 4.0.0 release or tag.** It includes:
 
@@ -20,7 +20,7 @@ The `main` branch is the acceptance baseline for the **4.0.0** release candidate
 - The state snapshot remains read-only. Initialisation, import, migration and restore write only after explicit confirmation; writes validate the schema and revision, make a backup, write atomically, then read back to verify. On Windows, cooperative Soulheart writers using the same host and resolved path are serialized by a named-pipe lock. External programs that edit files directly, path aliases and non-Windows platforms are not covered; see the [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
 - Heartbeat access is still read-only, Phase 0 has not passed, custom modules are not executed, and A–H remains a documented map.
 
-Formal version choice, full acceptance status, and open decisions are in [the Candidate 4.0 architecture design](docs/candidate-4.0-architecture.md); shared formats are in [Soulheart Protocol](protocol/README.md). Pre-release review material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md), [workflow validation](docs/candidate-4.0-release-verification.md). **4.0.0 is still not recommended for release.**
+The latest acceptance record is the [Candidate 4.0.0 final acceptance report](docs/candidate-4.0.0-final-acceptance.md) with [round-4 evidence](docs/evidence/round-4-final-acceptance/README.md) (developer self-test in a real DSH 0.3.0-rc.4 environment, automation, untested items and risks). **It does not recommend releasing 4.0.0 immediately; independent review and the report's follow-up tests come first.** Architecture and formats: [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md), [Soulheart Protocol](protocol/README.md); historical review material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md).
 
 ## What it is
 

@@ -3,7 +3,20 @@
 > 记录日期：2026-12-19  
 > 本文件不重写历史，只说明各提交分别证明了什么。
 
-## 第三轮收尾基线（当前）
+## 第四轮最终验收基线（当前）
+
+| 项 | 值 |
+| --- | --- |
+| 目标候选 | Soulheart Candidate 4.0.0（尚未发布，无 v4.0.0 标签；npm latest 仍 3.4.0） |
+| 第四轮代码/测试 commit | **`9bb1223fe191ee79c841338ae021051a758e3dea`** |
+| 验证副本 | 从 `9bb1223` 复制，无 `.git`/无 `node_modules`；先测离线 Ajv，再 `npm ci` 后连续 10 轮 `npm test` |
+| 当前测试结果 | 92 项通过、0 失败、0 跳过、0 取消；10/10 轮 exit 0；55 例 Schema 0 差异；真实 DSH 0.3.0-rc.4 隔离验收见报告 |
+| 第四轮报告 | [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md)、[第四轮证据](evidence/round-4-final-acceptance/README.md) |
+| 第四轮文档/证据提交 | 紧随 `9bb1223` 的 docs-only commit（最终 ZIP/tarball 哈希见交付回执） |
+
+第四轮没有改变核心写入设计；新增 4 进程竞争、备份失败、磁盘写入失败测试，版本元数据升为 4.0.0，`engines.dsh` 收紧为 `0.3.0-rc.4`，修复 `check-docs` 对 npm files 排除规则的支持，并完成隔离真实 DSH 环境验收。Phase 0 仍 0/4；**暂不建议直接发布 4.0.0**。
+
+## 第三轮收尾基线（历史）
 
 | 项 | 值 |
 | --- | --- |

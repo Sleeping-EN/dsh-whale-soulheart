@@ -30,7 +30,7 @@ v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可�
 - **保留现有数据：** 不要求用户清空或替换已有记忆；不静默迁移、覆盖、同步或删除外部记忆数据；Soulheart 数据与外部记忆数据可区分，任何迁移/同步都必须显式且可恢复。
 - **非目标：** 不承诺 “兼容所有现有记忆插件”、全 Agent 自动同步、自动导入/注入/删除或跨 Agent 身份同步。兼容性必须**逐个 provider 演示**。
 
-**v4.1 规划与审计：** [Roadmap](ROADMAP.md) · [现状与 dsh-memory-engine 接口分析](docs/v4.1-memory-analysis.md) · [多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md) · [接口与版本兼容](docs/v4.1-interface-contract.md) · [权限与数据安全](docs/v4.1-permission-security.md) · [测试与实施阶段](docs/v4.1-testing-plan.md) · [未决技术问题](docs/v4.1-open-questions.md)
+**v4.1 规划与审计：** [Roadmap](ROADMAP.md) · [现状与 dsh-memory-engine 接口分析](docs/v4.1-memory-analysis.md) · [多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md) · [接口与版本兼容](docs/v4.1-interface-contract.md) · [权限与数据安全](docs/v4.1-permission-security.md) · [测试与实施阶段](docs/v4.1-testing-plan.md) · [未决技术问题](docs/v4.1-open-questions.md) · [作者自审](docs/v4.1-self-review.md)
 
 ## 4.0.0 正式发布 — 双模式基础
 
@@ -109,6 +109,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 | [v4.1 接口与版本兼容](docs/v4.1-interface-contract.md) | 操作/能力状态、副作用、错误、版本握手与 dsh-memory-engine 映射（提议） |
 | [v4.1 权限与数据安全](docs/v4.1-permission-security.md) | 五类权限、风险表、外部插件自动化与绕过边界（分析） |
 | [v4.1 测试与实施阶段](docs/v4.1-testing-plan.md) | 假 Provider、自有 Core、首个 Adapter 与后续阶段测试建议 |
+| [v4.1 作者自审](docs/v4.1-self-review.md) | 自审结论、关键事实纠正、风险与未验证边界（非独立审查） |
 | [v4.1 Open Questions](docs/v4.1-open-questions.md) | 实现前必须决定的技术问题（未决） |
 | [Soulheart Protocol](protocol/README.md) | 独立于插件的共享 Schema、模块定义与扩展规范 |
 | [Document Mode](docs/document-mode.md) | 无需 DSH 的文件 + CLI 使用方式与边界 |

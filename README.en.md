@@ -28,7 +28,7 @@ Soulheart v4.1 will focus on **multi-provider memory compatibility and an extens
 - **Preserve existing data:** users are not asked to clear or replace existing memories. Soulheart will not silently migrate, overwrite, synchronize, or delete external memory data; Soulheart and external data remain distinguishable, and any migration or synchronization must be explicit and recoverable.
 - **Non-goals:** no promise of compatibility with every existing memory plugin, automatic synchronization across all Agents, automatic import/injection/deletion, or cross-Agent identity synchronization. Compatibility must be demonstrated **provider by provider**.
 
-**v4.1 planning and audit:** [Roadmap](ROADMAP.md) · [current interface analysis](docs/v4.1-memory-analysis.md) · [multi-provider adapter architecture](docs/v4.1-adapter-architecture.md) · [interface and version compatibility](docs/v4.1-interface-contract.md) · [permissions and data safety](docs/v4.1-permission-security.md) · [testing and implementation plan](docs/v4.1-testing-plan.md) · [open technical questions](docs/v4.1-open-questions.md)
+**v4.1 planning and audit:** [Roadmap](ROADMAP.md) · [current interface analysis](docs/v4.1-memory-analysis.md) · [multi-provider adapter architecture](docs/v4.1-adapter-architecture.md) · [interface and version compatibility](docs/v4.1-interface-contract.md) · [permissions and data safety](docs/v4.1-permission-security.md) · [testing and implementation plan](docs/v4.1-testing-plan.md) · [open technical questions](docs/v4.1-open-questions.md) · [author self-review](docs/v4.1-self-review.md)
 
 ## 4.0.0 release — dual-mode foundation
 
@@ -108,6 +108,7 @@ Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness
 | [v4.1 permissions & security](docs/v4.1-permission-security.md) | Five permissions, risk register, provider automations, and bypass boundaries (analysis) |
 | [v4.1 testing & phases](docs/v4.1-testing-plan.md) | Fake-provider contract, own Core, first adapter, and later-phase test strategy |
 | [v4.1 Open Questions](docs/v4.1-open-questions.md) | Technical decisions required before implementation (unresolved) |
+| [v4.1 author self-review](docs/v4.1-self-review.md) | Self-review verdict, corrections, risks, and unverified boundaries (not independent) |
 | [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions, and extension rules |
 | [Document Mode](docs/document-mode.md) | File + CLI use without DSH and its limits |
 | [Soulheart 4.0 architecture](docs/candidate-4.0-architecture.md) | Released 4.0.0 dual-mode, compatibility, and migration design |

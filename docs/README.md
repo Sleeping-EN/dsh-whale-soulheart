@@ -9,7 +9,7 @@
 1. 阅读 [项目 README](../README.md)，了解 4.0.0 的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[现状分析](v4.1-memory-analysis.md)、[多 Provider Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
+4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[现状分析](v4.1-memory-analysis.md)、[多 Provider Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md)、[作者自审](v4.1-self-review.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.0 插件运行时功能，也不是 v4.1 承诺。
 
@@ -23,6 +23,7 @@
 | [接口与版本兼容](v4.1-interface-contract.md) | 设计者、实现者 | 操作/能力状态、副作用、错误、版本握手与 dsh-memory-engine 映射（提议） |
 | [权限与数据安全](v4.1-permission-security.md) | 设计者、审查者 | 五类权限、风险表、外部插件自动化与绕过边界（分析） |
 | [测试与实施阶段](v4.1-testing-plan.md) | 实现者、审查者 | 假 Provider、自有 Core、dsh-memory-engine 适配与后续阶段测试建议 |
+| [作者自审](v4.1-self-review.md) | 审查者、维护者 | 自审结论、关键事实纠正、风险表、已修文档问题与未验证边界（非独立审查） |
 | [v4.1 Open Questions](v4.1-open-questions.md) | 设计者、审查者 | 实现前必须决定的范围、信任、权限、身份、兼容性与失败语义问题（未决） |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |

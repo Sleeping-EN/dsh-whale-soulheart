@@ -1,0 +1,12 @@
+# 依赖与本机环境
+node_modules/
+.env
+.env.*
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 个人运行状态：请勿提交自己的作息、心情、梦境或纪念日
+/rhythm.json

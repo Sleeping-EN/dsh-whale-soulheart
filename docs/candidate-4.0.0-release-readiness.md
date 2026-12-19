@@ -55,7 +55,7 @@ P0 风险修复结论：Windows **目录 junction 路径别名绕过**已复现�
 - `tests/interprocess-write.test.mjs`：junction canonical、真实路径 vs junction 8 轮 barrier；原有 4 进程、超时、强杀等保留。
 - `tests/document-mode.test.mjs`（新增）：CLI 读取/修改/未知字段/dry-run/备份/no-overwrite/无效输入。
 - `README.md` / `README.en.md` / `docs/README.md` / `docs/document-mode.md` / `docs/credits.md` / `docs/a-h-module-status.md` / CHANGELOG / 并发边界：Document Mode CLI、统一署名、A–H 状态、真实 UI、依赖边界。
-- `docs/candidate-4.0.0-release-readiness.md` 与本目录证据（含 18 张 Electron 主窗口截图，日志、before/after probe）。
+- `docs/candidate-4.0.0-release-readiness.md` 与本目录证据（含 19 张 Electron 主窗口截图，日志、before/after probe）。
 
 ## 4. 最终测试矩阵
 

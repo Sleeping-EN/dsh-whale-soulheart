@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/protocol/modules.schema.json",
+  "title": "Soulheart A–H module manifest — candidate 1.0",
+  "description": "The module registration contract. All modules are documentation definitions; permissions are declared-only and do not grant runtime capabilities.",
+  "type": "object",
+  "required": ["protocolVersion", "status", "permissionEnforcement", "modules"],
+  "properties": {
+    "protocolVersion": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["documented"]
+    },
+    "permissionEnforcement": {
+      "type": "string",
+      "const": "declared-only"
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id", "slug", "name", "summary", "state", "requiresMemory",
+          "fields", "dependencies", "permissions"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-H]$" },
+          "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "name": {
+            "type": "object",
+            "required": ["zh", "en"],
+            "properties": { "zh": { "type": "string" }, "en": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "summary": {
+            "type": "object",
+            "required": ["zh", "en"],
+            "properties": { "zh": { "type": "string" }, "en": { "type": "string" } },
+            "additionalProperties": false
+          },
+          "state": { "type": "string", "const": "documented" },
+          "requiresMemory": { "type": "boolean" },
+          "fields": { "type": "array", "items": { "type": "string" } },
+          "dependencies": { "type": "array", "items": { "type": "string" } },
+          "permissions": {
+            "type": "object",
+            "required": ["readFields", "writeFields", "hostCapabilities"],
+            "properties": {
+              "readFields": { "type": "array", "items": { "type": "string" } },
+              "writeFields": { "type": "array", "items": { "type": "string" } },
+              "hostCapabilities": { "type": "array", "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

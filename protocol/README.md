@@ -9,6 +9,7 @@
 - [manifest.json](manifest.json)：协议版本、状态 Schema 版本与扩展入口。
 - [rhythm.schema.json](rhythm.schema.json)：`rhythm.json` 的正式字段定义，schema 版本 `1`。
 - [modules.json](modules.json)：A–H 的名称、字段、依赖与声明范围；全部仍是文档定义，不是已实现运行时。
+- [modules.schema.json](modules.schema.json)：模块注册规范与声明范围；当前所有模块均为 `documented`，写入与宿主能力声明必须为空。
 - [extensions.schema.json](extensions.schema.json)：用户自定义规则与未来模块的格式草案。
 
 ## Document Mode

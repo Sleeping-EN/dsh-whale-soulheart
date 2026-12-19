@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { MODULES, MODULE_IDS } from '../src/core/modules.js';
 import { RHYTHM_SCHEMA, STATE_SCHEMA_VERSION, validateStateObject } from '../protocol/validate-rhythm.mjs';
 import { parseExtensionText, validateExtensionObject } from '../protocol/validate-extension.mjs';
+import { validateModulesManifest } from '../protocol/validate-modules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -27,6 +28,23 @@ test('the plugin module list comes from the shared protocol manifest', () => {
   }
   assert.equal(manifest.permissionEnforcement, 'declared-only');
   assert.equal(MODULES.filter((module) => module.requiresMemory).map((module) => module.id).join(','), 'F,H');
+});
+
+test('module registration schema rejects duplicates, unknown state fields, and undeclared permissions', () => {
+  const manifest = JSON.parse(read('protocol/modules.json'));
+  assert.equal(validateModulesManifest(manifest).ok, true);
+
+  const duplicate = structuredClone(manifest);
+  duplicate.modules.push(structuredClone(duplicate.modules[0]));
+  assert.equal(validateModulesManifest(duplicate).ok, false);
+
+  const unknownField = structuredClone(manifest);
+  unknownField.modules[0].fields.push('made_up_field');
+  assert.ok(validateModulesManifest(unknownField).issues.some((issue) => issue.code === 'unknown-state-field'));
+
+  const wrote = structuredClone(manifest);
+  wrote.modules[0].permissions.writeFields = ['mood'];
+  assert.ok(validateModulesManifest(wrote).issues.some((issue) => issue.code === 'write-not-enabled'));
 });
 
 test('the state schema is shared, versioned, and allows future unknown fields', () => {

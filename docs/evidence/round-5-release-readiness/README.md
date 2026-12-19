@@ -19,7 +19,7 @@
 
 ## 真实 Electron 桌面主窗口验证
 
-[21-electron-desktop-session.md](21-electron-desktop-session.md) 记录完整操作；截图在 `screenshots/`（18 张）。  
+[21-electron-desktop-session.md](21-electron-desktop-session.md) 记录完整操作；截图在 `screenshots/`（19 张，含最终 tarball 重新安装后的冒烟恢复）。  
 `desktop-runtime.txt` 记录隔离 Electron/Host 进程：`DSH_HOME=%TEMP%\soulheart-desktop-final\dshhome`，`--user-data-dir=%TEMP%\soulheart-desktop-final\userdata`，profile desktop bundles 包括 base/web-app/desktop-host/soulheart。用户真实 desktop profile 没有被用于本次修改性测试。
 
 桌面窗口不是只打开登录页：欢迎页通过“添加 API Key → 稍后配置”（未输入任何凭据）进入真实主工作区，点击 Soulheart 打开 Dashboard；原生文件选择器“打开”对话框、取消、选择有效/无效文件、导入、错误反馈、退出和重启恢复都已实际操作。

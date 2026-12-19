@@ -26,6 +26,7 @@
 12. 将来源改回 `work\imported-valid.json` 并点“使用已有文件”：显示“已保存此数据源 / 读取成功”。`16-electron-restored-valid.webp`。
 13. 通过窗口关闭按钮，DSH 显示“正在运行的任务不会中断，可在系统托盘中重新打开窗口”（`18-electron-tray-close-confirmation.webp`）；Escape 关闭该确认后，使用应用菜单“应用 → 退出”正常退出隔离 Electron（窗口消失，隔离进程清理后归零，用户窗口仍在）。
 14. 通过同一 launcher 重新启动同一 `DSH_HOME`/userData：欢迎页再次出现（该隔离 userData 没保存 API Key，DSH 自身要求再次“稍后配置”）。走“添加 API Key → 稍后配置”后进入主工作区；点 Soulheart 显示 2026-01-03、22:30–06:45、mood `desktop-import-valid`，数据源 `imported-valid.json`，恢复成功。`17-electron-restart-recovered.webp`。
+15. 最终代码/tarball 重新更新：正常退出隔离 Electron；用最终 tarball `dsh-whale-soulheart-4.0.0.tgz`（最终 SHA-256 见交付回执）再次安装进同一隔离 desktop profile，确认 installed version 4.0.0 且 `src/host/state-lock.js` 哈希与最终源码一致；重启后经“稍后配置”再次进入，Soulheart 仍显示 `imported-valid.json`、2026-01-03、22:30–06:45、mood `desktop-import-valid`。`19-electron-final-tarball-recovery.webp`。这确认最终 tarball 的真实 Electron 冒烟恢复；之前 18 张是同一 profile 的上一轮构建验收。
 
 ## 结论及边界
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { validateStateObject } from '../core/state.js';
+import { parseStateText, validateStateObject } from '../core/state.js';
 
 /**
  * In-process write queue. It only serializes code that calls this module; it
@@ -64,17 +64,22 @@ export function contentRevision(text) {
 /**
  * Validate, write to a same-directory temporary file, back up the previous
  * file, sync, and rename. The original file is never opened for writing.
- * `writeStateAtomically` acquires the in-process queue; internal callers use
- * `writeStateAtomicallyUnlocked` while they already hold it.
+ * Public writers acquire the in-process queue; internal callers use the
+ * unlocked text writer while they already hold it.
  */
 export async function writeStateAtomically(filePath, nextState, options = {}) {
-  return withStateFileLock(filePath, () => writeStateAtomicallyUnlocked(filePath, nextState, options));
-}
-
-async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
   const check = validateStateObject(nextState);
   if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
+  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, formatJson(nextState), options));
+}
 
+export async function writeStateTextAtomically(filePath, text, options = {}) {
+  const parsed = parseStateText(text);
+  if (parsed.status !== 'ok') return { ok: false, code: 'invalid-state', issues: parsed.issues ?? [] };
+  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, text, options));
+}
+
+async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}) {
   const ops = { ...defaults(), ...(options.ops ?? {}) };
   const now = options.now ?? (() => Date.now());
   const random = options.random ?? (() => randomBytes(4).toString('hex'));
@@ -85,7 +90,6 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
   const backupPath = `${absolute}.bak-${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${random()}`;
   let backupCreated = false;
   let tempCreated = false;
-  const nextText = formatJson(nextState);
 
   try {
     let current = null;
@@ -146,9 +150,8 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
 }
 
 /**
- * Serialized read-modify-write used only by tests in this phase. No client
- * endpoint exposes it, so the real user's rhythm.json remains write-only in
- * future design, never from the current Dashboard.
+ * Serialized read-modify-write helper used by tests. The Dashboard RPC uses
+ * the narrower, explicitly confirmed operations in data-service.js.
  */
 export async function updateStateAtomically(filePath, update, options = {}) {
   return withStateFileLock(filePath, async () => {
@@ -177,6 +180,8 @@ export async function updateStateAtomically(filePath, update, options = {}) {
     } catch {
       return { ok: false, code: 'update-failed' };
     }
-    return writeStateAtomicallyUnlocked(filePath, next, options);
+    const check = validateStateObject(next);
+    if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
+    return writeStateTextAtomicallyUnlocked(filePath, formatJson(next), options);
   });
 }

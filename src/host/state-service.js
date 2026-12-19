@@ -119,6 +119,10 @@ export function createStateService({
 
   async function readState() {
     const settingsLoaded = await readSettings(settingsFile);
+    if (settingsLoaded.status === 'invalid' || settingsLoaded.status === 'unreadable') {
+      record('state.read', 'settings-error');
+      return { status: 'unconfigured', source: null, data: null, settings: settingsLoaded.status };
+    }
     const configuredSourcePath = settingsLoaded.status === 'ok'
       && typeof settingsLoaded.settings?.sourcePath === 'string'
       ? settingsLoaded.settings.sourcePath

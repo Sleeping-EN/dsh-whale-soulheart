@@ -2,7 +2,8 @@
  * Package-private Client → Host data path over DSH's shared connection
  * channel. The host applies the site/origin and authentication checks before
  * this handler; this module only validates the small local envelope and
- * exposes one read-only method.
+ * dispatches the explicit Dashboard operations (one snapshot plus user-action
+ * mutations that require confirmation).
  */
 export const SOULHEART_RPC_ENDPOINT = 'soulheart';
 
@@ -67,6 +68,7 @@ export function registerSoulheartRpc(ctx, dataService) {
               snapshot: () => dataService.snapshot(),
               'source.select': (payload) => dataService.selectSource(payload),
               'source.clear': (payload) => dataService.clearSource(payload),
+              'settings.reset': (payload) => dataService.resetSettings(payload),
               'state.initialize': (payload) => dataService.initialize(payload),
               'state.import': (payload) => dataService.importState(payload),
               'migration.preview': () => dataService.previewMigration(),

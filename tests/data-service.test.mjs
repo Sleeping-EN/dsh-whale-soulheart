@@ -25,7 +25,7 @@ async function withTempDir(run) {
   }
 }
 
-function harness(dir) {
+function harness(dir, overrides = {}) {
   const settingsPath = path.join(dir, 'settings.json');
   const file = path.join(dir, 'rhythm.json');
   const ctx = {
@@ -38,7 +38,7 @@ function harness(dir) {
     ctx, packageRoot: null, env: {}, settingsPath, now: () => new Date('2026-01-01T12:00:00.000Z'),
   });
   const dataService = createDataService({
-    ctx, packageRoot: null, env: {}, settingsPath, stateService,
+    ctx, packageRoot: null, env: {}, settingsPath, stateService, ...overrides,
   });
   return { settingsPath, file, ctx, stateService, dataService };
 }
@@ -156,6 +156,47 @@ test('a backup can be restored after in-process revalidation', async () => {
     assert.equal(restored.ok, true);
     assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
     assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).future, 'keep');
+  });
+});
+
+test('a backup can restore a missing source when the client sends the explicit absent revision', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const missing = await h.stateService.readState();
+    assert.equal(missing.status, 'missing');
+    assert.equal(missing.source?.path, path.resolve(h.file));
+    assert.equal(missing.revision, undefined);
+    const restored = await h.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(restored.ok, true);
+    assert.equal(restored.snapshot.state.status, 'ok');
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
+  });
+});
+
+test('post-write verification compares the exact written revision', async () => {
+  await withTempDir(async (dir) => {
+    let reads = 0;
+    const h = harness(dir, {
+      readFile: async (...args) => {
+        const text = await fsp.readFile(...args);
+        reads += 1;
+        return reads === 1 ? `${text} ` : text;
+      },
+    });
+    const result = await h.dataService.initialize({ path: h.file, confirm: true });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.fileCreated, true);
+    assert.equal(reads, 1);
+    assert.equal(await fsp.stat(h.settingsPath).then(() => true).catch(() => false), false);
   });
 });
 

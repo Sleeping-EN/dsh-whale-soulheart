@@ -22,6 +22,7 @@
 - 模块注册规范：新增 `protocol/modules.schema.json` 与模块清单验证，限制重复 ID、未知状态字段和未开放的写入/宿主权限声明；插件加载模块清单时验证。
 - 测试新增设置持久化、无文件未配置、新建、导入、迁移、备份恢复、外部修改冲突、BOM 与共享协议/Document Mode CLI。
 - 在隔离 `DSH_HOME` 的 fresh Web profile 实测无 `rhythm.json` 启动、未配置展示、UI 新建模板，以及隔离 Host 重启后数据源偏好仍在；不涉及 desktop profile 或真实状态文件。
+- 审查修正：`last_speak` 使用带偏移的 RFC 3339 时间，`sleep_at`/`wake_at` 使用本地 HH:mm pattern；备份恢复允许缺失目标并原样写回备份文本；写入后严格比对 SHA-256；设置支持 BOM、加路径锁、损坏时失败关闭并可显式重置；过期迁移预览会清空。
 - 新增 Candidate 4.0 阶段验证记录，逐项记录自动化、真实 UI 临时夹具、未验证项与待决定事项。
 
 ## [3.4.0] - 2026-12-19

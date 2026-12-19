@@ -322,6 +322,8 @@ window.__ModuleLoader__.load({
         'source.clear': '清除已保存数据源',
         'source.savedHint': '已保存的来源优先于自动发现；设置保存在 Soulheart 自己的本地设置文件，不修改 rhythm.json。',
         'source.settingsInvalid': 'Soulheart 设置文件无效，已暂不采用其中的来源。请检查 DSH_HOME/soulheart/config.json。',
+        'source.resetSettings': '重置 Soulheart 设置',
+        'source.settingsReset': 'Soulheart 设置已重置；未改动 rhythm.json。',
         'source.newTitle': '新建或导入',
         'source.newHint': '新文件只在目标路径不存在时创建。已有文件不会被覆盖；要使用已有文件，请选择“使用已有文件”。',
         'source.createTemplate': '新建最小模板',
@@ -371,6 +373,12 @@ window.__ModuleLoader__.load({
         'error.invalid-backup-name': '备份名称无效。',
         'error.backup-not-found': '找不到这个备份。',
         'error.read-failed': '无法读取备份列表或文件。',
+        'error.backup-failed': '无法在写入前创建备份。',
+        'error.write-failed': '无法写入临时文件。',
+        'error.rename-failed': '无法用新文件替换原文件；原文件保持不变。',
+        'error.settings-unreadable': 'Soulheart 设置文件无法读取。',
+        'error.settings-invalid': 'Soulheart 设置文件格式无效。',
+        'error.settings-update-failed': '无法更新 Soulheart 设置。',
         'error.generic': '操作没有完成。',
         'scope.title': '这一版原型做什么',
         'scope.one': '读取真实 rhythm.json，并以状态卡展示',
@@ -489,6 +497,8 @@ window.__ModuleLoader__.load({
         'source.clear': 'Clear saved source',
         'source.savedHint': 'A saved source takes precedence over discovery and is stored in Soulheart’s own local settings, without changing rhythm.json.',
         'source.settingsInvalid': 'The Soulheart settings file is invalid, so its source is not being used. Check DSH_HOME/soulheart/config.json.',
+        'source.resetSettings': 'Reset Soulheart settings',
+        'source.settingsReset': 'Soulheart settings were reset; rhythm.json was not changed.',
         'source.newTitle': 'Create or import',
         'source.newHint': 'A new file is created only when the destination does not exist. Existing files are never overwritten; use “Use existing file” for those.',
         'source.createTemplate': 'Create minimal template',
@@ -538,6 +548,12 @@ window.__ModuleLoader__.load({
         'error.invalid-backup-name': 'The backup name is invalid.',
         'error.backup-not-found': 'That backup was not found.',
         'error.read-failed': 'The backup list or file could not be read.',
+        'error.backup-failed': 'Could not create a backup before writing.',
+        'error.write-failed': 'Could not write the temporary file.',
+        'error.rename-failed': 'Could not replace the file; the original was left in place.',
+        'error.settings-unreadable': 'The Soulheart settings file could not be read.',
+        'error.settings-invalid': 'The Soulheart settings file is invalid.',
+        'error.settings-update-failed': 'The Soulheart settings could not be updated.',
         'error.generic': 'The action did not complete.',
         'scope.title': 'What this phase does',
         'scope.one': 'Reads the real rhythm.json and shows it in status cards',
@@ -945,6 +961,7 @@ window.__ModuleLoader__.load({
       const disabled = busy || loading;
 
       React.useEffect(() => { setPathInput(currentPath); }, [currentPath]);
+      React.useEffect(() => { setMigration(null); }, [currentPath, data?.state?.revision]);
       React.useEffect(() => {
         let alive = true;
         if (!data?.state?.source) { setBackups([]); return () => { alive = false; }; }
@@ -954,10 +971,15 @@ window.__ModuleLoader__.load({
         return () => { alive = false; };
       }, [currentPath, data?.state?.revision]);
 
-      function actionErrorText(code) {
+      function actionErrorText(code, issues) {
         const key = `error.${code || 'generic'}`;
-        if (DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], key)) return t(key);
-        return t('source.actionFailed', { reason: code || t('error.generic') });
+        let text = DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], key)
+          ? t(key)
+          : t('source.actionFailed', { reason: code || t('error.generic') });
+        if (Array.isArray(issues) && issues.length > 0) {
+          text += ` (${issues.slice(0, 4).map((issue) => issue.path).join(', ')})`;
+        }
+        return text;
       }
 
       async function run(work) {
@@ -974,47 +996,52 @@ window.__ModuleLoader__.load({
 
       const selectSource = () => run(async () => {
         const value = await call('source.select', { path: pathInput, confirm: true });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         onSnapshot(value.snapshot); setMessage(t('source.selected'));
       });
       const clearSource = () => run(async () => {
         const value = await call('source.clear', { confirm: true });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.cleared'));
+      });
+      const resetSettings = () => run(async () => {
+        const value = await call('settings.reset', { confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
+        setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.settingsReset'));
       });
       const createTemplate = () => run(async () => {
         const value = await call('state.initialize', { path: pathInput, confirm: true });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.created'));
       });
       const importSelected = () => run(async () => {
         if (!importFile) { setActionError(actionErrorText('import-text-required')); return; }
         const value = await call('state.import', { path: pathInput, text: importFile.text, confirm: true });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setImportFile(null); setFileInputKey((value) => value + 1); setMigration(null);
         onSnapshot(value.snapshot); setMessage(t('source.imported'));
       });
       const previewMigration = () => run(async () => {
         const value = await call('migration.preview', {});
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setMigration(value);
       });
       const applyMigration = () => run(async () => {
         if (!migration || migration.status !== 'ready') return;
         const value = await call('migration.apply', { expectedRevision: migration.revision, confirm: true });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         onSnapshot(value.snapshot); setMigration(null); setMessage(t('source.migrationApplied'));
       });
       const reloadBackups = () => run(async () => {
         const value = await call('backups.list', {});
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setBackups(value.backups || []);
       });
       const restoreBackup = (name) => run(async () => {
         const value = await call('backups.restore', {
-          name, confirm: true, expectedRevision: state?.revision,
+          name, confirm: true, expectedRevision: state?.revision ?? null,
         });
-        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        if (!value?.ok) { setActionError(actionErrorText(value?.code, value?.issues)); return; }
         setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.restored'));
       });
 
@@ -1037,7 +1064,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'soulheart-source-current-path' }, source?.path || t('source.currentNone')),
             source?.path ? h('div', { className: 'soulheart-source-meta' }, sourceBasisText(t, source.basis)) : null,
             state?.settings && state.settings !== 'ok' && state.settings !== 'missing'
-              ? h('div', { className: 'soulheart-message soulheart-message-error' }, t('source.settingsInvalid')) : null,
+              ? h('div', { className: 'soulheart-message soulheart-message-error' },
+                  h('div', null, t('source.settingsInvalid')),
+                  h('div', { className: 'soulheart-actions' },
+                    h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: resetSettings, disabled }, t('source.resetSettings'))))
+              : null,
             h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-source-path' }, t('source.pathLabel')),
             h('input', {
               id: 'soulheart-source-path', className: 'soulheart-input', type: 'text', value: pathInput,

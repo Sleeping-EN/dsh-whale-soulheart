@@ -17,6 +17,6 @@
   },
   "permissionEnforcement": {
     "mode": "declared-only",
-    "note": "Module permission declarations are a design contract. They do not grant write access; the 3.4-derived runtime is still read-only."
+    "note": "Module permission declarations are a design contract and do not grant state write access. The Dashboard has separate user-confirmed source/initialize/import/migrate/restore operations; agent tools and schedule mutations are absent."
   }
 }

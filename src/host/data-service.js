@@ -2,8 +2,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
-import { writeStateAtomically, contentRevision } from './state-file.js';
-import { setSourcePath, clearSourcePath } from './settings-store.js';
+import { writeStateAtomically, writeStateTextAtomically, contentRevision } from './state-file.js';
+import { setSourcePath, clearSourcePath, resetSettings as resetSettingsFile } from './settings-store.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const knownFields = new Set(Object.keys(RHYTHM_SCHEMA.properties ?? {}));
@@ -23,6 +23,17 @@ function validAbsolutePath(value) {
 
 function failure(code, extra = {}) {
   return { ok: false, code, ...extra };
+}
+
+async function verifyWrittenRevision(filePath, expectedRevision, readFile) {
+  try {
+    const text = await readFile(filePath, 'utf8');
+    if (contentRevision(text) !== expectedRevision) return { ok: false, code: 'verify-failed' };
+    const parsed = parseStateText(text);
+    return parsed.status === 'ok' ? { ok: true, text, parsed } : { ok: false, code: 'verify-failed' };
+  } catch {
+    return { ok: false, code: 'verify-failed' };
+  }
 }
 
 /**
@@ -71,6 +82,13 @@ export function createDataService({
     return { ok: true, snapshot: await snapshotAfterChange() };
   }
 
+  async function resetSettings({ confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    const reset = await resetSettingsFile(settingsPath, { now });
+    if (!reset.ok) return failure('settings-write-failed', { detail: reset.code });
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
   function starterState(input = {}) {
     const date = input.date ?? localDate(now());
     return {
@@ -106,9 +124,8 @@ export function createDataService({
     const written = await writeStateAtomically(absolute, next, { expectedRevision: null, now: () => now().getTime() });
     if (!written.ok) return failure(written.code, written);
 
-    const verified = await readFile(absolute, 'utf8');
-    const parsed = parseStateText(verified);
-    if (parsed.status !== 'ok') return failure('verify-failed', { path: absolute });
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) return failure('verify-failed', { path: absolute, fileCreated: true, revision: written.revision });
 
     const selected = await setSourcePath(settingsPath, absolute, { now });
     if (!selected.ok) {
@@ -138,8 +155,8 @@ export function createDataService({
     if (target.exists) return failure('target-exists');
     const written = await writeStateAtomically(absolute, document, { expectedRevision: null, now: () => now().getTime() });
     if (!written.ok) return failure(written.code, written);
-    const verified = parseStateText(await readFile(absolute, 'utf8'));
-    if (verified.status !== 'ok') return failure('verify-failed');
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) return failure('verify-failed', { path: absolute, fileCreated: true, revision: written.revision });
     const selected = await setSourcePath(settingsPath, absolute, { now });
     if (!selected.ok) return failure('settings-write-failed', { fileCreated: true, path: absolute });
     return { ok: true, snapshot: await snapshotAfterChange(), imported: absolute };
@@ -190,7 +207,9 @@ export function createDataService({
 
   async function migrate({ expectedRevision, confirm } = {}) {
     if (confirm !== true) return failure('confirmation-required');
-    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) {
+      return failure('revision-required');
+    }
     const current = await migrationDocument();
     if (!current.ok) return failure('migration-blocked', { detail: current.status });
     if (Object.hasOwn(current.document, 'schema_version')) return failure('nothing-to-migrate');
@@ -204,17 +223,22 @@ export function createDataService({
       expectedRevision, now: () => now().getTime(),
     });
     if (!written.ok) return failure(written.code, written);
-    const verified = await migrationDocument();
-    if (!verified.ok || verified.document.schema_version !== 1) {
+    const verified = await verifyWrittenRevision(current.state.source.path, written.revision, readFile);
+    if (!verified.ok) {
       // The original text is held in the backup from the same write. Try to
-      // restore it before reporting failure.
+      // restore it before reporting failure, but only if the file still has
+      // the revision this write produced (never clobber a newer concurrent write).
       let restored = false;
       if (written.backupPath) {
         try {
           const backupText = await readFile(written.backupPath, 'utf8');
-          const backupDocument = parseJsonText(backupText);
-          const restore = await writeStateAtomically(current.state.source.path, backupDocument, { now: () => now().getTime() });
-          restored = restore.ok === true;
+          const currentText = await readFile(current.state.source.path, 'utf8');
+          if (contentRevision(currentText) === written.revision) {
+            const restore = await writeStateTextAtomically(current.state.source.path, backupText, {
+              expectedRevision: written.revision, now: () => now().getTime(),
+            });
+            restored = restore.ok === true;
+          }
         } catch {
           restored = false;
         }
@@ -251,7 +275,9 @@ export function createDataService({
 
   async function restoreBackup({ name, confirm, expectedRevision } = {}) {
     if (confirm !== true) return failure('confirmation-required');
-    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    if (expectedRevision !== null && (typeof expectedRevision !== 'string' || expectedRevision.length === 0)) {
+      return failure('revision-required');
+    }
     if (typeof name !== 'string' || path.basename(name) !== name) return failure('invalid-backup-name');
     const state = await stateService.readState();
     if (!state.source) return failure('no-source');
@@ -273,12 +299,12 @@ export function createDataService({
     }
     const validation = validateStateObject(backupDocument);
     if (!validation.ok) return failure('invalid-state', { issues: validation.issues });
-    const written = await writeStateAtomically(state.source.path, backupDocument, {
+    const written = await writeStateTextAtomically(state.source.path, backupText, {
       expectedRevision, now: () => now().getTime(),
     });
     if (!written.ok) return failure(written.code, written);
-    const verified = parseStateText(await readFile(state.source.path, 'utf8'));
-    if (verified.status !== 'ok') return failure('verify-failed');
+    const verified = await verifyWrittenRevision(state.source.path, written.revision, readFile);
+    if (!verified.ok) return failure('verify-failed', { backupPath: written.backupPath, revision: written.revision });
     return { ok: true, snapshot: await snapshotAfterChange() };
   }
 
@@ -286,6 +312,7 @@ export function createDataService({
     snapshot: () => stateService.snapshot(),
     selectSource,
     clearSource,
+    resetSettings,
     initialize,
     importState,
     previewMigration,

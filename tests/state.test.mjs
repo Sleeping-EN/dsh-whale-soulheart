@@ -68,6 +68,18 @@ test('an explicit unsupported schema_version is reported as incompatible', () =>
   assert.equal(result.code, 'incompatible-version');
   assert.equal(result.issues[0].path, 'schema_version');
   assert.equal(parseStateText(JSON.stringify({ ...validState(), schema_version: 2 })).status, 'incompatible-version');
+  assert.equal(validateStateObject({ ...validState(), schema_version: '1' }).code, 'invalid-shape');
+});
+
+test('last_speak requires a strict RFC 3339 date-time with an offset', () => {
+  for (const value of [
+    '2026-01-01', '2026-01-01T08:00:00', 'January 1, 2026', '2026-02-30T08:00:00Z',
+  ]) {
+    const result = validateStateObject({ ...validState(), last_speak: value });
+    assert.equal(result.ok, false, value);
+    assert.ok(result.issues.some((entry) => entry.path === 'last_speak'), value);
+  }
+  assert.equal(validateStateObject({ ...validState(), last_speak: '2026-01-01T08:00:00Z' }).ok, true);
 });
 
 test('context_reminded only accepts the documented optional values', () => {

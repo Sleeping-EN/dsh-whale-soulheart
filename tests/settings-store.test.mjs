@@ -7,6 +7,7 @@ import {
   clearSourcePath,
   defaultSettingsPath,
   readSettings,
+  resetSettings,
   setSourcePath,
   updateSettings,
 } from '../src/host/settings-store.js';
@@ -71,6 +72,20 @@ test('invalid settings are reported and not overwritten', async () => {
     assert.equal(result.ok, false);
     assert.equal(result.code, 'settings-invalid');
     assert.equal(await fsp.readFile(settingsFile, 'utf8'), '{"sourcePath": 7}');
+    const reset = await resetSettings(settingsFile);
+    assert.equal(reset.ok, true);
+    assert.equal((await readSettings(settingsFile)).status, 'ok');
+  });
+});
+
+test('BOM-prefixed settings files are accepted', async () => {
+  await withTempDir(async (dir) => {
+    const settingsFile = path.join(dir, 'settings.json');
+    const source = path.join(dir, 'rhythm.json');
+    await fsp.writeFile(settingsFile, '\uFEFF' + JSON.stringify({ schemaVersion: 1, sourcePath: source }), 'utf8');
+    const loaded = await readSettings(settingsFile);
+    assert.equal(loaded.status, 'ok');
+    assert.equal(loaded.settings.sourcePath, source);
   });
 });
 

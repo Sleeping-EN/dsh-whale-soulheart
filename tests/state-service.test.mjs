@@ -159,3 +159,17 @@ test('the environment override takes priority in source resolution', async () =>
     assert.equal(source.exists, true);
   });
 });
+
+test('invalid settings fail closed instead of showing another auto-discovered source', async () => {
+  await withTempDir(async (dir) => {
+    await fs.writeFile(path.join(dir, 'rhythm.json'), JSON.stringify(valid), 'utf8');
+    const settingsFile = path.join(dir, 'settings.json');
+    await fs.writeFile(settingsFile, '{"sourcePath": 7}', 'utf8');
+    const svc = createStateService({ ctx: ctxWithDirectory(dir), packageRoot: null, env: {}, settingsPath: settingsFile });
+    const state = (await svc.snapshot()).state;
+    assert.equal(state.status, 'unconfigured');
+    assert.equal(state.settings, 'invalid');
+    assert.equal(state.source, null);
+    assert.equal(state.data, null);
+  });
+});

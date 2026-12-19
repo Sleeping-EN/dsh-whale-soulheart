@@ -2,6 +2,8 @@ import os from 'node:os';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
+import { parseJsonText } from '../../protocol/validate-rhythm.mjs';
+import { withStateFileLock } from './state-file.js';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -46,7 +48,7 @@ export async function readSettings(filePath, { readFile = fsp.readFile } = {}) {
 
   let parsed;
   try {
-    parsed = JSON.parse(text);
+    parsed = parseJsonText(text);
   } catch {
     return { status: 'invalid', settings: null, code: 'invalid-json' };
   }
@@ -86,19 +88,21 @@ async function writeSettingsAtomic(filePath, settings, { fsOps = {}, now = () =>
  * existing settings file is invalid, refuse to overwrite it.
  */
 export async function updateSettings(filePath, mutate, options = {}) {
-  const loaded = await readSettings(filePath, options);
-  if (loaded.status === 'unreadable') return { ok: false, code: 'settings-unreadable' };
-  if (loaded.status === 'invalid') return { ok: false, code: 'settings-invalid', detail: loaded.code };
-  const current = loaded.status === 'ok' ? loaded.settings : { schemaVersion: SETTINGS_SCHEMA_VERSION };
-  let next;
-  try {
-    next = mutate(structuredClone(current), options);
-  } catch {
-    return { ok: false, code: 'settings-update-failed' };
-  }
-  const validation = validateSettings(next);
-  if (!validation.ok) return { ok: false, code: 'invalid-settings', detail: validation.code };
-  return writeSettingsAtomic(filePath, next, options);
+  return withStateFileLock(filePath, async () => {
+    const loaded = await readSettings(filePath, options);
+    if (loaded.status === 'unreadable') return { ok: false, code: 'settings-unreadable' };
+    if (loaded.status === 'invalid') return { ok: false, code: 'settings-invalid', detail: loaded.code };
+    const current = loaded.status === 'ok' ? loaded.settings : { schemaVersion: SETTINGS_SCHEMA_VERSION };
+    let next;
+    try {
+      next = mutate(structuredClone(current), options);
+    } catch {
+      return { ok: false, code: 'settings-update-failed' };
+    }
+    const validation = validateSettings(next);
+    if (!validation.ok) return { ok: false, code: 'invalid-settings', detail: validation.code };
+    return writeSettingsAtomic(filePath, next, options);
+  });
 }
 
 export async function setSourcePath(filePath, sourcePath, options = {}) {
@@ -119,4 +123,13 @@ export async function clearSourcePath(filePath, options = {}) {
     const { sourcePath: _sourcePath, sourceSelectedAt: _sourceSelectedAt, ...rest } = current;
     return { ...rest, schemaVersion: SETTINGS_SCHEMA_VERSION };
   }, options);
+}
+
+/** Explicit user-confirmed recovery for an invalid/unreadable settings file. */
+export async function resetSettings(filePath, options = {}) {
+  return withStateFileLock(filePath, () => writeSettingsAtomic(
+    filePath,
+    { schemaVersion: SETTINGS_SCHEMA_VERSION },
+    options,
+  ));
 }

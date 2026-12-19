@@ -37,12 +37,23 @@ function validDate(value) {
     && date.getUTCDate() === day;
 }
 
+function validDateTime(value) {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4}-\d{2}-\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return false;
+  if (!validDate(match[1])) return false;
+  if (Number(match[2]) > 23 || Number(match[3]) > 59 || Number(match[4]) > 59) return false;
+  const offset = /[+-](\d{2}):(\d{2})$/.exec(value);
+  if (offset && (Number(offset[1]) > 23 || Number(offset[2]) > 59)) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
 function validFormat(format, value) {
   if (typeof value !== 'string') return true;
   switch (format) {
     case 'date': return validDate(value);
     case 'time': return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-    case 'date-time': return !Number.isNaN(Date.parse(value));
+    case 'date-time': return validDateTime(value);
     default: return true;
   }
 }
@@ -144,7 +155,9 @@ export function validateStateObject(input) {
     return { ok: false, code: 'invalid-shape', issues: [{ path: '$', code: 'wrong-type', expected: 'object' }] };
   }
 
-  if (Object.hasOwn(input, 'schema_version') && input.schema_version !== STATE_SCHEMA_VERSION) {
+  if (Object.hasOwn(input, 'schema_version')
+    && Number.isInteger(input.schema_version)
+    && input.schema_version !== STATE_SCHEMA_VERSION) {
     return {
       ok: false,
       code: 'incompatible-version',

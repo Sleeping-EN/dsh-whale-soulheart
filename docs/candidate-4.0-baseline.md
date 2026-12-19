@@ -3,7 +3,20 @@
 > 记录日期：2026-12-19  
 > 本文件不重写历史，只说明各提交分别证明了什么。
 
-## 第二轮整改基线（当前）
+## 第三轮收尾基线（当前）
+
+| 项 | 值 |
+| --- | --- |
+| 第三轮起始 HEAD | `6787cc1c507cae8a84555d0fb1729e2169645094`（干净） |
+| 第三轮代码/测试 commit | **`c27ce5c93efe5ac1f9c401df004b30e004c4834e`** |
+| 验证副本 | 从 `c27ce5c` 复制，无 `.git`/无 `node_modules`；先测离线 Ajv，再 `npm ci` 后连续 10 轮 `npm test` |
+| 当前测试结果 | 89 项通过、0 失败、0 跳过、0 取消；10/10 轮 exit 0；55 例 Schema 0 差异 |
+| 第三轮报告 | [收尾报告](candidate-4.0-round3-finalization.md)、[并发测试报告](candidate-4.0-round3-concurrency-report.md)、[证据索引](evidence/round-3-finalization/README.md) |
+| 本轮文档/证据提交 | 紧随 `c27ce5c` 的 docs-only commit（最终 ZIP 目标与 SHA 见 `ROUND-3-RECEIPT.md` 与最终回复） |
+
+第三轮只增加并发锁与验证文档；`src/` 运行时由 `c27ce5c` 固定。Phase 0 仍 0/4；未发布。
+
+## 第二轮整改基线（历史）
 
 | 项 | 值 |
 | --- | --- |

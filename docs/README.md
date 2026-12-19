@@ -27,6 +27,8 @@
 | [RPC 威胁模型与授权决定](candidate-4.0-rpc-threat-model.md) | 审查者、维护者 | A/B/C 方案比较、八问回答、DSH owner 边界与路径风险 |
 | [第二轮整改证据日志](evidence/round-2-remediation/README.md) | 审查者、维护者 | 复现失败、无依赖通过、npm ci 全通过的命令输出/退出码与 Schema JSON |
 | [第三轮收尾与发布门槛报告](candidate-4.0-round3-finalization.md) | 审查者、维护者 | 并发测试修正、Windows 命名管道锁方案 A、10 轮验证与仍存风险 |
+| [第三轮并发测试报告](candidate-4.0-round3-concurrency-report.md) | 实现者、审查者 | 执行顺序、各进程返回、备份断言、崩溃/超时与残余风险 |
+| [第三轮验证证据](evidence/round-3-finalization/README.md) | 审查者、维护者 | 环境、无依赖/在线 Ajv 日志、npm ci、10 轮完整输出、退出码 |
 | [Protocol / Schema 一致性报告](candidate-4.0-schema-consistency.md) | 实现者、审查者 | Ajv 交叉验证方法、修复差异、支持范围与限制 |
 | [并发写入与 RPC 安全边界](candidate-4.0-write-and-rpc-boundary.md) | 实现者、审查者 | revision、替换前复检、残留窗口、全部 RPC 路径能力与认证边界 |
 | [Phase 0 状态报告](candidate-4.0-phase0-status.md) | 维护者、产品负责人 | 四项门槛的设计/实现/测试/验收证据；当前均未通过 |

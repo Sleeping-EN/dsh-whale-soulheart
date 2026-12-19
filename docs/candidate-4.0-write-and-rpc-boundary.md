@@ -1,6 +1,6 @@
 # Candidate 4.0 — 并发写入与 RPC 安全边界
 
-> 代码/测试基线：`main` @ 第三轮收尾提交（见 [版本基线](candidate-4.0-baseline.md)）；DSH `0.3.0-rc.4`
+> 代码/测试基线：`main` @ `c27ce5c`（第三轮收尾；见 [版本基线](candidate-4.0-baseline.md)）；DSH `0.3.0-rc.4`
 > 日期：2026-12-19
 > 本文是开发者安全说明，不是 Lumen 独立审查。
 

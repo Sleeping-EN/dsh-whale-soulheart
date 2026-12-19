@@ -22,6 +22,12 @@
 | [Candidate 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛（开发中） |
 | [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |
+| [Candidate 4.0 版本基线](candidate-4.0-baseline.md) | 审查者、维护者 | 分支/HEAD、各提交分别对应哪些测试与实测、历史关系 |
+| [Protocol / Schema 一致性报告](candidate-4.0-schema-consistency.md) | 实现者、审查者 | Ajv 交叉验证方法、修复差异、支持范围与限制 |
+| [并发写入与 RPC 安全边界](candidate-4.0-write-and-rpc-boundary.md) | 实现者、审查者 | revision、替换前复检、残留窗口、全部 RPC 路径能力与认证边界 |
+| [Phase 0 状态报告](candidate-4.0-phase0-status.md) | 维护者、产品负责人 | 四项门槛的设计/实现/测试/验收证据；当前均未通过 |
+| [4.0.0 发布前流程验证](candidate-4.0-release-verification.md) | 维护者、审查者 | 新用户、旧用户、双模式、生命周期的开发者实测与自动化矩阵 |
+| [4.0.1 作者署名规划](4.0.1-author-credits-plan.md) | 作者、维护者 | 正式署名、Rice Bowl / Chief Whale Officer 趣味头衔与待确认稿（未实施） |
 | [Soulheart Protocol](../protocol/README.md) | 使用者、实现者 | 独立于插件的共享 Schema、A–H 模块定义与自定义扩展规范 |
 | [开始使用](getting-started.md) | 新使用者 | 环境准备、配置流程、试运行、回滚与常见问题 |
 | [模块清单](modules.md) | 新使用者、定制者 | A–H 模块的职责、字段、依赖，以及仅询问必要参数的方法 |

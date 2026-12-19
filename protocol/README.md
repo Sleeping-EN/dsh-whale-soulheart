@@ -51,3 +51,7 @@ node scripts/check-extension.mjs --init .\my-soulheart-extension.json
 ## 验证范围
 
 本阶段验证 Schema 约束、字段存在与格式、版本识别、未知字段保留与文档模式独立命令行。它不验证 A–H 业务、宿主生命周期、任务写入或 Session 隔离；这些分别见 Phase 0 与后续阶段记录。
+
+## 开发期交叉验证
+
+`npm run protocol:crosscheck` 用 Ajv 2020-12 + ajv-formats 对照当前 schema 与自定义验证器；Ajv 仅在 `devDependencies`，Document Mode 运行时不依赖它。当前 55 个输入 0 差异，修复前发现的三类格式差异与支持范围见 [Schema 一致性报告](../docs/candidate-4.0-schema-consistency.md)。

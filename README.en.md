@@ -20,7 +20,7 @@ The `main` branch now contains unpublished Candidate 4.0 work on the dual-mode a
 - The state snapshot remains read-only. Initialisation, import, migration and restore write only after explicit confirmation; writes validate the schema and revision, make a backup, write atomically, then read back to verify.
 - Heartbeat access is still read-only, Phase 0 has not passed, custom modules are not executed, and A–H remains a documented map.
 
-Formal version choice, full acceptance status, and open decisions are in [the Candidate 4.0 architecture design](docs/candidate-4.0-architecture.md); shared formats are in [Soulheart Protocol](protocol/README.md).
+Formal version choice, full acceptance status, and open decisions are in [the Candidate 4.0 architecture design](docs/candidate-4.0-architecture.md); shared formats are in [Soulheart Protocol](protocol/README.md). Pre-release review material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md), [workflow validation](docs/candidate-4.0-release-verification.md). **4.0.0 is still not recommended for release.**
 
 ## What it is
 

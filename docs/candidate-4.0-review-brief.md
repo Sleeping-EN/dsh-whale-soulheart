@@ -2,7 +2,7 @@
 
 > 状态：**尚未审查**。这是提交给独立审查者的请求，不是审查结论。  
 > 请求日期：2026-12-19  
-> 代码基线：`main` @ `d6c8674`；已发布基线为 3.4.0（`4c72fc6`）  
+> 代码基线：`main` @ `7652814`；已发布基线为 3.4.0（`4c72fc6`）  
 > 环境：DSH `0.3.0-rc.4` / Windows Desktop；隔离 Web profile 也使用同一运行时。
 
 ## 背景
@@ -41,17 +41,18 @@ Candidate 4.0 阶段的目标是：共享 Protocol/Schema/模块定义、双模�
 
 ```powershell
 npm run check
+npm run protocol:crosscheck
 node scripts/check-rhythm.mjs examples/rhythm.json
 node scripts/check-extension.mjs examples/custom-extension.json
-git show --stat --oneline d6c8674
-git diff 4c72fc6..d6c8674
+git show --stat --oneline 7652814
+git diff 4c72fc6..7652814
 ```
 
 写入、迁移、恢复、冲突和设置测试使用临时目录。真实用户文件、真实任务和桌面 profile 不应在审查中被改动。真实 UI 与隔离 fresh profile 的开发者本地记录在验证记录中；未提交完整日志/截图的限制已注明。
 
 ## 需要明确区分
 
-- 自动化测试：`npm test` 共 61 项通过；`npm run check` 见验证记录当前计数。
+- 自动化测试：`npm test` 共 79 项通过；Ajv 对照 55 例 0 差异；`npm run check` 见验证记录最终计数。
 - 开发者本地验证：真实 DSH 临时夹具的 UI 操作、隔离 `DSH_HOME` 的全新 Web profile（无 `rhythm.json` → 未配置 → 新建模板 → 重启保留）。
 - 内部第二视角代码审查：另一个上下文完成的只读审查，**不是 Lumen**。
 - Lumen 独立审查：**尚未进行**。

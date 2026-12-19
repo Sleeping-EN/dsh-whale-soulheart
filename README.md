@@ -20,7 +20,7 @@
 - 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。
 - 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
 
-正式版本号、完整验收状态与待决定事项见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)；共享格式见 [Soulheart Protocol](protocol/README.md)。
+正式版本号、完整验收状态与待决定事项见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)；共享格式见 [Soulheart Protocol](protocol/README.md)。本轮发布前审查材料：[版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)、[流程验证](docs/candidate-4.0-release-verification.md)。**本轮仍不建议发布 4.0.0。**
 
 ## 项目简介
 

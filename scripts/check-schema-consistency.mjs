@@ -90,6 +90,7 @@ export function buildCases() {
     caseOf('date-format', 'date-time accepts space separator per ajv-formats', { ...valid, last_speak: '2026-01-01 08:00:00Z' }, true),
     caseOf('date-format', 'date-time accepts UTC leap second', { ...valid, last_speak: '2016-12-31T23:59:60Z' }, true),
     caseOf('date-format', 'date-time accepts UTC-offset zero leap second', { ...valid, last_speak: '2016-12-31T23:59:60+00:00' }, true),
+    caseOf('date-format', 'date-time accepts fractional UTC leap second', { ...valid, last_speak: '2016-12-31T23:59:60.000Z' }, true),
     caseOf('date-format', 'leap second at non-boundary is invalid', { ...valid, last_speak: '2016-12-31T12:34:60Z' }, false),
     caseOf('date-format', 'leap second with non-zero offset is invalid', { ...valid, last_speak: '2016-12-31T23:59:60+08:00' }, false),
     caseOf('date-format', 'date-time rejects offset hour above 23', { ...valid, last_speak: '2026-01-01T08:00:00+24:00' }, false),

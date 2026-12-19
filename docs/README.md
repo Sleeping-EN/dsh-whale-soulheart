@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-当前版本：**3.1.0（V3.1）**。当前为文档协议，尚不是可安装的 DSH 插件。
+当前版本：**3.1.1（V3.1）**。当前为文档协议，尚不是可安装的 DSH 插件。
 
 ## 新读者阅读顺序
 
@@ -24,7 +24,7 @@
 | [路线图](../ROADMAP.md) | 使用者、贡献者 | 下一阶段：DSH 插件 MVP 的范围、验收标准与后续方向 |
 | [更新日志](../CHANGELOG.md) | 所有读者 | V1.0 至 V3.1 的主要变更 |
 | [参与贡献](../CONTRIBUTING.md) | 反馈者、文档贡献者 | Issue、Pull Request、隐私要求与文案原则 |
-| [发布清单](publishing.md) | 维护者 | 创建 GitHub 仓库、推送、启用 Discussions 与发布 npm 的步骤 |
+| [发布清单](publishing.md) | 维护者 | 发布新版本、推送标签与创建 GitHub Release 的步骤 |
 
 ## 示例
 

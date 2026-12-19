@@ -5,7 +5,7 @@
 **Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。**
 
 > [!IMPORTANT]
-> 当前版本 **V3.1 / 3.1.0 为文档协议，尚不是可执行的 DSH 插件。** 本仓库当前不含插件运行时代码；同名 npm 包仅收录文档、模板与示例，执行 `npm install` 不会为 DSH 添加工具或界面。
+> 当前版本 **V3.1 / 3.1.1 为文档协议，尚不是可执行的 DSH 插件。** 本仓库当前不含插件运行时代码；同名 npm 包仅收录文档、模板与示例，执行 `npm install` 不会为 DSH 添加工具或界面。
 >
 > 下一阶段目标为可安装的 DSH 插件 MVP，范围、验收标准与工作量估算见 [ROADMAP.md](ROADMAP.md)。
 
@@ -53,7 +53,7 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 3. 在 DSH 对话中发送以下初始化请求，由助手先确认模块，再询问最少参数：
 
    ```text
-   请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.1.0 文档版）。
+   请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.1.1 文档版）。
    先让我选择模块，只问已选模块所需的最少参数；未选中的模块不要写进提示词，也不要读取或要求我填写对应字段。
    不要改动我已安装的其他插件、其他定时任务或现有 rhythm.json；需要新建或修改 Soulheart 专用任务前，先把计划给我确认。
    ```
@@ -77,11 +77,11 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 | [路线图](ROADMAP.md) | 下一目标：DSH 插件 MVP 的范围、验收标准与工作量估算 |
 | [更新日志](CHANGELOG.md) | 自早期版本至 V3.1 的变更记录 |
 | [参与贡献](CONTRIBUTING.md) | 问题反馈、文档修改与 Pull Request 流程 |
-| [发布清单](docs/publishing.md) | 维护者创建 GitHub 仓库、启用 Discussions 与发布 npm 的步骤 |
+| [发布清单](docs/publishing.md) | 维护者发布新版本、打标签与创建 GitHub Release 的步骤 |
 
 ## 版本
 
-当前版本：**3.1.0**（简称 **V3.1**），是首个公开基线。
+当前版本：**3.1.1**（简称 **V3.1**）。3.1.0 是首个公开基线。
 
 自 3.1.0 起，本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)：发生不兼容变更时递增 MAJOR，向后兼容地新增能力时递增 MINOR，向后兼容地修复时递增 PATCH。3.1.0 之前的版本是内部迭代稿，保留历史编号，不追溯改号。详见 [版本规则](docs/versioning.md)。
 
@@ -92,9 +92,9 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 ## 社区与支持
 
 - 仓库主页：[github.com/Sleeping-EN/dsh-whale-soulheart](https://github.com/Sleeping-EN/dsh-whale-soulheart)
+- B 站：[肉如麻](https://space.bilibili.com/3546767008205600)
+- 抖音：[爱睡觉](https://www.douyin.com/user/MS4wLjABAAAAoYPCNO_aozg3B33ofbEn99d681DQkXgD7eOmYFP6xaU)
 - 问题反馈：[GitHub Issues](https://github.com/Sleeping-EN/dsh-whale-soulheart/issues/new/choose)
 - 使用交流：[GitHub Discussions](https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions)（启用后作为使用交流区）
 - 更新记录：[CHANGELOG.md](CHANGELOG.md)
 - 参与改进：[CONTRIBUTING.md](CONTRIBUTING.md)
-
-<!-- 维护者可在发布前补入抖音、B 站等真实主页链接。 -->

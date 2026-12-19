@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Soulheart：面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。当前版本仅包含文档协议与示例，不是可执行插件。",
   "license": "MIT",
   "author": "晟恩、大肥鱼",

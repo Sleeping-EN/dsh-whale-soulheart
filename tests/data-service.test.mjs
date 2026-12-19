@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createStateService } from '../src/host/state-service.js';
 import { createDataService } from '../src/host/data-service.js';
+import { contentRevision } from '../src/host/state-file.js';
 
 const valid = {
   date: '2026-01-01',
@@ -178,6 +179,109 @@ test('a backup can restore a missing source when the client sends the explicit a
     assert.equal(restored.ok, true);
     assert.equal(restored.snapshot.state.status, 'ok');
     assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
+  });
+});
+
+test('restoreBackup rolls back the pre-restore file when post-write verification fails', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const legacyText = JSON.stringify(valid, null, 4);
+    await fsp.writeFile(h.file, legacyText, 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const beforeRestore = await fsp.readFile(h.file, 'utf8');
+    const beforeRevision = (await h.stateService.readState()).revision;
+    const backups = await h.dataService.listBackups();
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          const error = new Error('injected read failure');
+          error.code = 'EIO';
+          throw error;
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: beforeRevision,
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, true);
+    assert.equal(typeof result.backupPath, 'string');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), beforeRestore);
+    assert.equal(await fsp.readFile(result.backupPath, 'utf8'), beforeRestore);
+    assert.equal((await h.stateService.readState()).revision, beforeRevision);
+  });
+});
+
+test('restore rollback preserves an invalid pre-restore document byte-for-byte', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const invalidText = '{"date":';
+    await fsp.writeFile(h.file, invalidText, 'utf8');
+    const invalidState = await h.stateService.readState();
+    assert.equal(invalidState.status, 'invalid-json');
+    const backupName = 'rhythm.json.bak-valid-restore-source';
+    await fsp.writeFile(path.join(dir, backupName), JSON.stringify({ ...valid, schema_version: 1 }), 'utf8');
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected read failure');
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backupName, confirm: true, expectedRevision: invalidState.revision,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, true);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), invalidText);
+  });
+});
+
+test('restore rollback does not overwrite a concurrent newer write', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const originalText = JSON.stringify({ ...valid, schema_version: 1 }, null, 2);
+    await fsp.writeFile(h.file, originalText, 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const backupName = 'rhythm.json.bak-old-valid';
+    await fsp.writeFile(path.join(dir, backupName), originalText, 'utf8');
+    const expectedRevision = contentRevision(originalText);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: '并发新写入' }, null, 2);
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          await fsp.writeFile(h.file, newerText, 'utf8');
+          throw new Error('injected read failure after a concurrent write');
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backupName, confirm: true, expectedRevision,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.reason, 'concurrent-change');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
   });
 });
 

@@ -2,7 +2,9 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
-import { writeStateAtomically, writeStateTextAtomically, contentRevision } from './state-file.js';
+import {
+  writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback, contentRevision,
+} from './state-file.js';
 import { setSourcePath, clearSourcePath, resetSettings as resetSettingsFile } from './settings-store.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -33,6 +35,26 @@ async function verifyWrittenRevision(filePath, expectedRevision, readFile) {
     return parsed.status === 'ok' ? { ok: true, text, parsed } : { ok: false, code: 'verify-failed' };
   } catch {
     return { ok: false, code: 'verify-failed' };
+  }
+}
+
+async function rollbackAfterVerificationFailure({ filePath, written, readFile, now }) {
+  if (!written.backupPath) return { restored: false, reason: 'no-backup' };
+  try {
+    const backupText = await readFile(written.backupPath, 'utf8');
+    const currentText = await readFile(filePath, 'utf8');
+    if (contentRevision(currentText) !== written.revision) {
+      // A newer concurrent write exists. Never clobber it with our rollback.
+      return { restored: false, reason: 'concurrent-change' };
+    }
+    // The pre-write text can be invalid JSON when restoring a backup over a
+    // damaged source. It is still the exact byte-for-byte state to preserve.
+    const rollback = await writeStateTextAtomicallyForRollback(filePath, backupText, {
+      expectedRevision: written.revision, now: () => now().getTime(),
+    });
+    return rollback.ok === true ? { restored: true } : { restored: false, reason: rollback.code };
+  } catch {
+    return { restored: false, reason: 'rollback-failed' };
   }
 }
 
@@ -225,25 +247,10 @@ export function createDataService({
     if (!written.ok) return failure(written.code, written);
     const verified = await verifyWrittenRevision(current.state.source.path, written.revision, readFile);
     if (!verified.ok) {
-      // The original text is held in the backup from the same write. Try to
-      // restore it before reporting failure, but only if the file still has
-      // the revision this write produced (never clobber a newer concurrent write).
-      let restored = false;
-      if (written.backupPath) {
-        try {
-          const backupText = await readFile(written.backupPath, 'utf8');
-          const currentText = await readFile(current.state.source.path, 'utf8');
-          if (contentRevision(currentText) === written.revision) {
-            const restore = await writeStateTextAtomically(current.state.source.path, backupText, {
-              expectedRevision: written.revision, now: () => now().getTime(),
-            });
-            restored = restore.ok === true;
-          }
-        } catch {
-          restored = false;
-        }
-      }
-      return failure('verify-failed', { restored, backupPath: written.backupPath });
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: current.state.source.path, written, readFile, now,
+      });
+      return failure('verify-failed', { ...rollback, backupPath: written.backupPath });
     }
     return { ok: true, snapshot: await snapshotAfterChange() };
   }
@@ -304,7 +311,14 @@ export function createDataService({
     });
     if (!written.ok) return failure(written.code, written);
     const verified = await verifyWrittenRevision(state.source.path, written.revision, readFile);
-    if (!verified.ok) return failure('verify-failed', { backupPath: written.backupPath, revision: written.revision });
+    if (!verified.ok) {
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: state.source.path, written, readFile, now,
+      });
+      return failure('verify-failed', {
+        ...rollback, backupPath: written.backupPath, revision: written.revision,
+      });
+    }
     return { ok: true, snapshot: await snapshotAfterChange() };
   }
 

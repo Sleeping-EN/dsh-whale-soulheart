@@ -97,6 +97,17 @@ export async function writeStateTextAtomically(filePath, text, options = {}) {
   return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, text, options), options);
 }
 
+/**
+ * Host-internal rollback only. Restore may be replacing an invalid/unreadable
+ * old document, so the bytes of the pre-restore state cannot be required to
+ * pass the normal state validator. Never expose this as an RPC/RPC payload
+ * path: callers must supply text read from a backup created by the very write
+ * being rolled back, with that write's expectedRevision.
+ */
+export async function writeStateTextAtomicallyForRollback(filePath, text, options = {}) {
+  return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, text, options), options);
+}
+
 async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}) {
   const ops = { ...defaults(), ...(options.ops ?? {}) };
   const now = options.now ?? (() => Date.now());

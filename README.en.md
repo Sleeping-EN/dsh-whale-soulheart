@@ -82,7 +82,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ### Plugin Mode (DSH native)
 
-Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.0` or the Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.0`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
+Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.1` or the Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.1`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
 
 ## What Soulheart is
 

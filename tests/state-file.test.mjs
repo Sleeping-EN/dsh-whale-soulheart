@@ -80,6 +80,55 @@ test('a failed rename leaves the original intact and removes the temporary file'
   });
 });
 
+test('a failed backup aborts before temporary-file creation and leaves the original intact', async () => {
+  await withTempFile(async (file, dir) => {
+    assert.equal((await writeStateAtomically(file, state(), { random: () => 'before' })).ok, true);
+    const original = await fs.readFile(file, 'utf8');
+    let openedForWrite = false;
+    const result = await writeStateAtomically(file, { ...state(), mood: 'must not land' }, {
+      random: () => 'backup-failure',
+      ops: {
+        copyFile: async () => { const error = new Error('injected backup failure'); error.code = 'EIO'; throw error; },
+        open: async (...args) => { openedForWrite = true; return fs.open(...args); },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'backup-failed');
+    assert.equal(result.detail, 'EIO');
+    assert.equal(await fs.readFile(file, 'utf8'), original);
+    assert.equal(openedForWrite, false);
+    assert.equal((await fs.readdir(dir)).some((name) => name.includes('.tmp-')), false);
+    assert.equal((await fs.readdir(dir)).some((name) => name.includes('.bak-')), false);
+  });
+});
+
+test('a disk write failure reports write-failed, leaves the original intact, and removes the temporary file', async () => {
+  await withTempFile(async (file, dir) => {
+    assert.equal((await writeStateAtomically(file, state(), { random: () => 'before' })).ok, true);
+    const original = await fs.readFile(file, 'utf8');
+    let closed = false;
+    const result = await writeStateAtomically(file, { ...state(), mood: 'must not land' }, {
+      random: () => 'write-failure',
+      ops: {
+        open: async (...args) => {
+          const handle = await fs.open(...args);
+          return {
+            writeFile: async () => { const error = new Error('injected no-space failure'); error.code = 'ENOSPC'; throw error; },
+            sync: async () => {},
+            close: async () => { closed = true; return handle.close(); },
+          };
+        },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'write-failed');
+    assert.equal(result.detail, 'ENOSPC');
+    assert.equal(closed, true);
+    assert.equal(await fs.readFile(file, 'utf8'), original);
+    assert.equal((await fs.readdir(dir)).some((name) => name.includes('.tmp-')), false);
+  });
+});
+
 test('concurrent read-modify-write calls are serialized and lose no update', async () => {
   await withTempFile(async (file) => {
     assert.equal((await writeStateAtomically(file, { ...state(), count: 0 })).ok, true);

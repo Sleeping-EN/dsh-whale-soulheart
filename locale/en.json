@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Soulheart",
-    "description": "Soulheart Candidate 4.0 (in development): a native DSH sidebar entry, shared protocol, data-source selection and setup, migration, and backups. Heartbeat stays read-only; A–H and memory are not connected."
+    "description": "Soulheart is a dual-mode continuity and companionship plugin for DeepSeek Harness (DSH). Document Mode and the native DSH plugin share one protocol, with explicitly confirmed state/data-source writes. Heartbeat is read-only; A–H and memory are not connected."
   }
 }

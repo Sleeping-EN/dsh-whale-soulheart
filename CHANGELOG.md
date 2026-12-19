@@ -14,6 +14,14 @@
 - 4.1 方向：Soulheart 自有 Memory Core 保持为一等公民；`dsh-memory-engine` 是首个既有外部兼容对象，其他 provider 逐个 adapter 适配；不默认合并/同步/导入/注入/删除；读取/创建/更新/删除/上下文注入分别授权；兼容性逐 provider 演示。现状审计确认 4.0.0 无线程可执行的 memory adapter，旧 provider 依赖声明仅是历史协议/文档层。
 - 发布后重写中英文 README 首页：4.0.0 已发布、双模式、真实 A–H 状态与限制、v4.1 Multi-Provider 预发布公告与准确状态；旧 3.x 文档协议指南加历史提示，不再作为 4.0.0 安装/功能说明。
 
+## [4.0.1] - 2026-12-20
+
+### Fixed
+
+- **纯文案/文档补丁，无运行逻辑或协议变更。** 修复已发布包内的过期插件文案：`locale/zh.json`、`locale/en.json` 与 `package.json` 的 description 不再称 Candidate/开发中；Client 头部改为“DSH 原生插件 · 4.0 系列 / 正式版”（英文 `Native DSH plugin · 4.0 series` / `Stable`），并重新构建 `client.js`（版本 4.0.1）。
+- 4.0.1 tarball 的包内 README 重新带入发布后更新版（双模式、明确限制、v4.1 预发布规划均标明未实现），并链接当前补丁 Release。
+- 版本号更新为 4.0.1；双模式、数据源/安全边界与 A–H/Phase 0 功能范围不变。
+
 ## [4.0.0] - 2026-12-19
 
 > 状态：**2026-12-19 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0>；npm：`dsh-whale-soulheart@4.0.0`（latest）。以下保留审查阶段条目；其中“尚未发布 / READY”等是当时时点记录。

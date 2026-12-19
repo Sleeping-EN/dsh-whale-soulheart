@@ -12,11 +12,13 @@
 
 **Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.0 ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Released 2026-12-19:** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
+**Feature baseline (released 2026-12-19):** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
+
+**Latest patch (2026-12-20):** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — fixes stale copy in the plugin detail page, locale, Client header and packaged README only; no runtime logic or protocol change.
 
 ## v4.1 pre-announcement — Multi-Provider Memory Compatibility
 
-> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current stable release is 4.0.0.
+> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current public release is 4.0.1 (a copy-fix patch for 4.0.0).
 
 Soulheart v4.1 will focus on **multi-provider memory compatibility and an extensible adapter architecture**. Soulheart may provide its own memory plugin and memory capability and must not require users to give up an existing memory plugin in order to use Soulheart. Users can choose to use Soulheart's own memory, keep an existing plugin with a Soulheart adapter, or explicitly configure and authorize a combination. v4.1 is about compatibility across multiple memory providers; it does **not** remove Soulheart's own memory capability.
 
@@ -123,7 +125,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Latest stable release: 4.0.0 (2026-12-19).** v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current version: 4.0.1 (2026-12-20 copy-fix patch; feature baseline is 4.0.0, released 2026-12-19).** v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

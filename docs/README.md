@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.0.0（2026-12-19）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。v4.1 **只有预发布规划**，尚未实现或发布：见 [v4.1 Roadmap](../ROADMAP.md)。
+**最新正式发布：4.0.1（2026-12-20，文案修复补丁；功能基线 4.0.0，2026-12-19）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。v4.1 **只有预发布规划**，尚未实现或发布：见 [v4.1 Roadmap](../ROADMAP.md)。
 
 ## 新读者阅读顺序
 
@@ -26,6 +26,7 @@
 | [作者自审](v4.1-self-review.md) | 审查者、维护者 | 自审结论、关键事实纠正、风险表、已修文档问题与未验证边界（非独立审查） |
 | [v4.1 Open Questions](v4.1-open-questions.md) | 设计者、审查者 | 实现前必须决定的范围、信任、权限、身份、兼容性与失败语义问题（未决） |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
+| [4.0.1 文案修复补丁](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) | 所有人 | 插件详情页/locale/Client 头部/包内 README 文案修复；无运行逻辑变更 |
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
 | [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md) | 维护者、审查者、策划者 | 16 节逐项状态、真实 DSH 环境、92 项自动化、包检查、未测项与暂缓发布建议 |

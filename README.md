@@ -14,11 +14,13 @@
 
 **Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.0.0 正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
 
-**正式发布（2026-12-19）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
+**功能基线（2026-12-19 正式发布）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
+
+**最新补丁（2026-12-20）：** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — 只修复插件详情页、locale、Client 头部和包内 README 的过期文案；无运行逻辑或协议变更。
 
 ## v4.1 预发布公告 — Multi-Provider Memory Compatibility
 
-> **状态：预发布规划 / 研究阶段，尚未实现、尚未发布，也没有 v4.1 包或标签。** 以下方向和原则不构成已交付能力，也不构成“兼容所有记忆插件”的承诺。当前正式版仍是 4.0.0。
+> **状态：预发布规划 / 研究阶段，尚未实现、尚未发布，也没有 v4.1 包或标签。** 以下方向和原则不构成已交付能力，也不构成“兼容所有记忆插件”的承诺。当前发布版本是 4.0.1（4.0.0 的文案修复补丁）。
 
 v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可以拥有自己的记忆插件和记忆能力，也不要求用户放弃已有记忆插件才能使用 Soulheart。用户可选择：直接使用 Soulheart 自有记忆；保留现有插件并由 Soulheart 适配；或在明确配置与授权后组合使用两者。v4.1 的重点是兼容多个记忆提供者，**不是取消 Soulheart 自身的记忆能力**。
 
@@ -125,7 +127,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 
 ## 版本
 
-当前版本 **4.0.0**（2026-12-19 正式发布）。v4.1 目前只有预发布规划，没有代码实现、包或标签。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
+当前版本 **4.0.1**（2026-12-20 文案修复补丁；功能基线为 2026-12-19 正式发布的 4.0.0）。v4.1 目前只有预发布规划，没有代码实现、包或标签。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
 
 ## 许可证
 

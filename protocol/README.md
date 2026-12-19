@@ -35,7 +35,17 @@ node scripts/check-rhythm.mjs .\rhythm.json
 
 ## 用户规则与自定义
 
-官方协议文件保持只读定义；用户的自定义规则应放在独立的用户文件中，不直接改写本目录的 Schema。`extensions.schema.json` 预留了 `modules`、`fields` 与 `rules` 的导入／导出形状。该格式是草案，当前插件仅作说明与校验规划，不会执行自定义模块。
+官方协议文件保持只读定义；用户的自定义规则应放在独立的用户文件中，不直接改写本目录的 Schema。`extensions.schema.json` 预留了 `modules`、`fields` 与 `rules` 的导入／导出形状。该格式是草案，当前插件不会执行自定义模块。
+
+Document Mode 可以独立校验和导出扩展模板：
+
+```powershell
+node scripts/check-extension.mjs examples/custom-extension.json
+node scripts/check-extension.mjs --template
+node scripts/check-extension.mjs --init .\my-soulheart-extension.json
+```
+
+`--init` 只在目标不存在时创建模板，不会覆盖已有文件。自定义模块 ID 必须是 `custom.` 或 `user.` 前缀；它的规则属于用户文件，不改变官方默认协议。
 
 ## 验证范围
 

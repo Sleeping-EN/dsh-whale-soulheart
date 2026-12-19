@@ -64,6 +64,7 @@
     "build": "node scripts/build-client.mjs",
     "build:check": "node scripts/build-client.mjs --check",
     "protocol:check": "node scripts/check-rhythm.mjs",
+    "protocol:check:extension": "node scripts/check-extension.mjs",
     "test": "node --test",
     "check": "node scripts/check-docs.mjs && npm run build:check && npm test"
   }

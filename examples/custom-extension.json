@@ -1,0 +1,20 @@
+{
+  "protocolVersion": "1.0.0",
+  "notes": "User-owned Soulheart extension example. It is not executed by the plugin.",
+  "modules": [
+    {
+      "id": "custom.example",
+      "name": "Example custom module",
+      "description": "A format example only; this module is not executed by the plugin.",
+      "fields": {
+        "example_field": {
+          "type": "string",
+          "description": "Describe your field here."
+        }
+      },
+      "rules": [
+        "Describe a user-defined behavior rule here."
+      ]
+    }
+  ]
+}

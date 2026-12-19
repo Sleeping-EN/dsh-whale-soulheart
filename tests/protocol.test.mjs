@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { MODULES, MODULE_IDS } from '../src/core/modules.js';
 import { RHYTHM_SCHEMA, STATE_SCHEMA_VERSION, validateStateObject } from '../protocol/validate-rhythm.mjs';
+import { parseExtensionText, validateExtensionObject } from '../protocol/validate-extension.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -61,4 +62,39 @@ test('Document Mode CLI validates files without importing DSH or the plugin runt
   const cliSource = read('scripts/check-rhythm.mjs');
   assert.equal(cliSource.includes('dsh-'), false);
   assert.equal(cliSource.includes('ctx.'), false);
+});
+
+test('user extension files are separate from official defaults and reject invalid custom ids', async () => {
+  const example = JSON.parse(read('examples/custom-extension.json'));
+  assert.equal(validateExtensionObject(example).ok, true);
+  const bad = structuredClone(example);
+  bad.modules[0].id = 'A';
+  assert.equal(validateExtensionObject(bad).ok, false);
+  const duplicate = structuredClone(example);
+  duplicate.modules.push(structuredClone(example.modules[0]));
+  const result = validateExtensionObject(duplicate);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((issue) => issue.code === 'duplicate_id'));
+  assert.equal(parseExtensionText('\uFEFF' + JSON.stringify(example)).status, 'ok');
+});
+
+test('extension CLI can export a template and initialises without overwriting', async () => {
+  const cli = path.join(root, 'scripts', 'check-extension.mjs');
+  const exported = spawnSync(process.execPath, [cli, '--template'], { cwd: root, encoding: 'utf8' });
+  assert.equal(exported.status, 0, exported.stderr);
+  const template = JSON.parse(exported.stdout);
+  assert.equal(validateExtensionObject(template).ok, true);
+
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-extension-'));
+  try {
+    const target = path.join(dir, 'custom-extension.json');
+    const created = spawnSync(process.execPath, [cli, '--init', target], { cwd: root, encoding: 'utf8' });
+    assert.equal(created.status, 0, created.stderr);
+    const original = await fsp.readFile(target, 'utf8');
+    const again = spawnSync(process.execPath, [cli, '--init', target], { cwd: root, encoding: 'utf8' });
+    assert.equal(again.status, 1);
+    assert.equal(await fsp.readFile(target, 'utf8'), original);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
 });

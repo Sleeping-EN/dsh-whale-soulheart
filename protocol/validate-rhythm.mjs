@@ -111,6 +111,12 @@ function walk(node, value, pathName, issues) {
   }
 }
 
+export function validateAgainstSchema(schemaNode, value) {
+  const issues = [];
+  walk(schemaNode, value, '', issues);
+  return issues;
+}
+
 /**
  * Return a normalized copy containing only fields defined by the shared
  * schema. Unknown fields are intentionally not returned to the Dashboard;

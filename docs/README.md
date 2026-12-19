@@ -22,6 +22,8 @@
 | [一天闭环演练](walkthrough.md) | 想快速理解的人 | 隔离、手动触发的示例与状态快照 |
 | [上下文保护](context-protection.md) | 长期使用者 | DSH 默认压缩机制、50% / 70% / 90% 提醒、示例脚本与边界 |
 | [版本规则](versioning.md) | 使用者、贡献者 | SemVer、自 3.1.0 起的版本策略与历史版本处理 |
+| [插件化实施评估报告](plugin-assessment.md) | 维护者、实现者 | 当前仓库审查、DSH 插件机制、Dashboard 可行性、风险、阶段计划与验收标准 |
+| [Phase 0 决策记录](plugin-phase0-decisions.md) | 维护者、实现者 | 心跳续期、作用域隔离与停用语义的方向、探针计划与放行条件（进行中） |
 | [路线图](../ROADMAP.md) | 使用者、贡献者 | 下一阶段：DSH 插件 MVP 的范围、验收标准与后续方向 |
 | [更新日志](../CHANGELOG.md) | 所有读者 | V1.0 至 V3.2 的主要变更 |
 | [参与贡献](../CONTRIBUTING.md) | 反馈者、文档贡献者 | Issue、Pull Request、隐私要求与文案原则 |

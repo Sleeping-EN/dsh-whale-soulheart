@@ -17,7 +17,7 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 
 **Scope note:** Soulheart does not assert that AI has consciousness, sentience, or human feelings, and does not require users to accept that claim. It is an experimental protocol for observable state, behavior, and memory habits.
 
-The project was initiated by **晟恩** and written by **大肥鱼**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
+The project was initiated by **晟恩** and written by **大肥鱼** and **lumen-openAI**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
 
 ## Modules
 

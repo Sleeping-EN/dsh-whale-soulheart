@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 作者署名加入 `lumen-openAI`，与大肥鱼并列。
+
 ## [3.2.0] - 2026-12-19
 
 ### Added

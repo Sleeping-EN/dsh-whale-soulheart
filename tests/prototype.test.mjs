@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { MODULES, MODULE_IDS } from '../src/core/modules.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function read(relativePath) {
+  return fs.readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+const pkg = JSON.parse(read('package.json'));
+
+test('package manifest declares a DSH Bundle and Client entry', () => {
+  assert.equal(pkg.name, 'dsh-whale-soulheart');
+  assert.equal(pkg.type, 'module');
+  assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml');
+  assert.equal(pkg.dsh?.client?.platform, 'web');
+  assert.equal(pkg.exports['.'], './src/host/index.js');
+  assert.equal(pkg.exports['./client'], './client.js');
+  assert.equal(pkg.exports['./icon'], './icon.svg');
+  assert.equal(pkg.exports['./locale/*.json'], './locale/*.json');
+  assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4');
+  assert.ok(pkg.files.includes('client.js'));
+  assert.ok(pkg.files.includes('src'));
+  assert.ok(pkg.files.includes('icon.svg'));
+  assert.ok(pkg.files.includes('cordis.patch.yml'));
+  assert.ok(pkg.files.includes('locale'));
+});
+
+test('Bundle patch inserts the Soulheart Host row', () => {
+  const patch = read('cordis.patch.yml');
+  assert.match(patch, /^- insert:/m);
+  assert.match(patch, /id: soulheart$/m);
+  assert.match(patch, /name: dsh-whale-soulheart$/m);
+});
+
+test('the Host module exports an apply lifecycle', async () => {
+  const host = await import('../src/host/index.js');
+  assert.equal(typeof host.apply, 'function');
+});
+
+test('A–H module definitions are complete and explicitly documented-only', () => {
+  assert.equal(MODULES.length, 8);
+  assert.deepEqual([...MODULE_IDS], ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+  for (const module of MODULES) {
+    assert.ok(module.name.zh && module.name.en);
+    assert.ok(module.summary.zh && module.summary.en);
+    assert.equal(module.state, 'documented');
+    assert.equal(typeof module.requiresMemory, 'boolean');
+  }
+  assert.deepEqual(
+    MODULES.filter((module) => module.requiresMemory).map((module) => module.id),
+    ['F', 'H'],
+  );
+});
+
+test('the generated client bundle matches the source', () => {
+  const result = execFileSync(process.execPath, ['scripts/build-client.mjs', '--check'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.match(result, /matches the source/);
+});
+
+test('the Client bundle is a ModuleLoader module with a main panel and sidebar entry', () => {
+  const client = read('client.js');
+  assert.match(client, /window\.__ModuleLoader__\.load\(\{/);
+  assert.match(client, /id: 'dsh-whale-soulheart'/);
+  assert.match(client, /ctx\.slots\.inject\('main'/);
+  assert.match(client, /ctx\.slots\.inject\('sidebar\.panellist'/);
+  assert.match(client, /name: 'main', key: 'soulheart'/);
+  assert.match(client, /name: 'sidebar\.panellist',\s+id: 'soulheart'/);
+  assert.equal(client.includes('__SOULHEART_MODULES__'), false);
+  assert.equal(client.includes('__SOULHEART_VERSION__'), false);
+});
+
+test('the prototype does not load private UI packages or embed a page', () => {
+  const client = read('client.js');
+  assert.equal(client.includes('@deepseek-ai/dsh-client-ui-primitives'), false);
+  assert.equal(client.includes('<iframe'), false);
+  assert.equal(client.includes('iframe'), false);
+  assert.equal(client.includes('schedule_create'), false);
+  assert.equal(client.includes('schedule_edit'), false);
+  assert.equal(client.includes('fetch('), false);
+});
+
+test('locale metadata exists for the plugin entry', () => {
+  for (const locale of ['en', 'zh']) {
+    const metadata = JSON.parse(read(`locale/${locale}.json`)).meta;
+    assert.equal(metadata.title, 'Soulheart');
+    assert.ok(metadata.description.length > 20);
+    assert.equal('detail' in metadata, false);
+  }
+});
+
+test('the original icon is a local SVG within the display size limit', () => {
+  const icon = read('icon.svg');
+  assert.match(icon, /^<svg /);
+  assert.match(icon, /viewBox="0 0 64 64"/);
+  assert.equal(/(?:href|src)\s*=\s*["']https?:/i.test(icon), false);
+  assert.ok(Buffer.byteLength(icon) <= 256 * 1024);
+});

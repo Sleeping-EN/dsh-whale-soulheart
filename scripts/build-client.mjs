@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MODULES } from '../src/core/modules.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const templatePath = path.join(root, 'src', 'client', 'index.js');
+const outputPath = path.join(root, 'client.js');
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+
+const template = fs.readFileSync(templatePath, 'utf8');
+let output = template
+  .replace('/*__SOULHEART_MODULES__*/[]', JSON.stringify(MODULES, null, 2))
+  .replace('/*__SOULHEART_VERSION__*/""', JSON.stringify(packageJson.version));
+
+if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VERSION__')) {
+  throw new Error('client template placeholders were not replaced');
+}
+
+if (process.argv.includes('--check')) {
+  const current = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8') : '';
+  if (current !== output) {
+    process.stderr.write('client.js is stale: run "npm run build".\n');
+    process.exit(1);
+  }
+  process.stdout.write('client.js matches the source and package version.\n');
+} else {
+  fs.writeFileSync(outputPath, output, 'utf8');
+  process.stdout.write(`built client.js (${output.length} bytes, version ${packageJson.version})\n`);
+}

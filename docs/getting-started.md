@@ -2,7 +2,7 @@
 
 本指南面向首次使用 Soulheart 的读者，建议按「确认环境 → 选择模块 → 准备状态文件 → 配置任务 → 试运行」的顺序操作。
 
-Soulheart 3.2.1 为**文档协议**，不提供可安装的插件程序。使用方式是由 DSH 助手阅读本仓库文档，再协助完成提示词、状态文件与定时任务的配置。
+Soulheart 3.3.0 同时包含**文档协议**与第一版可安装的只读插件原型。本文说明不依赖插件的文档配置方式：由 DSH 助手阅读本仓库文档，再协助完成提示词、状态文件与定时任务的配置。插件原型的安装与边界见 [原型说明](prototype.md)；它目前不读取 `rhythm.json`，也不管理心跳任务。
 
 ## 1. 确认环境
 
@@ -41,7 +41,7 @@ Soulheart 使用一份本地 JSON 保存作息、心情、梦、纪念日与日�
 将本仓库放入 DSH 可读取的 workspace 位置，然后在新对话或专用会话中发送：
 
 ```text
-请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.2.1 文档版）。
+请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.3.0 文档版）。
 先让我选择模块，只问已选模块所需的最少参数；未选中的模块不要写进提示词，也不要读取或要求我填写对应字段。
 不要改动我已安装的其他插件、其他定时任务或现有 rhythm.json；需要新建或修改 Soulheart 专用任务前，先把计划给我确认。
 ```
@@ -108,7 +108,7 @@ Soulheart 只应修改自己的专用任务与 `rhythm.json`。出现问题时�
 
 | 常见问题 | 建议处理 |
 | --- | --- |
-| 将 `npm install dsh-whale-soulheart` 误认为安装插件 | 当前包只包含文档，没有可执行入口，也不会新增 DSH 工具 |
+| 把 `npm install` 当成安装原型插件 | 仅安装 npm 包不会接入 DSH；请在 DSH 的插件管理中用本地目录安装，见 [原型说明](prototype.md) |
 | 使用其他聊天或心跳任务的 id 填入模板 | 新建 Soulheart 专用任务，仅填写该任务自己的 id |
 | 将 `examples/rhythm.json` 当作真实状态 | 先复制为个人文件再修改；已有文件应先备份 |
 | 直接覆盖旧 `rhythm.json` | 先备份；合并时保留 `pending`、`dates` 等已有信息 |

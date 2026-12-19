@@ -7,9 +7,9 @@
 **Soulheart (`dsh-whale-soulheart`) is a companionship and growth framework for AI agents running on DeepSeek Harness (DSH).**
 
 > [!IMPORTANT]
-> **Status: V3.2 / 3.2.1 is a documentation protocol, not an executable DSH plugin.** This repository currently contains no plugin runtime code. The npm package of the same name contains documentation, templates, and examples only; `npm install` will not add tools or a UI to DSH.
+> **Status: V3.3 / 3.3.0 is the first runnable native DSH plugin prototype.** It can be installed and opened from the sidebar as a read-only Dashboard.
 >
-> The next milestone is an installable DSH plugin MVP. See [ROADMAP.md](ROADMAP.md).
+> The prototype does not read `rhythm.json`, does not create or change scheduled tasks, and does not access memory. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the prototype guide](docs/prototype.md) for installation, verification, and limits.
 
 ## What it is
 
@@ -18,6 +18,17 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 **Scope note:** Soulheart does not assert that AI has consciousness, sentience, or human feelings, and does not require users to accept that claim. It is an experimental protocol for observable state, behavior, and memory habits.
 
 The project was initiated by **晟恩** and written by **大肥鱼** and **lumen-openAI**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
+
+## Plugin prototype (3.3.0)
+
+The first runnable DSH native plugin prototype is included in this repository. After installing and enabling it, the sidebar shows a **Soulheart** entry that opens a read-only Dashboard:
+
+- **Overview**: today, heartbeat, dream, mood, dates, and module enablement cards;
+- **Modules**: the A–H definitions and their current documented-only state;
+- explicit empty states such as “Not connected” or “No records” — no sample data is presented as real;
+- no `rhythm.json` reads or writes, no scheduled-task changes, no memory access, and no Agent-wide prompt or tool injection.
+
+See [the prototype guide](docs/prototype.md) for installation, verification, tests, and limits (currently in Chinese).
 
 ## Modules
 
@@ -50,14 +61,14 @@ DSH must be running for scheduled tasks to be delivered. Scheduling and compacti
 
 `dsh-memory-engine` is an independently maintained third-party plugin, not a bundled part of Soulheart. See its [GitHub repository](https://github.com/jiudouliang/dsh-memory-engine) or [npm page](https://www.npmjs.com/package/dsh-memory-engine) for installation and compatibility. Soulheart only specifies where F and H use its tools.
 
-## Quick start
+## Quick start (documentation protocol)
 
 1. Read [the module guide](docs/modules.md) and decide which modules to enable.
 2. Put this repository in a workspace accessible to DSH. **Do not commit your real `rhythm.json`.**
 3. Send the following request in DSH:
 
    ```text
-   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.2.1 (documentation edition).
+   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.3.0 (documentation edition).
    First let me choose which modules to enable, then ask only the minimum parameters required by the selected modules. Do not include unselected modules in the prompt, and do not read or request their fields.
    Do not modify my installed plugins, other scheduled tasks, or my existing rhythm.json. Before creating or editing the dedicated Soulheart task, show me your plan for confirmation.
    ```
@@ -67,13 +78,14 @@ DSH must be running for scheduled tasks to be delivered. Scheduling and compacti
 
 The detailed guides and prompt templates are currently written in Chinese. This English page is an overview; it does not replace those guides.
 
-> This release does not provide an executable plugin entry point, and `npm install` is not part of the setup. Follow the steps above with the help of a DSH assistant.
+> The steps above configure the documentation protocol without the plugin. The prototype Dashboard does not replace them. See [the prototype guide](docs/prototype.md) to try the plugin.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
+| [Prototype guide](docs/prototype.md) | Installation, verification record, tests, and limits of the first runnable plugin prototype |
 | [Getting started](docs/getting-started.md) | Requirements, configuration, trial run, rollback, and common issues |
 | [Module guide](docs/modules.md) | Responsibilities, fields, and questions for A–H |
 | [rhythm.json fields](docs/rhythm-json.md) | State fields, midnight handling, and examples |
@@ -87,7 +99,7 @@ The detailed guides and prompt templates are currently written in Chinese. This 
 
 ## Version
 
-Current version: **3.2.1** (short form: **V3.2**). Version 3.1.0 is the first public baseline.
+Current version: **3.3.0** (short form: **V3.3**). Version 3.1.0 is the first public baseline.
 
 Starting with 3.1.0, Soulheart follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): increment MAJOR for incompatible changes, MINOR for backward-compatible additions, and PATCH for backward-compatible fixes. See [Versioning](docs/versioning.md) for details.
 

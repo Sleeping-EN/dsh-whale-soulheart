@@ -1,9 +1,31 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "3.2.1",
-  "description": "Soulheart：面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。当前版本仅包含文档协议与示例，不是可执行插件。",
+  "version": "3.3.0",
+  "description": "Soulheart：面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。当前是可安装的原生插件原型：提供侧栏入口与只读总览；状态、心跳与记忆尚未接入。",
   "license": "MIT",
   "author": "晟恩、大肥鱼、lumen-openAI",
+  "type": "module",
+  "main": "./src/host/index.js",
+  "exports": {
+    ".": "./src/host/index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
   "homepage": "https://github.com/Sleeping-EN/dsh-whale-soulheart#readme",
   "bugs": {
     "url": "https://github.com/Sleeping-EN/dsh-whale-soulheart/issues"
@@ -17,7 +39,9 @@
     "dsh",
     "soulheart",
     "ai-companion",
-    "documentation"
+    "documentation",
+    "dsh-plugin",
+    "prototype"
   ],
   "files": [
     "README.md",
@@ -28,9 +52,17 @@
     "LICENSE",
     "docs",
     "examples",
-    "scripts"
+    "scripts",
+    "src",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg"
   ],
   "scripts": {
-    "check": "node scripts/check-docs.mjs"
+    "build": "node scripts/build-client.mjs",
+    "build:check": "node scripts/build-client.mjs --check",
+    "test": "node --test",
+    "check": "node scripts/check-docs.mjs && npm run build:check && npm test"
   }
 }

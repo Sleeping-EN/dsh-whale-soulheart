@@ -10,6 +10,20 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-19
+
+### Added
+
+- 第一版可安装的 DSH 原生插件原型：Bundle 清单、Host 入口、Client 入口、locale 与原创图标。
+- 原生 Dashboard：`main` 主面板与侧栏 `Soulheart` 入口，只读 Overview 与 Modules 页面；未连接数据以“未连接 / 暂无记录”展示，不使用演示数据。
+- A–H 共享模块定义与原型构建脚本（由 `src/client/index.js` 生成 `client.js`）。
+- 原型说明、运行截图与 Node 测试。
+
+### Changed
+
+- README、路线图与文档导航改为 3.3.0 原型状态；文档协议仍保留，完整 MVP 与 Phase 0 尚未完成。
+- 文档中的当前版本由 3.2.1 更新为 3.3.0。
+
 ## [3.2.1] - 2026-12-19
 
 ### Added

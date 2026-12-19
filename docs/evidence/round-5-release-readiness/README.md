@@ -39,4 +39,4 @@
 | `25-build-check.log` / `26-final-check.log` | build:check、在线 Ajv、最终 check |
 | `27-document-mode-cli-smoke.log` | 无 node_modules 的独立 cwd：Document CLI init/set/export/read 全成功 |
 
-最终 check：45 Markdown / 333 links / 20 JSON，98/98 tests，55 Schema 0 差异。证据目录被 `npm pack` 排除，不会进入可安装包。
+最终 check：45 Markdown / 333 links / 21 JSON，98/98 tests，55 Schema 0 差异。证据目录被 `npm pack` 排除，不会进入可安装包。

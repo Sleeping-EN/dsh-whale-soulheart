@@ -7,9 +7,20 @@
 **Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。**
 
 > [!IMPORTANT]
-> 当前版本 **3.4.0** 是 Phase 1.5 的可安装 DSH 原生插件原型：Host 只读读取真实 `rhythm.json`，Dashboard 展示真实状态与错误分类，并查询符合 Soulheart 协议特征的心跳任务。
+> 最新公开发布版本 **3.4.0** 是 Phase 1.5 的可安装 DSH 原生插件原型：Host 只读读取真实 `rhythm.json`，Dashboard 展示真实状态与错误分类，并查询符合 Soulheart 协议特征的心跳任务。
 >
-> 插件不写入 `rhythm.json`，不创建、续期或修改定时任务，也不读取记忆或注入全局 Agent 提示/工具；A–H 仍以文档协议为主。完整插件 MVP 与 Phase 0 尚未完成。安装步骤、验收记录与边界见 [Phase 1.5 报告](docs/phase-1.5.md)。
+> 3.4.0 发布版不写入 `rhythm.json`，不创建、续期或修改定时任务，也不读取记忆或注入全局 Agent 提示/工具；A–H 仍以文档协议为主。完整插件 MVP 与 Phase 0 尚未完成。安装步骤、验收记录与边界见 [Phase 1.5 报告](docs/phase-1.5.md)。
+
+## Candidate 4.0 开发中（未发布）
+
+当前 `main` 正在推进双模式架构与兼容性，**不是新的正式版本，也没有发布 4.0.0**。候选阶段已完成的部分：
+
+- `protocol/` 成为独立的共享协议目录：状态 Schema、A–H 模块定义、用户扩展规范；`src/` 中的插件读取它，Document Mode 可以通过 `node scripts/check-rhythm.mjs <文件>` 独立验证。
+- Dashboard 新增**数据源**页：选择已有文件、导入 JSON、新建最小模板、迁移预览与确认、备份列表和恢复；没有 `rhythm.json` 也能安装、启用并打开 Dashboard。
+- 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。
+- 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
+
+正式版本号、完整验收状态与待决定事项见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)；共享格式见 [Soulheart Protocol](protocol/README.md)。
 
 ## 项目简介
 
@@ -17,14 +28,14 @@
 
 项目由 **晟恩** 发起，**大肥鱼、lumen-openAI** 执笔。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
 
-## 插件原型（3.4.0）
+## 已发布插件原型（3.4.0）
 
 Phase 1.5 原型已包含在本仓库。安装并启用后，DSH 侧栏会出现 **Soulheart** 入口，点击即可打开只读 Dashboard：
 
 - **真实只读状态**：Host 读取并校验 `rhythm.json`；成功、未配置、文件缺失、JSON 格式、字段、版本与不可读问题分别提示。读取失败时不显示默认值。
 - **心跳观测**：查询宿主已有任务，只显示同时匹配自身任务 id、`rhythm.json` 与 Soulheart 标记的任务；显示启用状态、下一次时间与最近投递时间。不创建、不续期、不修改任务，“已投递”不代表 AI 已完成。
 - **Overview / Modules**：Overview 展示真实状态、错误、心跳与归属说明；Modules 仍只是 A–H 定义与“文档协议 · 未接入”状态。
-- 不写 `rhythm.json`，不读记忆，也不往全局注入 Agent 提示或工具。
+- 3.4.0 发布版不写 `rhythm.json`，不读记忆，也不往全局注入 Agent 提示或工具；当前 `main` 的候选改动见上文。
 
 安装方法、测试命令与边界见 [原型说明](docs/prototype.md)；逐项验收与已知风险见 [Phase 1.5 报告](docs/phase-1.5.md)。
 
@@ -81,6 +92,8 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 | 文档 | 内容 |
 | --- | --- |
 | [文档导航](docs/README.md) | 全部文档的入口 |
+| [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md) | 未发布候选阶段的双模式、兼容、迁移与安全边界 |
+| [Soulheart Protocol](protocol/README.md) | 独立于插件的共享 Schema、模块定义与扩展规范 |
 | [插件原型说明](docs/prototype.md) | 3.4.0 原型的安装、运行截图与边界 |
 | [Phase 1.5 报告](docs/phase-1.5.md) | 真实状态读取、心跳观测、生命周期与验收结果 |
 | [开始使用](docs/getting-started.md) | 先决条件、配置步骤、试运行、回滚与常见问题 |
@@ -97,7 +110,7 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 
 ## 版本
 
-当前版本：**3.4.0**。3.1.0 是首个公开基线。
+最新公开发布版本：**3.4.0**。3.1.0 是首个公开基线；`main` 的 Candidate 4.0 尚未发布。
 
 自 3.1.0 起，本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)：发生不兼容变更时递增 MAJOR，向后兼容地新增能力时递增 MINOR，向后兼容地修复时递增 PATCH。3.1.0 之前的版本是内部迭代稿，保留历史编号，不追溯改号。详见 [版本规则](docs/versioning.md)。
 

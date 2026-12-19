@@ -10,6 +10,16 @@
 
 ## [Unreleased]
 
+> 状态：Candidate 4.0 开发中；正式版本号未决定，尚未发布。以下为当前 `main` 的未发布进展，不是 4.0.0 发布说明。
+
+- Candidate 4.0（未发布）双模式基础：新增独立 [protocol/](protocol/README.md)，共享状态 Schema、A–H 模块定义与用户扩展规范；插件从该目录读取定义。
+- 新增 Document Mode 的独立验证命令 `node scripts/check-rhythm.mjs <文件>`；只依赖 Node 标准库，不接入 DSH，不显示或修改状态正文。
+- Dashboard 新增数据源页：选择/清除已保存的数据源、新建最小模板、导入 JSON 文件、预览/确认旧格式迁移、列出备份与恢复备份。
+- Soulheart 本地数据源设置位于 DSH_HOME 下的独立设置文件；数据源优先级为“已保存来源 → 环境变量 → 3.4 兼容自动发现 → 未配置”。无 `rhythm.json` 也可安装、启用并打开 Dashboard。
+- 受控写入：初始化不覆盖已有文件；写入前做 Schema 与 revision 冲突检查，备份、原子写入后回读；支持恢复备份。真实状态正文仍不会通过 Agent 工具或全局提示写入。
+- 兼容 Windows 编辑器写入的 UTF-8 BOM；状态文件、迁移、导入与恢复统一使用同一解析边界。
+- 测试新增设置持久化、无文件未配置、新建、导入、迁移、备份恢复、外部修改冲突、BOM 与共享协议/Document Mode CLI。
+
 ## [3.4.0] - 2026-12-19
 
 ### Added

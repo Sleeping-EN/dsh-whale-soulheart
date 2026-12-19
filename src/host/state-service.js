@@ -1,17 +1,19 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { parseStateText } from '../core/state.js';
 import { selectSoulheartTasks } from '../core/heartbeat.js';
+import { readSettings, defaultSettingsPath } from './settings-store.js';
 
 function publicSource(source) {
   return { path: source.path, displayPath: source.displayPath, basis: source.basis };
 }
 
 /**
- * Resolve the user's rhythm.json without accepting a path from the Client.
- * Priority: explicit environment override, DSH default workspace, then the
- * workspace that contains this checkout. If several candidates exist, the
- * first existing file wins and its basis is returned to the Dashboard.
+ * Resolve the user's rhythm.json. A saved preference or explicit environment
+ * override is authoritative, even when its file is missing. Only when neither
+ * exists does the 3.4-compatible auto discovery run. Auto candidates that do
+ * not exist produce "unconfigured", not a fabricated default file.
  */
 export async function resolveStateSource({
   ctx,
@@ -19,14 +21,29 @@ export async function resolveStateSource({
   env = process.env,
   stat = fsp.stat,
   cwd = null,
+  configuredSourcePath = null,
 } = {}) {
-  const candidates = [];
-  const explicit = typeof env.SOULHEART_STATE_FILE === 'string' ? env.SOULHEART_STATE_FILE.trim() : '';
-  if (explicit) {
-    const absolute = path.resolve(explicit);
-    candidates.push({ path: absolute, displayPath: path.basename(absolute), basis: 'environment' });
+  const probeExplicit = async (sourcePath, basis) => {
+    const absolute = path.resolve(sourcePath);
+    const candidate = { path: absolute, displayPath: path.basename(absolute), basis };
+    try {
+      await stat(absolute);
+      return { ...candidate, exists: true };
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return { ...candidate, exists: false };
+      // Let the read call report EACCES/EISDIR instead of hiding it as missing.
+      return { ...candidate, exists: true };
+    }
+  };
+
+  if (typeof configuredSourcePath === 'string' && configuredSourcePath.trim()) {
+    return probeExplicit(configuredSourcePath.trim(), 'configured');
   }
 
+  const explicit = typeof env.SOULHEART_STATE_FILE === 'string' ? env.SOULHEART_STATE_FILE.trim() : '';
+  if (explicit) return probeExplicit(explicit, 'environment');
+
+  const candidates = [];
   let defaultDirectory;
   try {
     defaultDirectory = ctx?.get?.('workingDirectory')?.defaultDirectory;
@@ -52,7 +69,6 @@ export async function resolveStateSource({
   }
 
   const seen = new Set();
-  let firstMissing = null;
   for (const candidate of candidates) {
     const key = process.platform === 'win32' ? candidate.path.toLowerCase() : candidate.path;
     if (seen.has(key)) continue;
@@ -60,10 +76,8 @@ export async function resolveStateSource({
     try {
       const info = await stat(candidate.path);
       if (info.isFile()) return { ...candidate, exists: true };
-      firstMissing ??= { ...candidate, exists: false };
     } catch (error) {
       if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
-        firstMissing ??= { ...candidate, exists: false };
         continue;
       }
       // The path exists but cannot be inspected. Let the read call report the
@@ -71,11 +85,15 @@ export async function resolveStateSource({
       return { ...candidate, exists: true };
     }
   }
-  return firstMissing;
+  return null;
 }
 
 function statusForSource(source) {
   return source ? publicSource(source) : null;
+}
+
+function sha256(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
 /**
@@ -89,8 +107,10 @@ export function createStateService({
   stat = fsp.stat,
   readFile = fsp.readFile,
   now = () => new Date(),
+  settingsPath,
 } = {}) {
   const activity = [];
+  const settingsFile = settingsPath ?? defaultSettingsPath({ env });
 
   function record(kind, status) {
     activity.push({ at: now().toISOString(), kind, status });
@@ -98,22 +118,27 @@ export function createStateService({
   }
 
   async function readState() {
+    const settingsLoaded = await readSettings(settingsFile);
+    const configuredSourcePath = settingsLoaded.status === 'ok'
+      && typeof settingsLoaded.settings?.sourcePath === 'string'
+      ? settingsLoaded.settings.sourcePath
+      : null;
     let source;
     try {
-      source = await resolveStateSource({ ctx, packageRoot, env, stat });
+      source = await resolveStateSource({ ctx, packageRoot, env, stat, configuredSourcePath });
     } catch {
       record('state.read', 'unconfigured');
-      return { status: 'unconfigured', source: null, data: null };
+      return { status: 'unconfigured', source: null, data: null, settings: settingsLoaded.status };
     }
     if (!source) {
       record('state.read', 'unconfigured');
-      return { status: 'unconfigured', source: null, data: null };
+      return { status: 'unconfigured', source: null, data: null, settings: settingsLoaded.status };
     }
 
     const exposedSource = statusForSource(source);
     if (!source.exists) {
       record('state.read', 'missing');
-      return { status: 'missing', source: exposedSource, data: null };
+      return { status: 'missing', source: exposedSource, data: null, settings: settingsLoaded.status };
     }
 
     let text;
@@ -127,20 +152,22 @@ export function createStateService({
         source: exposedSource,
         data: null,
         errorCode: typeof error?.code === 'string' ? error.code : 'UNKNOWN',
+        settings: settingsLoaded.status,
       };
     }
 
     const parsed = parseStateText(text);
+    const revision = sha256(text);
     if (parsed.status === 'ok') {
       record('state.read', 'ok');
-      return { status: 'ok', source: exposedSource, data: parsed.data };
+      return { status: 'ok', source: exposedSource, data: parsed.data, revision, settings: settingsLoaded.status };
     }
     if (parsed.status === 'invalid-shape' || parsed.status === 'incompatible-version') {
       record('state.read', parsed.status);
-      return { status: parsed.status, source: exposedSource, data: null, issues: parsed.issues };
+      return { status: parsed.status, source: exposedSource, data: null, issues: parsed.issues, revision, settings: settingsLoaded.status };
     }
     record('state.read', 'invalid-json');
-    return { status: 'invalid-json', source: exposedSource, data: null };
+    return { status: 'invalid-json', source: exposedSource, data: null, revision, settings: settingsLoaded.status };
   }
 
   /**

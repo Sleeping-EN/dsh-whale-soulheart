@@ -56,6 +56,12 @@ test('invalid JSON is distinct from a shape error', () => {
   assert.equal(parseStateText('[]').status, 'invalid-shape');
 });
 
+test('a UTF-8 BOM from Windows editors is tolerated when parsing JSON', () => {
+  const result = parseStateText('\uFEFF' + JSON.stringify(validState()));
+  assert.equal(result.status, 'ok');
+  assert.equal(result.data.date, '2026-01-01');
+});
+
 test('an explicit unsupported schema_version is reported as incompatible', () => {
   const result = validateStateObject({ ...validState(), schema_version: 2 });
   assert.equal(result.ok, false);

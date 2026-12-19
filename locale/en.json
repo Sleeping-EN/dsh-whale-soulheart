@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Soulheart",
-    "description": "Soulheart Phase 1.5 plugin prototype: a native DSH sidebar entry, a read-only service for the real rhythm.json, and heartbeat task observation. State edits, automatic task renewal, and memory are not connected yet."
+    "description": "Soulheart Candidate 4.0 (in development): a native DSH sidebar entry, shared protocol, data-source selection and setup, migration, and backups. Heartbeat stays read-only; A–H and memory are not connected."
   }
 }

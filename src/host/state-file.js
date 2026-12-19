@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { validateStateObject } from '../core/state.js';
 
 /**
@@ -57,6 +57,10 @@ function formatJson(state) {
   return `${JSON.stringify(state, null, 2)}\n`;
 }
 
+export function contentRevision(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
 /**
  * Validate, write to a same-directory temporary file, back up the previous
  * file, sync, and rename. The original file is never opened for writing.
@@ -81,6 +85,7 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
   const backupPath = `${absolute}.bak-${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${random()}`;
   let backupCreated = false;
   let tempCreated = false;
+  const nextText = formatJson(nextState);
 
   try {
     let current = null;
@@ -89,6 +94,15 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') {
         return { ok: false, code: 'read-failed', detail: errorCode(error) };
+      }
+    }
+
+    const currentRevision = current === null ? null : contentRevision(current);
+    if (options.expectedRevision !== undefined) {
+      const expected = options.expectedRevision;
+      const conflict = expected === null ? current !== null : expected !== currentRevision;
+      if (conflict) {
+        return { ok: false, code: 'revision-conflict', currentRevision };
       }
     }
 
@@ -105,7 +119,7 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
     try {
       handle = await ops.open(tempPath, 'wx');
       tempCreated = true;
-      await handle.writeFile(formatJson(nextState), 'utf8');
+      await handle.writeFile(nextText, 'utf8');
       await handle.sync();
     } catch (error) {
       return { ok: false, code: 'write-failed', detail: errorCode(error) };
@@ -123,7 +137,8 @@ async function writeStateAtomicallyUnlocked(filePath, nextState, options = {}) {
     return {
       ok: true,
       backupPath: backupCreated ? backupPath : null,
-      bytesWritten: Buffer.byteLength(formatJson(nextState)),
+      bytesWritten: Buffer.byteLength(nextText),
+      revision: contentRevision(nextText),
     };
   } finally {
     if (tempCreated) await unlinkQuietly(ops, tempPath);

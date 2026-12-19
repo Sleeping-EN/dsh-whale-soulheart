@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/protocol/rhythm.schema.json",
+  "title": "Soulheart rhythm.json — schema version 1",
+  "description": "Host-independent state schema. Required core fields match the Phase 1.5 validator. Unknown fields are allowed and must be preserved by writers. schema_version is optional for compatibility with unversioned legacy files.",
+  "type": "object",
+  "required": [
+    "date",
+    "sleep_at",
+    "wake_at",
+    "last_speak"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Optional state format version. Missing means version 1; any other explicit version is incompatible."
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The local day this state belongs to."
+    },
+    "sleep_at": {
+      "type": "string",
+      "format": "time",
+      "description": "Sleep start in local 24-hour HH:mm."
+    },
+    "wake_at": {
+      "type": "string",
+      "format": "time",
+      "description": "Wake time in local 24-hour HH:mm; may cross midnight."
+    },
+    "last_speak": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the assistant last spoke proactively."
+    },
+    "mood": {
+      "type": "string"
+    },
+    "dream": {
+      "type": "string"
+    },
+    "sleep_quality": {
+      "type": "string"
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "date"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "today_plan": {
+      "type": "string"
+    },
+    "next_question": {
+      "type": "string"
+    },
+    "diary_last": {
+      "type": "string",
+      "format": "date"
+    },
+    "context_reminded": {
+      "type": "string",
+      "enum": [
+        "",
+        "50",
+        "70",
+        "90"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

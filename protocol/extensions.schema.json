@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/protocol/extensions.schema.json",
+  "title": "Soulheart user extension manifest — candidate",
+  "description": "A user-owned document for custom rules and future custom modules. Official protocol files are never edited by this manifest. The 3.4-derived runtime does not execute extensions yet.",
+  "type": "object",
+  "required": ["protocolVersion"],
+  "properties": {
+    "protocolVersion": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(custom|user)\\.[A-Za-z0-9_.-]+$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": {
+            "type": "string"
+          },
+          "extends": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

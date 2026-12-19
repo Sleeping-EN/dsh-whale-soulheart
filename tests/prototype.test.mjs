@@ -98,9 +98,20 @@ test('the Host only lists schedule tasks and never calls a mutation API', () => 
   assert.equal(/\.on\(['"]/.test(host), false);
 });
 
-test('the state RPC does not import or expose the future write path', () => {
-  assert.equal(read('src/host/state-service.js').includes('state-file'), false);
-  assert.equal(read('src/host/rpc.js').includes('state-file'), false);
+test('mutations are explicit user RPC methods with confirmation checks, not Agent tools', () => {
+  const rpc = read('src/host/rpc.js');
+  const data = read('src/host/data-service.js');
+  for (const method of ['source.select', 'state.initialize', 'state.import', 'migration.apply', 'backups.restore']) {
+    assert.equal(rpc.includes(`'${method}'`), true, method);
+  }
+  assert.match(data, /if \(confirm !== true\) return failure\('confirmation-required'\)/);
+  for (const hostFile of ['src/host/index.js', 'src/host/rpc.js', 'src/host/data-service.js']) {
+    const source = read(hostFile);
+    assert.equal(source.includes('ctx.tools'), false, hostFile);
+    assert.equal(source.includes('ctx.systemPrompt'), false, hostFile);
+    assert.equal(source.includes('schedule.create'), false, hostFile);
+    assert.equal(source.includes('schedule_edit'), false, hostFile);
+  }
 });
 
 test('the prototype does not load private UI packages or embed a page', () => {

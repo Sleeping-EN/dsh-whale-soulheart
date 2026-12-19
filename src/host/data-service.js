@@ -1,0 +1,296 @@
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { parseStateText, validateStateObject } from '../core/state.js';
+import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
+import { writeStateAtomically, contentRevision } from './state-file.js';
+import { setSourcePath, clearSourcePath } from './settings-store.js';
+
+const MAX_IMPORT_BYTES = 1024 * 1024;
+const knownFields = new Set(Object.keys(RHYTHM_SCHEMA.properties ?? {}));
+
+function localDate(date) {
+  const value = date ?? new Date();
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
+function unchangedSource(source) {
+  return { path: source.path, displayPath: source.displayPath, basis: source.basis };
+}
+
+function validAbsolutePath(value) {
+  return typeof value === 'string' && value.trim().length > 0 && path.isAbsolute(value.trim());
+}
+
+function failure(code, extra = {}) {
+  return { ok: false, code, ...extra };
+}
+
+/**
+ * User-initiated mutations for the local state adapter. Every method is called
+ * only after an explicit Dashboard action; there is no Agent tool. Reads and
+ * writes are intentionally separate services so the read path stays simple.
+ */
+export function createDataService({
+  ctx,
+  packageRoot = null,
+  env = process.env,
+  now = () => new Date(),
+  settingsPath,
+  stateService,
+  readFile = fsp.readFile,
+  stat = fsp.stat,
+  readdir = fsp.readdir,
+} = {}) {
+  if (!stateService) throw new Error('createDataService requires stateService');
+
+  async function snapshotAfterChange() {
+    return await stateService.snapshot();
+  }
+
+  async function selectSource({ path: rawPath, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    const absolute = path.resolve(rawPath.trim());
+    let info;
+    try {
+      info = await stat(absolute);
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return failure('file-not-found');
+      return failure('unreadable', { detail: typeof error?.code === 'string' ? error.code : 'UNKNOWN' });
+    }
+    if (info.isFile?.() === false) return failure('not-a-file');
+    const saved = await setSourcePath(settingsPath, absolute, { now });
+    if (!saved.ok) return failure('settings-write-failed', { detail: saved.code });
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
+  async function clearSource({ confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    const cleared = await clearSourcePath(settingsPath, { now });
+    if (!cleared.ok) return failure('settings-write-failed', { detail: cleared.code });
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
+  function starterState(input = {}) {
+    const date = input.date ?? localDate(now());
+    return {
+      schema_version: 1,
+      date,
+      sleep_at: input.sleep_at ?? '23:00',
+      wake_at: input.wake_at ?? '07:00',
+      last_speak: input.last_speak ?? now().toISOString(),
+    };
+  }
+
+  async function statTarget(absolute) {
+    try {
+      const info = await stat(absolute);
+      return { exists: true, info };
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return { exists: false };
+      return { exists: true, error };
+    }
+  }
+
+  async function initialize({ path: rawPath, confirm, date, sleep_at, wake_at, last_speak } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    const absolute = path.resolve(rawPath.trim());
+    const target = await statTarget(absolute);
+    if (target.error) return failure('unreadable', { detail: typeof target.error.code === 'string' ? target.error.code : 'UNKNOWN' });
+    if (target.exists) return failure('target-exists');
+    const next = starterState({ date, sleep_at, wake_at, last_speak });
+    const check = validateStateObject(next);
+    if (!check.ok) return failure('invalid-state', { issues: check.issues });
+
+    const written = await writeStateAtomically(absolute, next, { expectedRevision: null, now: () => now().getTime() });
+    if (!written.ok) return failure(written.code, written);
+
+    const verified = await readFile(absolute, 'utf8');
+    const parsed = parseStateText(verified);
+    if (parsed.status !== 'ok') return failure('verify-failed', { path: absolute });
+
+    const selected = await setSourcePath(settingsPath, absolute, { now });
+    if (!selected.ok) {
+      return failure('settings-write-failed', { detail: selected.code, fileCreated: true, path: absolute });
+    }
+    return { ok: true, snapshot: await snapshotAfterChange(), created: absolute };
+  }
+
+  async function importState({ path: rawPath, text, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof text !== 'string') return failure('import-text-required');
+    if (Buffer.byteLength(text, 'utf8') > MAX_IMPORT_BYTES) return failure('import-too-large');
+
+    let document;
+    try {
+      document = parseJsonText(text);
+    } catch {
+      return failure('invalid-json');
+    }
+    const validation = validateStateObject(document);
+    if (!validation.ok) return failure(validation.code === 'incompatible-version' ? 'incompatible-version' : 'invalid-shape', { issues: validation.issues });
+
+    const absolute = path.resolve(rawPath.trim());
+    const target = await statTarget(absolute);
+    if (target.error) return failure('unreadable');
+    if (target.exists) return failure('target-exists');
+    const written = await writeStateAtomically(absolute, document, { expectedRevision: null, now: () => now().getTime() });
+    if (!written.ok) return failure(written.code, written);
+    const verified = parseStateText(await readFile(absolute, 'utf8'));
+    if (verified.status !== 'ok') return failure('verify-failed');
+    const selected = await setSourcePath(settingsPath, absolute, { now });
+    if (!selected.ok) return failure('settings-write-failed', { fileCreated: true, path: absolute });
+    return { ok: true, snapshot: await snapshotAfterChange(), imported: absolute };
+  }
+
+  async function migrationDocument() {
+    const state = await stateService.readState();
+    if (state.status !== 'ok') {
+      return { ok: false, state, status: state.status, issues: state.issues ?? [] };
+    }
+    let text;
+    try {
+      text = await readFile(state.source.path, 'utf8');
+    } catch {
+      return { ok: false, state, status: 'unreadable' };
+    }
+    let document;
+    try {
+      document = parseJsonText(text);
+    } catch {
+      return { ok: false, state, status: 'invalid-json' };
+    }
+    return { ok: true, state, text, document, revision: contentRevision(text) };
+  }
+
+  function unknownFields(document) {
+    return Object.keys(document).filter((field) => !knownFields.has(field)).sort();
+  }
+
+  async function previewMigration() {
+    const current = await migrationDocument();
+    if (!current.ok) {
+      return { ok: true, status: 'blocked', reason: current.status, issues: current.issues ?? [] };
+    }
+    const fields = unknownFields(current.document);
+    if (Object.hasOwn(current.document, 'schema_version')) {
+      return { ok: true, status: 'not-needed', revision: current.revision, preservedUnknownFields: fields };
+    }
+    return {
+      ok: true,
+      status: 'ready',
+      revision: current.revision,
+      changes: [{ path: 'schema_version', kind: 'add', to: 1 }],
+      preservedUnknownFields: fields,
+      summary: { legacyUnversioned: true, targetSchemaVersion: 1, preservedFieldCount: fields.length },
+    };
+  }
+
+  async function migrate({ expectedRevision, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    const current = await migrationDocument();
+    if (!current.ok) return failure('migration-blocked', { detail: current.status });
+    if (Object.hasOwn(current.document, 'schema_version')) return failure('nothing-to-migrate');
+    if (current.revision !== expectedRevision) {
+      return failure('revision-conflict', { currentRevision: current.revision });
+    }
+    const next = { schema_version: 1, ...current.document };
+    const validation = validateStateObject(next);
+    if (!validation.ok) return failure('invalid-shape', { issues: validation.issues });
+    const written = await writeStateAtomically(current.state.source.path, next, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = await migrationDocument();
+    if (!verified.ok || verified.document.schema_version !== 1) {
+      // The original text is held in the backup from the same write. Try to
+      // restore it before reporting failure.
+      let restored = false;
+      if (written.backupPath) {
+        try {
+          const backupText = await readFile(written.backupPath, 'utf8');
+          const backupDocument = parseJsonText(backupText);
+          const restore = await writeStateAtomically(current.state.source.path, backupDocument, { now: () => now().getTime() });
+          restored = restore.ok === true;
+        } catch {
+          restored = false;
+        }
+      }
+      return failure('verify-failed', { restored, backupPath: written.backupPath });
+    }
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
+  async function listBackups() {
+    const state = (await stateService.readState());
+    if (!state.source) return { ok: true, backups: [] };
+    const directory = path.dirname(state.source.path);
+    const base = path.basename(state.source.path);
+    let names;
+    try {
+      names = await readdir(directory);
+    } catch {
+      return { ok: false, code: 'read-failed' };
+    }
+    const backups = [];
+    for (const name of names) {
+      if (!name.startsWith(`${base}.bak-`)) continue;
+      try {
+        const info = await stat(path.join(directory, name));
+        backups.push({ name, size: info.size, mtimeMs: info.mtimeMs });
+      } catch {
+        // A backup may disappear between readdir and stat; skip it.
+      }
+    }
+    backups.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return { ok: true, backups };
+  }
+
+  async function restoreBackup({ name, confirm, expectedRevision } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    if (typeof name !== 'string' || path.basename(name) !== name) return failure('invalid-backup-name');
+    const state = await stateService.readState();
+    if (!state.source) return failure('no-source');
+    const base = path.basename(state.source.path);
+    if (!name.startsWith(`${base}.bak-`)) return failure('invalid-backup-name');
+    const directory = path.dirname(state.source.path);
+    const backupPath = path.join(directory, name);
+    let backupText;
+    try {
+      backupText = await readFile(backupPath, 'utf8');
+    } catch {
+      return failure('backup-not-found');
+    }
+    let backupDocument;
+    try {
+      backupDocument = parseJsonText(backupText);
+    } catch {
+      return failure('invalid-json');
+    }
+    const validation = validateStateObject(backupDocument);
+    if (!validation.ok) return failure('invalid-state', { issues: validation.issues });
+    const written = await writeStateAtomically(state.source.path, backupDocument, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = parseStateText(await readFile(state.source.path, 'utf8'));
+    if (verified.status !== 'ok') return failure('verify-failed');
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
+  return {
+    snapshot: () => stateService.snapshot(),
+    selectSource,
+    clearSource,
+    initialize,
+    importState,
+    previewMigration,
+    migrate,
+    listBackups,
+    restoreBackup,
+  };
+}

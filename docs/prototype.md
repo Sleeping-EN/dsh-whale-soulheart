@@ -1,5 +1,7 @@
 # Soulheart 插件原型（3.4.0）
 
+> 本文对应最新公开发布 **3.4.0**。`main` 中已开始 Candidate 4.0 的未发布数据源/迁移开发，见 [Candidate 4.0 架构设计](candidate-4.0-architecture.md)。
+
 这是 Phase 1.5 的可安装 DSH 原生插件原型：**Host 读取真实 `rhythm.json`，Dashboard 只读展示，并通过公开 Schedule API 观测心跳任务**。这不是完整 A–H 插件，也不代表 Phase 0 已通过。
 
 - 目标环境：DSH `0.3.0-rc.4`，Windows Desktop。

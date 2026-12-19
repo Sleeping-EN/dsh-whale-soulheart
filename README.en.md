@@ -7,9 +7,20 @@
 **Soulheart (`dsh-whale-soulheart`) is a companionship and growth framework for AI agents running on DeepSeek Harness (DSH).**
 
 > [!IMPORTANT]
-> **Status: 3.4.0 is the Phase 1.5 runnable native DSH plugin prototype.** The Host reads the real `rhythm.json`, the Dashboard shows real state and classified read errors, and queries tasks that match Soulheart protocol signatures.
+> **Latest public release: 3.4.0, the Phase 1.5 runnable native DSH plugin prototype.** The Host reads the real `rhythm.json`, the Dashboard shows real state and classified read errors, and queries tasks that match Soulheart protocol signatures.
 >
-> The plugin does not write `rhythm.json`, does not create, renew or change scheduled tasks, and does not access memory or inject Agent-wide prompts or tools. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the Phase 1.5 report](docs/phase-1.5.md) for verification and limits.
+> The 3.4.0 release does not write `rhythm.json`, does not create, renew or change scheduled tasks, and does not access memory or inject Agent-wide prompts or tools. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the Phase 1.5 report](docs/phase-1.5.md) for verification and limits.
+
+## Candidate 4.0 in development (not released)
+
+The `main` branch now contains unpublished Candidate 4.0 work on the dual-mode architecture and compatibility. **There is no 4.0.0 release.** The current candidate slice includes:
+
+- `protocol/` as a host-independent shared protocol directory (state schema, A–H module definitions, user extension format). The plugin consumes it, while Document Mode can validate a file with `node scripts/check-rhythm.mjs <file>` without DSH.
+- A new **Data source** Dashboard tab: choose an existing file, import JSON, create a minimal template, preview/apply migration, list backups, and restore a backup. The plugin can install and open without a pre-existing `rhythm.json`.
+- The state snapshot remains read-only. Initialisation, import, migration and restore write only after explicit confirmation; writes validate the schema and revision, make a backup, write atomically, then read back to verify.
+- Heartbeat access is still read-only, Phase 0 has not passed, custom modules are not executed, and A–H remains a documented map.
+
+Formal version choice, full acceptance status, and open decisions are in [the Candidate 4.0 architecture design](docs/candidate-4.0-architecture.md); shared formats are in [Soulheart Protocol](protocol/README.md).
 
 ## What it is
 
@@ -19,14 +30,14 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 
 The project was initiated by **晟恩** and written by **大肥鱼** and **lumen-openAI**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
 
-## Plugin prototype (3.4.0)
+## Released plugin prototype (3.4.0)
 
 The Phase 1.5 DSH native plugin prototype is included in this repository. After installing and enabling it, the sidebar shows a **Soulheart** entry that opens a read-only Dashboard:
 
 - **Real read-only state**: the Host reads and validates `rhythm.json`; success, unconfigured, missing, JSON syntax, field, version and unreadable problems are shown separately. A failed read never displays defaults.
 - **Heartbeat observation**: queries existing host tasks and shows only tasks that match their own id in the prompt, a `rhythm.json` reference, and a Soulheart marker. It shows enablement, next time and last delivery. It does not create, renew or modify tasks; “delivered” does not mean the AI finished the turn.
 - **Overview / Modules**: Overview shows real state, errors, heartbeat and match context; Modules remains the A–H definitions marked “Documented · not connected”.
-- no `rhythm.json` writes, no memory access, and no Agent-wide prompt or tool injection.
+- the 3.4.0 release has no `rhythm.json` writes, no memory access, and no Agent-wide prompt or tool injection; current `main` candidate changes are described above.
 
 See [the prototype guide](docs/prototype.md) and [the Phase 1.5 report](docs/phase-1.5.md) for installation, tests, verification, and limits (currently in Chinese).
 
@@ -85,6 +96,8 @@ The detailed guides and prompt templates are currently written in Chinese. This 
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
+| [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md) | Unreleased dual-mode, compatibility, migration, and security boundaries |
+| [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions and extension rules |
 | [Prototype guide](docs/prototype.md) | Installation, run screenshots, and limits of the 3.4.0 prototype |
 | [Phase 1.5 report](docs/phase-1.5.md) | Real state reads, heartbeat observation, lifecycle and acceptance results |
 | [Getting started](docs/getting-started.md) | Requirements, configuration, trial run, rollback, and common issues |
@@ -100,7 +113,7 @@ The detailed guides and prompt templates are currently written in Chinese. This 
 
 ## Version
 
-Current version: **3.4.0**. Version 3.1.0 is the first public baseline.
+Latest public release: **3.4.0**. Version 3.1.0 is the first public baseline; Candidate 4.0 on `main` is unreleased.
 
 Starting with 3.1.0, Soulheart follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): increment MAJOR for incompatible changes, MINOR for backward-compatible additions, and PATCH for backward-compatible fixes. See [Versioning](docs/versioning.md) for details.
 

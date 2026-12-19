@@ -34,9 +34,14 @@ function ctxWithDirectory(dir, schedule) {
   };
 }
 
-async function serviceWith(content, dir, schedule) {
+async function serviceWith(content, dir, schedule, options = {}) {
   if (content !== null) await fs.writeFile(path.join(dir, 'rhythm.json'), content, 'utf8');
-  return createStateService({ ctx: ctxWithDirectory(dir, schedule), packageRoot: null, env: {} });
+  return createStateService({
+    ctx: ctxWithDirectory(dir, schedule),
+    packageRoot: null,
+    env: options.env ?? {},
+    settingsPath: path.join(dir, 'settings.json'),
+  });
 }
 
 test('a valid real file is read through the configured workspace with normalized fields', async () => {
@@ -54,7 +59,9 @@ test('a valid real file is read through the configured workspace with normalized
 
 test('the reader distinguishes missing, unconfigured, malformed, invalid, and incompatible files', async () => {
   await withTempDir(async (dir) => {
-    const missing = await serviceWith(null, dir);
+    const missing = await serviceWith(null, dir, undefined, {
+      env: { SOULHEART_STATE_FILE: path.join(dir, 'rhythm.json') },
+    });
     assert.equal((await missing.snapshot()).state.status, 'missing');
 
     const malformed = await serviceWith('{"date":', dir);
@@ -66,7 +73,10 @@ test('the reader distinguishes missing, unconfigured, malformed, invalid, and in
     const incompatible = await serviceWith(JSON.stringify({ ...valid, schema_version: 2 }), dir);
     assert.equal((await incompatible.snapshot()).state.status, 'incompatible-version');
 
-    const unconfigured = createStateService({ ctx: ctxWithDirectory(null), packageRoot: null, env: {} });
+    const unconfigured = createStateService({
+      ctx: ctxWithDirectory(null), packageRoot: null, env: {},
+      settingsPath: path.join(dir, 'absent-settings.json'),
+    });
     assert.equal((await unconfigured.snapshot()).state.status, 'unconfigured');
   });
 });
@@ -78,6 +88,7 @@ test('a read failure is reported without substituting defaults', async () => {
       ctx: ctxWithDirectory(dir),
       packageRoot: null,
       env: {},
+      settingsPath: path.join(dir, 'settings.json'),
       readFile: async () => { const error = new Error('injected'); error.code = 'EACCES'; throw error; },
     });
     const snapshot = await svc.snapshot();
@@ -92,7 +103,10 @@ test('state reads do not change the source file', async () => {
     const file = path.join(dir, 'rhythm.json');
     await fs.writeFile(file, JSON.stringify(valid), 'utf8');
     const before = await fs.stat(file);
-    const svc = createStateService({ ctx: ctxWithDirectory(dir), packageRoot: null, env: {} });
+    const svc = createStateService({
+      ctx: ctxWithDirectory(dir), packageRoot: null, env: {},
+      settingsPath: path.join(dir, 'settings.json'),
+    });
     await svc.snapshot();
     const after = await fs.stat(file);
     assert.equal(after.size, before.size);

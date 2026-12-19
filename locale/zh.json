@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Soulheart",
-    "description": "Soulheart Phase 1.5 插件原型：原生侧栏入口、真实 rhythm.json 只读状态与受控服务、心跳任务观测；状态写入、自动续期与记忆尚未接入。"
+    "description": "Soulheart Candidate 4.0（开发中）：原生侧栏入口、共享协议、数据源选择与初始化、迁移和备份恢复；心跳仍只读，A–H 与记忆未接入。"
   }
 }

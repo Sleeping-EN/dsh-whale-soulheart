@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createStateService } from '../src/host/state-service.js';
+import { createDataService } from '../src/host/data-service.js';
+
+const valid = {
+  date: '2026-01-01',
+  sleep_at: '23:30',
+  wake_at: '07:30',
+  last_speak: '2026-01-01T08:00:00+08:00',
+  mood: '平静',
+  pending: ['一件小事'],
+  dates: [{ name: '测试纪念日', date: '2026-02-01' }],
+};
+
+async function withTempDir(run) {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-data-'));
+  try {
+    await run(dir);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+}
+
+function harness(dir) {
+  const settingsPath = path.join(dir, 'settings.json');
+  const file = path.join(dir, 'rhythm.json');
+  const ctx = {
+    get(name) {
+      if (name === 'workingDirectory') return { defaultDirectory: dir };
+      return undefined;
+    },
+  };
+  const stateService = createStateService({
+    ctx, packageRoot: null, env: {}, settingsPath, now: () => new Date('2026-01-01T12:00:00.000Z'),
+  });
+  const dataService = createDataService({
+    ctx, packageRoot: null, env: {}, settingsPath, stateService,
+  });
+  return { settingsPath, file, ctx, stateService, dataService };
+}
+
+test('initialize requires confirmation and never overwrites an existing file', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    assert.equal((await h.dataService.initialize({ path: h.file })).code, 'confirmation-required');
+    await fsp.writeFile(h.file, 'existing', 'utf8');
+    assert.equal((await h.dataService.initialize({ path: h.file, confirm: true })).code, 'target-exists');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), 'existing');
+    assert.equal((await h.stateService.readState()).status, 'invalid-json');
+  });
+});
+
+test('initialize creates a valid minimal file, selects it, and survives a new service instance', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const result = await h.dataService.initialize({ path: h.file, confirm: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.snapshot.state.status, 'ok');
+    assert.equal(result.snapshot.state.source.basis, 'configured');
+    const created = JSON.parse(await fsp.readFile(h.file, 'utf8'));
+    assert.equal(created.schema_version, 1);
+    assert.equal(created.sleep_at, '23:00');
+    const reloadedState = createStateService({ ctx: h.ctx, packageRoot: null, env: {}, settingsPath: h.settingsPath });
+    assert.equal((await reloadedState.snapshot()).state.status, 'ok');
+  });
+});
+
+test('source selection persists across a reload and rejects a missing path', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    const bad = await h.dataService.selectSource({ path: path.join(dir, 'missing.json'), confirm: true });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.code, 'file-not-found');
+    const chosen = await h.dataService.selectSource({ path: h.file, confirm: true });
+    assert.equal(chosen.ok, true);
+    assert.equal(chosen.snapshot.state.source.basis, 'configured');
+    const reloadedState = createStateService({ ctx: { get() {} }, packageRoot: null, env: {}, settingsPath: h.settingsPath });
+    assert.equal((await reloadedState.snapshot()).state.status, 'ok');
+    assert.equal((await reloadedState.snapshot()).state.source.basis, 'configured');
+    const cleared = await h.dataService.clearSource({ confirm: true });
+    assert.equal(cleared.ok, true);
+    assert.equal(cleared.snapshot.state.source?.basis, 'workspace-default');
+  });
+});
+
+test('invalid import is rejected and a valid import preserves unknown fields', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const invalid = await h.dataService.importState({ path: h.file, text: '{"date":', confirm: true });
+    assert.equal(invalid.ok, false);
+    assert.equal(invalid.code, 'invalid-json');
+    await assert.rejects(fsp.access(h.file));
+
+    const imported = { ...valid, future_custom_field: { keep: true }, dates: [{ name: '测试', date: '2026-02-01', extra: 'keep' }] };
+    const result = await h.dataService.importState({ path: h.file, text: JSON.stringify(imported), confirm: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.snapshot.state.data.mood, '平静');
+    const stored = JSON.parse(await fsp.readFile(h.file, 'utf8'));
+    assert.deepEqual(stored.future_custom_field, { keep: true });
+    assert.equal(stored.dates[0].extra, 'keep');
+    assert.equal((await h.dataService.importState({ path: h.file, text: JSON.stringify(valid), confirm: true })).code, 'target-exists');
+  });
+});
+
+test('migration preview is read-only and detects a legacy unversioned file', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify({ ...valid, future: 'keep' }), 'utf8');
+    const before = await fsp.stat(h.file);
+    const preview = await h.dataService.previewMigration();
+    assert.equal(preview.status, 'ready');
+    assert.ok(preview.revision);
+    assert.deepEqual(preview.preservedUnknownFields, ['future']);
+    assert.equal((await fsp.stat(h.file)).mtimeMs, before.mtimeMs);
+    assert.equal((await h.dataService.previewMigration()).status, 'ready');
+  });
+});
+
+test('migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify({ ...valid, future: 'keep' }), 'utf8');
+    const preview = await h.dataService.previewMigration();
+    const conflict = await h.dataService.migrate({ expectedRevision: 'older-revision', confirm: true });
+    assert.equal(conflict.ok, false);
+    assert.equal(conflict.code, 'revision-conflict');
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
+
+    const applied = await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true });
+    assert.equal(applied.ok, true);
+    const stored = JSON.parse(await fsp.readFile(h.file, 'utf8'));
+    assert.equal(stored.schema_version, 1);
+    assert.equal(stored.future, 'keep');
+    const backups = await h.dataService.listBackups();
+    assert.equal(backups.ok, true);
+    assert.equal(backups.backups.length, 1);
+    assert.equal((await h.dataService.previewMigration()).status, 'not-needed');
+  });
+});
+
+test('a backup can be restored after in-process revalidation', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify({ ...valid, future: 'keep' }), 'utf8');
+    const preview = await h.dataService.previewMigration();
+    const migrated = await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true });
+    assert.equal(migrated.ok, true);
+    const rev = migrated.snapshot.state.revision;
+    const backups = await h.dataService.listBackups();
+    const restored = await h.dataService.restoreBackup({ name: backups.backups[0].name, confirm: true, expectedRevision: rev });
+    assert.equal(restored.ok, true);
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).future, 'keep');
+  });
+});
+
+test('choosing an existing malformed file does not crash the plugin; it is displayed as invalid', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, '{"date":', 'utf8');
+    const chosen = await h.dataService.selectSource({ path: h.file, confirm: true });
+    assert.equal(chosen.ok, true);
+    assert.equal(chosen.snapshot.state.status, 'invalid-json');
+    assert.equal(chosen.snapshot.state.data, null);
+  });
+});
+
+test('a BOM-prefixed legacy file can be previewed, migrated, and used by import', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, '\uFEFF' + JSON.stringify(valid), 'utf8');
+    const preview = await h.dataService.previewMigration();
+    assert.equal(preview.status, 'ready');
+    const importedPath = path.join(dir, 'imported.json');
+    const imported = await h.dataService.importState({
+      path: importedPath, text: '\uFEFF' + JSON.stringify(valid), confirm: true,
+    });
+    assert.equal(imported.ok, true);
+    assert.equal(imported.snapshot.state.status, 'ok');
+  });
+});
+
+test('an external modification after preview causes a revision conflict and is not overwritten', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    const preview = await h.dataService.previewMigration();
+    await fsp.writeFile(h.file, JSON.stringify({ ...valid, mood: '外部程序修改' }, null, 2), 'utf8');
+    const conflict = await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true });
+    assert.equal(conflict.ok, false);
+    assert.equal(conflict.code, 'revision-conflict');
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).mood, '外部程序修改');
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).schema_version, undefined);
+  });
+});

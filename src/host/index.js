@@ -10,14 +10,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStateService } from './state-service.js';
 import { registerSoulheartRpc } from './rpc.js';
+import { createDataService } from './data-service.js';
+import { defaultSettingsPath } from './settings-store.js';
 
 export const name = 'soulheart-prototype';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export function apply(ctx) {
-  const stateService = createStateService({ ctx, packageRoot });
-  registerSoulheartRpc(ctx, () => stateService.snapshot());
+  const env = process.env;
+  const settingsPath = defaultSettingsPath({ env });
+  const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
+  const dataService = createDataService({ ctx, packageRoot, env, settingsPath, stateService });
+  registerSoulheartRpc(ctx, dataService);
 
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The RPC registration is a Cordis effect owned by ctx.

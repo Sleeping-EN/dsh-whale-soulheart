@@ -30,7 +30,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, snapshot) {
+export function registerSoulheartRpc(ctx, dataService) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -63,10 +63,22 @@ export function registerSoulheartRpc(ctx, snapshot) {
           }
           let result;
           try {
-            if (call.method !== 'snapshot') {
+            const handlers = {
+              snapshot: () => dataService.snapshot(),
+              'source.select': (payload) => dataService.selectSource(payload),
+              'source.clear': (payload) => dataService.clearSource(payload),
+              'state.initialize': (payload) => dataService.initialize(payload),
+              'state.import': (payload) => dataService.importState(payload),
+              'migration.preview': () => dataService.previewMigration(),
+              'migration.apply': (payload) => dataService.migrate(payload),
+              'backups.list': () => dataService.listBackups(),
+              'backups.restore': (payload) => dataService.restoreBackup(payload),
+            };
+            const handler = handlers[call.method];
+            if (!handler) {
               result = failure('soulheart/unknown-method', 'Unknown method.');
             } else {
-              result = { ok: true, value: await snapshot() };
+              result = { ok: true, value: await handler(call.payload) };
             }
           } catch {
             result = failure('soulheart/internal', 'The state service could not complete this read.');

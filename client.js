@@ -19,7 +19,26 @@ window.__ModuleLoader__.load({
       "en": "Sleep and wake windows, with a heartbeat scheduled at random intervals."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [
+      "date",
+      "sleep_at",
+      "wake_at",
+      "last_speak"
+    ],
+    "dependencies": [
+      "DSH schedule tools"
+    ],
+    "permissions": {
+      "readFields": [
+        "date",
+        "sleep_at",
+        "wake_at",
+        "last_speak"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "B",
@@ -33,7 +52,20 @@ window.__ModuleLoader__.load({
       "en": "Dreams during sleep, recorded on waking with sleep quality."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [
+      "dream",
+      "sleep_quality"
+    ],
+    "dependencies": [],
+    "permissions": {
+      "readFields": [
+        "dream",
+        "sleep_quality"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "C",
@@ -47,7 +79,18 @@ window.__ModuleLoader__.load({
       "en": "A mood record that can change with the day and carry into tomorrow."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [
+      "mood"
+    ],
+    "dependencies": [],
+    "permissions": {
+      "readFields": [
+        "mood"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "D",
@@ -61,7 +104,22 @@ window.__ModuleLoader__.load({
       "en": "One small plan for today and one question for tomorrow."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [
+      "today_plan",
+      "next_question",
+      "pending"
+    ],
+    "dependencies": [],
+    "permissions": {
+      "readFields": [
+        "today_plan",
+        "next_question",
+        "pending"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "E",
@@ -75,7 +133,18 @@ window.__ModuleLoader__.load({
       "en": "Important days kept in the dates list."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [
+      "dates"
+    ],
+    "dependencies": [],
+    "permissions": {
+      "readFields": [
+        "dates"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "F",
@@ -89,7 +158,20 @@ window.__ModuleLoader__.load({
       "en": "A diary entry written with memory_save when the assistant wants to."
     },
     "state": "documented",
-    "requiresMemory": true
+    "requiresMemory": true,
+    "fields": [
+      "diary_last"
+    ],
+    "dependencies": [
+      "dsh-memory-engine"
+    ],
+    "permissions": {
+      "readFields": [
+        "diary_last"
+      ],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "G",
@@ -103,7 +185,16 @@ window.__ModuleLoader__.load({
       "en": "Preferred pacing and tone for proactive messages."
     },
     "state": "documented",
-    "requiresMemory": false
+    "requiresMemory": false,
+    "fields": [],
+    "dependencies": [
+      "A"
+    ],
+    "permissions": {
+      "readFields": [],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   },
   {
     "id": "H",
@@ -117,7 +208,16 @@ window.__ModuleLoader__.load({
       "en": "On-demand memory recall and an optional nightly note."
     },
     "state": "documented",
-    "requiresMemory": true
+    "requiresMemory": true,
+    "fields": [],
+    "dependencies": [
+      "dsh-memory-engine"
+    ],
+    "permissions": {
+      "readFields": [],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   }
 ];
     const VERSION = "3.4.0";
@@ -125,15 +225,15 @@ window.__ModuleLoader__.load({
     const DICTIONARY = {
       zh: {
         nav: 'Soulheart',
-        'panel.aria': 'Soulheart 只读状态面板',
-        'header.kicker': 'DSH 原生插件 · 状态只读',
+        'panel.aria': 'Soulheart 状态与数据源面板',
+        'header.kicker': 'DSH 原生插件 · 候选 4.0 · 开发中',
         'header.title': 'Soulheart',
-        'header.lead': '真实状态接入与心跳观测。',
-        'header.badge': '只读',
+        'header.lead': '真实状态、数据源与心跳观测。',
+        'header.badge': '候选构建',
         'notice.loadingTitle': '正在读取状态…',
         'notice.loadingBody': '正在通过 Soulheart Host 服务读取 rhythm.json 与心跳任务。',
         'notice.okTitle': '已读取真实状态',
-        'notice.okBody': '内容来自已定位的 rhythm.json；插件只读，不写入用户状态。梦境等由 AI 生成的内容不代表你的陈述。',
+        'notice.okBody': '内容来自已定位的 rhythm.json。常规查看不写入；初始化、导入、迁移与恢复只在“数据源”页经你确认后发生。梦境等由 AI 生成的内容不代表你的陈述。',
         'notice.unconfiguredTitle': '尚未配置数据源',
         'notice.unconfiguredBody': '未找到可读取的 rhythm.json 路径。插件不会创建默认状态。',
         'notice.missingTitle': '没有找到 rhythm.json',
@@ -153,9 +253,10 @@ window.__ModuleLoader__.load({
         'refreshing': '读取中…',
         'tabs.aria': 'Soulheart 页面',
         'tab.overview': '总览',
+        'tab.source': '数据源',
         'tab.modules': '模块',
         'overview.title': '总览',
-        'overview.subtitle': '来自 Host 只读服务的状态；读取失败时不会显示默认值。',
+        'overview.subtitle': '来自 Host 状态快照；读取失败时不会显示默认值，写入只发生在“数据源”页经确认的操作。',
         'card.source': '数据源连接',
         'card.rhythm': 'rhythm.json 读取状态',
         'card.today': '今日状态',
@@ -205,20 +306,81 @@ window.__ModuleLoader__.load({
         'dates.upcoming': '最近：',
         'dates.noneUpcoming': '暂无即将到来的纪念日',
         'source.none': '未定位到数据源',
-        'source.readOnly': '只读',
+        'source.readOnly': '状态快照',
         'source.lastRead': '最近读取',
         'source.workspace': 'DSH 默认工作区',
         'source.checkoutParent': '仓库所在工作区',
         'source.environment': '环境变量指定',
+        'source.configured': '已保存的数据源',
+        'source.title': '数据源与初始化',
+        'source.subtitle': '选择已有 rhythm.json、导入或新建最小模板。所有写入都由你在这里明确确认；不会创建或修改任务。',
+        'source.currentTitle': '当前数据源',
+        'source.currentNone': '尚未选择数据源，也未自动发现文件。',
+        'source.pathLabel': '文件绝对路径',
+        'source.pathPlaceholder': '例如 C:\\Users\\...\\workspace\\rhythm.json',
+        'source.useExisting': '使用已有文件',
+        'source.clear': '清除已保存数据源',
+        'source.savedHint': '已保存的来源优先于自动发现；设置保存在 Soulheart 自己的本地设置文件，不修改 rhythm.json。',
+        'source.settingsInvalid': 'Soulheart 设置文件无效，已暂不采用其中的来源。请检查 DSH_HOME/soulheart/config.json。',
+        'source.newTitle': '新建或导入',
+        'source.newHint': '新文件只在目标路径不存在时创建。已有文件不会被覆盖；要使用已有文件，请选择“使用已有文件”。',
+        'source.createTemplate': '新建最小模板',
+        'source.templateHint': '最小模板：日期取本机今天，作息暂填 23:00–07:00，last_speak 取当前时间。这些只是起点值，不是你的真实作息。',
+        'source.importHint': '从本机选择 .json 文件（≤ 1 MB）；先校验，再写入上方的目标路径。',
+        'source.importButton': '导入所选 JSON 文件',
+        'source.importSelected': '已选择 {name}（{size} 字节）',
+        'source.migrationTitle': '格式迁移',
+        'source.migrationHint': '迁移只添加缺失的 schema_version:1，不改动其他字段。先预览，再确认；写入前会备份。',
+        'source.previewMigration': '预览迁移',
+        'source.applyMigration': '确认迁移',
+        'source.migrationReady': '可迁移：将为旧文件添加 schema_version:1，并保留 {count} 个未知顶层字段。',
+        'source.migrationNotNeeded': '已有 schema_version，无需迁移。',
+        'source.migrationBlocked': '当前状态不能迁移（读取错误或数据版本不兼容）。',
+        'source.migrationApplied': '迁移完成：已备份、写入并回读验证。',
+        'source.backupsTitle': '备份与恢复',
+        'source.backupsHint': '备份在写入前生成；恢复前会再次备份当前文件。恢复是明确的用户操作。',
+        'source.loadBackups': '读取备份列表',
+        'source.noBackups': '暂无备份。',
+        'source.restore': '恢复此备份',
+        'source.restored': '已恢复备份并回读验证。',
+        'source.selected': '已保存此数据源。',
+        'source.created': '已创建最小模板并设为数据源。请核对模板值。',
+        'source.imported': '已导入并设为数据源。',
+        'source.cleared': '已清除保存的数据源设置；现在按兼容自动发现。',
+        'source.busy': '处理中…',
+        'source.actionFailed': '操作未完成：{reason}',
+        'error.confirmation-required': '这个操作需要明确确认。',
+        'error.absolute-path-required': '请输入文件的绝对路径（以盘符或 / 开头）。',
+        'error.file-not-found': '找不到这个文件。',
+        'error.not-a-file': '该路径不是文件。',
+        'error.unreadable': '无法读取该文件或目录。',
+        'error.settings-write-failed': '无法保存 Soulheart 数据源设置。',
+        'error.target-exists': '目标文件已存在，不会覆盖。请改用“使用已有文件”。',
+        'error.invalid-json': '这不是合法 JSON。',
+        'error.invalid-shape': '字段校验失败，请检查字段路径与问题代码。',
+        'error.incompatible-version': 'schema_version 不是当前支持的版本。',
+        'error.import-text-required': '还没有选择要导入的 JSON 文件。',
+        'error.import-too-large': '导入文件超过 1 MB。',
+        'error.revision-required': '请先刷新状态后再试。',
+        'error.revision-conflict': '文件在页面读取后被其他程序修改；请刷新后再操作。',
+        'error.nothing-to-migrate': '文件已经带 schema_version，无需迁移。',
+        'error.migration-blocked': '当前文件不能迁移。',
+        'error.invalid-state': '要写入的状态未通过 Schema 校验。',
+        'error.verify-failed': '写入后回读校验失败。',
+        'error.no-source': '还没有可用的数据源。',
+        'error.invalid-backup-name': '备份名称无效。',
+        'error.backup-not-found': '找不到这个备份。',
+        'error.read-failed': '无法读取备份列表或文件。',
+        'error.generic': '操作没有完成。',
         'scope.title': '这一版原型做什么',
-        'scope.one': '读取真实 rhythm.json，并以只读状态卡展示',
+        'scope.one': '读取真实 rhythm.json，并以状态卡展示',
         'scope.two': '区分未配置、缺失、格式错误、字段错误、版本不兼容与读取失败',
         'scope.three': '查询符合 Soulheart 协议特征的心跳任务，不写入宿主任务',
         'limits.title': '仍未接入',
         'limits.one': '状态编辑、模块开关与自动续期任务',
         'limits.two': '记忆、日记与各类提醒',
         'limits.three': 'Phase 0 的作用域与可靠性决策',
-        'footnote': '只读状态服务 · 不写入 rhythm.json · 心跳查询不改变任务',
+        'footnote': '状态快照只读 · 数据源写入需明确确认并备份 · 心跳查询不改变任务',
         'lastLoaded': '读取于',
         'modules.title': 'A–H 模块',
         'modules.subtitle': '这里展示模块定义与实现状态，不代表它们已启用或可用。',
@@ -230,15 +392,15 @@ window.__ModuleLoader__.load({
       },
       en: {
         nav: 'Soulheart',
-        'panel.aria': 'Soulheart read-only state panel',
-        'header.kicker': 'Native DSH plugin · read-only state',
+        'panel.aria': 'Soulheart state and data-source panel',
+        'header.kicker': 'Native DSH plugin · candidate 4.0 · in development',
         'header.title': 'Soulheart',
-        'header.lead': 'Real state access and heartbeat observation.',
-        'header.badge': 'Read only',
+        'header.lead': 'Real state, data source, and heartbeat observation.',
+        'header.badge': 'Candidate build',
         'notice.loadingTitle': 'Reading state…',
         'notice.loadingBody': 'The Soulheart Host service is reading rhythm.json and scheduled tasks.',
         'notice.okTitle': 'Real state loaded',
-        'notice.okBody': 'Content comes from the located rhythm.json; the plugin is read-only and does not write user state. AI-generated content such as dreams is not a statement by the user.',
+        'notice.okBody': 'Content comes from the located rhythm.json. Normal viewing does not write; initialisation, import, migration, and restore happen only after your confirmation on the Data source tab. AI-generated content such as dreams is not a statement by the user.',
         'notice.unconfiguredTitle': 'No data source configured',
         'notice.unconfiguredBody': 'No rhythm.json path could be found. The plugin will not create a default state.',
         'notice.missingTitle': 'rhythm.json was not found',
@@ -258,9 +420,10 @@ window.__ModuleLoader__.load({
         'refreshing': 'Reading…',
         'tabs.aria': 'Soulheart pages',
         'tab.overview': 'Overview',
+        'tab.source': 'Data source',
         'tab.modules': 'Modules',
         'overview.title': 'Overview',
-        'overview.subtitle': 'State from the read-only Host service. No defaults are displayed when a read fails.',
+        'overview.subtitle': 'State from the Host snapshot. No defaults are displayed when a read fails; writes happen only on the Data source tab after confirmation.',
         'card.source': 'Data source connection',
         'card.rhythm': 'rhythm.json read status',
         'card.today': 'Today',
@@ -310,20 +473,81 @@ window.__ModuleLoader__.load({
         'dates.upcoming': 'Next: ',
         'dates.noneUpcoming': 'No upcoming date',
         'source.none': 'No data source located',
-        'source.readOnly': 'Read only',
+        'source.readOnly': 'State snapshot',
         'source.lastRead': 'Last read',
         'source.workspace': 'DSH default workspace',
         'source.checkoutParent': 'Workspace containing this checkout',
         'source.environment': 'Set by environment',
+        'source.configured': 'Saved data source',
+        'source.title': 'Data source & setup',
+        'source.subtitle': 'Choose an existing rhythm.json, import one, or create a minimal template. Every write needs your explicit confirmation here; no task is created or changed.',
+        'source.currentTitle': 'Current data source',
+        'source.currentNone': 'No data source has been selected or auto-discovered.',
+        'source.pathLabel': 'Absolute file path',
+        'source.pathPlaceholder': 'e.g. C:\\Users\\...\\workspace\\rhythm.json',
+        'source.useExisting': 'Use existing file',
+        'source.clear': 'Clear saved source',
+        'source.savedHint': 'A saved source takes precedence over discovery and is stored in Soulheart’s own local settings, without changing rhythm.json.',
+        'source.settingsInvalid': 'The Soulheart settings file is invalid, so its source is not being used. Check DSH_HOME/soulheart/config.json.',
+        'source.newTitle': 'Create or import',
+        'source.newHint': 'A new file is created only when the destination does not exist. Existing files are never overwritten; use “Use existing file” for those.',
+        'source.createTemplate': 'Create minimal template',
+        'source.templateHint': 'Minimal template: today’s date, initial routine 23:00–07:00, and last_speak as the current time. These are starting values, not your real routine.',
+        'source.importHint': 'Pick a local .json file (≤ 1 MB). It is validated first, then written to the destination above.',
+        'source.importButton': 'Import selected JSON file',
+        'source.importSelected': '{name} selected ({size} bytes)',
+        'source.migrationTitle': 'Schema migration',
+        'source.migrationHint': 'Migration adds only the missing schema_version:1 and leaves all other fields unchanged. Preview first, then confirm; the previous file is backed up.',
+        'source.previewMigration': 'Preview migration',
+        'source.applyMigration': 'Apply migration',
+        'source.migrationReady': 'Ready: will add schema_version:1 and preserve {count} unknown top-level field(s).',
+        'source.migrationNotNeeded': 'schema_version is already present; nothing to migrate.',
+        'source.migrationBlocked': 'This state cannot be migrated (read error or unsupported version).',
+        'source.migrationApplied': 'Migration complete: backed up, written, and verified by reading back.',
+        'source.backupsTitle': 'Backups & restore',
+        'source.backupsHint': 'A backup is made before writes; restoring also backs up the current file first. Restore is an explicit user action.',
+        'source.loadBackups': 'Load backups',
+        'source.noBackups': 'No backups yet.',
+        'source.restore': 'Restore this backup',
+        'source.restored': 'Backup restored and verified by reading back.',
+        'source.selected': 'Data source saved.',
+        'source.created': 'Minimal template created and selected. Review its template values.',
+        'source.imported': 'Imported and selected as the data source.',
+        'source.cleared': 'Saved-source setting cleared; legacy discovery is used again.',
+        'source.busy': 'Working…',
+        'source.actionFailed': 'Action did not complete: {reason}',
+        'error.confirmation-required': 'This action needs explicit confirmation.',
+        'error.absolute-path-required': 'Enter an absolute file path.',
+        'error.file-not-found': 'That file was not found.',
+        'error.not-a-file': 'That path is not a file.',
+        'error.unreadable': 'That file or directory could not be read.',
+        'error.settings-write-failed': 'Soulheart could not save its data-source setting.',
+        'error.target-exists': 'The destination already exists and will not be overwritten. Use “Use existing file” instead.',
+        'error.invalid-json': 'That is not valid JSON.',
+        'error.invalid-shape': 'Validation failed; check the field paths and issue codes.',
+        'error.incompatible-version': 'schema_version is not a supported version.',
+        'error.import-text-required': 'Choose a JSON file to import first.',
+        'error.import-too-large': 'The selected file exceeds 1 MB.',
+        'error.revision-required': 'Refresh the state and try again.',
+        'error.revision-conflict': 'The file changed after this page read it; refresh before retrying.',
+        'error.nothing-to-migrate': 'The file already has schema_version; no migration is needed.',
+        'error.migration-blocked': 'This file cannot be migrated now.',
+        'error.invalid-state': 'The state to write failed schema validation.',
+        'error.verify-failed': 'Reading the file back after the write failed verification.',
+        'error.no-source': 'There is no usable data source yet.',
+        'error.invalid-backup-name': 'The backup name is invalid.',
+        'error.backup-not-found': 'That backup was not found.',
+        'error.read-failed': 'The backup list or file could not be read.',
+        'error.generic': 'The action did not complete.',
         'scope.title': 'What this phase does',
-        'scope.one': 'Reads the real rhythm.json and shows it in read-only status cards',
+        'scope.one': 'Reads the real rhythm.json and shows it in status cards',
         'scope.two': 'Distinguishes unconfigured, missing, malformed, invalid, incompatible, and unreadable state',
         'scope.three': 'Queries tasks that match Soulheart protocol signatures without changing host tasks',
         'limits.title': 'Still not connected',
         'limits.one': 'State editing, module toggles, and automatic task renewal',
         'limits.two': 'Memory, diary, and reminder features',
         'limits.three': 'Phase 0 scope and reliability decisions',
-        'footnote': 'Read-only state service · no rhythm.json writes · heartbeat queries do not change tasks',
+        'footnote': 'Read-only state snapshot · confirmed and backed-up source writes · heartbeat queries do not change tasks',
         'lastLoaded': 'Read at',
         'modules.title': 'A–H modules',
         'modules.subtitle': 'These are module definitions and implementation states; they do not imply a module is enabled or available.',
@@ -397,6 +621,30 @@ window.__ModuleLoader__.load({
 .soulheart-memory-note{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .soulheart-module-foot{display:flex;flex-direction:column;gap:6px}
 .soulheart-module-limit{margin:16px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.soulheart-source-stack{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.soulheart-source-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);padding:16px 18px}
+.soulheart-source-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.soulheart-source-title{margin:0;font-size:15px;line-height:1.4;font-weight:650}
+.soulheart-source-copy{margin:6px 0 0;font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-secondary)}
+.soulheart-field-label{display:block;margin:12px 0 5px;font-size:12px;line-height:1.5;font-weight:600}
+.soulheart-input{display:block;width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:9px 11px;font:inherit;font-size:12.5px;line-height:1.4}
+.soulheart-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.soulheart-button{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;font-weight:600;padding:7px 12px;cursor:pointer}
+.soulheart-button:disabled{opacity:.5;cursor:default}
+.soulheart-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-button-quiet{background:transparent;color:var(--dsw-alias-label-secondary)}
+.soulheart-source-current-path{margin:8px 0 0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.soulheart-source-meta{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.soulheart-message{margin-top:12px;padding:9px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-2);font-size:12px;line-height:1.6}
+.soulheart-message-error{border-color:var(--dsw-alias-state-error-primary)}
+.soulheart-message-ok{border-color:var(--dsw-alias-state-success-primary)}
+.soulheart-migration-note{margin:10px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-2);font-size:12px;line-height:1.65}
+.soulheart-backup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;line-height:1.5}
+.soulheart-backup-name{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;overflow-wrap:anywhere}
+.soulheart-file-input{max-width:100%;font:inherit;font-size:12px}
+.soulheart-file-selected{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.soulheart-source-footnote{margin:16px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 @media (max-width:640px){.soulheart-wrap{padding:22px 16px 40px}.soulheart-title{font-size:26px}.soulheart-header{gap:12px}.soulheart-mark{width:42px;height:42px;border-radius:13px}.soulheart-notice{padding:12px 13px}.soulheart-card{min-height:108px;padding:14px}.soulheart-module{min-height:0}.soulheart-card-value{font-size:19px}.soulheart-refresh{margin-left:0}}
 `;
 
@@ -451,6 +699,14 @@ window.__ModuleLoader__.load({
         case 'unreadable': return t('value.unreadable');
         default: return t('value.unavailable');
       }
+    }
+
+    function sourceBasisText(t, basis) {
+      if (basis === 'configured') return t('source.configured');
+      if (basis === 'environment') return t('source.environment');
+      if (basis === 'checkout-parent') return t('source.checkoutParent');
+      if (basis === 'workspace-default') return t('source.workspace');
+      return t('source.none');
     }
 
     function deriveNotice(t, data, loading, error) {
@@ -525,10 +781,7 @@ window.__ModuleLoader__.load({
 
       let sourceHelp;
       if (state?.source?.displayPath) {
-        const basis = state.source.basis === 'environment' ? t('source.environment')
-          : state.source.basis === 'checkout-parent' ? t('source.checkoutParent')
-            : t('source.workspace');
-        sourceHelp = `${state.source.displayPath} · ${basis}`;
+        sourceHelp = `${state.source.displayPath} · ${sourceBasisText(t, state.source.basis)}`;
       } else sourceHelp = t('source.none');
 
       let heartbeatValue;
@@ -677,9 +930,184 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-module-limit' }, t('modules.limit')));
     }
 
-    function Dashboard({ t, lang, data, loading, error, onRefresh }) {
+    function SourcePanel({ t, lang, data, loading, error, call, onSnapshot }) {
+      const state = data?.state;
+      const source = state?.source;
+      const currentPath = typeof source?.path === 'string' ? source.path : '';
+      const [pathInput, setPathInput] = React.useState(currentPath);
+      const [busy, setBusy] = React.useState(false);
+      const [message, setMessage] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const [migration, setMigration] = React.useState(null);
+      const [backups, setBackups] = React.useState([]);
+      const [importFile, setImportFile] = React.useState(null);
+      const [fileInputKey, setFileInputKey] = React.useState(0);
+      const disabled = busy || loading;
+
+      React.useEffect(() => { setPathInput(currentPath); }, [currentPath]);
+      React.useEffect(() => {
+        let alive = true;
+        if (!data?.state?.source) { setBackups([]); return () => { alive = false; }; }
+        call('backups.list', {}).then((value) => {
+          if (alive && value?.ok) setBackups(value.backups || []);
+        }).catch(() => {});
+        return () => { alive = false; };
+      }, [currentPath, data?.state?.revision]);
+
+      function actionErrorText(code) {
+        const key = `error.${code || 'generic'}`;
+        if (DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], key)) return t(key);
+        return t('source.actionFailed', { reason: code || t('error.generic') });
+      }
+
+      async function run(work) {
+        if (busy) return;
+        setBusy(true); setMessage(''); setActionError('');
+        try {
+          await work();
+        } catch (err) {
+          setActionError(t('source.actionFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      const selectSource = () => run(async () => {
+        const value = await call('source.select', { path: pathInput, confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        onSnapshot(value.snapshot); setMessage(t('source.selected'));
+      });
+      const clearSource = () => run(async () => {
+        const value = await call('source.clear', { confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.cleared'));
+      });
+      const createTemplate = () => run(async () => {
+        const value = await call('state.initialize', { path: pathInput, confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.created'));
+      });
+      const importSelected = () => run(async () => {
+        if (!importFile) { setActionError(actionErrorText('import-text-required')); return; }
+        const value = await call('state.import', { path: pathInput, text: importFile.text, confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setImportFile(null); setFileInputKey((value) => value + 1); setMigration(null);
+        onSnapshot(value.snapshot); setMessage(t('source.imported'));
+      });
+      const previewMigration = () => run(async () => {
+        const value = await call('migration.preview', {});
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setMigration(value);
+      });
+      const applyMigration = () => run(async () => {
+        if (!migration || migration.status !== 'ready') return;
+        const value = await call('migration.apply', { expectedRevision: migration.revision, confirm: true });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        onSnapshot(value.snapshot); setMigration(null); setMessage(t('source.migrationApplied'));
+      });
+      const reloadBackups = () => run(async () => {
+        const value = await call('backups.list', {});
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setBackups(value.backups || []);
+      });
+      const restoreBackup = (name) => run(async () => {
+        const value = await call('backups.restore', {
+          name, confirm: true, expectedRevision: state?.revision,
+        });
+        if (!value?.ok) { setActionError(actionErrorText(value?.code)); return; }
+        setMigration(null); onSnapshot(value.snapshot); setMessage(t('source.restored'));
+      });
+
+      const migrationText = migration?.status === 'ready'
+        ? t('source.migrationReady', { count: (migration.preservedUnknownFields || []).length })
+        : migration?.status === 'not-needed' ? t('source.migrationNotNeeded')
+          : migration?.status === 'blocked' ? t('source.migrationBlocked') : '';
+
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-source', 'aria-labelledby': 'soulheart-tab-button-source' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, t('source.title')),
+          h('p', { className: 'soulheart-section-sub' }, t('source.subtitle'))),
+        actionError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, actionError) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('div', { className: 'soulheart-source-stack' },
+          h('section', { className: 'soulheart-source-card' },
+            h('div', { className: 'soulheart-source-head' },
+              h('h3', { className: 'soulheart-source-title' }, t('source.currentTitle')),
+              state ? h('span', { className: 'soulheart-pill' }, readStatusLabel(t, state.status)) : null),
+            h('div', { className: 'soulheart-source-current-path' }, source?.path || t('source.currentNone')),
+            source?.path ? h('div', { className: 'soulheart-source-meta' }, sourceBasisText(t, source.basis)) : null,
+            state?.settings && state.settings !== 'ok' && state.settings !== 'missing'
+              ? h('div', { className: 'soulheart-message soulheart-message-error' }, t('source.settingsInvalid')) : null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-source-path' }, t('source.pathLabel')),
+            h('input', {
+              id: 'soulheart-source-path', className: 'soulheart-input', type: 'text', value: pathInput,
+              placeholder: t('source.pathPlaceholder'), disabled: busy,
+              onChange: (event) => { setPathInput(event.target.value); setActionError(''); setMessage(''); },
+              spellCheck: false, autoComplete: 'off',
+            }),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: selectSource, disabled }, t('source.useExisting')),
+              source?.basis === 'configured'
+                ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: clearSource, disabled }, t('source.clear'))
+                : null),
+            h('p', { className: 'soulheart-source-copy' }, t('source.savedHint'))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('source.newTitle')),
+            h('p', { className: 'soulheart-source-copy' }, t('source.newHint')),
+            h('p', { className: 'soulheart-source-copy' }, t('source.templateHint')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: createTemplate, disabled }, t('source.createTemplate'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-import-file' }, t('source.importHint')),
+            h('input', {
+              key: fileInputKey, id: 'soulheart-import-file', type: 'file', accept: '.json,application/json',
+              className: 'soulheart-file-input', disabled: busy,
+              onChange: async (event) => {
+                const file = event.target.files && event.target.files[0];
+                if (!file) { setImportFile(null); return; }
+                if (file.size > 1024 * 1024) {
+                  setImportFile(null); setActionError(actionErrorText('import-too-large')); return;
+                }
+                try {
+                  setImportFile({ name: file.name, size: file.size, text: await file.text() });
+                  setActionError(''); setMessage('');
+                } catch {
+                  setImportFile(null); setActionError(actionErrorText('unreadable'));
+                }
+              },
+            }),
+            importFile ? h('p', { className: 'soulheart-file-selected' },
+              t('source.importSelected', { name: importFile.name, size: importFile.size })) : null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: importSelected, disabled }, t('source.importButton')))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('source.migrationTitle')),
+            h('p', { className: 'soulheart-source-copy' }, t('source.migrationHint')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: previewMigration, disabled }, t('source.previewMigration')),
+              migration?.status === 'ready'
+                ? h('button', { type: 'button', className: 'soulheart-button', onClick: applyMigration, disabled }, t('source.applyMigration'))
+                : null),
+            migrationText ? h('div', { className: 'soulheart-migration-note', role: 'status' }, migrationText) : null),
+          source ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('source.backupsTitle')),
+            h('p', { className: 'soulheart-source-copy' }, t('source.backupsHint')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: reloadBackups, disabled }, t('source.loadBackups'))),
+            backups.length === 0
+              ? h('p', { className: 'soulheart-source-copy' }, t('source.noBackups'))
+              : backups.map((backup) => h('div', { key: backup.name, className: 'soulheart-backup-row' },
+                  h('span', { className: 'soulheart-backup-name' }, backup.name),
+                  h('button', {
+                    type: 'button', className: 'soulheart-button soulheart-button-quiet',
+                    onClick: () => restoreBackup(backup.name), disabled,
+                  }, t('source.restore'))))) : null),
+        h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
+    }
+
+    function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState('overview');
       const isOverview = tab === 'overview';
+      const isSource = tab === 'source';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
@@ -697,13 +1125,20 @@ window.__ModuleLoader__.load({
               onClick: () => setTab('overview'),
             }, t('tab.overview')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
+              onClick: () => setTab('source'),
+            }, t('tab.source')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab',
-              'aria-selected': !isOverview, 'aria-controls': 'soulheart-tab-modules',
+              'aria-selected': !isOverview && !isSource, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
           isOverview
             ? h(Overview, { t, lang, data, loading, error, onRefresh })
-            : h(Modules, { t, lang })));
+            : isSource
+              ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
+              : h(Modules, { t, lang })));
     }
 
     const plugin = {
@@ -751,7 +1186,20 @@ window.__ModuleLoader__.load({
             if (!loading) setReload((value) => value + 1);
           };
 
-          return h(Dashboard, { t, lang, data, loading, error, onRefresh: refresh });
+          const call = React.useCallback(async (method, payload = {}) => {
+            const result = await ctx.connection.rpc.call('/api', 'soulheart', { method, payload });
+            if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart request failed.');
+            return result.value;
+          }, [ctx]);
+
+          const applySnapshot = React.useCallback((snapshot) => {
+            if (!snapshot) return;
+            setData(snapshot);
+            setLoading(false);
+            setError(null);
+          }, []);
+
+          return h(Dashboard, { t, lang, data, loading, error, onRefresh: refresh, call, onSnapshot: applySnapshot });
         }
 
         ctx.effect(

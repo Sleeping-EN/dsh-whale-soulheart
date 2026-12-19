@@ -1,0 +1,22 @@
+{
+  "name": "soulheart-protocol",
+  "protocolVersion": "1.0.0",
+  "status": "candidate",
+  "description": "Host-independent Soulheart protocol definitions. Document Mode can consume this directory without installing the DSH plugin.",
+  "state": {
+    "schemaVersion": 1,
+    "schema": "rhythm.schema.json",
+    "legacyUnversionedAs": 1
+  },
+  "modules": {
+    "manifest": "modules.json"
+  },
+  "extensions": {
+    "schema": "extensions.schema.json",
+    "note": "User-owned extensions are separate from official defaults and are not executed by this plugin version."
+  },
+  "permissionEnforcement": {
+    "mode": "declared-only",
+    "note": "Module permission declarations are a design contract. They do not grant write access; the 3.4-derived runtime is still read-only."
+  }
+}

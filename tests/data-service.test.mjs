@@ -200,6 +200,42 @@ test('post-write verification compares the exact written revision', async () => 
   });
 });
 
+test('every file/settings mutation requires the boolean confirmation flag', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const calls = [
+      h.dataService.selectSource({ path: h.file, confirm: 'true' }),
+      h.dataService.clearSource({ confirm: 1 }),
+      h.dataService.resetSettings({ confirm: false }),
+      h.dataService.initialize({ path: h.file, confirm: 'yes' }),
+      h.dataService.importState({ path: h.file, text: JSON.stringify(valid), confirm: null }),
+      h.dataService.migrate({ expectedRevision: 'abc', confirm: 'true' }),
+      h.dataService.restoreBackup({ name: 'x', confirm: 'true', expectedRevision: null }),
+    ];
+    for (const result of await Promise.all(calls)) {
+      assert.equal(result.ok, false);
+      assert.equal(result.code, 'confirmation-required');
+    }
+    assert.equal(await fsp.stat(h.file).then(() => true).catch(() => false), false);
+    assert.equal(await fsp.stat(h.settingsPath).then(() => true).catch(() => false), false);
+  });
+});
+
+test('rejecting a repeated initialize and rejecting arbitrary backup names', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    assert.equal((await h.dataService.initialize({ path: h.file, confirm: true })).ok, true);
+    assert.equal((await h.dataService.initialize({ path: h.file, confirm: true })).code, 'target-exists');
+    const before = await fsp.readFile(h.file, 'utf8');
+    for (const name of ['../rhythm.json.bak-x', 'sub/rhythm.json.bak-x', 'rhythm.json']) {
+      assert.equal((await h.dataService.restoreBackup({
+        name, confirm: true, expectedRevision: null,
+      })).code, 'invalid-backup-name', name);
+    }
+    assert.equal(await fsp.readFile(h.file, 'utf8'), before);
+  });
+});
+
 test('choosing an existing malformed file does not crash the plugin; it is displayed as invalid', async () => {
   await withTempDir(async (dir) => {
     const h = harness(dir);

@@ -102,6 +102,7 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
     }
 
     const currentRevision = current === null ? null : contentRevision(current);
+    const expectedCurrentRevision = options.expectedRevision !== undefined ? options.expectedRevision : currentRevision;
     if (options.expectedRevision !== undefined) {
       const expected = options.expectedRevision;
       const conflict = expected === null ? current !== null : expected !== currentRevision;
@@ -129,6 +130,25 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       return { ok: false, code: 'write-failed', detail: errorCode(error) };
     } finally {
       if (handle) await handle.close().catch(() => {});
+    }
+
+    // Narrow the unprotected interval as much as the filesystem API allows:
+    // re-read the target after the temporary file is fully written but before
+    // replacing it. This still cannot eliminate the final check-to-rename race.
+    let beforeReplace = null;
+    try {
+      beforeReplace = await ops.readFile(absolute, 'utf8');
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT') {
+        return { ok: false, code: 'read-failed', detail: errorCode(error) };
+      }
+    }
+    const beforeReplaceRevision = beforeReplace === null ? null : contentRevision(beforeReplace);
+    const changedBeforeReplace = expectedCurrentRevision === null
+      ? beforeReplace !== null
+      : expectedCurrentRevision !== beforeReplaceRevision;
+    if (changedBeforeReplace) {
+      return { ok: false, code: 'revision-conflict', currentRevision: beforeReplaceRevision, stage: 'before-replace' };
     }
 
     try {

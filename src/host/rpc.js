@@ -24,10 +24,12 @@ function parseEnvelope(message) {
     || typeof message.payload.method !== 'string') {
     return undefined;
   }
+  const payload = message.payload.payload ?? {};
+  if (!isRecord(payload)) return undefined;
   return {
     rpcId: message.rpcId,
     method: message.payload.method,
-    payload: message.payload.payload ?? {},
+    payload,
   };
 }
 
@@ -76,14 +78,14 @@ export function registerSoulheartRpc(ctx, dataService) {
               'backups.list': () => dataService.listBackups(),
               'backups.restore': (payload) => dataService.restoreBackup(payload),
             };
-            const handler = handlers[call.method];
-            if (!handler) {
+            const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;
+            if (typeof handler !== 'function') {
               result = failure('soulheart/unknown-method', 'Unknown method.');
             } else {
               result = { ok: true, value: await handler(call.payload) };
             }
           } catch {
-            result = failure('soulheart/internal', 'The state service could not complete this read.');
+            result = failure('soulheart/internal', 'The state service could not complete this request.');
           }
           return Response.json({ type: 'server-response', rpcId: call.rpcId, result });
         },

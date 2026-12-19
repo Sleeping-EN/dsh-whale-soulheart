@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { writeStateAtomically, updateStateAtomically } from '../src/host/state-file.js';
+import { writeStateAtomically, updateStateAtomically, contentRevision } from '../src/host/state-file.js';
 
 function state() {
   return {
@@ -90,5 +90,61 @@ test('concurrent read-modify-write calls are serialized and lose no update', asy
     assert.ok(results.every((result) => result.ok));
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
     assert.equal(parsed.count, 12);
+  });
+});
+
+test('an external write during temporary-file preparation is detected before replace', async () => {
+  await withTempFile(async (file, dir) => {
+    assert.equal((await writeStateAtomically(file, { ...state(), mood: 'before' }, { random: () => 'first' })).ok, true);
+    const original = await fs.readFile(file, 'utf8');
+    const external = `${JSON.stringify({ ...state(), mood: 'external-writer' }, null, 2)}\n`;
+    let injected = false;
+    const result = await writeStateAtomically(file, { ...state(), mood: 'ours-must-not-land' }, {
+      expectedRevision: contentRevision(original),
+      random: () => 'race',
+      ops: {
+        open: async (...args) => {
+          const handle = await fs.open(...args);
+          if (!injected) {
+            injected = true;
+            await fs.writeFile(file, external, 'utf8');
+          }
+          return handle;
+        },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'revision-conflict');
+    assert.equal(result.stage, 'before-replace');
+    assert.equal(await fs.readFile(file, 'utf8'), external);
+    const backups = (await fs.readdir(dir)).filter((name) => name.includes('.bak-'));
+    assert.equal(backups.length, 1);
+    assert.equal(await fs.readFile(path.join(dir, backups[0]), 'utf8'), original);
+    assert.equal((await fs.readdir(dir)).some((name) => name.includes('.tmp-')), false);
+  });
+});
+
+test('a file appearing during initialization preparation is not overwritten', async () => {
+  await withTempFile(async (file) => {
+    const external = `${JSON.stringify({ ...state(), mood: 'appeared' }, null, 2)}\n`;
+    let injected = false;
+    const result = await writeStateAtomically(file, { ...state(), mood: 'ours' }, {
+      expectedRevision: null,
+      random: () => 'newfile-race',
+      ops: {
+        open: async (...args) => {
+          const handle = await fs.open(...args);
+          if (!injected) {
+            injected = true;
+            await fs.writeFile(file, external, 'utf8');
+          }
+          return handle;
+        },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'revision-conflict');
+    assert.equal(result.stage, 'before-replace');
+    assert.equal(await fs.readFile(file, 'utf8'), external);
   });
 });

@@ -1,0 +1,86 @@
+/**
+ * Package-private Client → Host data path over DSH's shared connection
+ * channel. The host applies the site/origin and authentication checks before
+ * this handler; this module only validates the small local envelope and
+ * exposes one read-only method.
+ */
+export const SOULHEART_RPC_ENDPOINT = 'soulheart';
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function failure(code, message) {
+  return { ok: false, error: { code, message, details: {} } };
+}
+
+function parseEnvelope(message) {
+  if (!isRecord(message)
+    || message.type !== 'client-request'
+    || message.method !== SOULHEART_RPC_ENDPOINT
+    || typeof message.rpcId !== 'string'
+    || !isRecord(message.payload)
+    || typeof message.payload.method !== 'string') {
+    return undefined;
+  }
+  return {
+    rpcId: message.rpcId,
+    method: message.payload.method,
+    payload: message.payload.payload ?? {},
+  };
+}
+
+export function registerSoulheartRpc(ctx, snapshot) {
+  return ctx.inject(['connection'], (scope) => {
+    const registry = scope.connection?.fetch;
+    if (typeof registry?.register !== 'function') return;
+
+    let disposed = false;
+    let stop;
+    try {
+      stop = registry.register({
+        path: `/api/${SOULHEART_RPC_ENDPOINT}`,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        fetch: async (request) => {
+          if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+          let message;
+          try {
+            message = await request.json();
+          } catch {
+            return Response.json({ type: 'server-response', rpcId: 'invalid-request', result: failure('soulheart/bad-request', 'Body must be JSON.') });
+          }
+          const call = parseEnvelope(message);
+          if (!call) {
+            return Response.json({
+              type: 'server-response',
+              rpcId: typeof message?.rpcId === 'string' ? message.rpcId : 'invalid-request',
+              result: failure('soulheart/bad-request', 'Invalid request envelope.'),
+            });
+          }
+          if (disposed) {
+            return Response.json({ type: 'server-response', rpcId: call.rpcId, result: failure('soulheart/reloading', 'Soulheart is reloading. Refresh and try again.') });
+          }
+          let result;
+          try {
+            if (call.method !== 'snapshot') {
+              result = failure('soulheart/unknown-method', 'Unknown method.');
+            } else {
+              result = { ok: true, value: await snapshot() };
+            }
+          } catch {
+            result = failure('soulheart/internal', 'The state service could not complete this read.');
+          }
+          return Response.json({ type: 'server-response', rpcId: call.rpcId, result });
+        },
+      });
+    } catch {
+      return;
+    }
+
+    scope.effect(() => () => {
+      disposed = true;
+      void Promise.resolve(stop).then((dispose) => dispose?.()).catch(() => {});
+    }, 'soulheart.rpc.connection');
+  });
+}

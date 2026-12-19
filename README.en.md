@@ -7,9 +7,9 @@
 **Soulheart (`dsh-whale-soulheart`) is a companionship and growth framework for AI agents running on DeepSeek Harness (DSH).**
 
 > [!IMPORTANT]
-> **Status: V3.3 / 3.3.0 is the first runnable native DSH plugin prototype.** It can be installed and opened from the sidebar as a read-only Dashboard.
+> **Status: 3.4.0 is the Phase 1.5 runnable native DSH plugin prototype.** The Host reads the real `rhythm.json`, the Dashboard shows real state and classified read errors, and queries tasks that match Soulheart protocol signatures.
 >
-> The prototype does not read `rhythm.json`, does not create or change scheduled tasks, and does not access memory. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the prototype guide](docs/prototype.md) for installation, verification, and limits.
+> The plugin does not write `rhythm.json`, does not create, renew or change scheduled tasks, and does not access memory or inject Agent-wide prompts or tools. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the Phase 1.5 report](docs/phase-1.5.md) for verification and limits.
 
 ## What it is
 
@@ -19,16 +19,16 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 
 The project was initiated by **晟恩** and written by **大肥鱼** and **lumen-openAI**. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
 
-## Plugin prototype (3.3.0)
+## Plugin prototype (3.4.0)
 
-The first runnable DSH native plugin prototype is included in this repository. After installing and enabling it, the sidebar shows a **Soulheart** entry that opens a read-only Dashboard:
+The Phase 1.5 DSH native plugin prototype is included in this repository. After installing and enabling it, the sidebar shows a **Soulheart** entry that opens a read-only Dashboard:
 
-- **Overview**: today, heartbeat, dream, mood, dates, and module enablement cards;
-- **Modules**: the A–H definitions and their current documented-only state;
-- explicit empty states such as “Not connected” or “No records” — no sample data is presented as real;
-- no `rhythm.json` reads or writes, no scheduled-task changes, no memory access, and no Agent-wide prompt or tool injection.
+- **Real read-only state**: the Host reads and validates `rhythm.json`; success, unconfigured, missing, JSON syntax, field, version and unreadable problems are shown separately. A failed read never displays defaults.
+- **Heartbeat observation**: queries existing host tasks and shows only tasks that match their own id in the prompt, a `rhythm.json` reference, and a Soulheart marker. It shows enablement, next time and last delivery. It does not create, renew or modify tasks; “delivered” does not mean the AI finished the turn.
+- **Overview / Modules**: Overview shows real state, errors, heartbeat and match context; Modules remains the A–H definitions marked “Documented · not connected”.
+- no `rhythm.json` writes, no memory access, and no Agent-wide prompt or tool injection.
 
-See [the prototype guide](docs/prototype.md) for installation, verification, tests, and limits (currently in Chinese).
+See [the prototype guide](docs/prototype.md) and [the Phase 1.5 report](docs/phase-1.5.md) for installation, tests, verification, and limits (currently in Chinese).
 
 ## Modules
 
@@ -68,7 +68,7 @@ DSH must be running for scheduled tasks to be delivered. Scheduling and compacti
 3. Send the following request in DSH:
 
    ```text
-   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.3.0 (documentation edition).
+   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.4.0 (documentation edition).
    First let me choose which modules to enable, then ask only the minimum parameters required by the selected modules. Do not include unselected modules in the prompt, and do not read or request their fields.
    Do not modify my installed plugins, other scheduled tasks, or my existing rhythm.json. Before creating or editing the dedicated Soulheart task, show me your plan for confirmation.
    ```
@@ -78,14 +78,15 @@ DSH must be running for scheduled tasks to be delivered. Scheduling and compacti
 
 The detailed guides and prompt templates are currently written in Chinese. This English page is an overview; it does not replace those guides.
 
-> The steps above configure the documentation protocol without the plugin. The prototype Dashboard does not replace them. See [the prototype guide](docs/prototype.md) to try the plugin.
+> The steps above configure the documentation protocol without the plugin. The read-only prototype does not replace them. See [the prototype guide](docs/prototype.md) to try the plugin.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
-| [Prototype guide](docs/prototype.md) | Installation, verification record, tests, and limits of the first runnable plugin prototype |
+| [Prototype guide](docs/prototype.md) | Installation, run screenshots, and limits of the 3.4.0 prototype |
+| [Phase 1.5 report](docs/phase-1.5.md) | Real state reads, heartbeat observation, lifecycle and acceptance results |
 | [Getting started](docs/getting-started.md) | Requirements, configuration, trial run, rollback, and common issues |
 | [Module guide](docs/modules.md) | Responsibilities, fields, and questions for A–H |
 | [rhythm.json fields](docs/rhythm-json.md) | State fields, midnight handling, and examples |
@@ -99,7 +100,7 @@ The detailed guides and prompt templates are currently written in Chinese. This 
 
 ## Version
 
-Current version: **3.3.0** (short form: **V3.3**). Version 3.1.0 is the first public baseline.
+Current version: **3.4.0**. Version 3.1.0 is the first public baseline.
 
 Starting with 3.1.0, Soulheart follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): increment MAJOR for incompatible changes, MINOR for backward-compatible additions, and PATCH for backward-compatible fixes. See [Versioning](docs/versioning.md) for details.
 

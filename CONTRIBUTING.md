@@ -6,7 +6,7 @@
 
 - 请先阅读 [开始使用](docs/getting-started.md) 与 [模块清单](docs/modules.md)，确认问题不属于已知行为。
 - 请检索现有的 [Issues](https://github.com/Sleeping-EN/dsh-whale-soulheart/issues) 与 [Discussions](https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions)，避免重复。
-- 当前仓库包含文档协议与 3.3.0 第一版只读插件原型；状态、心跳与记忆尚未接入。提交 Issue 时，请注明涉及原型、文档、示例或 DSH 版本。
+- 当前仓库包含文档协议与 3.4.0（Phase 1.5）只读插件原型：可读取真实状态并查询心跳，但状态编辑、自动续期与记忆尚未接入。提交 Issue 时，请注明涉及原型、文档、示例或 DSH 版本。
 - **请勿在公开页面发布私人信息。** 任务 id、QQ 号、会话记录、记忆全文、真实日记、真实 `rhythm.json`、密钥及含个人信息的截图，均不应公开。需要举例时，可使用 `<助手名>`、`<主人>`、`<你的定时任务 id>`，或自行构造虚构数据。
 
 ## 可贡献的内容

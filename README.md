@@ -7,9 +7,9 @@
 **Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。**
 
 > [!IMPORTANT]
-> 当前版本 **3.3.0（V3.3）是第一版可运行的 DSH 原生插件原型**：可安装，在 DSH 侧栏打开 Soulheart 主面板，并显示只读的 Overview 与 Modules。
+> 当前版本 **3.4.0** 是 Phase 1.5 的可安装 DSH 原生插件原型：Host 只读读取真实 `rhythm.json`，Dashboard 展示真实状态与错误分类，并查询符合 Soulheart 协议特征的心跳任务。
 >
-> 原型尚未连接 `rhythm.json`，不创建或修改定时任务，也不读取记忆；A–H 仍以文档协议为主。完整插件 MVP 与 Phase 0 尚未完成。安装步骤、验证记录与边界见 [原型说明](docs/prototype.md)。
+> 插件不写入 `rhythm.json`，不创建、续期或修改定时任务，也不读取记忆或注入全局 Agent 提示/工具；A–H 仍以文档协议为主。完整插件 MVP 与 Phase 0 尚未完成。安装步骤、验收记录与边界见 [Phase 1.5 报告](docs/phase-1.5.md)。
 
 ## 项目简介
 
@@ -17,15 +17,16 @@
 
 项目由 **晟恩** 发起，**大肥鱼、lumen-openAI** 执笔。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
 
-## 插件原型（3.3.0）
+## 插件原型（3.4.0）
 
-第一版可运行的 DSH 原生插件原型已包含在本仓库。安装并启用后，DSH 侧栏会出现 **Soulheart** 入口，点击即可打开只读 Dashboard：
+Phase 1.5 原型已包含在本仓库。安装并启用后，DSH 侧栏会出现 **Soulheart** 入口，点击即可打开只读 Dashboard：
 
-- 包含 **Overview**（今日状态、心跳、梦境、心情、纪念日、模块启用情况）与 **Modules**（A–H 定义列表）；
-- 界面如实显示“未连接”“暂无记录”，不使用演示数据；
-- 当前不读取或写入 `rhythm.json`，不创建定时任务，不读取记忆，也不往全局注入 Agent 提示或工具。
+- **真实只读状态**：Host 读取并校验 `rhythm.json`；成功、未配置、文件缺失、JSON 格式、字段、版本与不可读问题分别提示。读取失败时不显示默认值。
+- **心跳观测**：查询宿主已有任务，只显示同时匹配自身任务 id、`rhythm.json` 与 Soulheart 标记的任务；显示启用状态、下一次时间与最近投递时间。不创建、不续期、不修改任务，“已投递”不代表 AI 已完成。
+- **Overview / Modules**：Overview 展示真实状态、错误、心跳与归属说明；Modules 仍只是 A–H 定义与“文档协议 · 未接入”状态。
+- 不写 `rhythm.json`，不读记忆，也不往全局注入 Agent 提示或工具。
 
-安装方法、验收记录、测试命令与已知边界见 [原型说明](docs/prototype.md)。
+安装方法、测试命令与边界见 [原型说明](docs/prototype.md)；逐项验收与已知风险见 [Phase 1.5 报告](docs/phase-1.5.md)。
 
 ## 功能概览
 
@@ -65,7 +66,7 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 3. 在 DSH 对话中发送以下初始化请求，由助手先确认模块，再询问最少参数：
 
    ```text
-   请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.3.0 文档版）。
+   请先阅读这个仓库的 docs/getting-started.md 和 docs/modules.md，帮我配置 Soulheart（3.4.0 文档版）。
    先让我选择模块，只问已选模块所需的最少参数；未选中的模块不要写进提示词，也不要读取或要求我填写对应字段。
    不要改动我已安装的其他插件、其他定时任务或现有 rhythm.json；需要新建或修改 Soulheart 专用任务前，先把计划给我确认。
    ```
@@ -73,14 +74,15 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 4. 由助手协助创建 **Soulheart 专用**定时任务，记录任务 id，并按 [心跳提示词模板](docs/heartbeat-prompt.md) 配置后续心跳。该 id 必须属于 Soulheart 专用任务，不要复用其他聊天或心跳任务的 id。
 5. 完成一次试运行，确认状态文件可以读取和写入，下一次运行时间也已续期。完整步骤、回滚方式与注意事项见 [开始使用](docs/getting-started.md)。
 
-> 以上是不依赖插件的文档配置方式；插件原型不会替代这些步骤。如需安装原型，请先看 [原型说明](docs/prototype.md)。
+> 以上是不依赖插件的文档配置方式；插件原型目前只读，不替代这些步骤。如需安装原型，请先看 [原型说明](docs/prototype.md)。
 
 ## 文档导航
 
 | 文档 | 内容 |
 | --- | --- |
 | [文档导航](docs/README.md) | 全部文档的入口 |
-| [插件原型说明](docs/prototype.md) | 第一版可安装原型的安装、验收记录、测试与边界 |
+| [插件原型说明](docs/prototype.md) | 3.4.0 原型的安装、运行截图与边界 |
+| [Phase 1.5 报告](docs/phase-1.5.md) | 真实状态读取、心跳观测、生命周期与验收结果 |
 | [开始使用](docs/getting-started.md) | 先决条件、配置步骤、试运行、回滚与常见问题 |
 | [按需定制：模块清单](docs/modules.md) | A–H 各模块的职责、字段、依赖与配置问题 |
 | [rhythm.json 字段](docs/rhythm-json.md) | 状态文件各字段、跨午夜规则与示例 |
@@ -89,13 +91,13 @@ DSH 宿主需要保持运行，定时任务才会在预定时间投递。不同�
 | [上下文保护](docs/context-protection.md) | DSH 压缩阈值、50% / 70% / 90% 提醒与示例脚本 |
 | [版本规则](docs/versioning.md) | 自 3.1.0 起适用的 SemVer 约定与发布方式 |
 | [路线图](ROADMAP.md) | 下一目标：DSH 插件 MVP 的范围、验收标准与工作量估算 |
-| [更新日志](CHANGELOG.md) | 自早期版本至 V3.3 的变更记录 |
+| [更新日志](CHANGELOG.md) | 自早期版本至 3.4.0 的变更记录 |
 | [参与贡献](CONTRIBUTING.md) | 问题反馈、文档修改与 Pull Request 流程 |
 | [发布清单](docs/publishing.md) | 维护者发布新版本、打标签与创建 GitHub Release 的步骤 |
 
 ## 版本
 
-当前版本：**3.3.0**（简称 **V3.3**）。3.1.0 是首个公开基线。
+当前版本：**3.4.0**。3.1.0 是首个公开基线。
 
 自 3.1.0 起，本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)：发生不兼容变更时递增 MAJOR，向后兼容地新增能力时递增 MINOR，向后兼容地修复时递增 PATCH。3.1.0 之前的版本是内部迭代稿，保留历史编号，不追溯改号。详见 [版本规则](docs/versioning.md)。
 

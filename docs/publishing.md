@@ -1,6 +1,6 @@
 # 发布指南（维护者）
 
-首次公开发布 `3.1.0` 已于 2026-12-19 完成：GitHub 仓库、Discussions 与 npm 包均已建立。本指南适用于之后的补丁、次版本与主版本发布；以下以当前版本 `3.3.0` 为例。
+首次公开发布 `3.1.0` 已于 2026-12-19 完成：GitHub 仓库、Discussions 与 npm 包均已建立。本指南适用于之后的补丁、次版本与主版本发布；以下以当前版本 `3.4.0` 为例。
 
 版本号如何递增，见 [版本规则](versioning.md)。所有发布操作应由账号持有人确认后执行。
 
@@ -13,7 +13,7 @@
 - `docs/README.md`、`docs/versioning.md` 等文档中的当前版本；
 - [CHANGELOG.md](../CHANGELOG.md)：将 `[Unreleased]` 的内容归入新版本标题与日期；若该节为空，按本次实际变更填写。
 
-补丁版本用于向后兼容的修复与不改变约定的文档修订；新增可安装插件能力属于次版本。本次 `3.3.0` 添加第一版可安装插件原型（Bundle、侧栏入口、只读 Dashboard 与模块状态列表），没有改动 A–H 的文档约定。
+补丁版本用于向后兼容的修复与不改变约定的文档修订；新增可安装插件能力属于次版本。本次 `3.4.0` 添加 Phase 1.5 的只读真实状态服务、受控 Host→Client 接口、心跳查询与 Dashboard 状态展示，没有改动 A–H 的文档约定。
 
 在 PowerShell 中进入仓库后执行：
 
@@ -33,7 +33,7 @@ npm pack --dry-run
 
 ```powershell
 git add .
-git commit -m "feat: release 3.3.0 plugin prototype"
+git commit -m "feat: release 3.4.0 state and heartbeat read-only"
 git push origin main
 ```
 
@@ -64,30 +64,30 @@ npm view dsh-whale-soulheart version
 npm view dsh-whale-soulheart dist.tarball dist.fileCount
 ```
 
-预期 `latest` 与 `version` 均为 `3.3.0`。也可访问 <https://www.npmjs.com/package/dsh-whale-soulheart> 核对包页面。若数量与预期不符，不要用同一版本重发；先排查打包内容。
+预期 `latest` 与 `version` 均为 `3.4.0`。也可访问 <https://www.npmjs.com/package/dsh-whale-soulheart> 核对包页面。若数量与预期不符，不要用同一版本重发；先排查打包内容。
 
 ## 3. 推送标签与 GitHub Release
 
 先创建并推送带注释的标签：
 
 ```powershell
-git tag -a v3.3.0 -m "Soulheart 3.3.0"
-git push origin v3.3.0
+git tag -a v3.4.0 -m "Soulheart 3.4.0"
+git push origin v3.4.0
 ```
 
 随后在 GitHub 仓库页面右侧点击 **Releases** → **Draft a new release**：
 
-1. **Choose a tag** 选择 `v3.3.0`；
-2. **Release title** 填写 `Soulheart 3.3.0 · V3.3`；
-3. 正文从 [CHANGELOG.md](../CHANGELOG.md) 的 `[3.3.0]` 一节复制；
+1. **Choose a tag** 选择 `v3.4.0`；
+2. **Release title** 填写 `Soulheart 3.4.0`；
+3. 正文从 [CHANGELOG.md](../CHANGELOG.md) 的 `[3.4.0]` 一节复制；
 4. 确认无误后点击 **Publish release**。
 
-Git 标签沿用 `v` 前缀，例如 `v3.3.0`；npm 包版本写作 `3.3.0`。
+Git 标签沿用 `v` 前缀，例如 `v3.4.0`；npm 包版本写作 `3.4.0`。自 3.4.0 起，Release 标题不再附带 `V3.x` 展示简称。
 
 ## 4. 发布后核对
 
 - GitHub 的 Release 不是草稿，标签指向本次发布提交；
-- npm 的 `latest` 已指向 `3.3.0`，版本、许可证、仓库链接与文件数正确；
+- npm 的 `latest` 已指向 `3.4.0`，版本、许可证、仓库链接与文件数正确；
 - README 中的 B 站、抖音等外部链接可访问，并确实对应维护者账号；
 - 未改动已发布的 `v3.1.0` 标签或 npm 包内容。
 

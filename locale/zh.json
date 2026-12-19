@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Soulheart",
-    "description": "Soulheart 插件原型：提供 DSH 原生侧栏入口与只读总览；尚未连接状态文件、定时任务或记忆。"
+    "description": "Soulheart Phase 1.5 插件原型：原生侧栏入口、真实 rhythm.json 只读状态与受控服务、心跳任务观测；状态写入、自动续期与记忆尚未接入。"
   }
 }

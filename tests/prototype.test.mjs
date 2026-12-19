@@ -78,6 +78,31 @@ test('the Client bundle is a ModuleLoader module with a main panel and sidebar e
   assert.equal(client.includes('__SOULHEART_VERSION__'), false);
 });
 
+test('the Client loads one read-only snapshot through the scoped connection RPC', () => {
+  const client = read('client.js');
+  assert.match(client, /ctx\.connection\.rpc\.call\('\/api', 'soulheart'/);
+  assert.match(client, /method: 'snapshot'/);
+  assert.equal(client.includes("fetch('/api"), false);
+});
+
+test('the Host only lists schedule tasks and never calls a mutation API', () => {
+  const host = ['src/host/index.js', 'src/host/state-service.js', 'src/host/rpc.js', 'src/host/state-file.js']
+    .map(read).join('\n');
+  assert.match(host, /schedule\.list\(/);
+  for (const forbidden of [
+    'schedule_create', 'schedule_edit', 'schedule.remove(', 'schedule.update(',
+    'schedule.create(', 'schedule.edit(', 'schedule.delete(', 'schedule.pause(', 'schedule.resume(',
+  ]) {
+    assert.equal(host.includes(forbidden), false, forbidden);
+  }
+  assert.equal(/\.on\(['"]/.test(host), false);
+});
+
+test('the state RPC does not import or expose the future write path', () => {
+  assert.equal(read('src/host/state-service.js').includes('state-file'), false);
+  assert.equal(read('src/host/rpc.js').includes('state-file'), false);
+});
+
 test('the prototype does not load private UI packages or embed a page', () => {
   const client = read('client.js');
   assert.equal(client.includes('@deepseek-ai/dsh-client-ui-primitives'), false);

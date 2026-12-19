@@ -1,7 +1,7 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "3.3.0",
-  "description": "Soulheart：面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。当前是可安装的原生插件原型：提供侧栏入口与只读总览；状态、心跳与记忆尚未接入。",
+  "version": "3.4.0",
+  "description": "Soulheart：面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。当前是可安装的原生插件原型：只读读取 rhythm.json 并观测心跳任务；状态编辑、自动续期与记忆尚未接入。",
   "license": "MIT",
   "author": "晟恩、大肥鱼、lumen-openAI",
   "type": "module",

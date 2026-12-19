@@ -1,90 +1,90 @@
-# Soulheart 插件原型（3.3.0）
+# Soulheart 插件原型（3.4.0）
 
-这是第一版可安装、可打开的 DSH 原生插件原型，**不是完整插件，也不代表 Phase 0 已通过**。
+这是 Phase 1.5 的可安装 DSH 原生插件原型：**Host 读取真实 `rhythm.json`，Dashboard 只读展示，并通过公开 Schedule API 观测心跳任务**。这不是完整 A–H 插件，也不代表 Phase 0 已通过。
 
 - 目标环境：DSH `0.3.0-rc.4`，Windows Desktop。
-- 当前提供：Bundle 骨架、侧栏入口、原生主面板、只读 Overview 与 Modules。
-- 当前不提供：状态文件读写、模块开关、心跳调度、记忆/日记读取、Agent 提示注入。
-- 界面中的所有状态都是明确的空状态；没有示例数据被写成真实数据。
+- 当前提供：Bundle 骨架、侧栏入口、原生主面板、只读 Overview 与 Modules、Host 侧状态访问服务、心跳任务查询。
+- 当前不提供：状态编辑、模块开关、创建或续期心跳、记忆/日记读取、Agent 提示或工具注入。
+- 读取失败时不会用默认值或演示数据冒充真实状态。完整验收与风险见 [Phase 1.5 报告](phase-1.5.md)。
 
-![Soulheart Overview](screenshots/prototype-overview.png)
+![Soulheart Overview（个人状态值已不透明遮盖）](screenshots/phase-1.5-overview.png)
 
 ## 安装
 
 1. 在 DSH 打开 **插件** → **添加插件** → 选择安装第三方插件，然后在本地路径中填入本仓库根目录（含 `package.json` 的那个目录）。
 2. 安装完成后启用 **Soulheart**。如果已打开的页面没有立即更新，刷新一次页面。
 3. 左侧侧栏的全局入口会出现 Soulheart 心形图标。点击后进入原生主面板。
-4. 要停用：在 **插件** 中关闭 Soulheart 的开关。左侧入口和主面板会随插件停用一起移除；再次打开开关后恢复。
+4. 要停用：在 **插件** 中关闭 Soulheart 的开关。左侧入口和主面板会随插件停用一起移除；宿主已有的定时任务**不会**自动暂停。
+5. 再次打开开关后入口恢复；不需要重新安装或重新做状态配置。
 
 也可以从本机由 DSH 助手执行 `plugin_manager` 的 `install_bundle`，目标为本仓库的绝对目录。不要通过手动修改 profile 文件来安装。
 
 > 这个原型不需要 `npm install` 来启用。仓库中已包含构建好的 `client.js`；修改客户端源码后请执行 `npm run build`。
 
+### 数据源
+
+- Host 只读解析 `rhythm.json`：先看 `SOULHEART_STATE_FILE` 环境变量，再看 DSH 默认工作区，最后看当前仓库所在工作区的上一级目录；采用第一个实际存在的候选。
+- 当前验证的安装命中 `workspace/rhythm.json`。文件属于使用者；**不要把真实 `rhythm.json` 提交到 Git 或发给他人**。
+- 没有数据源选择界面，本阶段也不会自动创建文件。文件缺失、格式错误、字段校验失败、版本不兼容或不可读都有独立提示。
+- 状态服务无法阻止其他 DSH 文件工具访问该文件。
+
 ## 页面
 
-- **Overview**：今日状态、心跳状态、梦境状态、心情状态、纪念日概览、模块启用情况。未连接的项目显示“未连接”或“暂无记录”，并说明原因。
-- **Modules**：A–H 八个模块的名称、说明与当前实现状态。所有模块目前都标记为“文档协议 · 未接入”；启用状态显示为“未连接”。
+- **Overview**：
+  - 数据源连接与 `rhythm.json` 读取状态；
+  - 今日状态、梦境、心情、纪念日概览与模块信息（来自状态文件，或明确标注未读取）；
+  - 心跳任务状态、下一次计划时间、最近投递时间与归属匹配说明；
+  - “刷新”会重新请求一次 Host 快照，不会写入状态文件。
+- **Modules**：A–H 八个模块的名称、说明与实现状态。所有模块仍是“文档协议 · 未接入”；`rhythm.json` 不包含启用模块信息，页面不会推断已启用状态。
 
-![A–H 模块](screenshots/prototype-modules.png)
+![Phase 1.5 模块页](screenshots/phase-1.5-modules.png)
 
-侧栏入口：
+侧栏入口（沿用 3.3.0 的入口样式）：
 
 ![Soulheart 侧栏入口](screenshots/prototype-sidebar.png)
 
-## 验收结果（2026-12-19）
+## 当前边界
 
-| 验收项 | 结果 | 依据 |
-| --- | --- | --- |
-| Plugin Manager 可以发现 | **通过** | `plugin_manager install_bundle` 识别出 `dsh-whale-soulheart@3.3.0` |
-| 插件可以成功安装 | **通过** | 安装返回 `application: applied`、`enabled: true`，无警告 |
-| 插件可以启用 | **通过** | 启用后实时插槽树出现 `soulheart` 的 `main` 与 `sidebar.panellist` 注册 |
-| 侧栏出现 Soulheart 图标 | **通过** | 界面截图与实时插槽树均可见 |
-| 点击图标打开 Dashboard | **通过** | 实际点击侧栏入口后打开原生主面板（见上图） |
-| Dashboard 显示空状态 | **通过** | 六张卡片显示“未连接 / 暂无记录”；没有演示数据 |
-| 禁用后清理资源 | **通过** | 禁用后侧栏条目消失，主面板切回会话页，`sidebar.panellist` 不再有 `soulheart` 条目 |
-| DSH 重启后仍可加载 | **通过** | 重启 DSH 后侧栏 Soulheart 入口仍在；点击后 Overview 正常打开，空状态与版本号正确 |
-| 构建和测试通过 | **通过** | 见下方命令与真实结果 |
+- **只读。** Host 读取并校验真实 `rhythm.json`，但本阶段没有写入入口；真实文件的内容、大小与修改时间在验证期间未变。
+- **心跳只查询。** 仅调用 `schedule.list` 读取已有任务；不创建、不续期、不暂停、不修改或删除任务。只有同时匹配自身任务 id、`rhythm.json` 与 Soulheart 标记的任务才会被显示；这是协议特征关联，不是创建者所有权证明。
+- **投递回执 ≠ AI 执行。** 最近投递时间只来自 Schedule 的 `lastDelivery`；“已投递”不代表模型已经实际行动或完成本轮。
+- **没有记忆。** 不读取 `dsh-memory-engine` 私有存储，不建立第二套记忆系统。
+- **没有完成 Phase 0。** 作用域隔离、停用语义等仍见 [Phase 0 决策记录](plugin-phase0-decisions.md) 与评估报告。
+- **兼容性范围有限。** `engines.dsh` 声明 `^0.3.0-rc.4`；本次只在 DSH 0.3.0-rc.4 上实测。暗色主题与约 390px 移动布局未单独截图验收。
+- **3.4.0 完整重启未验证。** 3.3.0 已通过完整重启；3.4.0 还需使用者关闭并重新打开 DSH 后确认。
 
-### 测试与构建
+## 测试与交付
 
 ```powershell
 npm run build
-npm run build:check
 npm test
 npm run check
 npm pack --dry-run
 ```
 
-- `npm run build`：生成 `client.js`（版本 3.3.0）。
-- `npm test`：9 项通过，0 失败。
-- `npm run check`：通过——18 个 Markdown、147 个链接、7 个 JSON；`client.js` 与源一致；9 项 Node 测试全部通过。
-- `npm pack --dry-run`：通过——39 个文件，包含原型运行文件、说明与截图；不包含真实状态或私人数据。
-
-> 重启后的验证由使用者在 2026-12-19 实际关闭并重新打开 DSH 后完成。
-
-## 当前边界
-
-- **没有状态源。** 未读取、校验或写入任何 `rhythm.json`，也没有修改真实用户状态。
-- **没有心跳调度。** 不调用 `schedule_*`，不创建宿主级定时任务，也没有在全局注入 Agent 提示或工具。
-- **没有记忆。** 不读取 `dsh-memory-engine` 的私有存储，不建立第二套记忆系统；Modules 页面对 F/H 只显示它们需要可选的外部记忆插件。
-- **没有完成 Phase 0。** 心跳续期、作用域隔离与停用语义仍是[Phase 0 决策记录](plugin-phase0-decisions.md)中的待验证项。
-- **兼容性范围有限。** `engines.dsh` 声明 `^0.3.0-rc.4`，本次只在 DSH 0.3.0-rc.4 上实测；其他版本尚未验证。
-- **界面验证范围。** 使用宿主主题 token 的声明式样式；亮色主题已目测，暗色主题未单独截图验收。窗口宽度约 390px 的布局未做截图验收。
-- **Client 产物由源码生成。** `client.js` 由 `src/client/index.js` 与 `src/core/modules.js` 生成；若修改源码而未运行 `npm run build`，原型测试会失败。
+- `client.js` 由 `src/client/index.js` 与 `src/core/modules.js` 生成；源码变更后未重建会由 `build:check` 发现。
+- Node 测试覆盖：状态结构校验与错误分类、状态服务、心跳归属过滤、原子写入/备份/失败回滚/并发、插件清单与禁止项。实际项数与最终命令结果见 [Phase 1.5 报告](phase-1.5.md)。
+- 公开截图中的个人状态值已用不透明色块遮盖；未遮盖的原始截图只存于本地私有证据，不进 Git 或 npm 包。
 
 ## 文件与职责
 
 ```text
-package.json                 Bundle、Client、locale、icon 与兼容声明
-cordis.patch.yml             Host 行
-src/core/modules.js          A–H 共享定义（全部标记为 documented）
-src/host/index.js            Host 入口；仅一个生命周期 effect
-src/client/index.js          Dashboard 源码，生成 client.js
-scripts/build-client.mjs     生成与检查 client.js
-client.js                    实际交付给 ModuleLoader 的客户端产物
-locale/{en,zh}.json           Plugin Manager 元数据
-icon.svg                     原创图标
-tests/prototype.test.mjs     清单、Bundle、生成物、禁止项等测试
+package.json                     Bundle、Client、locale、icon 与兼容声明
+cordis.patch.yml                 Host 行
+src/core/modules.js              A–H 共享定义（全部标记为 documented）
+src/core/state.js                rhythm.json 校验、版本识别与规范化
+src/core/heartbeat.js            心跳任务三项协议特征匹配
+src/host/index.js                Host 入口；建立只读状态服务与 RPC
+src/host/state-service.js        数据源解析、状态读取与任务查询
+src/host/state-file.js           未接通的原子写基础（仅测试）
+src/host/rpc.js                  Client→Host 只读快照通道
+src/client/index.js              Dashboard 源码，生成 client.js
+scripts/build-client.mjs         生成与检查 client.js
+client.js                        ModuleLoader 客户端产物
+locale/{en,zh}.json              Plugin Manager 元数据
+icon.svg                         原创图标
+tests/                           状态、心跳、原子写、服务与原型测试
+docs/phase-1.5.md                Phase 1.5 验收、边界与待决定事项
 ```
 
-原型不导入私有 UI 包，不使用 iframe，不加载远程资源。Dashboard 通过公开的 `slots` 与 `locale` 服务注册；`main` 的主面板 key 与 `sidebar.panellist` 的 id 都是 `soulheart`。
+原型不导入私有 UI 包，不使用 iframe，不加载远程资源。Dashboard 通过公开的 `slots`、`locale` 与 `connection.rpc` 服务注册与读取；`main` 的主面板 key 与 `sidebar.panellist` 的 id 都是 `soulheart`。

@@ -16,7 +16,7 @@
 | `node scripts/check-extension.mjs` | 示例与模板通过；`--init` 不覆盖已有文件 | 自定义扩展格式校验，不执行自定义模块 |
 | 隔离全新 DSH profile 启动与重启 | **通过（开发者本地验证）** | 隔离 `DSH_HOME` 的 `fresh-clean` Web profile；无 `rhythm.json` 启动、经 UI 新建模板、重启 Host 后仍读到同一来源 |
 
-当前 `npm run check` 输出：**22 个 Markdown 文件、183 个链接、13 个 JSON 文件**。
+当前 `npm run check` 输出：**23 个 Markdown 文件、189 个链接、13 个 JSON 文件**。
 
 ## 2. 真实 DSH 中的临时夹具验证
 

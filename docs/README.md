@@ -21,6 +21,7 @@
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
 | [Candidate 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛（开发中） |
 | [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
+| [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |
 | [Soulheart Protocol](../protocol/README.md) | 使用者、实现者 | 独立于插件的共享 Schema、A–H 模块定义与自定义扩展规范 |
 | [开始使用](getting-started.md) | 新使用者 | 环境准备、配置流程、试运行、回滚与常见问题 |
 | [模块清单](modules.md) | 新使用者、定制者 | A–H 模块的职责、字段、依赖，以及仅询问必要参数的方法 |

@@ -1,8 +1,8 @@
 # Soulheart 插件化 Phase 0 决策记录（草案）
 
 > 状态：**进行中，尚未通过 Phase 0**。本文件记录已查到的接口、采用中的设计假设与尚需实测的放行项；不是完成声明。  
-> 日期：2026-12-19  
-> 基线：仓库 3.2.0（`main` @ `486197b`）；运行中的 DSH 0.3.0-rc.4  
+> 日期：2026-12-19（Candidate 4.0 边界更新）  
+> 基线：3.4.0 已发布 + `main` Candidate 4.0 候选；运行中的 DSH 0.3.0-rc.4  
 > 上游材料：[《Soulheart 插件化实施评估报告》](plugin-assessment.md)
 
 ## 为什么先做 Phase 0
@@ -14,6 +14,16 @@ lumen-openAI 的三项准入门槛是：
 3. 插件禁用、卸载之后，宿主里的定时任务怎样处理。
 
 这三项没有可靠答案前，不铺开 Phase 1–4 的插件主体代码。本文件只记录 Phase 0 的决策方向与验证方式。
+
+### Candidate 4.0 目前的安全边界（非通过）
+
+- Candidate 4.0 没有注册 Agent 工具、Agent/Session 提示、Session 订阅或常驻定时器；源码检查中也没有 `ctx.tools` 或 `systemPrompt` 注册。
+- 新写入接口限 Dashboard 的 DSH Connection RPC：数据源偏好、初始化、导入、迁移与恢复；没有 `schedule.create/edit/remove` 调用。心跳仍只调用 `schedule.list` 只读，任务签名匹配不等于所有权。
+- 写入有用户操作确认 flag、Schema 校验、来源 revision 检查、原文件备份、原子替换、写入后哈希回读。它们保护数据，但**不是** Phase 0 的 Session 隔离或任务所有权证明。
+- 3.4 的禁用/重启用观察仍有效：禁用 Soulheart 后宿主心跳任务继续存在、保持 active，插件不会自动暂停或删除它；本轮未修改该行为。没有自建任务，因此不能据此声称“宿主任务会随插件停用安全清理”。
+- 因此 P0-A（续期/重复投递）、P0-B（绑定 Session 作用域）、P0-C（停用/卸载任务语义）仍未通过；Candidate 4.0 的隔离实验尚不能用于正式开启心跳管理。
+
+更完整测试状态见 [Candidate 4.0 验证记录](candidate-4.0-verification.md)。候选阶段主要是状态访问、兼容性和初始化基础，不把只读迁移能力当成 Phase 0 完成。
 
 ## 已核实的接口事实
 

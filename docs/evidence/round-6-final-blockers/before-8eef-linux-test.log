@@ -1,0 +1,241 @@
+
+> dsh-whale-soulheart@4.0.0 test
+> node --test
+
+TAP version 13
+# Subtest: initialize requires confirmation and never overwrites an existing file
+ok 1 - initialize requires confirmation and never overwrites an existing file
+  ---
+  duration_ms: 19.29065
+  type: 'test'
+  ...
+# Subtest: initialize creates a valid minimal file, selects it, and survives a new service instance
+ok 2 - initialize creates a valid minimal file, selects it, and survives a new service instance
+  ---
+  duration_ms: 38.131623
+  type: 'test'
+  ...
+# Subtest: source selection persists across a reload and rejects a missing path
+ok 3 - source selection persists across a reload and rejects a missing path
+  ---
+  duration_ms: 27.911499
+  type: 'test'
+  ...
+# Subtest: invalid import is rejected and a valid import preserves unknown fields
+ok 4 - invalid import is rejected and a valid import preserves unknown fields
+  ---
+  duration_ms: 17.871002
+  type: 'test'
+  ...
+# Subtest: migration preview is read-only and detects a legacy unversioned file
+ok 5 - migration preview is read-only and detects a legacy unversioned file
+  ---
+  duration_ms: 7.000241
+  type: 'test'
+  ...
+# Subtest: migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change
+ok 6 - migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change
+  ---
+  duration_ms: 24.172245
+  type: 'test'
+  ...
+# Subtest: a backup can be restored after in-process revalidation
+ok 7 - a backup can be restored after in-process revalidation
+  ---
+  duration_ms: 26.189675
+  type: 'test'
+  ...
+# Subtest: a backup can restore a missing source when the client sends the explicit absent revision
+ok 8 - a backup can restore a missing source when the client sends the explicit absent revision
+  ---
+  duration_ms: 16.522683
+  type: 'test'
+  ...
+# Subtest: post-write verification compares the exact written revision
+ok 9 - post-write verification compares the exact written revision
+  ---
+  duration_ms: 6.382358
+  type: 'test'
+  ...
+# Subtest: every file/settings mutation requires the boolean confirmation flag
+ok 10 - every file/settings mutation requires the boolean confirmation flag
+  ---
+  duration_ms: 2.623108
+  type: 'test'
+  ...
+# Subtest: rejecting a repeated initialize and rejecting arbitrary backup names
+ok 11 - rejecting a repeated initialize and rejecting arbitrary backup names
+  ---
+  duration_ms: 13.13101
+  type: 'test'
+  ...
+# Subtest: replayed migrate/restore requests do not silently repeat destructive writes
+ok 12 - replayed migrate/restore requests do not silently repeat destructive writes
+  ---
+  duration_ms: 22.368679
+  type: 'test'
+  ...
+# Subtest: choosing an existing malformed file does not crash the plugin; it is displayed as invalid
+ok 13 - choosing an existing malformed file does not crash the plugin; it is displayed as invalid
+  ---
+  duration_ms: 9.166726
+  type: 'test'
+  ...
+# Subtest: a BOM-prefixed legacy file can be previewed, migrated, and used by import
+ok 14 - a BOM-prefixed legacy file can be previewed, migrated, and used by import
+  ---
+  duration_ms: 8.753262
+  type: 'test'
+  ...
+# Subtest: an external modification after preview causes a revision conflict and is not overwritten
+ok 15 - an external modification after preview causes a revision conflict and is not overwritten
+  ---
+  duration_ms: 4.406007
+  type: 'test'
+  ...
+# Subtest: Document Mode init/read/set works without DSH, preserves unknown fields, dry-runs, and backs up
+ok 16 - Document Mode init/read/set works without DSH, preserves unknown fields, dry-runs, and backs up
+  ---
+  duration_ms: 423.32095
+  type: 'test'
+  ...
+# Subtest: Document Mode import/export never overwrite by default and export --overwrite makes a backup
+ok 17 - Document Mode import/export never overwrite by default and export --overwrite makes a backup
+  ---
+  duration_ms: 227.213875
+  type: 'test'
+  ...
+# Subtest: Document Mode rejects invalid JSON, missing required fields, and incompatible versions without creating a target
+ok 18 - Document Mode rejects invalid JSON, missing required fields, and incompatible versions without creating a target
+  ---
+  duration_ms: 166.257237
+  type: 'test'
+  ...
+# Subtest: Document Mode CLI source has no DSH/plugin runtime import
+ok 19 - Document Mode CLI source has no DSH/plugin runtime import
+  ---
+  duration_ms: 3.37395
+  type: 'test'
+  ...
+# Subtest: all three protocol signatures are required
+ok 20 - all three protocol signatures are required
+  ---
+  duration_ms: 1.414893
+  type: 'test'
+  ...
+# Subtest: summaries omit prompt, target, and session ids
+ok 21 - summaries omit prompt, target, and session ids
+  ---
+  duration_ms: 1.245786
+  type: 'test'
+  ...
+# Subtest: unrelated tasks are not returned as Soulheart tasks
+ok 22 - unrelated tasks are not returned as Soulheart tasks
+  ---
+  duration_ms: 1.757572
+  type: 'test'
+  ...
+# Subtest: the named-pipe lock name normalizes the same path case-insensitively
+ok 23 - the named-pipe lock name normalizes the same path case-insensitively
+  ---
+  duration_ms: 11.648111
+  type: 'test'
+  ...
+# Subtest: canonical lock identity resolves a Windows directory junction for existing and future files
+ok 24 - canonical lock identity resolves a Windows directory junction for existing and future files # SKIP Windows-only path alias case
+  ---
+  duration_ms: 0.366714
+  type: 'test'
+  ...
+# Subtest: real-path and junction-alias writers share one lock: 8 barrier trials, always one winner and one conflict
+ok 25 - real-path and junction-alias writers share one lock: 8 barrier trials, always one winner and one conflict # SKIP Windows-only path alias case
+  ---
+  duration_ms: 0.504933
+  type: 'test'
+  ...
+# Subtest: four independent barrier-started writers: one succeeds and three get revision conflicts
+ok 26 - four independent barrier-started writers: one succeeds and three get revision conflicts
+  ---
+  duration_ms: 144.355987
+  type: 'test'
+  ...
+# Subtest: an external process write during temp preparation is detected before replacement
+ok 27 - an external process write during temp preparation is detected before replacement
+  ---
+  duration_ms: 72.324792
+  type: 'test'
+  ...
+# Subtest: two independent writers: the second waits for the lock, then gets a revision conflict
+not ok 28 - two independent writers: the second waits for the lock, then gets a revision conflict
+  ---
+  duration_ms: 306.472998
+  type: 'test'
+  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:189:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    B must wait while A holds the cross-process lock
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:204:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: barrier-started independent writers are serialized by the Windows pipe lock
+not ok 29 - barrier-started independent writers are serialized by the Windows pipe lock
+  ---
+  duration_ms: 77.778227
+  type: 'test'
+  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:228:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    [{"ok":true,"backupPath":"/tmp/soulheart-ipc-VkuAp6/rhythm.json.bak-2026-12-19T13-59-08-870Z-276db2d7","bytesWritten":134,"revision":"cdcf9167953c67ba6d21bf84d19aa44a66ec4425ff5ca10e4121f9973996f781"},{"ok":true,"backupPath":"/tmp/soulheart-ipc-VkuAp6/rhythm.json.bak-2026-12-19T13-59-08-869Z-c4af6cbe","bytesWritten":134,"revision":"baf02e3de61f31d33423e8c013ae24086ac787724c41d53a8973c136b3b33e66"}]
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:246:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the named-pipe lock is released by the OS when a holding writer process is killed
+ok 30 - the named-pipe lock is released by the OS when a holding writer process is killed
+  ---
+  duration_ms: 127.181114
+  type: 'test'
+  ...
+# Subtest: a writer that cannot acquire the lock times out without touching the data
+not ok 31 - a writer that cannot acquire the lock times out without touching the data
+  ---
+  duration_ms: 150.568187
+  type: 'test'
+  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:287:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:299:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...

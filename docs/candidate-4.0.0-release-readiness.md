@@ -1,5 +1,7 @@
 # Soulheart 4.0.0 — Final Release Readiness & Independent Review Handoff
 
+> **后续更新（第6轮）**：Lumen 独立审查指出的 npm 署名元数据与 Linux 跨平台测试问题已在本轮修复，并新增真实 Linux/Windows CI 与 Electron 复验。本文件的 NOT READY 是第五轮当时的历史结论；最新发布建议见 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md)。
+
 日期：2026-12-19（Asia/Shanghai）  
 公开版本：**3.4.0**；npm `latest` 仍为 3.4.0。  
 目标候选：**4.0.0**，未发布、无 `v4.0.0` 标签。  

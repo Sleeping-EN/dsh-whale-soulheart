@@ -1,0 +1,620 @@
+
+> dsh-whale-soulheart@4.0.0 check
+> node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test
+
+检查通过：45 个 Markdown 文件，333 个链接，21 个 JSON 文件。
+
+> dsh-whale-soulheart@4.0.0 build:check
+> node scripts/build-client.mjs --check
+
+client.js matches the source and package version.
+Schema consistency: 55 cases, 0 validator differences, 0 expectation failures.
+Ajv engine: npm devDependencies (ajv 8.20.0, ajv-formats 3.0.1)
+
+> dsh-whale-soulheart@4.0.0 test
+> node --test
+
+TAP version 13
+# Subtest: initialize requires confirmation and never overwrites an existing file
+ok 1 - initialize requires confirmation and never overwrites an existing file
+  ---
+  duration_ms: 23.1663
+  type: 'test'
+  ...
+# Subtest: initialize creates a valid minimal file, selects it, and survives a new service instance
+ok 2 - initialize creates a valid minimal file, selects it, and survives a new service instance
+  ---
+  duration_ms: 35.1767
+  type: 'test'
+  ...
+# Subtest: source selection persists across a reload and rejects a missing path
+ok 3 - source selection persists across a reload and rejects a missing path
+  ---
+  duration_ms: 58.301
+  type: 'test'
+  ...
+# Subtest: invalid import is rejected and a valid import preserves unknown fields
+ok 4 - invalid import is rejected and a valid import preserves unknown fields
+  ---
+  duration_ms: 35.7147
+  type: 'test'
+  ...
+# Subtest: migration preview is read-only and detects a legacy unversioned file
+ok 5 - migration preview is read-only and detects a legacy unversioned file
+  ---
+  duration_ms: 8.0815
+  type: 'test'
+  ...
+# Subtest: migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change
+ok 6 - migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change
+  ---
+  duration_ms: 42.1265
+  type: 'test'
+  ...
+# Subtest: a backup can be restored after in-process revalidation
+ok 7 - a backup can be restored after in-process revalidation
+  ---
+  duration_ms: 57.8322
+  type: 'test'
+  ...
+# Subtest: a backup can restore a missing source when the client sends the explicit absent revision
+ok 8 - a backup can restore a missing source when the client sends the explicit absent revision
+  ---
+  duration_ms: 61.3068
+  type: 'test'
+  ...
+# Subtest: post-write verification compares the exact written revision
+ok 9 - post-write verification compares the exact written revision
+  ---
+  duration_ms: 22.3528
+  type: 'test'
+  ...
+# Subtest: every file/settings mutation requires the boolean confirmation flag
+ok 10 - every file/settings mutation requires the boolean confirmation flag
+  ---
+  duration_ms: 7.1225
+  type: 'test'
+  ...
+# Subtest: rejecting a repeated initialize and rejecting arbitrary backup names
+ok 11 - rejecting a repeated initialize and rejecting arbitrary backup names
+  ---
+  duration_ms: 31.5455
+  type: 'test'
+  ...
+# Subtest: replayed migrate/restore requests do not silently repeat destructive writes
+ok 12 - replayed migrate/restore requests do not silently repeat destructive writes
+  ---
+  duration_ms: 99.3661
+  type: 'test'
+  ...
+# Subtest: choosing an existing malformed file does not crash the plugin; it is displayed as invalid
+ok 13 - choosing an existing malformed file does not crash the plugin; it is displayed as invalid
+  ---
+  duration_ms: 42.9161
+  type: 'test'
+  ...
+# Subtest: a BOM-prefixed legacy file can be previewed, migrated, and used by import
+ok 14 - a BOM-prefixed legacy file can be previewed, migrated, and used by import
+  ---
+  duration_ms: 26.7164
+  type: 'test'
+  ...
+# Subtest: an external modification after preview causes a revision conflict and is not overwritten
+ok 15 - an external modification after preview causes a revision conflict and is not overwritten
+  ---
+  duration_ms: 7.2447
+  type: 'test'
+  ...
+# Subtest: Document Mode init/read/set works without DSH, preserves unknown fields, dry-runs, and backs up
+ok 16 - Document Mode init/read/set works without DSH, preserves unknown fields, dry-runs, and backs up
+  ---
+  duration_ms: 661.3899
+  type: 'test'
+  ...
+# Subtest: Document Mode import/export never overwrite by default and export --overwrite makes a backup
+ok 17 - Document Mode import/export never overwrite by default and export --overwrite makes a backup
+  ---
+  duration_ms: 576.4425
+  type: 'test'
+  ...
+# Subtest: Document Mode rejects invalid JSON, missing required fields, and incompatible versions without creating a target
+ok 18 - Document Mode rejects invalid JSON, missing required fields, and incompatible versions without creating a target
+  ---
+  duration_ms: 352.7982
+  type: 'test'
+  ...
+# Subtest: Document Mode CLI source has no DSH/plugin runtime import
+ok 19 - Document Mode CLI source has no DSH/plugin runtime import
+  ---
+  duration_ms: 1.9788
+  type: 'test'
+  ...
+# Subtest: all three protocol signatures are required
+ok 20 - all three protocol signatures are required
+  ---
+  duration_ms: 1.2843
+  type: 'test'
+  ...
+# Subtest: summaries omit prompt, target, and session ids
+ok 21 - summaries omit prompt, target, and session ids
+  ---
+  duration_ms: 1.7583
+  type: 'test'
+  ...
+# Subtest: unrelated tasks are not returned as Soulheart tasks
+ok 22 - unrelated tasks are not returned as Soulheart tasks
+  ---
+  duration_ms: 0.2697
+  type: 'test'
+  ...
+# Subtest: cross-process lock capability is reported explicitly for this platform
+ok 23 - cross-process lock capability is reported explicitly for this platform
+  ---
+  duration_ms: 12.4311
+  type: 'test'
+  ...
+# Subtest: Windows named-pipe lock name normalizes the same path case-insensitively
+ok 24 - Windows named-pipe lock name normalizes the same path case-insensitively
+  ---
+  duration_ms: 4.7118
+  type: 'test'
+  ...
+# Subtest: canonical lock identity resolves a Windows directory junction for existing and future files
+ok 25 - canonical lock identity resolves a Windows directory junction for existing and future files
+  ---
+  duration_ms: 19.6511
+  type: 'test'
+  ...
+# Subtest: real-path and junction-alias writers share one lock: 8 barrier trials, always one winner and one conflict
+ok 26 - real-path and junction-alias writers share one lock: 8 barrier trials, always one winner and one conflict
+  ---
+  duration_ms: 1329.0332
+  type: 'test'
+  ...
+# Subtest: Windows named pipe: four independent barrier-started writers give one success and three revision conflicts
+ok 27 - Windows named pipe: four independent barrier-started writers give one success and three revision conflicts
+  ---
+  duration_ms: 239.8675
+  type: 'test'
+  ...
+# Subtest: an external process write during temp preparation is detected before replacement
+ok 28 - an external process write during temp preparation is detected before replacement
+  ---
+  duration_ms: 159.9885
+  type: 'test'
+  ...
+# Subtest: Windows named pipe: the second independent writer waits for the lock, then gets a revision conflict
+ok 29 - Windows named pipe: the second independent writer waits for the lock, then gets a revision conflict
+  ---
+  duration_ms: 393.8144
+  type: 'test'
+  ...
+# Subtest: Windows named pipe: barrier-started independent writers are serialized (8 trials)
+ok 30 - Windows named pipe: barrier-started independent writers are serialized (8 trials)
+  ---
+  duration_ms: 1105.8138
+  type: 'test'
+  ...
+# Subtest: Windows named pipe: the OS releases the lock when a holding writer process is killed
+ok 31 - Windows named pipe: the OS releases the lock when a holding writer process is killed
+  ---
+  duration_ms: 174.1291
+  type: 'test'
+  ...
+# Subtest: Windows named pipe: a writer that cannot acquire the lock times out without touching the data
+ok 32 - Windows named pipe: a writer that cannot acquire the lock times out without touching the data
+  ---
+  duration_ms: 431.2485
+  type: 'test'
+  ...
+# Subtest: the plugin module list comes from the shared protocol manifest
+ok 33 - the plugin module list comes from the shared protocol manifest
+  ---
+  duration_ms: 3.8874
+  type: 'test'
+  ...
+# Subtest: module registration schema rejects duplicates, unknown state fields, and undeclared permissions
+ok 34 - module registration schema rejects duplicates, unknown state fields, and undeclared permissions
+  ---
+  duration_ms: 3.4978
+  type: 'test'
+  ...
+# Subtest: the state schema is shared, versioned, and allows future unknown fields
+ok 35 - the state schema is shared, versioned, and allows future unknown fields
+  ---
+  duration_ms: 0.3976
+  type: 'test'
+  ...
+# Subtest: Document Mode CLI validates files without importing DSH or the plugin runtime
+ok 36 - Document Mode CLI validates files without importing DSH or the plugin runtime
+  ---
+  duration_ms: 181.1602
+  type: 'test'
+  ...
+# Subtest: user extension files are separate from official defaults and reject invalid custom ids
+ok 37 - user extension files are separate from official defaults and reject invalid custom ids
+  ---
+  duration_ms: 1.3708
+  type: 'test'
+  ...
+# Subtest: extension CLI can export a template and initialises without overwriting
+ok 38 - extension CLI can export a template and initialises without overwriting
+  ---
+  duration_ms: 254.9562
+  type: 'test'
+  ...
+# Subtest: package manifest declares a DSH Bundle and Client entry
+ok 39 - package manifest declares a DSH Bundle and Client entry
+  ---
+  duration_ms: 2.6195
+  type: 'test'
+  ...
+# Subtest: Bundle patch inserts the Soulheart Host row
+ok 40 - Bundle patch inserts the Soulheart Host row
+  ---
+  duration_ms: 0.9177
+  type: 'test'
+  ...
+# Subtest: the Host module exports an apply lifecycle
+ok 41 - the Host module exports an apply lifecycle
+  ---
+  duration_ms: 34.0522
+  type: 'test'
+  ...
+# Subtest: A–H module definitions are complete and explicitly documented-only
+ok 42 - A–H module definitions are complete and explicitly documented-only
+  ---
+  duration_ms: 1.3507
+  type: 'test'
+  ...
+# Subtest: the generated client bundle matches the source
+ok 43 - the generated client bundle matches the source
+  ---
+  duration_ms: 97.8908
+  type: 'test'
+  ...
+# Subtest: the Client bundle is a ModuleLoader module with a main panel and sidebar entry
+ok 44 - the Client bundle is a ModuleLoader module with a main panel and sidebar entry
+  ---
+  duration_ms: 2.3852
+  type: 'test'
+  ...
+# Subtest: the Client loads one read-only snapshot through the scoped connection RPC
+ok 45 - the Client loads one read-only snapshot through the scoped connection RPC
+  ---
+  duration_ms: 1.017
+  type: 'test'
+  ...
+# Subtest: the Host only lists schedule tasks and never calls a mutation API
+ok 46 - the Host only lists schedule tasks and never calls a mutation API
+  ---
+  duration_ms: 0.9947
+  type: 'test'
+  ...
+# Subtest: mutations are explicit user RPC methods with confirmation checks, not Agent tools
+ok 47 - mutations are explicit user RPC methods with confirmation checks, not Agent tools
+  ---
+  duration_ms: 1.377
+  type: 'test'
+  ...
+# Subtest: the prototype does not load private UI packages or embed a page
+ok 48 - the prototype does not load private UI packages or embed a page
+  ---
+  duration_ms: 1.536
+  type: 'test'
+  ...
+# Subtest: locale metadata exists for the plugin entry
+ok 49 - locale metadata exists for the plugin entry
+  ---
+  duration_ms: 0.6199
+  type: 'test'
+  ...
+# Subtest: the original icon is a local SVG within the display size limit
+ok 50 - the original icon is a local SVG within the display size limit
+  ---
+  duration_ms: 0.4331
+  type: 'test'
+  ...
+# Subtest: new user without rhythm.json sees unconfigured and can initialize without overwrite
+ok 51 - new user without rhythm.json sees unconfigured and can initialize without overwrite
+  ---
+  duration_ms: 60.6183
+  type: 'test'
+  ...
+# Subtest: new user can import a file and preset fields/unknown fields survive
+ok 52 - new user can import a file and preset fields/unknown fields survive
+  ---
+  duration_ms: 34.0991
+  type: 'test'
+  ...
+# Subtest: old unversioned file migrates with preview, backup and unknown-field preservation
+ok 53 - old unversioned file migrates with preview, backup and unknown-field preservation
+  ---
+  duration_ms: 27.9711
+  type: 'test'
+  ...
+# Subtest: Document Mode validates the same file in a temp dir that has only protocol files
+ok 54 - Document Mode validates the same file in a temp dir that has only protocol files
+  ---
+  duration_ms: 170.4162
+  type: 'test'
+  ...
+# Subtest: a permission error is reported as unreadable without substituting defaults
+ok 55 - a permission error is reported as unreadable without substituting defaults
+  ---
+  duration_ms: 4.1532
+  type: 'test'
+  ...
+# Subtest: RPC rejects non-POST and malformed envelopes before calling the service
+ok 56 - RPC rejects non-POST and malformed envelopes before calling the service
+  ---
+  duration_ms: 46.6657
+  type: 'test'
+  ...
+# Subtest: unknown and prototype-named RPC methods are rejected without calling a service
+ok 57 - unknown and prototype-named RPC methods are rejected without calling a service
+  ---
+  duration_ms: 5.47
+  type: 'test'
+  ...
+# Subtest: snapshot ignores payload path fields and returns only the service value
+ok 58 - snapshot ignores payload path fields and returns only the service value
+  ---
+  duration_ms: 1.3011
+  type: 'test'
+  ...
+# Subtest: handler failures are returned as generic internal errors without leaking details
+ok 59 - handler failures are returned as generic internal errors without leaking details
+  ---
+  duration_ms: 1.1475
+  type: 'test'
+  ...
+# Subtest: a disposed RPC returns reloading instead of invoking the service
+ok 60 - a disposed RPC returns reloading instead of invoking the service
+  ---
+  duration_ms: 10.1609
+  type: 'test'
+  ...
+# Subtest: the custom validator covers every JSON Schema keyword used by the rhythm schema
+ok 61 - the custom validator covers every JSON Schema keyword used by the rhythm schema
+  ---
+  duration_ms: 9.1594
+  type: 'test'
+  ...
+# Subtest: an unsupported keyword is detected and would not be silently treated as enforced
+ok 62 - an unsupported keyword is detected and would not be silently treated as enforced
+  ---
+  duration_ms: 1.3704
+  type: 'test'
+  ...
+# Subtest: custom validation agrees with Ajv on all acceptance cases
+ok 63 - custom validation agrees with Ajv on all acceptance cases
+  ---
+  duration_ms: 1.2093
+  type: 'test'
+  ...
+# Subtest: the regression cases include every observed Ajv difference
+ok 64 - the regression cases include every observed Ajv difference
+  ---
+  duration_ms: 1.818
+  type: 'test'
+  ...
+# Subtest: the development cross-check CLI exits zero
+ok 65 - the development cross-check CLI exits zero
+  ---
+  duration_ms: 245.1115
+  type: 'test'
+  ...
+# Subtest: Ajv and ajv-formats are exact devDependencies and pinned in the lockfile
+ok 66 - Ajv and ajv-formats are exact devDependencies and pinned in the lockfile
+  ---
+  duration_ms: 0.615
+  type: 'test'
+  ...
+# Subtest: the cross-check still uses Ajv from the vendored fallback without node_modules
+ok 67 - the cross-check still uses Ajv from the vendored fallback without node_modules
+  ---
+  duration_ms: 244.2806
+  type: 'test'
+  ...
+# Subtest: settings path defaults inside DSH_HOME and supports an explicit test override
+ok 68 - settings path defaults inside DSH_HOME and supports an explicit test override
+  ---
+  duration_ms: 1.7779
+  type: 'test'
+  ...
+# Subtest: settings can be saved and read without changing the source file
+ok 69 - settings can be saved and read without changing the source file
+  ---
+  duration_ms: 29.7904
+  type: 'test'
+  ...
+# Subtest: unknown settings fields survive source changes and clearing
+ok 70 - unknown settings fields survive source changes and clearing
+  ---
+  duration_ms: 25.3672
+  type: 'test'
+  ...
+# Subtest: invalid settings are reported and not overwritten
+ok 71 - invalid settings are reported and not overwritten
+  ---
+  duration_ms: 14.9873
+  type: 'test'
+  ...
+# Subtest: BOM-prefixed settings files are accepted
+ok 72 - BOM-prefixed settings files are accepted
+  ---
+  duration_ms: 5.65
+  type: 'test'
+  ...
+# Subtest: a saved data source is authoritative even when the file is missing
+ok 73 - a saved data source is authoritative even when the file is missing
+  ---
+  duration_ms: 17.2984
+  type: 'test'
+  ...
+# Subtest: a saved valid file is read before the legacy auto-discovered file
+ok 74 - a saved valid file is read before the legacy auto-discovered file
+  ---
+  duration_ms: 17.8287
+  type: 'test'
+  ...
+# Subtest: without a saved source or existing auto candidate the state is unconfigured
+ok 75 - without a saved source or existing auto candidate the state is unconfigured
+  ---
+  duration_ms: 2.2195
+  type: 'test'
+  ...
+# Subtest: a first atomic write creates valid JSON without a backup
+ok 76 - a first atomic write creates valid JSON without a backup
+  ---
+  duration_ms: 31.441
+  type: 'test'
+  ...
+# Subtest: an update backs up the old text and keeps a valid state
+ok 77 - an update backs up the old text and keeps a valid state
+  ---
+  duration_ms: 26.0401
+  type: 'test'
+  ...
+# Subtest: invalid state is rejected before a file is created
+ok 78 - invalid state is rejected before a file is created
+  ---
+  duration_ms: 2.6777
+  type: 'test'
+  ...
+# Subtest: a failed rename leaves the original intact and removes the temporary file
+ok 79 - a failed rename leaves the original intact and removes the temporary file
+  ---
+  duration_ms: 32.4216
+  type: 'test'
+  ...
+# Subtest: a failed backup aborts before temporary-file creation and leaves the original intact
+ok 80 - a failed backup aborts before temporary-file creation and leaves the original intact
+  ---
+  duration_ms: 15.0083
+  type: 'test'
+  ...
+# Subtest: a disk write failure reports write-failed, leaves the original intact, and removes the temporary file
+ok 81 - a disk write failure reports write-failed, leaves the original intact, and removes the temporary file
+  ---
+  duration_ms: 32.226
+  type: 'test'
+  ...
+# Subtest: concurrent read-modify-write calls are serialized and lose no update
+ok 82 - concurrent read-modify-write calls are serialized and lose no update
+  ---
+  duration_ms: 386.4628
+  type: 'test'
+  ...
+# Subtest: an external write during temporary-file preparation is detected before replace
+ok 83 - an external write during temporary-file preparation is detected before replace
+  ---
+  duration_ms: 50.9234
+  type: 'test'
+  ...
+# Subtest: a file appearing during initialization preparation is not overwritten
+ok 84 - a file appearing during initialization preparation is not overwritten
+  ---
+  duration_ms: 14.4283
+  type: 'test'
+  ...
+# Subtest: a valid real file is read through the configured workspace with normalized fields
+ok 85 - a valid real file is read through the configured workspace with normalized fields
+  ---
+  duration_ms: 12.7616
+  type: 'test'
+  ...
+# Subtest: the reader distinguishes missing, unconfigured, malformed, invalid, and incompatible files
+ok 86 - the reader distinguishes missing, unconfigured, malformed, invalid, and incompatible files
+  ---
+  duration_ms: 10.4962
+  type: 'test'
+  ...
+# Subtest: a read failure is reported without substituting defaults
+ok 87 - a read failure is reported without substituting defaults
+  ---
+  duration_ms: 7.3944
+  type: 'test'
+  ...
+# Subtest: state reads do not change the source file
+ok 88 - state reads do not change the source file
+  ---
+  duration_ms: 6.2042
+  type: 'test'
+  ...
+# Subtest: only tasks passing all Soulheart signatures are returned, without prompt content
+ok 89 - only tasks passing all Soulheart signatures are returned, without prompt content
+  ---
+  duration_ms: 4.7845
+  type: 'test'
+  ...
+# Subtest: schedule missing, empty, and failing are separate heartbeat states
+ok 90 - schedule missing, empty, and failing are separate heartbeat states
+  ---
+  duration_ms: 7.3409
+  type: 'test'
+  ...
+# Subtest: the environment override takes priority in source resolution
+ok 91 - the environment override takes priority in source resolution
+  ---
+  duration_ms: 2.6211
+  type: 'test'
+  ...
+# Subtest: invalid settings fail closed instead of showing another auto-discovered source
+ok 92 - invalid settings fail closed instead of showing another auto-discovered source
+  ---
+  duration_ms: 4.0704
+  type: 'test'
+  ...
+# Subtest: the documented example is valid and unknown fields do not invalidate it
+ok 93 - the documented example is valid and unknown fields do not invalidate it
+  ---
+  duration_ms: 3.8517
+  type: 'test'
+  ...
+# Subtest: missing required fields and invalid field formats are classified
+ok 94 - missing required fields and invalid field formats are classified
+  ---
+  duration_ms: 0.6408
+  type: 'test'
+  ...
+# Subtest: invalid JSON is distinct from a shape error
+ok 95 - invalid JSON is distinct from a shape error
+  ---
+  duration_ms: 0.302
+  type: 'test'
+  ...
+# Subtest: a UTF-8 BOM from Windows editors is tolerated when parsing JSON
+ok 96 - a UTF-8 BOM from Windows editors is tolerated when parsing JSON
+  ---
+  duration_ms: 0.324
+  type: 'test'
+  ...
+# Subtest: an explicit unsupported schema_version is reported as incompatible
+ok 97 - an explicit unsupported schema_version is reported as incompatible
+  ---
+  duration_ms: 0.2794
+  type: 'test'
+  ...
+# Subtest: last_speak requires a strict RFC 3339 date-time with an offset
+ok 98 - last_speak requires a strict RFC 3339 date-time with an offset
+  ---
+  duration_ms: 1.4297
+  type: 'test'
+  ...
+# Subtest: context_reminded only accepts the documented optional values
+ok 99 - context_reminded only accepts the documented optional values
+  ---
+  duration_ms: 0.5632
+  type: 'test'
+  ...
+1..99
+# tests 99
+# suites 0
+# pass 99
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4122.2963

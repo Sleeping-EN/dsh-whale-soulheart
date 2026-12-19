@@ -20,7 +20,7 @@
 - 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。Windows 上同一主机、同一路径的 Soulheart 写入者通过命名管道锁串行；外部直接改文件的程序、路径别名和非 Windows 不在锁内。详见[并发安全边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 - 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
 
-最新发布准备结论见 [Release Readiness 报告](docs/candidate-4.0.0-release-readiness.md) 与 [第五轮证据](docs/evidence/round-5-release-readiness/README.md)：开发者自测完成 junction 锁修复、Electron 主窗口/原生选择器验证与 Document Mode CLI，但独立复核与晟恩批准尚未完成，因此结论为 **NOT READY，暂不发布 4.0.0**。第四轮[最终验收报告](docs/candidate-4.0.0-final-acceptance.md)为历史记录。架构与格式见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)、[Soulheart Protocol](protocol/README.md)；其他材料见 [版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)。
+最新发布门禁结论见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) 与 [第六轮证据](docs/evidence/round-6-final-blockers/README.md)：Lumen 独立审查发现的 npm 署名元数据与 Linux 跨平台测试阻断项已修复，并由 Windows/Linux CI 与真实 Electron 重验支持，结论为 **READY — 提交晟恩作最终发布批准**。4.0.0 尚未发布；在晟恩明确批准前不创建标签/Release、不发布 npm。第四轮[最终验收报告](docs/candidate-4.0.0-final-acceptance.md)与[第五轮 readiness](docs/candidate-4.0.0-release-readiness.md)为历史记录。架构与格式见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)、[Soulheart Protocol](protocol/README.md)；其他材料见 [版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)。
 
 ## 项目简介
 

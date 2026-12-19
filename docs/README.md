@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：已完成开发者发布准备自测，尚未发布。**结论 NOT READY**：等待独立复核与策划者批准。见 [Release Readiness 报告](candidate-4.0.0-release-readiness.md)。英文概览见 [README.en.md](../README.en.md)。
+最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：最终阻断项已修复，尚未发布。**结论 READY — 提交晟恩作最终发布批准**。见 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md)。英文概览见 [README.en.md](../README.en.md)。
 
 ## 新读者阅读顺序
 
@@ -21,6 +21,8 @@
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
 | [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md) | 维护者、审查者、策划者 | 16 节逐项状态、真实 DSH 环境、92 项自动化、包检查、未测项与暂缓发布建议 |
 | [Release Readiness 报告](candidate-4.0.0-release-readiness.md) | 维护者、审查者、策划者 | 第五轮 junction 修复前后、Electron 主窗口、Document Mode CLI、A–H、署名、最终 NOT READY |
+| [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) | 维护者、审查者、策划者 | 第6轮 P0 修复、Linux/Windows CI、Electron 复验、最终 READY（提交晟恩批准） |
+| [第6轮阻断项修复证据](evidence/round-6-final-blockers/README.md) | 维护者、审查者 | 修复前后 GitHub Actions 日志、Electron 复验截图、CI 运行信息 |
 | [第五轮发布准备证据](evidence/round-5-release-readiness/README.md) | 维护者、审查者 | 修复前后 junction 探针、Electron 桌面截图/会话、最终日志与总结 |
 | [第四轮最终验收证据](evidence/round-4-final-acceptance/README.md) | 维护者、审查者 | 最终日志、10 轮摘要、17 张真实 UI 截图、junction 反例与人工会话记录 |
 | [Document Mode 独立使用](document-mode.md) | 用户、维护者 | 无 DSH 的 read/init/set/import/export CLI、Schema 校验、用户规则与边界 |

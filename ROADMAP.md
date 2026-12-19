@@ -14,9 +14,9 @@
 - Dashboard“数据源”页、可持久化数据源选择、无文件启动、新建模板、导入 JSON、旧格式迁移预览/应用、备份/恢复。
 - 写入由用户明确确认，经过 Schema 校验、revision 冲突检测、备份、原子写入与回读；首轮真实 UI 验证使用临时夹具，真实用户 `rhythm.json` 没有迁移或改写。
 
-仍需完成或决策：完整 Phase 0 安全验证、数据源设置方式与版本号选择、模块启用/依赖/权限的实际执行、自定义模块的插件 UI 入口与执行、独立审查。隔离全新 Web profile 的无文件启动、初始化与重启已由开发者本地验证。详见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)。
+仍待完成：完整 Phase 0 安全验证、模块启用/依赖/权限的实际执行、自定义模块的插件 UI 入口与执行。第6轮已完成 Lumen 独立审查发现的发布阻断项，最新结果可提交晟恩批准；4.0.0 尚未发布。详见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) 与 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)。
 
-第一轮发布前审查结论：Ajv 对照 55 例 0 差异；`7652814` 代码经隔离 fresh profile 实测无文件启动、初始化、重启、禁用/重启用和旧数据迁移。第三轮收尾加入了 **Windows 命名管道跨进程锁**（仅协作 Soulheart 写入者、同机同解析路径；外部编辑器/路径别名/非 Windows 不在锁内）。Phase 0 四项仍未通过、Lumen 独立审查未完成，因此**仍不建议发布 4.0.0**；详见 [4.0.0 发布前流程验证](docs/candidate-4.0-release-verification.md) 与 [第三轮收尾报告](docs/candidate-4.0-round3-finalization.md)。
+历史验收（第1–5轮）：Ajv 55 例 0 差异，Windows Named Pipe 锁与 junction canonical 修复、Document Mode CLI、Electron 主窗口/选择器；详见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) 与各轮证据。**第6轮最终结论 READY — 提交晟恩批准；Phase 0 仍 0/4、4.0.0 未发布。**
 
 ## 下一阶段目标：DSH 插件 MVP
 

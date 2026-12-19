@@ -1,0 +1,6 @@
+runner=Windows X64
+MINGW64_NT-10.0-26100 runnervm8z2it 3.6.12-d25c02bd.x86_64 2026-11-13 15:51 UTC x86_64 Msys
+v22.16.0
+10.9.2
+8eef2d8a4a9e0f78df37f8c7ccba396e34be8621
+marker=pre-fix-baseline-8eef-bounded

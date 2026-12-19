@@ -1,0 +1,35 @@
+{
+    "date":  "2026-12-19",
+    "windows_ci_run":  {
+                           "commit":  "2035526bfbdae69a218458a5c9514ee0a7ad5dd0",
+                           "linux":  {
+                                         "fail":  0,
+                                         "pass":  91,
+                                         "skipped":  8,
+                                         "tests":  99
+                                     },
+                           "url":  "https://github.com/Sleeping-EN/dsh-whale-soulheart/actions/runs/50495910567",
+                           "id":  50495910567,
+                           "windows":  {
+                                           "fail":  0,
+                                           "pass":  99,
+                                           "skipped":  0,
+                                           "tests":  99
+                                       }
+                       },
+    "pre_fix_ci_run":  {
+                           "id":  50495992432,
+                           "linux_not_ok":  3,
+                           "result":  "failure (expected pre-fix)",
+                           "linux_timeout_minutes":  2,
+                           "url":  "https://github.com/Sleeping-EN/dsh-whale-soulheart/actions/runs/50495992432",
+                           "source_ref":  "8eef2d8a4a9e0f78df37f8c7ccba396e34be8621"
+                       },
+    "workflows":  {
+                      "windows_runner":  "windows-latest",
+                      "node":  "22.16.0",
+                      "ubuntu":  "ubuntu-latest",
+                      "file":  ".github/workflows/release-readiness-ci.yml",
+                      "npm":  "10.9.2"
+                  }
+}

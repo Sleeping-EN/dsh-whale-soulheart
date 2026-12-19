@@ -2,7 +2,7 @@
 
 > 状态：**发布前审查已完成一轮代码修正，候选构建，仍未发布**。
 > 日期：2026-12-19
-> 基线：3.4.0 已发布；当前代码基线 `7652814`；起点 `a811e54` 的历史验证另有记录，见 [版本基线](candidate-4.0-baseline.md)。
+> 基线：3.4.0 已发布；当前代码/测试基线 `27f3e3e`（运行时源文件自 `7652814` 未变）；起点 `a811e54` 的历史验证另有记录，见 [版本基线](candidate-4.0-baseline.md)。
 > 这些是开发者本地验证结果，**不是 Lumen 的独立审查**，也不代表 4.0.0 已满足发布条件。
 
 > **第二轮独立审查整改（2026-12-19）**：可复现性、Ajv 离线回退、RPC 威胁模型、跨进程反例与最新基线见 [第二轮整改报告](candidate-4.0-review-remediation-2.md) 和 [RPC 威胁模型](candidate-4.0-rpc-threat-model.md)。本文件下方的历史记录不代替最新结果。
@@ -11,14 +11,14 @@
 
 | 检查 | 结果 | 证据边界 |
 | --- | --- | --- |
-| `npm test` | **通过：79 项，0 失败** | 仅自动化测试；其中大量用临时目录和注入错误 |
+| `npm test` | **通过：86 项，0 失败** | 仅自动化测试；第二轮新增离线 Ajv/跨进程/重放/关键字回归 |
 | `npm run check` | **通过** | 包含 Markdown/链接/JSON 检查、客户端生成物检查与测试；实际计数见下方 |
 | `npm pack --dry-run` | 候选包为 3.4.0 包版本、包含 `protocol/` 与 `scripts/` 等资源 | 候选尚未发布，包版本不代表正式候选版本 |
 | `node scripts/check-rhythm.mjs` | 合法样本通过；损坏样本失败；不导入 DSH | Document Mode CLI 已实测 |
 | `node scripts/check-extension.mjs` | 示例与模板通过；`--init` 不覆盖已有文件 | 自定义扩展格式校验，不执行自定义模块 |
 | 隔离全新 DSH profile 启动与重启 | **通过（开发者本地验证）** | 隔离 `DSH_HOME` 的 `fresh-clean` Web profile；无 `rhythm.json` 启动、经 UI 新建模板、重启 Host 后仍读到同一来源 |
 
-当前 `npm run check` 输出：**29 个 Markdown 文件、222 个链接、14 个 JSON 文件**，79 项测试通过；[4.0.0 发布前流程验证](candidate-4.0-release-verification.md) 与本轮新报告记录了细分证据。**本轮仍不建议发布 4.0.0。**
+第二轮 `npm run check` 已通过；当前计数以 [第二轮整改报告](candidate-4.0-review-remediation-2.md) 与本轮证据日志为准（32 Markdown / 234 链接在代码提交时）。[4.0.0 发布前流程验证](candidate-4.0-release-verification.md) 记录的运行时实测属于 `7652814`。**仍不建议发布 4.0.0。**
 
 本轮新增的逐项报告：[Schema 一致性](candidate-4.0-schema-consistency.md)、[并发写入与 RPC 安全边界](candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](candidate-4.0-phase0-status.md)、[4.0.0 发布前流程验证](candidate-4.0-release-verification.md)、[4.0.1 作者署名规划](4.0.1-author-credits-plan.md)。
 

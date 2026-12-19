@@ -76,11 +76,11 @@ tests 76 / pass 75 / fail 1
 
 ### 实测反例（必须披露）
 
-额外 30 轮同时起跑实测（同 worker，独立进程）：
+额外两次各 30 轮同时起跑实测（同 worker，独立进程）：
 
-- **16 轮 `ok + ok`：双方都报告成功，真实丢失更新。**
-- 11 轮 `rename-failed + ok`，3 轮 `ok + rename-failed`；`detail` 为 Windows `EPERM`。
-- **0 轮 `revision-conflict`**。
+- 第一组：**16 轮 `ok + ok`**、11 轮 `rename-failed + ok`、3 轮 `ok + rename-failed`。
+- 第二组（保存为 `09-race-30-trial-observation.json`）：**15 轮 `ok + ok`**、9 轮 `rename-failed + ok`、6 轮 `ok + rename-failed`。
+- `rename-failed` 的 `detail` 为 Windows `EPERM`；两组共 **0 轮 `revision-conflict`**。双方都报告成功是真实丢失更新；这不是概率保证，也不是可通过忽略的噪声。
 
 所以不能写“所有外部并发修改都会冲突”。**本轮没有实现跨进程锁或 CAS**：现有保护只在首次/复检采样点可发现竞争时有效；同文件并发写入仍可丢更新或得到 `EPERM`。安全说明、架构与 README 已更新为此表述；没有为了声称安全而引入未验证的锁。
 

@@ -1,14 +1,14 @@
 # Candidate 4.0 — 并发写入与 RPC 安全边界
 
-> 代码基线：`main` @ `7652814`；DSH `0.3.0-rc.4`  
-> 日期：2026-12-19  
+> 代码/测试基线：`main` @ `27f3e3e`（运行时源文件自 `7652814` 以来未变）；DSH `0.3.0-rc.4`
+> 日期：2026-12-19
 > 本文是开发者安全说明，不是 Lumen 独立审查。
 
 ## 1. 结论先行
 
 - 同步写入仍使用 **SHA-256 revision 乐观并发**、进程内路径队列、原文件备份、临时文件同步、替换前复检、替换后回读哈希。
 - 第二次复检缩小了竞争窗口，但**没有**消除「复检之后、replace 之前」的窗口；没有跨进程文件锁。
-- **已实测反例**：两个真正独立的 Node 进程同时起跑、写同一文件时，30 轮中有 16 轮两边都返回 `ok:true`（真实丢失更新），另有 14 轮一方 `rename-failed`（Windows `EPERM`）；没有一轮返回 `revision-conflict`。因此不得宣称“所有并发冲突都能检出”。详见 2.2 和 [第二轮整改报告](candidate-4.0-review-remediation-2.md)。
+- **已实测反例**：两个真正独立的 Node 进程同时起跑、写同一文件时，两次各 30 轮中分别有 16 轮、15 轮两边都返回 `ok:true`（真实丢失更新），其余轮次出现一方 `rename-failed`（Windows `EPERM`）；两次都没有一轮返回 `revision-conflict`。因此不得宣称“所有并发冲突都能检出”。详见 2.2 和 [第二轮整改报告](candidate-4.0-review-remediation-2.md)。
 - 所有写操作通过 DSH Connection 的已认证连接进入；确认 flag 是 Soulheart 对请求的格式/用户操作检查，**不是独立身份认证**。
 - 已认证连接拥有 `owner` 级别的能力：它可以以用户的明确操作为由选择任意绝对路径。Soulheart 没有独立的 per-Session、per-Agent、角色或文件系统沙箱权限。
 - 本代不开放自动心跳管理、Agent 工具或定时器；`schedule.list` 仍是唯一任务读取入口。
@@ -44,7 +44,8 @@
 | --- | --- |
 | 写入者 A 在临时文件打开后暂停；父进程（另一 OS 进程）改目标文件；再放行 A | A 返回 `revision-conflict`、`stage: before-replace`；外部内容保留；备份仍是初始内容 |
 | A 暂停时，独立写入者 B 用同一初始 revision 完成写入，再放行 A | B 成功；A 返回 `before-replace` 冲突；最终是 B 的内容；备份均为初始内容 |
-| 两个进程经文件 barrier 同时起跑，共 30 轮 | **16 轮 `ok+ok`（丢失更新）**；11 轮 `rename-failed+ok`；3 轮 `ok+rename-failed`；0 轮 `revision-conflict` |
+| 两个进程经文件 barrier 同时起跑，第一组 30 轮 | **16 轮 `ok+ok`（丢失更新）**；11 轮 `rename-failed+ok`；3 轮 `ok+rename-failed`；0 轮 `revision-conflict` |
+| 同方式第二组 30 轮（证据文件 `09-race-30-trial-observation.json`） | **15 轮 `ok+ok`**；9 轮 `rename-failed+ok`；6 轮 `ok+rename-failed`；0 轮 `revision-conflict` |
 | 测试套件内 8 轮 barrier 对照 | 4 轮双方 `ok`；4 轮一成一败（最后一次运行） |
 
 `rename-failed` 的实测 detail 为 Windows `EPERM`，是并发替换的噪声错误；不是干净的冲突分类。该反例把“窄窗口”变成可复现的失败类别：**没有跨进程锁时，两个独立 Soulheart 写入者可能都成功。** 所以用户文档必须避免“不会丢更新”的绝对承诺；多个 DSH Host/多个工具不应并发写同一状态文件。自动化只验证了明确的冲突路径，没有把这一反例改写成必过断言。
@@ -123,7 +124,7 @@ Soulheart 依赖 DSH 提供的认证连接；它不自行校验 token、Host、O
 
 ### 3.5 异常请求覆盖
 
-`tests/rpc.test.mjs` 已验证：非 POST 返回 405；坏 JSON、错误类型 envelope、非对象 payload 返回 `soulheart/bad-request`；未知与原型名方法返回 `soulheart/unknown-method` 且不调用 service；`snapshot` 忽略 payload 里伪造的 path；handler 异常不回显内部文本；卸载后返回 reloading 而不调用 service。  
+`tests/rpc.test.mjs` 已验证：非 POST 返回 405；坏 JSON、错误类型 envelope、非对象 payload 返回 `soulheart/bad-request`；未知与原型名方法返回 `soulheart/unknown-method` 且不调用 service；`snapshot` 忽略 payload 里伪造的 path；handler 异常不回显内部文本；卸载后返回 reloading 而不调用 service。
 `tests/data-service.test.mjs` 已验证所有变更方法都拒绝非 `true` 的确认值；重复 `initialize` 返回 `target-exists`；任意备份路径（`../`、子目录等）被拒绝。
 
 ## 4. 未能从本插件单独证明的事项

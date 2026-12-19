@@ -3,6 +3,20 @@
 > 记录日期：2026-12-19  
 > 本文件不重写历史，只说明各提交分别证明了什么。
 
+## 第二轮整改基线（当前）
+
+| 项 | 值 |
+| --- | --- |
+| 第二轮起始 HEAD | `839cf737d37ce201e48e5a17c1739542b85a946d`（干净） |
+| 第二轮代码/测试 commit | **`27f3e3e9afcb438a8fc9323cfcff9366b5350fc1`** |
+| 第二轮测试环境 | 从 `27f3e3e` 复制出的干净副本（无 `.git`/无 `node_modules`），再分别测试 fallback 与 `npm ci` 后路径 |
+| 自动化测试结果 | 86 项通过、0 失败、0 跳过（两段均同）；Schema 55 例 0 差异 |
+| 本轮新证据 | [clean-environment evidence](evidence/round-2-remediation/README.md)、[第二轮整改报告](candidate-4.0-review-remediation-2.md)、[RPC 威胁模型](candidate-4.0-rpc-threat-model.md) |
+| 后续文档/证据提交 | 包含本段及日志的提交；最终 ZIP 目标和 SHA 见随包 `ROUND-2-RECEIPT.md` 与最终回复 |
+
+第二轮以 `27f3e3e` 为代码/测试结论的 commit。后续新增的日志、回执和文档不改变运行时文件；
+若再改代码，必须重新跑对应测试并记录新 commit。第二轮没有发布，也没有开放 Phase 0。
+
 ## 本轮起点（P0 检查）
 
 | 项 | 值 |

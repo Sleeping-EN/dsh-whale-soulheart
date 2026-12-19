@@ -1,8 +1,10 @@
 # Candidate 4.0 — Protocol / Schema 验证一致性报告
 
-> 代码基线：`main` @ `7652814`（后续文档/测试附属提交不改变验证器逻辑）  
-> 日期：2026-12-19  
+> 代码/测试基线：`main` @ `27f3e3e`（第二轮整改：Ajv 精确依赖、离线回退、55 例完整 JSON 证据）；自 `7652814` 起验证器语义未变
+> 日期：2026-12-19
 > 范围：`protocol/rhythm.schema.json` 与 `protocol/validate-rhythm.mjs`
+
+第二轮补充：无 `node_modules` 时脚本使用同版本 vendor Ajv 回退并打印 engine；有 npm 依赖时用 devDependencies。完整 55 例结果见 `docs/evidence/round-2-remediation/07-schema-crosscheck-55.json`；过程与证据见 [第二轮整改报告](candidate-4.0-review-remediation-2.md)。
 
 ## 结论
 

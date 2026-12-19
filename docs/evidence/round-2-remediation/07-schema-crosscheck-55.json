@@ -1,0 +1,1139 @@
+{
+  "ajvEngine": "npm devDependencies (ajv 8.20.0, ajv-formats 3.0.1)",
+  "cases": [
+    {
+      "group": "valid",
+      "name": "documented example",
+      "input": {
+        "date": "2026-01-01",
+        "sleep_at": "23:30",
+        "wake_at": "07:30",
+        "last_speak": "2026-01-01T21:10:00+08:00",
+        "mood": "平静，今天把一件拖了很久的小事做完了",
+        "dream": "梦到沿着一条很长的走廊散步，尽头有一扇透光的窗",
+        "sleep_quality": "睡得还行，中途醒过一次",
+        "pending": [
+          "周末把那部一直没看完的电影看完"
+        ],
+        "dates": [
+          {
+            "name": "第一次一起看海的日子",
+            "date": "2026-04-01"
+          },
+          {
+            "name": "生日",
+            "date": "2026-08-20"
+          }
+        ],
+        "today_plan": "给自己留二十分钟读几页闲书",
+        "next_question": "今天有没有哪件小事让你觉得很开心？",
+        "diary_last": "2026-01-01",
+        "context_reminded": "70"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "valid",
+      "name": "minimal unversioned legacy state",
+      "input": {
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "valid",
+      "name": "explicit schema_version 1",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "unknown-fields",
+      "name": "unknown top-level and nested fields are allowed",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "future_custom_field": {
+          "keep": true
+        }
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "unknown-fields",
+      "name": "dates entries allow unknown fields",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": [
+          {
+            "name": "纪念日",
+            "date": "2026-02-01",
+            "future_custom_field": "keep"
+          }
+        ]
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "valid",
+      "name": "mood can be arbitrary text",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "mood": "今天轻轻松松"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "valid",
+      "name": "context_reminded accepts documented empty string",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "context_reminded": ""
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "valid",
+      "name": "context_reminded accepts documented 70",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "context_reminded": "70"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "missing-required",
+      "name": "date is required",
+      "input": {
+        "schema_version": 1,
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "missing-required",
+      "name": "sleep_at is required",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "missing-required",
+      "name": "wake_at is required",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "missing-required",
+      "name": "last_speak is required",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "top-level array is not an object",
+      "input": [
+        {
+          "schema_version": 1,
+          "date": "2026-01-01",
+          "sleep_at": "23:00",
+          "wake_at": "07:00",
+          "last_speak": "2026-01-01T08:00:00Z"
+        }
+      ],
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "top-level null is not an object",
+      "input": null,
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "$",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "sleep_at must be a string",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": 2300,
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/sleep_at",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "wake_at must be a string",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": true,
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/wake_at",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "date must be a string",
+      "input": {
+        "schema_version": 1,
+        "date": 20260101,
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/date",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "last_speak must be a string",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": null
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "mood must be a string",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "mood": 1
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/mood",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "pending must be an array",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "pending": "todo"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/pending",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "pending items must be strings",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "pending": [
+          "ok",
+          2
+        ]
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/pending/1",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "dates must be an array",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": {}
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/dates",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "type",
+      "name": "dates item must be an object",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": [
+          "2026-01-01"
+        ]
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/dates/0",
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "group": "missing-required",
+      "name": "dates item requires name",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": [
+          {
+            "date": "2026-01-01"
+          }
+        ]
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/dates/0",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "missing-required",
+      "name": "dates item requires date",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": [
+          {
+            "name": "纪念日"
+          }
+        ]
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/dates/0",
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "group": "pattern",
+      "name": "date item name must not be whitespace",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "dates": [
+          {
+            "name": "   ",
+            "date": "2026-01-01"
+          }
+        ]
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/dates/0/name",
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "group": "pattern",
+      "name": "sleep_at requires HH:mm",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "7:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/sleep_at",
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "group": "pattern",
+      "name": "sleep_at rejects 24:00",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "24:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/sleep_at",
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "group": "pattern",
+      "name": "wake_at rejects seconds",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/wake_at",
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "group": "pattern",
+      "name": "sleep_at accepts 00:00",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "00:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "enum",
+      "name": "context_reminded rejects undocumented numeric-like value",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "context_reminded": 70
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/context_reminded",
+          "keyword": "type"
+        },
+        {
+          "path": "/context_reminded",
+          "keyword": "enum"
+        }
+      ]
+    },
+    {
+      "group": "enum",
+      "name": "context_reminded rejects undocumented 60",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z",
+        "context_reminded": "60"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/context_reminded",
+          "keyword": "enum"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "valid leap day",
+      "input": {
+        "schema_version": 1,
+        "date": "2024-02-29",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "non-leap year February 29",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-02-29",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/date",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "April 31 is invalid",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-04-31",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/date",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "month 13 is invalid",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-13-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/date",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "date must be a full date",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-1-1",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/date",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "years below 100 are four-digit dates",
+      "input": {
+        "schema_version": 1,
+        "date": "0099-12-31",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "year 0000 is a four-digit date",
+      "input": {
+        "schema_version": 1,
+        "date": "0000-02-29",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time requires an offset",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "date-time rejects date-only",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts lowercase t and z",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01t08:00:00z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts fractional seconds",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00.123456789Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts space separator per ajv-formats",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01 08:00:00Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts UTC leap second",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2016-12-31T23:59:60Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts UTC-offset zero leap second",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2016-12-31T23:59:60+00:00"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "date-time accepts fractional UTC leap second",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2016-12-31T23:59:60.000Z"
+      },
+      "expected": true,
+      "custom": true,
+      "customCode": null,
+      "standard": true,
+      "standardErrors": []
+    },
+    {
+      "group": "date-format",
+      "name": "leap second at non-boundary is invalid",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2016-12-31T12:34:60Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "leap second with non-zero offset is invalid",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2016-12-31T23:59:60+08:00"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "date-time rejects offset hour above 23",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00+24:00"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "date-format",
+      "name": "date-time rejects offset minute above 59",
+      "input": {
+        "schema_version": 1,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00+00:60"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/last_speak",
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "group": "version",
+      "name": "explicit unsupported numeric version is rejected",
+      "input": {
+        "schema_version": 2,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "incompatible-version",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/schema_version",
+          "keyword": "const"
+        }
+      ]
+    },
+    {
+      "group": "version",
+      "name": "string schema_version is a type error, not a version",
+      "input": {
+        "schema_version": "1",
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/schema_version",
+          "keyword": "type"
+        },
+        {
+          "path": "/schema_version",
+          "keyword": "const"
+        }
+      ]
+    },
+    {
+      "group": "version",
+      "name": "fractional schema_version is not an integer",
+      "input": {
+        "schema_version": 1.5,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/schema_version",
+          "keyword": "type"
+        },
+        {
+          "path": "/schema_version",
+          "keyword": "const"
+        }
+      ]
+    },
+    {
+      "group": "version",
+      "name": "null schema_version is rejected",
+      "input": {
+        "schema_version": null,
+        "date": "2026-01-01",
+        "sleep_at": "23:00",
+        "wake_at": "07:00",
+        "last_speak": "2026-01-01T08:00:00Z"
+      },
+      "expected": false,
+      "custom": false,
+      "customCode": "invalid-shape",
+      "standard": false,
+      "standardErrors": [
+        {
+          "path": "/schema_version",
+          "keyword": "type"
+        },
+        {
+          "path": "/schema_version",
+          "keyword": "const"
+        }
+      ]
+    }
+  ],
+  "differences": [],
+  "expectationFailures": []
+}

@@ -1,0 +1,9 @@
+{
+  "trials": 30,
+  "bothSuccess": 15,
+  "counts": {
+    "rename-failed+ok": 9,
+    "ok+ok": 15,
+    "ok+rename-failed": 6
+  }
+}

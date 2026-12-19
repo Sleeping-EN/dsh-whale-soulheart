@@ -155,9 +155,11 @@ test('barrier-started independent writers are serialized by the Windows pipe loc
       const backupTexts = await Promise.all((await backupsOf(dir, 'rhythm.json')).map(async (name) => {
         return await fsp.readFile(path.join(dir, name), 'utf8');
       }));
-      const allowedBackups = new Set([original, finalText]);
       assert.ok(backupTexts.length >= 1);
-      for (const text of backupTexts) assert.ok(allowedBackups.has(text));
+      // The lock is acquired before the initial read. The waiting writer sees
+      // the winner's revision at that first check and returns before making a
+      // backup, so every backup in this ordered case is the original text.
+      for (const text of backupTexts) assert.equal(text, original);
     } finally {
       await fsp.rm(dir, { recursive: true, force: true });
     }

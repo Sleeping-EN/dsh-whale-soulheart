@@ -13,6 +13,10 @@
 > 状态：**Candidate 4.0.0 发布候选，尚未发布、未打标签**。以下为本候选的变更记录，不是已发布说明；未经独立复核与发布授权不得发布。
 
 - Candidate 4.0（未发布）双模式基础：新增独立 [protocol/](protocol/README.md)，共享状态 Schema、A–H 模块定义与用户扩展规范；插件从该目录读取定义。
+- **第五轮（发布准备）**：修复 Windows 目录 junction 路径别名绕过并发锁——`canonicalStateFilePath()` 用 `realpath` 归一，锁、进程内队列、临时文件、备份、读写统一使用一次解析的 canonical 路径；修复前后 8 轮探针对照及边界见[Report](docs/candidate-4.0.0-release-readiness.md)。
+- **第五轮**：新增无 DSH 的 [Document Mode CLI](docs/document-mode.md)：`read / init / set / import / export`，共享 Schema、保留未知字段、原子备份写与 no-overwrite 导入/导出；用户扩展继续由 `check-extension.mjs` 独立校验。
+- **第五轮**：在隔离的真实 Electron 桌面主窗口（不触碰真实 profile/凭据）验证原生文件选择器取消、有效导入、坏 JSON、缺必需字段、版本不兼容、ACL 拒读、System32 目标拒写和完整退出/重启恢复。新增 18 张桌面证据截图。
+- **第五轮**：按任务书统一署名（晟恩 — Project Planner；大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer；Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor），同步 README、English README、`docs/credits.md` 与 Wiki；补充 [A–H 模块状态](docs/a-h-module-status.md)。
 - 新增 Document Mode 的独立验证命令 `node scripts/check-rhythm.mjs <文件>`；只依赖 Node 标准库，不接入 DSH，不显示或修改状态正文。
 - Dashboard 新增数据源页：选择/清除已保存的数据源、新建最小模板、导入 JSON 文件、预览/确认旧格式迁移、列出备份与恢复备份。
 - Soulheart 本地数据源设置位于 DSH_HOME 下的独立设置文件；数据源优先级为“已保存来源 → 环境变量 → 3.4 兼容自动发现 → 未配置”。无 `rhythm.json` 也可安装、启用并打开 Dashboard。
@@ -32,7 +36,7 @@
 - 第三轮加入 Windows 命名管道跨进程锁（同机同解析路径的协作 Soulheart 写入者、崩溃自动释放、超时 `lock-timeout`），并修正锁前并发测试的备份断言；当前支持边界、外部直接修改、路径别名和非 Windows 限制均有测试与披露。
 - Candidate 4.0.0 最终验收候选：包版本升为 4.0.0（未发布、无标签），`engines.dsh` 仅声明已实测的 `0.3.0-rc.4`；真实 DSH 0.3.0-rc.4 / Windows 隔离环境完成安装、无文件启动、初始化、无效文件、迁移/恢复、重启、禁用/重新启用、卸载与 3.4.0→4.0.0 升级；Document Mode ↔ Plugin Mode 共享数据实测通过。
 - 异常注入补测：备份 `copyFile` 失败在临时文件创建前中止；临时文件写入 `ENOSPC` 失败保持目标原样并清理临时文件。
-- 当前自动化测试 92 项通过；最终 10 轮 Windows 完整测试和 Ajv 在线/离线验证见第四轮最终验收报告。**4.0.0 仍未发布，最终发布由独立复核与项目策划者决定。**
+- 当前自动化测试 **98 项**通过；10 轮 Windows 完整测试和 Ajv 在线/离线验证见第五轮证据。**4.0.0 仍未发布；本轮结论 NOT READY（等待独立复核与晟恩批准）。**
 
 ## [3.4.0] - 2026-12-19
 

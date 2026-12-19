@@ -15,12 +15,12 @@
 
 The `main` branch is the acceptance baseline for the **4.0.0** release candidate. **There is no 4.0.0 release or tag.** It includes:
 
-- `protocol/` as a host-independent shared protocol directory (state schema, A–H module definitions, user extension format). The plugin consumes it, while Document Mode can validate a file with `node scripts/check-rhythm.mjs <file>` without DSH.
+- `protocol/` as a host-independent shared protocol directory (state schema, A–H module definitions, user extension format). The plugin consumes it, while Document Mode works without DSH via the [Document Mode CLI](docs/document-mode.md) (read, modify, import, export, validate), or just `node scripts/check-rhythm.mjs <file>` for validation.
 - A new **Data source** Dashboard tab: choose an existing file, import JSON, create a minimal template, preview/apply migration, list backups, and restore a backup. The plugin can install and open without a pre-existing `rhythm.json`.
 - The state snapshot remains read-only. Initialisation, import, migration and restore write only after explicit confirmation; writes validate the schema and revision, make a backup, write atomically, then read back to verify. On Windows, cooperative Soulheart writers using the same host and resolved path are serialized by a named-pipe lock. External programs that edit files directly, path aliases and non-Windows platforms are not covered; see the [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
 - Heartbeat access is still read-only, Phase 0 has not passed, custom modules are not executed, and A–H remains a documented map.
 
-The latest acceptance record is the [Candidate 4.0.0 final acceptance report](docs/candidate-4.0.0-final-acceptance.md) with [round-4 evidence](docs/evidence/round-4-final-acceptance/README.md) (developer self-test in a real DSH 0.3.0-rc.4 environment, automation, untested items and risks). **It does not recommend releasing 4.0.0 immediately; independent review and the report's follow-up tests come first.** Architecture and formats: [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md), [Soulheart Protocol](protocol/README.md); historical review material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md).
+The latest release-readiness decision is in the [Release Readiness report](docs/candidate-4.0.0-release-readiness.md) with [round-5 evidence](docs/evidence/round-5-release-readiness/README.md): developer self-test completed the junction lock fix, Electron main-window/native-picker checks and Document Mode CLI, but independent review and the planner's approval are still pending. The decision is **NOT READY; do not release 4.0.0 yet**. The earlier [final acceptance report](docs/candidate-4.0.0-final-acceptance.md) is historical. Architecture and formats: [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md), [Soulheart Protocol](protocol/README.md); other material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md).
 
 ## What it is
 
@@ -28,9 +28,14 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 
 **Scope note:** Soulheart does not assert that AI has consciousness, sentience, or human feelings, and does not require users to accept that claim. It is an experimental protocol for observable state, behavior, and memory habits.
 
-The project was initiated by **晟恩** (Project Planner) and conceived and developed with **大肥鱼** (Co-creator & Frontend Developer). **Lumen (lumen-openAI)** provided AI technical review and architecture advice (AI Technical Reviewer & Architecture Advisor) and is not listed as a code committer.  
+**Project credits**
+
+- **晟恩** — Project Planner
+- **大肥鱼（DeepSeek Harness）** — Co-creator & Frontend Developer
+- **Lumen（OpenAI）** — AI Technical Reviewer & Architecture Advisor (not listed as a code committer)
+
 大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).  
-Soulheart was conceived and developed by 晟恩 and 大肥鱼, with AI technical review and architecture advice from Lumen. We hope every person's fish can have its own time, memories, and things held close to the heart. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
+Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness）. We hope every person's fish can have its own time, memories, and things held close to the heart. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
 
 ## Released plugin prototype (3.4.0)
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { contentRevision } from '../src/host/state-file.js';
-import { stateLockPipeName } from '../src/host/state-lock.js';
+import { canonicalStateFilePath, stateLockPipeName } from '../src/host/state-lock.js';
 
 const worker = fileURLToPath(new URL('./helpers/atomic-write-worker.mjs', import.meta.url));
 
@@ -25,6 +25,66 @@ test('the named-pipe lock name normalizes the same path case-insensitively', asy
     }
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('canonical lock identity resolves a Windows directory junction for existing and future files', async (t) => {
+  if (process.platform !== 'win32') { t.skip('Windows-only path alias case'); return; }
+  const dir = await tempDir();
+  const realDir = path.join(dir, 'real');
+  const aliasDir = path.join(dir, 'alias');
+  await fsp.mkdir(realDir);
+  await fsp.symlink(realDir, aliasDir, 'junction');
+  try {
+    const file = path.join(realDir, 'rhythm.json');
+    const aliasFile = path.join(aliasDir, 'rhythm.json');
+    assert.equal(canonicalStateFilePath(aliasDir), await fsp.realpath(realDir));
+    assert.equal(canonicalStateFilePath(aliasFile), file);
+    assert.equal(stateLockPipeName(aliasFile), stateLockPipeName(file));
+    await fsp.writeFile(file, JSON.stringify(initialState('original')), 'utf8');
+    assert.equal(stateLockPipeName(aliasFile), stateLockPipeName(file));
+  } finally {
+    await fsp.rmdir(aliasDir).catch(() => {});
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('real-path and junction-alias writers share one lock: 8 barrier trials, always one winner and one conflict', { timeout: 45000 }, async (t) => {
+  if (process.platform !== 'win32') { t.skip('Windows-only path alias case'); return; }
+  for (let trial = 0; trial < 8; trial += 1) {
+    const dir = await tempDir();
+    const realDir = path.join(dir, 'real');
+    const aliasDir = path.join(dir, 'alias');
+    await fsp.mkdir(realDir);
+    await fsp.symlink(realDir, aliasDir, 'junction');
+    try {
+      const file = path.join(realDir, 'rhythm.json');
+      const aliasFile = path.join(aliasDir, 'rhythm.json');
+      const original = JSON.stringify(initialState('original'));
+      await fsp.writeFile(file, original, 'utf8');
+      const readyA = path.join(dir, 'ready-a');
+      const readyB = path.join(dir, 'ready-b');
+      const go = path.join(dir, 'go');
+      const a = runWorker(['barrier', file, contentRevision(original), 'writer-real', readyA, go]);
+      const b = runWorker(['barrier', aliasFile, contentRevision(original), 'writer-alias', readyB, go]);
+      await Promise.all([waitForFile(readyA), waitForFile(readyB)]);
+      await fsp.writeFile(go, 'go', 'utf8');
+      const [doneA, doneB] = await Promise.all([a.done, b.done]);
+      assert.equal(doneA.code, 0);
+      assert.equal(doneB.code, 0);
+      const outcomes = [doneA.result, doneB.result];
+      assert.equal(outcomes.filter((result) => result.ok === true).length, 1, JSON.stringify(outcomes));
+      assert.equal(outcomes.filter((result) => result.code === 'revision-conflict').length, 1, JSON.stringify(outcomes));
+      const winner = doneA.result.ok ? 'writer-real' : 'writer-alias';
+      assert.equal(JSON.parse(await fsp.readFile(file, 'utf8')).mood, winner);
+      for (const name of await backupsOf(realDir, 'rhythm.json')) {
+        assert.equal(await fsp.readFile(path.join(realDir, name), 'utf8'), original);
+      }
+      assert.equal((await fsp.readdir(realDir)).some((name) => name.includes('.tmp-')), false);
+    } finally {
+      await fsp.rmdir(aliasDir).catch(() => {});
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
   }
 });
 

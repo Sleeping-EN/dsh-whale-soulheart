@@ -67,6 +67,7 @@
     "protocol:check": "node scripts/check-rhythm.mjs",
     "protocol:check:extension": "node scripts/check-extension.mjs",
     "protocol:crosscheck": "node scripts/check-schema-consistency.mjs",
+    "document": "node scripts/document-mode.mjs",
     "test": "node --test",
     "check": "node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
   },

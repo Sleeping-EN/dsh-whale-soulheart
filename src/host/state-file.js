@@ -3,20 +3,26 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseStateText, validateStateObject } from '../core/state.js';
-import { acquireStateWriteLock } from './state-lock.js';
+import { acquireStateWriteLock, canonicalStateFilePath } from './state-lock.js';
 
 /**
  * Per-path write queue plus a Windows named-pipe kernel mutex. Cooperative
- * Soulheart writers using the same resolved path are serialized across
- * processes on Windows. Programs that edit files without taking this lock
- * (and other platforms, which currently only have the in-process queue) are
- * still outside the lock; optimistic revision checks remain in place.
+ * Soulheart writers using the same canonical path (realpath, including
+ * junctions and directory symlinks) are serialized across processes on
+ * Windows. Programs that edit files without taking this lock (and other
+ * platforms, which currently only have the in-process queue) are still
+ * outside the lock; optimistic revision checks remain in place.
  */
 const writeQueues = new Map();
 
 export async function withStateFileLock(filePath, task, options = {}) {
-  const resolved = path.resolve(filePath);
-  const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  let canonical;
+  try {
+    canonical = canonicalStateFilePath(filePath);
+  } catch (error) {
+    return { ok: false, code: 'lock-failed', detail: typeof error?.code === 'string' ? error.code : 'UNKNOWN' };
+  }
+  const key = process.platform === 'win32' ? canonical.toLowerCase() : canonical;
   const previous = writeQueues.get(key) ?? Promise.resolve();
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
@@ -25,10 +31,13 @@ export async function withStateFileLock(filePath, task, options = {}) {
 
   await previous.catch(() => {});
   try {
-    const crossProcess = await acquireStateWriteLock(filePath, options);
+    // Resolve the alias once, then use that exact canonical target for both
+    // the named pipe and the file operations. A junction retargeted after
+    // this point cannot silently move the write to a different target.
+    const crossProcess = await acquireStateWriteLock(canonical, options);
     if (!crossProcess.ok) return { ok: false, code: crossProcess.code, detail: crossProcess.detail };
     try {
-      return await task();
+      return await task(canonical);
     } finally {
       await crossProcess.release();
     }
@@ -79,20 +88,22 @@ export function contentRevision(text) {
 export async function writeStateAtomically(filePath, nextState, options = {}) {
   const check = validateStateObject(nextState);
   if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
-  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, formatJson(nextState), options), options);
+  return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, formatJson(nextState), options), options);
 }
 
 export async function writeStateTextAtomically(filePath, text, options = {}) {
   const parsed = parseStateText(text);
   if (parsed.status !== 'ok') return { ok: false, code: 'invalid-state', issues: parsed.issues ?? [] };
-  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, text, options), options);
+  return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, text, options), options);
 }
 
 async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}) {
   const ops = { ...defaults(), ...(options.ops ?? {}) };
   const now = options.now ?? (() => Date.now());
   const random = options.random ?? (() => randomBytes(4).toString('hex'));
-  const absolute = path.resolve(filePath);
+  // The caller holds the lock for this already-canonical target. Do not
+  // re-resolve aliases here: one resolution for the whole locked operation.
+  const absolute = filePath;
   const directory = path.dirname(absolute);
   const suffix = `${process.pid}-${random()}`;
   const tempPath = path.join(directory, `.${path.basename(absolute)}.tmp-${suffix}`);
@@ -183,11 +194,11 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
  * the narrower, explicitly confirmed operations in data-service.js.
  */
 export async function updateStateAtomically(filePath, update, options = {}) {
-  return withStateFileLock(filePath, async () => {
+  return withStateFileLock(filePath, async (canonical) => {
     const ops = { ...defaults(), ...(options.ops ?? {}) };
     let text;
     try {
-      text = await ops.readFile(filePath, 'utf8');
+      text = await ops.readFile(canonical, 'utf8');
     } catch (error) {
       return { ok: false, code: 'read-failed', detail: errorCode(error) };
     }
@@ -211,6 +222,6 @@ export async function updateStateAtomically(filePath, update, options = {}) {
     }
     const check = validateStateObject(next);
     if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
-    return writeStateTextAtomicallyUnlocked(filePath, formatJson(next), options);
+    return writeStateTextAtomicallyUnlocked(canonical, formatJson(next), options);
   }, options);
 }

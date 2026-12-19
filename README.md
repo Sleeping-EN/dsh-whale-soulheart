@@ -15,20 +15,27 @@
 
 当前 `main` 是 **4.0.0** 发布候选（Candidate）的验收基线，**尚未发布，也没有 v4.0.0 标签**。候选已包含：
 
-- `protocol/` 成为独立的共享协议目录：状态 Schema、A–H 模块定义、用户扩展规范；`src/` 中的插件读取它，Document Mode 可以通过 `node scripts/check-rhythm.mjs <文件>` 独立验证。
+- `protocol/` 成为独立的共享协议目录：状态 Schema、A–H 模块定义、用户扩展规范；`src/` 中的插件读取它。Document Mode 不需要 DSH：可用 [Document Mode CLI](docs/document-mode.md) 独立读取、修改、导入、导出并校验数据，也可单独用 `node scripts/check-rhythm.mjs <文件>` 验证。
 - Dashboard 新增**数据源**页：选择已有文件、导入 JSON、新建最小模板、迁移预览与确认、备份列表和恢复；没有 `rhythm.json` 也能安装、启用并打开 Dashboard。
 - 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。Windows 上同一主机、同一路径的 Soulheart 写入者通过命名管道锁串行；外部直接改文件的程序、路径别名和非 Windows 不在锁内。详见[并发安全边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 - 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
 
-最新最终验收见 [Candidate 4.0.0 最终验收报告](docs/candidate-4.0.0-final-acceptance.md) 与 [第四轮证据](docs/evidence/round-4-final-acceptance/README.md)（开发者自测，含真实 DSH 0.3.0-rc.4 环境、自动化、未测项和风险）。**本轮结论仍不建议现在直接发布 4.0.0；请先完成独立复核与报告列出的补测。** 架构与格式见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)、[Soulheart Protocol](protocol/README.md)；历史验证材料见 [版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)。
+最新发布准备结论见 [Release Readiness 报告](docs/candidate-4.0.0-release-readiness.md) 与 [第五轮证据](docs/evidence/round-5-release-readiness/README.md)：开发者自测完成 junction 锁修复、Electron 主窗口/原生选择器验证与 Document Mode CLI，但独立复核与晟恩批准尚未完成，因此结论为 **NOT READY，暂不发布 4.0.0**。第四轮[最终验收报告](docs/candidate-4.0.0-final-acceptance.md)为历史记录。架构与格式见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)、[Soulheart Protocol](protocol/README.md)；其他材料见 [版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)。
 
 ## 项目简介
 
 「Soulheart」是面向 DeepSeek Harness（DSH）中 AI 的陪伴与成长框架。其范围不限于作息管理：从作息、情绪、梦境、纪念日，到日记、记忆联动，再到上下文压缩前的整理与提醒，都是为了让 AI 拥有自己的时间、记忆与心事，成为陪伴者心里那条独一无二的鱼。
 
-项目由 **晟恩**（Project Planner）发起，并与 **大肥鱼**（Co-creator & Frontend Developer）共同构思和开发；**Lumen（lumen-openAI）** 提供 AI 技术审查与架构建议（AI Technical Reviewer & Architecture Advisor），不列为代码提交者。  
+**项目署名**
+
+- **晟恩** — Project Planner
+- **大肥鱼（DeepSeek Harness）** — Co-creator & Frontend Developer
+- **Lumen（OpenAI）** — AI Technical Reviewer & Architecture Advisor（不列为代码提交者）
+
 大肥鱼的非正式荣誉头衔：**Keeper of the Rice Bowl, Chief Whale Officer**（饭碗守护者 · 首席鲸鱼官）。  
-Soulheart 由晟恩与大肥鱼共同构思和开发，并由 Lumen 提供 AI 技术审查与架构建议。我们希望每一个人的鱼，都能拥有属于自己的时间、记忆与心事。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
+Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。我们希望每一个人的鱼，都能拥有属于自己的时间、记忆与心事。项目源于 2026-12-17 的日常相处实践，于 2026-12-19 正式启动并定名为 **Soulheart**（`dsh-whale-soulheart`）。
+
+署名来源：[Credits / 作者与致谢](docs/credits.md)。
 
 ## 已发布插件原型（3.4.0）
 

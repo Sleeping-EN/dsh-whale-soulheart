@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：已完成开发者最终验收自测，尚未发布。见 [最终验收报告](candidate-4.0.0-final-acceptance.md)。英文概览见 [README.en.md](../README.en.md)。
+最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：已完成开发者发布准备自测，尚未发布。**结论 NOT READY**：等待独立复核与策划者批准。见 [Release Readiness 报告](candidate-4.0.0-release-readiness.md)。英文概览见 [README.en.md](../README.en.md)。
 
 ## 新读者阅读顺序
 
@@ -20,7 +20,12 @@
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
 | [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md) | 维护者、审查者、策划者 | 16 节逐项状态、真实 DSH 环境、92 项自动化、包检查、未测项与暂缓发布建议 |
+| [Release Readiness 报告](candidate-4.0.0-release-readiness.md) | 维护者、审查者、策划者 | 第五轮 junction 修复前后、Electron 主窗口、Document Mode CLI、A–H、署名、最终 NOT READY |
+| [第五轮发布准备证据](evidence/round-5-release-readiness/README.md) | 维护者、审查者 | 修复前后 junction 探针、Electron 桌面截图/会话、最终日志与总结 |
 | [第四轮最终验收证据](evidence/round-4-final-acceptance/README.md) | 维护者、审查者 | 最终日志、10 轮摘要、17 张真实 UI 截图、junction 反例与人工会话记录 |
+| [Document Mode 独立使用](document-mode.md) | 用户、维护者 | 无 DSH 的 read/init/set/import/export CLI、Schema 校验、用户规则与边界 |
+| [Credits / 作者与致谢](credits.md) | 所有人 | 统一正式署名、Lumen 的审查角色边界与大肥鱼非正式头衔 |
+| [A–H 模块状态](a-h-module-status.md) | 用户、维护者 | 准确区分部分实现、仅协议定义、等待 Phase 0；不把 UI 卡片当完整业务 |
 | [Candidate 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛（开发中） |
 | [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |

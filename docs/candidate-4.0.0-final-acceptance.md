@@ -1,5 +1,7 @@
 # Soulheart Candidate 4.0.0 最终验收报告
 
+> **后续状态**：本文件是第四轮历史记录；第五轮已修复 junction 别名锁问题并新增 Electron 主窗口、原生选择器与 Document Mode CLI 的验证。以 [Release Readiness 报告](candidate-4.0.0-release-readiness.md) 为最新发布判断。
+
 报告日期：2026-12-19（Asia/Shanghai）  
 代码/测试提交：`9bb1223fe191ee79c841338ae021051a758e3dea`  
 目标版本：**4.0.0**（候选包版本已同步；尚未发布、没有 `v4.0.0` 标签）  

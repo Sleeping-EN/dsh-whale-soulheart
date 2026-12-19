@@ -1,13 +1,13 @@
 # Candidate 4.0 — 并发写入与 RPC 安全边界
 
-> 代码/测试基线：`main` @ `c27ce5c`（第三轮收尾；见 [版本基线](candidate-4.0-baseline.md)）；DSH `0.3.0-rc.4`
+> 代码/测试基线：第三轮 `c27ce5c` 起；**第五轮发布准备更新了 canonical 路径锁**（最终 commit 见 [第四轮之后的 release-readiness 报告](candidate-4.0.0-release-readiness.md)）。DSH `0.3.0-rc.4`
 > 日期：2026-12-19
 > 本文是开发者安全说明，不是 Lumen 独立审查。
 
 ## 1. 结论先行
 
 - 同步写入使用 **Windows 命名管道跨进程锁**（第三轮方案 A）、进程内路径队列、SHA-256 revision、原文件备份、临时文件同步、替换前复检、替换后回读哈希。
-- 命名管道锁：同一 Windows 主机上，对同一解析路径的多个协作 Soulheart 写入者在读取前获取；等待超时返回 `lock-timeout` 且不改数据；持有进程退出/崩溃时由 OS 自动释放（真实验证）。Windows-only；外部不取锁的程序、路径别名（junction/符号链接/8.3/UNC）与非 Windows 平台不受该锁保护。
+- 命名管道锁：同一 Windows 主机上，对同一个 **canonical real path**（`fs.realpathSync.native` 归一；不存在的文件从最深已存在父目录解析后拼后缀）的多个协作 Soulheart 写入者在读取前获取；等待超时返回 `lock-timeout` 且不改数据；持有进程退出/崩溃时由 OS 自动释放（真实验证）。Windows-only；外部不取锁的程序、UNC/跨机器、非 Windows、硬链接等仍不受该锁保护。目录 junction 已实测归一；Windows symlink 在当前机器创建 `EPERM`，未实测。
 - **历史反例（锁前基线）**：两个真正独立的 Node 进程同时起跑写同一文件时，两次各 30 轮分别有 16 轮、15 轮双方都成功；锁引入后，barrier 测试才变为恰好一成一冲突。锁前数据保留在 2.2，不得用“已加锁”抹去旧缺陷史。
 - 所有写操作通过 DSH Connection 的已认证连接进入；确认 flag 是 Soulheart 对请求的格式/用户操作检查，**不是独立身份认证**。
 - 已认证连接拥有 `owner` 级别的能力：它可以以用户的明确操作为由选择任意绝对路径。Soulheart 没有独立的 per-Session、per-Agent、角色或文件系统沙箱权限。
@@ -26,17 +26,18 @@
 5. 用同目录临时文件替换原文件（`rename`）。
 6. `data-service.js` 再读取精确目标路径、验证仍可解析，并比对写入返回的 SHA-256；失败返回 `verify-failed`。迁移尝试按条件回滚。
 
-`withStateFileLock` 先按路径（Windows 下小写归一）排队；随后调用 `src/host/state-lock.js`，在 Windows 用 `net.createServer().listen('\\\\.\\pipe\\soulheart-state-<sha256>')` 获取同名命名管道锁，再执行读、校验、备份、临时写、复检、替换，最后在 `finally` 中释放。设置文件与 `updateStateAtomically` 的 read-modify-write 也走该锁。
+`withStateFileLock` 先把 `path.resolve` 的结果经 `canonicalStateFilePath()` 解析为真实路径（存在的文件/目录走 `fs.realpathSync.native`；新文件解析最深已存在父目录再拼缺失后缀），再将 Windows 下小写归一后的 canonical 路径用于进程内队列。获得队列后只解析这一次，把这个 canonical 路径传给命名管道锁（`net.createServer().listen('\\\\.\\pipe\\soulheart-state-<sha256>')`）和读写任务：首次读取、备份、临时文件、复检、rename、回读都使用同一目标。最后的 `finally` 释放锁。设置文件与 `updateStateAtomically` 的 read-modify-write 也走该锁。
 
-该锁只协调 **协作 Soulheart 写入者**；其他 DSH 文件工具、外部编辑器、用户手改或非 Windows 进程不会自动遵守。锁名字取 `path.resolve(...).toLowerCase()` 的哈希，不使用 `realpath`，所以同一文件的路径别名会得到不同的锁。
+该锁只协调 **协作 Soulheart 写入者**；其他 DSH 文件工具、外部编辑器、用户手改或非 Windows 进程不会自动遵守。第三轮曾用 `path.resolve(...).toLowerCase()` 的哈希而不解析别名，因此 junction 可绕过；**第五轮已改为 canonical realpath**。修复前后原始证据：[第五轮证据](evidence/round-5-release-readiness/README.md)。
 
 ### 2.2 锁未覆盖的竞争（外部程序、路径别名、非 Windows）
 
 命名管道锁只让**遵守锁的 Soulheart 写入者**串行。一个外部程序仍可在步骤 4 的 re-read 之后、步骤 5 的 rename 之前直接改文件，此时 Soulheart 仍会用自己的临时文件替换它；若它之后才写，步骤 6 的哈希回读可能发现变化并返回 `verify-failed`。`rename` 没有 CAS；锁不能阻止不合作的进程。
 
 - revision 检查能检测「在采样点可见」的外部修改，不是事务隔离。
-- 同一 Windows 主机、同一 resolved path、同一个当前用户下，使用 Soulheart 写入接口的进程现在互相串行。
-- 路径别名（大小写以外的 junction、符号链接、8.3 短名、UNC/网络共享）可能绕过锁名或根本跨机器；非 Windows 仍只有进程内队列。
+- 同一 Windows 主机、同一 canonical real path、同一个当前用户下，使用 Soulheart 写入接口的进程现在互相串行；同一真实文件的目录 junction 与真实路径也同锁（第五轮实测）。
+- UNC/网络共享可能跨机器；非 Windows 仍只有进程内队列。硬链接是两个不同路径名，`realpath` 不会把它们归一（未实测、未受锁保护）。Windows symlink 仅代码上由 realpath 处理、本轮未实测（创建被 EPERM 拒绝）。
+- 攻击者可在 canonical 解析后替换目录项；写入持有锁后使用已解析的真实目标（不再经过别名重定向），但无法阻止同权限对手直接删改目标路径。外部不取锁编辑的 TOCTOU 窗口仍存在。
 - 当锁获取在 5 秒内超时，返回 `lock-timeout`，不读改写目标；持锁进程崩溃由 OS 自动释放管道，但可能留下无主临时文件（不自动清理）。
 
 ### 2.2.1 历史实测：锁引入前的真实独立进程结果（第二轮）
@@ -64,7 +65,7 @@
 | **Windows 命名管道监听（已采用）** | 同名 `listen` 原子获取；进程关闭/崩溃由 OS 自动释放；无需锁文件回收 | 仅本地 Windows；外部不取锁者不遵守；路径别名/非 Windows 是边界；已验证崩溃、超时、barrier |
 | 把写入集中到单进程协调器 / 数据库 | 可定义事务与 CAS；可审计 | 需要新架构与迁移；未采用 |
 
-**第三轮采用方案 A（仅 Windows 命名管道锁），不是 CAS。** 它解决“同一路径、同机、遵守 Soulheart 写入 API 的多个进程同时写”的主要丢更新问题；没有消除外部直接编辑、别名路径、非 Windows 的竞争。默认等待 5s（可通过 `lockTimeoutMs` 配置）；超时返回 `lock-timeout`，目标不改。
+**第三轮采用方案 A（仅 Windows 命名管道锁），不是 CAS。** 它解决“同机、遵守 Soulheart 写入 API 的多个进程同时写”的主要丢更新问题；第五轮补齐真实路径/目录 junction 归一，但没有消除外部直接编辑、UNC/跨机器、硬链接或非 Windows 的竞争。默认等待 5s（可通过 `lockTimeoutMs` 配置）；超时返回 `lock-timeout`，目标不改。
 
 ### 2.4 失败时的数据处理
 
@@ -79,7 +80,7 @@
 
 - `tests/state-file.test.mjs`：首次写无备份；更新前备份；非法状态不写；rename 失败保留原文件；进程内并发更新 12 次不丢更新；**外部在临时写入期间修改，替换前复检发现冲突**；**初始化期间文件突然出现不被覆盖**。
 - `tests/data-service.test.mjs`：迁移后被外改的 revision 冲突；写入后回读哈希测试；缺失文件用 `expectedRevision: null` 恢复；备份原始文本恢复。
-- `tests/interprocess-write.test.mjs`：真实 OS 进程的锁等待、超时拒绝、barrier 恰一成一冲突、进程强杀后 OS 释放锁；外部直接修改仍在复检被发现。
+- `tests/interprocess-write.test.mjs`：真实 OS 进程的锁等待、超时拒绝、barrier 恰一成一冲突、进程强杀后 OS 释放锁；外部直接修改仍在复检被发现；第五轮新增 junction canonical 路径一致性、真实路径 vs junction 8 轮 barrier 全部一成一冲突。
 - `tests/schema-consistency.test.mjs` 等协议测试确保写入合法性判断与 Document Mode 一致。
 
 ## 3. RPC 授权边界
@@ -137,6 +138,6 @@ Soulheart 依赖 DSH 提供的认证连接；它不自行校验 token、Host、O
 ## 4. 未能从本插件单独证明的事项
 
 - 对 DSH Connection 的认证实现本身只依据运行中服务约定与 `cordis_inspect` 的描述；未做认证绕过渗透测试。
-- 跨进程锁为 Windows 命名管道、仅对协作 Soulheart 写入者；未实现 CAS、跨机器/UNC 或路径别名归一；未做断电/磁盘故障实测，已做进程强杀释放测试。
+- 跨进程锁为 Windows 命名管道、仅对协作 Soulheart 写入者；**目录 junction 已在第五轮实测归一并串行**。未实现 CAS、跨机器/UNC、硬链接或 Windows symlink 实测；未做断电/磁盘故障实测，已做进程强杀释放测试。
 - 未做权限不足路径的真实 OS ACL 测试（仅注入 `EACCES` 的自动测试），也未测试共享工作区里并发外部编辑器的完整时序。
 - 这些限制意味着：**可以声明 Windows 同机同路径协作写入者有命名管道互斥；不应声明完整事务、强制授权隔离、跨机器互斥或阻止外部程序直接编辑。**

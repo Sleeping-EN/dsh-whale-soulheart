@@ -1,0 +1,13 @@
+date=2026-12-19
+OS=Microsoft Windows 10.0.26200 x64
+DSH=0.3.0-rc.4
+mode=Electron desktop main window (not the Web Host/mock)
+DSH_HOME=%TEMP%\\soulheart-desktop-final\\dshhome
+electron_userdata=%TEMP%\\soulheart-desktop-final\\userdata
+profile=dshhome\\profiles\\desktop
+profile_bundles=@deepseek-ai/dsh-base,@deepseek-ai/dsh-web-app,@deepseek-ai/dsh-desktop-host,dsh-whale-soulheart
+installation=dsh plugin --profile desktop add candidate tarball
+real_user_profile_untouched=true
+--- current isolated process command lines (truncated fields omitted) ---
+23548 "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\DeepSeek Harness.exe" --user-data-dir="C:\Users\gse20\AppData\Local\Temp\soulheart-desktop-final\userdata"
+21156 "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\DeepSeek Harness.exe" --expose-internals "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js" "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\app.asar\dsh" C:\Users\gse20\AppData\Local\Temp\soulheart-desktop-final\dshhome\profiles\desktop "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\runtime\primary-runtime" "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs" "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\runtime\bin" --frame-receiver-path "C:\Users\gse20\AppData\Local\Programs\DeepSeek Harness\resources\app.asar.unpacked\lib\native\win32-x64\frame-forwarding.node"

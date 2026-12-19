@@ -1,22 +1,26 @@
 # Soulheart 文档导航
 
-最新公开发布：**3.4.0**（Phase 1.5 原生插件原型）。当前 `main` 是 **Candidate 4.0.0** 发布候选：最终阻断项已修复，尚未发布。**结论 READY — 提交晟恩作最终发布批准**。见 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md)。英文概览见 [README.en.md](../README.en.md)。
+**最新正式发布：4.0.0（2026-12-19）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。v4.1 **只有预发布规划**，尚未实现或发布：见 [v4.1 Roadmap](../ROADMAP.md)。
 
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目简介与模块概览](../README.md)，了解 Soulheart 的定位与能力范围。
-2. 阅读 [按需定制：模块清单](modules.md)，选择需要启用的模块。
-3. 按 [开始使用](getting-started.md) 备份状态文件、创建专用定时任务并试运行。
-4. 需要时再查阅 [rhythm.json 字段](rhythm-json.md)、[心跳提示词模板](heartbeat-prompt.md) 与 [上下文保护](context-protection.md)。
+1. 阅读 [项目 README](../README.md)，了解 4.0.0 的双模式与明确未实现的功能边界。
+2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
+3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
+4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[adapter 架构提议](v4.1-adapter-architecture.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
 
-想先试已发布的 Phase 1.5 原型，请看 [原型说明](prototype.md)。`main` 中的数据源页和受控写入边界见 [Candidate 4.0 架构设计](candidate-4.0-architecture.md)；心跳仍只读。
+旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.0 插件运行时功能，也不是 v4.1 承诺。
 
 ## 全部文档
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
+| [v4.1 Roadmap](../ROADMAP.md) | 所有人 | Universal Memory Compatibility 预发布方向、目标、非目标与未批准门禁（未实现） |
+| [v4.1 Adapter Architecture](v4.1-adapter-architecture.md) | 设计者、实现者 | 提议的 adapter 分层、能力发现、五类权限、数据所有权与降级（草案） |
+| [v4.1 Open Questions](v4.1-open-questions.md) | 设计者、审查者 | 实现前必须决定的范围、信任、权限、身份、兼容性与失败语义问题（未决） |
+| [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |
 | [Phase 1.5 报告](phase-1.5.md) | 维护者、实现者 | 真实状态读取、心跳查询、生命周期、验收结果与待决定事项 |
 | [Candidate 4.0.0 最终验收报告](candidate-4.0.0-final-acceptance.md) | 维护者、审查者、策划者 | 16 节逐项状态、真实 DSH 环境、92 项自动化、包检查、未测项与暂缓发布建议 |

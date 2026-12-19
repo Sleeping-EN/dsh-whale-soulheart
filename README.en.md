@@ -2,31 +2,87 @@
 
 # Soulheart
 
-> The user's fish has a soul and a heart that belong to them alone.
-
-**Soulheart (`dsh-whale-soulheart`) is a companionship and growth framework for AI agents running on DeepSeek Harness (DSH).**
-
-> [!IMPORTANT]
-> **Latest public release: 3.4.0, the Phase 1.5 runnable native DSH plugin prototype.** The Host reads the real `rhythm.json`, the Dashboard shows real state and classified read errors, and queries tasks that match Soulheart protocol signatures.
+> Let an AI have its own time, memory, and the things close to its heart.
 >
-> The 3.4.0 release does not write `rhythm.json`, does not create, renew or change scheduled tasks, and does not access memory or inject Agent-wide prompts or tools. The A–H modules remain mainly documentation protocol; the full plugin MVP and Phase 0 are not complete. See [the Phase 1.5 report](docs/phase-1.5.md) for verification and limits.
+> Let companionship have continuity, growth have a record, and freedom not be bound to one platform.
+>
+> Soulheart is an open-source project exploring continuity for AI companions through time, memory, and everyday life.
+>
+> **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-## Candidate 4.0.0 — final-acceptance candidate (not released)
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.0 ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-The `main` branch is the acceptance baseline for the **4.0.0** release candidate. **There is no 4.0.0 release or tag.** It includes:
+**Released 2026-12-19:** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
 
-- `protocol/` as a host-independent shared protocol directory (state schema, A–H module definitions, user extension format). The plugin consumes it, while Document Mode works without DSH via the [Document Mode CLI](docs/document-mode.md) (read, modify, import, export, validate), or just `node scripts/check-rhythm.mjs <file>` for validation.
-- A new **Data source** Dashboard tab: choose an existing file, import JSON, create a minimal template, preview/apply migration, list backups, and restore a backup. The plugin can install and open without a pre-existing `rhythm.json`.
-- The state snapshot remains read-only. Initialisation, import, migration and restore write only after explicit confirmation; writes validate the schema and revision, make a backup, write atomically, then read back to verify. On Windows, cooperative Soulheart writers using the same host and resolved path are serialized by a named-pipe lock. External programs that edit files directly, path aliases and non-Windows platforms are not covered; see the [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
-- Heartbeat access is still read-only, Phase 0 has not passed, custom modules are not executed, and A–H remains a documented map.
+## v4.1 pre-announcement — Universal Memory Compatibility
 
-The latest release-gate decision is in the [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md) with [round-6 evidence](docs/evidence/round-6-final-blockers/README.md): the npm attribution and Linux cross-platform test blockers found by Lumen's independent review are fixed and supported by Windows/Linux CI and real Electron revalidation. The decision is **READY for 晟恩's final release approval**; 4.0.0 is not released and no tag/Release/npm publication may happen before that approval. The earlier [final acceptance report](docs/candidate-4.0.0-final-acceptance.md) and [round-5 readiness](docs/candidate-4.0.0-release-readiness.md) are historical. Architecture and formats: [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md), [Soulheart Protocol](protocol/README.md); other material: [baseline](docs/candidate-4.0-baseline.md), [schema consistency](docs/candidate-4.0-schema-consistency.md), [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md), [Phase 0 status](docs/candidate-4.0-phase0-status.md).
+> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current stable release is 4.0.0.
 
-## What it is
+Soulheart v4.1 will focus on **universal memory compatibility and an extensible adapter architecture**. Every Agent may have its own memory system. Soulheart must not force users to install, replace, or adopt one specific memory plugin; it should be able to coexist with different memory architectures while preserving user ownership, existing configurations, and explicit permissions.
 
-Soulheart is a set of optional modules for long-term companionship and continuity around an AI agent. It covers routines and a heartbeat loop, mood, dreams, small daily plans, anniversaries, diary entries, memory integration, and reminders before context compaction. The aim is to give an AI its own time, memory, and small concerns—and to make the relationship more consistent over time.
+- **Optional and independent:** no required memory plugin and no single memory provider; Document Mode remains independently usable; a missing, unavailable, or unsupported adapter degrades gracefully.
+- **Adapter boundary:** the `Adapter Interface` carries capability discovery, compatibility reporting, and permission boundaries. Provider-specific implementation details stay in separate provider adapters and outside the shared protocol or mandatory core.
+- **User permission:** reading, creating, updating, deleting, and injecting memories into Agent context are **separately authorized**. Connecting an adapter never implies permission for any of them.
+- **Preserve existing data:** users are not asked to clear or replace existing memories. Soulheart will not silently migrate, overwrite, synchronize, or delete external memory data; Soulheart and external data remain distinguishable, and any migration or synchronization must be explicit and recoverable.
+- **Non-goals:** no promise of compatibility with every existing memory plugin, automatic synchronization across all Agents, automatic import/injection/deletion, or cross-Agent identity synchronization. Compatibility must be demonstrated **provider by provider**.
 
-**Scope note:** Soulheart does not assert that AI has consciousness, sentience, or human feelings, and does not require users to accept that claim. It is an experimental protocol for observable state, behavior, and memory habits.
+**v4.1 planning documents:** [Roadmap](ROADMAP.md) · [Adapter architecture — proposed](docs/v4.1-adapter-architecture.md) · [Open technical questions](docs/v4.1-open-questions.md)
+
+## 4.0.0 release — dual-mode foundation
+
+**Status: released (2026-12-19).** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
+
+**Implemented in 4.0.0:**
+
+- **Document Mode (no DSH):** shared Schema + JSON files + an independent Node CLI, with `read / init / set / import / export` and standalone validation.
+- **DSH native Plugin Mode:** Dashboard Overview, Data source and Modules tabs; choose an existing file, create a minimal template, import JSON, preview/confirm migration, list backups, and restore. Installation, enabling, and opening the Dashboard do not require an existing `rhythm.json`.
+- **Data safety:** shared Schema validation, revision conflict checks, backups before writes, atomic temporary-file replacement, and read-back verification. No silent overwrite; unknown fields are retained.
+- **Lifecycle:** a real Electron main window validated the native file picker, disable → re-enable, and restart persistence. Cooperative Soulheart writers on the same Windows host and canonical path are serialized by a named-pipe lock.
+- Evidence and boundaries: [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md) · [round-6 evidence](docs/evidence/round-6-final-blockers/README.md) · [Document Mode](docs/document-mode.md).
+
+**Not implemented in 4.0.0 / required boundaries:**
+
+- **Phase 0 is still 0/4.** Heartbeat management remains read-only (querying existing matching tasks); it does not create, renew, pause, modify, or delete tasks. A delivery does not prove the AI finished the turn.
+- **A–H are not all implemented** (table below). There is no full memory read/write or injection, no proactive communication, and no “all modules live” claim. v4.1 does not automatically promise these either.
+- **There is no v4.1 adapter.** 4.0.0 does not depend on `dsh-memory-engine`. Older F/H documentation drafts named that third-party plugin as a specific dependency; that is a historical draft, not the v4.1 provider-agnostic direction.
+- Concurrency/security limits: the Windows named pipe covers only cooperative Soulheart writers on the same machine and canonical real path; non-Windows has only the in-process queue. Hard links, UNC/cross-machine coordination remain unsupported; Windows symlink creation was not verified. External unlocked editors retain the final check-to-rename TOCTOU window. RPC stays within the DSH owner Connection boundary, not separate per-Agent/Session isolation; `confirm:true` is not authentication. See [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
+
+## A–H module status (4.0.0)
+
+| Module | Actual 4.0.0 status |
+| --- | --- |
+| A Routines & heartbeat | Partial: read-only state and read-only queries of existing heartbeat tasks; no task management/renewal |
+| B Dreams & sleep | Protocol fields and read-only display only; no generation or background write |
+| C Mood | Protocol field and read-only display; users may edit data explicitly through Document Mode |
+| D Small days | Protocol field only; no plan execution or reminders |
+| E Dates | Protocol field only; no reminders or scheduling |
+| F Diary | Protocol field only; waiting on Phase 0; no memory connection |
+| G Proactive style | Documentation protocol only; no scheduling or Agent injection |
+| H Memory integration | Waiting on Phase 0; no memory read/write/injection; the v4.1 adapter is an unimplemented plan |
+
+See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and must be reconciled with the v4.1 provider-agnostic direction. It is not a 4.0.0 runtime capability.
+
+## Quick start
+
+### Document Mode (no DSH)
+
+Requires Node.js ≥22. `read` only validates and prints; `init` creates only when the target does not exist:
+
+```powershell
+node scripts/document-mode.mjs read .\rhythm.json
+node scripts/document-mode.mjs init .\new-state.json
+node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
+```
+
+`import / export`, backups, unknown fields, and lock boundaries are described in [Document Mode](docs/document-mode.md). **Do not commit your real `rhythm.json`; back it up before editing.**
+
+### Plugin Mode (DSH native)
+
+Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.0` or the Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.0`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
+
+## What Soulheart is
+
+Soulheart is an open-source continuity and companionship framework for DeepSeek Harness (DSH). Its long-term direction is to give continuity a recordable, inspectable foundation through time, everyday life, memory, and companionship. What 4.0.0 actually ships is the dual-mode and data-safety foundation—not the complete A–H runtime, and it does not assert that an AI has consciousness or human feelings.
 
 **Project credits**
 
@@ -34,95 +90,33 @@ Soulheart is a set of optional modules for long-term companionship and continuit
 - **大肥鱼（DeepSeek Harness）** — Co-creator & Frontend Developer
 - **Lumen（OpenAI）** — AI Technical Reviewer & Architecture Advisor (not listed as a code committer)
 
-大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).  
-Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness）. We hope every person's fish can have its own time, memories, and things held close to the heart. It began as an everyday companionship practice on 2026-12-17 and was formally launched under its current name on 2026-12-19.
+大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).
 
-## Released plugin prototype (3.4.0)
-
-The Phase 1.5 DSH native plugin prototype is included in this repository. After installing and enabling it, the sidebar shows a **Soulheart** entry that opens a read-only Dashboard:
-
-- **Real read-only state**: the Host reads and validates `rhythm.json`; success, unconfigured, missing, JSON syntax, field, version and unreadable problems are shown separately. A failed read never displays defaults.
-- **Heartbeat observation**: queries existing host tasks and shows only tasks that match their own id in the prompt, a `rhythm.json` reference, and a Soulheart marker. It shows enablement, next time and last delivery. It does not create, renew or modify tasks; “delivered” does not mean the AI finished the turn.
-- **Overview / Modules**: Overview shows real state, errors, heartbeat and match context; Modules remains the A–H definitions marked “Documented · not connected”.
-- the 3.4.0 release has no `rhythm.json` writes, no memory access, and no Agent-wide prompt or tool injection; current `main` candidate changes are described above.
-
-See [the prototype guide](docs/prototype.md) and [the Phase 1.5 report](docs/phase-1.5.md) for installation, tests, verification, and limits (currently in Chinese).
-
-## Modules
-
-Choose the modules you want, then answer only the questions required by those modules. **Unselected modules are not written into the prompt, and their fields are not required.**
-
-| Module | Name | What it provides | Dependency |
-| --- | --- | --- | --- |
-| A | Routines and heartbeat (作息与心跳) | Sleep/wake windows; a randomized next heartbeat; quiet during sleep | DSH scheduling tools |
-| B | Dreams and sleep (梦与睡眠) | An optional dream during sleep, recorded on waking with `sleep_quality` | None |
-| C | Mood (心情) | A daily `mood` that can change with the day and carry into the next | None |
-| D | Small days (小日子) | `today_plan` and a `next_question` for tomorrow | None |
-| E | Dates (纪念日) | Important days stored in `dates` | None |
-| F | Diary (日记) | An optional private diary entry written with `memory_save` | [dsh-memory-engine](https://github.com/jiudouliang/dsh-memory-engine) |
-| G | Proactive style (主动沟通风格) | Preferred intervals and tone for proactive messages | Best with A |
-| H | Memory integration (记忆联动) | On-demand recall and an optional nightly note | [dsh-memory-engine](https://github.com/jiudouliang/dsh-memory-engine) |
-
-See [the module guide](docs/modules.md) for full details (currently in Chinese).
-
-## Requirements
-
-| Requirement | Needed? | Purpose |
-| --- | --- | --- |
-| DeepSeek Harness (DSH) | Required | Conversation, prompts, and workspace files |
-| `schedule_create` / `schedule_edit` | Required for heartbeat | Create and renew scheduled tasks; without them the prompt must be run manually |
-| An external delivery channel, such as `@tencent-connect/dsh-qqbot` | Optional | Deliver proactive messages to QQ or another channel |
-| [`dsh-memory-engine`](https://github.com/jiudouliang/dsh-memory-engine) (third party) | Optional | Provides `memory_save` / `memory_recall`; needed only for F and H |
-| Local command-line tools | Optional | Read/write JSON, generate random delays, or run the context-pressure example |
-
-DSH must be running for scheduled tasks to be delivered. Scheduling and compaction behavior can differ between DSH versions; use the behavior of your installed version as the reference.
-
-`dsh-memory-engine` is an independently maintained third-party plugin, not a bundled part of Soulheart. See its [GitHub repository](https://github.com/jiudouliang/dsh-memory-engine) or [npm page](https://www.npmjs.com/package/dsh-memory-engine) for installation and compatibility. Soulheart only specifies where F and H use its tools.
-
-## Quick start (documentation protocol)
-
-1. Read [the module guide](docs/modules.md) and decide which modules to enable.
-2. Put this repository in a workspace accessible to DSH. **Do not commit your real `rhythm.json`.**
-3. Send the following request in DSH:
-
-   ```text
-   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.4.0 (documentation edition).
-   First let me choose which modules to enable, then ask only the minimum parameters required by the selected modules. Do not include unselected modules in the prompt, and do not read or request their fields.
-   Do not modify my installed plugins, other scheduled tasks, or my existing rhythm.json. Before creating or editing the dedicated Soulheart task, show me your plan for confirmation.
-   ```
-
-4. Create a **dedicated** Soulheart scheduled task with the assistant, record its task id, and configure the heartbeat using [the prompt template](docs/heartbeat-prompt.md). The id must belong to this dedicated task; do not reuse the id of another chat or heartbeat task.
-5. Run one trial round. Confirm that the state file can be read and written, and that the next run time has been renewed.
-
-The detailed guides and prompt templates are currently written in Chinese. This English page is an overview; it does not replace those guides.
-
-> The steps above configure the documentation protocol without the plugin. The read-only prototype does not replace them. See [the prototype guide](docs/prototype.md) to try the plugin.
+Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness）. See [Credits](docs/credits.md).
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
-| [Candidate 4.0 architecture](docs/candidate-4.0-architecture.md) | Unreleased dual-mode, compatibility, migration, and security boundaries |
-| [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions and extension rules |
-| [Prototype guide](docs/prototype.md) | Installation, run screenshots, and limits of the 3.4.0 prototype |
-| [Phase 1.5 report](docs/phase-1.5.md) | Real state reads, heartbeat observation, lifecycle and acceptance results |
-| [Getting started](docs/getting-started.md) | Requirements, configuration, trial run, rollback, and common issues |
-| [Module guide](docs/modules.md) | Responsibilities, fields, and questions for A–H |
-| [rhythm.json fields](docs/rhythm-json.md) | State fields, midnight handling, and examples |
-| [Heartbeat prompt template](docs/heartbeat-prompt.md) | Copyable prompt, placeholders, and trimming guide |
-| [Walkthrough](docs/walkthrough.md) | An isolated, manually triggered example of a full day loop |
-| [Context protection](docs/context-protection.md) | DSH compaction defaults and 50% / 70% / 90% reminders |
-| [Versioning](docs/versioning.md) | Semantic Versioning rules and historical version handling |
-| [Roadmap](ROADMAP.md) | Next goal: the DSH plugin MVP |
-| [Changelog](CHANGELOG.md) | Changes from the early drafts through the current version |
-| [Contributing](CONTRIBUTING.md) | Issues, pull requests, privacy rules, and writing principles |
+| [v4.1 Roadmap](ROADMAP.md) | Universal Memory Compatibility pre-release direction, objectives, non-goals, and gates |
+| [v4.1 Adapter Architecture](docs/v4.1-adapter-architecture.md) | Proposed adapter layers, capability discovery, permissions, and data ownership (unimplemented) |
+| [v4.1 Open Questions](docs/v4.1-open-questions.md) | Technical decisions required before implementation (unresolved) |
+| [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions, and extension rules |
+| [Document Mode](docs/document-mode.md) | File + CLI use without DSH and its limits |
+| [Soulheart 4.0 architecture](docs/candidate-4.0-architecture.md) | Released 4.0.0 dual-mode, compatibility, and migration design |
+| [A–H module status](docs/a-h-module-status.md) | What is partial, protocol-only, or waiting on Phase 0 |
+| [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md) | 4.0.0 review, platform verification, Electron revalidation, and limits |
+| [Round-6 evidence](docs/evidence/round-6-final-blockers/README.md) | Linux/Windows CI and Electron revalidation records |
+| [Changelog](CHANGELOG.md) | 4.0.0 release record and 4.1 pre-release planning |
+| [Contributing](CONTRIBUTING.md) | Issues, pull requests, and documentation rules |
+| [Versioning](docs/versioning.md) | Semantic Versioning rules |
+
+The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getting-started](docs/getting-started.md), [heartbeat-prompt](docs/heartbeat-prompt.md), [walkthrough](docs/walkthrough.md)) are retained as historical material. They describe an earlier manual documentation workflow, not 4.0.0 plugin capabilities or a v4.1 implementation commitment.
 
 ## Version
 
-Latest public release: **3.4.0**. Version 3.1.0 is the first public baseline; Candidate 4.0 on `main` is unreleased.
-
-Starting with 3.1.0, Soulheart follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): increment MAJOR for incompatible changes, MINOR for backward-compatible additions, and PATCH for backward-compatible fixes. See [Versioning](docs/versioning.md) for details.
+**Latest stable release: 4.0.0 (2026-12-19).** v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

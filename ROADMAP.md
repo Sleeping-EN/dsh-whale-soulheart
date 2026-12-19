@@ -1,76 +1,114 @@
-# Soulheart 路线图
+# Soulheart v4.1 Roadmap — Universal Memory Compatibility
 
-> 更新日期：2026-12-19。本路线图记录尚未实现的目标，不代表已经发布的功能，也不构成交付日期承诺。已完成变更见 [CHANGELOG.md](CHANGELOG.md)。
+> **Status: pre-release announcement / planning and research only (2026-12-19).** Soulheart v4.1 is not implemented and has no package, tag, release date, runtime code, or validated compatibility claim. The current stable release is **v4.0.0**. The ideas below are a direction for discussion and explicit approval, not shipped behavior.
 
-## 当前基线
+## Direction
 
-最新发布 3.4.0 已完成 Phase 1.5：可安装的 Bundle/Host 入口、侧栏图标、原生主面板、只读读取真实 `rhythm.json`、Host 侧状态服务、只读心跳任务查询与错误分类 Dashboard。该发布版不写入 `rhythm.json`，不创建、续期或修改任务，也不连接记忆。文档协议（模块、状态字段、心跳提示词与上下文保护）仍保留；完整插件 MVP 与 Phase 0 尚未完成。
+Soulheart v4.1 will focus on **universal memory compatibility and an extensible adapter architecture**.
 
-## Candidate 4.0（未发布，开发中）
+Every Agent may have its own memory system. Soulheart must not force users to install, replace, or adopt a specific memory plugin. Soulheart should be able to coexist with different Agent memory architectures while preserving user ownership, existing configurations, and explicit permissions.
 
-当前 `main` 正在推进双模式架构与兼容性，正式版本号未决定，未发布 4.0.0。已完成的部分：
+**Universal** describes the direction, not a promise. Compatibility is demonstrated provider by provider, with the exact provider, adapter, DSH, and Soulheart versions recorded.
 
-- 独立 [protocol/](protocol/README.md) 共享 Schema、A–H 模块声明、用户扩展草案与 Document Mode 独立验证器；插件读取同一协议定义。
-- Dashboard“数据源”页、可持久化数据源选择、无文件启动、新建模板、导入 JSON、旧格式迁移预览/应用、备份/恢复。
-- 写入由用户明确确认，经过 Schema 校验、revision 冲突检测、备份、原子写入与回读；首轮真实 UI 验证使用临时夹具，真实用户 `rhythm.json` 没有迁移或改写。
+## Current baseline — v4.0.0 (released)
 
-仍待完成：完整 Phase 0 安全验证、模块启用/依赖/权限的实际执行、自定义模块的插件 UI 入口与执行。第6轮已完成 Lumen 独立审查发现的发布阻断项，最新结果可提交晟恩批准；4.0.0 尚未发布。详见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) 与 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)。
+Soulheart 4.0.0 is the dual-mode foundation: Document Mode (no DSH) and DSH native Plugin Mode share one protocol. It includes data-source configuration, explicit init/import, migration preview and confirmation, backup and restore, Schema/revision checks, atomic writes, and Windows named-pipe coordination for cooperative writers on the same canonical path.
 
-历史验收（第1–5轮）：Ajv 55 例 0 差异，Windows Named Pipe 锁与 junction canonical 修复、Document Mode CLI、Electron 主窗口/选择器；详见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) 与各轮证据。**第6轮最终结论 READY — 提交晟恩批准；Phase 0 仍 0/4、4.0.0 未发布。**
+It has **no memory adapter interface and no memory read/write/injection**. Phase 0 is 0/4, heartbeat management is read-only, and A–H are not all implemented. See the [release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0), [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md), and [A–H status](docs/a-h-module-status.md).
 
-## 下一阶段目标：DSH 插件 MVP
+## Core objectives (planned / under research)
 
-**原型进展（3.4.0）：** 已完成可安装骨架、侧栏入口、只读总览、A–H 定义列表、真实状态只读服务、错误分类与心跳查询。仍未实现模块开关、心跳创建/续期自动化或完整记忆能力；以下 MVP 验收项保持未勾选，表示完整目标尚未达成。
+### A. Memory system independence
 
-**目标：** 将 Soulheart 实现为可在 DSH 插件列表（Plugins）中安装、启用的插件，并提供基础配置与心跳管理能力。
+- Do not require a specific memory plugin.
+- Do not assume every Agent uses the same memory architecture.
+- Do not make Soulheart dependent on a single memory provider.
+- Preserve standalone Document Mode functionality.
 
-### MVP 范围
+### B. Adapter architecture
 
-- **可安装的 Bundle**：`package.json` 声明 `dsh.bundle.patch`，随包提供 `cordis.patch.yml` 与可加载的 Host 入口。
-- **插件条目可见**：提供 locale 中的 `meta.title`、`meta.description`，以及可用的图标。
-- **状态文件管理**：经使用确认后，可初始化、读取并校验 `workspace/rhythm.json`；写入前保留备份；当 JSON 非法或字段缺失时，给出可操作的修复提示。
-- **专用心跳管理**：可创建或关联 **Soulheart 专用**定时任务，并续期下一次触发；仅操作该任务自身的 id，不修改其他聊天或心跳任务。
-- **记忆能力可选**：未启用 F / H，或未安装 `dsh-memory-engine` 时，基础能力仍可运行，并明确提示相关模块未启用。
-- **本地验收闭环**：可从本地目录安装到 DSH，在 Plugins 中看到入口，并完成「初始化 → 读取状态 → 续期一次心跳 → 再次读取」的完整流程。
+- Design an extensible adapter interface for connecting external memory systems.
+- Allow different memory providers to implement their own adapters.
+- Keep provider-specific implementation details outside the shared protocol.
+- Define capability discovery and compatibility reporting.
+- Behave gracefully when an adapter is unavailable or unsupported.
 
-具体工具名、命令名与界面形式将在实现阶段依据当时的 DSH API 确定，本文不预先承诺尚不存在的接口名称。
+### C. Existing memory preservation
 
-### 不在 MVP 范围内
+- Do not require users to clear or replace existing memories.
+- Do not silently migrate or overwrite external memory data.
+- Keep Soulheart data and external memory data distinguishable.
+- Any migration or synchronization must be explicit and recoverable.
 
-- 完整的 Web 配置面板、可视化记忆图谱或独立的角色装扮系统。
-- 自动为用户安装 `dsh-memory-engine` 或 QQ 消息通道。
-- 修改已有定时任务、其他插件、QQ 的 leak guard 补丁，或任何与 Soulheart 无关的文件。
-- 宣称插件本身可让 AI「拥有灵魂」或替代记忆系统；插件负责安装、配置、状态与流程管理。
+### D. Permission and data ownership
 
-### 验收标准（Definition of Done）
+Define separate permissions for:
 
-- [ ] DSH 可加载该 Bundle，插件列表与详情页显示正确的标题、描述和图标。
-- [ ] 可初始化或读取示例状态文件；对非法 JSON、缺失字段和已有文件，给出安全且可操作的反馈。
-- [ ] 可创建或关联专用心跳任务，并验证续期仅修改这一个 Soulheart 任务。
-- [ ] 未安装 `dsh-memory-engine` 时，A–E、G 与基础流程不报错；F、H 应被明确标记为未启用。
-- [ ] 本地安装与卸载验证通过；打包清单不包含 `.docx`、真实 `rhythm.json`、任务 id 或本机路径。
-- [ ] 按实际状态更新 README 的版本状态、使用说明、CHANGELOG 与版本号。
+- reading memories;
+- creating memories;
+- updating memories;
+- deleting memories;
+- injecting memories into Agent context.
 
-### 工作量粗估（自开工起，非交付承诺）
+No permission is assumed merely because an adapter is connected. [Data ownership and permissions](docs/v4.1-adapter-architecture.md#permissions-and-data-ownership) are part of the proposed architecture; they are not implemented.
 
-| 里程碑 | 粗估 | 阶段产出 |
-| --- | --- | --- |
-| M0 · 插件入口 | 半天至 1 个工作日 | Plugins 中出现 Soulheart 条目，可安装、启用并显示名称与图标；仅提供入口，功能有限 |
-| M1 · MVP | 1–3 个工作日 | 跑通状态文件与专用心跳管理，并能在本地完成验收 |
-| M2 · 公测版 | 1–2 周或更久 | 提供配置界面、错误恢复、兼容性验证、完整文档与可公开分发的打包 |
+### E. Optional integration
 
-上述估算用于安排优先级，不构成日期保证。实际耗时取决于 DSH API 适配、验证中发现的问题，以及配置界面的取舍。
+- Users without an external memory plugin can still use Soulheart.
+- Users with existing memory systems can keep them.
+- Integration is optional and configurable.
+- A missing or unsupported adapter does not prevent Soulheart from operating independently.
 
-## 后续方向
+### F. Open ecosystem
 
-- 提供 Soulheart 自有配置界面，降低新用户修改提示词的成本。
-- 提供自检能力：读取上下文压力，并检查状态文件与任务绑定是否正常。
-- 支持状态文件迁移与导出／导入，使旧文档版配置平滑升级。
-- 在本地验证成熟后，准备公开的 npm 插件包与 DSH 插件市场发布。
+- Document the adapter interface.
+- Provide examples and conformance tests.
+- Allow third-party developers to implement adapters.
+- Avoid hardcoding support for one Agent or one memory provider.
 
-## 持续遵循的原则
+## Proposed architecture layers
 
-- **先选择模块，再询问最少参数**：未选中的模块不写入提示词，也不要求填写字段。
-- **不默认启用记忆、日记或外部投递**：不得未经同意修改其他任务或插件。
-- **真实状态与私人内容保留在本地**：不提交到仓库，不发布到 Issue。
-- **上下文压缩只是一次整理**：提醒文案应克制、自然，并允许每次调整。
+The full overview and a non-normative capability descriptor example are in [the proposed adapter architecture](docs/v4.1-adapter-architecture.md).
+
+1. **Soulheart shared protocol** — common data structures and contracts.
+2. **Adapter Interface** — capability negotiation and permission boundaries.
+3. **Provider Adapter** — integration with one specific external memory system.
+4. **Soulheart Document Mode** — independent data management.
+5. **Soulheart Plugin Mode** — DSH host integration.
+
+Provider-specific behavior must not become mandatory core functionality.
+
+## Proposed delivery gates (not approved scope or dates)
+
+These are discussion gates, not a committed delivery plan. Passing a gate would require explicit approval; a later gate cannot be assumed from an earlier one.
+
+1. **Design and trust model** — define memory-system scope, ownership/provenance, threat model, permission enforcement, and the compatibility report format. No runtime changes.
+2. **Interface and conformance** — publish a draft adapter contract, capability report, graceful-degradation rules, example adapters, and conformance fixtures. Still no memory data access by default.
+3. **Explicit read integration** — memory reads require separate user-granted permission per provider/scope. Document Mode remains independent. No writes or injection.
+4. **Explicit mutations** — create/update/delete/import/synchronization each need their own approval, recoverable semantics, and tests. No silent operations.
+5. **Context injection** — separately authorized and scoped; off by default. Never implied by read permission.
+
+Which provider(s), if any, will be the first reference adapter is undecided. No adapter should be considered shipped due to a design document.
+
+## Explicit non-goals
+
+Unless separately approved, v4.1 must not promise:
+
+- universal compatibility with every existing memory plugin;
+- automatic synchronization across all Agents;
+- automatic import of all external memories;
+- automatic memory injection;
+- automatic deletion or replacement of external memories;
+- full cross-Agent identity or session synchronization.
+
+Compatibility must be demonstrated provider by provider. Planned features must not be described as implemented.
+
+## Relationship to earlier documents
+
+There is no previously approved v4.1 plan in this repository. Some 4.0-era documents — notably [the module guide](docs/modules.md), [Getting started](docs/getting-started.md), and the Phase 0 working assumptions — name `dsh-memory-engine` as an optional F/H dependency. That named-provider assumption conflicts with this provider-agnostic direction and is marked as legacy/pending reconciliation in those documents. It was never implemented in 4.0.0.
+
+This announcement changes documentation only. It does not change the 4.0.0 protocol, runtime code, package version, or release tag.
+
+## Open questions
+
+The unresolved technical questions that must be answered before implementation are listed in [v4.1 Open Questions](docs/v4.1-open-questions.md). They include scope, trust boundaries, capability reporting, data identity and provenance, per-Agent/session scope, revocation, and conformance testing.

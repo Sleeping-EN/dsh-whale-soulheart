@@ -118,6 +118,8 @@ lumen-openAI 的三项准入门槛是：
 
 ## 其余五项工作假设
 
+> **v4.1 预发布注记（2026-12-19）：** 以下是 4.0 Phase 0 的当时假设，不是 v4.1 承诺。其中第 4 项“继续把 `dsh-memory-engine` 作为可选外部依赖”与 v4.1 的 provider-agnostic adapter 方向冲突，已列为待调和的历史表述；4.0.0 从未实现该依赖或 memory adapter。见 [v4.1 Roadmap](../ROADMAP.md) 与 [未决问题](v4.1-open-questions.md)。
+
 以下沿用[评估报告](plugin-assessment.md)的建议，作为 Phase 0 的默认方向，尚未成为对外承诺：
 
 1. 状态目录：用户显式选择的一个 Soulheart 专用数据目录，并允许导入现有的 `workspace/rhythm.json`。

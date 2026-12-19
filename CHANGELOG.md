@@ -8,18 +8,24 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [4.0.0] - 2026-12-19 (candidate — not published)
+## [Unreleased] — v4.1 pre-announcement (planning only)
 
-> 状态：**Candidate 4.0.0 发布候选，尚未发布、未打标签**。以下为本候选的变更记录，不是已发布说明；未经独立复核与发布授权不得发布。
+- **v4.1 预发布公告：Universal Memory Compatibility — 尚未实现、未发布，没有包或标签。** 新增 [v4.1 Roadmap](ROADMAP.md)、[提议的 adapter 架构](docs/v4.1-adapter-architecture.md) 与 [未决技术问题](docs/v4.1-open-questions.md)。没有修改包版本、发布标签、协议 Schema 或运行时代码。
+- 4.1 方向：不绑定单一 memory provider，采用可选 adapter、能力发现与兼容性报告；读取/创建/更新/删除/上下文注入分别授权；不静默迁移、覆盖或同步外部记忆；兼容性只能逐 provider 演示。旧 `dsh-memory-engine` 指定依赖草案标为历史并待调和。
+- 发布后重写中英文 README 首页：4.0.0 已发布、双模式、真实 A–H 状态与限制、v4.1 预发布公告；旧 3.x 文档协议指南加历史提示，不再作为 4.0.0 安装/功能说明。
 
-- Candidate 4.0（未发布）双模式基础：新增独立 [protocol/](protocol/README.md)，共享状态 Schema、A–H 模块定义与用户扩展规范；插件从该目录读取定义。
+## [4.0.0] - 2026-12-19
+
+> 状态：**2026-12-19 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0>；npm：`dsh-whale-soulheart@4.0.0`（latest）。以下保留审查阶段条目；其中“尚未发布 / READY”等是当时时点记录。
+
+- Candidate 4.0 双模式基础：新增独立 [protocol/](protocol/README.md)，共享状态 Schema、A–H 模块定义与用户扩展规范；插件从该目录读取定义。
 - **第五轮（发布准备）**：修复 Windows 目录 junction 路径别名绕过并发锁——`canonicalStateFilePath()` 用 `realpath` 归一，锁、进程内队列、临时文件、备份、读写统一使用一次解析的 canonical 路径；修复前后 8 轮探针对照及边界见[Report](docs/candidate-4.0.0-release-readiness.md)。
 - **第五轮**：新增无 DSH 的 [Document Mode CLI](docs/document-mode.md)：`read / init / set / import / export`，共享 Schema、保留未知字段、原子备份写与 no-overwrite 导入/导出；用户扩展继续由 `check-extension.mjs` 独立校验。
 - **第五轮**：在隔离的真实 Electron 桌面主窗口（不触碰真实 profile/凭据）验证原生文件选择器取消、有效导入、坏 JSON、缺必需字段、版本不兼容、ACL 拒读、System32 目标拒写和完整退出/重启恢复。新增 19 张桌面证据截图。
 - **第五轮**：按任务书统一署名（晟恩 — Project Planner；大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer；Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor），同步 README、English README、`docs/credits.md` 与 Wiki；补充 [A–H 模块状态](docs/a-h-module-status.md)。
 - **第六轮（Lumen 审查阻断项）**：`package.json` 的 `author`/description 与 README/Credits/Wiki 统一；Linux 上按平台能力明确 SKIP 8 个 Windows 专属测试，保留并真实运行全部 Windows Named Pipe/junction 断言；新增能力申报测试。GitHub Actions 在 Ubuntu 与 Windows (Node 22.16.0 / npm 10.9.2) 均成功，Linux 91 pass/8 skip/0 fail，Windows 99/99。
 - **第六轮**：修复 `.gitignore` 吞掉 62 个证据 .log 的问题并纳入 Git；Windows CI 下 build-check EOL（CRLF）假 stale 用归一比较和 `.gitattributes` 修复；junction 测试改为 canonical-to-canonical（兼容 runner 8.3 用户名）；CI 步骤加 timeout。
-- **第六轮**：真实 Electron 主窗口重新验收通过（已有 rhythm.json 的数据源配置、原生文件选择器取消、禁用→重新启用 1→0→1 入口、重启恢复），最终结论 **READY — 提交晟恩作最终发布批准**；4.0.0 尚未发布。
+- **第六轮**：真实 Electron 主窗口重新验收通过（已有 rhythm.json 的数据源配置、原生文件选择器取消、禁用→重新启用 1→0→1 入口、重启恢复），发布前结论为 **READY — 提交晟恩作最终发布批准**；后经授权正式发布。
 - 新增 Document Mode 的独立验证命令 `node scripts/check-rhythm.mjs <文件>`；只依赖 Node 标准库，不接入 DSH，不显示或修改状态正文。
 - Dashboard 新增数据源页：选择/清除已保存的数据源、新建最小模板、导入 JSON 文件、预览/确认旧格式迁移、列出备份与恢复备份。
 - Soulheart 本地数据源设置位于 DSH_HOME 下的独立设置文件；数据源优先级为“已保存来源 → 环境变量 → 3.4 兼容自动发现 → 未配置”。无 `rhythm.json` 也可安装、启用并打开 Dashboard。
@@ -37,9 +43,9 @@
 - RPC 收紧：拒绝原型名未知方法与非对象 payload；补充 5 项 RPC 测试与所有 mutation 的确认回归。授权仍是 DSH 已认证 owner 边界，不是独立角色隔离。
 - 发布前审查材料：版本基线、并发/RPC 安全边界、Phase 0 状态（四项未通过）、新用户/旧用户/双模式/生命周期验证矩阵、4.0.1 作者署名规划（未实施）。
 - 第三轮加入 Windows 命名管道跨进程锁（同机同解析路径的协作 Soulheart 写入者、崩溃自动释放、超时 `lock-timeout`），并修正锁前并发测试的备份断言；当前支持边界、外部直接修改、路径别名和非 Windows 限制均有测试与披露。
-- Candidate 4.0.0 最终验收候选：包版本升为 4.0.0（未发布、无标签），`engines.dsh` 仅声明已实测的 `0.3.0-rc.4`；真实 DSH 0.3.0-rc.4 / Windows 隔离环境完成安装、无文件启动、初始化、无效文件、迁移/恢复、重启、禁用/重新启用、卸载与 3.4.0→4.0.0 升级；Document Mode ↔ Plugin Mode 共享数据实测通过。
+- 4.0.0 发布前最终候选：包版本升为 4.0.0（发布前候选），`engines.dsh` 仅声明已实测的 `0.3.0-rc.4`；真实 DSH 0.3.0-rc.4 / Windows 隔离环境完成安装、无文件启动、初始化、无效文件、迁移/恢复、重启、禁用/重新启用、卸载与 3.4.0→4.0.0 升级；Document Mode ↔ Plugin Mode 共享数据实测通过。
 - 异常注入补测：备份 `copyFile` 失败在临时文件创建前中止；临时文件写入 `ENOSPC` 失败保持目标原样并清理临时文件。
-- 第6轮当前自动化测试 **99 项**通过（Windows 99/99；Linux 91 pass + 8 明确 skip）；最终结论 READY for 晟恩批准，4.0.0 未发布。完整证据见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)。
+- 第6轮自动化测试 **99 项**通过（Windows 99/99；Linux 91 pass + 8 明确 skip）；发布前结论 READY for 晟恩批准，后经授权发布 4.0.0。完整证据见 [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)。
 
 ## [3.4.0] - 2026-12-19
 

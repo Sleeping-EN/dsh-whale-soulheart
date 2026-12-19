@@ -1,5 +1,7 @@
 # Soulheart 4.0.0 — Final Blocker Remediation & Release Gate
 
+> **发布后注记（2026-12-19）：** v4.0.0 已按此审查基准正式发布：tag/commit `80a0c11…`，npm latest 4.0.0。下面保留的是发布前门禁与 READY 建议的历史时点；正式链接与核验见 [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0)。v4.1 目前只有未实现的预发布规划，不在此报告结论内。
+
 日期：2026-12-19（Asia/Shanghai）  
 审查基准：docs HEAD `8eef2d8a4a9e0f78df37f8c7ccba396e34be8621`；code/tests `9be7b6c97aa60a35a843ebdd5d3dc0b07f1283fc`  
 修复后代码/测试提交：**`2035526bfbdae69a218458a5c9514ee0a7ad5dd0`**  

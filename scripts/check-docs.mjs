@@ -142,6 +142,7 @@ if (!pkg) {
   if (!read(`LICENSE`).includes('Copyright (c) 2026 晟恩')) fail('LICENSE', '版权行与确认结果不一致');
 
   for (const entry of pkg.files ?? []) {
+    if (entry.startsWith('!')) continue;
     if (!fs.existsSync(path.join(root, entry))) {
       fail('package.json', `files 中列出的路径不存在：${entry}`);
     }

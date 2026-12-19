@@ -6,11 +6,29 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { contentRevision } from '../src/host/state-file.js';
-import { canonicalStateFilePath, stateLockPipeName } from '../src/host/state-lock.js';
+import { acquireStateWriteLock, canonicalStateFilePath, stateLockPipeName } from '../src/host/state-lock.js';
 
 const worker = fileURLToPath(new URL('./helpers/atomic-write-worker.mjs', import.meta.url));
+const windowsOnly = process.platform === 'win32'
+  ? false
+  : 'Windows named-pipe cross-process lock only; this platform uses the in-process queue only';
 
-test('the named-pipe lock name normalizes the same path case-insensitively', async () => {
+test('cross-process lock capability is reported explicitly for this platform', async () => {
+  const dir = await tempDir();
+  try {
+    const lock = await acquireStateWriteLock(path.join(dir, 'rhythm.json'));
+    try {
+      assert.equal(lock.ok, true);
+      assert.equal(lock.supported, process.platform === 'win32');
+    } finally {
+      await lock.release();
+    }
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Windows named-pipe lock name normalizes the same path case-insensitively', { skip: windowsOnly }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');
@@ -88,7 +106,7 @@ test('real-path and junction-alias writers share one lock: 8 barrier trials, alw
   }
 });
 
-test('four independent barrier-started writers: one succeeds and three get revision conflicts', { timeout: 30000 }, async () => {
+test('Windows named pipe: four independent barrier-started writers give one success and three revision conflicts', { timeout: 30000, skip: windowsOnly }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');
@@ -186,7 +204,7 @@ test('an external process write during temp preparation is detected before repla
   }
 });
 
-test('two independent writers: the second waits for the lock, then gets a revision conflict', { timeout: 15000 }, async () => {
+test('Windows named pipe: the second independent writer waits for the lock, then gets a revision conflict', { timeout: 15000, skip: windowsOnly }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');
@@ -225,7 +243,7 @@ test('two independent writers: the second waits for the lock, then gets a revisi
   }
 });
 
-test('barrier-started independent writers are serialized by the Windows pipe lock', { timeout: 45000 }, async () => {
+test('Windows named pipe: barrier-started independent writers are serialized (8 trials)', { timeout: 45000, skip: windowsOnly }, async () => {
   for (let trial = 0; trial < 8; trial += 1) {
     const dir = await tempDir();
     try {
@@ -262,7 +280,7 @@ test('barrier-started independent writers are serialized by the Windows pipe loc
   }
 });
 
-test('the named-pipe lock is released by the OS when a holding writer process is killed', { timeout: 15000 }, async () => {
+test('Windows named pipe: the OS releases the lock when a holding writer process is killed', { timeout: 15000, skip: windowsOnly }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');
@@ -284,7 +302,7 @@ test('the named-pipe lock is released by the OS when a holding writer process is
   }
 });
 
-test('a writer that cannot acquire the lock times out without touching the data', { timeout: 15000 }, async () => {
+test('Windows named pipe: a writer that cannot acquire the lock times out without touching the data', { timeout: 15000, skip: windowsOnly }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');

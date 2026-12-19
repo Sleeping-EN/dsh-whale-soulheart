@@ -1,0 +1,114 @@
+name: release-readiness-ci
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Optional ref/commit to verify (for pre-fix reproduction)
+        required: false
+        default: ""
+      marker:
+        description: Optional marker shown in the logs
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.source_ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Record environment and checked-out commit
+        shell: bash
+        run: |
+          {
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            uname -a
+            node --version
+            npm --version
+            git rev-parse HEAD
+            echo "marker=${{ github.event.inputs.marker }}"
+          } | tee ci-linux-environment.log
+      - name: npm ci
+        shell: bash
+        run: npm ci --ignore-scripts --no-audit --no-fund 2>&1 | tee ci-linux-npm-ci.log
+      - name: npm test
+        id: unit
+        continue-on-error: true
+        shell: bash
+        run: set -o pipefail; npm test 2>&1 | tee ci-linux-test.log
+      - name: npm run check
+        id: check
+        continue-on-error: true
+        shell: bash
+        run: set -o pipefail; npm run check 2>&1 | tee ci-linux-check.log
+      - name: Upload Linux logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-linux-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-linux-*.log
+          retention-days: 14
+      - name: Enforce Linux result
+        if: steps.unit.outcome != 'success' || steps.check.outcome != 'success'
+        run: |
+          echo "npm test=${{ steps.unit.outcome }} npm run check=${{ steps.check.outcome }}"
+          exit 1
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.source_ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Record environment and checked-out commit
+        shell: bash
+        run: |
+          {
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            uname -a
+            node --version
+            npm --version
+            git rev-parse HEAD
+            echo "marker=${{ github.event.inputs.marker }}"
+          } | tee ci-windows-environment.log
+      - name: npm ci
+        shell: bash
+        run: npm ci --ignore-scripts --no-audit --no-fund 2>&1 | tee ci-windows-npm-ci.log
+      - name: npm test
+        id: unit
+        continue-on-error: true
+        shell: bash
+        run: set -o pipefail; npm test 2>&1 | tee ci-windows-test.log
+      - name: npm run check
+        id: check
+        continue-on-error: true
+        shell: bash
+        run: set -o pipefail; npm run check 2>&1 | tee ci-windows-check.log
+      - name: Upload Windows logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-windows-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-windows-*.log
+          retention-days: 14
+      - name: Enforce Windows result
+        if: steps.unit.outcome != 'success' || steps.check.outcome != 'success'
+        shell: bash
+        run: |
+          echo "npm test=${{ steps.unit.outcome }} npm run check=${{ steps.check.outcome }}"
+          exit 1

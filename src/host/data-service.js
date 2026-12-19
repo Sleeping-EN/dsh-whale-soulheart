@@ -3,7 +3,8 @@ import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
 import {
-  writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback, contentRevision,
+  writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback,
+  removeStateFileForRollback, contentRevision,
 } from './state-file.js';
 import { setSourcePath, clearSourcePath, resetSettings as resetSettingsFile } from './settings-store.js';
 
@@ -38,23 +39,76 @@ async function verifyWrittenRevision(filePath, expectedRevision, readFile) {
   }
 }
 
-async function rollbackAfterVerificationFailure({ filePath, written, readFile, now }) {
-  if (!written.backupPath) return { restored: false, reason: 'no-backup' };
+async function verifyRollbackState(filePath, originalState, originalRevision, readFile) {
+  if (originalState === 'missing') {
+    try {
+      await readFile(filePath, 'utf8');
+      return false;
+    } catch (error) {
+      return error?.code === 'ENOENT';
+    }
+  }
+  try {
+    return contentRevision(await readFile(filePath, 'utf8')) === originalRevision;
+  } catch {
+    return false;
+  }
+}
+
+async function rollbackAfterVerificationFailure({ filePath, written, readFile, now, rollbackOps = {} }) {
+  const base = { restored: false, rollbackWritten: false, rollbackVerified: false };
+  if (!written.backupPath) {
+    try {
+      // The source was missing before the write. Roll "missing" back by
+      // deleting only the file this write created, under the same file lock.
+      const removed = await removeStateFileForRollback(filePath, written.revision, { ops: rollbackOps });
+      if (!removed.ok) {
+        const reason = removed.code === 'revision-conflict' ? 'concurrent-change' : removed.code;
+        return { ...base, originalState: 'missing', reason };
+      }
+      const verified = await verifyRollbackState(filePath, 'missing', null, readFile);
+      if (!verified) {
+        return {
+          ...base, rollbackWritten: true, rollbackVerified: false,
+          originalState: 'missing', reason: 'rollback-verify-failed',
+        };
+      }
+      return {
+        ...base, restored: true, rollbackWritten: true, rollbackVerified: true, originalState: 'missing',
+      };
+    } catch {
+      return { ...base, originalState: 'missing', reason: 'rollback-failed' };
+    }
+  }
   try {
     const backupText = await readFile(written.backupPath, 'utf8');
     const currentText = await readFile(filePath, 'utf8');
     if (contentRevision(currentText) !== written.revision) {
       // A newer concurrent write exists. Never clobber it with our rollback.
-      return { restored: false, reason: 'concurrent-change' };
+      return { ...base, originalState: 'file', reason: 'concurrent-change' };
     }
+    const originalRevision = contentRevision(backupText);
     // The pre-write text can be invalid JSON when restoring a backup over a
     // damaged source. It is still the exact byte-for-byte state to preserve.
     const rollback = await writeStateTextAtomicallyForRollback(filePath, backupText, {
       expectedRevision: written.revision, now: () => now().getTime(),
     });
-    return rollback.ok === true ? { restored: true } : { restored: false, reason: rollback.code };
+    if (!rollback.ok) {
+      const reason = rollback.code === 'revision-conflict' ? 'concurrent-change' : rollback.code;
+      return { ...base, originalState: 'file', reason };
+    }
+    const verified = await verifyRollbackState(filePath, 'file', originalRevision, readFile);
+    if (!verified) {
+      return {
+        ...base, rollbackWritten: true, rollbackVerified: false,
+        originalState: 'file', reason: 'rollback-verify-failed',
+      };
+    }
+    return {
+      ...base, restored: true, rollbackWritten: true, rollbackVerified: true, originalState: 'file',
+    };
   } catch {
-    return { restored: false, reason: 'rollback-failed' };
+    return { ...base, originalState: 'file', reason: 'rollback-failed' };
   }
 }
 
@@ -73,6 +127,7 @@ export function createDataService({
   readFile = fsp.readFile,
   stat = fsp.stat,
   readdir = fsp.readdir,
+  rollbackOps = {},
 } = {}) {
   if (!stateService) throw new Error('createDataService requires stateService');
 
@@ -248,7 +303,7 @@ export function createDataService({
     const verified = await verifyWrittenRevision(current.state.source.path, written.revision, readFile);
     if (!verified.ok) {
       const rollback = await rollbackAfterVerificationFailure({
-        filePath: current.state.source.path, written, readFile, now,
+        filePath: current.state.source.path, written, readFile, now, rollbackOps,
       });
       return failure('verify-failed', { ...rollback, backupPath: written.backupPath });
     }
@@ -313,7 +368,7 @@ export function createDataService({
     const verified = await verifyWrittenRevision(state.source.path, written.revision, readFile);
     if (!verified.ok) {
       const rollback = await rollbackAfterVerificationFailure({
-        filePath: state.source.path, written, readFile, now,
+        filePath: state.source.path, written, readFile, now, rollbackOps,
       });
       return failure('verify-failed', {
         ...rollback, backupPath: written.backupPath, revision: written.revision,

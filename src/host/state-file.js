@@ -108,6 +108,37 @@ export async function writeStateTextAtomicallyForRollback(filePath, text, option
   return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, text, options), options);
 }
 
+/**
+ * Host-internal rollback for the missing-source case. Delete only the file
+ * created by the write being rolled back, under the same per-path lock, and
+ * only while it still has that write's exact revision. Never expose this via
+ * RPC or the public data-service object.
+ */
+export async function removeStateFileForRollback(filePath, expectedRevision, options = {}) {
+  if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) {
+    return { ok: false, code: 'revision-required' };
+  }
+  const ops = { readFile: fsp.readFile, unlink: fsp.unlink, ...(options.ops ?? {}) };
+  return withStateFileLock(filePath, async (canonical) => {
+    let text;
+    try {
+      text = await ops.readFile(canonical, 'utf8');
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') return { ok: false, code: 'not-found' };
+      return { ok: false, code: 'read-failed', detail: errorCode(error) };
+    }
+    if (contentRevision(text) !== expectedRevision) {
+      return { ok: false, code: 'revision-conflict' };
+    }
+    try {
+      await ops.unlink(canonical);
+    } catch (error) {
+      return { ok: false, code: 'delete-failed', detail: errorCode(error) };
+    }
+    return { ok: true };
+  }, options);
+}
+
 async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}) {
   const ops = { ...defaults(), ...(options.ops ?? {}) };
   const now = options.now ?? (() => Date.now());

@@ -213,6 +213,9 @@ test('restoreBackup rolls back the pre-restore file when post-write verification
     assert.equal(result.ok, false);
     assert.equal(result.code, 'verify-failed');
     assert.equal(result.restored, true);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, true);
+    assert.equal(result.originalState, 'file');
     assert.equal(typeof result.backupPath, 'string');
     assert.equal(await fsp.readFile(h.file, 'utf8'), beforeRestore);
     assert.equal(await fsp.readFile(result.backupPath, 'utf8'), beforeRestore);
@@ -248,6 +251,8 @@ test('restore rollback preserves an invalid pre-restore document byte-for-byte',
     });
     assert.equal(result.code, 'verify-failed');
     assert.equal(result.restored, true);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, true);
     assert.equal(await fsp.readFile(h.file, 'utf8'), invalidText);
   });
 });
@@ -280,8 +285,195 @@ test('restore rollback does not overwrite a concurrent newer write', async () =>
     });
     assert.equal(result.code, 'verify-failed');
     assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.rollbackVerified, false);
     assert.equal(result.reason, 'concurrent-change');
     assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+  });
+});
+
+test('restore of a missing source removes the created file when verification fails', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    const backupName = backups.backups[0].name;
+    const backupText = await fsp.readFile(path.join(dir, backupName), 'utf8');
+    await fsp.rm(h.file);
+    const missing = await h.stateService.readState();
+    assert.equal(missing.status, 'missing');
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure after creating a missing file');
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backupName, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, true);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, true);
+    assert.equal(result.originalState, 'missing');
+    assert.equal(result.backupPath, null);
+    await assert.rejects(fsp.access(h.file), (error) => error.code === 'ENOENT');
+    assert.equal(await fsp.readFile(path.join(dir, backupName), 'utf8'), backupText);
+  });
+});
+
+test('missing-source restore rollback does not delete a concurrent newer file', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: '并发新写入' }, null, 2);
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          await fsp.writeFile(h.file, newerText, 'utf8');
+          throw new Error('injected verification failure after a concurrent write');
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.reason, 'concurrent-change');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+  });
+});
+
+test('missing-source restore reports a delete failure and leaves the created file in place', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    const backupName = backups.backups[0].name;
+    const backupText = await fsp.readFile(path.join(dir, backupName), 'utf8');
+    await fsp.rm(h.file);
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        unlink: async () => {
+          const error = new Error('injected unlink failure');
+          error.code = 'EIO';
+          throw error;
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backupName, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.reason, 'delete-failed');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), backupText);
+  });
+});
+
+test('a rollback write that cannot be read back is not reported as restored', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+
+    let targetReads = 0;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (args[0] === h.file) {
+          targetReads += 1;
+          if (targetReads === 1) throw new Error('injected verification failure');
+          if (targetReads === 2) return JSON.stringify({ ...valid, schema_version: 1 });
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.reason, 'rollback-verify-failed');
+    assert.equal(result.originalState, 'missing');
+    await assert.rejects(fsp.access(h.file), (error) => error.code === 'ENOENT');
+  });
+});
+
+test('a rollback that writes the old file back but fails read-back is not reported as restored', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    const beforeRestore = await fsp.readFile(h.file, 'utf8');
+    const beforeRevision = (await h.stateService.readState()).revision;
+
+    let targetReads = 0;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (args[0] === h.file) {
+          targetReads += 1;
+          if (targetReads === 1) throw new Error('injected verification failure');
+          if (targetReads === 3) return `${beforeRestore} `;
+        }
+        return await fsp.readFile(...args);
+      },
+    });
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: beforeRevision,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.originalState, 'file');
+    assert.equal(result.reason, 'rollback-verify-failed');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), beforeRestore);
   });
 });
 
@@ -322,6 +514,21 @@ test('every file/settings mutation requires the boolean confirmation flag', asyn
     }
     assert.equal(await fsp.stat(h.file).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(h.settingsPath).then(() => true).catch(() => false), false);
+  });
+});
+
+test('the data service public surface exposes no raw rollback or delete primitives', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const exposed = new Set(Object.keys(h.dataService));
+    for (const name of [
+      'writeStateTextAtomicallyForRollback',
+      'removeStateFileForRollback',
+      'writeRaw',
+      'deleteFile',
+    ]) {
+      assert.equal(exposed.has(name), false, name);
+    }
   });
 });
 

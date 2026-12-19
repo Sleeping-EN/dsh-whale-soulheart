@@ -55,6 +55,26 @@ test('unknown and prototype-named RPC methods are rejected without calling a ser
   assert.equal(calls, 0);
 });
 
+test('raw rollback and arbitrary write/delete methods are not RPC handlers', async () => {
+  let calls = 0;
+  const { endpoint } = mount({ snapshot: async () => { calls += 1; return {}; } });
+  const methods = [
+    'state.writeRaw',
+    'state.writeRollback',
+    'state.removeForRollback',
+    'state.writeStateTextAtomicallyForRollback',
+    'state.removeStateFileForRollback',
+    'backups.delete',
+  ];
+  for (const method of methods) {
+    const response = await call(endpoint, { method, payload: { text: 'arbitrary bytes', path: 'C:\\secret' } });
+    const result = (await response.json()).result;
+    assert.equal(result.ok, false, method);
+    assert.equal(result.error.code, 'soulheart/unknown-method', method);
+  }
+  assert.equal(calls, 0);
+});
+
 test('snapshot ignores payload path fields and returns only the service value', async () => {
   let received;
   const { endpoint } = mount({ snapshot: async (...args) => { received = args; return { state: 'ok' }; } });

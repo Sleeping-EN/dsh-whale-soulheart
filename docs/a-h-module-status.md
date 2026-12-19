@@ -11,7 +11,7 @@
 | **E. 纪念日** | **仅协议定义** | `dates` 列表经 Schema 校验作为用户数据，可在 Dashboard 显示只读概览；没有提醒、调度或自动更新。 |
 | **F. 日记** | **仅协议定义；等待 Phase 0** | 只有 `diary_last` 字段/记忆协议说明；没有写入日记、读取记忆或自动生成。 |
 | **G. 主动沟通** | **仅协议定义；等待 Phase 0** | 主动沟通风格与提醒在文档中；没有自动主动发言、调度或全局 Agent 注入。 |
-| **H. 记忆联动** | **等待 Phase 0** | 不读取、不写入、不注入记忆，不访问私有 Session。旧 F/H 草案曾把 `dsh-memory-engine` 写成未来依赖；4.0.0 未实现。v4.1 方向是 provider-agnostic adapter（规划中、未实现）。 |
+| **H. 记忆联动** | **等待 Phase 0** | 不读取、不写入、不注入记忆，不访问私有 Session。旧 F/H 草案曾把 `dsh-memory-engine` 写成未来依赖；4.0.0 未实现。v4.1 方向是多 Provider adapter 与 Soulheart 自有 Memory Core（规划中、未实现）。 |
 
 ## 约束
 

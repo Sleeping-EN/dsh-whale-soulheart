@@ -9,7 +9,7 @@
 1. 阅读 [项目 README](../README.md)，了解 4.0.0 的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[adapter 架构提议](v4.1-adapter-architecture.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
+4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[现状分析](v4.1-memory-analysis.md)、[多 Provider Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.0 插件运行时功能，也不是 v4.1 承诺。
 
@@ -17,8 +17,12 @@
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
-| [v4.1 Roadmap](../ROADMAP.md) | 所有人 | Universal Memory Compatibility 预发布方向、目标、非目标与未批准门禁（未实现） |
-| [v4.1 Adapter Architecture](v4.1-adapter-architecture.md) | 设计者、实现者 | 提议的 adapter 分层、能力发现、五类权限、数据所有权与降级（草案） |
+| [v4.1 Roadmap](../ROADMAP.md) | 所有人 | Multi-Provider Memory Compatibility 预发布方向、目标、非目标与未批准门禁（未实现） |
+| [当前记忆接口与依赖分析](v4.1-memory-analysis.md) | 审查者、实现者 | 4.0.0 记忆代码审计、dsh-memory-engine@1.0.0 接口与全部依赖点 |
+| [多 Provider Adapter 架构](v4.1-adapter-architecture.md) | 设计者、实现者 | Soulheart Memory Core、Provider Interface、Adapter 与多 Provider 共存（草案） |
+| [接口与版本兼容](v4.1-interface-contract.md) | 设计者、实现者 | 操作/能力状态、副作用、错误、版本握手与 dsh-memory-engine 映射（提议） |
+| [权限与数据安全](v4.1-permission-security.md) | 设计者、审查者 | 五类权限、风险表、外部插件自动化与绕过边界（分析） |
+| [测试与实施阶段](v4.1-testing-plan.md) | 实现者、审查者 | 假 Provider、自有 Core、dsh-memory-engine 适配与后续阶段测试建议 |
 | [v4.1 Open Questions](v4.1-open-questions.md) | 设计者、审查者 | 实现前必须决定的范围、信任、权限、身份、兼容性与失败语义问题（未决） |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [插件原型说明](prototype.md) | 想安装原型的人 | 3.4.0 原型的安装、运行截图、测试命令与边界 |
@@ -32,8 +36,8 @@
 | [Document Mode 独立使用](document-mode.md) | 用户、维护者 | 无 DSH 的 read/init/set/import/export CLI、Schema 校验、用户规则与边界 |
 | [Credits / 作者与致谢](credits.md) | 所有人 | 统一正式署名、Lumen 的审查角色边界与大肥鱼非正式头衔 |
 | [A–H 模块状态](a-h-module-status.md) | 用户、维护者 | 准确区分部分实现、仅协议定义、等待 Phase 0；不把 UI 卡片当完整业务 |
-| [Candidate 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛（开发中） |
-| [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
+| [Soulheart 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 已发布 4.0.0 的双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛 |
+| [Soulheart 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 4.0 历史验证：测试、真实 UI 临时夹具验证、逐项状态与风险 |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |
 | [Candidate 4.0 版本基线](candidate-4.0-baseline.md) | 审查者、维护者 | 分支/HEAD、各提交分别对应哪些测试与实测、历史关系 |
 | [第二轮独立审查整改报告](candidate-4.0-review-remediation-2.md) | 审查者、维护者 | 可复现性修复、Ajv 回退、并发反例、P0–P5 状态与限制 |

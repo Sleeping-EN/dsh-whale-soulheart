@@ -14,19 +14,21 @@
 
 **Released 2026-12-19:** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
 
-## v4.1 pre-announcement — Universal Memory Compatibility
+## v4.1 pre-announcement — Multi-Provider Memory Compatibility
 
 > **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current stable release is 4.0.0.
 
-Soulheart v4.1 will focus on **universal memory compatibility and an extensible adapter architecture**. Every Agent may have its own memory system. Soulheart must not force users to install, replace, or adopt one specific memory plugin; it should be able to coexist with different memory architectures while preserving user ownership, existing configurations, and explicit permissions.
+Soulheart v4.1 will focus on **multi-provider memory compatibility and an extensible adapter architecture**. Soulheart may provide its own memory plugin and memory capability and must not require users to give up an existing memory plugin in order to use Soulheart. Users can choose to use Soulheart's own memory, keep an existing plugin with a Soulheart adapter, or explicitly configure and authorize a combination. v4.1 is about compatibility across multiple memory providers; it does **not** remove Soulheart's own memory capability.
 
-- **Optional and independent:** no required memory plugin and no single memory provider; Document Mode remains independently usable; a missing, unavailable, or unsupported adapter degrades gracefully.
-- **Adapter boundary:** the `Adapter Interface` carries capability discovery, compatibility reporting, and permission boundaries. Provider-specific implementation details stay in separate provider adapters and outside the shared protocol or mandatory core.
-- **User permission:** reading, creating, updating, deleting, and injecting memories into Agent context are **separately authorized**. Connecting an adapter never implies permission for any of them.
+- **First-class own memory:** Soulheart Memory Core retains its own first-party memory capability and must remain usable when no external memory plugin is installed. This Core is planned v4.1 work; 4.0.0 has no memory runtime.
+- **Current existing compatibility object:** `dsh-memory-engine` is the only memory plugin currently named as an existing compatibility object and is the first external adapter target. According to the 4.0.0 code audit, only F/H protocol metadata and old documentation mention it; there is no executable integration. Other providers still need their own adapters and verification.
+- **Unified interface and adapter boundary:** the Memory Provider Interface unifies read, create, update, delete, search, classification/metadata, capability declaration, and error reporting. Each external plugin connects through its own adapter; provider details stay out of Soulheart core.
+- **Multi-provider coexistence:** research the default/primary provider, category-specific selection, duplicate writes, conflicts, read-only external providers, and unavailability degradation. The preliminary proposal is Soulheart's own memory as default, external providers opt-in, one write targeting one provider, and **no default merge or synchronization**. These are proposals, not implemented behavior.
+- **User permission:** reading, creating, updating, deleting, and injecting memories into Agent context are **separately authorized**. Connecting a provider never implies permission for any of them.
 - **Preserve existing data:** users are not asked to clear or replace existing memories. Soulheart will not silently migrate, overwrite, synchronize, or delete external memory data; Soulheart and external data remain distinguishable, and any migration or synchronization must be explicit and recoverable.
 - **Non-goals:** no promise of compatibility with every existing memory plugin, automatic synchronization across all Agents, automatic import/injection/deletion, or cross-Agent identity synchronization. Compatibility must be demonstrated **provider by provider**.
 
-**v4.1 planning documents:** [Roadmap](ROADMAP.md) · [Adapter architecture — proposed](docs/v4.1-adapter-architecture.md) · [Open technical questions](docs/v4.1-open-questions.md)
+**v4.1 planning and audit:** [Roadmap](ROADMAP.md) · [current interface analysis](docs/v4.1-memory-analysis.md) · [multi-provider adapter architecture](docs/v4.1-adapter-architecture.md) · [interface and version compatibility](docs/v4.1-interface-contract.md) · [permissions and data safety](docs/v4.1-permission-security.md) · [testing and implementation plan](docs/v4.1-testing-plan.md) · [open technical questions](docs/v4.1-open-questions.md)
 
 ## 4.0.0 release — dual-mode foundation
 
@@ -44,7 +46,7 @@ Soulheart v4.1 will focus on **universal memory compatibility and an extensible 
 
 - **Phase 0 is still 0/4.** Heartbeat management remains read-only (querying existing matching tasks); it does not create, renew, pause, modify, or delete tasks. A delivery does not prove the AI finished the turn.
 - **A–H are not all implemented** (table below). There is no full memory read/write or injection, no proactive communication, and no “all modules live” claim. v4.1 does not automatically promise these either.
-- **There is no v4.1 adapter.** 4.0.0 does not depend on `dsh-memory-engine`. Older F/H documentation drafts named that third-party plugin as a specific dependency; that is a historical draft, not the v4.1 provider-agnostic direction.
+- **There is no v4.1 memory implementation.** 4.0.0 has no executable Memory Provider Interface, adapter, first-party Memory Core, or memory runtime. `dsh-memory-engine` appears only in F/H protocol dependency metadata and old documentation. The v4.1 direction is above; other providers still need gradual adaptation.
 - Concurrency/security limits: the Windows named pipe covers only cooperative Soulheart writers on the same machine and canonical real path; non-Windows has only the in-process queue. Hard links, UNC/cross-machine coordination remain unsupported; Windows symlink creation was not verified. External unlocked editors retain the final check-to-rename TOCTOU window. RPC stays within the DSH owner Connection boundary, not separate per-Agent/Session isolation; `confirm:true` is not authentication. See [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
 
 ## A–H module status (4.0.0)
@@ -58,9 +60,9 @@ Soulheart v4.1 will focus on **universal memory compatibility and an extensible 
 | E Dates | Protocol field only; no reminders or scheduling |
 | F Diary | Protocol field only; waiting on Phase 0; no memory connection |
 | G Proactive style | Documentation protocol only; no scheduling or Agent injection |
-| H Memory integration | Waiting on Phase 0; no memory read/write/injection; the v4.1 adapter is an unimplemented plan |
+| H Memory integration | Waiting on Phase 0; no memory read/write/injection; the v4.1 first-party Memory Core and provider compatibility are unimplemented plans |
 
-See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and must be reconciled with the v4.1 provider-agnostic direction. It is not a 4.0.0 runtime capability.
+See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and must be reconciled with the v4.1 direction of multiple providers plus Soulheart's own memory. It is not a 4.0.0 runtime capability.
 
 ## Quick start
 
@@ -99,8 +101,12 @@ Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
-| [v4.1 Roadmap](ROADMAP.md) | Universal Memory Compatibility pre-release direction, objectives, non-goals, and gates |
-| [v4.1 Adapter Architecture](docs/v4.1-adapter-architecture.md) | Proposed adapter layers, capability discovery, permissions, and data ownership (unimplemented) |
+| [v4.1 Roadmap](ROADMAP.md) | Multi-Provider Memory Compatibility pre-release direction, objectives, non-goals, and gates |
+| [Current interface analysis](docs/v4.1-memory-analysis.md) | 4.0.0 memory code audit, dsh-memory-engine@1.0.0 surface, and all dependency points |
+| [v4.1 Adapter Architecture](docs/v4.1-adapter-architecture.md) | Soulheart Memory Core, Provider Interface, adapters, and multi-provider coexistence (unimplemented) |
+| [v4.1 interface & versioning](docs/v4.1-interface-contract.md) | Operation/capability statuses, side effects, errors, version handshake, and dsh-memory-engine mapping (proposed) |
+| [v4.1 permissions & security](docs/v4.1-permission-security.md) | Five permissions, risk register, provider automations, and bypass boundaries (analysis) |
+| [v4.1 testing & phases](docs/v4.1-testing-plan.md) | Fake-provider contract, own Core, first adapter, and later-phase test strategy |
 | [v4.1 Open Questions](docs/v4.1-open-questions.md) | Technical decisions required before implementation (unresolved) |
 | [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions, and extension rules |
 | [Document Mode](docs/document-mode.md) | File + CLI use without DSH and its limits |

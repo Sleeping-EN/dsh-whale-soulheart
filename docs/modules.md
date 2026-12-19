@@ -1,7 +1,7 @@
 # 按需定制：模块清单
 
 > [!NOTE]
-> **历史文档协议草案（v3.x）。** 本页是早期手动文档方式的模块设计，不是 4.0.0 已实现功能清单，也不是 v4.1 承诺。4.0.0 只有协议字段与少量只读展示，心跳管理仍只读、Phase 0 为 0/4。下文把 `dsh-memory-engine` 写成 F/H 的指定依赖属于旧规划，已被 v4.1 的 provider-agnostic adapter 方向取代，尚待正式修订。当前状态见 [README](../README.md)、[A–H 状态](a-h-module-status.md) 与 [v4.1 Roadmap](../ROADMAP.md)。
+> **历史文档协议草案（v3.x）。** 本页是早期手动文档方式的模块设计，不是 4.0.0 已实现功能清单，也不是 v4.1 承诺。4.0.0 只有协议字段与少量只读展示，心跳管理仍只读、Phase 0 为 0/4。下文把 `dsh-memory-engine` 写成 F/H 的唯一指定依赖属于旧规划；v4.1 方向是 **Soulheart 自有 Memory Core + 多个 provider 逐个 adapter 适配**，`dsh-memory-engine` 是首个现有兼容对象，其他 provider 仍待逐个适配，需后续正式修订。当前状态见 [README](../README.md)、[A–H 状态](a-h-module-status.md) 与 [v4.1 Roadmap](../ROADMAP.md)。
 
 定制遵循一条原则：**先选择模块，再回答问题。** 只询问已选模块所需的最少信息；未选中的模块不写入提示词，也不要求填写对应字段。
 

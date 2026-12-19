@@ -16,7 +16,7 @@
 
 仍需完成或决策：完整 Phase 0 安全验证、数据源设置方式与版本号选择、模块启用/依赖/权限的实际执行、自定义模块的插件 UI 入口与执行、独立审查。隔离全新 Web profile 的无文件启动、初始化与重启已由开发者本地验证。详见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)。
 
-本轮发布前审查结论：Ajv 对照 55 例 0 差异；当前 `7652814` 代码经隔离 fresh profile 实测无文件启动、初始化、重启、禁用/重启用和旧数据迁移。Phase 0 四项仍未通过、Lumen 独立审查未完成、跨进程锁未实现，因此**仍不建议发布 4.0.0**；详见 [4.0.0 发布前流程验证](docs/candidate-4.0-release-verification.md)。
+第一轮发布前审查结论：Ajv 对照 55 例 0 差异；`7652814` 代码经隔离 fresh profile 实测无文件启动、初始化、重启、禁用/重启用和旧数据迁移。第三轮收尾加入了 **Windows 命名管道跨进程锁**（仅协作 Soulheart 写入者、同机同解析路径；外部编辑器/路径别名/非 Windows 不在锁内）。Phase 0 四项仍未通过、Lumen 独立审查未完成，因此**仍不建议发布 4.0.0**；详见 [4.0.0 发布前流程验证](docs/candidate-4.0-release-verification.md) 与 [第三轮收尾报告](docs/candidate-4.0-round3-finalization.md)。
 
 ## 下一阶段目标：DSH 插件 MVP
 

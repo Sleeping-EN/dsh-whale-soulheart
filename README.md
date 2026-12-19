@@ -17,7 +17,7 @@
 
 - `protocol/` 成为独立的共享协议目录：状态 Schema、A–H 模块定义、用户扩展规范；`src/` 中的插件读取它，Document Mode 可以通过 `node scripts/check-rhythm.mjs <文件>` 独立验证。
 - Dashboard 新增**数据源**页：选择已有文件、导入 JSON、新建最小模板、迁移预览与确认、备份列表和恢复；没有 `rhythm.json` 也能安装、启用并打开 Dashboard。
-- 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。revision 检查不是跨进程锁：多个写入者同时操作同一文件仍可能丢更新，详见[并发安全边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
+- 状态快照仍只读；初始化、导入、迁移与恢复只在“数据源”页经明确确认后写入。写入前做 Schema 校验与 revision 冲突检查，先备份、再原子写入并回读验证。Windows 上同一主机、同一路径的 Soulheart 写入者通过命名管道锁串行；外部直接改文件的程序、路径别名和非 Windows 不在锁内。详见[并发安全边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 - 心跳查询仍只读，Phase 0 仍未通过；自定义模块尚未执行，A–H 仍为文档定义。
 
 正式版本号、完整验收状态与待决定事项见 [Candidate 4.0 架构设计](docs/candidate-4.0-architecture.md)；共享格式见 [Soulheart Protocol](protocol/README.md)。本轮发布前审查材料：[版本基线](docs/candidate-4.0-baseline.md)、[Schema 一致性](docs/candidate-4.0-schema-consistency.md)、[并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)、[Phase 0 状态](docs/candidate-4.0-phase0-status.md)、[流程验证](docs/candidate-4.0-release-verification.md)。**本轮仍不建议发布 4.0.0。**

@@ -20,6 +20,8 @@ const state = {
 };
 
 const options = { expectedRevision };
+if (process.env.SOULHEART_LOCK_TIMEOUT_MS) options.lockTimeoutMs = Number(process.env.SOULHEART_LOCK_TIMEOUT_MS);
+if (process.env.SOULHEART_LOCK_RETRY_MS) options.lockRetryMs = Number(process.env.SOULHEART_LOCK_RETRY_MS);
 
 if (mode === 'hold-at-open') {
   options.ops = {

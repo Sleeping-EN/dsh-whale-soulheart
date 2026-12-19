@@ -3,15 +3,18 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseStateText, validateStateObject } from '../core/state.js';
+import { acquireStateWriteLock } from './state-lock.js';
 
 /**
- * In-process write queue. It only serializes code that calls this module; it
- * cannot stop generic DSH file tools or another process from writing the same
- * file. That boundary is intentional and documented for the prototype.
+ * Per-path write queue plus a Windows named-pipe kernel mutex. Cooperative
+ * Soulheart writers using the same resolved path are serialized across
+ * processes on Windows. Programs that edit files without taking this lock
+ * (and other platforms, which currently only have the in-process queue) are
+ * still outside the lock; optimistic revision checks remain in place.
  */
 const writeQueues = new Map();
 
-export async function withStateFileLock(filePath, task) {
+export async function withStateFileLock(filePath, task, options = {}) {
   const resolved = path.resolve(filePath);
   const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
   const previous = writeQueues.get(key) ?? Promise.resolve();
@@ -22,7 +25,13 @@ export async function withStateFileLock(filePath, task) {
 
   await previous.catch(() => {});
   try {
-    return await task();
+    const crossProcess = await acquireStateWriteLock(filePath, options);
+    if (!crossProcess.ok) return { ok: false, code: crossProcess.code, detail: crossProcess.detail };
+    try {
+      return await task();
+    } finally {
+      await crossProcess.release();
+    }
   } finally {
     release();
     if (writeQueues.get(key) === tail) writeQueues.delete(key);
@@ -70,13 +79,13 @@ export function contentRevision(text) {
 export async function writeStateAtomically(filePath, nextState, options = {}) {
   const check = validateStateObject(nextState);
   if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
-  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, formatJson(nextState), options));
+  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, formatJson(nextState), options), options);
 }
 
 export async function writeStateTextAtomically(filePath, text, options = {}) {
   const parsed = parseStateText(text);
   if (parsed.status !== 'ok') return { ok: false, code: 'invalid-state', issues: parsed.issues ?? [] };
-  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, text, options));
+  return withStateFileLock(filePath, () => writeStateTextAtomicallyUnlocked(filePath, text, options), options);
 }
 
 async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}) {
@@ -132,9 +141,9 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       if (handle) await handle.close().catch(() => {});
     }
 
-    // Narrow the unprotected interval as much as the filesystem API allows:
-    // re-read the target after the temporary file is fully written but before
-    // replacing it. This still cannot eliminate the final check-to-rename race.
+    // Re-read the target after the temporary file is fully written but before
+    // replacing it. This still cannot stop an external program that ignores
+    // the Soulheart lock from editing between this check and rename.
     let beforeReplace = null;
     try {
       beforeReplace = await ops.readFile(absolute, 'utf8');
@@ -203,5 +212,5 @@ export async function updateStateAtomically(filePath, update, options = {}) {
     const check = validateStateObject(next);
     if (!check.ok) return { ok: false, code: 'invalid-state', issues: check.issues };
     return writeStateTextAtomicallyUnlocked(filePath, formatJson(next), options);
-  });
+  }, options);
 }

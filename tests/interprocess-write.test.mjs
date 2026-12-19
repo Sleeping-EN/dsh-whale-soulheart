@@ -6,8 +6,20 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { contentRevision } from '../src/host/state-file.js';
+import { stateLockPipeName } from '../src/host/state-lock.js';
 
 const worker = fileURLToPath(new URL('./helpers/atomic-write-worker.mjs', import.meta.url));
+
+test('the named-pipe lock name normalizes the same path case-insensitively', async () => {
+  const dir = await tempDir();
+  try {
+    const file = path.join(dir, 'rhythm.json');
+    assert.equal(stateLockPipeName(file), stateLockPipeName(file.toUpperCase()));
+    assert.match(stateLockPipeName(file), /^\\\\\.\\pipe\\soulheart-state-[0-9a-f]{32}$/);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
 
 async function tempDir() {
   return await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-ipc-'));
@@ -20,8 +32,8 @@ function initialState(mood = 'initial') {
   };
 }
 
-function runWorker(args) {
-  const child = spawn(process.execPath, [worker, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+function runWorker(args, env = {}) {
+  const child = spawn(process.execPath, [worker, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   let stdout = '';
   let stderr = '';
   child.stdout.setEncoding('utf8');
@@ -78,7 +90,7 @@ test('an external process write during temp preparation is detected before repla
   }
 });
 
-test('two independent writer processes: a paused writer detects the winner without overwriting it', { timeout: 15000 }, async () => {
+test('two independent writers: the second waits for the lock, then gets a revision conflict', { timeout: 15000 }, async () => {
   const dir = await tempDir();
   try {
     const file = path.join(dir, 'rhythm.json');
@@ -90,19 +102,23 @@ test('two independent writer processes: a paused writer detects the winner witho
     await waitForFile(ready);
 
     const b = runWorker(['normal', file, contentRevision(original), 'writer-B']);
-    const doneB = await b.done;
-    assert.equal(doneB.code, 0);
-    assert.equal(doneB.result.ok, true);
-    const afterB = await fsp.readFile(file, 'utf8');
-    assert.equal(JSON.parse(afterB).mood, 'writer-B');
+    let bFinished = false;
+    b.done.then(() => { bFinished = true; }, () => { bFinished = true; });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(bFinished, false, 'B must wait while A holds the cross-process lock');
+    assert.equal(await fsp.readFile(file, 'utf8'), original);
 
     await fsp.writeFile(go, 'go', 'utf8');
     const doneA = await a.done;
     assert.equal(doneA.code, 0);
-    assert.equal(doneA.result.ok, false);
-    assert.equal(doneA.result.code, 'revision-conflict');
-    assert.equal(doneA.result.stage, 'before-replace');
-    assert.equal(await fsp.readFile(file, 'utf8'), afterB);
+    assert.equal(doneA.result.ok, true);
+    const afterA = await fsp.readFile(file, 'utf8');
+    assert.equal(JSON.parse(afterA).mood, 'writer-A');
+    const doneB = await b.done;
+    assert.equal(doneB.code, 0);
+    assert.equal(doneB.result.ok, false);
+    assert.equal(doneB.result.code, 'revision-conflict');
+    assert.equal(await fsp.readFile(file, 'utf8'), afterA);
     const backups = await backupsOf(dir, 'rhythm.json');
     assert.ok(backups.length >= 1);
     for (const name of backups) {
@@ -113,8 +129,7 @@ test('two independent writer processes: a paused writer detects the winner witho
   }
 });
 
-test('barrier-started writer processes can both report success — known unprotected window', { timeout: 45000 }, async (t) => {
-  const counts = { bothOk: 0, oneOkOneError: 0, bothError: 0 };
+test('barrier-started independent writers are serialized by the Windows pipe lock', { timeout: 45000 }, async () => {
   for (let trial = 0; trial < 8; trial += 1) {
     const dir = await tempDir();
     try {
@@ -131,21 +146,64 @@ test('barrier-started writer processes can both report success — known unprote
       const [doneA, doneB] = await Promise.all([a.done, b.done]);
       assert.equal(doneA.code, 0);
       assert.equal(doneB.code, 0);
-      for (const result of [doneA.result, doneB.result]) {
-        assert.ok(result.ok === true || ['revision-conflict', 'rename-failed'].includes(result.code), JSON.stringify(result));
-      }
-      if (doneA.result.ok && doneB.result.ok) counts.bothOk += 1;
-      else if (!doneA.result.ok && !doneB.result.ok) counts.bothError += 1;
-      else counts.oneOkOneError += 1;
-
+      const outcomes = [doneA.result, doneB.result];
+      assert.equal(outcomes.filter((result) => result.ok === true).length, 1, JSON.stringify(outcomes));
+      assert.equal(outcomes.filter((result) => result.code === 'revision-conflict').length, 1, JSON.stringify(outcomes));
+      const winner = doneA.result.ok ? 'writer-A' : 'writer-B';
       const finalText = await fsp.readFile(file, 'utf8');
-      assert.ok(['writer-A', 'writer-B'].includes(JSON.parse(finalText).mood));
-      for (const name of await backupsOf(dir, 'rhythm.json')) {
-        assert.equal(await fsp.readFile(path.join(dir, name), 'utf8'), original);
-      }
+      assert.equal(JSON.parse(finalText).mood, winner);
+      const backupTexts = await Promise.all((await backupsOf(dir, 'rhythm.json')).map(async (name) => {
+        return await fsp.readFile(path.join(dir, name), 'utf8');
+      }));
+      const allowedBackups = new Set([original, finalText]);
+      assert.ok(backupTexts.length >= 1);
+      for (const text of backupTexts) assert.ok(allowedBackups.has(text));
     } finally {
       await fsp.rm(dir, { recursive: true, force: true });
     }
   }
-  t.diagnostic(`barrier-started writers: bothOk=${counts.bothOk}, oneOkOneError=${counts.oneOkOneError}, bothError=${counts.bothError}; bothOk is the documented check-to-rename window, not a passing concurrency guarantee.`);
+});
+
+test('the named-pipe lock is released by the OS when a holding writer process is killed', { timeout: 15000 }, async () => {
+  const dir = await tempDir();
+  try {
+    const file = path.join(dir, 'rhythm.json');
+    const original = JSON.stringify(initialState('original'));
+    await fsp.writeFile(file, original, 'utf8');
+    const ready = path.join(dir, 'ready');
+    const go = path.join(dir, 'go');
+    const holder = runWorker(['hold-at-open', file, contentRevision(original), 'holder', ready, go]);
+    await waitForFile(ready);
+    holder.child.kill();
+    await holder.done.catch(() => {});
+    const after = runWorker(['normal', file, contentRevision(original), 'after-crash']);
+    const done = await after.done;
+    assert.equal(done.code, 0);
+    assert.equal(done.result.ok, true, JSON.stringify(done.result));
+    assert.equal(JSON.parse(await fsp.readFile(file, 'utf8')).mood, 'after-crash');
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a writer that cannot acquire the lock times out without touching the data', { timeout: 15000 }, async () => {
+  const dir = await tempDir();
+  try {
+    const file = path.join(dir, 'rhythm.json');
+    const original = JSON.stringify(initialState('original'));
+    await fsp.writeFile(file, original, 'utf8');
+    const ready = path.join(dir, 'ready');
+    const go = path.join(dir, 'go');
+    const holder = runWorker(['hold-at-open', file, contentRevision(original), 'holder', ready, go]);
+    await waitForFile(ready);
+    const blocked = await runWorker(['normal', file, contentRevision(original), 'blocked'], { SOULHEART_LOCK_TIMEOUT_MS: '250' }).done;
+    assert.equal(blocked.code, 0);
+    assert.equal(blocked.result.ok, false);
+    assert.equal(blocked.result.code, 'lock-timeout');
+    assert.equal(await fsp.readFile(file, 'utf8'), original);
+    await fsp.writeFile(go, 'go', 'utf8');
+    assert.equal((await holder.done).result.ok, true);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
 });

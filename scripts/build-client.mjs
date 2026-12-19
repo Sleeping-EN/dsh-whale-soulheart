@@ -8,7 +8,11 @@ const templatePath = path.join(root, 'src', 'client', 'index.js');
 const outputPath = path.join(root, 'client.js');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-const template = fs.readFileSync(templatePath, 'utf8');
+// Windows checkouts with core.autocrlf produce CRLF in the template but the
+// injected JSON is always LF. Compare/build semantically normalized LF text so
+// a clean Windows checkout is not reported as stale because of EOL conversion.
+const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
+const template = normalizeEol(fs.readFileSync(templatePath, 'utf8'));
 let output = template
   .replace('/*__SOULHEART_MODULES__*/[]', JSON.stringify(MODULES, null, 2))
   .replace('/*__SOULHEART_VERSION__*/""', JSON.stringify(packageJson.version));
@@ -18,7 +22,7 @@ if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VER
 }
 
 if (process.argv.includes('--check')) {
-  const current = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8') : '';
+  const current = fs.existsSync(outputPath) ? normalizeEol(fs.readFileSync(outputPath, 'utf8')) : '';
   if (current !== output) {
     process.stderr.write('client.js is stale: run "npm run build".\n');
     process.exit(1);

@@ -1,0 +1,12 @@
+✔ an external process write during temp preparation is detected before replacement (87.0868ms)
+✔ two independent writer processes: a paused writer detects the winner without overwriting it (123.723ms)
+✔ barrier-started writer processes can both report success — known unprotected window (645.5149ms)
+ℹ barrier-started writers: bothOk=4, oneOkOneError=4, bothError=0; bothOk is the documented check-to-rename window, not a passing concurrency guarantee.
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 915.0864

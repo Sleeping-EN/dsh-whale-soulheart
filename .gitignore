@@ -3,6 +3,7 @@ node_modules/
 .env
 .env.*
 *.log
+!docs/evidence/**/*.log
 
 # 系统文件
 .DS_Store

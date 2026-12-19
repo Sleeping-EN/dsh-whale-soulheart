@@ -1,0 +1,113 @@
+
+> dsh-whale-soulheart@3.4.0 test
+> node --test
+
+✔ initialize requires confirmation and never overwrites an existing file (12.3143ms)
+✔ initialize creates a valid minimal file, selects it, and survives a new service instance (36.6689ms)
+✔ source selection persists across a reload and rejects a missing path (42.9651ms)
+✔ invalid import is rejected and a valid import preserves unknown fields (40.7749ms)
+✔ migration preview is read-only and detects a legacy unversioned file (8.5899ms)
+✔ migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change (25.5106ms)
+✔ a backup can be restored after in-process revalidation (35.7442ms)
+✔ a backup can restore a missing source when the client sends the explicit absent revision (48.264ms)
+✔ post-write verification compares the exact written revision (11.3077ms)
+✔ every file/settings mutation requires the boolean confirmation flag (1.0544ms)
+✔ rejecting a repeated initialize and rejecting arbitrary backup names (29.2641ms)
+✔ choosing an existing malformed file does not crash the plugin; it is displayed as invalid (16.0517ms)
+✔ a BOM-prefixed legacy file can be previewed, migrated, and used by import (22.1171ms)
+✔ an external modification after preview causes a revision conflict and is not overwritten (5.5691ms)
+✔ all three protocol signatures are required (1.2147ms)
+✔ summaries omit prompt, target, and session ids (0.7323ms)
+✔ unrelated tasks are not returned as Soulheart tasks (0.1691ms)
+✔ the plugin module list comes from the shared protocol manifest (3.2106ms)
+✔ module registration schema rejects duplicates, unknown state fields, and undeclared permissions (2.9887ms)
+✔ the state schema is shared, versioned, and allows future unknown fields (1.1222ms)
+✔ Document Mode CLI validates files without importing DSH or the plugin runtime (129.8297ms)
+✔ user extension files are separate from official defaults and reject invalid custom ids (1.133ms)
+✔ extension CLI can export a template and initialises without overwriting (140.8789ms)
+✔ package manifest declares a DSH Bundle and Client entry (1.1629ms)
+✔ Bundle patch inserts the Soulheart Host row (1.6818ms)
+✔ the Host module exports an apply lifecycle (21.8891ms)
+✔ A–H module definitions are complete and explicitly documented-only (0.9482ms)
+✔ the generated client bundle matches the source (74.343ms)
+✔ the Client bundle is a ModuleLoader module with a main panel and sidebar entry (1.0963ms)
+✔ the Client loads one read-only snapshot through the scoped connection RPC (1.0062ms)
+✔ the Host only lists schedule tasks and never calls a mutation API (2.3965ms)
+✔ mutations are explicit user RPC methods with confirmation checks, not Agent tools (2.1666ms)
+✔ the prototype does not load private UI packages or embed a page (0.8089ms)
+✔ locale metadata exists for the plugin entry (0.9322ms)
+✔ the original icon is a local SVG within the display size limit (0.6258ms)
+✔ new user without rhythm.json sees unconfigured and can initialize without overwrite (41.2653ms)
+✔ new user can import a file and preset fields/unknown fields survive (49.0533ms)
+✔ old unversioned file migrates with preview, backup and unknown-field preservation (30.365ms)
+✔ Document Mode validates the same file in a temp dir that has only protocol files (101.4129ms)
+✔ a permission error is reported as unreadable without substituting defaults (1.5636ms)
+✔ RPC rejects non-POST and malformed envelopes before calling the service (30.1529ms)
+✔ unknown and prototype-named RPC methods are rejected without calling a service (1.3415ms)
+✔ snapshot ignores payload path fields and returns only the service value (0.4469ms)
+✔ handler failures are returned as generic internal errors without leaking details (0.4193ms)
+✔ a disposed RPC returns reloading instead of invoking the service (3.0609ms)
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'ajv' imported from C:\Users\gse20\AppData\Local\Temp\soulheart-clean-repro\scripts\check-schema-consistency.mjs
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.21.0
+✖ tests\schema-consistency.test.mjs (80.3685ms)
+✔ settings path defaults inside DSH_HOME and supports an explicit test override (1.1439ms)
+✔ settings can be saved and read without changing the source file (35.7066ms)
+✔ unknown settings fields survive source changes and clearing (33.6601ms)
+✔ invalid settings are reported and not overwritten (16.045ms)
+✔ BOM-prefixed settings files are accepted (22.2665ms)
+✔ a saved data source is authoritative even when the file is missing (22.0497ms)
+✔ a saved valid file is read before the legacy auto-discovered file (22.6889ms)
+✔ without a saved source or existing auto candidate the state is unconfigured (1.3159ms)
+✔ a first atomic write creates valid JSON without a backup (19.8591ms)
+✔ an update backs up the old text and keeps a valid state (34.6739ms)
+✔ invalid state is rejected before a file is created (0.8225ms)
+✔ a failed rename leaves the original intact and removes the temporary file (25.8063ms)
+✔ concurrent read-modify-write calls are serialized and lose no update (280.2866ms)
+✔ an external write during temporary-file preparation is detected before replace (18.763ms)
+✔ a file appearing during initialization preparation is not overwritten (7.7904ms)
+✔ a valid real file is read through the configured workspace with normalized fields (13.3203ms)
+✔ the reader distinguishes missing, unconfigured, malformed, invalid, and incompatible files (13.4396ms)
+✔ a read failure is reported without substituting defaults (2.4337ms)
+✔ state reads do not change the source file (6.5684ms)
+✔ only tasks passing all Soulheart signatures are returned, without prompt content (11.5961ms)
+✔ schedule missing, empty, and failing are separate heartbeat states (7.6677ms)
+✔ the environment override takes priority in source resolution (2.6753ms)
+✔ invalid settings fail closed instead of showing another auto-discovered source (11.6583ms)
+✔ the documented example is valid and unknown fields do not invalidate it (3.1232ms)
+✔ missing required fields and invalid field formats are classified (0.3713ms)
+✔ invalid JSON is distinct from a shape error (0.226ms)
+✔ a UTF-8 BOM from Windows editors is tolerated when parsing JSON (0.1644ms)
+✔ an explicit unsupported schema_version is reported as incompatible (0.1702ms)
+✔ last_speak requires a strict RFC 3339 date-time with an offset (0.233ms)
+✔ context_reminded only accepts the documented optional values (0.1663ms)
+ℹ tests 76
+ℹ suites 0
+ℹ pass 75
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 539.3297
+
+✖ failing tests:
+
+test at tests\schema-consistency.test.mjs:1:1
+✖ tests\schema-consistency.test.mjs (80.3685ms)
+  'test failed'

@@ -1,0 +1,14 @@
+✔ the named-pipe lock name normalizes the same path case-insensitively (3.352ms)
+✔ an external process write during temp preparation is detected before replacement (107.711ms)
+✔ two independent writers: the second waits for the lock, then gets a revision conflict (364.4958ms)
+✔ barrier-started independent writers are serialized by the Windows pipe lock (896.2777ms)
+✔ the named-pipe lock is released by the OS when a holding writer process is killed (111.8059ms)
+✔ a writer that cannot acquire the lock times out without touching the data (373.6328ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1925.7435

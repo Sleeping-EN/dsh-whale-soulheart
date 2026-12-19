@@ -1,0 +1,5 @@
+
+> dsh-whale-soulheart@3.4.0 build:check
+> node scripts/build-client.mjs --check
+
+client.js matches the source and package version.

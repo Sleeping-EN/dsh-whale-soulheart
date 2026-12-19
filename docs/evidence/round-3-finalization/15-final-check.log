@@ -1,0 +1,113 @@
+
+> dsh-whale-soulheart@3.4.0 check
+> node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test
+
+检查通过：34 个 Markdown 文件，247 个链接，16 个 JSON 文件。
+
+> dsh-whale-soulheart@3.4.0 build:check
+> node scripts/build-client.mjs --check
+
+client.js matches the source and package version.
+Schema consistency: 55 cases, 0 validator differences, 0 expectation failures.
+Ajv engine: npm devDependencies (ajv 8.20.0, ajv-formats 3.0.1)
+
+> dsh-whale-soulheart@3.4.0 test
+> node --test
+
+✔ initialize requires confirmation and never overwrites an existing file (12.9627ms)
+✔ initialize creates a valid minimal file, selects it, and survives a new service instance (30.2951ms)
+✔ source selection persists across a reload and rejects a missing path (35.0986ms)
+✔ invalid import is rejected and a valid import preserves unknown fields (25.9343ms)
+✔ migration preview is read-only and detects a legacy unversioned file (7.0003ms)
+✔ migration adds only schema_version, keeps unknown fields, makes a backup, and reports conflict after external change (23.2531ms)
+✔ a backup can be restored after in-process revalidation (29.4663ms)
+✔ a backup can restore a missing source when the client sends the explicit absent revision (36.6716ms)
+✔ post-write verification compares the exact written revision (4.7257ms)
+✔ every file/settings mutation requires the boolean confirmation flag (1.7102ms)
+✔ rejecting a repeated initialize and rejecting arbitrary backup names (15.5696ms)
+✔ replayed migrate/restore requests do not silently repeat destructive writes (42.7903ms)
+✔ choosing an existing malformed file does not crash the plugin; it is displayed as invalid (14.2183ms)
+✔ a BOM-prefixed legacy file can be previewed, migrated, and used by import (18.0822ms)
+✔ an external modification after preview causes a revision conflict and is not overwritten (5.9055ms)
+✔ all three protocol signatures are required (0.815ms)
+✔ summaries omit prompt, target, and session ids (0.7205ms)
+✔ unrelated tasks are not returned as Soulheart tasks (0.2549ms)
+✔ the named-pipe lock name normalizes the same path case-insensitively (5.76ms)
+✔ an external process write during temp preparation is detected before replacement (127.9791ms)
+✔ two independent writers: the second waits for the lock, then gets a revision conflict (380.5273ms)
+✔ barrier-started independent writers are serialized by the Windows pipe lock (892.6033ms)
+✔ the named-pipe lock is released by the OS when a holding writer process is killed (115.8894ms)
+✔ a writer that cannot acquire the lock times out without touching the data (398.9899ms)
+✔ the plugin module list comes from the shared protocol manifest (3.8834ms)
+✔ module registration schema rejects duplicates, unknown state fields, and undeclared permissions (4.0347ms)
+✔ the state schema is shared, versioned, and allows future unknown fields (1.026ms)
+✔ Document Mode CLI validates files without importing DSH or the plugin runtime (166.9363ms)
+✔ user extension files are separate from official defaults and reject invalid custom ids (1.405ms)
+✔ extension CLI can export a template and initialises without overwriting (150.7305ms)
+✔ package manifest declares a DSH Bundle and Client entry (0.9236ms)
+✔ Bundle patch inserts the Soulheart Host row (1.3536ms)
+✔ the Host module exports an apply lifecycle (21.1659ms)
+✔ A–H module definitions are complete and explicitly documented-only (1.1123ms)
+✔ the generated client bundle matches the source (84.1473ms)
+✔ the Client bundle is a ModuleLoader module with a main panel and sidebar entry (1.0474ms)
+✔ the Client loads one read-only snapshot through the scoped connection RPC (1.1628ms)
+✔ the Host only lists schedule tasks and never calls a mutation API (2.8782ms)
+✔ mutations are explicit user RPC methods with confirmation checks, not Agent tools (3.242ms)
+✔ the prototype does not load private UI packages or embed a page (1.1232ms)
+✔ locale metadata exists for the plugin entry (1.3506ms)
+✔ the original icon is a local SVG within the display size limit (0.8128ms)
+✔ new user without rhythm.json sees unconfigured and can initialize without overwrite (39.8539ms)
+✔ new user can import a file and preset fields/unknown fields survive (26.2546ms)
+✔ old unversioned file migrates with preview, backup and unknown-field preservation (25.2904ms)
+✔ Document Mode validates the same file in a temp dir that has only protocol files (116.2892ms)
+✔ a permission error is reported as unreadable without substituting defaults (2.4638ms)
+✔ RPC rejects non-POST and malformed envelopes before calling the service (34.677ms)
+✔ unknown and prototype-named RPC methods are rejected without calling a service (2.7477ms)
+✔ snapshot ignores payload path fields and returns only the service value (1.3086ms)
+✔ handler failures are returned as generic internal errors without leaking details (1.2019ms)
+✔ a disposed RPC returns reloading instead of invoking the service (7.3535ms)
+✔ the custom validator covers every JSON Schema keyword used by the rhythm schema (5.3213ms)
+✔ an unsupported keyword is detected and would not be silently treated as enforced (0.9579ms)
+✔ custom validation agrees with Ajv on all acceptance cases (1.1015ms)
+✔ the regression cases include every observed Ajv difference (0.7984ms)
+✔ the development cross-check CLI exits zero (157.2118ms)
+✔ Ajv and ajv-formats are exact devDependencies and pinned in the lockfile (0.6559ms)
+✔ the cross-check still uses Ajv from the vendored fallback without node_modules (119.8269ms)
+✔ settings path defaults inside DSH_HOME and supports an explicit test override (1.3629ms)
+✔ settings can be saved and read without changing the source file (17.4377ms)
+✔ unknown settings fields survive source changes and clearing (14.5065ms)
+✔ invalid settings are reported and not overwritten (9.9253ms)
+✔ BOM-prefixed settings files are accepted (19.3648ms)
+✔ a saved data source is authoritative even when the file is missing (16.4464ms)
+✔ a saved valid file is read before the legacy auto-discovered file (20.5407ms)
+✔ without a saved source or existing auto candidate the state is unconfigured (1.3469ms)
+✔ a first atomic write creates valid JSON without a backup (18.6953ms)
+✔ an update backs up the old text and keeps a valid state (18.4233ms)
+✔ invalid state is rejected before a file is created (1.5342ms)
+✔ a failed rename leaves the original intact and removes the temporary file (13.8617ms)
+✔ concurrent read-modify-write calls are serialized and lose no update (196.118ms)
+✔ an external write during temporary-file preparation is detected before replace (8.4812ms)
+✔ a file appearing during initialization preparation is not overwritten (4.5051ms)
+✔ a valid real file is read through the configured workspace with normalized fields (13.0292ms)
+✔ the reader distinguishes missing, unconfigured, malformed, invalid, and incompatible files (9.5377ms)
+✔ a read failure is reported without substituting defaults (3.9863ms)
+✔ state reads do not change the source file (4.0476ms)
+✔ only tasks passing all Soulheart signatures are returned, without prompt content (3.87ms)
+✔ schedule missing, empty, and failing are separate heartbeat states (10.0876ms)
+✔ the environment override takes priority in source resolution (2.9164ms)
+✔ invalid settings fail closed instead of showing another auto-discovered source (4.4083ms)
+✔ the documented example is valid and unknown fields do not invalidate it (5.032ms)
+✔ missing required fields and invalid field formats are classified (0.5142ms)
+✔ invalid JSON is distinct from a shape error (0.3877ms)
+✔ a UTF-8 BOM from Windows editors is tolerated when parsing JSON (0.2854ms)
+✔ an explicit unsupported schema_version is reported as incompatible (0.31ms)
+✔ last_speak requires a strict RFC 3339 date-time with an offset (0.4335ms)
+✔ context_reminded only accepts the documented optional values (0.4265ms)
+ℹ tests 89
+ℹ suites 0
+ℹ pass 89
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2041.3225

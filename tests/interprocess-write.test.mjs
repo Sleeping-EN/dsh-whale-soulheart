@@ -57,7 +57,9 @@ test('canonical lock identity resolves a Windows directory junction for existing
     const file = path.join(realDir, 'rhythm.json');
     const aliasFile = path.join(aliasDir, 'rhythm.json');
     assert.equal(canonicalStateFilePath(aliasDir), await fsp.realpath(realDir));
-    assert.equal(canonicalStateFilePath(aliasFile), file);
+    // Compare canonical forms: a Windows runner can expose its username via
+    // an 8.3 short name (RUNNER~1), so raw `file` need not equal canonical text.
+    assert.equal(canonicalStateFilePath(aliasFile), canonicalStateFilePath(file));
     assert.equal(stateLockPipeName(aliasFile), stateLockPipeName(file));
     await fsp.writeFile(file, JSON.stringify(initialState('original')), 'utf8');
     assert.equal(stateLockPipeName(aliasFile), stateLockPipeName(file));

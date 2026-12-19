@@ -9,12 +9,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
-import addFormats from 'ajv-formats';
 import { validateStateObject } from '../protocol/validate-rhythm.mjs';
 
 const schema = JSON.parse(fs.readFileSync(new URL('../protocol/rhythm.schema.json', import.meta.url), 'utf8'));
 const example = JSON.parse(fs.readFileSync(new URL('../examples/rhythm.json', import.meta.url), 'utf8'));
+
+let Ajv2020;
+let addFormats;
+let ajvEngine;
+try {
+  ({ default: Ajv2020 } = await import('ajv/dist/2020.js'));
+  ({ default: addFormats } = await import('ajv-formats'));
+  ajvEngine = 'npm devDependencies (ajv 8.20.0, ajv-formats 3.0.1)';
+} catch (error) {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  // Reviewers may have no node_modules because registry installation is
+  // blocked. The checked-in bundle is generated from the exact locked
+  // versions; it is still Ajv, never a skip or a hand-written substitute.
+  ({ Ajv2020, addFormats } = await import(new URL('../vendor/ajv-standalone.mjs', import.meta.url).href));
+  ajvEngine = 'vendored offline fallback (ajv 8.20.0, ajv-formats 3.0.1)';
+}
 
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 addFormats(ajv);
@@ -120,12 +134,13 @@ export function runConsistencyCheck() {
   });
   const differences = results.filter((entry) => entry.custom !== entry.standard);
   const expectationFailures = results.filter((entry) => entry.custom !== entry.expected || entry.standard !== entry.expected);
-  return { schema, cases: results, differences, expectationFailures };
+  return { schema, ajvEngine, cases: results, differences, expectationFailures };
 }
 
 export function formatSummary(result = runConsistencyCheck()) {
   const lines = [
     `Schema consistency: ${result.cases.length} cases, ${result.differences.length} validator differences, ${result.expectationFailures.length} expectation failures.`,
+    `Ajv engine: ${result.ajvEngine}`,
   ];
   for (const entry of result.differences) {
     lines.push(`DIFF [${entry.group}] ${entry.name}: custom=${entry.custom} ajv=${entry.standard}${entry.customCode ? ` (${entry.customCode})` : ''}`);
@@ -138,7 +153,12 @@ export function formatSummary(result = runConsistencyCheck()) {
 
 function main() {
   const result = runConsistencyCheck();
-  process.stdout.write(`${formatSummary(result)}\n`);
+  if (process.argv.includes('--json')) {
+    const { schema: _schema, ...report } = result;
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    process.stdout.write(`${formatSummary(result)}\n`);
+  }
   if (result.differences.length > 0 || result.expectationFailures.length > 0) process.exitCode = 1;
 }
 

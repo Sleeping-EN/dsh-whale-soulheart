@@ -236,6 +236,33 @@ test('rejecting a repeated initialize and rejecting arbitrary backup names', asy
   });
 });
 
+test('replayed migrate/restore requests do not silently repeat destructive writes', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    const legacyText = JSON.stringify(valid, null, 4);
+    await fsp.writeFile(h.file, legacyText, 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const migratedText = await fsp.readFile(h.file, 'utf8');
+    const migratedRevision = (await h.stateService.readState()).revision;
+    const repeatedMigrate = await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true });
+    assert.equal(repeatedMigrate.code, 'nothing-to-migrate');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), migratedText);
+    const backups = await h.dataService.listBackups();
+    assert.equal((await h.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: migratedRevision,
+    })).ok, true);
+    const restoredText = await fsp.readFile(h.file, 'utf8');
+    assert.equal(restoredText, legacyText);
+    const replayedRestore = await h.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: migratedRevision,
+    });
+    assert.equal(replayedRestore.code, 'revision-conflict');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), restoredText);
+  });
+});
+
 test('choosing an existing malformed file does not crash the plugin; it is displayed as invalid', async () => {
   await withTempDir(async (dir) => {
     const h = harness(dir);

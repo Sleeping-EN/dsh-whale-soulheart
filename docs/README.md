@@ -23,6 +23,8 @@
 | [Candidate 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 当前测试、真实 UI 临时夹具验证、逐项状态与风险（开发中） |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |
 | [Candidate 4.0 版本基线](candidate-4.0-baseline.md) | 审查者、维护者 | 分支/HEAD、各提交分别对应哪些测试与实测、历史关系 |
+| [第二轮独立审查整改报告](candidate-4.0-review-remediation-2.md) | 审查者、维护者 | 可复现性修复、Ajv 回退、并发反例、P0–P5 状态与限制 |
+| [RPC 威胁模型与授权决定](candidate-4.0-rpc-threat-model.md) | 审查者、维护者 | A/B/C 方案比较、八问回答、DSH owner 边界与路径风险 |
 | [Protocol / Schema 一致性报告](candidate-4.0-schema-consistency.md) | 实现者、审查者 | Ajv 交叉验证方法、修复差异、支持范围与限制 |
 | [并发写入与 RPC 安全边界](candidate-4.0-write-and-rpc-boundary.md) | 实现者、审查者 | revision、替换前复检、残留窗口、全部 RPC 路径能力与认证边界 |
 | [Phase 0 状态报告](candidate-4.0-phase0-status.md) | 维护者、产品负责人 | 四项门槛的设计/实现/测试/验收证据；当前均未通过 |

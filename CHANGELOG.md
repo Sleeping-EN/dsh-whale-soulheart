@@ -10,9 +10,16 @@
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-19
+
+### Added
+
+- 新增《Soulheart 插件化实施评估报告》（`docs/plugin-assessment.md`）与 Phase 0 决策记录（`docs/plugin-phase0-decisions.md`），并加入文档导航。
+
 ### Changed
 
 - 作者署名加入 `lumen-openAI`，与大肥鱼并列。
+- 文档中的当前版本由 3.2.0 更新为 3.2.1。
 
 ## [3.2.0] - 2026-12-19
 

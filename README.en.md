@@ -7,7 +7,7 @@
 **Soulheart (`dsh-whale-soulheart`) is a companionship and growth framework for AI agents running on DeepSeek Harness (DSH).**
 
 > [!IMPORTANT]
-> **Status: V3.2 / 3.2.0 is a documentation protocol, not an executable DSH plugin.** This repository currently contains no plugin runtime code. The npm package of the same name contains documentation, templates, and examples only; `npm install` will not add tools or a UI to DSH.
+> **Status: V3.2 / 3.2.1 is a documentation protocol, not an executable DSH plugin.** This repository currently contains no plugin runtime code. The npm package of the same name contains documentation, templates, and examples only; `npm install` will not add tools or a UI to DSH.
 >
 > The next milestone is an installable DSH plugin MVP. See [ROADMAP.md](ROADMAP.md).
 
@@ -57,7 +57,7 @@ DSH must be running for scheduled tasks to be delivered. Scheduling and compacti
 3. Send the following request in DSH:
 
    ```text
-   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.2.0 (documentation edition).
+   Please read docs/getting-started.md and docs/modules.md in this repository, and help me configure Soulheart 3.2.1 (documentation edition).
    First let me choose which modules to enable, then ask only the minimum parameters required by the selected modules. Do not include unselected modules in the prompt, and do not read or request their fields.
    Do not modify my installed plugins, other scheduled tasks, or my existing rhythm.json. Before creating or editing the dedicated Soulheart task, show me your plan for confirmation.
    ```
@@ -87,7 +87,7 @@ The detailed guides and prompt templates are currently written in Chinese. This 
 
 ## Version
 
-Current version: **3.2.0** (short form: **V3.2**). Version 3.1.0 is the first public baseline.
+Current version: **3.2.1** (short form: **V3.2**). Version 3.1.0 is the first public baseline.
 
 Starting with 3.1.0, Soulheart follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): increment MAJOR for incompatible changes, MINOR for backward-compatible additions, and PATCH for backward-compatible fixes. See [Versioning](docs/versioning.md) for details.
 

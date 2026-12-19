@@ -1,0 +1,8 @@
+date_utc=2026-12-19T13:22:49.2567360Z
+node=v24.21.0
+npm=11.19.0
+arch=X64
+os=Microsoft Windows 10.0.26200 
+powershell=5.1.26100.9711
+code_commit=9be7b6c97aa60a35a843ebdd5d3dc0b07f1283fc
+dsh_tested=0.3.0-rc.4

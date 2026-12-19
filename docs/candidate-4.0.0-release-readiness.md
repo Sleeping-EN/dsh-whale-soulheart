@@ -127,6 +127,7 @@ Plugin Mode 在真实 Electron 主窗口通过：安装、启用、Dashboard、�
 - Package/lockfile 版本 4.0.0；`engines.dsh=0.3.0-rc.4`；`package-lock` 同步。
 - 最终 `npm pack` 产出 `dsh-whale-soulheart-4.0.0.tgz`；**不包含** `docs/evidence`、`tests/`、`vendor/`、`package-lock.json`，扫描无 `gse20` / `C:\Users\` 本机路径；包含 client/src/protocol/locale/cordis/许可证/报告。
 - 构建检查通过；`client.js` 与源码/包版本一致；离线 Ajv fallback 与 `npm ci` 后 Ajv 都通过 55 例交叉检查。
+- 最终代码/测试 commit `9be7b6c97aa60a35a843ebdd5d3dc0b07f1283fc` 的干净副本：无依赖 98/98；`npm ci` 后连续 10 轮每轮 98/98、0 失败/跳过/取消；最终 `npm run check` 45 Markdown / 333 links / 20 JSON、exit 0。
 - 第三方许可证：MIT 项目；vendored Ajv 及依赖许可证全文在 `vendor/ajv-standalone.LICENSES.txt`；dev 依赖锁定 Ajv 8.20.0 / ajv-formats 3.0.1（MIT）。
 - 最终 ZIP、可安装 tarball、SHA-256 与 sidecar 记录在交付回执；不创建 tag 或 Release。
 

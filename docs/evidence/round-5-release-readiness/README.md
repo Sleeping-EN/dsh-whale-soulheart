@@ -13,7 +13,7 @@
 | `01-before-junction-probe.log` | 修复前 HEAD（`d12cf2b`）实测：同文件但 `same_lock_name=false`；8 轮中 1 次 `ok+ok`、2 次 `ok+revision-conflict`、5 次 `rename-failed+ok`。 |
 | `02-after-junction-probe.log` | 修复后：`same_lock_name=true`；8/8 轮恰好一个成功、一个 `revision-conflict`；无双方成功。 |
 
-复現与修复后的自动化测试见 `tests/interprocess-write.test.mjs`（junction canonical、真实路径 vs junction 8 轮 barrier）和 `tests/state-file.test.mjs`（备份失败、ENOSPC、rename EIO）。
+复现与修复后的自动化测试见 `tests/interprocess-write.test.mjs`（junction canonical、真实路径 vs junction 8 轮 barrier）和 `tests/state-file.test.mjs`（备份失败、ENOSPC、rename EIO）。
 
 当前 Windows 环境创建 symlink 返回 `EPERM`；symlink 由 canonical realpath 代码路径处理，但未实测。硬链接实测同 inode、不同锁名，是未修复限制；UNC/跨机器、非 Windows 不在支持范围。
 
@@ -26,4 +26,17 @@
 
 ## 自动化/构建证据
 
-最终提交后的干净副本结果在后续日志（`10`–`22` 等文件）；报告中的数字以最终 commit 的干净副本为准。证据目录被 `npm pack` 排除，不会进入可安装包。
+最终提交后的干净副本结果：
+
+| 文件 | 内容 |
+| --- | --- |
+| `10-environment.txt` | 最终代码 commit、日期、Node/npm/Windows/DSH 版本 |
+| `11-no-node-modules-test.log` | 无依赖测试：98/98 |
+| `12-no-node-modules-check.log` | 离线 Ajv fallback、build、Schema、测试；exit 0 |
+| `13-clean-npm-ci.log` | `npm ci --ignore-scripts`：6 packages，exit 0 |
+| `14-windows-test-round-01.log` … `14-windows-test-round-10.log` | 10 轮每轮 98/98，0 失败/跳过 |
+| `24-windows-10-round-summary.json` | 10 轮计数与耗时（3.55–3.66 秒） |
+| `25-build-check.log` / `26-final-check.log` | build:check、在线 Ajv、最终 check |
+| `27-document-mode-cli-smoke.log` | 无 node_modules 的独立 cwd：Document CLI init/set/export/read 全成功 |
+
+最终 check：45 Markdown / 333 links / 20 JSON，98/98 tests，55 Schema 0 差异。证据目录被 `npm pack` 排除，不会进入可安装包。

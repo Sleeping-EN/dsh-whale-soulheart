@@ -473,6 +473,7 @@ window.__ModuleLoader__.load({
         'start.changeUndoCancel': '取消',
         'start.changeUndoDone': '已撤销这次修改。',
         'start.changeUndoFailed': '撤销没有完成：{reason}',
+        'start.historyWarning': '最近修改历史未能写入磁盘。当前修改本身已成功，但重启后这条记录可能无法撤销；请检查 DSH 设置目录的写入权限。',
         'request.error': '状态读取失败',
       },
       en: {
@@ -725,6 +726,7 @@ window.__ModuleLoader__.load({
         'start.changeUndoCancel': 'Cancel',
         'start.changeUndoDone': 'The change was undone.',
         'start.changeUndoFailed': 'Undo did not complete: {reason}',
+        'start.historyWarning': 'The recent-change history could not be saved to disk. The change itself succeeded, but it may not be undoable after a restart. Check write access to the DSH settings directory.',
         'request.error': 'State read failed',
       },
     };
@@ -1289,7 +1291,7 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
     }
 
-    function ChangeHistory({ t, changes, call, onSnapshot }) {
+    function ChangeHistory({ t, changes, historyWarning, call, onSnapshot }) {
       const [confirmId, setConfirmId] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
@@ -1327,6 +1329,7 @@ window.__ModuleLoader__.load({
       const recent = changes.slice(0, 5);
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
+        historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, t('start.historyWarning')) : null,
         message ? h('div', { className: 'soulheart-migration-note', role: 'status' }, message) : null,
         error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
         recent.length === 0
@@ -1473,7 +1476,7 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'soulheart-list' }, ...agentExamples.map((example, index) => h('li', { key: index }, `“${example}”`))),
             h('p', { className: 'soulheart-source-copy' }, t('start.agentSafety')),
             h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope'))),
-          h(ChangeHistory, { t, changes: data.changes, call, onSnapshot })));
+          h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, call, onSnapshot })));
     }
 
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {

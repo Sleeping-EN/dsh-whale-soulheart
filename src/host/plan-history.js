@@ -11,8 +11,9 @@ const PERSISTED_STATUSES = new Set(['applied', 'undone', 'undo-partial']);
 
 export function createPlanHistory(filePath = null) {
   if (!filePath) {
-    return { enabled: false, load: () => [], save: () => true };
+    return { enabled: false, load: () => [], save: () => true, warning: () => null };
   }
+  let warning = null;
 
   function load() {
     try {
@@ -31,12 +32,14 @@ export function createPlanHistory(filePath = null) {
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.writeFileSync(temp, `${JSON.stringify({ version: PLAN_HISTORY_VERSION, plans: items }, null, 2)}\n`, 'utf8');
       fs.renameSync(temp, filePath);
+      warning = null;
       return true;
     } catch {
+      warning = 'history-write-failed';
       try { fs.unlinkSync(temp); } catch { /* no temp was created */ }
       return false;
     }
   }
 
-  return { enabled: true, load, save };
+  return { enabled: true, load, save, warning: () => warning };
 }

@@ -20,7 +20,7 @@
 - **真实 DSH 宿主 smoke 发现并修复的工具注册时机：** 在隔离 DSH web profile（临时 `DSH_HOME`，不动当前 profile）实际加载本分支时，`apply(ctx)` 早期的 `ctx.get('tools')` 为 undefined，工具会被静默漏注册；改为 `ctx.inject(['tools'], ...)` 服务就绪后在 scope 内注册并用 `scope.effect` 清理。修复后在真实宿主 probe 中取得 9 个 Soulheart 工具且 approval 服务可用；仅验证到加载/注册，真实 approval 对话与模型调用尚未验证。
 - **Start 页“可以直接对 Agent 说”：** 按 readiness 展示可照说的自然语言示例（未设置时预览安全初始化；就绪时改作息或撤销），中英双语，说明 Agent 会先读状态/生成预览、写入前由 DSH 请求授权且可拒绝；明确目前只接入安全初始化和作息修改，其他客制化仍在开发中。
 - **Dashboard 最近修改与直接撤销：** Host snapshot 带出内存中的 setup/schedule plan 列表（含待确认/已应用/已撤销/过期状态）；Start 页显示最近5条，已应用项可在二次确认后通过 `changes.undo` 由用户直接撤销（仍校验 revision/source，不绕过原子写与回滚）。Agent 调用的 undo 仍必须经过 Host approval；新 RPC 的所有变更 snapshot 都带最新 changes。仅覆盖当前 Host 进程内的 plan，非持久历史。
-- **受控变更历史的持久化：** setup/schedule 的已应用/已撤销/撤销部分失败 plan 分别持久化到设置目录的 `setup-plan-history.json` / `schedule-plan-history.json`（原子写、preview 不落盘）；Host 重启后仍可在 Dashboard 看到并尝试撤销，仍要 revision/source/备份匹配才执行。历史文件写入失败不阻断主状态写入；当前尚无用户可见的持久化告警。
+- **受控变更历史的持久化：** setup/schedule 的已应用/已撤销/撤销部分失败 plan 分别持久化到设置目录的 `setup-plan-history.json` / `schedule-plan-history.json`（原子写、preview 不落盘）；Host 重启后仍可在 Dashboard 看到并尝试撤销，仍要 revision/source/备份匹配才执行。历史文件写入失败不阻断主状态写入；snapshot 会带 `historyWarning`，Start 页面显示“当前修改成功但重启后可能无法撤销”的告警。
 - **受控 Agent 每日计划修改（开发中）：** 在已有有效状态下新增 `today_plan` 字符串与 `pending` 字符串数组的 preview/apply/verify/undo 及 4 个 DSH 工具；仅接受这两个字段，preview 不写，apply/undo 仍需 Host approval，保留未知字段，无变更/无效类型/过期/stale 都拒绝。变更历史与持久化也纳入每日计划，Dashboard 可直接确认撤销。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 

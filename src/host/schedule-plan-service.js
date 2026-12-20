@@ -209,5 +209,8 @@ export function createSchedulePlanService({
     };
   }
 
-  return { previewSchedule, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser };
+  return {
+    previewSchedule, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
+    historyWarning: () => history.warning(),
+  };
 }

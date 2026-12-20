@@ -221,5 +221,8 @@ export function createSetupPlanService({
     };
   }
 
-  return { readiness, previewSafeDefault, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser };
+  return {
+    readiness, previewSafeDefault, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
+    historyWarning: () => history.warning(),
+  };
 }

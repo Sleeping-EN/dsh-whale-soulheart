@@ -42,7 +42,11 @@ export function apply(ctx) {
   const changeService = createChangeService({ setupService, scheduleService, dailyService });
   const rpcService = {
     ...dataService,
-    snapshot: async () => ({ ...(await dataService.snapshot()), changes: changeService.list() }),
+    snapshot: async () => ({
+      ...(await dataService.snapshot()),
+      changes: changeService.list(),
+      historyWarning: changeService.historyWarning(),
+    }),
   };
   registerSoulheartRpc(ctx, rpcService, changeService);
 

@@ -24,5 +24,13 @@ export function createChangeService({ setupService, scheduleService, dailyServic
     return { ok: false, code: 'plan-not-found' };
   }
 
-  return { list, undo };
+  function historyWarning() {
+    for (const service of [setupService, scheduleService, dailyService]) {
+      const warning = service?.historyWarning?.();
+      if (warning) return warning;
+    }
+    return null;
+  }
+
+  return { list, undo, historyWarning };
 }

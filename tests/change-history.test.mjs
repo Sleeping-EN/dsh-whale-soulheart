@@ -107,3 +107,17 @@ test('applied plan history survives service restart and can still be undone safe
     assert.equal(persisted.find((plan) => plan.planId === setupPreview.plan.planId).status, 'undone');
   });
 });
+
+test('history write failure leaves the applied change intact and is surfaced as a warning', async () => {
+  await withTempDir(async (dir) => {
+    const h = await harness(dir, { history: true, prefix: 'bad-history' });
+    await fsp.mkdir(path.join(dir, 'setup-plan-history.json'));
+    const preview = await h.setupService.previewSafeDefault();
+    const applied = await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+    assert.equal(applied.ok, true);
+    assert.equal((await h.dataService.snapshot()).state.status, 'ok');
+    assert.equal(h.setupService.historyWarning(), 'history-write-failed');
+    assert.equal(h.changes.historyWarning(), 'history-write-failed');
+    assert.equal(h.changes.list().find((plan) => plan.planId === preview.plan.planId).status, 'applied');
+  });
+});

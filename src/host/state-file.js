@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { acquireStateWriteLock, canonicalStateFilePath } from './state-lock.js';
-import { diagnosticLog, diagnosticFileSnapshot } from './diagnostic-log.js';
+import { diagnosticEnabled, diagnosticLog, diagnosticFileSnapshot } from './diagnostic-log.js';
 
 /**
  * Per-path write queue plus a Windows named-pipe kernel mutex. Cooperative
@@ -281,7 +281,7 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       return { ok: false, code: 'revision-conflict', currentRevision: beforeReplaceRevision, stage: 'before-replace' };
     }
 
-    if (process.env.SOULHEART_DIAGNOSTIC_DIR) {
+    if (diagnosticEnabled()) {
       diagnosticLog('rename-attempt', {
         sourcePath: tempPath, targetPath: absolute,
         sourceSnapshot: diagnosticFileSnapshot(tempPath),
@@ -297,7 +297,7 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       tempCreated = false;
       diagnosticLog('rename-ok', { sourcePath: tempPath, targetPath: absolute });
     } catch (error) {
-      if (process.env.SOULHEART_DIAGNOSTIC_DIR) {
+      if (diagnosticEnabled()) {
         let targetAfter = null;
         try {
           const afterText = fs.readFileSync(absolute, 'utf8');

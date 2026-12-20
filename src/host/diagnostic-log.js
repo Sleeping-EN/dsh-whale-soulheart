@@ -14,8 +14,18 @@ function safePart(value) {
   return String(value ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'unknown';
 }
 
+export function diagnosticEnabled() {
+  return Boolean(process.env.SOULHEART_DIAGNOSTIC_DIR
+    || (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKSPACE));
+}
+
 export function diagnosticLog(event, fields = {}) {
-  const directory = process.env.SOULHEART_DIAGNOSTIC_DIR;
+  const explicitDirectory = process.env.SOULHEART_DIAGNOSTIC_DIR;
+  // On this diagnostics-only branch, CI runs via the existing main workflow
+  // (which uploads ci-windows-*.log) can collect JSONL without changing that
+  // workflow. The default is still off for local/normal use.
+  const directory = explicitDirectory
+    || (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKSPACE ? process.env.GITHUB_WORKSPACE : null);
   if (!directory) return;
   try {
     if (!dirReady) {
@@ -25,7 +35,10 @@ export function diagnosticLog(event, fields = {}) {
     if (!logFile) {
       const writer = safePart(process.env.SOULHEART_DIAGNOSTIC_WRITER);
       const trial = safePart(process.env.SOULHEART_DIAGNOSTIC_TRIAL);
-      logFile = path.join(directory, `worker-${process.pid}-${writer}-${trial}.jsonl`);
+      const runnerOs = String(process.env.RUNNER_OS || 'unknown').toLowerCase();
+      logFile = explicitDirectory
+        ? path.join(directory, `worker-${process.pid}-${writer}-${trial}.jsonl`)
+        : path.join(directory, `ci-${runnerOs}-diag-${process.pid}-${writer}-${trial}.log`);
     }
     const record = {
       event,

@@ -44,7 +44,7 @@
 
 ### 3.2 测试（实际执行）
 
-累计新增 15 个测试（data-service 14 + RPC 1），全过；全量 `npm run check` **114/114 pass**，70 Markdown/418 links/22 JSON（新增专项文档）。
+累计新增 16 个测试（data-service 15 + RPC 1），全过；全量 `npm run check` **115/115 pass**，70 Markdown/418 links/22 JSON（新增专项文档）。
 1. 合法 pre-restore 文件写后验证失败 → 逐字节回到 beforeRestore、`restored/rollbackWritten/rollbackVerified` 全 true、`originalState:'file'`、`backupPath` 文本等于恢复前、revision 未变。
 2. 原文件 invalid-json → 写后验证失败仍逐字节恢复 invalid 文本（证明不依赖 Schema 验证器）；上述三个字段 true。
 3. 验证失败时外部写入了更新状态 → `restored:false`, `reason:'concurrent-change'`，文件保持新写入。
@@ -60,6 +60,7 @@
 13. 隔离 rename 失败（EACCES）→ 原路径未动，`reason:'quarantine-failed', rollbackDetail:'EACCES'`。
 14. mismatch 放回失败（link EACCES）→ 隔离文件保留、`reason:'quarantine-restore-failed'`、`quarantinePath` 内容仍是新数据，原路径缺失。
 15. 放回时原路径又被新文件占用（EEXIST）→ 原路径新文件与 quarantine 中的外部内容两个版本都保留；`reason:'quarantine-restore-conflict'`，不覆盖。
+16. **Lumen 第三轮：真实原子替换** → 写独立 temp 后 `fsp.rename(temp,target)` 替换（ino 改变），再走 quarantine；新内容完整保留、无 quarantine 遗留、返回 `concurrent-change` + `externalFileRestored:true`。Windows 实测；POSIX 未运行。
 
 ### 3.3 未覆盖/剩余边界
 
@@ -100,7 +101,7 @@
 
 | 项 | 状态 | 必须去哪 |
 | --- | --- | --- |
-| restore 回滚对称性 / missing-source / unlink 竞态 | 工作树已修并加 15 tests（含读回验证/RPC 边界/quarantine 竞态）；待 Lumen 复看与 4.0.2 | 发布前代码复核 |
+| restore 回滚对称性 / missing-source / unlink 竞态 | 工作树已修并加 16 tests（含读回验证/RPC 边界/quarantine 竞态/原子替换）；待 Lumen 第三轮最终复看与 4.0.2 | 发布前代码复核 |
 | 保留/清理策略 | 未实现 | 设计确认后 4.0.2/4.0.3 |
 | CRASH 中途/进程终止 | 现有原子写 + backup 可人工恢复；未新增验证 | 4.0.x 风险记录 |
 | interprocess EPERM 偶发 | 未根治 | 单独 4.0.x reliability 任务 |

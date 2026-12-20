@@ -1,7 +1,7 @@
 # rollback 删除竞态：风险分析与 quarantine 修复设计
 
 日期：2026-12-20。对象：`bf1cacb` 之后的本地 P0 修复，特别是 `04a7774` 的 `removeStateFileForRollback`。
-状态：Lumen 第二轮复核发现的新阻断项；本轮已在本地工作树修复，**未 bump、未 push、未发布，待 Lumen 复看**。
+状态：Lumen 第二轮复核发现的新阻断项已在本地工作树修复；Lumen 第三轮复核认可 quarantine 核心设计，只要求补一个真正的原子替换测试。该测试已补，**未 bump、未 push、未发布，待 Lumen 复看**。
 
 ## 1. 被指出的竞态（原实现确认）
 
@@ -66,16 +66,19 @@ await ops.unlink(canonical);      // <-- 读检查之后、删除之前存在窗
 
 ## 3. 测试（实际运行）
 
-`tests/data-service.test.mjs` 新增 5 条竞态/失败注入；原先 unlink 失败测试改写为 cleanupPending 用例。Lumen 指定窗口的测试包括：
+`tests/data-service.test.mjs` 新增 6 条竞态/失败注入（第二轮 5 条 + 第三轮 1 条）；原先 unlink 失败测试改写为 cleanupPending 用例。Lumen 指定窗口的测试包括：
 
 1. **检查后、unlink 前外部创建新文件**：`rollbackOps.unlink` 在真实 unlink 隔离文件前写入 `h.file` 新内容；断言新文件仍在、`restored:false, rollbackWritten:true, rollbackVerified:false`。确保不删新文件。
-2. **rename 前外部替换**：`rollbackOps.rename` 在真正改名之前替换目标；隔离读使 revision mismatch → link 无覆盖放回、删隔离副本；断言原路径是新内容、`reason:concurrent-change, externalFileRestored:true`，无 quarantine 遗留。
+2. **隔离 rename 前的原位改写**（原测试标题改为 *in-place rewrite...*）：`rollbackOps.rename` 在真正改名之前用 `fsp.writeFile` 改写目标；隔离读使 revision mismatch → link 无覆盖放回、删隔离副本；断言原路径是新内容、`reason:concurrent-change, externalFileRestored:true`，无 quarantine 遗留。该测试只代表原位写入，不代替下面的真实替换。
 3. **隔离 rename 失败**：注入 EACCES；原路径文件保持不变，`reason:'quarantine-failed', rollbackDetail:'EACCES'`。
 4. **外部新内容放回失败**：隔离读到 mismatch，link 注入 EACCES；隔离文件保留，`reason:'quarantine-restore-failed'`，`quarantinePath` 指向内容仍等于外部新内容，原路径未出现新文件。
 5. **放回期间原路径又被新文件占用**：link 前写入另一个 competing 文件再真实 link → EEXIST；两个版本的字节分别保留在原路径和 quarantinePath，`reason:'quarantine-restore-conflict'`，未覆盖。
 6. 适配新语义：隔离内容匹配但 unlink 隔离文件失败 → `restored:true, rollbackWritten:true, rollbackVerified:true, cleanupPending:true, rollbackDetail:'EIO', quarantinePath`；原路径 ENOENT，隔离文件内容仍等于写入值。
+7. **第三轮补充：真正的原子替换**（`external atomic rename replacement before quarantine is restored without overwriting it`）。先写独立 `external-atomic-replacement.tmp`，在 Soulheart quarantine rename 之前调用 `fsp.rename(temp, h.file)` 覆盖目标；通过 wrapper 记录替换前后 `stat.ino`，断言 ino 改变、临时文件消失，随后继续 quarantine 流程。断言外部新内容 `newerText` 完整留在原路径、mood 正确、无 `rollback-quarantine` 遗留、返回 `restored:false, rollbackWritten:false, rollbackVerified:false, reason:'concurrent-change', externalFileRestored:true` 与实际磁盘一致。
 
-既有正常/无效 JSON/并发/读回失败/RPC 边界测试继续通过。全量 `npm run check`: **114/114 tests**（比 99 基线新增 15；本轮新增 5），69 Markdown/418 links/22 JSON，build:check、Schema 55 例通过。测试只做注入的 service 层，**未在真实 Desktop UI 或真实外部编辑器上执行**。
+**平台实际结果（本轮）：** Windows 11 家庭中文版 10.0.26200、Node v24.21.0。独立探针与测试内均观察到 `fsp.rename(temp, target)` 成功替换已存在目标（`ino` 改变、temp 消失）。**POSIX 未在本机执行**；因此不把 POSIX rename 语义列为已实际测试，只保留该测试使用 Node 标准 API 的事实；未来 Linux CI/环境跑过后再记录。测试是 service 层故障注入，不是真实外部编辑器或 Desktop UI 集成。
+
+既有正常/无效 JSON/并发/读回失败/RPC 边界测试继续通过。全量 `npm run check`: **115/115 tests**（比 99 基线新增 16：初版 P0 3、Lumen 第一轮后补 7、第二轮后补 5、第三轮后补 1），70 Markdown/418 links/22 JSON，build:check、Schema 55 例通过。
 
 ## 4. 原子性与安全边界（必须准确说明）
 
@@ -93,6 +96,6 @@ await ops.unlink(canonical);      // <-- 读检查之后、删除之前存在窗
 - 外部程序可在我们最终读回验证之后立即写入/替换原路径；`restored:true` 是验证时点的结果，不是对未来写入的保证。
 - quarantine 文件是普通同目录文件，受文件系统权限约束。恶意/提权进程可改隔离文件，无法防。
 - 已有的普通写入回滚路径（用写回旧文本）仍有“读检查—rename 替换”与不取锁外部写入者的传统 TOCTOU 风险；不是本轮新增，也未被本补丁宣称已消除。
-- 备份保留/自动清理仍未实现；隔离文件不会自动清理。不能为了清理而删最后恢复材料。真实 Windows 外部编辑器集成、磁盘满、文件系统错误注入与 UI 展示尚未验证。
+- 备份保留/自动清理仍未实现；隔离文件不会自动清理。不能为了清理而删最后恢复材料。真实外部编辑器/Desktop UI 集成、磁盘满/文件系统错误注入、POSIX 运行结果尚未验证。
 
 **结论：** 本轮将 missing-source 回滚从“读后 unlink 存在 TOCTOU”改为更安全的 quarantine + 内容确认 + 无覆盖 restore，并增加明确失败分类/恢复材料；它不是对所有恶意或非合作写入者的绝对并发保证。等待 Lumen 复看和实际复跑，不提前批准或发布。

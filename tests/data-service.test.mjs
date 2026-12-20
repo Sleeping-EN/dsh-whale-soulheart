@@ -455,7 +455,7 @@ test('missing-source rollback does not delete a file created after quarantine in
   });
 });
 
-test('external replacement before the quarantine rename is restored without overwriting it', async () => {
+test('in-place rewrite before the quarantine rename is restored without overwriting it', async () => {
   await withTempDir(async (dir) => {
     const h = harness(dir);
     await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
@@ -498,6 +498,64 @@ test('external replacement before the quarantine rename is restored without over
     assert.equal(result.reason, 'concurrent-change');
     assert.equal(result.externalFileRestored, true);
     assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+    assert.equal((await fsp.readdir(dir)).some((name) => name.includes('rollback-quarantine')), false);
+  });
+});
+
+test('external atomic rename replacement before quarantine is restored without overwriting it', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: 'rename 原子替换' }, null, 2);
+    const replacementPath = path.join(dir, 'external-atomic-replacement.tmp');
+    await fsp.writeFile(replacementPath, newerText, 'utf8');
+
+    let failNextTargetRead = false;
+    let replaced = false;
+    let beforeReplacementStat;
+    let afterReplacementStat;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        rename: async (from, to) => {
+          if (!replaced) {
+            replaced = true;
+            beforeReplacementStat = await fsp.stat(from);
+            // A real external editor: write a separate file, then atomically
+            // rename it over the target (not an in-place writeFile on target).
+            await fsp.rename(replacementPath, from);
+            afterReplacementStat = await fsp.stat(from);
+          }
+          return await fsp.rename(from, to);
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(replaced, true);
+    assert.notEqual(beforeReplacementStat.ino, afterReplacementStat.ino);
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.reason, 'concurrent-change');
+    assert.equal(result.externalFileRestored, true);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+    assert.equal(JSON.parse(await fsp.readFile(h.file, 'utf8')).mood, 'rename 原子替换');
+    await assert.rejects(fsp.access(replacementPath), (error) => error.code === 'ENOENT');
     assert.equal((await fsp.readdir(dir)).some((name) => name.includes('rollback-quarantine')), false);
   });
 });

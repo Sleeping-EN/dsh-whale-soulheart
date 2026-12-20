@@ -87,6 +87,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 需要 DSH 0.3.0-rc.4（本版本仅在 Windows 实测）。通过 DSH 的插件管理安装已发布的 `dsh-whale-soulheart@4.0.3` 或对应 Release tarball；命令行形式类似 `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`，具体以所用 DSH 版本为准。启用后打开侧栏 **Soulheart → 数据源**，选择已有文件或明确创建/导入；没有 `rhythm.json` 也可启动。
 
+4.1 开发分支已验证 Agent 安装入口：直接对 Agent 说“请帮我安装并启用 Soulheart，先检查当前环境并说明将安装什么，我确认后再安装并验证真的可用”。Agent 使用 DSH 内置 `plugin_manager`（每次操作需当次审批），安装后实际调用 `soulheart_readiness`，不能只以命令成功报完成。步骤、干净环境试点结果和限制见 [4.1 Agent 安装与启用流程](docs/4.1/4.1-agent-installation.md)。**该试点使用本地开发目录；npm 上没有 4.1.0。**
+
 ## 项目简介
 
 Soulheart 是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。它希望通过时间、日常、记忆与陪伴，让连续性有可记录、可检查的基础。4.0.x 已交付的是双模式与数据安全基础，不是完整的 A–H 运行系统，也不宣称 AI 拥有意识或人类情感。
@@ -128,7 +130,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 
 ## 版本
 
-当前版本 **4.0.3**（2026-12-20 正式发布的维护版本；修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试）。功能基线为 2026-12-19 正式发布的 4.0.0；4.0.2 是上一备份恢复安全补丁。v4.1 目前只有预发布规划，没有代码实现、包或标签。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
+当前版本 **4.0.3**（2026-12-20 正式发布的维护版本；修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试）。功能基线为 2026-12-19 正式发布的 4.0.0；4.0.2 是上一备份恢复安全补丁。v4.1 正在 `feature/4.1-productization` 开发分支实现，已有可运行代码和测试，但**没有 4.1.0 包、标签或发布**；已验证范围与未完成项见 [4.1 实现状态快照](docs/4.1/4.1-implementation-status.md)。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
 
 ## 许可证
 

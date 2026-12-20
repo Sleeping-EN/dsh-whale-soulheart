@@ -85,6 +85,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.3` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
 
+The 4.1 development branch has also been piloted with a natural-language Agent install in a clean DSH profile: ask your Agent to inspect, explain the plan, install via DSH's built-in `plugin_manager` with per-action approval, then actually call `soulheart_readiness`; a successful command alone is not accepted as working. Steps, clean-profile results and limits are in the [4.1 Agent installation guide](docs/4.1/4.1-agent-installation.md) (Chinese). **The pilot used a local development directory; no 4.1.0 package exists on npm.**
+
 ## What Soulheart is
 
 Soulheart is an open-source continuity and companionship framework for DeepSeek Harness (DSH). Its long-term direction is to give continuity a recordable, inspectable foundation through time, everyday life, memory, and companionship. What 4.0.x actually ships is the dual-mode and data-safety foundation—not the complete A–H runtime, and it does not assert that an AI has consciousness or human feelings.
@@ -126,7 +128,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. v4.1 is in development on `feature/4.1-productization`: it has runnable code and tests, but **no 4.1.0 package, tag, or release**. See the [4.1 implementation status](docs/4.1/4.1-implementation-status.md) for verified scope and gaps. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

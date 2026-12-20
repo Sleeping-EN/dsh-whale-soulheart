@@ -30,6 +30,7 @@
 - **变更历史损坏恢复（F-01 完成）：** Start 的损坏警告新增两步“隔离损坏历史并重新开始”控件，经 `changes.resetHistory`（必须 `confirm:true`）把损坏文件改名到同目录 `.corrupt-…` 隔离保存（不覆盖），清除阻塞/告警，状态文件不变；后续修改可重新写入有效历史。新增 service/RPC 测试与真实 DSH UI 验证。
 - **变更历史隐私留存与清空（F-02 部分）：** 新增隐私留存政策；`plan-history.save()` 写入时仅保留每域最新100条与30天内记录；Start 新增两步确认的“清空已保存的修改历史”（`changes.clearHistory {confirm:true}`），删除已保存历史文件与内存记录但不改 state/备份；测试覆盖上限、年龄裁剪、确认与 RPC，真实 DSH UI 验证清空成功。绝对路径/隔离文件清理/隐私 canary 日志仍为后续项。
 - **DSH 版本兼容判断（F-03）：** readiness 使用与 DSH 一致的 semver + includePrerelease 规则：有 `engines.dsh` 时单独判定（含 workspace 不兼容），否则检查所有 `@deepseek-ai/dsh*` peer（peer 的 `workspace:*|^|~` 表示当前运行时）；输出 requirements/unmet/requirementSource，invalid manifest 保守标记；新增 `semver@7.8.6` 运行时依赖。默认仍仅声明 Windows/DSH 0.3.0-rc.4 实测，DSH 官方安装/启动结果保持权威，无自动版本豁免。
+- **历史隔离留存与路径显示（F-02 续）：** 每次再次隔离同一域的损坏历史时，仅保留最新5份 `.corrupt-*`（更旧文件删除并报告）；Start 的初始化变更行只显示目标文件名，不再展示完整绝对路径（完整路径仍留在本地 history/snapshot 供撤销校验）。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 
 ## [4.0.3] - 2026-12-20

@@ -9,6 +9,7 @@ import path from 'node:path';
 export const PLAN_HISTORY_VERSION = 1;
 export const PLAN_HISTORY_MAX_RECORDS = 100;
 export const PLAN_HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+export const PLAN_HISTORY_MAX_QUARANTINES = 5;
 const PERSISTED_STATUSES = new Set(['applied', 'undone', 'undo-partial']);
 
 function plainObject(value) {
@@ -114,9 +115,27 @@ export function createPlanHistory(filePath = null) {
     } catch {
       return { ok: false, code: 'history-reset-failed' };
     }
+    const removedQuarantines = [];
+    try {
+      const directory = path.dirname(filePath);
+      const prefix = `${path.basename(filePath)}.corrupt-`;
+      const entries = fs.readdirSync(directory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.startsWith(prefix))
+        .map((entry) => {
+          const fullPath = path.join(directory, entry.name);
+          return { name: entry.name, fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs };
+        })
+        .sort((left, right) => right.mtimeMs - left.mtimeMs || right.name.localeCompare(left.name));
+      for (const old of entries.slice(PLAN_HISTORY_MAX_QUARANTINES)) {
+        try {
+          fs.unlinkSync(old.fullPath);
+          removedQuarantines.push(old.name);
+        } catch { /* an old quarantine that cannot be removed is left in place */ }
+      }
+    } catch { /* quarantine pruning is best-effort and must not undo a successful rename */ }
     blockedByLoad = false;
     warning = null;
-    return { ok: true, reset: true, quarantinedPath };
+    return { ok: true, reset: true, quarantinedPath, removedQuarantines };
   }
 
   function clear() {

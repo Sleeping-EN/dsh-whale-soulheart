@@ -213,6 +213,29 @@ test('explicit confirmed reset quarantines corrupt history and allows future his
   });
 });
 
+test('quarantine retention keeps the newest five corrupt history copies per domain', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'history.json');
+    const quarantined = [];
+    let lastRemoved = [];
+    for (let i = 0; i < 6; i += 1) {
+      await fsp.writeFile(file, `{"version":1,"plans":[${i}`, 'utf8');
+      const history = createPlanHistory(file);
+      assert.deepEqual(history.load(), []);
+      const outcome = history.reset();
+      assert.equal(outcome.ok, true);
+      quarantined.push(outcome.quarantinedPath);
+      lastRemoved = outcome.removedQuarantines;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const left = (await fsp.readdir(dir)).filter((name) => name.startsWith('history.json.corrupt-'));
+    assert.equal(left.length, 5);
+    assert.equal(lastRemoved.includes(path.basename(quarantined[0])), true);
+    assert.equal(left.includes(path.basename(quarantined[5])), true);
+    assert.equal(await fsp.readFile(quarantined[5], 'utf8'), '{"version":1,"plans":[5');
+  });
+});
+
 test('plan history retention keeps only the newest 100 records and drops records older than 30 days', async () => {
   await withTempDir(async (dir) => {
     const file = path.join(dir, 'retention.json');

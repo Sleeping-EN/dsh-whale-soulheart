@@ -39,7 +39,12 @@ export function createChangeService({ setupService, scheduleService, dailyServic
       const outcome = service?.resetHistory?.();
       if (!outcome) continue;
       if (!outcome.ok) return { ...outcome, quarantined };
-      if (outcome.reset) quarantined.push({ service: name, quarantinedPath: outcome.quarantinedPath });
+      if (outcome.reset) {
+        quarantined.push({
+          service: name, quarantinedPath: outcome.quarantinedPath,
+          removedQuarantines: outcome.removedQuarantines ?? [],
+        });
+      }
     }
     return { ok: true, reset: quarantined.length > 0, quarantined };
   }

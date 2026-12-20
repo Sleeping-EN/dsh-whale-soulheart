@@ -1432,7 +1432,7 @@ window.__ModuleLoader__.load({
                 ? `${plan.before.sleep_at}–${plan.before.wake_at} → ${plan.after.sleep_at}–${plan.after.wake_at}`
                 : plan.kind === 'update-daily-plan'
                   ? `${JSON.stringify(plan.before)} → ${JSON.stringify(plan.after)}`
-                  : plan.targetPath;
+                  : (String(plan.targetPath ?? '').split(/[\\/]/).filter(Boolean).pop() || '');
               const confirming = confirmId === plan.planId;
               return h('li', { key: plan.planId },
                 `${kind} · ${detail} · ${planStatus(plan)}`,

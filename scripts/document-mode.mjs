@@ -21,6 +21,8 @@ Usage:
   node scripts/document-mode.mjs set <file> <field> <value> [--json-value] [--dry-run]
   node scripts/document-mode.mjs import <source> <destination>
   node scripts/document-mode.mjs export <source> <destination> [--overwrite]
+  node scripts/document-mode.mjs backups <file> [--json]
+  node scripts/document-mode.mjs restore <file> <backupName> [--dry-run]
 
 Notes:
   - status never writes. It reports runtime, data state and a next step; --json prints the structured readiness.
@@ -28,6 +30,7 @@ Notes:
   - set replaces one top-level field; without --json-value the value is a string.
   - set/init/import/export use a backup + atomic write + readback for existing data.
   - import never overwrites; export only overwrites with the explicit --overwrite flag.
+  - backups lists matching state backups; restore writes a validated backup back with a revision check and makes a new backup.
   - user extensions are validated separately: node scripts/check-extension.mjs <file>`;
 
 function fail(message, code = 1) {
@@ -270,6 +273,82 @@ async function exportCommand(args) {
   console.log(JSON.stringify({ ok: true, exported: destination, source: source.absolute, backupPath: written.backupPath, sha256: written.revision }, null, 2));
 }
 
+async function listBackupsFor(filePath) {
+  const directory = path.dirname(filePath);
+  const base = path.basename(filePath);
+  const prefix = `${base}.bak-`;
+  let entries;
+  try {
+    entries = await fsp.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    throw Object.assign(new Error(`backups-failed: cannot list ${directory} (${error?.code ?? 'UNKNOWN'})`), { exitCode: 2 });
+  }
+  const backups = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.startsWith(prefix)) continue;
+    try {
+      const stat = await fsp.stat(path.join(directory, entry.name));
+      backups.push({ name: entry.name, bytes: stat.size, modifiedAt: stat.mtime.toISOString() });
+    } catch { /* vanished or unreadable entry: omit from listing */ }
+  }
+  backups.sort((left, right) => Date.parse(right.modifiedAt) - Date.parse(left.modifiedAt) || left.name.localeCompare(right.name));
+  return backups;
+}
+
+async function backupsCommand(args) {
+  const { positionals, flags } = parseFlags(args);
+  if (positionals.length !== 1 || [...flags].some((flag) => flag !== '--json')) { fail(USAGE, 2); return; }
+  const absolute = path.resolve(positionals[0]);
+  const backups = await listBackupsFor(absolute);
+  if (flags.has('--json')) {
+    console.log(JSON.stringify({ ok: true, file: absolute, backups }, null, 2));
+    return;
+  }
+  console.log(`Backups for ${absolute} (${backups.length})`);
+  for (const backup of backups) console.log(`- ${backup.name} — ${backup.bytes} bytes — ${backup.modifiedAt}`);
+  if (backups.length === 0) console.log('No backup files found.');
+}
+
+async function restoreCommand(args) {
+  const { positionals, flags } = parseFlags(args);
+  if (positionals.length !== 2 || [...flags].some((flag) => flag !== '--dry-run')) { fail(USAGE, 2); return; }
+  const absolute = path.resolve(positionals[0]);
+  const backupName = positionals[1];
+  if (path.basename(backupName) !== backupName || !backupName.startsWith(`${path.basename(absolute)}.bak-`)) {
+    fail(`invalid-backup-name: ${backupName}`, 2);
+    return;
+  }
+  const backup = await readValidated(path.join(path.dirname(absolute), backupName));
+  let expectedRevision = null;
+  let currentExists = false;
+  try {
+    expectedRevision = contentRevision(await fsp.readFile(absolute, 'utf8'));
+    currentExists = true;
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      fail(`read-failed: cannot inspect ${absolute} (${error?.code ?? 'UNKNOWN'})`, 2);
+      return;
+    }
+  }
+  if (flags.has('--dry-run')) {
+    console.log(JSON.stringify({
+      ok: true, dryRun: true, file: absolute, restoreFrom: backupName,
+      currentExists, currentRevision: expectedRevision, backupRevision: backup.revision,
+    }, null, 2));
+    return;
+  }
+  const written = await writeStateTextAtomically(absolute, backup.text, { expectedRevision });
+  if (!written.ok && written.code === 'revision-conflict') {
+    fail('revision-conflict: the file changed; refusing to restore without overwriting it');
+    return;
+  }
+  await verifyWrite(written, absolute);
+  console.log(JSON.stringify({
+    ok: true, file: absolute, restored: backupName,
+    backupPath: written.backupPath, sha256: written.revision,
+  }, null, 2));
+}
+
 const [command, ...rest] = process.argv.slice(2);
 try {
   switch (command) {
@@ -279,6 +358,8 @@ try {
     case 'set': await setCommand(rest); break;
     case 'import': await importCommand(rest); break;
     case 'export': await exportCommand(rest); break;
+    case 'backups': await backupsCommand(rest); break;
+    case 'restore': await restoreCommand(rest); break;
     case 'help': case '--help': console.log(USAGE); break;
     default: fail(USAGE, 2);
   }

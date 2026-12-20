@@ -13,6 +13,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 node scripts/document-mode.mjs set .\rhythm.json pending '["一件小事"]' --json-value
 node scripts/document-mode.mjs import .\from-backup.json .\imported.json
 node scripts/document-mode.mjs export .\rhythm.json .\exported.json
+node scripts/document-mode.mjs backups .\rhythm.json
+node scripts/document-mode.mjs restore .\rhythm.json .\rhythm.json.bak-...
 node scripts/check-rhythm.mjs .\rhythm.json
 node scripts/check-extension.mjs .\my-extension.json
 ```
@@ -23,6 +25,8 @@ node scripts/check-extension.mjs .\my-extension.json
 - `set <file> <field> <value>`：修改一个顶层字段；同名未知字段也会保留。默认把 value 当作字符串，`--json-value` 解析 JSON 值；`--dry-run` 只校验不写。
 - `import`：先按共享 Schema 校验来源，再写入**不存在**的新目标；不覆盖。
 - `export`：校验后原样导出；目标已存在时拒绝，只有显式 `--overwrite` 才能覆盖，覆盖前自动备份。
+- `backups <file> [--json]`：列出该文件匹配的自动备份；不读取/修改无关文件。
+- `restore <file> <backupName> [--dry-run]`：校验备份名（仅同目录的 `<file>.bak-…`）和备份内容，按当前文件 revision 做并发保护，再原子写回并回读验证。恢复前当前内容也会被备份；文件已被别的写入改动时拒绝覆盖。`--dry-run` 只显示 revision 关系。
 - 状态写入使用与 Plugin Mode 相同的 canonical path / Windows 命名管道锁 / revision / 备份 / 原子替换 / 回读验证；保留 BOM 和未知字段。并发下旧 revision 会被拒绝，不静默覆盖。
 - 用户规则仍放在独立扩展文件中：`check-extension.mjs` 可校验、打印模板或 `--init` 创建；插件不执行自定义模块，官方默认文件不被改写。
 

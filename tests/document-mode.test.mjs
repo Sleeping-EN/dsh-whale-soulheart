@@ -180,3 +180,45 @@ test('Document Mode status reports readiness without writing and guides safe ini
     assert.match(human.stdout, /Document Mode does not require DSH/);
   });
 });
+
+test('Document Mode lists backups and restores a validated backup with a revision check', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'rhythm.json');
+    const init = run(dir, ['init', file, '--date', '2026-02-03', '--sleep-at', '22:45', '--wake-at', '06:30']);
+    assert.equal(init.code, 0, init.stderr);
+    const original = await fsp.readFile(file, 'utf8');
+    const set = run(dir, ['set', file, 'mood', '新内容']);
+    assert.equal(set.code, 0, set.stderr);
+    const setResult = JSON.parse(set.stdout);
+    const backupName = path.basename(setResult.backupPath);
+    const changed = await fsp.readFile(file, 'utf8');
+
+    const listed = run(dir, ['backups', file, '--json']);
+    assert.equal(listed.code, 0, listed.stderr);
+    const listing = JSON.parse(listed.stdout);
+    assert.equal(listing.ok, true);
+    assert.equal(listing.backups.some((backup) => backup.name === backupName), true);
+
+    const dry = run(dir, ['restore', file, backupName, '--dry-run']);
+    assert.equal(dry.code, 0, dry.stderr);
+    assert.match(dry.stdout, /"dryRun": true/);
+    assert.equal(await fsp.readFile(file, 'utf8'), changed);
+
+    const restored = run(dir, ['restore', file, backupName]);
+    assert.equal(restored.code, 0, restored.stderr);
+    const restoredResult = JSON.parse(restored.stdout);
+    assert.equal(restoredResult.ok, true);
+    assert.equal(restoredResult.restored, backupName);
+    assert.equal(await fsp.readFile(file, 'utf8'), original);
+    assert.equal(typeof restoredResult.backupPath, 'string');
+    assert.equal(await fsp.readFile(restoredResult.backupPath, 'utf8'), changed);
+
+    const invalid = run(dir, ['restore', file, '..\\outside.json']);
+    assert.notEqual(invalid.code, 0);
+    assert.equal(await fsp.readFile(file, 'utf8'), original);
+    const missing = run(dir, ['restore', file, 'rhythm.json.bak-not-found']);
+    assert.notEqual(missing.code, 0);
+    assert.match(missing.stderr, /read-failed/);
+    assert.equal(await fsp.readFile(file, 'utf8'), original);
+  });
+});

@@ -10,9 +10,11 @@
 >
 > **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.3 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.4 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Current release (released 2026-12-20): 4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — fixes a Windows state-lock path-canonicalization race that could make an atomic rename fail with EPERM, and adds regression tests. Windows CI stability maintenance only; no 4.1 features. See [CHANGELOG](CHANGELOG.md).
+**Current release (released 2026-12-21): 4.0.4** — [GitHub Release v4.0.4](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.4) · [npm `dsh-whale-soulheart@4.0.4`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.4) — documentation-sync patch: updates the public 4.1 preview and current release pointers; no runtime code changes. See [CHANGELOG](CHANGELOG.md).
+
+**Previous maintenance release (2026-12-20): 4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — fixes a Windows state-lock path-canonicalization race that could make an atomic rename fail with EPERM, and adds regression tests. Windows CI stability maintenance only; no 4.1 features.
 
 **Feature baseline (4.0.0, released 2026-12-19):** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
 
@@ -20,15 +22,15 @@
 
 ## v4.1 in development — productization
 
-**The current stable release is 4.0.3. 4.1 is still in development and verification, and has not been released.**
+**The current stable release is 4.0.4. 4.1 is still in development and verification, and has not been released.**
 
 4.1 is about productization: making Soulheart genuinely usable by ordinary people — installation, initialization, customization, and continued use. Document Mode and Plugin Mode work in parallel. Operations follow preview, user authorization, then apply, with undo. Data stays local and can be backed up and restored.
 
 The broader memory ecosystem — including Memory Core and Memory Bridge — belongs to the 4.2 direction and is not part of the 4.1 release. See the [Roadmap](ROADMAP.md) for the current 4.1 scope. Unverified capabilities are not stated as implemented.
 
-## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.3 current maintenance)
+## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.4 current maintenance)
 
-**The current release is 4.0.3 (released 2026-12-20); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
+**The current release is 4.0.4 (released 2026-12-21, documentation-sync patch); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
 
 **Implemented across 4.0.x (since the 4.0.0 feature baseline):**
 
@@ -112,7 +114,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current stable version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. **4.1 is still in development and verification, and has not been released.** Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current stable version: 4.0.4 (released 2026-12-21 documentation-sync patch; no runtime code changes).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. **4.1 is still in development and verification, and has not been released.** Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

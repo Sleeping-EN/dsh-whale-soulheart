@@ -12,9 +12,11 @@
 >
 > **代码负责可靠性，协议负责开放性，用户负责最终授权。**
 
-**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.0.3 当前正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
+**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.0.4 当前正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
 
-**当前正式版本（2026-12-20 发布）：4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — 修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试；仅 Windows CI 稳定性维护，不含 4.1 新功能。详见 [CHANGELOG](CHANGELOG.md)。
+**当前正式版本（2026-12-21 发布）：4.0.4** — [GitHub Release v4.0.4](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.4) · [npm `dsh-whale-soulheart@4.0.4`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.4) — 文档同步补丁：更新公开的 4.1 预告与当前版本说明；无运行时代码变化。详见 [CHANGELOG](CHANGELOG.md)。
+
+**上一维护版本（2026-12-20 发布）：4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — 修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试；仅 Windows CI 稳定性维护，不含 4.1 新功能。
 
 **功能基线（2026-12-19 发布的 4.0.0）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
 
@@ -22,15 +24,15 @@
 
 ## v4.1 开发中 — 产品化
 
-**当前正式版是 4.0.3；4.1 尚在开发与查验阶段，尚未发布。**
+**当前正式版是 4.0.4；4.1 尚在开发与查验阶段，尚未发布。**
 
 4.1 在做的是产品化：让普通用户真正安装、初始化、客制化并持续使用 Soulheart。Document Mode 与 Plugin Mode 并行；操作先预览，经用户授权后再应用，并可撤销。数据保存在本地，可备份、可恢复。
 
 更广的记忆生态（包括 Memory Core、Memory Bridge）属于 4.2 方向，不在 4.1 的发行范围内。具体范围见 [Roadmap](ROADMAP.md)；未验证的能力不会写成已实现。
 
-## 4.0.x 当前正式版本 — 双模式基础（4.0.0 首发，4.0.3 当前维护）
+## 4.0.x 当前正式版本 — 双模式基础（4.0.0 首发，4.0.4 当前维护）
 
-**当前正式版本为 4.0.3（2026-12-20 发布）；4.0.0（2026-12-19 发布）是功能基线。** 已测试兼容范围：**Windows + DSH 0.3.0-rc.4**（`engines.dsh` 精确限定）。其他 DSH 版本和其他平台未声明同等兼容。
+**当前正式版本为 4.0.4（2026-12-21 发布，文档同步补丁）；4.0.0（2026-12-19 发布）是功能基线。** 已测试兼容范围：**Windows + DSH 0.3.0-rc.4**（`engines.dsh` 精确限定）。其他 DSH 版本和其他平台未声明同等兼容。
 
 **4.0.x 已实现（自 4.0.0 功能基线）：**
 
@@ -114,7 +116,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 
 ## 版本
 
-当前正式版是 **4.0.3**（2026-12-20 发布的维护版本；修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试）。功能基线为 2026-12-19 发布的 4.0.0；4.0.2 是上一备份恢复安全补丁。**4.1 尚在开发与查验阶段，尚未发布。** 自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
+当前正式版是 **4.0.4**（2026-12-21 发布的文档同步补丁，无运行时代码变化）。功能基线为 2026-12-19 发布的 4.0.0；4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的备份恢复安全补丁。**4.1 尚在开发与查验阶段，尚未发布。** 自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
 
 ## 许可证
 

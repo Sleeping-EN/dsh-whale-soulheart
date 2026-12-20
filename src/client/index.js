@@ -216,9 +216,10 @@ window.__ModuleLoader__.load({
         'start.untested': '尚未验证（不作兼容声明）',
         'start.notDetected': '未检测',
         'start.npmOptional': '未检测（运行期不需要）',
-        'start.dshMatches': '与插件声明一致',
-        'start.dshMismatch': '与插件声明不一致',
-        'start.dshUnverified': '插件已加载，但无法读取运行时版本',
+    'start.dshMatches': '与插件声明一致',
+    'start.dshMismatch': '与插件声明不一致',
+    'start.dshInvalidManifest': '插件声明中的 DSH 版本要求无法读取',
+    'start.dshUnverified': '插件已加载，但无法读取运行时版本',
         'start.dshNotDetected': 'Document Mode 不需要 DSH',
         'start.mode.plugin': 'DSH 插件模式',
         'start.mode.document': '独立 Document Mode（命令行）',
@@ -482,9 +483,10 @@ window.__ModuleLoader__.load({
         'start.untested': 'Not yet verified (no compatibility claim)',
         'start.notDetected': 'Not detected',
         'start.npmOptional': 'Not detected (not required at runtime)',
-        'start.dshMatches': 'Matches the plugin declaration',
-        'start.dshMismatch': 'Does not match the plugin declaration',
-        'start.dshUnverified': 'Plugin loaded, but runtime version could not be read',
+    'start.dshMatches': 'Matches the plugin declaration',
+    'start.dshMismatch': 'Does not match the plugin declaration',
+    'start.dshInvalidManifest': 'The plugin manifest has an unreadable DSH requirement',
+    'start.dshUnverified': 'Plugin loaded, but runtime version could not be read',
         'start.dshNotDetected': 'Document Mode does not require DSH',
         'start.mode.plugin': 'DSH Plugin Mode',
         'start.mode.document': 'Independent Document Mode (CLI)',
@@ -1269,8 +1271,11 @@ window.__ModuleLoader__.load({
       const dsh = readiness.runtime.dsh;
       let dshValue = t('start.dshNotDetected');
       if (dsh?.detected) {
+        const requirementText = dsh.requirements && Object.keys(dsh.requirements).length
+          ? `（${Object.entries(dsh.requirements).map(([key, value]) => `${key} ${value}`).join('，')}）` : '';
         dshValue = `${dsh.detected} · ${dsh.status === 'matches' ? t('start.dshMatches')
-          : dsh.status === 'mismatch' ? t('start.dshMismatch') : t('start.dshUnverified')}`;
+          : dsh.status === 'mismatch' ? t('start.dshMismatch')
+          : dsh.status === 'invalid-manifest' ? t('start.dshInvalidManifest') : t('start.dshUnverified')}${requirementText}`;
       } else if (readiness.modes.plugin.available) {
         dshValue = t('start.dshUnverified');
       }

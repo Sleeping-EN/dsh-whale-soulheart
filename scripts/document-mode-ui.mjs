@@ -109,6 +109,7 @@ function readinessFor(filePath, current) {
   return buildReadiness({
     version: PACKAGE.version,
     engines: PACKAGE.engines,
+    peerDependencies: PACKAGE.peerDependencies,
     runtime: collectRuntimeInfo(),
     state,
     modes: { document: true, plugin: false },

@@ -179,6 +179,7 @@ export function createDataService({
     const readiness = buildReadiness({
       version: packageMetadata?.version ?? null,
       engines: packageMetadata?.engines ?? {},
+      peerDependencies: packageMetadata?.peerDependencies,
       runtime: collectRuntimeInfo({ env }),
       state: stateSnapshot.state,
       modes: { document: true, plugin: true },

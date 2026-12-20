@@ -141,6 +141,7 @@ async function statusCommand(args) {
   const readiness = buildReadiness({
     version: packageMetadata.version,
     engines: packageMetadata.engines,
+    peerDependencies: packageMetadata.peerDependencies,
     runtime: collectRuntimeInfo(),
     state,
     modes: { document: true, plugin: false },

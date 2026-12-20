@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import semver from 'semver';
 
 export const READINESS_SCHEMA_VERSION = 1;
 export const MINIMUM_NODE_MAJOR = 22;
@@ -16,6 +17,63 @@ function nodeMajor(version) {
 
 function nonEmpty(value) {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function plainRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Classify the DSH requirement using the same rules as DSH's own
+ * evaluatePluginCompatibility: engines.dsh decides alone when present,
+ * otherwise all @deepseek-ai/dsh* peer ranges apply. Prereleases participate
+ * (includePrerelease: true). Document Mode never requires DSH, so this is
+ * informational there; Plugin Mode uses it for warnings.
+ */
+export function evaluateDshCompatibility({ engines = {}, peerDependencies, runtimeVersion = null } = {}) {
+  const hasRuntime = nonEmpty(runtimeVersion);
+  if (!plainRecord(engines)) {
+    return { hasRequirement: true, status: 'invalid-manifest', source: null, requirements: {}, unmet: {} };
+  }
+  let source = null;
+  let malformed = false;
+  const requirements = {};
+  if (Object.hasOwn(engines, 'dsh')) {
+    source = 'engines.dsh';
+    if (typeof engines.dsh !== 'string') malformed = true;
+    else requirements['engines.dsh'] = engines.dsh;
+  } else if (peerDependencies !== undefined) {
+    if (!plainRecord(peerDependencies)) malformed = true;
+    else {
+      for (const [name, range] of Object.entries(peerDependencies)) {
+        if (name !== '@deepseek-ai/dsh' && !name.startsWith('@deepseek-ai/dsh-')) continue;
+        source = 'peerDependencies';
+        if (typeof range !== 'string') { malformed = true; break; }
+        requirements[name] = range;
+      }
+    }
+  }
+  if (malformed) {
+    return { hasRequirement: true, status: 'invalid-manifest', source, requirements, unmet: {} };
+  }
+  if (!source) {
+    return { hasRequirement: false, status: hasRuntime ? 'detected' : 'not-detected', source: null, requirements: {}, unmet: {} };
+  }
+  if (!hasRuntime) return { hasRequirement: true, status: 'unverified', source, requirements, unmet: {} };
+  if (semver.valid(runtimeVersion) === null) {
+    return { hasRequirement: true, status: 'unverified', source, requirements, unmet: {} };
+  }
+  const unmet = {};
+  for (const [name, range] of Object.entries(requirements)) {
+    const effective = source === 'peerDependencies' && ['workspace:^', 'workspace:~', 'workspace:*'].includes(range)
+      ? runtimeVersion : range;
+    if (!semver.satisfies(runtimeVersion, effective, { includePrerelease: true })) unmet[name] = range;
+  }
+  return {
+    hasRequirement: true,
+    status: Object.keys(unmet).length > 0 ? 'mismatch' : 'matches',
+    source, requirements, unmet,
+  };
 }
 
 /**
@@ -61,6 +119,7 @@ export function collectRuntimeInfo({
 export function buildReadiness({
   version = null,
   engines = {},
+  peerDependencies,
   runtime = {},
   state = null,
   modes = {},
@@ -72,13 +131,12 @@ export function buildReadiness({
   const platformTested = runtime.platform === 'win32';
   const pluginMode = modes.plugin === true;
   const documentMode = modes.document !== false;
-  const dshRequired = nonEmpty(engines.dsh) ? engines.dsh : null;
   const dshVersion = nonEmpty(runtime.dshVersion) ? runtime.dshVersion : null;
 
-  let dshStatus = 'not-detected';
-  if (dshVersion && dshRequired) dshStatus = dshVersion === dshRequired ? 'matches' : 'mismatch';
-  else if (dshVersion) dshStatus = 'detected';
-  else if (pluginMode) dshStatus = 'unverified';
+  const dshCompatibility = evaluateDshCompatibility({ engines, peerDependencies, runtimeVersion: dshVersion });
+  const dshStatus = dshCompatibility.hasRequirement
+    ? dshCompatibility.status
+    : (dshVersion ? 'detected' : (pluginMode ? 'unverified' : 'not-detected'));
 
   const stateStatus = typeof state?.status === 'string' ? state.status : 'unknown';
   const settingsStatus = typeof state?.settings === 'string' ? state.settings : null;
@@ -112,10 +170,15 @@ export function buildReadiness({
   const warnings = [];
   if (!platformTested) warnings.push('platform-untested');
   if (pluginMode && dshStatus === 'mismatch') warnings.push('dsh-version-mismatch');
+  if (pluginMode && dshStatus === 'invalid-manifest') warnings.push('dsh-requirement-invalid');
   if (pluginMode && dshStatus === 'unverified') warnings.push('dsh-version-unknown');
 
-  const dshEngine = dshRequired ? {
-    required: dshRequired,
+  const dshEngine = dshCompatibility.hasRequirement ? {
+    required: dshCompatibility.requirements['engines.dsh']
+      ?? Object.values(dshCompatibility.requirements)[0] ?? null,
+    requirements: dshCompatibility.requirements,
+    unmet: dshCompatibility.unmet,
+    requirementSource: dshCompatibility.source,
     detected: dshVersion,
     source: runtime.dshVersionSource ?? null,
     status: dshStatus,

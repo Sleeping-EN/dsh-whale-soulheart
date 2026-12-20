@@ -115,3 +115,84 @@ test('data service snapshot turns from needs-setup to ready after the confirmed 
     await fsp.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('readiness judges engines.dsh with DSH-style semver ranges including prereleases', () => {
+  const value = buildReadiness({
+    engines: { node: '>=22', dsh: '>=0.2.0 <0.4.0' }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(value.runtime.dsh.status, 'matches');
+  assert.equal(value.runtime.dsh.requirementSource, 'engines.dsh');
+  assert.equal(value.runtime.dsh.required, '>=0.2.0 <0.4.0');
+  assert.deepEqual(value.runtime.dsh.requirements, { 'engines.dsh': '>=0.2.0 <0.4.0' });
+  assert.deepEqual(value.runtime.dsh.unmet, {});
+  assert.equal(value.warnings.includes('dsh-version-mismatch'), false);
+
+  const mismatch = buildReadiness({
+    engines: { dsh: '^0.3.0' }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(mismatch.runtime.dsh.status, 'mismatch');
+  assert.deepEqual(mismatch.runtime.dsh.unmet, { 'engines.dsh': '^0.3.0' });
+  assert.ok(mismatch.warnings.includes('dsh-version-mismatch'));
+});
+
+test('readiness falls back to DSH peers only when engines.dsh is absent, matching DSH rules', () => {
+  const peers = {
+    '@deepseek-ai/dsh': '^0.3.0-rc.4',
+    '@deepseek-ai/dsh-api-remotes': '>=0.3.0-rc.1 <0.4.0',
+    'unrelated-peer': '0.0.0',
+  };
+  const fallback = buildReadiness({
+    engines: { node: '>=22' }, peerDependencies: peers, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(fallback.runtime.dsh.status, 'matches');
+  assert.equal(fallback.runtime.dsh.requirementSource, 'peerDependencies');
+  assert.deepEqual(Object.keys(fallback.runtime.dsh.requirements), ['@deepseek-ai/dsh', '@deepseek-ai/dsh-api-remotes']);
+  assert.equal(fallback.runtime.dsh.requirements['unrelated-peer'], undefined);
+
+  const precedence = buildReadiness({
+    engines: { dsh: '^0.4.0' }, peerDependencies: { '@deepseek-ai/dsh': '0.3.0-rc.4' }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(precedence.runtime.dsh.status, 'mismatch');
+  assert.deepEqual(precedence.runtime.dsh.requirements, { 'engines.dsh': '^0.4.0' });
+
+  const workspacePeer = buildReadiness({
+    engines: { node: '>=22' }, peerDependencies: { '@deepseek-ai/dsh': 'workspace:^' }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(workspacePeer.runtime.dsh.status, 'matches');
+  assert.deepEqual(workspacePeer.runtime.dsh.unmet, {});
+});
+
+test('readiness reports unverifiable or malformed DSH compatibility conservatively', () => {
+  const noRuntime = buildReadiness({
+    engines, runtime: runtime({ dshVersion: null }),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(noRuntime.runtime.dsh.status, 'unverified');
+  assert.ok(noRuntime.warnings.includes('dsh-version-unknown'));
+
+  const invalidRuntime = buildReadiness({
+    engines, runtime: runtime({ dshVersion: 'not-a-semver' }),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(invalidRuntime.runtime.dsh.status, 'unverified');
+  assert.ok(invalidRuntime.warnings.includes('dsh-version-unknown'));
+
+  const malformed = buildReadiness({
+    engines: { dsh: 42 }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: true },
+  });
+  assert.equal(malformed.runtime.dsh.status, 'invalid-manifest');
+  assert.ok(malformed.warnings.includes('dsh-requirement-invalid'));
+
+  const documentOnly = buildReadiness({
+    engines: { dsh: '^0.4.0' }, runtime: runtime(),
+    state: { status: 'ok', settings: 'ok' }, modes: { document: true, plugin: false },
+  });
+  assert.equal(documentOnly.warnings.includes('dsh-version-mismatch'), false);
+  assert.equal(documentOnly.runtime.dsh.status, 'mismatch');
+});

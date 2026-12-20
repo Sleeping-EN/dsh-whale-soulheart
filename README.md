@@ -12,13 +12,13 @@
 >
 > **代码负责可靠性，协议负责开放性，用户负责最终授权。**
 
-**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.0.0 正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
+**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.0.2 当前正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
 
-**功能基线（2026-12-19 正式发布）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
+**当前正式版本（2026-12-20 发布）：4.0.2** — [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — 修复 backup restore 验证失败后的回滚、missing-source 恢复、quarantine 并发保护与回读验证；不含 4.1 新功能。详见 [CHANGELOG](CHANGELOG.md)。
 
-**最新维护版本（2026-12-20 正式发布）：** [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — 修复 backup restore 验证失败后的回滚、missing-source 恢复、quarantine 并发保护与回读验证；不含 4.1 新功能。详见 [CHANGELOG](CHANGELOG.md)。
+**功能基线（2026-12-19 发布的 4.0.0）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
 
-**此前公开补丁（2026-12-20）：** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — 只修复插件详情页、locale、Client 头部和包内 README 的过期文案；无运行逻辑或协议变更。
+**更早的公开补丁（历史，2026-12-20）：** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — 只修复插件详情页、locale、Client 头部和包内 README 的过期文案；无运行逻辑或协议变更。
 
 ## v4.1 预发布公告 — Multi-Provider Memory Compatibility
 
@@ -36,11 +36,11 @@ v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可�
 
 **v4.1 规划与审计：** [Roadmap](ROADMAP.md) · [现状与 dsh-memory-engine 接口分析](docs/v4.1-memory-analysis.md) · [多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md) · [接口与版本兼容](docs/v4.1-interface-contract.md) · [权限与数据安全](docs/v4.1-permission-security.md) · [测试与实施阶段](docs/v4.1-testing-plan.md) · [未决技术问题](docs/v4.1-open-questions.md) · [作者自审](docs/v4.1-self-review.md)
 
-## 4.0.0 正式发布 — 双模式基础
+## 4.0.x 当前正式版本 — 双模式基础（4.0.0 首发，4.0.2 当前维护）
 
-**状态：已发布（2026-12-19）。** 已测试兼容范围：**Windows + DSH 0.3.0-rc.4**（`engines.dsh` 精确限定）。其他 DSH 版本和其他平台未声明同等兼容。
+**当前正式版本为 4.0.2（2026-12-20 发布）；4.0.0（2026-12-19 发布）是功能基线。** 已测试兼容范围：**Windows + DSH 0.3.0-rc.4**（`engines.dsh` 精确限定）。其他 DSH 版本和其他平台未声明同等兼容。
 
-**4.0.0 已实现：**
+**4.0.x 已实现（自 4.0.0 功能基线）：**
 
 - **Document Mode（无需 DSH）：** 共享 Schema + JSON 文件 + 独立 Node CLI；支持 `read / init / set / import / export` 和独立验证。
 - **DSH 原生插件模式：** Dashboard 的总览、数据源与模块页；可选已有文件、新建模板、导入、迁移预览与确认、备份列表与恢复；没有 `rhythm.json` 也可安装、启用并打开 Dashboard。
@@ -48,16 +48,16 @@ v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可�
 - **生命周期：** 真实 Electron 主窗口验证了原生文件选择器、禁用 → 重新启用、重启恢复；Windows 同机同 canonical 路径的协作写入者通过命名管道锁串行。
 - 详细证据与边界：[Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) · [第6轮证据](docs/evidence/round-6-final-blockers/README.md) · [Document Mode](docs/document-mode.md)。
 
-**4.0.0 未实现 / 必须保留的边界：**
+**4.0.x 未实现 / 必须保留的边界：**
 
 - **Phase 0 仍为 0/4**；心跳管理仍只读（查询已有匹配任务），不创建、续期、暂停、修改或删除任务；已投递不代表 AI 已完成。
 - **A–H 并非全部实现**（见下表）；没有完整记忆读写或注入、主动沟通或“全部模块已上线”。v4.1 也不自动承诺这些。
-- **没有 v4.1 memory 实现。** 4.0.0 没有可执行的 Memory Provider Interface、Adapter、自有 Memory Core 或记忆运行时；`dsh-memory-engine` 只出现在 F/H 协议依赖声明与旧文档提示中。v4.1 方向见上；其他 provider 仍需逐步适配。
+- **没有 v4.1 memory 实现。** 4.0.x 没有可执行的 Memory Provider Interface、Adapter、自有 Memory Core 或记忆运行时；`dsh-memory-engine` 只出现在 F/H 协议依赖声明与旧文档提示中。v4.1 方向见上；其他 provider 仍需逐步适配。
 - 并发/安全边界：Windows 命名管道仅协调同机、同 canonical 实际路径的 Soulheart 写入者；非 Windows 只有进程内队列；硬链接、UNC/跨机器仍不支持；Windows symlink 未实测；外部不取锁编辑仍有检查 → rename 的 TOCTOU 窗口。RPC 仍在 DSH owner Connection 边界内，不是独立 Agent/Session 隔离；`confirm:true` 不是身份认证。详见 [并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 
-## A–H 模块当前状态（4.0.0）
+## A–H 模块当前状态（4.0.x）
 
-| 模块 | 4.0.0 实际状态 |
+| 模块 | 4.0.x 实际状态 |
 | --- | --- |
 | A 作息与心跳 | 部分实现：只读状态与既有心跳任务查询；不管理、续期任务 |
 | B 梦与睡眠 | 仅协议字段与只读展示；无生成或后台写入 |
@@ -68,7 +68,7 @@ v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可�
 | G 主动沟通 | 仅文档协议；无调度或 Agent 注入 |
 | H 记忆联动 | 等待 Phase 0；不读、不写、不注入记忆；v4.1 自有 Memory Core 与 Provider 兼容是未实现规划 |
 
-完整事实见 [A–H 模块状态](docs/a-h-module-status.md)。[模块清单](docs/modules.md) 是早期文档协议草案；其中 `dsh-memory-engine` 的指定依赖属于旧规划，需与 v4.1“多 Provider + Soulheart 自有记忆”的方向统一，不能当作 4.0.0 运行时能力。
+完整事实见 [A–H 模块状态](docs/a-h-module-status.md)。[模块清单](docs/modules.md) 是早期文档协议草案；其中 `dsh-memory-engine` 的指定依赖属于旧规划，需与 v4.1“多 Provider + Soulheart 自有记忆”的方向统一，不能当作 4.0.x 运行时能力。
 
 ## 快速开始
 
@@ -90,7 +90,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ## 项目简介
 
-Soulheart 是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。它希望通过时间、日常、记忆与陪伴，让连续性有可记录、可检查的基础。4.0.0 已交付的是双模式与数据安全基础，不是完整的 A–H 运行系统，也不宣称 AI 拥有意识或人类情感。
+Soulheart 是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。它希望通过时间、日常、记忆与陪伴，让连续性有可记录、可检查的基础。4.0.x 已交付的是双模式与数据安全基础，不是完整的 A–H 运行系统，也不宣称 AI 拥有意识或人类情感。
 
 **项目署名**
 
@@ -121,11 +121,11 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 | [A–H 模块状态](docs/a-h-module-status.md) | 哪些部分实现、哪些仅协议定义、哪些等待 Phase 0 |
 | [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md) | 4.0.0 的审查、平台验证、Electron 复验与已知限制 |
 | [第6轮证据](docs/evidence/round-6-final-blockers/README.md) | Linux/Windows CI 与 Electron 复验记录 |
-| [更新日志](CHANGELOG.md) | 4.0.0 发布记录与 4.1 预发布规划 |
+| [更新日志](CHANGELOG.md) | 4.0.0–4.0.2 发布记录与 4.1 预发布规划 |
 | [参与贡献](CONTRIBUTING.md) | 问题反馈、文档修改与 Pull Request 流程 |
 | [版本规则](docs/versioning.md) | Semantic Versioning 约定 |
 
-旧版 3.x 文档协议指南（[modules](docs/modules.md)、[getting-started](docs/getting-started.md)、[heartbeat-prompt](docs/heartbeat-prompt.md)、[walkthrough](docs/walkthrough.md)）作为历史资料保留；它们描述的是早期手动文档方式，不代表 4.0.0 的插件功能，也不是 v4.1 的实现承诺。
+旧版 3.x 文档协议指南（[modules](docs/modules.md)、[getting-started](docs/getting-started.md)、[heartbeat-prompt](docs/heartbeat-prompt.md)、[walkthrough](docs/walkthrough.md)）作为历史资料保留；它们描述的是早期手动文档方式，不代表 4.0.x 的插件功能，也不是 v4.1 的实现承诺。
 
 ## 版本
 

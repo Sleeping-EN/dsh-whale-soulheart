@@ -22,7 +22,13 @@ export function canonicalStateFilePath(filePath) {
   let probe = absolute;
   for (;;) {
     try {
-      const real = fs.realpathSync.native(probe);
+      // This runs before the state lock is acquired. On Windows the native
+      // realpath opens the target with libuv's CreateFileW share mode 0,
+      // which temporarily blocks another writer's rename (EPERM). Node's JS
+      // realpath uses lstat/readlink (with FILE_SHARE_DELETE) instead.
+      const real = process.platform === 'win32'
+        ? fs.realpathSync(probe)
+        : fs.realpathSync.native(probe);
       return missingSuffix.length === 0 ? real : path.join(real, ...missingSuffix);
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;

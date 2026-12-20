@@ -130,7 +130,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current stable version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. The 4.1 development branch has an unpublished candidate **4.1.0-rc.1** with runnable code and tests, but **no tag, npm publication, or official Release**. See the [4.1 implementation status](docs/4.1/4.1-implementation-status.md) for verified scope and gaps. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current stable version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. The 4.1 development branch has an unpublished candidate **4.1.0-rc.2** with runnable code and tests, but **no tag, npm publication, or official Release**. See the [4.1 implementation status](docs/4.1/4.1-implementation-status.md) for verified scope and gaps. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

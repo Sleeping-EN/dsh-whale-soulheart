@@ -27,6 +27,7 @@ test('readiness reports ready for valid state and compatible runtime', () => {
   });
   assert.equal(value.overall, 'ready');
   assert.equal(value.nextStep.kind, 'view-overview');
+  assert.match(value.nextStep.guidance, /先给我看预览/);
   assert.equal(value.runtime.node.supported, true);
   assert.equal(value.runtime.platform.tested, true);
   assert.equal(value.runtime.dsh.status, 'matches');

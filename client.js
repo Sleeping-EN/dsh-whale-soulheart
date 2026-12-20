@@ -220,7 +220,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-    const VERSION = "4.1.0-rc.1";
+    const VERSION = "4.1.0-rc.2";
 
     const DICTIONARY = {
       zh: {
@@ -457,7 +457,7 @@ window.__ModuleLoader__.load({
         'start.agentReadyExample2': '请撤销刚才的作息修改。',
         'start.agentNeedsSetupExample': '请检查 Soulheart，预览安全默认初始化，并在写入前让我确认。',
         'start.agentSafety': 'Agent 会先读取状态或生成预览；真正写入前，DSH 会弹出授权请求。你可以拒绝；拒绝不会修改数据。',
-        'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化、作息（sleep_at / wake_at）和每日计划（today_plan / pending）修改。其他客制化仍在开发中。',
+        'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化、作息（sleep_at / wake_at）和每日计划（today_plan / pending）修改。其他客制化仍在开发中。如果 Agent 的修改被自动拒绝，请查看当前 DSH 会话的审批策略是否为“从不询问”；它需要允许你逐次确认。',
         'start.agentReadyExample3': '把今天的小计划改成“整理笔记”，待办只保留“写周报”和“散步”。',
         'start.changeTitle': '由 Agent 所做的最近修改',
         'start.changeEmpty': '还没有由 Agent 进行的修改。上面的示例会先预览，确认后才写入。',
@@ -725,7 +725,7 @@ window.__ModuleLoader__.load({
         'start.agentReadyExample2': 'Please undo the last quiet-hours change.',
         'start.agentNeedsSetupExample': 'Please check Soulheart, preview a safe default initialization, and ask me before writing.',
         'start.agentSafety': 'The Agent reads state or builds a preview first. DSH shows an approval request before any write. You can decline, and nothing is changed.',
-        'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization, quiet-hours (sleep_at / wake_at), and daily-plan (today_plan / pending) changes. Other customization is still in development.',
+        'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization, quiet-hours (sleep_at / wake_at), and daily-plan (today_plan / pending) changes. Other customization is still in development. If Agent changes are auto-rejected, check whether this DSH session approval policy is “Never ask”; it needs to allow your per-action confirmation.',
         'start.agentReadyExample3': 'Set today\'s plan to “tidy my notes” and keep only “write the weekly report” and “take a walk” as pending items.',
         'start.changeTitle': 'Recent Agent changes',
         'start.changeEmpty': 'No Agent changes yet. The examples above preview first and write only after confirmation.',

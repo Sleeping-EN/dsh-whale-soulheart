@@ -78,7 +78,7 @@ export function createSoulheartAgentTools({ ctx, setupService, scheduleService =
   const definitions = [
     {
       name: 'soulheart_readiness',
-      description: 'Read Soulheart readiness: real environment checks, data/settings state, available modes and the next safe step. Read-only; does not initialize or modify anything.',
+    description: 'Read Soulheart readiness: real environment checks, data/settings state, available modes and the next safe step. When overall is ready, tell the user nextStep.guidance so they know what to do next. Read-only; does not initialize or modify anything.',
       parameters: EMPTY_PARAMETERS,
       output: { schema: RESULT_SCHEMA, render: renderResult },
       execute: safe(async () => ({ ok: true, readiness: await setupService.readiness() })),

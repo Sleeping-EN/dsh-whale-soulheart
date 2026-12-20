@@ -215,10 +215,10 @@ async function importFileFromUi(filePath, body) {
     throw new HttpError(400, 'invalid-state', `这个文件不是有效的 Soulheart 状态（${parsed.status}）。`);
   }
   const current = await readCurrent(filePath);
-  if (current.status !== 'missing') throw new HttpError(409, 'target-exists', '目标文件已经存在；此界面不会覆盖它。');
+  if (current.status !== 'missing') throw new HttpError(409, 'target-exists', '目标文件已经存在，不会覆盖它。要导入到别处：请在上方“文件绝对路径”里填一个尚不存在的新路径，点“切换到这个路径”，再重新导入。');
   const written = await writeStateTextAtomically(filePath, body.text, { expectedRevision: null });
   if (!written.ok) {
-    if (written.code === 'revision-conflict') throw new HttpError(409, 'target-exists', '目标文件已经存在；此界面不会覆盖它。');
+    if (written.code === 'revision-conflict') throw new HttpError(409, 'target-exists', '目标文件已经存在，不会覆盖它。要导入到别处：请在上方“文件绝对路径”里填一个尚不存在的新路径，点“切换到这个路径”，再重新导入。');
     throw new HttpError(500, written.code ?? 'write-failed', '导入失败，目标文件没有被覆盖。');
   }
   await verifyWritten(filePath, written.revision);

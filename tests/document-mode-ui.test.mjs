@@ -197,6 +197,7 @@ test('Document Mode UI exports valid raw state and imports validated JSON only i
       result = await api(ui, 'import', { confirm: true, text });
       assert.equal(result.status, 409);
       assert.equal(result.body.code, 'target-exists');
+      assert.match(result.body.message, /切换到这个路径/);
       assert.equal(await fsp.readFile(file, 'utf8'), text);
     } finally { await ui.close(); }
   });

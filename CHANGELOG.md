@@ -8,6 +8,17 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.1.0-rc.2] - 2026-12-21 (unpublished candidate)
+
+> 状态：**4.1.0 候选包，尚未发布；未打 tag、未 npm publish。** 此版本包含第一轮真实独立用户测试后的可用性文案修正，尚无发布批准。
+
+### Fixed — usability (from the first independent session)
+
+- `soulheart_readiness` 在 `overall:"ready"` 时返回 `nextStep.guidance`，直接说明可以打开总览，或对 Agent 说一句示例修改并在写入前要求预览；readiness 工具说明要求 Agent 转达这个下一步。
+- Document Mode 导入时若目标文件已存在，明确提示到上方“文件绝对路径”填一个尚不存在的新路径、点“切换到这个路径”再导入；仍绝不覆盖。
+- Start 页 Agent 接入范围下补充审批策略提示：若修改被自动拒绝，检查 DSH 当前会话是否设为“从不询问”，它需要允许逐次确认。
+- 测试任务卡补充可直接照做的 Document Mode 打开、导入到新路径与拒绝/错误恢复步骤（测试材料，非产品功能）。
+
 ## [4.1.0-rc.1] - 2026-12-20 (unpublished candidate)
 
 > 状态：**4.1.0 候选包，尚未发布；未打 tag、未 npm publish。** 当前正式稳定版本仍是 4.0.3。候选验证与发布前缺口见 [4.1 实现状态快照](docs/4.1/4.1-implementation-status.md)。

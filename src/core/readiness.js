@@ -189,7 +189,12 @@ export function buildReadiness({
     checkedAt: now().toISOString(),
     packageVersion: version,
     overall,
-    nextStep: { kind: nextStep },
+    nextStep: {
+      kind: nextStep,
+      ...(nextStep === 'view-overview' ? {
+        guidance: '已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。',
+      } : {}),
+    },
     warnings,
     runtime: {
       node: { version: runtime.node ?? null, minimumMajor: MINIMUM_NODE_MAJOR, supported: nodeSupported },

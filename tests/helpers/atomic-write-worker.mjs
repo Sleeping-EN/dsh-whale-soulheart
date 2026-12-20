@@ -1,7 +1,9 @@
 import fsp from 'node:fs/promises';
 import { writeStateAtomically } from '../../src/host/state-file.js';
+import { diagnosticLog } from '../../src/host/diagnostic-log.js';
 
 const [mode, file, expectedRevision, mood, readyFile, goFile] = process.argv.slice(2);
+process.env.SOULHEART_DIAGNOSTIC_WRITER = mood;
 
 async function exists(target) {
   try { await fsp.access(target); return true; } catch { return false; }
@@ -40,10 +42,19 @@ if (mode === 'barrier') {
 }
 
 let result;
+diagnosticLog('worker-start', { mode, file, expectedRevision });
 try {
   result = await writeStateAtomically(file, state, options);
 } catch (error) {
+  diagnosticLog('worker-crash', { message: String(error), stack: error?.stack ?? null });
   result = { ok: false, code: 'worker-crash', message: String(error), stack: error?.stack };
 }
 
+diagnosticLog('worker-result', {
+  ok: result?.ok === true,
+  code: result?.code ?? null,
+  backupPath: result?.backupPath ?? null,
+  bytesWritten: result?.bytesWritten ?? null,
+  revision: result?.revision ?? null,
+});
 process.stdout.write(`${JSON.stringify(result)}\n`);

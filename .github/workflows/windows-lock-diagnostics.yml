@@ -1,0 +1,72 @@
+name: windows-lock-diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: "Number of repeated interprocess-write runs on one Windows runner (1-20)"
+        required: false
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-ipc-diagnostics:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      REPEAT: ${{ inputs.repeat || '8' }}
+      SOULHEART_DIAGNOSTIC_DIR: ${{ github.workspace }}/ci-diagnostics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Record environment and checked-out commit
+        shell: bash
+        run: |
+          {
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            uname -a
+            node --version
+            npm --version
+            git rev-parse HEAD
+            echo "repeat_input=$REPEAT"
+            echo "diagnostic_dir=$SOULHEART_DIAGNOSTIC_DIR"
+          } | tee ci-windows-ipc-environment.log
+      - name: npm ci
+        shell: bash
+        run: npm ci --ignore-scripts --no-audit --no-fund 2>&1 | tee ci-windows-ipc-npm-ci.log
+      - name: Repeat interprocess lock tests on one Windows runner
+        shell: bash
+        run: |
+          set +e
+          case "$REPEAT" in ''|*[!0-9]*) echo "invalid repeat: $REPEAT"; exit 2;; esac
+          if [ "$REPEAT" -lt 1 ] || [ "$REPEAT" -gt 20 ]; then echo "repeat out of range: $REPEAT"; exit 2; fi
+          failed=0
+          for i in $(seq 1 "$REPEAT"); do
+            echo "=== interprocess repeat $i/$REPEAT ===" | tee -a ci-windows-ipc-summary.log
+            node --test tests/interprocess-write.test.mjs > "ci-windows-ipc-repeat-$i.log" 2>&1
+            code=$?
+            echo "repeat=$i exit_code=$code" | tee -a ci-windows-ipc-summary.log
+            if [ "$code" -ne 0 ]; then failed=$((failed + 1)); fi
+          done
+          echo "repeat_total=$REPEAT failed=$failed passed=$((REPEAT - failed))" | tee -a ci-windows-ipc-summary.log
+          echo "failed=$failed" >> "$GITHUB_ENV"
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-windows-ipc-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ci-windows-ipc-*.log
+            ci-diagnostics/**
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Enforce diagnostic result
+        if: env.failed != '0'
+        shell: bash
+        run: |
+          echo "repeated interprocess test failures: ${{ env.failed }}"
+          exit 1

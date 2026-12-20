@@ -85,8 +85,9 @@ test('real-path and junction-alias writers share one lock: 8 barrier trials, alw
       const readyA = path.join(dir, 'ready-a');
       const readyB = path.join(dir, 'ready-b');
       const go = path.join(dir, 'go');
-      const a = runWorker(['barrier', file, contentRevision(original), 'writer-real', readyA, go]);
-      const b = runWorker(['barrier', aliasFile, contentRevision(original), 'writer-alias', readyB, go]);
+      const trialEnv = { SOULHEART_DIAGNOSTIC_TRIAL: String(trial) };
+      const a = runWorker(['barrier', file, contentRevision(original), 'writer-real', readyA, go], trialEnv);
+      const b = runWorker(['barrier', aliasFile, contentRevision(original), 'writer-alias', readyB, go], trialEnv);
       await Promise.all([waitForFile(readyA), waitForFile(readyB)]);
       await fsp.writeFile(go, 'go', 'utf8');
       const [doneA, doneB] = await Promise.all([a.done, b.done]);
@@ -117,7 +118,9 @@ test('Windows named pipe: four independent barrier-started writers give one succ
     const go = path.join(dir, 'go');
     const workers = ['A', 'B', 'C', 'D'].map((name) => {
       const ready = path.join(dir, `ready-${name}`);
-      const worker = runWorker(['barrier', file, contentRevision(original), `writer-${name}`, ready, go]);
+      const worker = runWorker(['barrier', file, contentRevision(original), `writer-${name}`, ready, go], {
+        SOULHEART_DIAGNOSTIC_TRIAL: '1',
+      });
       return { name, ready, ...worker };
     });
     await Promise.all(workers.map((worker) => waitForFile(worker.ready)));
@@ -255,8 +258,9 @@ test('Windows named pipe: barrier-started independent writers are serialized (8 
       const readyA = path.join(dir, 'ready-a');
       const readyB = path.join(dir, 'ready-b');
       const go = path.join(dir, 'go');
-      const a = runWorker(['barrier', file, contentRevision(original), 'writer-A', readyA, go]);
-      const b = runWorker(['barrier', file, contentRevision(original), 'writer-B', readyB, go]);
+      const trialEnv = { SOULHEART_DIAGNOSTIC_TRIAL: String(trial) };
+      const a = runWorker(['barrier', file, contentRevision(original), 'writer-A', readyA, go], trialEnv);
+      const b = runWorker(['barrier', file, contentRevision(original), 'writer-B', readyB, go], trialEnv);
       await Promise.all([waitForFile(readyA), waitForFile(readyB)]);
       await fsp.writeFile(go, 'go', 'utf8');
       const [doneA, doneB] = await Promise.all([a.done, b.done]);

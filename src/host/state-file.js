@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { acquireStateWriteLock, canonicalStateFilePath } from './state-lock.js';
+import { diagnosticLog, diagnosticFileSnapshot } from './diagnostic-log.js';
 
 /**
  * Per-path write queue plus a Windows named-pipe kernel mutex. Cooperative
@@ -16,6 +17,7 @@ import { acquireStateWriteLock, canonicalStateFilePath } from './state-lock.js';
 const writeQueues = new Map();
 
 export async function withStateFileLock(filePath, task, options = {}) {
+  const diagnosticStartedAt = Date.now();
   let canonical;
   try {
     canonical = canonicalStateFilePath(filePath);
@@ -35,11 +37,25 @@ export async function withStateFileLock(filePath, task, options = {}) {
     // the named pipe and the file operations. A junction retargeted after
     // this point cannot silently move the write to a different target.
     const crossProcess = await acquireStateWriteLock(canonical, options);
-    if (!crossProcess.ok) return { ok: false, code: crossProcess.code, detail: crossProcess.detail };
+    if (!crossProcess.ok) {
+      diagnosticLog('lock-wait-failed', {
+        filePath: canonical, code: crossProcess.code, detail: crossProcess.detail,
+        waitedMs: Date.now() - diagnosticStartedAt,
+      });
+      return { ok: false, code: crossProcess.code, detail: crossProcess.detail };
+    }
+    const diagnosticAcquiredAt = Date.now();
+    diagnosticLog('lock-acquired', {
+      filePath: canonical, pipeName: crossProcess.pipeName ?? null,
+      waitedMs: diagnosticAcquiredAt - diagnosticStartedAt,
+    });
     try {
       return await task(canonical);
     } finally {
       await crossProcess.release();
+      diagnosticLog('lock-released', {
+        filePath: canonical, heldMs: Date.now() - diagnosticAcquiredAt,
+      });
     }
   } finally {
     release();
@@ -265,10 +281,55 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       return { ok: false, code: 'revision-conflict', currentRevision: beforeReplaceRevision, stage: 'before-replace' };
     }
 
+    if (process.env.SOULHEART_DIAGNOSTIC_DIR) {
+      diagnosticLog('rename-attempt', {
+        sourcePath: tempPath, targetPath: absolute,
+        sourceSnapshot: diagnosticFileSnapshot(tempPath),
+        targetSnapshot: diagnosticFileSnapshot(absolute),
+        expectedRevision: options.expectedRevision ?? null,
+        currentRevision,
+        beforeReplaceRevision,
+        backupPath, backupCreated,
+      });
+    }
     try {
       await ops.rename(tempPath, absolute);
       tempCreated = false;
+      diagnosticLog('rename-ok', { sourcePath: tempPath, targetPath: absolute });
     } catch (error) {
+      if (process.env.SOULHEART_DIAGNOSTIC_DIR) {
+        let targetAfter = null;
+        try {
+          const afterText = fs.readFileSync(absolute, 'utf8');
+          targetAfter = {
+            targetRevisionAfter: contentRevision(afterText),
+            targetMatchesNext: contentRevision(afterText) === contentRevision(nextText),
+            targetMatchesBeforeReplace: contentRevision(afterText) === beforeReplaceRevision,
+          };
+        } catch (readError) {
+          targetAfter = { targetReadError: typeof readError?.code === 'string' ? readError.code : 'UNKNOWN' };
+        }
+        diagnosticLog('rename-failed', {
+          error: {
+            name: error?.name ?? null,
+            code: error?.code ?? null,
+            errno: error?.errno ?? null,
+            syscall: error?.syscall ?? null,
+            path: error?.path ?? null,
+            dest: error?.dest ?? null,
+            message: error?.message ?? String(error),
+          },
+          sourcePath: tempPath,
+          targetPath: absolute,
+          sourceSnapshotAfter: diagnosticFileSnapshot(tempPath),
+          targetSnapshotAfter: diagnosticFileSnapshot(absolute),
+          ...targetAfter,
+          expectedRevision: options.expectedRevision ?? null,
+          currentRevision,
+          beforeReplaceRevision,
+          backupPath, backupCreated, tempCreated,
+        });
+      }
       return { ok: false, code: 'rename-failed', detail: errorCode(error) };
     }
 

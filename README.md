@@ -16,11 +16,13 @@
 
 **功能基线（2026-12-19 正式发布）：** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate 报告](docs/candidate-4.0.0-final-release-gate.md)
 
-**最新补丁（2026-12-20）：** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — 只修复插件详情页、locale、Client 头部和包内 README 的过期文案；无运行逻辑或协议变更。
+**当前维护候选（2026-12-20，待独立审查与晟恩批准，尚未发布）：Soulheart 4.0.2** — 修复 backup restore 验证失败后的回滚、missing-source 恢复、quarantine 并发保护与回读验证；不含 4.1 新功能。详见 [CHANGELOG](CHANGELOG.md)。
+
+**此前公开补丁（2026-12-20）：** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — 只修复插件详情页、locale、Client 头部和包内 README 的过期文案；无运行逻辑或协议变更。4.0.2 尚未发布。
 
 ## v4.1 预发布公告 — Multi-Provider Memory Compatibility
 
-> **状态：预发布规划 / 研究阶段，尚未实现、尚未发布，也没有 v4.1 包或标签。** 以下方向和原则不构成已交付能力，也不构成“兼容所有记忆插件”的承诺。当前发布版本是 4.0.1（4.0.0 的文案修复补丁）。
+> **状态：预发布规划 / 研究阶段，尚未实现、尚未发布，也没有 v4.1 包或标签。** 以下方向和原则不构成已交付能力，也不构成“兼容所有记忆插件”的承诺。当前版本是 4.0.2 维护候选（仅安全与文档修复，待批准、尚未发布）；4.1 仍无运行时实现。
 
 v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可以拥有自己的记忆插件和记忆能力，也不要求用户放弃已有记忆插件才能使用 Soulheart。用户可选择：直接使用 Soulheart 自有记忆；保留现有插件并由 Soulheart 适配；或在明确配置与授权后组合使用两者。v4.1 的重点是兼容多个记忆提供者，**不是取消 Soulheart 自身的记忆能力**。
 
@@ -84,7 +86,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ### Plugin Mode（DSH 原生）
 
-需要 DSH 0.3.0-rc.4（本版本仅在 Windows 实测）。通过 DSH 的插件管理安装已发布的 `dsh-whale-soulheart@4.0.1` 或 Release tarball；命令行形式类似 `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.1`，具体以所用 DSH 版本为准。启用后打开侧栏 **Soulheart → 数据源**，选择已有文件或明确创建/导入；没有 `rhythm.json` 也可启动。
+需要 DSH 0.3.0-rc.4（本版本仅在 Windows 实测）。4.0.2 发布获批后，通过 DSH 的插件管理安装 `dsh-whale-soulheart@4.0.2` 或对应 Release tarball；命令行形式类似 `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.2`，具体以所用 DSH 版本为准。**4.0.2 尚未发布，当前还不是 npm latest；发布前安装会得到上一补丁 4.0.1。** 启用后打开侧栏 **Soulheart → 数据源**，选择已有文件或明确创建/导入；没有 `rhythm.json` 也可启动。
 
 ## 项目简介
 
@@ -127,7 +129,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 
 ## 版本
 
-当前版本 **4.0.1**（2026-12-20 文案修复补丁；功能基线为 2026-12-19 正式发布的 4.0.0）。v4.1 目前只有预发布规划，没有代码实现、包或标签。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
+当前候选版本 **4.0.2**（2026-12-20 维护候选；包含 4.0.x 的备份恢复安全修复，待独立审查与晟恩发布批准，尚未发布）。功能基线为 2026-12-19 正式发布的 4.0.0；4.0.1 是上一文案修复补丁。v4.1 目前只有预发布规划，没有代码实现、包或标签。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
 
 ## 许可证
 

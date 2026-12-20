@@ -1,7 +1,7 @@
 # rollback 删除竞态：风险分析与 quarantine 修复设计
 
 日期：2026-12-20。对象：`bf1cacb` 之后的本地 P0 修复，特别是 `04a7774` 的 `removeStateFileForRollback`。
-状态：Lumen 第二轮复核发现的新阻断项已在本地工作树修复；Lumen 第三轮复核认可 quarantine 核心设计，只要求补一个真正的原子替换测试。该测试已补，**未 bump、未 push、未发布，待 Lumen 复看**。
+状态：Lumen 第二轮复核发现的新阻断项已在本地工作树修复；Lumen 第三轮复核认可 quarantine 核心设计，只要求补一个真正的原子替换测试。该测试已补；4.0.2 候选已 bump 并准备，**未 push、未发布，待 Lumen 最终复核**。
 
 ## 1. 被指出的竞态（原实现确认）
 
@@ -78,7 +78,7 @@ await ops.unlink(canonical);      // <-- 读检查之后、删除之前存在窗
 
 **平台实际结果（本轮）：** Windows 11 家庭中文版 10.0.26200、Node v24.21.0。独立探针与测试内均观察到 `fsp.rename(temp, target)` 成功替换已存在目标（`ino` 改变、temp 消失）。**POSIX 未在本机执行**；因此不把 POSIX rename 语义列为已实际测试，只保留该测试使用 Node 标准 API 的事实；未来 Linux CI/环境跑过后再记录。测试是 service 层故障注入，不是真实外部编辑器或 Desktop UI 集成。
 
-既有正常/无效 JSON/并发/读回失败/RPC 边界测试继续通过。全量 `npm run check`: **115/115 tests**（比 99 基线新增 16：初版 P0 3、Lumen 第一轮后补 7、第二轮后补 5、第三轮后补 1），70 Markdown/418 links/22 JSON，build:check、Schema 55 例通过。
+既有正常/无效 JSON/并发/读回失败/RPC 边界测试继续通过。全量 `npm run check`: **115/115 tests**（比 99 基线新增 16：初版 P0 3、Lumen 第一轮后补 7、第二轮后补 5、第三轮后补 1），77 Markdown/422 links/22 JSON，build:check、Schema 55 例通过。
 
 ## 4. 原子性与安全边界（必须准确说明）
 

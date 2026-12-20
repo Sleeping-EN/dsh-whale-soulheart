@@ -14,6 +14,27 @@
 - 4.1 方向：Soulheart 自有 Memory Core 保持为一等公民；`dsh-memory-engine` 是首个既有外部兼容对象，其他 provider 逐个 adapter 适配；不默认合并/同步/导入/注入/删除；读取/创建/更新/删除/上下文注入分别授权；兼容性逐 provider 演示。现状审计确认 4.0.0 无线程可执行的 memory adapter，旧 provider 依赖声明仅是历史协议/文档层。
 - 发布后重写中英文 README 首页：4.0.0 已发布、双模式、真实 A–H 状态与限制、v4.1 Multi-Provider 预发布公告与准确状态；旧 3.x 文档协议指南加历史提示，不再作为 4.0.0 安装/功能说明。
 
+## [4.0.2] - 2026-12-20
+
+> 状态：**维护候选，待独立审查与晟恩发布批准；尚未发布。** 仅包含 4.0.x 数据安全修复，不包含 4.1 新功能；功能基线仍为 4.0.0。
+
+### Fixed
+
+- `restoreBackup` 在写入后验证失败时，回滚到恢复前的文件内容并读回确认；原内容为合法状态或 invalid JSON 时都按原始字节恢复。`migrate` / `restoreBackup` 共用回滚路径，并以本次写入的 revision 做并发保护，不覆盖更新的写入。
+- missing-source 恢复在写后验证失败时，使用同目录 quarantine：先原子 rename，再检查实际隔离文件的内容；内容匹配才删除隔离文件，内容不匹配则用原子 `link()` create-if-absent 放回，原路径被新文件占用时绝不覆盖。失败时保留隔离文件并返回 `quarantinePath`。
+- 回滚结果分开报告：`restored` 仅在回滚动作成功且读回确认后为 true；新增 `rollbackWritten`、`rollbackVerified`、`originalState`、`reason`、`rollbackDetail`、`cleanupPending`、`externalFileRestored`、`quarantinePath`。`restoreBackup` 的 verify-failed 结果与磁盘状态一致。
+- 新增故障注入测试：合法/invalid-json 回滚、并发新写保护、missing-source 隔离恢复、quarantine 与 link/清理失败、unlink 前外部创建新文件、in-place rewrite、真正的临时文件原子 rename 替换、恢复期间原路径被新文件占用等。
+- 同步修正正式安装命令和 package metadata：安装目标改为 4.0.2；`keywords` 去掉 `documentation`、`prototype`，改为 `continuity`、`local-first`。
+
+### Tests / verified scope
+
+- 最终候选树上 `npm run check`：**115/115 tests**，77 Markdown / 422 links / 22 JSON，build:check 与 Schema 55 例通过。完整命令/环境/结果见本次候选交付的测试报告；已实测平台为 Windows 11 26200 + Node 24.21.0，POSIX 未运行。
+- 并发保护、quarantine 的边界和未验证事项（已打开可写文件句柄、持续替换、hardlink 能力、最终读回后的新写入、崩溃/掉电、真实 Desktop 故障注入、备份保留策略、rc.3 实机等）详见维护报告；**本版本不宣称消除所有 TOCTOU 风险。**
+
+### Not included
+
+- 不包含 4.1 产品功能、Memory Core/Memory Bridge 实现、A–H 新增模块或 DSH rc.3 兼容声明；这些既有未完成项仍在维护路线图中。
+
 ## [4.0.1] - 2026-12-20
 
 ### Fixed

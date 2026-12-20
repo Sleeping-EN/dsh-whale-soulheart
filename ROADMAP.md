@@ -1,6 +1,6 @@
 # Soulheart v4.1 Roadmap — Multi-Provider Memory Compatibility
 
-> **Status: pre-release announcement / planning and research only (2026-12-19).** v4.1 has no implementation, package, tag, release date or validated compatibility claim. The current stable release is **v4.0.1** (a copy-only patch; feature baseline 4.0.0). This document is a proposed direction, not approved scope.
+> **Status: pre-release announcement / planning and research only (2026-12-19).** v4.1 has no implementation, package, tag, release date or validated compatibility claim. The current release candidate is **v4.0.2** (maintenance candidate awaiting approval; previous published patch v4.0.1; feature baseline 4.0.0). This document is a proposed direction, not approved scope.
 
 ## Baseline: v4.0.0 (released)
 

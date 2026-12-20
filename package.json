@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Soulheart：面向 DeepSeek Harness（DSH）的双模式陪伴连续性插件。Document Mode 与 DSH 原生插件模式共享协议，支持经确认的状态与数据源读写；心跳只读，A–H 与记忆未接入。",
   "license": "MIT",
   "author": "晟恩 — Project Planner; 大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer; Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor",
@@ -39,9 +39,9 @@
     "dsh",
     "soulheart",
     "ai-companion",
-    "documentation",
     "dsh-plugin",
-    "prototype"
+    "continuity",
+    "local-first"
   ],
   "files": [
     "README.md",

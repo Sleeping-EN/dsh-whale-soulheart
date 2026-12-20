@@ -44,7 +44,7 @@
 
 ### 3.2 测试（实际执行）
 
-累计新增 16 个测试（data-service 15 + RPC 1），全过；全量 `npm run check` **115/115 pass**，70 Markdown/418 links/22 JSON（新增专项文档）。
+累计新增 16 个测试（data-service 15 + RPC 1），全过；全量 `npm run check` **115/115 pass**，77 Markdown/422 links/22 JSON（新增专项文档）。
 1. 合法 pre-restore 文件写后验证失败 → 逐字节回到 beforeRestore、`restored/rollbackWritten/rollbackVerified` 全 true、`originalState:'file'`、`backupPath` 文本等于恢复前、revision 未变。
 2. 原文件 invalid-json → 写后验证失败仍逐字节恢复 invalid 文本（证明不依赖 Schema 验证器）；上述三个字段 true。
 3. 验证失败时外部写入了更新状态 → `restored:false`, `reason:'concurrent-change'`，文件保持新写入。
@@ -106,4 +106,4 @@
 | CRASH 中途/进程终止 | 现有原子写 + backup 可人工恢复；未新增验证 | 4.0.x 风险记录 |
 | interprocess EPERM 偶发 | 未根治 | 单独 4.0.x reliability 任务 |
 
-**版本建议：** 4.0.2（仅 P0 所需）；不得以“格式化”或“文案”为由淡化为非紧急。当前本文不发布补丁，4.0.1 线上版本行为未变。
+**版本建议：** 4.0.2（仅 P0 所需）；不得以“格式化”或“文案”为由淡化为非紧急。4.0.2 候选已准备但未发布；4.0.1 线上版本行为未变，待独立复核与晟恩批准。

@@ -89,6 +89,8 @@ Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the 
 
 The 4.1 development branch has also been piloted with a natural-language Agent install in a clean DSH profile: ask your Agent to inspect, explain the plan, install via DSH's built-in `plugin_manager` with per-action approval, then actually call `soulheart_readiness`; a successful command alone is not accepted as working. Steps, clean-profile results and limits are in the [4.1 Agent installation guide](docs/4.1/4.1-agent-installation.md) (Chinese). **The pilot used a local development directory; no 4.1.0 package exists on npm.**
 
+If Agent changes are auto-rejected, check the current DSH session approval policy: “Never ask” prevents changes from running. Use a session that allows per-action confirmation, or explicitly apply them in the Soulheart UI; previews/authorization still come before any write.
+
 ## What Soulheart is
 
 Soulheart is an open-source continuity and companionship framework for DeepSeek Harness (DSH). Its long-term direction is to give continuity a recordable, inspectable foundation through time, everyday life, memory, and companionship. What 4.0.x actually ships is the dual-mode and data-safety foundation—not the complete A–H runtime, and it does not assert that an AI has consciousness or human feelings.

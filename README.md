@@ -93,6 +93,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 4.1 开发分支已验证 Agent 安装入口：直接对 Agent 说“请帮我安装并启用 Soulheart，先检查当前环境并说明将安装什么，我确认后再安装并验证真的可用”。Agent 使用 DSH 内置 `plugin_manager`（每次操作需当次审批），安装后实际调用 `soulheart_readiness`，不能只以命令成功报完成。步骤、干净环境试点结果和限制见 [4.1 Agent 安装与启用流程](docs/4.1/4.1-agent-installation.md)。**该试点使用本地开发目录；npm 上没有 4.1.0。**
 
+如果 Agent 的修改被自动拒绝，请检查当前 DSH 会话的审批策略：设为“从不询问”时修改不会执行。请在允许逐次确认的会话中使用自然语言修改，或到 Soulheart 界面明确确认应用；写入前仍会先给预览或请求授权。
+
 ## 项目简介
 
 Soulheart 是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。它希望通过时间、日常、记忆与陪伴，让连续性有可记录、可检查的基础。4.0.x 已交付的是双模式与数据安全基础，不是完整的 A–H 运行系统，也不宣称 AI 拥有意识或人类情感。

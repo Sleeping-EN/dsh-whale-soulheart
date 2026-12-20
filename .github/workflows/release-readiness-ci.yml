@@ -17,6 +17,10 @@ on:
         description: "Diagnostic only: repeat interprocess-write tests on this Windows runner (0 disables, max 20)"
         required: false
         default: "0"
+      defender_exclude:
+        description: "Diagnostic only: exclude the Windows runner temp path from Microsoft Defender (1 enables)"
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -96,6 +100,28 @@ jobs:
       - name: npm ci
         shell: bash
         run: npm ci --ignore-scripts --no-audit --no-fund 2>&1 | tee ci-windows-npm-ci.log
+      - name: Record Windows file filter and Defender state
+        shell: pwsh
+        run: |
+          $out = 'ci-windows-defender-state.log'
+          "runner_temp=$env:RUNNER_TEMP`ntemp=$env:TEMP`ntmp=$env:TMP`nnode_tmp=$([IO.Path]::GetTempPath())" | Out-File -LiteralPath $out -Encoding utf8
+          try {
+            Get-MpComputerStatus | Select-Object AMServiceEnabled,AntispywareEnabled,AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,OnAccessProtectionEnabled,IsTamperProtected | Format-List | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8
+            Get-MpPreference | Select-Object DisableRealtimeMonitoring,ExclusionPath,ExclusionProcess,ExclusionExtension,EnableControlledFolderAccess | Format-List | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8
+          } catch { "Defender query failed: $($_.Exception.Message)" | Out-File -LiteralPath $out -Append -Encoding utf8 }
+          try { fltmc filters | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8 } catch { "fltmc failed: $($_.Exception.Message)" | Out-File -LiteralPath $out -Append -Encoding utf8 }
+          try { Get-Process MsMpEng,SearchIndexer -ErrorAction SilentlyContinue | Select-Object Name,Id,CPU,StartTime | Format-Table -AutoSize | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8 } catch { "process query failed: $($_.Exception.Message)" | Out-File -LiteralPath $out -Append -Encoding utf8 }
+      - name: Apply diagnostic Defender exclusion
+        if: github.event.inputs.defender_exclude == '1'
+        shell: pwsh
+        run: |
+          $out = 'ci-windows-defender-exclusion.log'
+          $paths = @([IO.Path]::GetTempPath(), $env:TEMP, $env:TMP, $env:RUNNER_TEMP) | Where-Object { $_ } | Sort-Object -Unique
+          foreach ($p in $paths) {
+            Add-MpPreference -ExclusionPath $p -ErrorAction Stop
+            "excluded_path=$p" | Tee-Object -FilePath $out -Append -Encoding utf8
+          }
+          Get-MpPreference | Select-Object ExclusionPath | Format-List | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8
       - name: npm test
         id: unit
         continue-on-error: true

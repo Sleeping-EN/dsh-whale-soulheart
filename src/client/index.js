@@ -235,6 +235,14 @@ window.__ModuleLoader__.load({
         'start.openOverview': '打开总览',
         'start.openSource': '打开数据源',
         'start.sourceNone': '未选择数据源',
+        'start.agentTitle': '也可以直接对 Agent 说',
+        'start.agentReadyHint': '在对话里用自然语言提出修改，不必打开终端或修改 JSON：',
+        'start.agentNeedsSetupHint': '在对话里对 Agent 说这句话，就可以开始设置：',
+        'start.agentReadyExample1': '把作息改成 22:15 睡、07:00 起，先给我看预览。',
+        'start.agentReadyExample2': '请撤销刚才的作息修改。',
+        'start.agentNeedsSetupExample': '请检查 Soulheart，预览安全默认初始化，并在写入前让我确认。',
+        'start.agentSafety': 'Agent 会先读取状态或生成预览；真正写入前，DSH 会弹出授权请求。你可以拒绝；拒绝不会修改数据。',
+        'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化和作息（sleep_at / wake_at）修改。其他客制化仍在开发中。',
         'request.error': '状态读取失败',
       },
       en: {
@@ -462,6 +470,14 @@ window.__ModuleLoader__.load({
         'start.openOverview': 'Open Overview',
         'start.openSource': 'Open Data source',
         'start.sourceNone': 'No data source selected',
+        'start.agentTitle': 'You can also ask the Agent directly',
+        'start.agentReadyHint': 'Describe the change in chat; no terminal or JSON editing needed:',
+        'start.agentNeedsSetupHint': 'Say this to the Agent in chat to get started:',
+        'start.agentReadyExample1': 'Change my quiet hours to 22:15–07:00, and show me the preview first.',
+        'start.agentReadyExample2': 'Please undo the last quiet-hours change.',
+        'start.agentNeedsSetupExample': 'Please check Soulheart, preview a safe default initialization, and ask me before writing.',
+        'start.agentSafety': 'The Agent reads state or builds a preview first. DSH shows an approval request before any write. You can decline, and nothing is changed.',
+        'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization and quiet-hours (sleep_at / wake_at) changes. Other customization is still in development.',
         'request.error': 'State read failed',
       },
     };
@@ -1068,6 +1084,10 @@ window.__ModuleLoader__.load({
         { key: 'data', label: t('start.dataLabel'), value: `${readStatusLabel(t, readiness.data.status)}${source?.displayPath ? ` · ${source.displayPath}` : ''}` },
         { key: 'modes', label: t('start.modesLabel'), value: modeValue },
       ];
+      const agentExamples = readiness.overall === 'ready'
+        ? [t('start.agentReadyExample1'), t('start.agentReadyExample2')]
+        : [t('start.agentNeedsSetupExample')];
+      const agentHint = readiness.overall === 'ready' ? t('start.agentReadyHint') : t('start.agentNeedsSetupHint');
 
       function errorText(value) {
         const key = `error.${value?.code || 'generic'}`;
@@ -1132,7 +1152,13 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'soulheart-list' }, ...checks.slice(0, 4).map((row) => h('li', { key: row.key }, `${row.label}: ${row.value}`)))),
           h('section', { className: 'soulheart-source-card' },
             h('h3', { className: 'soulheart-source-title' }, t('start.dataTitle')),
-            h('ul', { className: 'soulheart-list' }, ...checks.slice(4).map((row) => h('li', { key: row.key }, `${row.label}: ${row.value}`))))));
+            h('ul', { className: 'soulheart-list' }, ...checks.slice(4).map((row) => h('li', { key: row.key }, `${row.label}: ${row.value}`)))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('start.agentTitle')),
+            h('p', { className: 'soulheart-source-copy' }, agentHint),
+            h('ul', { className: 'soulheart-list' }, ...agentExamples.map((example, index) => h('li', { key: index }, `“${example}”`))),
+            h('p', { className: 'soulheart-source-copy' }, t('start.agentSafety')),
+            h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope')))));
     }
 
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {

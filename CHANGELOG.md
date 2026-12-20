@@ -18,6 +18,7 @@
 - **受控 Agent 初始设置闭环（开发中，仅涵盖安全默认初始化）：** Host 新增内存 setup plan 与 5 个原生 DSH 工具（readiness / preview / apply / verify / undo）。preview 不落盘；apply/undo 必须由 Host `approval.request` 给出 `allowed-once`，并复核 plan 未过期、base status/revision/path 未变化；写后读回验证；undo 仅在 revision 仍是本 plan 创建时移除，并恢复先前数据源选择，遇到后续改动即冲突且不改文件。完整自然语言客制化与通用配置版本系统尚未实现。
 - **受控 Agent 作息修改（开发中）：** 在已有有效状态下，新增 schedule preview/apply/verify/undo 及 4 个原生 DSH 工具，只接受 `sleep_at` / `wake_at`（不接受任意路径或 JSON）；preview 不写盘、apply/undo 需新的 Host `allowed-once`、revision 过期/变化即拒绝；apply 保留未知字段并创建备份，verify 比对真实读回值，undo 仅在 revision 未变时恢复该次备份（随后改动即冲突）。完整客制化/通用配置系统仍未实现。
 - **真实 DSH 宿主 smoke 发现并修复的工具注册时机：** 在隔离 DSH web profile（临时 `DSH_HOME`，不动当前 profile）实际加载本分支时，`apply(ctx)` 早期的 `ctx.get('tools')` 为 undefined，工具会被静默漏注册；改为 `ctx.inject(['tools'], ...)` 服务就绪后在 scope 内注册并用 `scope.effect` 清理。修复后在真实宿主 probe 中取得 9 个 Soulheart 工具且 approval 服务可用；仅验证到加载/注册，真实 approval 对话与模型调用尚未验证。
+- **Start 页“可以直接对 Agent 说”：** 按 readiness 展示可照说的自然语言示例（未设置时预览安全初始化；就绪时改作息或撤销），中英双语，说明 Agent 会先读状态/生成预览、写入前由 DSH 请求授权且可拒绝；明确目前只接入安全初始化和作息修改，其他客制化仍在开发中。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 
 ## [4.0.3] - 2026-12-20

@@ -8,6 +8,7 @@ import { createDataService } from '../src/host/data-service.js';
 import { createSetupPlanService } from '../src/host/setup-plan-service.js';
 import { createSchedulePlanService } from '../src/host/schedule-plan-service.js';
 import { createChangeService } from '../src/host/change-service.js';
+import { createPlanHistory } from '../src/host/plan-history.js';
 
 async function withTempDir(run) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-changes-'));
@@ -119,5 +120,60 @@ test('history write failure leaves the applied change intact and is surfaced as 
     assert.equal(h.setupService.historyWarning(), 'history-write-failed');
     assert.equal(h.changes.historyWarning(), 'history-write-failed');
     assert.equal(h.changes.list().find((plan) => plan.planId === preview.plan.planId).status, 'applied');
+  });
+});
+
+test('plan history detects each corruption kind and refuses to overwrite the damaged file', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'plan-history.json');
+    const validRecord = {
+      planId: 'valid-plan', status: 'applied', createdAt: '2026-12-20T00:00:00.000Z',
+      targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'ok' },
+    };
+    const cases = [
+      ['history-invalid-json', '{"version":1,"plans":['],
+      ['history-version-mismatch', JSON.stringify({ version: 999, plans: [] })],
+      ['history-invalid-shape', JSON.stringify({ version: 1, plans: {} })],
+      ['history-invalid-entry', JSON.stringify({ version: 1, plans: [validRecord, { planId: 'bad', status: 'unknown' }] })],
+    ];
+    for (const [expected, contents] of cases) {
+      await fsp.writeFile(file, contents, 'utf8');
+      const history = createPlanHistory(file);
+      const loaded = history.load();
+      assert.equal(history.warning(), expected);
+      if (expected === 'history-invalid-entry') {
+        assert.deepEqual(loaded.map((plan) => plan.planId), ['valid-plan']);
+      } else {
+        assert.deepEqual(loaded, []);
+      }
+      const before = await fsp.readFile(file, 'utf8');
+      assert.equal(history.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+      assert.equal(await fsp.readFile(file, 'utf8'), before, `${expected}: damaged bytes must be preserved`);
+    }
+    await fsp.rm(file, { force: true });
+    await fsp.mkdir(file);
+    const unreadable = createPlanHistory(file);
+    assert.deepEqual(unreadable.load(), []);
+    assert.equal(unreadable.warning(), 'history-unreadable');
+    assert.equal(unreadable.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+  });
+});
+
+test('a corrupt setup history warns after a successful state change and is not overwritten', async () => {
+  await withTempDir(async (dir) => {
+    const historyPath = path.join(dir, 'setup-plan-history.json');
+    const damaged = '{"version":1,"plans":[\n';
+    await fsp.writeFile(historyPath, damaged, 'utf8');
+    const h = await harness(dir, { history: true, prefix: 'corrupt' });
+    assert.equal(h.setupService.historyWarning(), 'history-invalid-json');
+    assert.equal(h.changes.historyWarning(), 'history-invalid-json');
+    const preview = await h.setupService.previewSafeDefault();
+    const applied = await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+    assert.equal(applied.ok, true);
+    assert.equal((await h.dataService.snapshot()).state.status, 'ok');
+    assert.equal(h.setupService.historyWarning(), 'history-invalid-json');
+    assert.equal(h.changes.historyWarning(), 'history-invalid-json');
+    assert.equal(await fsp.readFile(historyPath, 'utf8'), damaged);
+    assert.equal(h.changes.list().some((plan) => plan.planId === preview.plan.planId), true);
   });
 });

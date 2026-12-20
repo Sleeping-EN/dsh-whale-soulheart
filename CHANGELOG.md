@@ -26,6 +26,7 @@
 - **数据源页错误说明：** SourcePanel 在 invalid-json / invalid-shape / incompatible-version / unreadable 状态下也会显示现有 Notice 的标题与说明（例如不显示部分状态、修复后刷新），不再只有一个状态标签；仍不自动改写文件。
 - **P0-1 Agent 安装/启用试点（开发验证）：** 在全新、无可预装 Soulheart 的临时 DSH web profile 中，真实模型经 DSH 官方 `plugin_manager` 先只读检查并说明，再经 9 次真实审批（含第7次 `install_bundle`）安装本地开发目录；`application:"applied"`、bundle/插件行活跃、实际 `soulheart_readiness` 返回 `ok:true`，临时 state 仍不存在（未静默初始化）。新增 [Agent 安装与启用流程](docs/4.1/4.1-agent-installation.md)、[审查后续问题清单](docs/4.1/4.1-follow-up-issues.md)，并修正 README 的 4.1 开发状态与安装入口。仅本地路径试点，不是发布。
 - **Document Mode 普通用户图形入口（P0-2 第一版）：** 新增仅监听 `127.0.0.1` 的独立 Node HTTP 服务（随机访问 token）、内嵌无外部依赖 HTML UI、Windows `Start-Document-Mode.cmd` 双击启动。图形界面支持状态/路径、安全默认初始化、字段白名单的预览→确认→原子写→回读验证、备份列表与确认恢复、目标缺失时校验导入已有 JSON、导出当前已验证 JSON；未知字段保留，invalid 文件不会被编辑/覆盖。复杂导入导出参数仍由 CLI 承担；不引入 DSH 依赖。
+- **变更历史损坏检测（F-01，部分）：** `plan-history` 区分缺失/不可读/非法 JSON/版本不符/结构不符/无效 plan 条目；检测到损坏时设置专用 warning、保留并禁止覆盖原历史文件（主状态修改继续成功且回读），Start 页面显示损坏提示。测试覆盖所有损坏种类、不可读目录、拒绝写入与成功应用后的告警；显式用户确认的重置恢复入口仍未实现。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 
 ## [4.0.3] - 2026-12-20

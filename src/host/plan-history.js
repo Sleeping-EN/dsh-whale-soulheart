@@ -9,23 +9,73 @@ import path from 'node:path';
 export const PLAN_HISTORY_VERSION = 1;
 const PERSISTED_STATUSES = new Set(['applied', 'undone', 'undo-partial']);
 
+function plainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validPersistedPlan(plan) {
+  return plainObject(plan)
+    && typeof plan.planId === 'string' && plan.planId.length > 0
+    && PERSISTED_STATUSES.has(plan.status)
+    && typeof plan.createdAt === 'string' && !Number.isNaN(Date.parse(plan.createdAt))
+    && typeof plan.targetPath === 'string' && plan.targetPath.length > 0
+    && plainObject(plan.after);
+}
+
 export function createPlanHistory(filePath = null) {
   if (!filePath) {
     return { enabled: false, load: () => [], save: () => true, warning: () => null };
   }
   let warning = null;
+  let blockedByLoad = false;
 
   function load() {
+    warning = null;
+    blockedByLoad = false;
+    let text;
     try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (parsed?.version !== PLAN_HISTORY_VERSION || !Array.isArray(parsed.plans)) return [];
-      return parsed.plans.filter((plan) => plan && typeof plan.planId === 'string' && PERSISTED_STATUSES.has(plan.status));
-    } catch {
+      text = fs.readFileSync(filePath, 'utf8');
+    } catch (error) {
+      if (error?.code === 'ENOENT') return [];
+      warning = 'history-unreadable';
+      blockedByLoad = true;
       return [];
     }
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      warning = 'history-invalid-json';
+      blockedByLoad = true;
+      return [];
+    }
+    if (!plainObject(parsed) || parsed.version !== PLAN_HISTORY_VERSION) {
+      warning = 'history-version-mismatch';
+      blockedByLoad = true;
+      return [];
+    }
+    if (!Array.isArray(parsed.plans)) {
+      warning = 'history-invalid-shape';
+      blockedByLoad = true;
+      return [];
+    }
+    const valid = [];
+    const ids = new Set();
+    let invalid = false;
+    for (const plan of parsed.plans) {
+      if (!validPersistedPlan(plan) || ids.has(plan.planId)) { invalid = true; continue; }
+      ids.add(plan.planId);
+      valid.push(plan);
+    }
+    if (invalid) {
+      warning = 'history-invalid-entry';
+      blockedByLoad = true;
+    }
+    return valid;
   }
 
   function save(plans) {
+    if (blockedByLoad) return false;
     const temp = `${filePath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     try {
       const items = [...plans.values()].filter((plan) => PERSISTED_STATUSES.has(plan.status));

@@ -8,7 +8,13 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased] — v4.1 pre-announcement (planning only)
+## [Unreleased]
+
+### Fixed — Windows CI (4.0.3 candidate; not released)
+
+- **Windows state-lock canonicalization no longer blocks a concurrent atomic rename.** `canonicalStateFilePath` now uses Node's JS `fs.realpathSync` on Windows instead of `fs.realpathSync.native`. The native libuv realpath opens the target with a zero-share-mode handle before the writer has acquired the state lock, so a competing writer’s `rename` can fail with `EPERM`. The JS path uses lstat/readlink with `FILE_SHARE_DELETE` and still resolves junctions and path aliases; other platforms still use native realpath. Added deterministic and concurrent-rename regression tests. This is a 4.0.3 candidate; no 4.0.3 package, tag or release exists at this point.
+
+### v4.1 pre-announcement (planning only)
 
 - **v4.1 预发布公告：Multi-Provider Memory Compatibility — 尚未实现、未发布，没有包或标签。** 新增/更新 [v4.1 Roadmap](ROADMAP.md)、[现状与依赖分析](docs/v4.1-memory-analysis.md)、[多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md)、[接口与版本兼容](docs/v4.1-interface-contract.md)、[权限与数据安全](docs/v4.1-permission-security.md)、[测试与实施阶段](docs/v4.1-testing-plan.md) 与 [未决技术问题](docs/v4.1-open-questions.md)。没有修改包版本、发布标签、协议 Schema 或运行时代码。
 - 4.1 方向：Soulheart 自有 Memory Core 保持为一等公民；`dsh-memory-engine` 是首个既有外部兼容对象，其他 provider 逐个 adapter 适配；不默认合并/同步/导入/注入/删除；读取/创建/更新/删除/上下文注入分别授权；兼容性逐 provider 演示。现状审计确认 4.0.0 无线程可执行的 memory adapter，旧 provider 依赖声明仅是历史协议/文档层。

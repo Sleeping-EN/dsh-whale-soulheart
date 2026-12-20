@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import { contentRevision } from '../src/host/state-file.js';
 import { acquireStateWriteLock, canonicalStateFilePath, stateLockPipeName } from '../src/host/state-lock.js';
 
 const worker = fileURLToPath(new URL('./helpers/atomic-write-worker.mjs', import.meta.url));
+const canonicalizeLoopWorker = fileURLToPath(new URL('./helpers/canonicalize-loop-worker.mjs', import.meta.url));
 const windowsOnly = process.platform === 'win32'
   ? false
   : 'Windows named-pipe cross-process lock only; this platform uses the in-process queue only';
@@ -42,6 +44,56 @@ test('Windows named-pipe lock name normalizes the same path case-insensitively',
       process.chdir(previousCwd);
     }
   } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Windows canonical path lookup avoids native realpath while another writer may hold the lock', { skip: windowsOnly }, async () => {
+  const dir = await tempDir();
+  const file = path.join(dir, 'rhythm.json');
+  await fsp.writeFile(file, JSON.stringify(initialState('original')), 'utf8');
+  const native = fs.realpathSync.native;
+  let nativeCalls = 0;
+  fs.realpathSync.native = (...args) => {
+    nativeCalls += 1;
+    return native.apply(fs.realpathSync, args);
+  };
+  try {
+    assert.equal(canonicalStateFilePath(file), await fsp.realpath(file));
+    assert.equal(nativeCalls, 0);
+  } finally {
+    fs.realpathSync.native = native;
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Windows canonical path lookup does not block a concurrent atomic rename', { timeout: 20000 }, async (t) => {
+  if (process.platform !== 'win32') { t.skip('Windows native realpath handle-sharing case'); return; }
+  const dir = await tempDir();
+  const file = path.join(dir, 'rhythm.json');
+  const temp = path.join(dir, '.rhythm.json.tmp');
+  const ready = path.join(dir, 'canonical-reader-ready');
+  await fsp.writeFile(file, 'original', 'utf8');
+  const reader = spawn(process.execPath, [canonicalizeLoopWorker, file, ready], { stdio: 'ignore' });
+  try {
+    await waitForFile(ready);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    let failures = 0;
+    let firstFailure = null;
+    for (let i = 0; i < 500; i += 1) {
+      fs.writeFileSync(temp, 'original', 'utf8');
+      try {
+        fs.renameSync(temp, file);
+      } catch (error) {
+        failures += 1;
+        if (!firstFailure) firstFailure = error;
+        try { fs.unlinkSync(temp); } catch {}
+      }
+    }
+    assert.equal(failures, 0, `atomic rename failed while canonical path was being read: ${firstFailure?.code} ${firstFailure?.message ?? ''}`);
+  } finally {
+    reader.kill();
+    await new Promise((resolve) => reader.once('close', resolve));
     await fsp.rm(dir, { recursive: true, force: true });
   }
 });

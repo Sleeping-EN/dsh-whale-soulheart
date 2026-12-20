@@ -60,24 +60,34 @@ async function rollbackAfterVerificationFailure({ filePath, written, readFile, n
   if (!written.backupPath) {
     try {
       // The source was missing before the write. Roll "missing" back by
-      // deleting only the file this write created, under the same file lock.
+      // quarantining and inspecting only the file this write created.
       const removed = await removeStateFileForRollback(filePath, written.revision, { ops: rollbackOps });
+      const removalMeta = {
+        ...(removed.quarantinePath ? { quarantinePath: removed.quarantinePath } : {}),
+        ...(removed.cleanupPending ? { cleanupPending: true } : {}),
+        ...(removed.externalFileRestored ? { externalFileRestored: true } : {}),
+        ...(removed.detail ? { rollbackDetail: removed.detail } : {}),
+      };
       if (!removed.ok) {
         const reason = removed.code === 'revision-conflict' ? 'concurrent-change' : removed.code;
-        return { ...base, originalState: 'missing', reason };
+        return { ...base, originalState: 'missing', reason, ...removalMeta };
       }
       const verified = await verifyRollbackState(filePath, 'missing', null, readFile);
       if (!verified) {
         return {
           ...base, rollbackWritten: true, rollbackVerified: false,
-          originalState: 'missing', reason: 'rollback-verify-failed',
+          originalState: 'missing', reason: 'rollback-verify-failed', ...removalMeta,
         };
       }
       return {
         ...base, restored: true, rollbackWritten: true, rollbackVerified: true, originalState: 'missing',
+        ...removalMeta,
       };
-    } catch {
-      return { ...base, originalState: 'missing', reason: 'rollback-failed' };
+    } catch (error) {
+      return {
+        ...base, originalState: 'missing', reason: 'rollback-failed',
+        rollbackDetail: typeof error?.code === 'string' ? error.code : 'UNKNOWN',
+      };
     }
   }
   try {
@@ -95,7 +105,10 @@ async function rollbackAfterVerificationFailure({ filePath, written, readFile, n
     });
     if (!rollback.ok) {
       const reason = rollback.code === 'revision-conflict' ? 'concurrent-change' : rollback.code;
-      return { ...base, originalState: 'file', reason };
+      return {
+        ...base, originalState: 'file', reason,
+        ...(rollback.detail ? { rollbackDetail: rollback.detail } : {}),
+      };
     }
     const verified = await verifyRollbackState(filePath, 'file', originalRevision, readFile);
     if (!verified) {
@@ -107,8 +120,11 @@ async function rollbackAfterVerificationFailure({ filePath, written, readFile, n
     return {
       ...base, restored: true, rollbackWritten: true, rollbackVerified: true, originalState: 'file',
     };
-  } catch {
-    return { ...base, originalState: 'file', reason: 'rollback-failed' };
+  } catch (error) {
+    return {
+      ...base, originalState: 'file', reason: 'rollback-failed',
+      rollbackDetail: typeof error?.code === 'string' ? error.code : 'UNKNOWN',
+    };
   }
 }
 

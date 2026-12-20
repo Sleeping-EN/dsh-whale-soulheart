@@ -366,7 +366,7 @@ test('missing-source restore rollback does not delete a concurrent newer file', 
   });
 });
 
-test('missing-source restore reports a delete failure and leaves the created file in place', async () => {
+test('missing-source restore reports cleanupPending when the quarantined file cannot be deleted', async () => {
   await withTempDir(async (dir) => {
     const h = harness(dir);
     await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
@@ -400,11 +400,248 @@ test('missing-source restore reports a delete failure and leaves the created fil
       name: backupName, confirm: true, expectedRevision: null,
     });
     assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, true);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, true);
+    assert.equal(result.cleanupPending, true);
+    assert.equal(result.rollbackDetail, 'EIO');
+    assert.equal(typeof result.quarantinePath, 'string');
+    await assert.rejects(fsp.access(h.file), (error) => error.code === 'ENOENT');
+    assert.equal(await fsp.readFile(result.quarantinePath, 'utf8'), backupText);
+  });
+});
+
+test('missing-source rollback does not delete a file created after quarantine inspection and before unlink', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: '隔离检查后外部新写' }, null, 2);
+
+    let failNextTargetRead = false;
+    let replaced = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        unlink: async (target, ...rest) => {
+          if (!replaced) {
+            replaced = true;
+            await fsp.writeFile(h.file, newerText, 'utf8');
+          }
+          return await fsp.unlink(target, ...rest);
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(replaced, true);
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, true);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+  });
+});
+
+test('external replacement before the quarantine rename is restored without overwriting it', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: 'rename 前外部替换' }, null, 2);
+
+    let failNextTargetRead = false;
+    let replaced = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        rename: async (from, to) => {
+          if (!replaced) {
+            replaced = true;
+            await fsp.writeFile(h.file, newerText, 'utf8');
+          }
+          return await fsp.rename(from, to);
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(replaced, true);
+    assert.equal(result.code, 'verify-failed');
     assert.equal(result.restored, false);
     assert.equal(result.rollbackWritten, false);
     assert.equal(result.rollbackVerified, false);
-    assert.equal(result.reason, 'delete-failed');
+    assert.equal(result.reason, 'concurrent-change');
+    assert.equal(result.externalFileRestored, true);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), newerText);
+    assert.equal((await fsp.readdir(dir)).some((name) => name.includes('rollback-quarantine')), false);
+  });
+});
+
+test('missing-source rollback reports quarantine failure and leaves the original path untouched', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    const backupName = backups.backups[0].name;
+    const backupText = await fsp.readFile(path.join(dir, backupName), 'utf8');
+    await fsp.rm(h.file);
+
+    let failNextTargetRead = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        rename: async () => {
+          const error = new Error('injected quarantine rename failure');
+          error.code = 'EACCES';
+          throw error;
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backupName, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.rollbackVerified, false);
+    assert.equal(result.reason, 'quarantine-failed');
+    assert.equal(result.rollbackDetail, 'EACCES');
     assert.equal(await fsp.readFile(h.file, 'utf8'), backupText);
+  });
+});
+
+test('mismatched quarantine content is preserved and its path reported when restore fails', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const newerText = JSON.stringify({ ...valid, schema_version: 1, mood: '等待安全放回的外部文件' }, null, 2);
+
+    let failNextTargetRead = false;
+    let replaced = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        rename: async (from, to) => {
+          if (!replaced) {
+            replaced = true;
+            await fsp.writeFile(h.file, newerText, 'utf8');
+          }
+          return await fsp.rename(from, to);
+        },
+        link: async () => {
+          const error = new Error('injected quarantine restore failure');
+          error.code = 'EACCES';
+          throw error;
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.rollbackWritten, false);
+    assert.equal(result.reason, 'quarantine-restore-failed');
+    assert.equal(result.rollbackDetail, 'EACCES');
+    assert.equal(typeof result.quarantinePath, 'string');
+    assert.equal(await fsp.readFile(result.quarantinePath, 'utf8'), newerText);
+    await assert.rejects(fsp.access(h.file), (error) => error.code === 'ENOENT');
+  });
+});
+
+test('a new file created during quarantine restore is never overwritten and both versions are preserved', async () => {
+  await withTempDir(async (dir) => {
+    const h = harness(dir);
+    await fsp.writeFile(h.file, JSON.stringify(valid), 'utf8');
+    assert.equal((await h.dataService.selectSource({ path: h.file, confirm: true })).ok, true);
+    const preview = await h.dataService.previewMigration();
+    assert.equal((await h.dataService.migrate({ expectedRevision: preview.revision, confirm: true })).ok, true);
+    const backups = await h.dataService.listBackups();
+    await fsp.rm(h.file);
+    const quarantinedText = JSON.stringify({ ...valid, schema_version: 1, mood: '隔离中的外部文件' }, null, 2);
+    const competingText = JSON.stringify({ ...valid, schema_version: 1, mood: '恢复期间又出现的新文件' }, null, 2);
+
+    let failNextTargetRead = false;
+    let replaced = false;
+    const gated = harness(dir, {
+      readFile: async (...args) => {
+        if (failNextTargetRead && args[0] === h.file) {
+          failNextTargetRead = false;
+          throw new Error('injected verification failure');
+        }
+        return await fsp.readFile(...args);
+      },
+      rollbackOps: {
+        rename: async (from, to) => {
+          if (!replaced) {
+            replaced = true;
+            await fsp.writeFile(h.file, quarantinedText, 'utf8');
+          }
+          return await fsp.rename(from, to);
+        },
+        link: async (existingPath, newPath) => {
+          await fsp.writeFile(h.file, competingText, 'utf8');
+          return await fsp.link(existingPath, newPath);
+        },
+      },
+    });
+    failNextTargetRead = true;
+    const result = await gated.dataService.restoreBackup({
+      name: backups.backups[0].name, confirm: true, expectedRevision: null,
+    });
+    assert.equal(result.code, 'verify-failed');
+    assert.equal(result.restored, false);
+    assert.equal(result.reason, 'quarantine-restore-conflict');
+    assert.equal(typeof result.quarantinePath, 'string');
+    assert.equal(await fsp.readFile(result.quarantinePath, 'utf8'), quarantinedText);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), competingText);
   });
 });
 

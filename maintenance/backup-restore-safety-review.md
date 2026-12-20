@@ -33,33 +33,40 @@
 ### 3.1 设计
 
 - `state-file.js` 新增 `writeStateTextAtomicallyForRollback`：和普通写共用同一 canonical lock、`expectedRevision` 检查、temp+fsync+rename+备份逻辑；**唯一区别**是不对传入文本做 Schema 验证。只在 Host 内部使用，不从 RPC 暴露任意文本写入口。它仅用于回滚刚写入后的 pre-write 字节。
-- `state-file.js` 新增 Host 内部 `removeStateFileForRollback(filePath, expectedRevision, options)`：在同一 canonical lock 内重读当前文本，revision 等于本次写入才 unlink；否则 `revision-conflict`/`delete-failed`/`not-found`。从 RPC/dataService 公共对象均不暴露。
+- `state-file.js` 新增 Host 内部 `removeStateFileForRollback(filePath, expectedRevision, options)`：**不读原路径后直接 unlink**。先在锁内将原路径原子 rename 到同目录唯一 quarantine 文件，再读取 quarantine 内容对比 revision；匹配才删隔离文件，不匹配用原子 `link()` create-if-absent 原样放回（不覆盖新文件）；失败保留隔离文件并返回路径。细节和边界见 `quarantine-rollback-race-review.md`。从 RPC/dataService 公共对象均不暴露。
 - `data-service.js` 的 `rollbackAfterVerificationFailure({filePath, written, readFile, now, rollbackOps})`：
   1. 若有 `written.backupPath`（源原来存在）：读回写入备份 → 用 `expectedRevision` 原语写回备份文本 → 读回原始 revision 确认。
-  2. 若无 `written.backupPath`（源原本 missing）：用上述 rollback 删除原语仅删本次新建文件 → 读回确认 ENOENT。
-  3. 两条路径都先比较 `contentRevision(current) === written.revision`；不匹配则 `reason:'concurrent-change'`，**不覆盖/不删除并发新写入**。
-  4. 返回 `restored`（仅当写入/删除成功且读回确认）、`rollbackWritten`、`rollbackVerified`、`originalState`、`reason?`。若写入/删除成功但读回不确认，`restored:false, rollbackWritten:true, rollbackVerified:false, reason:'rollback-verify-failed'`。
-- `migrate` 与 `restoreBackup` 共用此逻辑；`restoreBackup` verify-failed 返回 `{ok:false, code:'verify-failed', restored, rollbackWritten, rollbackVerified, originalState, reason?, backupPath, revision}`。`backupPath`（若存在）是恢复写前状态的备份，应保留。
+  2. 若无 `written.backupPath`（源原本 missing）：用上述 quarantine 原语移开并检查实际文件；如果检测到外部新内容，安全放回且不覆盖新路径文件。
+  3. 原有文件分支在写回前比较 `contentRevision(current) === written.revision`；missing 分支不再以“原路径读后 unlink”为安全边界。
+  4. 返回 `restored`（仅当回滚动作 + 读回确认成功）、`rollbackWritten`、`rollbackVerified`、`originalState`、`reason?`。隔离内容匹配但删隔离文件失败 → `restored:true, cleanupPending:true, quarantinePath`（原路径已经 missing，清理待办）；不匹配、隔离失败、放回失败有各自具体 reason 与恢复材料。
+- `migrate` 与 `restoreBackup` 共用此逻辑；`restoreBackup` verify-failed 返回 `{ok:false, code:'verify-failed', restored, rollbackWritten, rollbackVerified, originalState, reason?, quarantinePath?, cleanupPending?, externalFileRestored?, rollbackDetail?, backupPath, revision}`。`backupPath`（若存在）是恢复写前状态的备份，应保留。
 - 没有改变成功路径；没有改变备份命名；新增删除仅限“原本 missing 的安全回滚”。
 
 ### 3.2 测试（实际执行）
 
-新增 10 个测试（data-service 9 + RPC 1），全过；全量 `npm run check` **109/109 pass**，69 Markdown/418 links/22 JSON。
+累计新增 15 个测试（data-service 14 + RPC 1），全过；全量 `npm run check` **114/114 pass**，70 Markdown/418 links/22 JSON（新增专项文档）。
 1. 合法 pre-restore 文件写后验证失败 → 逐字节回到 beforeRestore、`restored/rollbackWritten/rollbackVerified` 全 true、`originalState:'file'`、`backupPath` 文本等于恢复前、revision 未变。
 2. 原文件 invalid-json → 写后验证失败仍逐字节恢复 invalid 文本（证明不依赖 Schema 验证器）；上述三个字段 true。
 3. 验证失败时外部写入了更新状态 → `restored:false`, `reason:'concurrent-change'`，文件保持新写入。
-4. missing source 恢复写后验证失败 → 同一锁内校验 revision 后删除创建文件；`restored:true, rollbackWritten:true, rollbackVerified:true, originalState:'missing'`，磁盘确认 ENOENT，原恢复源备份仍存在。
+4. missing source 恢复写后验证失败 → 隔离文件内容匹配 → 删除隔离文件并读回确认原路径 ENOENT；`restored:true, rollbackWritten:true, rollbackVerified:true, originalState:'missing'`，原恢复源备份仍存在。
 5. missing source + 并发新写 → 不删除，`restored:false, rollbackWritten:false, rollbackVerified:false, reason:'concurrent-change'`，新内容保持原样。
-6. missing source + unlink EIO → `restored:false, reason:'delete-failed'`，文件仍在，无谎报。
+6. missing source + 删隔离文件 EIO → `restored:true, cleanupPending:true, quarantinePath`（原路径 missing；隔离副本保留，报告路径；不是“成功清理”）。
 7. 删除成功但读回不确认 → `restored:false, rollbackWritten:true, rollbackVerified:false, reason:'rollback-verify-failed'`。
 8. dataService 公共对象不暴露 raw rollback/delete 原语（表名断言）。
 9. RPC 对 raw 写/删方法名全部 `unknown-method` 且 service 不被调用；handler 注册表未扩。
 10. 原有文件：回滚写回成功但读回不确认 → `restored:false, rollbackWritten:true, rollbackVerified:false, originalState:'file', reason:'rollback-verify-failed'`；磁盘真正回到 beforeRestore。
+11. **检查后/unlink 前外部新建文件** → quarantine 删除只动隔离文件；原路径新文件存活，`restored:false, rollbackWritten:true, rollbackVerified:false`。
+12. **rename 前外部替换** → 隔离读到 mismatch，无覆盖 link 放回；`reason:'concurrent-change', externalFileRestored:true`，原路径为新内容，无 isolation 遗留。
+13. 隔离 rename 失败（EACCES）→ 原路径未动，`reason:'quarantine-failed', rollbackDetail:'EACCES'`。
+14. mismatch 放回失败（link EACCES）→ 隔离文件保留、`reason:'quarantine-restore-failed'`、`quarantinePath` 内容仍是新数据，原路径缺失。
+15. 放回时原路径又被新文件占用（EEXIST）→ 原路径新文件与 quarantine 中的外部内容两个版本都保留；`reason:'quarantine-restore-conflict'`，不覆盖。
 
 ### 3.3 未覆盖/剩余边界
 
 - missing-source 已覆盖；若原本存在 pre-write 文件、回滚成功写回但读回不确认，仍属于无法证明已恢复（`restored:false`，原备份材料仍在），不会谎报。
-- 回滚读回确认基于字节 revision（不要求旧文本合法 Schema）；实际 UI 对 `rollbackWritten/rollbackVerified` 的呈现未来要测。
+- **外部并发边界：** 已关闭“读写原路径后 unlink”的路径替换窗口；不能防已打开可写句柄在检查后改写隔离文件，`link()` 不支持的文件系统会保留隔离文件并报告；外部程序在最终读到 ENOENT 后仍可再写新文件，`restored:true` 只是验证时点。不存在原子 compare-and-delete。
+- 原有文件回滚写回路径仍有“读检查→rename 替换”与非合作外部写入者的传统 TOCTOU；本轮只修 missing-source unlink 竞态，未宣称彻底消除。
+- 回滚读回确认基于字节 revision（不要求旧文本合法 Schema）；实际 UI 对 `rollbackWritten/rollbackVerified/quarantinePath/cleanupPending` 的呈现未来要测。
 - 跨进程锁、进程崩溃时间窗未用新的故障注入覆盖；核心仍是单文件原子 rename，崩溃点应通过 WAL/恢复说明处理，不在本次补丁扩大范围。
 - 未在真实 Desktop UI 注入 verify 失败；只用 service 层故障注入。UI 是否友好显示 `restored:false` 需后续测试。
 - 原始 tests 关于 interprocess EPERM 的偶发性仍未根治（见 roadmap）。
@@ -93,7 +100,7 @@
 
 | 项 | 状态 | 必须去哪 |
 | --- | --- | --- |
-| restore 回滚对称性 / missing-source | 工作树已修并加 10 tests（含读回验证/RPC 边界）；待 Lumen 复看与 4.0.2 | 发布前代码复核 |
+| restore 回滚对称性 / missing-source / unlink 竞态 | 工作树已修并加 15 tests（含读回验证/RPC 边界/quarantine 竞态）；待 Lumen 复看与 4.0.2 | 发布前代码复核 |
 | 保留/清理策略 | 未实现 | 设计确认后 4.0.2/4.0.3 |
 | CRASH 中途/进程终止 | 现有原子写 + backup 可人工恢复；未新增验证 | 4.0.x 风险记录 |
 | interprocess EPERM 偶发 | 未根治 | 单独 4.0.x reliability 任务 |

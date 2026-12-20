@@ -108,32 +108,84 @@ export async function writeStateTextAtomicallyForRollback(filePath, text, option
   return withStateFileLock(filePath, (canonical) => writeStateTextAtomicallyUnlocked(canonical, text, options), options);
 }
 
+async function restoreQuarantinedFile(originalPath, quarantinePath, movedText, ops) {
+  // link() is an atomic create-if-absent: it refuses to overwrite a newer file
+  // that an external writer may have created at the original path meanwhile.
+  try {
+    await ops.link(quarantinePath, originalPath);
+  } catch (error) {
+    if (errorCode(error) === 'EEXIST') {
+      return { ok: false, code: 'quarantine-restore-conflict', quarantinePath };
+    }
+    return { ok: false, code: 'quarantine-restore-failed', detail: errorCode(error), quarantinePath };
+  }
+  try {
+    const current = await ops.readFile(originalPath, 'utf8');
+    if (contentRevision(current) !== contentRevision(movedText)) {
+      return { ok: false, code: 'quarantine-restore-verify-failed', quarantinePath };
+    }
+  } catch (error) {
+    return { ok: false, code: 'quarantine-restore-verify-failed', detail: errorCode(error), quarantinePath };
+  }
+  try {
+    await ops.unlink(quarantinePath);
+  } catch (error) {
+    return { ok: false, code: 'quarantine-restore-cleanup-failed', detail: errorCode(error), quarantinePath };
+  }
+  return { ok: true };
+}
+
 /**
- * Host-internal rollback for the missing-source case. Delete only the file
- * created by the write being rolled back, under the same per-path lock, and
- * only while it still has that write's exact revision. Never expose this via
- * RPC or the public data-service object.
+ * Host-internal rollback for the missing-source case. The target is first
+ * atomically renamed to a fresh same-directory quarantine name; the content
+ * check is performed on the moved file, not on the original path. This closes
+ * the read-then-unlink window against external path replacement: a newer file
+ * that appears is either moved to quarantine, detected by revision, and
+ * restored with link() without overwriting, or left in quarantine and
+ * reported. Never expose this via RPC or the public data-service object.
+ *
+ * Boundary: this is not an atomic compare-and-delete primitive. A process that
+ * already holds an open writable handle to the quarantined file can still
+ * change it after the check, and a process that keeps replacing the original
+ * path may force the quarantine-preserve path. Those cases are reported, not
+ * hidden.
  */
 export async function removeStateFileForRollback(filePath, expectedRevision, options = {}) {
   if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) {
     return { ok: false, code: 'revision-required' };
   }
-  const ops = { readFile: fsp.readFile, unlink: fsp.unlink, ...(options.ops ?? {}) };
+  const ops = {
+    readFile: fsp.readFile, rename: fsp.rename, link: fsp.link, unlink: fsp.unlink,
+    ...(options.ops ?? {}),
+  };
+  const random = options.random ?? (() => randomBytes(8).toString('hex'));
   return withStateFileLock(filePath, async (canonical) => {
-    let text;
+    const quarantinePath = `${canonical}.rollback-quarantine-${process.pid}-${random()}`;
     try {
-      text = await ops.readFile(canonical, 'utf8');
+      await ops.rename(canonical, quarantinePath);
     } catch (error) {
       if (errorCode(error) === 'ENOENT') return { ok: false, code: 'not-found' };
-      return { ok: false, code: 'read-failed', detail: errorCode(error) };
+      return { ok: false, code: 'quarantine-failed', detail: errorCode(error) };
     }
-    if (contentRevision(text) !== expectedRevision) {
-      return { ok: false, code: 'revision-conflict' };
+    let movedText;
+    try {
+      movedText = await ops.readFile(quarantinePath, 'utf8');
+    } catch (error) {
+      return { ok: false, code: 'quarantine-read-failed', detail: errorCode(error), quarantinePath };
+    }
+    if (contentRevision(movedText) !== expectedRevision) {
+      const restored = await restoreQuarantinedFile(canonical, quarantinePath, movedText, ops);
+      if (restored.ok) return { ok: false, code: 'revision-conflict', externalFileRestored: true };
+      return restored;
     }
     try {
-      await ops.unlink(canonical);
+      await ops.unlink(quarantinePath);
     } catch (error) {
-      return { ok: false, code: 'delete-failed', detail: errorCode(error) };
+      // The original path is already absent; the created file is only in
+      // quarantine. Do not report a failure that might prompt a retry which
+      // could confuse the next writer. The caller verifies the original path
+      // and gets cleanupPending + quarantinePath.
+      return { ok: true, cleanupPending: true, detail: errorCode(error), quarantinePath };
     }
     return { ok: true };
   }, options);

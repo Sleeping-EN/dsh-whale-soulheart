@@ -20,21 +20,20 @@
 
 **上一维护补丁（4.0.2，2026-12-20）：** [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — 修复 backup restore 验证失败后的回滚、missing-source 恢复、quarantine 并发保护与回读验证。更早版本见 [CHANGELOG](CHANGELOG.md)。
 
-## v4.1 预发布公告 — Multi-Provider Memory Compatibility
+## v4.1 开发中 — 产品化与零门槛体验
 
-> **状态：预发布规划 / 研究阶段，尚未实现、尚未发布，也没有 v4.1 包或标签。** 以下方向和原则不构成已交付能力，也不构成“兼容所有记忆插件”的承诺。当前版本是 4.0.3（仅维护性修复，已发布）；4.1 仍无运行时实现。
+> **状态：开发中，尚未发布；没有 v4.1 包、tag 或兼容声明。** 当前稳定版本仍是 4.0.3。4.1 的主线是让普通用户真正用上 Soulheart，而不是继续扩展协议或记忆生态清单。
 
-v4.1 的方向是**多记忆提供者兼容与 Adapter 架构**。Soulheart 可以拥有自己的记忆插件和记忆能力，也不要求用户放弃已有记忆插件才能使用 Soulheart。用户可选择：直接使用 Soulheart 自有记忆；保留现有插件并由 Soulheart 适配；或在明确配置与授权后组合使用两者。v4.1 的重点是兼容多个记忆提供者，**不是取消 Soulheart 自身的记忆能力**。
+4.1 聚焦于把现有能力整合成普通用户能使用的产品：
+- 环境检查、安装与首次启动引导，识别已有数据并安全初始化；
+- Agent 在用户授权下协助自然语言客制化，遵循 understand → preview → authorization → apply → verify → undo；
+- Dashboard 的日常使用、模块/暂停/恢复与清晰的数据管理；
+- 普通用户能理解的错误反馈、恢复路径与真实状态展示；
+- Document Mode 与 Plugin Mode 平行可用，不把 Document Mode 降为开发者附件。
 
-- **自有记忆是一等公民：** Soulheart Memory Core 保持自身记忆能力；未安装任何外部记忆插件时必须仍可用。该 Core 目前只是 v4.1 规划，4.0.0 尚无记忆运行时。
-- **当前已有兼容对象：** `dsh-memory-engine` 是当前唯一被点名的既有记忆插件兼容对象，也是首个外部 Adapter 目标。按 4.0.0 代码审计，目前只有 F/H 的协议依赖声明与旧文档提示，没有可执行接入；其他 provider 仍需逐个适配和验证。
-- **统一接口与适配器边界：** Memory Provider Interface 统一读取、创建、更新、删除、搜索、分类/元数据、能力声明与错误报告；每个外部插件经自己的 Adapter 接入，provider 细节不写进 Soulheart 核心。
-- **多 Provider 共存：** 研究默认/主 Provider、按类别选择、重复写入、冲突、只读外部 Provider 和不可用降级；初步提议 Soulheart 自有记忆为默认、外部 Provider 显式启用、一次写入只指向一个 Provider，**不默认合并或同步**。这些是待批准提议，不是已实现行为。
-- **用户授权：** 读取、创建、更新、删除、注入上下文 **分别授权**；连接 Provider 不等于默认拥有任何记忆权限。
-- **保留现有数据：** 不要求用户清空或替换已有记忆；不静默迁移、覆盖、同步或删除外部记忆数据；Soulheart 数据与外部记忆数据可区分，任何迁移/同步都必须显式且可恢复。
-- **非目标：** 不承诺 “兼容所有现有记忆插件”、全 Agent 自动同步、自动导入/注入/删除或跨 Agent 身份同步。兼容性必须**逐个 provider 演示**。
+**4.2（方向，尚未实现）：** 更完整的 Soulheart 记忆能力、Memory Bridge、连接既有记忆环境、更广泛的跨 Agent/跨环境协作与记忆生态。这里只保留高层次方向，不承诺具体实现或时间。
 
-**v4.1 规划与审计：** [Roadmap](ROADMAP.md) · [现状与 dsh-memory-engine 接口分析](docs/v4.1-memory-analysis.md) · [多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md) · [接口与版本兼容](docs/v4.1-interface-contract.md) · [权限与数据安全](docs/v4.1-permission-security.md) · [测试与实施阶段](docs/v4.1-testing-plan.md) · [未决技术问题](docs/v4.1-open-questions.md) · [作者自审](docs/v4.1-self-review.md)
+> 早期的 **Multi-Provider Memory Compatibility** 设计稿仍保留在 [历史 4.1 设计材料](docs/v4.1-memory-analysis.md) 中，现作为 4.2 方向的输入，不是当前 4.1 的公开主定位或承诺。当前 4.1 开发任务以仓库 `docs/4.1/` 与 4.1 总任务书为准。
 
 ## 4.0.x 当前正式版本 — 双模式基础（4.0.0 首发，4.0.3 当前维护）
 
@@ -107,7 +106,7 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 | 文档 | 内容 |
 | --- | --- |
 | [文档导航](docs/README.md) | 全部文档的入口 |
-| [v4.1 Roadmap](ROADMAP.md) | Multi-Provider Memory Compatibility 的预发布方向、目标、非目标与阶段门禁 |
+| [Roadmap](ROADMAP.md) | 4.1 产品化当前方向；早期 4.2 多 Provider 研究稿保留并明确标注为历史输入 |
 | [4.1 现状与接口分析](docs/v4.1-memory-analysis.md) | 4.0.0 记忆代码审计、dsh-memory-engine@1.0.0 接口与全部依赖点 |
 | [v4.1 Adapter Architecture](docs/v4.1-adapter-architecture.md) | Soulheart Memory Core、Provider Interface、Adapter 与多 Provider 共存（未实现） |
 | [v4.1 接口与版本兼容](docs/v4.1-interface-contract.md) | 操作/能力状态、副作用、错误、版本握手与 dsh-memory-engine 映射（提议） |

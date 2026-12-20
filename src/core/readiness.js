@@ -1,0 +1,152 @@
+/**
+ * Shared, read-only readiness assessment for both Document Mode and the
+ * Plugin Mode Host. It never writes or creates a state file. Callers supply
+ * real runtime/state observations; this module only classifies them.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const READINESS_SCHEMA_VERSION = 1;
+export const MINIMUM_NODE_MAJOR = 22;
+
+function nodeMajor(version) {
+  const match = /^v?(\d+)(?:\.|$)/.exec(typeof version === 'string' ? version.trim() : '');
+  return match ? Number(match[1]) : null;
+}
+
+function nonEmpty(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * Collect runtime facts without throwing. DSH is optional (Document Mode is
+ * independent); its version is read from the installed CLI manifest only when
+ * that manifest is readable. npm is not required at runtime; its version is
+ * reported only when npm itself supplied it in npm_config_user_agent.
+ */
+export function collectRuntimeInfo({
+  env = process.env,
+  versions = process.versions,
+  platform = process.platform,
+  arch = process.arch,
+  readFileSync = fs.readFileSync,
+} = {}) {
+  let dshVersion = null;
+  let dshVersionSource = null;
+  if (nonEmpty(env.DSH_INSTALL_DIR)) {
+    try {
+      const manifest = JSON.parse(readFileSync(path.join(env.DSH_INSTALL_DIR, 'package.json'), 'utf8'));
+      if (manifest?.name === '@deepseek-ai/dsh' && typeof manifest.version === 'string') {
+        dshVersion = manifest.version;
+        dshVersionSource = 'installation-manifest';
+      }
+    } catch {
+      // The manifest may be unavailable or the path may be inaccessible.
+    }
+  }
+  const userAgent = typeof env.npm_config_user_agent === 'string' ? env.npm_config_user_agent : '';
+  const npmMatch = /(?:^|\s)npm\/(\S+)/.exec(userAgent);
+  return {
+    node: typeof versions.node === 'string' ? versions.node : null,
+    electron: typeof versions.electron === 'string' ? versions.electron : null,
+    platform: typeof platform === 'string' ? platform : null,
+    arch: typeof arch === 'string' ? arch : null,
+    dshVersion,
+    dshVersionSource,
+    npmVersion: npmMatch ? npmMatch[1] : null,
+    npmVersionSource: npmMatch ? 'npm_config_user_agent' : null,
+  };
+}
+
+export function buildReadiness({
+  version = null,
+  engines = {},
+  runtime = {},
+  state = null,
+  modes = {},
+  suggestedPath = null,
+  now = () => new Date(),
+} = {}) {
+  const major = nodeMajor(runtime.node);
+  const nodeSupported = major !== null && major >= MINIMUM_NODE_MAJOR;
+  const platformTested = runtime.platform === 'win32';
+  const pluginMode = modes.plugin === true;
+  const documentMode = modes.document !== false;
+  const dshRequired = nonEmpty(engines.dsh) ? engines.dsh : null;
+  const dshVersion = nonEmpty(runtime.dshVersion) ? runtime.dshVersion : null;
+
+  let dshStatus = 'not-detected';
+  if (dshVersion && dshRequired) dshStatus = dshVersion === dshRequired ? 'matches' : 'mismatch';
+  else if (dshVersion) dshStatus = 'detected';
+  else if (pluginMode) dshStatus = 'unverified';
+
+  const stateStatus = typeof state?.status === 'string' ? state.status : 'unknown';
+  const settingsStatus = typeof state?.settings === 'string' ? state.settings : null;
+  const settingsBlocked = settingsStatus === 'invalid' || settingsStatus === 'unreadable';
+  const dataStatuses = new Set(['ok', 'unconfigured', 'missing', 'invalid-json', 'invalid-shape', 'incompatible-version', 'unreadable']);
+  const normalizedStateStatus = dataStatuses.has(stateStatus) ? stateStatus : 'unknown';
+  const sourcePath = nonEmpty(suggestedPath) ? suggestedPath : null;
+  const canInitialize = !settingsBlocked
+    && (normalizedStateStatus === 'unconfigured' || normalizedStateStatus === 'missing')
+    && nonEmpty(sourcePath);
+
+  let overall;
+  let nextStep;
+  if (!nodeSupported) {
+    overall = 'blocked';
+    nextStep = 'upgrade-node';
+  } else if (settingsBlocked) {
+    overall = 'needs-attention';
+    nextStep = 'review-settings';
+  } else if (normalizedStateStatus === 'ok') {
+    overall = 'ready';
+    nextStep = 'view-overview';
+  } else if (normalizedStateStatus === 'unconfigured' || normalizedStateStatus === 'missing') {
+    overall = 'needs-setup';
+    nextStep = canInitialize ? 'initialize-safe-default' : 'choose-data-source';
+  } else {
+    overall = 'needs-attention';
+    nextStep = 'review-data-source';
+  }
+
+  const warnings = [];
+  if (!platformTested) warnings.push('platform-untested');
+  if (pluginMode && dshStatus === 'mismatch') warnings.push('dsh-version-mismatch');
+  if (pluginMode && dshStatus === 'unverified') warnings.push('dsh-version-unknown');
+
+  const dshEngine = dshRequired ? {
+    required: dshRequired,
+    detected: dshVersion,
+    source: runtime.dshVersionSource ?? null,
+    status: dshStatus,
+  } : null;
+
+  return {
+    schemaVersion: READINESS_SCHEMA_VERSION,
+    checkedAt: now().toISOString(),
+    packageVersion: version,
+    overall,
+    nextStep: { kind: nextStep },
+    warnings,
+    runtime: {
+      node: { version: runtime.node ?? null, minimumMajor: MINIMUM_NODE_MAJOR, supported: nodeSupported },
+      platform: { name: runtime.platform ?? null, arch: runtime.arch ?? null, tested: platformTested },
+      dsh: dshEngine,
+      npm: { version: runtime.npmVersion ?? null, source: runtime.npmVersionSource ?? null },
+      electron: runtime.electron ?? null,
+    },
+    modes: {
+      document: { available: documentMode, requiredHost: false },
+      plugin: { available: pluginMode, requiredHost: true },
+    },
+    data: {
+      status: normalizedStateStatus,
+      source: state?.source ?? null,
+      settings: settingsStatus,
+    },
+    initialize: {
+      available: canInitialize,
+      suggestedPath: sourcePath,
+    },
+  };
+}

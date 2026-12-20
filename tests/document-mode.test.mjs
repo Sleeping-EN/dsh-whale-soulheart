@@ -134,3 +134,49 @@ test('Document Mode CLI source has no DSH/plugin runtime import', async () => {
   assert.doesNotMatch(source, /@deepseek-ai|from ['"]cordis|process\.env\.DSH_/);
   assert.doesNotMatch(source, /from ['"].*src\/host\/index|plugin runtime/);
 });
+
+test('Document Mode status reports readiness without writing and guides safe initialization', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'rhythm.json');
+    const absent = run(dir, ['status', file, '--json']);
+    assert.equal(absent.code, 0, absent.stderr);
+    const missing = JSON.parse(absent.stdout);
+    assert.equal(missing.overall, 'needs-setup');
+    assert.equal(missing.nextStep.kind, 'initialize-safe-default');
+    assert.equal(missing.initialize.available, true);
+    assert.equal(missing.initialize.suggestedPath, file);
+    assert.equal(await fsp.stat(file).then(() => true).catch(() => false), false);
+    assert.equal(missing.modes.document.available, true);
+    assert.equal(missing.modes.plugin.available, false);
+
+    const init = run(dir, ['init', file, '--date', '2026-02-03']);
+    assert.equal(init.code, 0, init.stderr);
+    const before = await fsp.readFile(file, 'utf8');
+    const valid = run(dir, ['status', file, '--json']);
+    assert.equal(valid.code, 0, valid.stderr);
+    const ready = JSON.parse(valid.stdout);
+    assert.equal(ready.overall, 'ready');
+    assert.equal(ready.nextStep.kind, 'view-overview');
+    assert.equal(ready.data.status, 'ok');
+    assert.equal(await fsp.readFile(file, 'utf8'), before);
+
+    const broken = path.join(dir, 'broken.json');
+    await fsp.writeFile(broken, '{"date":', 'utf8');
+    const invalid = run(dir, ['status', broken, '--json']);
+    assert.equal(invalid.code, 0, invalid.stderr);
+    const needsAttention = JSON.parse(invalid.stdout);
+    assert.equal(needsAttention.overall, 'needs-attention');
+    assert.equal(needsAttention.data.status, 'invalid-json');
+    assert.equal(needsAttention.initialize.available, false);
+
+    const unconfigured = run(dir, ['status', '--json']);
+    const none = JSON.parse(unconfigured.stdout);
+    assert.equal(none.data.status, 'unconfigured');
+    assert.equal(none.nextStep.kind, 'choose-data-source');
+
+    const human = run(dir, ['status', file]);
+    assert.equal(human.code, 0, human.stderr);
+    assert.match(human.stdout, /Overall: ready/);
+    assert.match(human.stdout, /Document Mode does not require DSH/);
+  });
+});

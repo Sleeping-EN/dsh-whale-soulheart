@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.0.3（2026-12-20，Windows state-lock / CI 稳定性维护；功能基线 4.0.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。4.0.2 是上一安全维护补丁。v4.1 **只有预发布规划**，尚未实现或发布：见 [v4.1 Roadmap](../ROADMAP.md)。
+**最新正式发布：4.0.3（2026-12-20，Windows state-lock / CI 稳定性维护；功能基线 4.0.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。4.0.2 是上一安全维护补丁。**v4.1 正在开发（产品化与零门槛体验，未发布）**；v4.2 才是更广泛记忆生态的概括方向。见 [Roadmap](../ROADMAP.md)。
 
 ## 新读者阅读顺序
 
@@ -9,7 +9,7 @@
 1. 阅读 [项目 README](../README.md)，了解 4.0.3 当前版本的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 关注后续方向：读 [v4.1 Roadmap](../ROADMAP.md)、[现状分析](v4.1-memory-analysis.md)、[多 Provider Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md)、[作者自审](v4.1-self-review.md) 与 [未决问题](v4.1-open-questions.md)。它们**尚未实现**。
+4. 当前 4.1 开发方向见 [Roadmap](../ROADMAP.md) 与 README；`docs/4.1/` 的早期产品化任务、用户旅程与验收输入可继续使用。下列 `v4.1-*.md` 是早期的多 Provider 记忆生态设计稿，保留为 **4.2 方向输入**（不是当前 4.1 范围、均未实现）：[现状分析](v4.1-memory-analysis.md)、[Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md)、[作者自审](v4.1-self-review.md)、[未决问题](v4.1-open-questions.md)。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 
@@ -17,9 +17,9 @@
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
-| [v4.1 Roadmap](../ROADMAP.md) | 所有人 | Multi-Provider Memory Compatibility 预发布方向、目标、非目标与未批准门禁（未实现） |
-| [当前记忆接口与依赖分析](v4.1-memory-analysis.md) | 审查者、实现者 | 4.0.0 记忆代码审计、dsh-memory-engine@1.0.0 接口与全部依赖点 |
-| [多 Provider Adapter 架构](v4.1-adapter-architecture.md) | 设计者、实现者 | Soulheart Memory Core、Provider Interface、Adapter 与多 Provider 共存（草案） |
+| [Roadmap](../ROADMAP.md) | 所有人 | 4.1 产品化当前方向；旧 4.2 多 Provider 研究稿保留并标为历史输入（未实现） |
+| [历史 4.2 方向：当前记忆接口与依赖分析](v4.1-memory-analysis.md) | 审查者、实现者 | 4.0.0 记忆代码审计、dsh-memory-engine@1.0.0 接口与全部依赖点（4.2输入） |
+| [历史 4.2 方向：多 Provider Adapter 架构](v4.1-adapter-architecture.md) | 设计者、实现者 | Soulheart Memory Core、Provider Interface、Adapter 与多 Provider 共存（旧v4.1草稿，4.2输入） |
 | [接口与版本兼容](v4.1-interface-contract.md) | 设计者、实现者 | 操作/能力状态、副作用、错误、版本握手与 dsh-memory-engine 映射（提议） |
 | [权限与数据安全](v4.1-permission-security.md) | 设计者、审查者 | 五类权限、风险表、外部插件自动化与绕过边界（分析） |
 | [测试与实施阶段](v4.1-testing-plan.md) | 实现者、审查者 | 假 Provider、自有 Core、dsh-memory-engine 适配与后续阶段测试建议 |

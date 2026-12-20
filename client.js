@@ -233,9 +233,9 @@ window.__ModuleLoader__.load({
         'notice.loadingTitle': '正在读取状态…',
         'notice.loadingBody': '正在通过 Soulheart Host 服务读取 rhythm.json 与心跳任务。',
         'notice.okTitle': '已读取真实状态',
-        'notice.okBody': '内容来自已定位的 rhythm.json。常规查看不写入；初始化、导入、迁移与恢复只在“数据源”页经你确认后发生。梦境等由 AI 生成的内容不代表你的陈述。',
+        'notice.okBody': '内容来自已定位的 rhythm.json。常规查看不写入；初始化（“开始”或“数据源”页）、导入、迁移与恢复只在经你确认后发生。梦境等由 AI 生成的内容不代表你的陈述。',
         'notice.unconfiguredTitle': '尚未配置数据源',
-        'notice.unconfiguredBody': '未找到可读取的 rhythm.json 路径。插件不会创建默认状态。',
+        'notice.unconfiguredBody': '未找到可读取的 rhythm.json 路径。插件不会自动创建；你可以在“开始”页预览安全默认值并确认创建。',
         'notice.missingTitle': '没有找到 rhythm.json',
         'notice.missingBody': '数据源已定位，但文件不存在；插件不会创建默认文件。',
         'notice.invalidJsonTitle': 'rhythm.json 格式错误',
@@ -256,7 +256,7 @@ window.__ModuleLoader__.load({
         'tab.source': '数据源',
         'tab.modules': '模块',
         'overview.title': '总览',
-        'overview.subtitle': '来自 Host 状态快照；读取失败时不会显示默认值，写入只发生在“数据源”页经确认的操作。',
+        'overview.subtitle': '来自 Host 状态快照；读取失败时不会显示默认值，写入只发生在“开始”或“数据源”页经确认的操作。',
         'card.source': '数据源连接',
         'card.rhythm': 'rhythm.json 读取状态',
         'card.today': '今日状态',
@@ -398,6 +398,56 @@ window.__ModuleLoader__.load({
         'module.status': '文档协议 · 未接入',
         'module.memory': '需要可选的 dsh-memory-engine；本原型未读取',
         'modules.limit': '模块开关与 A–H 业务不在本阶段范围内。',
+        'tab.start': '开始',
+        'start.title': '开始使用 Soulheart',
+        'start.subtitle': '检查当前环境与真实数据状态，再按清楚的下一步安全开始。',
+        'start.loading': '正在检查环境与数据状态…',
+        'start.noReadiness': 'Host 尚未返回环境检查结果；请刷新后重试。',
+        'start.overallLabel': '就绪状态',
+        'start.overall.ready': '可以开始使用',
+        'start.overall.needs-setup': '需要设置',
+        'start.overall.needs-attention': '需要处理',
+        'start.overall.blocked': '当前环境暂不可用',
+        'start.nextLabel': '下一步',
+        'start.next.view-overview': '打开“总览”查看你的真实状态。',
+        'start.next.initialize-safe-default': '可以先预览安全默认状态，再确认创建并重新读取验证。',
+        'start.next.choose-data-source': '到“数据源”页选择现有文件，或明确填写要创建的新文件路径。',
+        'start.next.review-data-source': '数据或设置需要处理；请到“数据源”页查看说明，插件不会自行改写文件。',
+        'start.next.review-settings': 'Soulheart 设置文件需要修复；请到“数据源”页查看后重试。',
+        'start.next.upgrade-node': '请升级 Node.js 到 22 或更新版本，然后重新打开。',
+        'start.environmentTitle': '环境检查',
+        'start.dataTitle': '数据与模式',
+        'start.nodeLabel': 'Node.js',
+        'start.platformLabel': '平台',
+        'start.dshLabel': 'DSH',
+        'start.npmLabel': 'npm',
+        'start.dataLabel': 'rhythm.json',
+        'start.modesLabel': '可用模式',
+        'start.supported': '符合最低要求',
+        'start.unsupported': '需要 Node.js 22+',
+        'start.tested': '已验证',
+        'start.untested': '尚未验证（不作兼容声明）',
+        'start.notDetected': '未检测',
+        'start.npmOptional': '未检测（运行期不需要）',
+        'start.dshMatches': '与插件声明一致',
+        'start.dshMismatch': '与插件声明不一致',
+        'start.dshUnverified': '插件已加载，但无法读取运行时版本',
+        'start.dshNotDetected': 'Document Mode 不需要 DSH',
+        'start.mode.plugin': 'DSH 插件模式',
+        'start.mode.document': '独立 Document Mode（命令行）',
+        'start.modeAvailable': '可用',
+        'start.modeUnavailable': '当前不可用',
+        'start.warning.platform': '此平台尚未验证；当前不声明兼容。',
+        'start.initializePreview': '安全默认状态',
+        'start.initializePath': '将创建：',
+        'start.initializeExplain': '将写入 schema_version:1 的最低限度配置（默认作息 23:00–07:00），并把它设为当前数据源。不会覆盖已有文件；创建后会重新读取并验证。',
+        'start.prepareInitialize': '预览安全默认值',
+        'start.confirmInitialize': '确认创建安全默认状态',
+        'start.cancel': '取消',
+        'start.initialized': '安全默认状态已创建，并已重新读取验证。',
+        'start.openOverview': '打开总览',
+        'start.openSource': '打开数据源',
+        'start.sourceNone': '未选择数据源',
         'request.error': '状态读取失败',
       },
       en: {
@@ -410,9 +460,9 @@ window.__ModuleLoader__.load({
         'notice.loadingTitle': 'Reading state…',
         'notice.loadingBody': 'The Soulheart Host service is reading rhythm.json and scheduled tasks.',
         'notice.okTitle': 'Real state loaded',
-        'notice.okBody': 'Content comes from the located rhythm.json. Normal viewing does not write; initialisation, import, migration, and restore happen only after your confirmation on the Data source tab. AI-generated content such as dreams is not a statement by the user.',
+        'notice.okBody': 'Content comes from the located rhythm.json. Normal viewing does not write; initialisation (on Start or Data source), import, migration, and restore happen only after your confirmation. AI-generated content such as dreams is not a statement by the user.',
         'notice.unconfiguredTitle': 'No data source configured',
-        'notice.unconfiguredBody': 'No rhythm.json path could be found. The plugin will not create a default state.',
+        'notice.unconfiguredBody': 'No rhythm.json path could be found. The plugin will not create one automatically; open Start to preview a safe default and confirm its creation.',
         'notice.missingTitle': 'rhythm.json was not found',
         'notice.missingBody': 'The data source path is known, but the file does not exist. The plugin will not create a default file.',
         'notice.invalidJsonTitle': 'rhythm.json is not valid JSON',
@@ -433,7 +483,7 @@ window.__ModuleLoader__.load({
         'tab.source': 'Data source',
         'tab.modules': 'Modules',
         'overview.title': 'Overview',
-        'overview.subtitle': 'State from the Host snapshot. No defaults are displayed when a read fails; writes happen only on the Data source tab after confirmation.',
+        'overview.subtitle': 'State from the Host snapshot. No defaults are displayed when a read fails; writes happen only on Start or Data source after confirmation.',
         'card.source': 'Data source connection',
         'card.rhythm': 'rhythm.json read status',
         'card.today': 'Today',
@@ -575,6 +625,56 @@ window.__ModuleLoader__.load({
         'module.status': 'Documented · not connected',
         'module.memory': 'Requires optional dsh-memory-engine; this prototype does not read it',
         'modules.limit': 'Module toggles and A–H behavior are outside this phase.',
+        'tab.start': 'Start',
+        'start.title': 'Get started with Soulheart',
+        'start.subtitle': 'Check the current environment and real data state, then follow a clear next step.',
+        'start.loading': 'Checking the environment and data state…',
+        'start.noReadiness': 'The Host has not returned readiness information yet; refresh and try again.',
+        'start.overallLabel': 'Readiness',
+        'start.overall.ready': 'Ready to use',
+        'start.overall.needs-setup': 'Setup needed',
+        'start.overall.needs-attention': 'Needs attention',
+        'start.overall.blocked': 'Not available in this environment',
+        'start.nextLabel': 'Next step',
+        'start.next.view-overview': 'Open Overview to see your real state.',
+        'start.next.initialize-safe-default': 'Preview a safe default state, confirm its creation, and verify it by reading it back.',
+        'start.next.choose-data-source': 'Open Data source to choose an existing file or explicitly enter a new file path.',
+        'start.next.review-data-source': 'Data or settings need attention. Open Data source for details; the plugin will not rewrite existing files by itself.',
+        'start.next.review-settings': 'The Soulheart settings file needs fixing. Open Data source for details, then try again.',
+        'start.next.upgrade-node': 'Use Node.js 22 or newer, then reopen Soulheart.',
+        'start.environmentTitle': 'Environment',
+        'start.dataTitle': 'Data and modes',
+        'start.nodeLabel': 'Node.js',
+        'start.platformLabel': 'Platform',
+        'start.dshLabel': 'DSH',
+        'start.npmLabel': 'npm',
+        'start.dataLabel': 'rhythm.json',
+        'start.modesLabel': 'Available modes',
+        'start.supported': 'Meets the minimum',
+        'start.unsupported': 'Node.js 22+ required',
+        'start.tested': 'Verified',
+        'start.untested': 'Not yet verified (no compatibility claim)',
+        'start.notDetected': 'Not detected',
+        'start.npmOptional': 'Not detected (not required at runtime)',
+        'start.dshMatches': 'Matches the plugin declaration',
+        'start.dshMismatch': 'Does not match the plugin declaration',
+        'start.dshUnverified': 'Plugin loaded, but runtime version could not be read',
+        'start.dshNotDetected': 'Document Mode does not require DSH',
+        'start.mode.plugin': 'DSH Plugin Mode',
+        'start.mode.document': 'Independent Document Mode (CLI)',
+        'start.modeAvailable': 'Available',
+        'start.modeUnavailable': 'Not available here',
+        'start.warning.platform': 'This platform has not been verified; no compatibility claim is made.',
+        'start.initializePreview': 'Safe default state',
+        'start.initializePath': 'Will create:',
+        'start.initializeExplain': 'Writes the minimal schema_version:1 state (default quiet hours 23:00–07:00) and selects it as the data source. Existing files are never overwritten; it is read back and verified afterwards.',
+        'start.prepareInitialize': 'Preview a safe default',
+        'start.confirmInitialize': 'Confirm safe default creation',
+        'start.cancel': 'Cancel',
+        'start.initialized': 'The safe default state was created and verified by reading it back.',
+        'start.openOverview': 'Open Overview',
+        'start.openSource': 'Open Data source',
+        'start.sourceNone': 'No data source selected',
         'request.error': 'State read failed',
       },
     };
@@ -1139,10 +1239,121 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
     }
 
+    function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
+      const readiness = data?.readiness;
+      const [preview, setPreview] = React.useState(false);
+      const [busy, setBusy] = React.useState(false);
+      const [message, setMessage] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const props = { role: 'tabpanel', id: 'soulheart-tab-start', 'aria-labelledby': 'soulheart-tab-button-start' };
+      if (loading) return h('div', props, h('p', { className: 'soulheart-section-sub' }, t('start.loading')));
+      if (error) {
+        return h('div', props,
+          h('p', { className: 'soulheart-section-sub' }, t('start.noReadiness')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: onRefresh }, t('refresh'))));
+      }
+      if (!readiness) {
+        return h('div', props,
+          h('p', { className: 'soulheart-section-sub' }, t('start.noReadiness')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: onRefresh }, t('refresh'))));
+      }
+
+      const source = readiness.data.source;
+      const dsh = readiness.runtime.dsh;
+      let dshValue = t('start.dshNotDetected');
+      if (dsh?.detected) {
+        dshValue = `${dsh.detected} · ${dsh.status === 'matches' ? t('start.dshMatches')
+          : dsh.status === 'mismatch' ? t('start.dshMismatch') : t('start.dshUnverified')}`;
+      } else if (readiness.modes.plugin.available) {
+        dshValue = t('start.dshUnverified');
+      }
+      const modeValue = [
+        `${t('start.mode.plugin')}: ${readiness.modes.plugin.available ? t('start.modeAvailable') : t('start.modeUnavailable')}`,
+        `${t('start.mode.document')}: ${readiness.modes.document.available ? t('start.modeAvailable') : t('start.modeUnavailable')}`,
+      ].join(' · ');
+      const checks = [
+        { key: 'node', label: t('start.nodeLabel'), value: `${readiness.runtime.node.version || t('start.notDetected')} · ${readiness.runtime.node.supported ? t('start.supported') : t('start.unsupported')}` },
+        { key: 'platform', label: t('start.platformLabel'), value: `${readiness.runtime.platform.name || 'unknown'} ${readiness.runtime.platform.arch || ''} · ${readiness.runtime.platform.tested ? t('start.tested') : t('start.untested')}` },
+        { key: 'dsh', label: t('start.dshLabel'), value: dshValue },
+        { key: 'npm', label: t('start.npmLabel'), value: readiness.runtime.npm.version || t('start.npmOptional') },
+        { key: 'data', label: t('start.dataLabel'), value: `${readStatusLabel(t, readiness.data.status)}${source?.displayPath ? ` · ${source.displayPath}` : ''}` },
+        { key: 'modes', label: t('start.modesLabel'), value: modeValue },
+      ];
+
+      function errorText(value) {
+        const key = `error.${value?.code || 'generic'}`;
+        if (DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], key)) return t(key);
+        return t('source.actionFailed', { reason: value?.code || t('error.generic') });
+      }
+
+      async function createSafeDefault() {
+        if (busy) return;
+        setBusy(true); setActionError(''); setMessage('');
+        try {
+          const value = await call('state.initialize', { path: readiness.initialize.suggestedPath, confirm: true });
+          if (!value?.ok) { setActionError(errorText(value)); return; }
+          setPreview(false);
+          setMessage(t('start.initialized'));
+          onSnapshot(value.snapshot);
+          if (onGo) onGo('start');
+        } catch (err) {
+          setActionError(t('source.actionFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      const nextLabel = `start.next.${readiness.nextStep.kind}`;
+      let actions = null;
+      if (readiness.nextStep.kind === 'view-overview') {
+        actions = h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: () => onGo('overview') }, t('start.openOverview')));
+      } else if (readiness.nextStep.kind === 'initialize-safe-default' && readiness.initialize.available) {
+        actions = preview ? null : h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: () => setPreview(true), disabled: busy }, t('start.prepareInitialize')));
+      } else if (['choose-data-source', 'review-data-source', 'review-settings'].includes(readiness.nextStep.kind)) {
+        actions = h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: () => onGo('source') }, t('start.openSource')));
+      }
+
+      const previewCard = preview ? h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('start.initializePreview')),
+        h('p', { className: 'soulheart-source-copy' }, t('start.initializePath')),
+        h('p', { className: 'soulheart-source-current-path' }, readiness.initialize.suggestedPath),
+        h('p', { className: 'soulheart-source-copy' }, t('start.initializeExplain')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: createSafeDefault, disabled: busy }, t('start.confirmInitialize')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setPreview(false), disabled: busy }, t('start.cancel')))) : null;
+
+      return h('div', props,
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, t('start.title')),
+          h('p', { className: 'soulheart-section-sub' }, t('start.subtitle'))),
+        message ? h('div', { className: 'soulheart-notice', role: 'status' }, t('start.initialized')) : null,
+        actionError ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, actionError) : null,
+        h('div', { className: 'soulheart-source-stack' },
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, `${t('start.overallLabel')}: ${t(`start.overall.${readiness.overall}`)}`),
+            h('p', { className: 'soulheart-source-copy' }, t(nextLabel)),
+            actions, previewCard),
+          readiness.warnings.includes('platform-untested')
+            ? h('div', { className: 'soulheart-module-note' }, t('start.warning.platform')) : null,
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('start.environmentTitle')),
+            h('ul', { className: 'soulheart-list' }, ...checks.slice(0, 4).map((row) => h('li', { key: row.key }, `${row.label}: ${row.value}`)))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, t('start.dataTitle')),
+            h('ul', { className: 'soulheart-list' }, ...checks.slice(4).map((row) => h('li', { key: row.key }, `${row.label}: ${row.value}`))))));
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
-      const [tab, setTab] = React.useState('overview');
-      const isOverview = tab === 'overview';
-      const isSource = tab === 'source';
+      const [tab, setTab] = React.useState(null);
+      const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
+      const isStart = activeTab === 'start';
+      const isOverview = activeTab === 'overview';
+      const isSource = activeTab === 'source';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
@@ -1155,6 +1366,11 @@ window.__ModuleLoader__.load({
             h('span', { className: 'soulheart-badge' }, t('header.badge') + ' · ' + VERSION)),
           h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria') },
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isStart, 'aria-controls': 'soulheart-tab-start',
+              onClick: () => setTab('start'),
+            }, t('tab.start')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-overview', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isOverview, 'aria-controls': 'soulheart-tab-overview',
               onClick: () => setTab('overview'),
@@ -1166,14 +1382,16 @@ window.__ModuleLoader__.load({
             }, t('tab.source')),
             h('button', {
               type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab',
-              'aria-selected': !isOverview && !isSource, 'aria-controls': 'soulheart-tab-modules',
+              'aria-selected': !isStart && !isOverview && !isSource, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
-          isOverview
-            ? h(Overview, { t, lang, data, loading, error, onRefresh })
-            : isSource
-              ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
-              : h(Modules, { t, lang })));
+          isStart
+            ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
+            : isOverview
+              ? h(Overview, { t, lang, data, loading, error, onRefresh })
+              : isSource
+                ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
+                : h(Modules, { t, lang })));
     }
 
     const plugin = {

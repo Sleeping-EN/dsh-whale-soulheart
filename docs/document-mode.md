@@ -5,6 +5,8 @@ Document Mode 是共享协议、JSON 数据与独立 CLI 的产品形态，不�
 ## 命令
 
 ```powershell
+node scripts/document-mode.mjs status .\rhythm.json
+node scripts/document-mode.mjs status .\rhythm.json --json
 node scripts/document-mode.mjs read .\rhythm.json
 node scripts/document-mode.mjs init .\new-state.json
 node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
@@ -15,6 +17,7 @@ node scripts/check-rhythm.mjs .\rhythm.json
 node scripts/check-extension.mjs .\my-extension.json
 ```
 
+- `status [file] [--json]`：只读就绪度检查，报告 Node/平台/DSH/数据状态、可用模式与下一步；不创建或修改文件。文件缺失时提示可用 `init` 预览后创建；`--json` 输出与 Plugin Mode 共享的 readiness 结构。
 - `read`：校验并打印完整 JSON（含未知字段），不修改文件。
 - `init`：目标不存在时创建最小模板（日期/作息为模板，不是真实用户陈述）；已存在则拒绝覆盖。
 - `set <file> <field> <value>`：修改一个顶层字段；同名未知字段也会保留。默认把 value 当作字符串，`--json-value` 解析 JSON 值；`--dry-run` 只校验不写。

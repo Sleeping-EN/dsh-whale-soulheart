@@ -8,11 +8,14 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseJsonText, parseStateText, validateStateObject } from '../protocol/validate-rhythm.mjs';
 import { contentRevision, writeStateAtomically, writeStateTextAtomically } from '../src/host/state-file.js';
+import { buildReadiness, collectRuntimeInfo } from '../src/core/readiness.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
+const packageMetadata = JSON.parse(await fsp.readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const USAGE = `Soulheart Document Mode — no DSH plugin required
 
 Usage:
+  node scripts/document-mode.mjs status [file] [--json]
   node scripts/document-mode.mjs read <file>
   node scripts/document-mode.mjs init <file> [--date YYYY-MM-DD] [--sleep-at HH:mm] [--wake-at HH:mm] [--last-speak ISO]
   node scripts/document-mode.mjs set <file> <field> <value> [--json-value] [--dry-run]
@@ -20,6 +23,7 @@ Usage:
   node scripts/document-mode.mjs export <source> <destination> [--overwrite]
 
 Notes:
+  - status never writes. It reports runtime, data state and a next step; --json prints the structured readiness.
   - read prints the validated raw JSON (including unknown fields) without changing it.
   - set replaces one top-level field; without --json-value the value is a string.
   - set/init/import/export use a backup + atomic write + readback for existing data.
@@ -107,6 +111,57 @@ async function readCommand(args) {
   if (positionals.length !== 1 || flags.size > 0) { fail(USAGE, 2); return; }
   const file = await readValidated(positionals[0]);
   console.log(JSON.stringify(file.document, null, 2));
+}
+
+async function statusCommand(args) {
+  const { positionals, flags } = parseFlags(args);
+  if (positionals.length > 1 || [...flags].some((flag) => flag !== '--json')) { fail(USAGE, 2); return; }
+  let state = { status: 'unconfigured', settings: null, source: null };
+  let stateIssues = [];
+  let target = null;
+  if (positionals.length === 1) {
+    target = path.resolve(positionals[0]);
+    const source = { path: target, displayPath: path.basename(target), basis: 'argument' };
+    try {
+      const text = await fsp.readFile(target, 'utf8');
+      const parsed = parseStateText(text);
+      if (parsed.status === 'ok') state = { status: 'ok', source, settings: null };
+      else {
+        state = { status: parsed.status, source, settings: null };
+        stateIssues = parsed.issues ?? [];
+      }
+    } catch (error) {
+      state = { status: error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? 'missing' : 'unreadable', source, settings: null };
+    }
+  }
+
+  const readiness = buildReadiness({
+    version: packageMetadata.version,
+    engines: packageMetadata.engines,
+    runtime: collectRuntimeInfo(),
+    state,
+    modes: { document: true, plugin: false },
+    suggestedPath: target,
+  });
+
+  if (flags.has('--json')) {
+    console.log(JSON.stringify(readiness, null, 2));
+    return;
+  }
+
+  console.log('Soulheart Document Mode — readiness');
+  console.log(`Overall: ${readiness.overall}`);
+  console.log(`Data: ${readiness.data.status}${target ? ` — ${target}` : ' (no file supplied)'}`);
+  if (stateIssues.length > 0) console.log(`Issues: ${shortIssues(stateIssues)}`);
+  console.log(`Node: ${readiness.runtime.node.version ?? 'unknown'} (${readiness.runtime.node.supported ? 'supported' : 'needs Node 22 or newer'})`);
+  console.log(`Platform: ${readiness.runtime.platform.name ?? 'unknown'} ${readiness.runtime.platform.arch ?? ''} (${readiness.runtime.platform.tested ? 'tested' : 'not yet verified'})`);
+  console.log(`DSH: ${readiness.runtime.dsh?.detected ?? 'not detected'} (Document Mode does not require DSH)`);
+  console.log(`Next: ${readiness.nextStep.kind}`);
+  if (readiness.initialize.available) {
+    console.log(`Suggested command: node scripts/document-mode.mjs init "${readiness.initialize.suggestedPath}"`);
+  } else if (readiness.nextStep.kind === 'choose-data-source') {
+    console.log('Tip: supply a data file path, e.g. node scripts/document-mode.mjs status <file>');
+  }
 }
 
 async function initCommand(args) {
@@ -218,6 +273,7 @@ async function exportCommand(args) {
 const [command, ...rest] = process.argv.slice(2);
 try {
   switch (command) {
+    case 'status': await statusCommand(rest); break;
     case 'read': await readCommand(rest); break;
     case 'init': await initCommand(rest); break;
     case 'set': await setCommand(rest); break;

@@ -1,6 +1,10 @@
-# Soulheart v4.1 Roadmap — Multi-Provider Memory Compatibility
+# Soulheart Roadmap — 4.1 Productization (in development)
 
-> **Status: pre-release announcement / planning and research only (2026-12-19).** v4.1 has no implementation, package, tag, release date or validated compatibility claim. The current stable release is **v4.0.3** (Windows CI stability maintenance; previous patch v4.0.2; feature baseline v4.0.0). This document is a proposed direction, not approved scope.
+> **Status update (2026-12-20):** 4.1 is in development for productization and zero-barrier usability. It is not released and has no package/tag. The current stable release is **v4.0.3**. The detailed **Multi-Provider Memory Compatibility** material below is the earlier v4.1 draft, retained for traceability as a **4.2 direction input**; it is not the current 4.1 scope or a public commitment.
+>
+> **Current 4.1 direction:** installation/environment checks; safe first-start and initialization; Agent natural-language customization (understand → preview → authorization → apply → verify → undo); usable Dashboard, module/data operations, and understandable errors; independent Document Mode and Plugin Mode. See the [README](README.md) and `docs/4.1/` for current work. 4.2 remains a high-level future direction only.
+
+## Archived 4.2 research draft (not current 4.1 scope)
 
 ## Baseline: v4.0.0 (released)
 

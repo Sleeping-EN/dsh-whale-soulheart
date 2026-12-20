@@ -7,6 +7,7 @@
  * ownership rules live in state-service.js and core/heartbeat.js.
  */
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createStateService } from './state-service.js';
 import { registerSoulheartRpc } from './rpc.js';
@@ -16,12 +17,13 @@ import { defaultSettingsPath } from './settings-store.js';
 export const name = 'soulheart-prototype';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const packageMetadata = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
 
 export function apply(ctx) {
   const env = process.env;
   const settingsPath = defaultSettingsPath({ env });
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
-  const dataService = createDataService({ ctx, packageRoot, env, settingsPath, stateService });
+  const dataService = createDataService({ ctx, packageRoot, packageMetadata, env, settingsPath, stateService });
   registerSoulheartRpc(ctx, dataService);
 
   // State reads are on-demand; there is no timer, file watcher or subscription

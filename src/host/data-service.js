@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
+import { buildReadiness, collectRuntimeInfo } from '../core/readiness.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
 import {
   writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback,
@@ -136,6 +137,7 @@ async function rollbackAfterVerificationFailure({ filePath, written, readFile, n
 export function createDataService({
   ctx,
   packageRoot = null,
+  packageMetadata = null,
   env = process.env,
   now = () => new Date(),
   settingsPath,
@@ -147,8 +149,38 @@ export function createDataService({
 } = {}) {
   if (!stateService) throw new Error('createDataService requires stateService');
 
+  function proposedStatePath(stateSnapshot) {
+    if (stateSnapshot?.state?.source?.path) return stateSnapshot.state.source.path;
+    try {
+      const directory = ctx?.get?.('workingDirectory')?.defaultDirectory;
+      if (typeof directory === 'string' && directory.trim()) {
+        return path.join(path.resolve(directory), 'rhythm.json');
+      }
+    } catch {
+      // The host may not expose a working directory in a standalone test.
+    }
+    if (typeof packageRoot === 'string' && packageRoot.trim()) {
+      return path.resolve(packageRoot, '..', 'rhythm.json');
+    }
+    return null;
+  }
+
+  async function snapshot() {
+    const stateSnapshot = await stateService.snapshot();
+    const readiness = buildReadiness({
+      version: packageMetadata?.version ?? null,
+      engines: packageMetadata?.engines ?? {},
+      runtime: collectRuntimeInfo({ env }),
+      state: stateSnapshot.state,
+      modes: { document: true, plugin: true },
+      suggestedPath: proposedStatePath(stateSnapshot),
+      now,
+    });
+    return { ...stateSnapshot, readiness };
+  }
+
   async function snapshotAfterChange() {
-    return await stateService.snapshot();
+    return await snapshot();
   }
 
   async function selectSource({ path: rawPath, confirm } = {}) {
@@ -394,7 +426,7 @@ export function createDataService({
   }
 
   return {
-    snapshot: () => stateService.snapshot(),
+    snapshot,
     selectSource,
     clearSource,
     resetSettings,

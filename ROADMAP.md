@@ -1,8 +1,8 @@
 # Soulheart Roadmap — 4.1 Productization (in development)
 
-> **Status update (2026-12-20):** 4.1 is in development for productization and zero-barrier usability. It is not released and has no package/tag. The current stable release is **v4.0.3**. The detailed **Multi-Provider Memory Compatibility** material below is the earlier v4.1 draft, retained for traceability as a **4.2 direction input**; it is not the current 4.1 scope or a public commitment.
+> **Status update (2026-12-20, scope confirmed):** 4.1 is in development for productization and zero-barrier usability. It is not released and has no package/tag. The current stable release is **v4.0.3**. Confirmed version route: **4.1.0** ordinary-user install / initialize / customize / sustained use; **4.1.x** continues lowering the barrier (onboarding, interaction, errors, recovery, usability); **4.2.0** broader memory capabilities, Memory Bridge, cross-Agent/environment collaboration and memory ecosystem. **Memory Core / Memory Bridge are not 4.1.0 release prerequisites.**
 >
-> **Current 4.1 direction:** installation/environment checks; safe first-start and initialization; Agent natural-language customization (understand → preview → authorization → apply → verify → undo); usable Dashboard, module/data operations, and understandable errors; independent Document Mode and Plugin Mode. See the [README](README.md) and `docs/4.1/` for current work. 4.2 remains a high-level future direction only.
+> The detailed **Multi-Provider Memory Compatibility** material below is the earlier v4.1 draft, retained for traceability as a **4.2 direction input**; it is not the current 4.1 scope or a public commitment. Public route statements stay high-level; internal planning lives under `docs/4.1/`.
 
 ## Archived 4.2 research draft (not current 4.1 scope)
 

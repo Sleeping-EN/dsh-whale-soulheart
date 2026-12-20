@@ -29,6 +29,7 @@
 | [4.1 审查后续问题清单](4.1/4.1-follow-up-issues.md) | 审查者、实现者 | F-01 历史损坏检测（已解决）、F-02 隐私留存策略（部分）、F-03 DSH 版本兼容判断（已解决） |
 | [4.1 变更历史隐私与留存策略](4.1/4.1-history-privacy-policy.md) | 用户、审查者 | 本地历史存什么、30天/100条上限、清除/隔离控制与剩余隐私缺口 |
 | [4.1 发布前就绪自审（NOT READY）](4.1/4.1-release-readiness-assessment-2026-12-20.md) | 审查者、策划者 | 作者自审：A–F 当前状态、发布 blockers、必须完成的发布前置；不是发布批准 |
+| [4.1.0 范围决定（确认）](4.1/4.1-scope-decision.md) | 策划者、审查者 | 晟恩确认：4.1.0 目标、4.1.x 路线、4.2.0 memory 范围；Memory Core/Bridge 非 4.1.0 前置 |
 | [4.0.3 Windows CI 稳定性维护](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) | 所有人 | 已发布的 Windows state-lock realpath / rename EPERM 修复与回归测试；无 4.1 新功能 |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [4.0.1 文案修复补丁](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) | 所有人 | 插件详情页/locale/Client 头部/包内 README 文案修复；无运行逻辑变更 |

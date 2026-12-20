@@ -8,7 +8,9 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased] — v4.1 productization (in development, not released)
+## [4.1.0-rc.1] - 2026-12-20 (unpublished candidate)
+
+> 状态：**4.1.0 候选包，尚未发布；未打 tag、未 npm publish。** 当前正式稳定版本仍是 4.0.3。候选验证与发布前缺口见 [4.1 实现状态快照](docs/4.1/4.1-implementation-status.md)。
 
 ### Added — in development
 

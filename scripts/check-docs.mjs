@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compare as compareSemverValues } from 'semver';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -116,20 +117,13 @@ if (!pkg) {
   if (!changelog.includes(`## [${pkg.version}] - `)) {
     fail('CHANGELOG.md', `没有找到 ${pkg.version} 的版本标题`);
   }
-  const headingVersions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1]);
+  const headingVersions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]/gm)].map((m) => m[1]);
   if (headingVersions[0] !== pkg.version) {
     fail('CHANGELOG.md', `最新版本应是 ${pkg.version}，当前最新标题是 ${headingVersions[0]}`);
   }
-  const compareSemver = (left, right) => {
-    for (let i = 0; i < 3; i += 1) {
-      if (left[i] !== right[i]) return left[i] - right[i];
-    }
-    return 0;
-  };
+  const compareSemver = (left, right) => compareSemverValues(left, right);
   for (let i = 1; i < headingVersions.length; i += 1) {
-    const prev = headingVersions[i - 1].split('.').map(Number);
-    const cur = headingVersions[i].split('.').map(Number);
-    if (compareSemver(prev, cur) <= 0) {
+    if (compareSemver(headingVersions[i - 1], headingVersions[i]) <= 0) {
       fail('CHANGELOG.md', `${headingVersions[i - 1]} 应排在 ${headingVersions[i]} 之前`);
     }
   }

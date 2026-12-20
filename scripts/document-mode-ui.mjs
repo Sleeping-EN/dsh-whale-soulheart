@@ -20,7 +20,8 @@ import { buildReadiness, collectRuntimeInfo } from '../src/core/readiness.js';
 
 const PACKAGE = JSON.parse(await fsp.readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const EDIT_FIELDS = ['date', 'sleep_at', 'wake_at', 'today_plan', 'pending', 'mood', 'dream', 'sleep_quality', 'next_question'];
-const MAX_BODY = 256 * 1024;
+const MAX_BODY = 4 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 1024 * 1024;
 const MAX_BACKUPS = 30;
 
 class HttpError extends Error {
@@ -202,6 +203,27 @@ async function initFile(filePath, body) {
   return { ok: true, created: filePath, backupPath: written.backupPath, snapshot: await buildSnapshot(filePath) };
 }
 
+async function importFileFromUi(filePath, body) {
+  if (body.confirm !== true) throw new HttpError(400, 'confirmation-required', '导入需要明确确认。');
+  if (typeof body.text !== 'string') throw new HttpError(400, 'invalid-import', '没有收到要导入的 JSON 文本。');
+  if (Buffer.byteLength(body.text, 'utf8') > MAX_IMPORT_BYTES) {
+    throw new HttpError(413, 'import-too-large', '这个文件超过 1 MB，未导入。');
+  }
+  const parsed = parseStateText(body.text);
+  if (parsed.status !== 'ok') {
+    throw new HttpError(400, 'invalid-state', `这个文件不是有效的 Soulheart 状态（${parsed.status}）。`);
+  }
+  const current = await readCurrent(filePath);
+  if (current.status !== 'missing') throw new HttpError(409, 'target-exists', '目标文件已经存在；此界面不会覆盖它。');
+  const written = await writeStateTextAtomically(filePath, body.text, { expectedRevision: null });
+  if (!written.ok) {
+    if (written.code === 'revision-conflict') throw new HttpError(409, 'target-exists', '目标文件已经存在；此界面不会覆盖它。');
+    throw new HttpError(500, written.code ?? 'write-failed', '导入失败，目标文件没有被覆盖。');
+  }
+  await verifyWritten(filePath, written.revision);
+  return { ok: true, imported: filePath, sha256: written.revision, snapshot: await buildSnapshot(filePath) };
+}
+
 async function previewEdit(filePath, body) {
   const prepared = await prepareEdit(filePath, body);
   return { ok: true, file: filePath, baseRevision: prepared.current.revision, changes: prepared.changes };
@@ -305,6 +327,7 @@ main{padding:22px 0 46px;display:grid;gap:16px}.card{background:var(--card);bord
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:220px}.between{justify-content:space-between}
 .pill{display:inline-flex;align-items:center;border-radius:99px;font-size:12px;font-weight:700;padding:3px 10px;white-space:nowrap}.pill.ok{color:var(--ok);background:var(--okbg)}.pill.warn{color:var(--warn);background:var(--warnbg)}.pill.err{color:var(--err);background:var(--errbg)}
 button{font:inherit;border-radius:9px;border:1px solid var(--line);padding:8px 14px;cursor:pointer;background:#fff;color:var(--ink)}button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:650}button.quiet{background:var(--brand-soft);border-color:#b8cdfa;color:#234680}button:disabled{opacity:.55;cursor:wait}
+a.linkButton{display:inline-flex;align-items:center;text-decoration:none;font:inherit;border-radius:9px;border:1px solid var(--line);padding:8px 14px;background:#fff;color:var(--ink)}
 input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color:var(--ink);background:#fff}textarea{min-height:120px;resize:vertical}label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .grid{display:grid;gap:14px;grid-template-columns:1fr 1fr}@media(max-width:690px){.grid{grid-template-columns:1fr}}
 .field{min-width:0}.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}details{margin-top:14px}summary{cursor:pointer;font-weight:650;color:#29466e}
@@ -331,6 +354,12 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
     <div id="initPreview" class="small mono" style="margin:12px 0;white-space:pre-line"></div>
     <p class="hint">新文件只会包含 schema_version:1、今天的日期、默认作息 23:00–07:00 与 last_speak 时间。不会创建任务、不会启用任何记忆或主动行为。已有文件永远不会被此操作覆盖。</p>
     <div class="row" style="margin-top:12px"><button id="initBtn" class="primary">创建这个安全默认状态</button></div>
+    <div class="row" style="margin-top:16px">
+      <input id="importFile" type="file" accept=".json,application/json">
+      <button id="importBtn" class="quiet">校验并导入所选 JSON</button>
+    </div>
+    <p class="hint">已有 Soulheart JSON？可以选择本机文件从这个路径开始。只在当前路径不存在时导入，已有文件永远不会被覆盖；校验失败不会写入。</p>
+    <div id="importInfo" class="hint"></div>
   </section>
 
   <section id="invalidCard" class="card hidden">
@@ -367,6 +396,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
       <p class="hint">现在还没有写入。点击“确认应用”后才会保存；写入前会先备份当前内容，写后读回校验。</p>
       <div class="row"><button id="applyBtn" class="primary">确认应用</button><button id="cancelPreviewBtn">取消</button></div>
     </div>
+    <div class="row" style="margin-top:14px"><a id="exportLink" class="linkButton" href="api/export" download="soulheart-rhythm.json">导出当前 JSON</a><span class="hint">下载当前已验证内容，不修改文件。</span></div>
   </section>
 
   <section id="backupsCard" class="card hidden">
@@ -499,6 +529,20 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
   $('initBtn').addEventListener('click', async function(){
     if(busy) return; busy=true; try { var r=await api('init',{confirm:true}); useSnapshot(r,'已创建安全默认状态并回读验证。'); } catch(e){ notice(errText(e),'error'); } finally { busy=false; }
   });
+  $('importFile').addEventListener('change', function(){
+    var f=$('importFile').files && $('importFile').files[0];
+    $('importInfo').textContent = f ? ('已选择：' + f.name + '（' + f.size + ' 字节）。点“校验并导入所选 JSON”会校验并写入当前路径。') : '';
+  });
+  $('importBtn').addEventListener('click', async function(){
+    if(busy) return;
+    var f=$('importFile').files && $('importFile').files[0];
+    if(!f){ notice('请先选择要导入的 JSON 文件。','error'); return; }
+    if(f.size > 1024 * 1024){ notice('这个文件超过 1 MB，未导入。','error'); return; }
+    busy=true;
+    try { var text=await f.text(); var r=await api('import',{confirm:true,text:text}); useSnapshot(r,'已校验并导入已有 JSON，且已回读验证。'); $('importFile').value=''; $('importInfo').textContent=''; }
+    catch(e){ notice(errText(e),'error'); }
+    finally { busy=false; }
+  });
   $('previewBtn').addEventListener('click', async function(){
     var edits = collectEdits();
     if(Object.keys(edits).length === 0){ notice('还没有改动。修改上面的字段后再预览。',''); return; }
@@ -553,6 +597,22 @@ export async function createDocumentUiServer(options = {}) {
       const route = url.pathname.slice(base.length);
       if (req.method === 'GET' && (route === '/' || route === '/index.html')) { sendHtml(res); return; }
       if (req.method === 'GET' && route === '/api/snapshot') { sendJson(res, 200, await buildSnapshot(activeFile)); return; }
+      if (req.method === 'GET' && route === '/api/export') {
+        const current = await readCurrent(activeFile);
+        if (current.status !== 'ok') throw new HttpError(409, 'no-exportable-state', '当前没有可导出的有效数据。');
+        const bytes = await fsp.readFile(activeFile);
+        const downloadName = path.basename(activeFile).replace(/["\r\n]/g, '_') || 'soulheart-rhythm.json';
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': bytes.length,
+          'Content-Disposition': `attachment; filename="soulheart-state.json"; filename*=UTF-8''${encodeURIComponent(downloadName)}`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+        });
+        res.end(bytes);
+        return;
+      }
       if (req.method === 'POST' && route.startsWith('/api/')) {
         const contentType = req.headers['content-type'] ?? '';
         if (!String(contentType).toLowerCase().startsWith('application/json')) {
@@ -563,6 +623,7 @@ export async function createDocumentUiServer(options = {}) {
         if (route === '/api/preview') result = await previewEdit(activeFile, body);
         else if (route === '/api/apply') result = await applyEdit(activeFile, body);
         else if (route === '/api/init') result = await initFile(activeFile, body);
+        else if (route === '/api/import') result = await importFileFromUi(activeFile, body);
         else if (route === '/api/restore') result = await restoreFromUi(activeFile, body);
         else if (route === '/api/select') {
           if (typeof body.path !== 'string' || body.path.trim() === '') throw new HttpError(400, 'invalid-path', '请输入文件路径。');

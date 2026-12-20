@@ -19,9 +19,11 @@ npm run document:ui -- .\rhythm.json --open
 - 文件缺失时，先显示将写入的路径与安全默认字段，点击明确按钮后才创建；
 - 修改常用字段（日期、作息、今日计划、待办、心情、梦、睡眠质量、下次想问的事），先 **预览改动**，再 **确认应用**；写后回读校验，旧内容自动备份；
 - 列出自动备份并二次确认恢复；恢复前当前内容也会备份。invalid / unreadable 的现有文件不会被编辑或覆盖；
+- 目标路径尚不存在时，从本机选择一个已有 Soulheart JSON 导入（按共享 schema 校验、1 MiB 限制、不覆盖已有文件）；
+- 导出当前已验证 JSON（浏览器下载，只读）；
 - 未知字段原样保留（界面不显示成可编辑字段）。
 
-仍是 CLI 的能力：`import / export`、`status` 的完整 `--json` 输出、`check-rhythm` / extension 校验，以及 `backups --json` / `restore --dry-run`。图形界面是入口，不取代 CLI。
+仍是 CLI 的能力：`status` 的完整 `--json` 输出、`check-rhythm` / extension 校验、`backups --json` / `restore --dry-run`，以及需要覆盖/复杂参数的导入导出。图形界面是入口，不取代 CLI。
 
 ## 命令
 

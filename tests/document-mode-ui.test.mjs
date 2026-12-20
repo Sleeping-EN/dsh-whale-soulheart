@@ -157,3 +157,47 @@ test('Document Mode UI never initializes or edits invalid existing data, and can
     } finally { await ui.close(); }
   });
 });
+
+test('Document Mode UI exports valid raw state and imports validated JSON only into a missing target', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'imported.json');
+    const ui = await createDocumentUiServer({ filePath: file, token: TOKEN });
+    try {
+      let result = await api(ui, 'export');
+      assert.equal(result.status, 409);
+      assert.equal(result.body.code, 'no-exportable-state');
+
+      const text = `${JSON.stringify({
+        schema_version: 1, date: '2026-02-04', sleep_at: '22:00', wake_at: '06:30',
+        last_speak: '2026-02-04T05:00:00.000Z', custom_keep: 'imported', today_plan: '导入的旧计划',
+      }, null, 2)}\n`;
+      result = await api(ui, 'import', { confirm: false, text });
+      assert.equal(result.status, 400);
+      assert.equal(result.body.code, 'confirmation-required');
+      await assert.rejects(fsp.stat(file), { code: 'ENOENT' });
+
+      result = await api(ui, 'import', { confirm: true, text: '{"bad":' });
+      assert.equal(result.status, 400);
+      assert.equal(result.body.code, 'invalid-state');
+      await assert.rejects(fsp.stat(file), { code: 'ENOENT' });
+
+      result = await api(ui, 'import', { confirm: true, text });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.snapshot.state.status, 'ok');
+      assert.equal(result.body.snapshot.state.data.custom_keep, 'imported');
+      assert.equal(result.body.snapshot.state.data.today_plan, '导入的旧计划');
+      assert.equal(await fsp.readFile(file, 'utf8'), text);
+
+      const exported = await fetch(`${ui.url}api/export`);
+      assert.equal(exported.status, 200);
+      assert.match(exported.headers.get('content-type'), /application\/json/);
+      assert.match(exported.headers.get('content-disposition'), /^attachment;/);
+      assert.equal(await exported.text(), text);
+
+      result = await api(ui, 'import', { confirm: true, text });
+      assert.equal(result.status, 409);
+      assert.equal(result.body.code, 'target-exists');
+      assert.equal(await fsp.readFile(file, 'utf8'), text);
+    } finally { await ui.close(); }
+  });
+});

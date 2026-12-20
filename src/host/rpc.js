@@ -80,6 +80,7 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null) {
             };
     if (changeService) handlers['changes.undo'] = (payload) => changeService.undo(payload.planId, payload);
     if (changeService) handlers['changes.resetHistory'] = (payload) => changeService.resetHistory(payload);
+    if (changeService) handlers['changes.clearHistory'] = (payload) => changeService.clearHistory(payload);
             const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;
             if (typeof handler !== 'function') {
               result = failure('soulheart/unknown-method', 'Unknown method.');

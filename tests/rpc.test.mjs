@@ -129,6 +129,28 @@ test('changes.resetHistory requires explicit confirmation and delegates only whe
   assert.equal(calls[1].confirm, true);
 });
 
+test('changes.clearHistory requires explicit confirmation and delegates only when confirmed', async () => {
+  const calls = [];
+  const changeService = {
+    clearHistory: (payload) => {
+      calls.push(payload);
+      if (payload.confirm !== true) return { ok: false, code: 'confirmation-required' };
+      return { ok: true, cleared: true };
+    },
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, changeService);
+  const denied = await (await call(endpoint, { method: 'changes.clearHistory', payload: {} })).json();
+  assert.equal(denied.result.value.ok, false);
+  assert.equal(denied.result.value.code, 'confirmation-required');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].confirm, undefined);
+
+  const allowed = await (await call(endpoint, { method: 'changes.clearHistory', payload: { confirm: true } })).json();
+  assert.equal(allowed.result.value.cleared, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].confirm, true);
+});
+
 test('mutation snapshots include the current change list when the Dashboard change service is mounted', async () => {
   const changeService = {
     list: () => [{ planId: 'p1', status: 'applied' }],

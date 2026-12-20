@@ -204,5 +204,12 @@ export function createDailyPlanService({
     previewDailyPlan, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
     historyWarning: () => history.warning(),
     resetHistory: () => history.reset(),
+    clearHistory: () => {
+      const outcome = history.clear();
+      if (!outcome.ok) return outcome;
+      let removedRecords = false;
+      for (const [planId, plan] of plans) if (plan.status !== 'previewed') { plans.delete(planId); removedRecords = true; }
+      return { ok: true, cleared: outcome.cleared || removedRecords };
+    },
   };
 }

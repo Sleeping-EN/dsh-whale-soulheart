@@ -212,3 +212,61 @@ test('explicit confirmed reset quarantines corrupt history and allows future his
     assert.equal(rewritten.plans.some((plan) => plan.planId === preview.plan.planId && plan.status === 'undone'), true);
   });
 });
+
+test('plan history retention keeps only the newest 100 records and drops records older than 30 days', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'retention.json');
+    const history = createPlanHistory(file);
+    const plans = new Map();
+    const now = Date.now();
+    for (let i = 0; i < 105; i += 1) {
+      const plan = {
+        planId: `plan-${i}`, status: 'applied', createdAt: new Date(now - i * 60_000).toISOString(),
+        targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'private plan text' },
+      };
+      plans.set(plan.planId, plan);
+    }
+    plans.set('old-plan', {
+      planId: 'old-plan', status: 'applied', createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
+      targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'old private text' },
+    });
+    assert.equal(history.save(plans), true);
+    const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
+    assert.equal(saved.plans.length, 100);
+    const ids = new Set(saved.plans.map((plan) => plan.planId));
+    assert.equal(ids.has('old-plan'), false);
+    assert.equal(ids.has('plan-100'), false);
+    assert.equal(ids.has('plan-99'), true);
+    assert.equal(ids.has('plan-0'), true);
+    const reloaded = createPlanHistory(file);
+    assert.equal(reloaded.load().length, 100);
+    assert.equal(reloaded.warning(), null);
+  });
+});
+
+test('explicit confirmed clear deletes saved history records and files but leaves state intact', async () => {
+  await withTempDir(async (dir) => {
+    const h = await harness(dir, { history: true, prefix: 'clear' });
+    const preview = await h.setupService.previewSafeDefault();
+    assert.equal((await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' })).ok, true);
+    const historyPath = path.join(dir, 'setup-plan-history.json');
+    assert.equal(await fsp.stat(historyPath).then(() => true).catch(() => false), true);
+    const stateBefore = await fsp.readFile(h.file, 'utf8');
+
+    const denied = await h.changes.clearHistory({});
+    assert.equal(denied.ok, false);
+    assert.equal(denied.code, 'confirmation-required');
+    assert.equal(await fsp.stat(historyPath).then(() => true).catch(() => false), true);
+
+    const cleared = await h.changes.clearHistory({ confirm: true });
+    assert.equal(cleared.ok, true);
+    assert.equal(cleared.cleared, true);
+    await assert.rejects(fsp.stat(historyPath), { code: 'ENOENT' });
+    assert.equal(h.changes.list().some((plan) => plan.planId === preview.plan.planId), false);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), stateBefore);
+    assert.equal(h.changes.historyWarning(), null);
+    const again = await h.changes.clearHistory({ confirm: true });
+    assert.equal(again.ok, true);
+    assert.equal(again.cleared, false);
+  });
+});

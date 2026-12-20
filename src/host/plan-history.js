@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const PLAN_HISTORY_VERSION = 1;
+export const PLAN_HISTORY_MAX_RECORDS = 100;
+export const PLAN_HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const PERSISTED_STATUSES = new Set(['applied', 'undone', 'undo-partial']);
 
 function plainObject(value) {
@@ -78,7 +80,15 @@ export function createPlanHistory(filePath = null) {
     if (blockedByLoad) return false;
     const temp = `${filePath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     try {
-      const items = [...plans.values()].filter((plan) => PERSISTED_STATUSES.has(plan.status));
+      const cutoff = Date.now() - PLAN_HISTORY_MAX_AGE_MS;
+      const items = [...plans.values()]
+        .filter((plan) => PERSISTED_STATUSES.has(plan.status))
+        .filter((plan) => {
+          const created = Date.parse(plan.createdAt);
+          return Number.isFinite(created) && created >= cutoff;
+        })
+        .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+        .slice(-PLAN_HISTORY_MAX_RECORDS);
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.writeFileSync(temp, `${JSON.stringify({ version: PLAN_HISTORY_VERSION, plans: items }, null, 2)}\n`, 'utf8');
       fs.renameSync(temp, filePath);
@@ -109,5 +119,21 @@ export function createPlanHistory(filePath = null) {
     return { ok: true, reset: true, quarantinedPath };
   }
 
-  return { enabled: true, load, save, reset, warning: () => warning };
+  function clear() {
+    if (blockedByLoad) return { ok: false, code: 'history-corrupt' };
+    let removed = false;
+    try {
+      fs.unlinkSync(filePath);
+      removed = true;
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        warning = 'history-clear-failed';
+        return { ok: false, code: 'history-clear-failed' };
+      }
+    }
+    warning = null;
+    return { ok: true, cleared: removed };
+  }
+
+  return { enabled: true, load, save, reset, clear, warning: () => warning };
 }

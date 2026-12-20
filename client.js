@@ -481,6 +481,12 @@ window.__ModuleLoader__.load({
     'start.historyResetCancel': '取消',
     'start.historyResetDone': '损坏的历史文件已改名保存到同一目录；新修改可以重新写入历史。',
     'start.historyResetFailed': '隔离历史失败：{reason}',
+    'start.historyClear': '清空已保存的修改历史',
+    'start.historyClearConfirm': '会永久删除设置目录中 setup / schedule / daily 的 plan-history 文件里的已保存记录。当前状态数据与自动备份不受影响；之后无法再从 Dashboard 撤销旧修改。',
+    'start.historyClearConfirmYes': '确认清空修改历史',
+    'start.historyClearCancel': '取消',
+    'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
+    'start.historyClearFailed': '清空历史失败：{reason}',
         'request.error': '状态读取失败',
       },
       en: {
@@ -741,6 +747,12 @@ window.__ModuleLoader__.load({
     'start.historyResetCancel': 'Cancel',
     'start.historyResetDone': 'The damaged history file was renamed into the same directory; new changes can be written to history again.',
     'start.historyResetFailed': 'Could not quarantine history: {reason}',
+    'start.historyClear': 'Clear saved change history',
+    'start.historyClearConfirm': 'This permanently deletes saved records from the setup / schedule / daily plan-history files in the settings directory. The current state data and automatic backups are unaffected; old changes can no longer be undone from the Dashboard.',
+    'start.historyClearConfirmYes': 'Clear saved history',
+    'start.historyClearCancel': 'Cancel',
+    'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
+    'start.historyClearFailed': 'Could not clear history: {reason}',
         'request.error': 'State read failed',
       },
     };
@@ -1319,6 +1331,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState('');
       const [message, setMessage] = React.useState('');
       const [resetConfirm, setResetConfirm] = React.useState(false);
+      const [clearConfirm, setClearConfirm] = React.useState(false);
       if (!Array.isArray(changes)) return null;
 
       function planStatus(plan) {
@@ -1369,6 +1382,26 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function clearHistory() {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('changes.clearHistory', { confirm: true });
+          if (!value?.ok) {
+            setError(t('start.historyClearFailed', { reason: value?.code || t('error.generic') }));
+            return;
+          }
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+          setClearConfirm(false);
+          setMessage(t('start.historyClearDone'));
+        } catch (err) {
+          setError(t('start.historyClearFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally {
+          setBusy(false);
+        }
+      }
+
       const recent = changes.slice(0, 5);
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
@@ -1411,7 +1444,17 @@ window.__ModuleLoader__.load({
                         ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setConfirmId(null), disabled: busy }, t('start.changeUndoCancel'))
                         : null)
                   : null);
-            })));
+            })),
+        changes.some((plan) => plan.status !== 'previewed') && !historyWarning
+          ? h('div', { className: 'soulheart-actions' },
+              clearConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyClearConfirm')) : null,
+              clearConfirm
+                ? h('button', { type: 'button', className: 'soulheart-button', onClick: clearHistory, disabled: busy }, t('start.historyClearConfirmYes'))
+                : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setClearConfirm(true); setError(''); setMessage(''); }, disabled: busy }, t('start.historyClear')),
+              clearConfirm
+                ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setClearConfirm(false), disabled: busy }, t('start.historyClearCancel'))
+                : null)
+          : null);
     }
 
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {

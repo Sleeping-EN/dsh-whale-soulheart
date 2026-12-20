@@ -44,5 +44,17 @@ export function createChangeService({ setupService, scheduleService, dailyServic
     return { ok: true, reset: quarantined.length > 0, quarantined };
   }
 
-  return { list, undo, historyWarning, resetHistory };
+  function clearHistory({ confirm } = {}) {
+    if (confirm !== true) return { ok: false, code: 'confirmation-required' };
+    let cleared = false;
+    for (const service of [setupService, scheduleService, dailyService]) {
+      const outcome = service?.clearHistory?.();
+      if (!outcome) continue;
+      if (!outcome.ok) return outcome;
+      if (outcome.cleared) cleared = true;
+    }
+    return { ok: true, cleared };
+  }
+
+  return { list, undo, historyWarning, resetHistory, clearHistory };
 }

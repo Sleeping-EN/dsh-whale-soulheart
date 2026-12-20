@@ -220,6 +220,7 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
   const backupPath = `${absolute}.bak-${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${random()}`;
   let backupCreated = false;
   let tempCreated = false;
+  let renameFailed = false;
 
   try {
     let current = null;
@@ -297,6 +298,7 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       tempCreated = false;
       diagnosticLog('rename-ok', { sourcePath: tempPath, targetPath: absolute });
     } catch (error) {
+      renameFailed = true;
       if (diagnosticEnabled()) {
         let targetAfter = null;
         try {
@@ -340,7 +342,16 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
       revision: contentRevision(nextText),
     };
   } finally {
-    if (tempCreated) await unlinkQuietly(ops, tempPath);
+    if (tempCreated) {
+      await unlinkQuietly(ops, tempPath);
+      if (renameFailed) {
+        diagnosticLog('temp-cleanup-after-rename-failed', {
+          sourcePath: tempPath, targetPath: absolute,
+          sourceSnapshotAfterCleanup: diagnosticFileSnapshot(tempPath),
+          targetSnapshotAfterCleanup: diagnosticFileSnapshot(absolute),
+        });
+      }
+    }
   }
 }
 

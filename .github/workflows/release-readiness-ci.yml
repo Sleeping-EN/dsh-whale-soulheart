@@ -13,6 +13,10 @@ on:
         description: Optional marker shown in the logs
         required: false
         default: ""
+      repeat_ipc:
+        description: "Diagnostic only: repeat interprocess-write tests on this Windows runner (0 disables, max 20)"
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -105,6 +109,29 @@ jobs:
         timeout-minutes: 2
         shell: bash
         run: set -o pipefail; npm run check 2>&1 | tee ci-windows-check.log
+      - name: Repeat interprocess diagnostics on this Windows runner
+        id: repeat
+        if: github.event.inputs.repeat_ipc != '' && github.event.inputs.repeat_ipc != '0'
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: bash
+        env:
+          REPEAT_IPC: ${{ github.event.inputs.repeat_ipc }}
+        run: |
+          set +e
+          case "$REPEAT_IPC" in ''|*[!0-9]*) echo "invalid repeat_ipc: $REPEAT_IPC"; exit 2;; esac
+          if [ "$REPEAT_IPC" -lt 1 ] || [ "$REPEAT_IPC" -gt 20 ]; then echo "repeat_ipc out of range: $REPEAT_IPC"; exit 2; fi
+          failed=0
+          for i in $(seq 1 "$REPEAT_IPC"); do
+            echo "=== diagnostic interprocess repeat $i/$REPEAT_IPC ===" | tee -a ci-windows-ipc-repeat-summary.log
+            node --test tests/interprocess-write.test.mjs > "ci-windows-ipc-repeat-$i.log" 2>&1
+            code=$?
+            echo "repeat=$i exit_code=$code" | tee -a ci-windows-ipc-repeat-summary.log
+            if [ "$code" -ne 0 ]; then failed=$((failed + 1)); fi
+          done
+          echo "repeat_total=$REPEAT_IPC failed=$failed passed=$((REPEAT_IPC - failed))" | tee -a ci-windows-ipc-repeat-summary.log
+          echo "repeated test failures: $failed"
+          if [ "$failed" -ne 0 ]; then exit 1; fi
       - name: Upload Windows logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,8 +140,8 @@ jobs:
           path: ci-windows-*.log
           retention-days: 14
       - name: Enforce Windows result
-        if: steps.unit.outcome != 'success' || steps.check.outcome != 'success'
+        if: steps.unit.outcome != 'success' || steps.check.outcome != 'success' || steps.repeat.outcome == 'failure'
         shell: bash
         run: |
-          echo "npm test=${{ steps.unit.outcome }} npm run check=${{ steps.check.outcome }}"
+          echo "npm test=${{ steps.unit.outcome }} npm run check=${{ steps.check.outcome }} repeat_ipc=${{ steps.repeat.outcome }}"
           exit 1

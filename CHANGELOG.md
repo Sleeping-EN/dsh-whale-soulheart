@@ -23,6 +23,7 @@
 - **受控变更历史的持久化：** setup/schedule 的已应用/已撤销/撤销部分失败 plan 分别持久化到设置目录的 `setup-plan-history.json` / `schedule-plan-history.json`（原子写、preview 不落盘）；Host 重启后仍可在 Dashboard 看到并尝试撤销，仍要 revision/source/备份匹配才执行。历史文件写入失败不阻断主状态写入；snapshot 会带 `historyWarning`，Start 页面显示“当前修改成功但重启后可能无法撤销”的告警。
 - **受控 Agent 每日计划修改（开发中）：** 在已有有效状态下新增 `today_plan` 字符串与 `pending` 字符串数组的 preview/apply/verify/undo 及 4 个 DSH 工具；仅接受这两个字段，preview 不写，apply/undo 仍需 Host approval，保留未知字段，无变更/无效类型/过期/stale 都拒绝。变更历史与持久化也纳入每日计划，Dashboard 可直接确认撤销。
 - **Document Mode 备份查看/恢复：** 新增 `backups <file> [--json]` 与 `restore <file> <backupName> [--dry-run]`；仅接受同目录匹配 `<file>.bak-…` 的备份名并校验备份内容，按当前 revision 并发保护、原子写回、回读验证，且恢复前再备份当前内容。不是任意文件复制/覆盖入口。
+- **数据源页错误说明：** SourcePanel 在 invalid-json / invalid-shape / incompatible-version / unreadable 状态下也会显示现有 Notice 的标题与说明（例如不显示部分状态、修复后刷新），不再只有一个状态标签；仍不自动改写文件。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 
 ## [4.0.3] - 2026-12-20

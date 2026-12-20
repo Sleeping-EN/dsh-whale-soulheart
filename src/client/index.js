@@ -892,6 +892,9 @@ window.__ModuleLoader__.load({
     function SourcePanel({ t, lang, data, loading, error, call, onSnapshot }) {
       const state = data?.state;
       const source = state?.source;
+      const issueNotice = state
+        && ['invalid-json', 'invalid-shape', 'incompatible-version', 'unreadable'].includes(state.status)
+        ? deriveNotice(t, data, loading, error) : null;
       const currentPath = typeof source?.path === 'string' ? source.path : '';
       const [pathInput, setPathInput] = React.useState(currentPath);
       const [busy, setBusy] = React.useState(false);
@@ -1006,6 +1009,11 @@ window.__ModuleLoader__.load({
               state ? h('span', { className: 'soulheart-pill' }, readStatusLabel(t, state.status)) : null),
             h('div', { className: 'soulheart-source-current-path' }, source?.path || t('source.currentNone')),
             source?.path ? h('div', { className: 'soulheart-source-meta' }, sourceBasisText(t, source.basis)) : null,
+            issueNotice
+              ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'status' },
+                  h('strong', null, issueNotice.title),
+                  h('div', null, issueNotice.body))
+              : null,
             state?.settings && state.settings !== 'ok' && state.settings !== 'missing'
               ? h('div', { className: 'soulheart-message soulheart-message-error' },
                   h('div', null, t('source.settingsInvalid')),

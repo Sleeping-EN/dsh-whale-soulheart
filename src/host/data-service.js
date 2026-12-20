@@ -7,7 +7,7 @@ import {
   writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback,
   removeStateFileForRollback, contentRevision,
 } from './state-file.js';
-import { setSourcePath, clearSourcePath, resetSettings as resetSettingsFile } from './settings-store.js';
+import { setSourcePath, clearSourcePath, readSettings, resetSettings as resetSettingsFile } from './settings-store.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const knownFields = new Set(Object.keys(RHYTHM_SCHEMA.properties ?? {}));
@@ -130,9 +130,10 @@ async function rollbackAfterVerificationFailure({ filePath, written, readFile, n
 }
 
 /**
- * User-initiated mutations for the local state adapter. Every method is called
- * only after an explicit Dashboard action; there is no Agent tool. Reads and
- * writes are intentionally separate services so the read path stays simple.
+ * User-initiated mutations for the local state adapter. Dashboard RPC methods
+ * require an explicit confirm boolean. Agent-facing apply/undo reuses the
+ * controlled methods here only after the native Host approval service grants
+ * `allowed-once` (see setup-plan-service.js). Reads and writes remain separate.
  */
 export function createDataService({
   ctx,
@@ -235,8 +236,7 @@ export function createDataService({
     }
   }
 
-  async function initialize({ path: rawPath, confirm, date, sleep_at, wake_at, last_speak } = {}) {
-    if (confirm !== true) return failure('confirmation-required');
+  async function previewInitialize({ path: rawPath, date, sleep_at, wake_at, last_speak } = {}) {
     if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
     const absolute = path.resolve(rawPath.trim());
     const target = await statTarget(absolute);
@@ -245,8 +245,16 @@ export function createDataService({
     const next = starterState({ date, sleep_at, wake_at, last_speak });
     const check = validateStateObject(next);
     if (!check.ok) return failure('invalid-state', { issues: check.issues });
+    return { ok: true, path: absolute, next };
+  }
 
-    const written = await writeStateAtomically(absolute, next, { expectedRevision: null, now: () => now().getTime() });
+  async function initialize({ path: rawPath, confirm, date, sleep_at, wake_at, last_speak } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    const proposal = await previewInitialize({ path: rawPath, date, sleep_at, wake_at, last_speak });
+    if (!proposal.ok) return proposal;
+    const absolute = proposal.path;
+
+    const written = await writeStateAtomically(absolute, proposal.next, { expectedRevision: null, now: () => now().getTime() });
     if (!written.ok) return failure(written.code, written);
 
     const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
@@ -257,6 +265,50 @@ export function createDataService({
       return failure('settings-write-failed', { detail: selected.code, fileCreated: true, path: absolute });
     }
     return { ok: true, snapshot: await snapshotAfterChange(), created: absolute };
+  }
+
+  async function undoInitialize({ path: rawPath, expectedRevision, previousSource = null, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    const absolute = path.resolve(rawPath.trim());
+    const pathKey = (value) => {
+      const resolved = path.resolve(value);
+      return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    };
+    const samePath = (left, right) => pathKey(left) === pathKey(right);
+    const before = await stateService.snapshot();
+    if (before.state.status !== 'ok') return failure('state-not-initialized');
+    if (before.state.revision !== expectedRevision) return failure('revision-conflict');
+    if (!before.state.source?.path || !samePath(before.state.source.path, absolute)) return failure('source-changed');
+
+    const removed = await removeStateFileForRollback(absolute, expectedRevision);
+    if (!removed.ok) return removed;
+
+    const loaded = await readSettings(settingsPath);
+    if (loaded.status === 'ok'
+      && typeof loaded.settings?.sourcePath === 'string'
+      && samePath(loaded.settings.sourcePath, absolute)) {
+      const restoredSource = previousSource?.basis === 'configured' && typeof previousSource.path === 'string'
+        ? await setSourcePath(settingsPath, previousSource.path, { now })
+        : await clearSourcePath(settingsPath, { now });
+      if (!restoredSource.ok) {
+        return failure('settings-write-failed', {
+          detail: restoredSource.code, fileRemoved: true,
+          ...(removed.cleanupPending ? { cleanupPending: true, quarantinePath: removed.quarantinePath } : {}),
+        });
+      }
+    }
+    const after = await snapshot();
+    if (after.state.status === 'ok') {
+      return failure('undo-verify-failed', {
+        ...(removed.cleanupPending ? { cleanupPending: true, quarantinePath: removed.quarantinePath } : {}),
+      });
+    }
+    return {
+      ok: true, snapshot: after,
+      ...(removed.cleanupPending ? { cleanupPending: true, quarantinePath: removed.quarantinePath } : {}),
+    };
   }
 
   async function importState({ path: rawPath, text, confirm } = {}) {
@@ -430,7 +482,9 @@ export function createDataService({
     selectSource,
     clearSource,
     resetSettings,
+    previewInitialize,
     initialize,
+    undoInitialize,
     importState,
     previewMigration,
     migrate,

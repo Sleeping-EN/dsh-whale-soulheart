@@ -98,20 +98,28 @@ test('the Host only lists schedule tasks and never calls a mutation API', () => 
   assert.equal(/\.on\(['"]/.test(host), false);
 });
 
-test('mutations are explicit user RPC methods with confirmation checks, not Agent tools', () => {
+test('user RPC mutations stay confirmation-gated; Agent setup is exposed only through Host approval', () => {
   const rpc = read('src/host/rpc.js');
   const data = read('src/host/data-service.js');
   for (const method of ['source.select', 'state.initialize', 'state.import', 'migration.apply', 'backups.restore']) {
     assert.equal(rpc.includes(`'${method}'`), true, method);
   }
   assert.match(data, /if \(confirm !== true\) return failure\('confirmation-required'\)/);
-  for (const hostFile of ['src/host/index.js', 'src/host/rpc.js', 'src/host/data-service.js']) {
+  for (const hostFile of ['src/host/rpc.js', 'src/host/data-service.js']) {
     const source = read(hostFile);
     assert.equal(source.includes('ctx.tools'), false, hostFile);
     assert.equal(source.includes('ctx.systemPrompt'), false, hostFile);
     assert.equal(source.includes('schedule.create'), false, hostFile);
     assert.equal(source.includes('schedule_edit'), false, hostFile);
   }
+  const index = read('src/host/index.js');
+  const tools = read('src/host/agent-tools.js');
+  const service = read('src/host/setup-plan-service.js');
+  assert.match(index, /createSoulheartAgentTools/);
+  assert.match(index, /ctx\.get\?\.\('tools'\)/);
+  assert.match(tools, /approval\.request\(/);
+  assert.match(service, /approvalOutcome !== APPROVAL_GRANT/);
+  assert.equal(index.includes('ctx.systemPrompt'), false);
 });
 
 test('the prototype does not load private UI packages or embed a page', () => {

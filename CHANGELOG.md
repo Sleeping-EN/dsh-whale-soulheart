@@ -15,6 +15,7 @@
 - **共享 readiness 基础（4.1 产品化第一段）：** 新增共享 `buildReadiness` / runtime 采集，以真实 Node、平台、已声明的 DSH 兼容目标、数据/设置状态和可用模式生成 `ready / needs-setup / needs-attention / blocked` 与下一步。Host snapshot 与 Document Mode CLI 现在使用同一判断。
 - **Plugin Mode「开始」页：** 新增首屏引导，展示环境/数据状态与下一步；未配置或缺失时先预览“安全默认状态”，再经用户确认调用既有的不覆盖、写后校验 `state.initialize`，成功后重新读取并给出“打开总览”。未就绪状态默认进入“开始”，已有有效数据保持默认总览。
 - **Document Mode `status [file] [--json]`：** 不需要 DSH 的只读 readiness 入口，报告环境、数据状态和下一步，不创建或改写文件。
+- **受控 Agent 初始设置闭环（开发中，仅涵盖安全默认初始化）：** Host 新增内存 setup plan 与 5 个原生 DSH 工具（readiness / preview / apply / verify / undo）。preview 不落盘；apply/undo 必须由 Host `approval.request` 给出 `allowed-once`，并复核 plan 未过期、base status/revision/path 未变化；写后读回验证；undo 仅在 revision 仍是本 plan 创建时移除，并恢复先前数据源选择，遇到后续改动即冲突且不改文件。完整自然语言客制化与通用配置版本系统尚未实现。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
 
 ## [4.0.3] - 2026-12-20

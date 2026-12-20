@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+async function withTempDir(run) {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-host-registration-'));
+  try {
+    await run(dir);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function callApply(dir, { withTools }) {
+  const { apply } = await import('../src/host/index.js');
+  const previous = process.env.SOULHEART_CONFIG_FILE;
+  process.env.SOULHEART_CONFIG_FILE = path.join(dir, 'settings.json');
+  const cleanups = [];
+  const registeredTools = [];
+  const rpcRegistrations = [];
+  const stats = { toolDisposals: 0 };
+  const tools = withTools ? {
+    register(definition) {
+      registeredTools.push(definition);
+      return () => { stats.toolDisposals += 1; };
+    },
+  } : undefined;
+  const scope = {
+    effect(callback) {
+      const dispose = callback();
+      if (typeof dispose === 'function') cleanups.push(dispose);
+    },
+  };
+  const ctx = {
+    get(name) {
+      if (name === 'workingDirectory') return { defaultDirectory: dir };
+      if (name === 'tools') return tools;
+      return undefined;
+    },
+    inject(_names, callback) {
+      return callback({
+        ...scope,
+        connection: {
+          fetch: {
+            register(registration) {
+              rpcRegistrations.push(registration);
+              return () => {};
+            },
+          },
+        },
+      });
+    },
+    effect(callback) {
+      const dispose = callback();
+      if (typeof dispose === 'function') cleanups.push(dispose);
+    },
+  };
+  try {
+    apply(ctx);
+    return {
+      registeredTools, stats, cleanups, rpcRegistrations,
+      disposeAll: async () => {
+        for (const dispose of cleanups) await dispose();
+      },
+    };
+  } finally {
+    if (previous === undefined) delete process.env.SOULHEART_CONFIG_FILE;
+    else process.env.SOULHEART_CONFIG_FILE = previous;
+  }
+}
+
+test('Host apply registers the five approval-controlled setup tools and disposes them', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true });
+    assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
+      'soulheart_readiness', 'soulheart_setup_preview', 'soulheart_setup_apply',
+      'soulheart_setup_verify', 'soulheart_setup_undo',
+    ]);
+    assert.equal(run.rpcRegistrations.length, 1);
+    assert.equal(typeof run.rpcRegistrations[0].fetch, 'function');
+    assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
+    assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
+    await run.disposeAll();
+    assert.equal(run.stats.toolDisposals, 5);
+  });
+});
+
+test('Host apply still loads when the optional native tools service is absent', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: false });
+    assert.equal(run.registeredTools.length, 0);
+    assert.equal(run.rpcRegistrations.length, 1);
+    await run.disposeAll();
+  });
+});

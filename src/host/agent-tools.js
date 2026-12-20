@@ -1,0 +1,193 @@
+/**
+ * Native DSH tools for the controlled setup loop.
+ * Tools never receive a boolean confirmation from the model: apply and undo
+ * ask the host approval service, and only `allowed-once` reaches the service.
+ */
+import { APPROVAL_GRANT } from './setup-plan-service.js';
+
+const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
+const EMPTY_PARAMETERS = { type: 'object', properties: {}, additionalProperties: false };
+
+function text(value) {
+  return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }];
+}
+
+function renderResult(_args, value) {
+  return text(value);
+}
+
+function result(code, extra = {}) {
+  return { ok: false, code, ...extra };
+}
+
+function planIdFrom(args) {
+  return args && typeof args.planId === 'string' && args.planId.trim().length > 0
+    ? args.planId.trim()
+    : null;
+}
+
+async function askApproval(ctx, exec, toolName, reason, displayReason) {
+  let approval;
+  try {
+    approval = ctx.get?.('approval');
+  } catch {
+    approval = undefined;
+  }
+  if (!approval || typeof approval.request !== 'function') {
+    return { code: 'approval-unavailable' };
+  }
+  if (!exec?.agent) return { code: 'approval-context-unavailable' };
+  try {
+    const outcome = await approval.request({
+      agent: exec.agent,
+      toolName,
+      ...(exec.callId === undefined ? {} : { callId: exec.callId }),
+      reason,
+      displayReason,
+      ...(exec.signal === undefined ? {} : { signal: exec.signal }),
+    });
+    return { outcome };
+  } catch {
+    return { code: 'approval-request-failed' };
+  }
+}
+
+export function createSoulheartAgentTools({ ctx, setupService }) {
+  function safe(work) {
+    return async (args, exec) => {
+      try {
+        return await work(args, exec);
+      } catch {
+        return result('internal-error');
+      }
+    };
+  }
+
+  function previewBeforeApproval(planId, action) {
+    const described = setupService.describePlan(planId);
+    if (!described.ok) return described;
+    if (action === 'apply' && (described.plan.status !== 'previewed' || described.plan.expired)) {
+      return result(described.plan.expired ? 'plan-expired' : 'plan-not-available', { plan: described.plan });
+    }
+    if (action === 'undo' && described.plan.status !== 'applied') {
+      return result('plan-not-available', { plan: described.plan });
+    }
+    return described;
+  }
+
+  const definitions = [
+    {
+      name: 'soulheart_readiness',
+      description: 'Read Soulheart readiness: real environment checks, data/settings state, available modes and the next safe step. Read-only; does not initialize or modify anything.',
+      parameters: EMPTY_PARAMETERS,
+      output: { schema: RESULT_SCHEMA, render: renderResult },
+      execute: safe(async () => ({ ok: true, readiness: await setupService.readiness() })),
+    },
+    {
+      name: 'soulheart_setup_preview',
+      description: 'Preview creating a fresh Soulheart state using safe defaults. Does not write. Returns a short-lived planId, the exact target path and before/after data. Only use when readiness says setup is needed. The default quiet hours are a template, not the user\'s real statement; optional date/sleep_at/wake_at may reflect the user\'s explicit preferences.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          date: { type: 'string', description: 'Optional local date YYYY-MM-DD for the initial state.' },
+          sleep_at: { type: 'string', description: 'Optional quiet-hours start in 24-hour HH:MM.' },
+          wake_at: { type: 'string', description: 'Optional quiet-hours end in 24-hour HH:MM.' },
+        },
+      },
+      output: { schema: RESULT_SCHEMA, render: renderResult },
+      execute: safe(async (args) => {
+        const input = args && typeof args === 'object' ? args : {};
+        return await setupService.previewSafeDefault({
+          ...(typeof input.date === 'string' ? { date: input.date } : {}),
+          ...(typeof input.sleep_at === 'string' ? { sleep_at: input.sleep_at } : {}),
+          ...(typeof input.wake_at === 'string' ? { wake_at: input.wake_at } : {}),
+        });
+      }),
+    },
+    {
+      name: 'soulheart_setup_apply',
+      description: 'Apply a Soulheart setup plan created by soulheart_setup_preview. The Host shows the user an approval prompt; this tool cannot supply approval itself. Rechecks the base state and verifies the write.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['planId'],
+        properties: { planId: { type: 'string', description: 'The planId returned by soulheart_setup_preview.' } },
+      },
+      output: { schema: RESULT_SCHEMA, render: renderResult },
+      execute: safe(async (args, exec) => {
+        const planId = planIdFrom(args);
+        if (!planId) return result('plan-id-required');
+        const described = setupService.describePlan(planId);
+        if (!described.ok) return described;
+        if (described.plan.status !== 'previewed' || described.plan.expired) {
+          return result(described.plan.expired ? 'plan-expired' : 'plan-not-available', { plan: described.plan });
+        }
+        const reason = `Allow Soulheart to create ${described.plan.targetPath} using the reviewed setup preview?`;
+        const approval = await askApproval(ctx, exec, 'soulheart_setup_apply', reason, {
+          en: reason,
+          zh: `允许 Soulheart 按已预览的方案创建 ${described.plan.targetPath} 吗？`,
+        });
+        if (approval.code) return result(approval.code);
+        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        return await setupService.applyPlan(planId, { approvalOutcome: approval.outcome });
+      }),
+    },
+    {
+      name: 'soulheart_setup_verify',
+      description: 'Read back and verify that an applied Soulheart setup plan still matches the created file revision and selected source. Read-only.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['planId'],
+        properties: { planId: { type: 'string', description: 'The planId returned by soulheart_setup_preview.' } },
+      },
+      output: { schema: RESULT_SCHEMA, render: renderResult },
+      execute: safe(async (args) => {
+        const planId = planIdFrom(args);
+        if (!planId) return result('plan-id-required');
+        return await setupService.verifyPlan(planId);
+      }),
+    },
+    {
+      name: 'soulheart_setup_undo',
+      description: 'Undo a previously applied Soulheart setup plan. Requires a new Host approval prompt. Only removes the state file if it is still the exact revision created by this plan and still selected; otherwise reports a conflict and changes nothing.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['planId'],
+        properties: { planId: { type: 'string', description: 'The planId returned by soulheart_setup_preview.' } },
+      },
+      output: { schema: RESULT_SCHEMA, render: renderResult },
+      execute: safe(async (args, exec) => {
+        const planId = planIdFrom(args);
+        if (!planId) return result('plan-id-required');
+        const described = previewBeforeApproval(planId, 'undo');
+        if (!described.ok) return described;
+        if (described.plan.status !== 'applied') {
+          return result('plan-not-available', { status: described.plan.status });
+        }
+        const reason = `Allow Soulheart to undo the setup that created ${described.plan.targetPath}? It only proceeds if no later change replaced this state.`;
+        const approval = await askApproval(ctx, exec, 'soulheart_setup_undo', reason, {
+          en: reason,
+          zh: `允许 Soulheart 撤销创建 ${described.plan.targetPath} 的设置吗？只有之后没有其他变更时才会执行。`,
+        });
+        if (approval.code) return result(approval.code);
+        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        return await setupService.undoPlan(planId, { approvalOutcome: approval.outcome });
+      }),
+    },
+  ];
+
+  return {
+    definitions,
+    register(tools) {
+      const disposers = definitions.map((definition) => tools.register(definition));
+      return () => {
+        for (const dispose of disposers.reverse()) {
+          try { dispose(); } catch { /* registration cleanup must not mask the original failure */ }
+        }
+      };
+    },
+  };
+}

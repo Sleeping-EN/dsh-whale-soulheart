@@ -1,10 +1,10 @@
 /**
  * Soulheart prototype — Host half.
  *
- * Phase 1.5 adds a read-only state service and one package-private RPC read
- * endpoint. It still owns no tools, no schedule mutations, no Agent-scoped
- * prompt registrations and no memory storage. The actual data path and task
- * ownership rules live in state-service.js and core/heartbeat.js.
+ * Readiness and the user-confirmed Dashboard RPC remain in state/data services.
+ * When the Host exposes its native tool registry, apply/undo also expose a
+ * narrow Agent setup loop through the Host approval service. No schedule
+ * mutation, memory storage or autonomous approval is provided.
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -13,6 +13,8 @@ import { createStateService } from './state-service.js';
 import { registerSoulheartRpc } from './rpc.js';
 import { createDataService } from './data-service.js';
 import { defaultSettingsPath } from './settings-store.js';
+import { createSetupPlanService } from './setup-plan-service.js';
+import { createSoulheartAgentTools } from './agent-tools.js';
 
 export const name = 'soulheart-prototype';
 
@@ -25,6 +27,19 @@ export function apply(ctx) {
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
   const dataService = createDataService({ ctx, packageRoot, packageMetadata, env, settingsPath, stateService });
   registerSoulheartRpc(ctx, dataService);
+
+  const setupService = createSetupPlanService({ dataService });
+  let tools;
+  try {
+    tools = ctx.get?.('tools');
+  } catch {
+    tools = undefined;
+  }
+  if (tools && typeof tools.register === 'function') {
+    const agentTools = createSoulheartAgentTools({ ctx, setupService });
+    const disposeTools = agentTools.register(tools);
+    ctx.effect(() => () => disposeTools(), 'soulheart.agent-tools');
+  }
 
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The RPC registration is a Cordis effect owned by ctx.

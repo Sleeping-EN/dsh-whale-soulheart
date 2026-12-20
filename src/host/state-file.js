@@ -4,7 +4,9 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { acquireStateWriteLock, canonicalStateFilePath } from './state-lock.js';
-import { diagnosticEnabled, diagnosticLog, diagnosticFileSnapshot } from './diagnostic-log.js';
+import {
+  diagnosticEnabled, diagnosticLog, diagnosticFileSnapshot, diagnosticCaptureHandles,
+} from './diagnostic-log.js';
 
 /**
  * Per-path write queue plus a Windows named-pipe kernel mutex. Cooperative
@@ -260,7 +262,18 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
     } catch (error) {
       return { ok: false, code: 'write-failed', detail: errorCode(error) };
     } finally {
-      if (handle) await handle.close().catch(() => {});
+      if (handle) await handle.close().catch((closeError) => {
+        diagnosticLog('temp-close-failed', {
+          sourcePath: tempPath,
+          error: {
+            name: closeError?.name ?? null,
+            code: closeError?.code ?? null,
+            errno: closeError?.errno ?? null,
+            syscall: closeError?.syscall ?? null,
+            message: closeError?.message ?? String(closeError),
+          },
+        });
+      });
     }
 
     // Re-read the target after the temporary file is fully written but before
@@ -331,6 +344,10 @@ async function writeStateTextAtomicallyUnlocked(filePath, nextText, options = {}
           beforeReplaceRevision,
           backupPath, backupCreated, tempCreated,
         });
+        diagnosticCaptureHandles([
+          ['temp', tempPath],
+          ['target', absolute],
+        ]);
       }
       return { ok: false, code: 'rename-failed', detail: errorCode(error) };
     }

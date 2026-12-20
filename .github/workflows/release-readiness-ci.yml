@@ -122,6 +122,19 @@ jobs:
             "excluded_path=$p" | Tee-Object -FilePath $out -Append -Encoding utf8
           }
           Get-MpPreference | Select-Object ExclusionPath | Format-List | Out-String | Out-File -LiteralPath $out -Append -Encoding utf8
+      - name: Prepare Handle diagnostic tool
+        if: github.event.inputs.repeat_ipc != '' && github.event.inputs.repeat_ipc != '0'
+        shell: pwsh
+        run: |
+          $out = 'ci-windows-handle-tool.log'
+          $zip = Join-Path $env:RUNNER_TEMP 'Handle.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'sysinternals-handle'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://download.sysinternals.com/files/Handle.zip' -OutFile $zip -UseBasicParsing
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+          $exe = Join-Path $dir 'handle64.exe'
+          "handle_exe=$exe" | Tee-Object -FilePath $out -Encoding utf8
+          "SOULHEART_HANDLE_EXE=$exe" | Add-Content -Path $env:GITHUB_ENV -Encoding utf8
       - name: npm test
         id: unit
         continue-on-error: true

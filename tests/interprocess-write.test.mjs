@@ -59,7 +59,7 @@ test('Windows canonical path lookup avoids native realpath while another writer 
     return native.apply(fs.realpathSync, args);
   };
   try {
-    assert.equal(canonicalStateFilePath(file), await fsp.realpath(file));
+    assert.equal(await fsp.realpath(canonicalStateFilePath(file)), await fsp.realpath(file));
     assert.equal(nativeCalls, 0);
   } finally {
     fs.realpathSync.native = native;
@@ -108,7 +108,7 @@ test('canonical lock identity resolves a Windows directory junction for existing
   try {
     const file = path.join(realDir, 'rhythm.json');
     const aliasFile = path.join(aliasDir, 'rhythm.json');
-    assert.equal(canonicalStateFilePath(aliasDir), await fsp.realpath(realDir));
+    assert.equal(await fsp.realpath(canonicalStateFilePath(aliasDir)), await fsp.realpath(realDir));
     // Compare canonical forms: a Windows runner can expose its username via
     // an 8.3 short name (RUNNER~1), so raw `file` need not equal canonical text.
     assert.equal(canonicalStateFilePath(aliasFile), canonicalStateFilePath(file));

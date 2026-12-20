@@ -116,7 +116,8 @@ test('user RPC mutations stay confirmation-gated; Agent setup is exposed only th
   const tools = read('src/host/agent-tools.js');
   const service = read('src/host/setup-plan-service.js');
   assert.match(index, /createSoulheartAgentTools/);
-  assert.match(index, /ctx\.get\?\.\('tools'\)/);
+  assert.match(index, /ctx\.inject\(\['tools'\],/);
+  assert.equal(index.includes("ctx.get?.('tools')"), false);
   assert.match(tools, /approval\.request\(/);
   assert.match(service, /approvalOutcome !== APPROVAL_GRANT/);
   assert.equal(index.includes('ctx.systemPrompt'), false);

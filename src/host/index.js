@@ -31,17 +31,17 @@ export function apply(ctx) {
 
   const setupService = createSetupPlanService({ dataService });
   const scheduleService = createSchedulePlanService({ dataService });
-  let tools;
-  try {
-    tools = ctx.get?.('tools');
-  } catch {
-    tools = undefined;
-  }
-  if (tools && typeof tools.register === 'function') {
+
+  // Cordis may not have constructed the tools service yet while this plugin's
+  // apply() is running. Register when the injected service scope is live;
+  // looking it up immediately silently misses every tool.
+  ctx.inject(['tools'], (scope) => {
+    const tools = scope.tools ?? scope.get?.('tools');
+    if (!tools || typeof tools.register !== 'function') return;
     const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService });
     const disposeTools = agentTools.register(tools);
-    ctx.effect(() => () => disposeTools(), 'soulheart.agent-tools');
-  }
+    scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
+  });
 
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The RPC registration is a Cordis effect owned by ctx.

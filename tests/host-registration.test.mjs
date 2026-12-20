@@ -20,6 +20,7 @@ async function callApply(dir, { withTools }) {
   const cleanups = [];
   const registeredTools = [];
   const rpcRegistrations = [];
+  const injected = [];
   const stats = { toolDisposals: 0 };
   const tools = withTools ? {
     register(definition) {
@@ -36,20 +37,22 @@ async function callApply(dir, { withTools }) {
   const ctx = {
     get(name) {
       if (name === 'workingDirectory') return { defaultDirectory: dir };
-      if (name === 'tools') return tools;
       return undefined;
     },
-    inject(_names, callback) {
+    inject(names, callback) {
+      injected.push([...names]);
+      if (names.includes('tools') && !withTools) return undefined;
       return callback({
         ...scope,
-        connection: {
+        ...(names.includes('tools') ? { tools } : {}),
+        ...(names.includes('connection') ? { connection: {
           fetch: {
             register(registration) {
               rpcRegistrations.push(registration);
               return () => {};
             },
           },
-        },
+        } } : {}),
       });
     },
     effect(callback) {
@@ -61,6 +64,7 @@ async function callApply(dir, { withTools }) {
     apply(ctx);
     return {
       registeredTools, stats, cleanups, rpcRegistrations,
+      injected,
       disposeAll: async () => {
         for (const dispose of cleanups) await dispose();
       },
@@ -81,6 +85,8 @@ test('Host apply registers the nine approval-controlled setup and schedule tools
       'soulheart_schedule_verify', 'soulheart_schedule_undo',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
+    assert.ok(run.injected.some((names) => names.includes('tools')));
+    assert.ok(run.injected.some((names) => names.includes('connection')));
     assert.equal(typeof run.rpcRegistrations[0].fetch, 'function');
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);

@@ -25,6 +25,14 @@ function validAbsolutePath(value) {
   return typeof value === 'string' && value.trim().length > 0 && path.isAbsolute(value.trim());
 }
 
+function samePath(left, right) {
+  const key = (value) => {
+    const resolved = path.resolve(value);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  };
+  return key(left) === key(right);
+}
+
 function failure(code, extra = {}) {
   return { ok: false, code, ...extra };
 }
@@ -272,11 +280,6 @@ export function createDataService({
     if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
     if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
     const absolute = path.resolve(rawPath.trim());
-    const pathKey = (value) => {
-      const resolved = path.resolve(value);
-      return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-    };
-    const samePath = (left, right) => pathKey(left) === pathKey(right);
     const before = await stateService.snapshot();
     if (before.state.status !== 'ok') return failure('state-not-initialized');
     if (before.state.revision !== expectedRevision) return failure('revision-conflict');
@@ -309,6 +312,129 @@ export function createDataService({
       ok: true, snapshot: after,
       ...(removed.cleanupPending ? { cleanupPending: true, quarantinePath: removed.quarantinePath } : {}),
     };
+  }
+
+  async function readRawEditableState() {
+    const state = await stateService.readState();
+    if (state.status !== 'ok') return failure('state-not-ready', { stateStatus: state.status });
+    let text;
+    try {
+      text = await readFile(state.source.path, 'utf8');
+    } catch {
+      return failure('unreadable');
+    }
+    let document;
+    try {
+      document = parseJsonText(text);
+    } catch {
+      return failure('invalid-json');
+    }
+    const validation = validateStateObject(document);
+    if (!validation.ok) {
+      return failure(validation.code === 'incompatible-version' ? 'incompatible-version' : 'invalid-shape', { issues: validation.issues });
+    }
+    return { ok: true, state, document, revision: contentRevision(text) };
+  }
+
+  function nextScheduleDocument(document, { sleep_at, wake_at } = {}) {
+    if (sleep_at === undefined && wake_at === undefined) return failure('no-change');
+    const next = { ...document };
+    if (sleep_at !== undefined) next.sleep_at = sleep_at;
+    if (wake_at !== undefined) next.wake_at = wake_at;
+    if (next.sleep_at === document.sleep_at && next.wake_at === document.wake_at) return failure('no-change');
+    const validation = validateStateObject(next);
+    if (!validation.ok) {
+      return failure(validation.code === 'incompatible-version' ? 'incompatible-version' : 'invalid-state', { issues: validation.issues });
+    }
+    return {
+      ok: true, next,
+      before: { sleep_at: document.sleep_at, wake_at: document.wake_at },
+      after: { sleep_at: next.sleep_at, wake_at: next.wake_at },
+    };
+  }
+
+  async function previewSchedule({ sleep_at, wake_at } = {}) {
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    const proposed = nextScheduleDocument(current.document, { sleep_at, wake_at });
+    if (!proposed.ok) return proposed;
+    return {
+      ok: true, path: current.state.source.path, revision: current.revision,
+      before: proposed.before, after: proposed.after,
+    };
+  }
+
+  async function applySchedule({ path: rawPath, expectedRevision, sleep_at, wake_at, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    const absolute = path.resolve(rawPath.trim());
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    if (!samePath(current.state.source.path, absolute)) return failure('source-changed');
+    if (current.revision !== expectedRevision) return failure('revision-conflict');
+    const proposed = nextScheduleDocument(current.document, { sleep_at, wake_at });
+    if (!proposed.ok) return proposed;
+    const written = await writeStateAtomically(absolute, proposed.next, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) {
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: absolute, written, readFile, now, rollbackOps,
+      });
+      return failure('verify-failed', {
+        ...rollback, backupPath: written.backupPath, revision: written.revision,
+      });
+    }
+    return {
+      ok: true, snapshot: await snapshotAfterChange(),
+      backupName: written.backupPath ? path.basename(written.backupPath) : null,
+      revision: written.revision,
+    };
+  }
+
+  async function undoSchedule({ path: rawPath, expectedRevision, backupName, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    if (typeof backupName !== 'string' || path.basename(backupName) !== backupName) return failure('invalid-backup-name');
+    const absolute = path.resolve(rawPath.trim());
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    if (!samePath(current.state.source.path, absolute)) return failure('source-changed');
+    if (current.revision !== expectedRevision) return failure('revision-conflict');
+    const base = path.basename(absolute);
+    if (!backupName.startsWith(`${base}.bak-`)) return failure('invalid-backup-name');
+    let backupText;
+    try {
+      backupText = await readFile(path.join(path.dirname(absolute), backupName), 'utf8');
+    } catch {
+      return failure('backup-not-found');
+    }
+    let backupDocument;
+    try {
+      backupDocument = parseJsonText(backupText);
+    } catch {
+      return failure('invalid-json');
+    }
+    const backupValidation = validateStateObject(backupDocument);
+    if (!backupValidation.ok) return failure('invalid-state', { issues: backupValidation.issues });
+    const written = await writeStateTextAtomically(absolute, backupText, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) {
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: absolute, written, readFile, now, rollbackOps,
+      });
+      return failure('verify-failed', {
+        ...rollback, backupPath: written.backupPath, revision: written.revision,
+      });
+    }
+    return { ok: true, snapshot: await snapshotAfterChange() };
   }
 
   async function importState({ path: rawPath, text, confirm } = {}) {
@@ -485,6 +611,9 @@ export function createDataService({
     previewInitialize,
     initialize,
     undoInitialize,
+    previewSchedule,
+    applySchedule,
+    undoSchedule,
     importState,
     previewMigration,
     migrate,

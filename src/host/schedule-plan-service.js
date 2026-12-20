@@ -1,0 +1,189 @@
+/**
+ * Controlled quiet-hours changes for Agent tools.
+ * Preview is in-memory only. Apply and undo require the exact Host approval
+ * outcome and recheck the base revision before writing.
+ */
+import { randomUUID } from 'node:crypto';
+import { APPROVAL_GRANT } from './setup-plan-service.js';
+
+export const SCHEDULE_PLAN_TTL_MS = 10 * 60 * 1000;
+
+function failure(code, extra = {}) {
+  return { ok: false, code, ...extra };
+}
+
+function sourcePathOf(snapshot) {
+  return snapshot.state.source?.path ?? null;
+}
+
+export function createSchedulePlanService({
+  dataService,
+  now = () => new Date(),
+  ttlMs = SCHEDULE_PLAN_TTL_MS,
+  makeId = () => randomUUID(),
+} = {}) {
+  if (!dataService) throw new Error('createSchedulePlanService requires dataService');
+  const plans = new Map();
+  const nowMs = () => now().getTime();
+  const iso = (milliseconds) => new Date(milliseconds).toISOString();
+
+  function planView(plan) {
+    return structuredClone({
+      planId: plan.planId,
+      kind: 'update-schedule',
+      status: plan.status,
+      createdAt: plan.createdAt,
+      expiresAt: plan.expiresAt,
+      expired: plan.status === 'previewed' && nowMs() >= plan.expiresAtMs,
+      targetPath: plan.targetPath,
+      before: plan.before,
+      after: plan.after,
+      baseRevision: plan.baseRevision,
+      requiresApproval: true,
+    });
+  }
+
+  async function previewSchedule(input = {}) {
+    const snapshot = await dataService.snapshot();
+    if (snapshot.readiness?.overall !== 'ready' || snapshot.state.status !== 'ok') {
+      return failure('state-not-ready', { readiness: snapshot.readiness });
+    }
+    const proposal = await dataService.previewSchedule({
+      sleep_at: input.sleep_at,
+      wake_at: input.wake_at,
+    });
+    if (!proposal.ok) return proposal;
+
+    const createdMs = nowMs();
+    const expiresMs = createdMs + ttlMs;
+    const plan = {
+      planId: makeId(),
+      status: 'previewed',
+      createdAt: iso(createdMs),
+      expiresAt: iso(expiresMs),
+      expiresAtMs: expiresMs,
+      targetPath: proposal.path,
+      before: proposal.before,
+      after: proposal.after,
+      baseRevision: proposal.revision,
+    };
+    plans.set(plan.planId, plan);
+    return { ok: true, plan: planView(plan) };
+  }
+
+  function describePlan(planId) {
+    const plan = plans.get(planId);
+    if (!plan) return failure('plan-not-found');
+    return { ok: true, plan: planView(plan) };
+  }
+
+  async function applyPlan(planId, { approvalOutcome } = {}) {
+    if (approvalOutcome !== APPROVAL_GRANT) {
+      return failure('approval-not-granted', { outcome: approvalOutcome ?? null });
+    }
+    const plan = plans.get(planId);
+    if (!plan) return failure('plan-not-found');
+    if (plan.status !== 'previewed') return failure('plan-not-available', { status: plan.status });
+    if (nowMs() >= plan.expiresAtMs) return failure('plan-expired');
+
+    const current = await dataService.snapshot();
+    if (current.readiness?.overall !== 'ready'
+      || current.state.status !== 'ok'
+      || current.state.revision !== plan.baseRevision
+      || sourcePathOf(current) !== plan.targetPath) {
+      return failure('stale-plan', { readiness: current.readiness });
+    }
+
+    const written = await dataService.applySchedule({
+      path: plan.targetPath,
+      expectedRevision: plan.baseRevision,
+      sleep_at: plan.after.sleep_at,
+      wake_at: plan.after.wake_at,
+      confirm: true,
+    });
+    if (!written.ok) return written;
+
+    plan.status = 'applied';
+    plan.appliedAt = iso(nowMs());
+    plan.appliedRevision = written.revision;
+    plan.appliedBackupName = written.backupName ?? null;
+    return {
+      ok: true,
+      planId,
+      applied: true,
+      kind: 'update-schedule',
+      targetPath: plan.targetPath,
+      before: plan.before,
+      after: plan.after,
+      revision: plan.appliedRevision,
+      verification: { ok: true, readBack: true },
+      undoAvailable: Boolean(plan.appliedBackupName),
+    };
+  }
+
+  async function verifyPlan(planId) {
+    const plan = plans.get(planId);
+    if (!plan) return failure('plan-not-found');
+    if (plan.status !== 'applied') return failure('not-applied', { status: plan.status });
+    const current = await dataService.snapshot();
+    const verified = current.state.status === 'ok'
+      && current.state.revision === plan.appliedRevision
+      && sourcePathOf(current) === plan.targetPath
+      && current.state.data?.sleep_at === plan.after.sleep_at
+      && current.state.data?.wake_at === plan.after.wake_at;
+    if (!verified) {
+      return failure('state-changed', {
+        verified: false, planId, stateStatus: current.state.status,
+        revision: current.state.revision ?? null,
+      });
+    }
+    return {
+      ok: true, verified: true, planId, kind: 'update-schedule',
+      stateStatus: 'ok', revision: current.state.revision,
+      readinessOverall: current.readiness?.overall ?? null,
+    };
+  }
+
+  async function undoPlan(planId, { approvalOutcome } = {}) {
+    if (approvalOutcome !== APPROVAL_GRANT) {
+      return failure('approval-not-granted', { outcome: approvalOutcome ?? null });
+    }
+    const plan = plans.get(planId);
+    if (!plan) return failure('plan-not-found');
+    if (plan.status !== 'applied') return failure('plan-not-available', { status: plan.status });
+    if (typeof plan.appliedBackupName !== 'string') return failure('undo-unavailable');
+
+    const current = await dataService.snapshot();
+    if (current.state.status !== 'ok'
+      || current.state.revision !== plan.appliedRevision
+      || sourcePathOf(current) !== plan.targetPath) {
+      return failure('state-changed');
+    }
+
+    const written = await dataService.undoSchedule({
+      path: plan.targetPath,
+      expectedRevision: plan.appliedRevision,
+      backupName: plan.appliedBackupName,
+      confirm: true,
+    });
+    if (!written.ok) return written;
+    if (written.snapshot.state.revision !== plan.baseRevision
+      || written.snapshot.state.data?.sleep_at !== plan.before.sleep_at
+      || written.snapshot.state.data?.wake_at !== plan.before.wake_at) {
+      return failure('undo-verify-failed', { revision: written.snapshot.state.revision ?? null });
+    }
+    plan.status = 'undone';
+    plan.undoneAt = iso(nowMs());
+    return {
+      ok: true,
+      planId,
+      undone: true,
+      kind: 'update-schedule',
+      before: plan.before,
+      stateStatus: written.snapshot.state.status,
+      readinessOverall: written.snapshot.readiness?.overall ?? null,
+    };
+  }
+
+  return { previewSchedule, describePlan, applyPlan, verifyPlan, undoPlan };
+}

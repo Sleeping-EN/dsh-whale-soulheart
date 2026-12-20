@@ -14,6 +14,7 @@ import { registerSoulheartRpc } from './rpc.js';
 import { createDataService } from './data-service.js';
 import { defaultSettingsPath } from './settings-store.js';
 import { createSetupPlanService } from './setup-plan-service.js';
+import { createSchedulePlanService } from './schedule-plan-service.js';
 import { createSoulheartAgentTools } from './agent-tools.js';
 
 export const name = 'soulheart-prototype';
@@ -29,6 +30,7 @@ export function apply(ctx) {
   registerSoulheartRpc(ctx, dataService);
 
   const setupService = createSetupPlanService({ dataService });
+  const scheduleService = createSchedulePlanService({ dataService });
   let tools;
   try {
     tools = ctx.get?.('tools');
@@ -36,7 +38,7 @@ export function apply(ctx) {
     tools = undefined;
   }
   if (tools && typeof tools.register === 'function') {
-    const agentTools = createSoulheartAgentTools({ ctx, setupService });
+    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService });
     const disposeTools = agentTools.register(tools);
     ctx.effect(() => () => disposeTools(), 'soulheart.agent-tools');
   }

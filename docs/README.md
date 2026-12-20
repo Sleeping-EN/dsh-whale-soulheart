@@ -33,6 +33,7 @@
 | [4.1.0 候选验收与安全矩阵](4.1/4.1-rc1-acceptance-matrix.md) | 审查者、策划者 | P0-1…P0-5 逐项状态、证据、未验证项；作者证据，不是独立验收 |
 | [4.1.0 独立普通用户测试套件](4.1/4.1-independent-user-test-kit.md) | 测试执行者、策划者 | 无提示任务卡与观察模板；**NOT RUN / BLOCKED**（没有独立测试者，不得用开发者模拟代替） |
 | [F-02 隐私残余风险决定简报](4.1/4.1-f02-residual-risk-decision.md) | 晟恩、审查者 | 绝对路径留存、隔离文件自动清理、日志边界的可选处理方案；**待批准，不是风险接受** |
+| [独立普通用户测试第一轮结果](4.1/4.1-independent-user-test-round1-2026-12-21.md) | 审查者、策划者 | 第一轮真实普通用户结果：PARTIAL 未通过；安装 URL、审批策略、Document Mode 可发现性、导入新路径等问题 |
 | [4.0.3 Windows CI 稳定性维护](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) | 所有人 | 已发布的 Windows state-lock realpath / rename EPERM 修复与回归测试；无 4.1 新功能 |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [4.0.1 文案修复补丁](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) | 所有人 | 插件详情页/locale/Client 头部/包内 README 文案修复；无运行逻辑变更 |

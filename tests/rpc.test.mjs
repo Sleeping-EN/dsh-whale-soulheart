@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSoulheartRpc } from '../src/host/rpc.js';
 
-function mount(service) {
+function mount(service, changeService = null) {
   let endpoint;
   let dispose;
   const ctx = {
@@ -14,7 +14,7 @@ function mount(service) {
       });
     },
   };
-  registerSoulheartRpc(ctx, service);
+  registerSoulheartRpc(ctx, service, changeService);
   assert.ok(endpoint);
   return { endpoint, dispose };
 }
@@ -82,6 +82,45 @@ test('snapshot ignores payload path fields and returns only the service value', 
   const body = await response.json();
   assert.deepEqual(body.result, { ok: true, value: { state: 'ok' } });
   assert.equal(received.length, 0);
+});
+
+test('changes.undo requires explicit confirmation and delegates only when confirmed', async () => {
+  const calls = [];
+  const changeService = {
+    undo: async (planId, payload) => {
+      calls.push({ planId, payload });
+      if (payload.confirm !== true) return { ok: false, code: 'confirmation-required' };
+      return { ok: true, undone: true };
+    },
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, changeService);
+  const denied = await (await call(endpoint, { method: 'changes.undo', payload: { planId: 'plan-1' } })).json();
+  assert.equal(denied.result.value.ok, false);
+  assert.equal(denied.result.value.code, 'confirmation-required');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].payload.confirm, undefined);
+
+  const allowed = await (await call(endpoint, { method: 'changes.undo', payload: { planId: 'plan-1', confirm: true } })).json();
+  assert.equal(allowed.result.value.undone, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].planId, 'plan-1');
+  assert.equal(calls[1].payload.confirm, true);
+});
+
+test('mutation snapshots include the current change list when the Dashboard change service is mounted', async () => {
+  const changeService = {
+    list: () => [{ planId: 'p1', status: 'applied' }],
+    undo: async () => ({ ok: true }),
+  };
+  const { endpoint } = mount({
+    snapshot: async () => ({}),
+    initialize: async () => ({ ok: true, snapshot: { state: { status: 'ok' } } }),
+  }, changeService);
+  const body = await (await call(endpoint, { method: 'state.initialize', payload: {} })).json();
+  assert.deepEqual(body.result.value.snapshot, {
+    state: { status: 'ok' },
+    changes: [{ planId: 'p1', status: 'applied' }],
+  });
 });
 
 test('handler failures are returned as generic internal errors without leaking details', async () => {

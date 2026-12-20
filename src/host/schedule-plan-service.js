@@ -40,6 +40,8 @@ export function createSchedulePlanService({
       after: plan.after,
       baseRevision: plan.baseRevision,
       requiresApproval: true,
+      ...(plan.appliedAt ? { appliedAt: plan.appliedAt } : {}),
+      ...(plan.undoneAt ? { undoneAt: plan.undoneAt } : {}),
     });
   }
 
@@ -77,6 +79,13 @@ export function createSchedulePlanService({
     return { ok: true, plan: planView(plan) };
   }
 
+  function listPlans(limit = 20) {
+    return [...plans.values()]
+      .map(planView)
+      .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+      .slice(0, limit);
+  }
+
   async function applyPlan(planId, { approvalOutcome } = {}) {
     if (approvalOutcome !== APPROVAL_GRANT) {
       return failure('approval-not-granted', { outcome: approvalOutcome ?? null });
@@ -109,7 +118,7 @@ export function createSchedulePlanService({
     plan.appliedBackupName = written.backupName ?? null;
     return {
       ok: true,
-      planId,
+      planId: plan.planId,
       applied: true,
       kind: 'update-schedule',
       targetPath: plan.targetPath,
@@ -148,7 +157,16 @@ export function createSchedulePlanService({
     if (approvalOutcome !== APPROVAL_GRANT) {
       return failure('approval-not-granted', { outcome: approvalOutcome ?? null });
     }
-    const plan = plans.get(planId);
+    return await undoPlanCore(plans.get(planId));
+  }
+
+  // Called only by the Dashboard RPC after an explicit user click. It keeps
+  // the same revision/source checks as the approval-gated Agent path.
+  async function undoPlanForUser(planId) {
+    return await undoPlanCore(plans.get(planId));
+  }
+
+  async function undoPlanCore(plan) {
     if (!plan) return failure('plan-not-found');
     if (plan.status !== 'applied') return failure('plan-not-available', { status: plan.status });
     if (typeof plan.appliedBackupName !== 'string') return failure('undo-unavailable');
@@ -176,7 +194,7 @@ export function createSchedulePlanService({
     plan.undoneAt = iso(nowMs());
     return {
       ok: true,
-      planId,
+      planId: plan.planId,
       undone: true,
       kind: 'update-schedule',
       before: plan.before,
@@ -185,5 +203,5 @@ export function createSchedulePlanService({
     };
   }
 
-  return { previewSchedule, describePlan, applyPlan, verifyPlan, undoPlan };
+  return { previewSchedule, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser };
 }

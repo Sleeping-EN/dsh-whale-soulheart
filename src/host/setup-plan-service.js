@@ -53,6 +53,8 @@ export function createSetupPlanService({
       beforeState: plan.baseStatus,
       baseRevision: plan.baseRevision,
       requiresApproval: true,
+      ...(plan.appliedAt ? { appliedAt: plan.appliedAt } : {}),
+      ...(plan.undoneAt ? { undoneAt: plan.undoneAt } : {}),
     });
   }
 
@@ -102,6 +104,13 @@ export function createSetupPlanService({
     const plan = plans.get(planId);
     if (!plan) return planFailure('plan-not-found');
     return { ok: true, plan: planView(plan) };
+  }
+
+  function listPlans(limit = 20) {
+    return [...plans.values()]
+      .map(planView)
+      .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+      .slice(0, limit);
   }
 
   async function applyPlan(planId, { approvalOutcome } = {}) {
@@ -171,7 +180,16 @@ export function createSetupPlanService({
     if (approvalOutcome !== APPROVAL_GRANT) {
       return planFailure('approval-not-granted', { outcome: approvalOutcome ?? null });
     }
-    const plan = plans.get(planId);
+    return await undoPlanCore(plans.get(planId));
+  }
+
+  // Called only by the Dashboard RPC after an explicit user click. It keeps
+  // the same revision/source checks as the approval-gated Agent path.
+  async function undoPlanForUser(planId) {
+    return await undoPlanCore(plans.get(planId));
+  }
+
+  async function undoPlanCore(plan) {
     if (!plan) return planFailure('plan-not-found');
     if (plan.status !== 'applied') return planFailure('plan-not-available', { status: plan.status });
 
@@ -189,7 +207,7 @@ export function createSetupPlanService({
     plan.undoneAt = iso(nowMs());
     return {
       ok: true,
-      planId,
+      planId: plan.planId,
       undone: true,
       stateStatus: undone.snapshot.state.status,
       readinessOverall: undone.snapshot.readiness?.overall ?? null,
@@ -197,5 +215,5 @@ export function createSetupPlanService({
     };
   }
 
-  return { readiness, previewSafeDefault, describePlan, applyPlan, verifyPlan, undoPlan };
+  return { readiness, previewSafeDefault, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser };
 }

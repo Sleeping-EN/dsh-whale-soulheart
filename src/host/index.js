@@ -15,6 +15,7 @@ import { createDataService } from './data-service.js';
 import { defaultSettingsPath } from './settings-store.js';
 import { createSetupPlanService } from './setup-plan-service.js';
 import { createSchedulePlanService } from './schedule-plan-service.js';
+import { createChangeService } from './change-service.js';
 import { createSoulheartAgentTools } from './agent-tools.js';
 
 export const name = 'soulheart-prototype';
@@ -27,10 +28,14 @@ export function apply(ctx) {
   const settingsPath = defaultSettingsPath({ env });
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
   const dataService = createDataService({ ctx, packageRoot, packageMetadata, env, settingsPath, stateService });
-  registerSoulheartRpc(ctx, dataService);
-
   const setupService = createSetupPlanService({ dataService });
   const scheduleService = createSchedulePlanService({ dataService });
+  const changeService = createChangeService({ setupService, scheduleService });
+  const rpcService = {
+    ...dataService,
+    snapshot: async () => ({ ...(await dataService.snapshot()), changes: changeService.list() }),
+  };
+  registerSoulheartRpc(ctx, rpcService, changeService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;

@@ -243,6 +243,21 @@ window.__ModuleLoader__.load({
         'start.agentNeedsSetupExample': '请检查 Soulheart，预览安全默认初始化，并在写入前让我确认。',
         'start.agentSafety': 'Agent 会先读取状态或生成预览；真正写入前，DSH 会弹出授权请求。你可以拒绝；拒绝不会修改数据。',
         'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化和作息（sleep_at / wake_at）修改。其他客制化仍在开发中。',
+        'start.changeTitle': '由 Agent 所做的最近修改',
+        'start.changeEmpty': '还没有由 Agent 进行的修改。上面的示例会先预览，确认后才写入。',
+        'start.changeInitialize': '安全默认初始化',
+        'start.changeSchedule': '作息修改',
+        'start.changeStatusPreviewed': '等待确认',
+        'start.changeStatusApplied': '已应用',
+        'start.changeStatusUndone': '已撤销',
+        'start.changeStatusPartial': '撤销未完全成功',
+        'start.changeStatusExpired': '预览已过期',
+        'start.changeUndo': '撤销这次修改',
+        'start.changeUndoConfirm': '确认撤销？会再次检查文件没有被其他操作改动。',
+        'start.changeUndoConfirmYes': '确认撤销',
+        'start.changeUndoCancel': '取消',
+        'start.changeUndoDone': '已撤销这次修改。',
+        'start.changeUndoFailed': '撤销没有完成：{reason}',
         'request.error': '状态读取失败',
       },
       en: {
@@ -478,6 +493,21 @@ window.__ModuleLoader__.load({
         'start.agentNeedsSetupExample': 'Please check Soulheart, preview a safe default initialization, and ask me before writing.',
         'start.agentSafety': 'The Agent reads state or builds a preview first. DSH shows an approval request before any write. You can decline, and nothing is changed.',
         'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization and quiet-hours (sleep_at / wake_at) changes. Other customization is still in development.',
+        'start.changeTitle': 'Recent Agent changes',
+        'start.changeEmpty': 'No Agent changes yet. The examples above preview first and write only after confirmation.',
+        'start.changeInitialize': 'Safe default initialization',
+        'start.changeSchedule': 'Quiet-hours change',
+        'start.changeStatusPreviewed': 'Awaiting confirmation',
+        'start.changeStatusApplied': 'Applied',
+        'start.changeStatusUndone': 'Undone',
+        'start.changeStatusPartial': 'Undo partially failed',
+        'start.changeStatusExpired': 'Preview expired',
+        'start.changeUndo': 'Undo this change',
+        'start.changeUndoConfirm': 'Undo this change? It will check again that no other operation changed the file.',
+        'start.changeUndoConfirmYes': 'Confirm undo',
+        'start.changeUndoCancel': 'Cancel',
+        'start.changeUndoDone': 'The change was undone.',
+        'start.changeUndoFailed': 'Undo did not complete: {reason}',
         'request.error': 'State read failed',
       },
     };
@@ -1042,6 +1072,69 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
     }
 
+    function ChangeHistory({ t, changes, call, onSnapshot }) {
+      const [confirmId, setConfirmId] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      if (!Array.isArray(changes)) return null;
+
+      function planStatus(plan) {
+        if (plan.status === 'previewed') return plan.expired ? t('start.changeStatusExpired') : t('start.changeStatusPreviewed');
+        if (plan.status === 'applied') return t('start.changeStatusApplied');
+        if (plan.status === 'undone') return t('start.changeStatusUndone');
+        if (plan.status === 'undo-partial') return t('start.changeStatusPartial');
+        return plan.status;
+      }
+
+      async function undoChange(planId) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('changes.undo', { planId, confirm: true });
+          if (!value?.ok) {
+            setError(t('start.changeUndoFailed', { reason: value?.code || t('error.generic') }));
+            return;
+          }
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+          setConfirmId(null);
+          setMessage(t('start.changeUndoDone'));
+        } catch (err) {
+          setError(t('start.changeUndoFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      const recent = changes.slice(0, 5);
+      return h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
+        message ? h('div', { className: 'soulheart-migration-note', role: 'status' }, message) : null,
+        error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
+        recent.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('start.changeEmpty'))
+          : h('ul', { className: 'soulheart-list' }, ...recent.map((plan) => {
+              const kind = plan.kind === 'update-schedule' ? t('start.changeSchedule') : t('start.changeInitialize');
+              const detail = plan.kind === 'update-schedule'
+                ? `${plan.before.sleep_at}–${plan.before.wake_at} → ${plan.after.sleep_at}–${plan.after.wake_at}`
+                : plan.targetPath;
+              const confirming = confirmId === plan.planId;
+              return h('li', { key: plan.planId },
+                `${kind} · ${detail} · ${planStatus(plan)}`,
+                plan.status === 'applied'
+                  ? h('div', { className: 'soulheart-actions' },
+                      confirming ? h('span', { className: 'soulheart-source-copy' }, t('start.changeUndoConfirm')) : null,
+                      confirming
+                        ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => undoChange(plan.planId), disabled: busy }, t('start.changeUndoConfirmYes'))
+                        : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setError(''); setMessage(''); setConfirmId(plan.planId); }, disabled: busy }, t('start.changeUndo')),
+                      confirming
+                        ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setConfirmId(null), disabled: busy }, t('start.changeUndoCancel'))
+                        : null)
+                  : null);
+            })));
+    }
+
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
       const readiness = data?.readiness;
       const [preview, setPreview] = React.useState(false);
@@ -1158,7 +1251,8 @@ window.__ModuleLoader__.load({
             h('p', { className: 'soulheart-source-copy' }, agentHint),
             h('ul', { className: 'soulheart-list' }, ...agentExamples.map((example, index) => h('li', { key: index }, `“${example}”`))),
             h('p', { className: 'soulheart-source-copy' }, t('start.agentSafety')),
-            h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope')))));
+            h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope'))),
+          h(ChangeHistory, { t, changes: data.changes, call, onSnapshot })));
     }
 
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {

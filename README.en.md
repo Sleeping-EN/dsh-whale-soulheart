@@ -81,6 +81,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 `import / export`, backups, unknown fields, and lock boundaries are described in [Document Mode](docs/document-mode.md). **Do not commit your real `rhythm.json`; back it up before editing.**
 
+The 4.1 development branch adds a no-command **Document Mode graphical entry**: on Windows, double-click [Start-Document-Mode.cmd](Start-Document-Mode.cmd) to open a local browser UI (default path `%USERPROFILE%\Documents\Soulheart\rhythm.json`; drop an existing file on the `.cmd` to target it). It can read status, create the safe default, preview-then-confirm field edits, list backups and restore them. It remains local-only and DSH-independent; `import / export` and other advanced operations remain in the CLI. See [Document Mode](docs/document-mode.md) for details and limits.
+
 ### Plugin Mode (DSH native)
 
 Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.3` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.

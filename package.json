@@ -59,7 +59,8 @@
     "client.js",
     "cordis.patch.yml",
     "locale",
-    "icon.svg"
+    "icon.svg",
+    "Start-Document-Mode.cmd"
   ],
   "scripts": {
     "build": "node scripts/build-client.mjs",
@@ -68,6 +69,7 @@
     "protocol:check:extension": "node scripts/check-extension.mjs",
     "protocol:crosscheck": "node scripts/check-schema-consistency.mjs",
     "document": "node scripts/document-mode.mjs",
+    "document:ui": "node scripts/document-mode-ui.mjs",
     "test": "node --test",
     "check": "node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
   },

@@ -83,6 +83,8 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 完整的 `import / export`、备份、未知字段与锁边界见 [Document Mode](docs/document-mode.md)。**不要提交自己的 `rhythm.json`；修改前先备份。**
 
+4.1 开发分支新增了不用敲命令的 **Document Mode 图形入口**：Windows 双击 [Start-Document-Mode.cmd](Start-Document-Mode.cmd) 会打开本机浏览器界面（默认路径 `%USERPROFILE%\Documents\Soulheart\rhythm.json`；把已有文件拖到 `.cmd` 可指定文件），可查看状态、安全默认初始化、预览后才保存的字段编辑、备份恢复。仍只在本机运行、不依赖 DSH；`import / export` 等高级操作仍在 CLI。用法与边界见 [Document Mode](docs/document-mode.md)。
+
 ### Plugin Mode（DSH 原生）
 
 需要 DSH 0.3.0-rc.4（本版本仅在 Windows 实测）。通过 DSH 的插件管理安装已发布的 `dsh-whale-soulheart@4.0.3` 或对应 Release tarball；命令行形式类似 `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`，具体以所用 DSH 版本为准。启用后打开侧栏 **Soulheart → 数据源**，选择已有文件或明确创建/导入；没有 `rhythm.json` 也可启动。

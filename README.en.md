@@ -14,13 +14,13 @@
 
 **Feature baseline (released 2026-12-19):** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
 
-**Current maintenance candidate (2026-12-20; awaiting independent review and Sheng En's approval; not yet published): Soulheart 4.0.2** — fixes rollback after failed backup-restore verification, missing-source recovery, quarantine concurrency protection, and read-back verification. It includes no 4.1 features. See [CHANGELOG](CHANGELOG.md).
+**Latest maintenance release (released 2026-12-20):** [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — fixes rollback after failed backup-restore verification, missing-source recovery, quarantine concurrency protection, and read-back verification. It includes no 4.1 features. See [CHANGELOG](CHANGELOG.md).
 
-**Previous published patch (2026-12-20):** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — fixes stale copy in the plugin detail page, locale, Client header and packaged README only; no runtime logic or protocol change. 4.0.2 is not yet published.
+**Previous published patch (2026-12-20):** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — fixes stale copy in the plugin detail page, locale, Client header and packaged README only; no runtime logic or protocol change.
 
 ## v4.1 pre-announcement — Multi-Provider Memory Compatibility
 
-> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current version is the 4.0.2 maintenance candidate (security and documentation fixes only; awaiting approval; not yet published). There is still no 4.1 runtime.
+> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current version is 4.0.2 (security and documentation maintenance only; released). There is still no 4.1 runtime.
 
 Soulheart v4.1 will focus on **multi-provider memory compatibility and an extensible adapter architecture**. Soulheart may provide its own memory plugin and memory capability and must not require users to give up an existing memory plugin in order to use Soulheart. Users can choose to use Soulheart's own memory, keep an existing plugin with a Soulheart adapter, or explicitly configure and authorize a combination. v4.1 is about compatibility across multiple memory providers; it does **not** remove Soulheart's own memory capability.
 
@@ -84,7 +84,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ### Plugin Mode (DSH native)
 
-Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). After the 4.0.2 release is approved, install `dsh-whale-soulheart@4.0.2` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.2`; consult your DSH version for the exact command. **4.0.2 has not been published and is not the npm latest yet; before release, installation resolves the previous patch 4.0.1.** Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
+Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.2` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.2`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
 
 ## What Soulheart is
 
@@ -127,7 +127,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current candidate version: 4.0.2 (2026-12-20 maintenance candidate; includes the 4.0.x backup/restore safety fixes; awaiting independent review and Sheng En's release approval; not yet published).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.1 is the previous copy-fix patch. v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current version: 4.0.2 (released 2026-12-20 maintenance release; includes the 4.0.x backup/restore safety fixes).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.1 is the previous copy-fix patch. v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

@@ -16,7 +16,7 @@
 
 ## [4.0.2] - 2026-12-20
 
-> 状态：**维护候选，待独立审查与晟恩发布批准；尚未发布。** 仅包含 4.0.x 数据安全修复，不包含 4.1 新功能；功能基线仍为 4.0.0。
+> 状态：**2026-12-20 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2>；npm：`dsh-whale-soulheart@4.0.2`（latest）。仅包含 4.0.x 数据安全修复，不包含 4.1 新功能；功能基线仍为 4.0.0。
 
 ### Fixed
 

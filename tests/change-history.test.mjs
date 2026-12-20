@@ -177,3 +177,38 @@ test('a corrupt setup history warns after a successful state change and is not o
     assert.equal(h.changes.list().some((plan) => plan.planId === preview.plan.planId), true);
   });
 });
+
+test('explicit confirmed reset quarantines corrupt history and allows future history writes', async () => {
+  await withTempDir(async (dir) => {
+    const historyPath = path.join(dir, 'setup-plan-history.json');
+    const damaged = '{"version":1,"plans":[';
+    await fsp.writeFile(historyPath, damaged, 'utf8');
+    const h = await harness(dir, { history: true, prefix: 'quarantine' });
+    const preview = await h.setupService.previewSafeDefault();
+    assert.equal((await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' })).ok, true);
+    assert.equal(h.changes.historyWarning(), 'history-invalid-json');
+    const stateBeforeReset = await fsp.readFile(h.file, 'utf8');
+
+    const denied = await h.changes.resetHistory({});
+    assert.equal(denied.ok, false);
+    assert.equal(denied.code, 'confirmation-required');
+    assert.equal(await fsp.readFile(historyPath, 'utf8'), damaged);
+
+    const reset = await h.changes.resetHistory({ confirm: true });
+    assert.equal(reset.ok, true);
+    assert.equal(reset.reset, true);
+    assert.equal(reset.quarantined.length, 1);
+    assert.equal(reset.quarantined[0].service, 'setup');
+    assert.equal(await fsp.readFile(reset.quarantined[0].quarantinedPath, 'utf8'), damaged);
+    await assert.rejects(fsp.stat(historyPath), { code: 'ENOENT' });
+    assert.equal(h.changes.historyWarning(), null);
+    assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
+
+    const undone = await h.changes.undo(preview.plan.planId, { confirm: true });
+    assert.equal(undone.ok, true);
+    assert.equal(h.changes.historyWarning(), null);
+    const rewritten = JSON.parse(await fsp.readFile(historyPath, 'utf8'));
+    assert.equal(rewritten.version, 1);
+    assert.equal(rewritten.plans.some((plan) => plan.planId === preview.plan.planId && plan.status === 'undone'), true);
+  });
+});

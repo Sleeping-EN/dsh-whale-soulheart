@@ -91,5 +91,23 @@ export function createPlanHistory(filePath = null) {
     }
   }
 
-  return { enabled: true, load, save, warning: () => warning };
+  function reset() {
+    if (!blockedByLoad) return { ok: true, reset: false };
+    const base = `${filePath}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
+    let quarantinedPath = base;
+    for (let attempt = 1; fs.existsSync(quarantinedPath); attempt += 1) {
+      if (attempt > 100) return { ok: false, code: 'history-reset-failed' };
+      quarantinedPath = `${base}-${attempt}`;
+    }
+    try {
+      fs.renameSync(filePath, quarantinedPath);
+    } catch {
+      return { ok: false, code: 'history-reset-failed' };
+    }
+    blockedByLoad = false;
+    warning = null;
+    return { ok: true, reset: true, quarantinedPath };
+  }
+
+  return { enabled: true, load, save, reset, warning: () => warning };
 }

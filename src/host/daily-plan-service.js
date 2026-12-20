@@ -203,5 +203,6 @@ export function createDailyPlanService({
   return {
     previewDailyPlan, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
     historyWarning: () => history.warning(),
+    resetHistory: () => history.reset(),
   };
 }

@@ -212,5 +212,6 @@ export function createSchedulePlanService({
   return {
     previewSchedule, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
     historyWarning: () => history.warning(),
+    resetHistory: () => history.reset(),
   };
 }

@@ -475,6 +475,12 @@ window.__ModuleLoader__.load({
         'start.changeUndoFailed': '撤销没有完成：{reason}',
     'start.historyWarning': '最近修改历史未能写入磁盘。当前修改本身已成功，但重启后这条记录可能无法撤销；请检查 DSH 设置目录的写入权限。',
     'start.historyCorrupt': '最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，当前进程不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
+    'start.historyReset': '隔离损坏历史并重新开始',
+    'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…），再清空当前历史。不会修改 rhythm.json 状态数据。',
+    'start.historyResetConfirmYes': '确认隔离损坏历史',
+    'start.historyResetCancel': '取消',
+    'start.historyResetDone': '损坏的历史文件已改名保存到同一目录；新修改可以重新写入历史。',
+    'start.historyResetFailed': '隔离历史失败：{reason}',
         'request.error': '状态读取失败',
       },
       en: {
@@ -729,6 +735,12 @@ window.__ModuleLoader__.load({
         'start.changeUndoFailed': 'Undo did not complete: {reason}',
     'start.historyWarning': 'The recent-change history could not be saved to disk. The change itself succeeded, but it may not be undoable after a restart. Check write access to the DSH settings directory.',
     'start.historyCorrupt': 'The recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this process will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
+    'start.historyReset': 'Quarantine damaged history and restart history',
+    'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-…, then the current history is cleared. Your rhythm.json state data is not changed.',
+    'start.historyResetConfirmYes': 'Quarantine damaged history',
+    'start.historyResetCancel': 'Cancel',
+    'start.historyResetDone': 'The damaged history file was renamed into the same directory; new changes can be written to history again.',
+    'start.historyResetFailed': 'Could not quarantine history: {reason}',
         'request.error': 'State read failed',
       },
     };
@@ -1306,6 +1318,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
       const [message, setMessage] = React.useState('');
+      const [resetConfirm, setResetConfirm] = React.useState(false);
       if (!Array.isArray(changes)) return null;
 
       function planStatus(plan) {
@@ -1336,10 +1349,42 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function resetHistory() {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('changes.resetHistory', { confirm: true });
+          if (!value?.ok) {
+            setError(t('start.historyResetFailed', { reason: value?.code || t('error.generic') }));
+            return;
+          }
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+          setResetConfirm(false);
+          setMessage(t('start.historyResetDone'));
+        } catch (err) {
+          setError(t('start.historyResetFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally {
+          setBusy(false);
+        }
+      }
+
       const recent = changes.slice(0, 5);
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
-    historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : 'start.historyCorrupt')) : null,
+        historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
+          t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : 'start.historyCorrupt'),
+          historyWarning !== 'history-write-failed'
+            ? h('div', { className: 'soulheart-actions' },
+                resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,
+                resetConfirm
+                  ? h('button', { type: 'button', className: 'soulheart-button', onClick: resetHistory, disabled: busy }, t('start.historyResetConfirmYes'))
+                  : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setResetConfirm(true); setError(''); setMessage(''); }, disabled: busy }, t('start.historyReset')),
+                resetConfirm
+                  ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setResetConfirm(false), disabled: busy }, t('start.historyResetCancel'))
+                  : null)
+            : null)
+        : null,
         message ? h('div', { className: 'soulheart-migration-note', role: 'status' }, message) : null,
         error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
         recent.length === 0

@@ -32,5 +32,17 @@ export function createChangeService({ setupService, scheduleService, dailyServic
     return null;
   }
 
-  return { list, undo, historyWarning };
+  function resetHistory({ confirm } = {}) {
+    if (confirm !== true) return { ok: false, code: 'confirmation-required' };
+    const quarantined = [];
+    for (const [service, name] of [[setupService, 'setup'], [scheduleService, 'schedule'], [dailyService, 'daily']]) {
+      const outcome = service?.resetHistory?.();
+      if (!outcome) continue;
+      if (!outcome.ok) return { ...outcome, quarantined };
+      if (outcome.reset) quarantined.push({ service: name, quarantinedPath: outcome.quarantinedPath });
+    }
+    return { ok: true, reset: quarantined.length > 0, quarantined };
+  }
+
+  return { list, undo, historyWarning, resetHistory };
 }

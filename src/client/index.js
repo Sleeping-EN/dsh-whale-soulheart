@@ -242,11 +242,13 @@ window.__ModuleLoader__.load({
         'start.agentReadyExample2': '请撤销刚才的作息修改。',
         'start.agentNeedsSetupExample': '请检查 Soulheart，预览安全默认初始化，并在写入前让我确认。',
         'start.agentSafety': 'Agent 会先读取状态或生成预览；真正写入前，DSH 会弹出授权请求。你可以拒绝；拒绝不会修改数据。',
-        'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化和作息（sleep_at / wake_at）修改。其他客制化仍在开发中。',
+        'start.agentScope': '目前在对话中已接入的操作只有：安全默认初始化、作息（sleep_at / wake_at）和每日计划（today_plan / pending）修改。其他客制化仍在开发中。',
+        'start.agentReadyExample3': '把今天的小计划改成“整理笔记”，待办只保留“写周报”和“散步”。',
         'start.changeTitle': '由 Agent 所做的最近修改',
         'start.changeEmpty': '还没有由 Agent 进行的修改。上面的示例会先预览，确认后才写入。',
         'start.changeInitialize': '安全默认初始化',
         'start.changeSchedule': '作息修改',
+        'start.changeDaily': '每日计划修改',
         'start.changeStatusPreviewed': '等待确认',
         'start.changeStatusApplied': '已应用',
         'start.changeStatusUndone': '已撤销',
@@ -492,11 +494,13 @@ window.__ModuleLoader__.load({
         'start.agentReadyExample2': 'Please undo the last quiet-hours change.',
         'start.agentNeedsSetupExample': 'Please check Soulheart, preview a safe default initialization, and ask me before writing.',
         'start.agentSafety': 'The Agent reads state or builds a preview first. DSH shows an approval request before any write. You can decline, and nothing is changed.',
-        'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization and quiet-hours (sleep_at / wake_at) changes. Other customization is still in development.',
+        'start.agentScope': 'Currently the chat-integrated actions are only safe-default initialization, quiet-hours (sleep_at / wake_at), and daily-plan (today_plan / pending) changes. Other customization is still in development.',
+        'start.agentReadyExample3': 'Set today\'s plan to “tidy my notes” and keep only “write the weekly report” and “take a walk” as pending items.',
         'start.changeTitle': 'Recent Agent changes',
         'start.changeEmpty': 'No Agent changes yet. The examples above preview first and write only after confirmation.',
         'start.changeInitialize': 'Safe default initialization',
         'start.changeSchedule': 'Quiet-hours change',
+        'start.changeDaily': 'Daily plan change',
         'start.changeStatusPreviewed': 'Awaiting confirmation',
         'start.changeStatusApplied': 'Applied',
         'start.changeStatusUndone': 'Undone',
@@ -1115,10 +1119,14 @@ window.__ModuleLoader__.load({
         recent.length === 0
           ? h('p', { className: 'soulheart-source-copy' }, t('start.changeEmpty'))
           : h('ul', { className: 'soulheart-list' }, ...recent.map((plan) => {
-              const kind = plan.kind === 'update-schedule' ? t('start.changeSchedule') : t('start.changeInitialize');
+              const kind = plan.kind === 'update-schedule'
+                ? t('start.changeSchedule')
+                : plan.kind === 'update-daily-plan' ? t('start.changeDaily') : t('start.changeInitialize');
               const detail = plan.kind === 'update-schedule'
                 ? `${plan.before.sleep_at}–${plan.before.wake_at} → ${plan.after.sleep_at}–${plan.after.wake_at}`
-                : plan.targetPath;
+                : plan.kind === 'update-daily-plan'
+                  ? `${JSON.stringify(plan.before)} → ${JSON.stringify(plan.after)}`
+                  : plan.targetPath;
               const confirming = confirmId === plan.planId;
               return h('li', { key: plan.planId },
                 `${kind} · ${detail} · ${planStatus(plan)}`,
@@ -1178,7 +1186,7 @@ window.__ModuleLoader__.load({
         { key: 'modes', label: t('start.modesLabel'), value: modeValue },
       ];
       const agentExamples = readiness.overall === 'ready'
-        ? [t('start.agentReadyExample1'), t('start.agentReadyExample2')]
+        ? [t('start.agentReadyExample1'), t('start.agentReadyExample2'), t('start.agentReadyExample3')]
         : [t('start.agentNeedsSetupExample')];
       const agentHint = readiness.overall === 'ready' ? t('start.agentReadyHint') : t('start.agentNeedsSetupHint');
 

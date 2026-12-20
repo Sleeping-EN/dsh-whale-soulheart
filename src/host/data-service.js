@@ -437,6 +437,112 @@ export function createDataService({
     return { ok: true, snapshot: await snapshotAfterChange() };
   }
 
+  function dailyFields(document) {
+    return {
+      today_plan: typeof document.today_plan === 'string' ? document.today_plan : '',
+      pending: Array.isArray(document.pending) ? [...document.pending] : [],
+    };
+  }
+
+  function nextDailyDocument(document, { today_plan, pending } = {}) {
+    if (today_plan === undefined && pending === undefined) return failure('no-change');
+    const next = { ...document };
+    if (today_plan !== undefined) next.today_plan = today_plan;
+    if (pending !== undefined) next.pending = pending;
+    const validation = validateStateObject(next);
+    if (!validation.ok) {
+      return failure(validation.code === 'incompatible-version' ? 'incompatible-version' : 'invalid-state', { issues: validation.issues });
+    }
+    const before = dailyFields(document);
+    const after = dailyFields(next);
+    if (JSON.stringify(before) === JSON.stringify(after)) return failure('no-change');
+    return { ok: true, next, before, after };
+  }
+
+  async function previewDailyPlan({ today_plan, pending } = {}) {
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    const proposed = nextDailyDocument(current.document, { today_plan, pending });
+    if (!proposed.ok) return proposed;
+    return {
+      ok: true, path: current.state.source.path, revision: current.revision,
+      before: proposed.before, after: proposed.after,
+    };
+  }
+
+  async function applyDailyPlan({ path: rawPath, expectedRevision, today_plan, pending, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    const absolute = path.resolve(rawPath.trim());
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    if (!samePath(current.state.source.path, absolute)) return failure('source-changed');
+    if (current.revision !== expectedRevision) return failure('revision-conflict');
+    const proposed = nextDailyDocument(current.document, { today_plan, pending });
+    if (!proposed.ok) return proposed;
+    const written = await writeStateAtomically(absolute, proposed.next, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) {
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: absolute, written, readFile, now, rollbackOps,
+      });
+      return failure('verify-failed', {
+        ...rollback, backupPath: written.backupPath, revision: written.revision,
+      });
+    }
+    return {
+      ok: true, snapshot: await snapshotAfterChange(),
+      backupName: written.backupPath ? path.basename(written.backupPath) : null,
+      revision: written.revision,
+    };
+  }
+
+  async function undoDailyPlan({ path: rawPath, expectedRevision, backupName, confirm } = {}) {
+    if (confirm !== true) return failure('confirmation-required');
+    if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
+    if (typeof expectedRevision !== 'string' || expectedRevision.length === 0) return failure('revision-required');
+    if (typeof backupName !== 'string' || path.basename(backupName) !== backupName) return failure('invalid-backup-name');
+    const absolute = path.resolve(rawPath.trim());
+    const current = await readRawEditableState();
+    if (!current.ok) return current;
+    if (!samePath(current.state.source.path, absolute)) return failure('source-changed');
+    if (current.revision !== expectedRevision) return failure('revision-conflict');
+    const base = path.basename(absolute);
+    if (!backupName.startsWith(`${base}.bak-`)) return failure('invalid-backup-name');
+    let backupText;
+    try {
+      backupText = await readFile(path.join(path.dirname(absolute), backupName), 'utf8');
+    } catch {
+      return failure('backup-not-found');
+    }
+    let backupDocument;
+    try {
+      backupDocument = parseJsonText(backupText);
+    } catch {
+      return failure('invalid-json');
+    }
+    const backupValidation = validateStateObject(backupDocument);
+    if (!backupValidation.ok) return failure('invalid-state', { issues: backupValidation.issues });
+    const written = await writeStateTextAtomically(absolute, backupText, {
+      expectedRevision, now: () => now().getTime(),
+    });
+    if (!written.ok) return failure(written.code, written);
+    const verified = await verifyWrittenRevision(absolute, written.revision, readFile);
+    if (!verified.ok) {
+      const rollback = await rollbackAfterVerificationFailure({
+        filePath: absolute, written, readFile, now, rollbackOps,
+      });
+      return failure('verify-failed', {
+        ...rollback, backupPath: written.backupPath, revision: written.revision,
+      });
+    }
+    return { ok: true, snapshot: await snapshotAfterChange() };
+  }
+
   async function importState({ path: rawPath, text, confirm } = {}) {
     if (confirm !== true) return failure('confirmation-required');
     if (!validAbsolutePath(rawPath)) return failure('absolute-path-required');
@@ -614,6 +720,9 @@ export function createDataService({
     previewSchedule,
     applySchedule,
     undoSchedule,
+    previewDailyPlan,
+    applyDailyPlan,
+    undoDailyPlan,
     importState,
     previewMigration,
     migrate,

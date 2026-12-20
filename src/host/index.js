@@ -15,6 +15,7 @@ import { createDataService } from './data-service.js';
 import { defaultSettingsPath } from './settings-store.js';
 import { createSetupPlanService } from './setup-plan-service.js';
 import { createSchedulePlanService } from './schedule-plan-service.js';
+import { createDailyPlanService } from './daily-plan-service.js';
 import { createChangeService } from './change-service.js';
 import { createSoulheartAgentTools } from './agent-tools.js';
 
@@ -35,7 +36,10 @@ export function apply(ctx) {
   const scheduleService = createSchedulePlanService({
     dataService, historyPath: path.join(changeHistoryDir, 'schedule-plan-history.json'),
   });
-  const changeService = createChangeService({ setupService, scheduleService });
+  const dailyService = createDailyPlanService({
+    dataService, historyPath: path.join(changeHistoryDir, 'daily-plan-history.json'),
+  });
+  const changeService = createChangeService({ setupService, scheduleService, dailyService });
   const rpcService = {
     ...dataService,
     snapshot: async () => ({ ...(await dataService.snapshot()), changes: changeService.list() }),
@@ -48,7 +52,7 @@ export function apply(ctx) {
   ctx.inject(['tools'], (scope) => {
     const tools = scope.tools ?? scope.get?.('tools');
     if (!tools || typeof tools.register !== 'function') return;
-    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService });
+    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService, dailyService });
     const disposeTools = agentTools.register(tools);
     scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
   });

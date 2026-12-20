@@ -4,11 +4,12 @@
  * after an explicit click and confirmation; Agent undo still requires the
  * Host approval outcome in the plan services.
  */
-export function createChangeService({ setupService, scheduleService } = {}) {
+export function createChangeService({ setupService, scheduleService, dailyService = null } = {}) {
   function list(limit = 20) {
     const all = [
       ...(setupService?.listPlans?.() ?? []),
       ...(scheduleService?.listPlans?.() ?? []),
+      ...(dailyService?.listPlans?.() ?? []),
     ];
     all.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
     return all.slice(0, limit);
@@ -19,6 +20,7 @@ export function createChangeService({ setupService, scheduleService } = {}) {
     if (typeof planId !== 'string' || planId.trim().length === 0) return { ok: false, code: 'invalid-plan-id' };
     if (setupService?.describePlan?.(planId)?.ok) return await setupService.undoPlanForUser(planId);
     if (scheduleService?.describePlan?.(planId)?.ok) return await scheduleService.undoPlanForUser(planId);
+    if (dailyService?.describePlan?.(planId)?.ok) return await dailyService.undoPlanForUser(planId);
     return { ok: false, code: 'plan-not-found' };
   }
 

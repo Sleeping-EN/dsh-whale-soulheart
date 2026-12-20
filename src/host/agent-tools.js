@@ -52,7 +52,7 @@ async function askApproval(ctx, exec, toolName, reason, displayReason) {
   }
 }
 
-export function createSoulheartAgentTools({ ctx, setupService, scheduleService = null }) {
+export function createSoulheartAgentTools({ ctx, setupService, scheduleService = null, dailyService = null }) {
   function safe(work) {
     return async (args, exec) => {
       try {
@@ -264,6 +264,99 @@ export function createSoulheartAgentTools({ ctx, setupService, scheduleService =
           if (approval.code) return result(approval.code);
           if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
           return await scheduleService.undoPlan(planId, { approvalOutcome: approval.outcome });
+        }),
+      },
+    );
+  }
+
+  if (dailyService) {
+    definitions.push(
+      {
+        name: 'soulheart_daily_preview',
+        description: 'Preview changing today_plan (string) and/or pending (string array) in an already valid Soulheart state. Does not write. Returns a short-lived planId and exact before/after. Only use when readiness is ready and the user explicitly asks to change the daily plan or pending list.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            today_plan: { type: 'string', description: 'Optional replacement for today_plan; an empty string clears it.' },
+            pending: { type: 'array', items: { type: 'string' }, description: 'Optional replacement for the pending string list; an empty array clears it.' },
+          },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => {
+          const input = args && typeof args === 'object' ? args : {};
+          return await dailyService.previewDailyPlan({
+            ...(input.today_plan !== undefined ? { today_plan: input.today_plan } : {}),
+            ...(input.pending !== undefined ? { pending: input.pending } : {}),
+          });
+        }),
+      },
+      {
+        name: 'soulheart_daily_apply',
+        description: 'Apply a Soulheart daily-plan preview. The Host shows the user an approval prompt; this tool cannot supply approval itself. Rechecks the base revision and verifies the write.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_daily_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          const described = preflight(dailyService, planId, 'apply');
+          if (!described.ok) return described;
+          const { plan } = described;
+          const reason = `Allow Soulheart to change today_plan/pending in ${plan.targetPath} from ${JSON.stringify(plan.before)} to ${JSON.stringify(plan.after)}?`;
+          const approval = await askApproval(ctx, exec, 'soulheart_daily_apply', reason, {
+            en: reason,
+            zh: `允许 Soulheart 将 ${plan.targetPath} 的今日计划/待办从 ${JSON.stringify(plan.before)} 改为 ${JSON.stringify(plan.after)} 吗？`,
+          });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await dailyService.applyPlan(planId, { approvalOutcome: approval.outcome });
+        }),
+      },
+      {
+        name: 'soulheart_daily_verify',
+        description: 'Read back and verify that an applied Soulheart daily-plan preview still matches today_plan/pending and the revision. Read-only.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_daily_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          return await dailyService.verifyPlan(planId);
+        }),
+      },
+      {
+        name: 'soulheart_daily_undo',
+        description: 'Undo an applied Soulheart daily-plan change. Requires a new Host approval prompt and only proceeds if the state is still the exact revision created by this plan; it restores the exact pre-change backup.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_daily_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          const described = preflight(dailyService, planId, 'undo');
+          if (!described.ok) return described;
+          const { plan } = described;
+          const reason = `Allow Soulheart to undo the daily-plan change in ${plan.targetPath}, restoring ${JSON.stringify(plan.before)}? It only proceeds if no later revision replaced this change.`;
+          const approval = await askApproval(ctx, exec, 'soulheart_daily_undo', reason, {
+            en: reason,
+            zh: `允许 Soulheart 撤销 ${plan.targetPath} 的每日计划修改并恢复为 ${JSON.stringify(plan.before)} 吗？只有当前仍是本次修改的 revision 时才会执行。`,
+          });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await dailyService.undoPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
     );

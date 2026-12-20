@@ -27,6 +27,8 @@ test('Document Mode UI is loopback-token gated and imports no DSH/plugin runtime
   assert.doesNotMatch(source, /from\s+['"]@deepseek-ai/);
   assert.doesNotMatch(source, /src\/host\/index/);
   assert.match(launcher, /document-mode-ui\.mjs/);
+  assert.match(launcher, /--open/);
+  assert.match(launcher, /SOULHEART_NO_OPEN/);
   assert.equal(packageJson.scripts['document:ui'], 'node scripts/document-mode-ui.mjs');
   assert.ok(packageJson.files.includes('Start-Document-Mode.cmd'));
   await withTempDir(async (dir) => {

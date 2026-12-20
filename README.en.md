@@ -10,17 +10,17 @@
 >
 > **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.2 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.3 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Current release (released 2026-12-20): 4.0.2** — [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — fixes rollback after failed backup-restore verification, missing-source recovery, quarantine concurrency protection, and read-back verification. It includes no 4.1 features. See [CHANGELOG](CHANGELOG.md).
+**Current release (released 2026-12-20): 4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — fixes a Windows state-lock path-canonicalization race that could make an atomic rename fail with EPERM, and adds regression tests. Windows CI stability maintenance only; no 4.1 features. See [CHANGELOG](CHANGELOG.md).
 
 **Feature baseline (4.0.0, released 2026-12-19):** [GitHub Release v4.0.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) · [npm `dsh-whale-soulheart@4.0.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.0) · [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md)
 
-**Earlier published patch (historical, 2026-12-20):** [GitHub Release v4.0.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) · [npm `dsh-whale-soulheart@4.0.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.1) — fixes stale copy in the plugin detail page, locale, Client header and packaged README only; no runtime logic or protocol change.
+**Previous maintenance patch (4.0.2, 2026-12-20):** [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — fixes rollback after failed backup-restore verification, missing-source recovery, quarantine concurrency protection, and read-back verification. Older versions are in the [CHANGELOG](CHANGELOG.md).
 
 ## v4.1 pre-announcement — Multi-Provider Memory Compatibility
 
-> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current version is 4.0.2 (security and documentation maintenance only; released). There is still no 4.1 runtime.
+> **Status: pre-release planning / research only. Nothing here is implemented or released; there is no v4.1 package or tag.** These directions do not constitute a shipped capability or a promise to be compatible with every memory plugin. The current version is 4.0.3 (maintenance fixes only; released). There is still no 4.1 runtime.
 
 Soulheart v4.1 will focus on **multi-provider memory compatibility and an extensible adapter architecture**. Soulheart may provide its own memory plugin and memory capability and must not require users to give up an existing memory plugin in order to use Soulheart. Users can choose to use Soulheart's own memory, keep an existing plugin with a Soulheart adapter, or explicitly configure and authorize a combination. v4.1 is about compatibility across multiple memory providers; it does **not** remove Soulheart's own memory capability.
 
@@ -34,9 +34,9 @@ Soulheart v4.1 will focus on **multi-provider memory compatibility and an extens
 
 **v4.1 planning and audit:** [Roadmap](ROADMAP.md) · [current interface analysis](docs/v4.1-memory-analysis.md) · [multi-provider adapter architecture](docs/v4.1-adapter-architecture.md) · [interface and version compatibility](docs/v4.1-interface-contract.md) · [permissions and data safety](docs/v4.1-permission-security.md) · [testing and implementation plan](docs/v4.1-testing-plan.md) · [open technical questions](docs/v4.1-open-questions.md) · [author self-review](docs/v4.1-self-review.md)
 
-## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.2 current maintenance)
+## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.3 current maintenance)
 
-**The current release is 4.0.2 (released 2026-12-20); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
+**The current release is 4.0.3 (released 2026-12-20); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
 
 **Implemented across 4.0.x (since the 4.0.0 feature baseline):**
 
@@ -84,7 +84,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ### Plugin Mode (DSH native)
 
-Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.2` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.2`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
+Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.3` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
 
 ## What Soulheart is
 
@@ -94,7 +94,7 @@ Soulheart is an open-source continuity and companionship framework for DeepSeek 
 
 - **晟恩** — Project Planner
 - **大肥鱼（DeepSeek Harness）** — Co-creator & Frontend Developer
-- **Lumen（OpenAI）** — AI Technical Reviewer & Architecture Advisor (not listed as a code committer)
+- **Lumen（OpenAI）** — AI Technical Reviewer & Architecture Advisor
 
 大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).
 
@@ -119,7 +119,7 @@ Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness
 | [A–H module status](docs/a-h-module-status.md) | What is partial, protocol-only, or waiting on Phase 0 |
 | [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md) | 4.0.0 review, platform verification, Electron revalidation, and limits |
 | [Round-6 evidence](docs/evidence/round-6-final-blockers/README.md) | Linux/Windows CI and Electron revalidation records |
-| [Changelog](CHANGELOG.md) | 4.0.0–4.0.2 release records and 4.1 pre-release planning |
+| [Changelog](CHANGELOG.md) | 4.0.0–4.0.3 release records and 4.1 pre-release planning |
 | [Contributing](CONTRIBUTING.md) | Issues, pull requests, and documentation rules |
 | [Versioning](docs/versioning.md) | Semantic Versioning rules |
 
@@ -127,7 +127,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current version: 4.0.2 (released 2026-12-20 maintenance release; includes the 4.0.x backup/restore safety fixes).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.1 is the previous copy-fix patch. v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current version: 4.0.3 (released 2026-12-20 maintenance release; fixes the Windows pre-lock state-lock canonicalization race that could make an atomic rename fail with EPERM, with regression tests).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.2 is the previous backup/restore safety patch. v4.1 currently has planning documents only: no runtime implementation, package, or tag. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

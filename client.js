@@ -220,7 +220,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-    const VERSION = "4.0.2";
+    const VERSION = "4.0.3";
 
     const DICTIONARY = {
       zh: {

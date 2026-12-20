@@ -8,17 +8,25 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased]
-
-### Fixed — Windows CI (4.0.3 candidate; not released)
-
-- **Windows state-lock canonicalization no longer blocks a concurrent atomic rename.** `canonicalStateFilePath` now uses Node's JS `fs.realpathSync` on Windows instead of `fs.realpathSync.native`. The native libuv realpath opens the target with a zero-share-mode handle before the writer has acquired the state lock, so a competing writer’s `rename` can fail with `EPERM`. The JS path uses lstat/readlink with `FILE_SHARE_DELETE` and still resolves junctions and path aliases; other platforms still use native realpath. Added deterministic and concurrent-rename regression tests. This is a 4.0.3 candidate; no 4.0.3 package, tag or release exists at this point.
-
-### v4.1 pre-announcement (planning only)
+## [Unreleased] — v4.1 pre-announcement (planning only)
 
 - **v4.1 预发布公告：Multi-Provider Memory Compatibility — 尚未实现、未发布，没有包或标签。** 新增/更新 [v4.1 Roadmap](ROADMAP.md)、[现状与依赖分析](docs/v4.1-memory-analysis.md)、[多 Provider Adapter 架构](docs/v4.1-adapter-architecture.md)、[接口与版本兼容](docs/v4.1-interface-contract.md)、[权限与数据安全](docs/v4.1-permission-security.md)、[测试与实施阶段](docs/v4.1-testing-plan.md) 与 [未决技术问题](docs/v4.1-open-questions.md)。没有修改包版本、发布标签、协议 Schema 或运行时代码。
 - 4.1 方向：Soulheart 自有 Memory Core 保持为一等公民；`dsh-memory-engine` 是首个既有外部兼容对象，其他 provider 逐个 adapter 适配；不默认合并/同步/导入/注入/删除；读取/创建/更新/删除/上下文注入分别授权；兼容性逐 provider 演示。现状审计确认 4.0.0 无线程可执行的 memory adapter，旧 provider 依赖声明仅是历史协议/文档层。
 - 发布后重写中英文 README 首页：4.0.0 已发布、双模式、真实 A–H 状态与限制、v4.1 Multi-Provider 预发布公告与准确状态；旧 3.x 文档协议指南加历史提示，不再作为 4.0.0 安装/功能说明。
+
+## [4.0.3] - 2026-12-20
+
+> 状态：**2026-12-20 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3>；npm：`dsh-whale-soulheart@4.0.3`（latest）。仅 Windows CI 稳定性修复与回归测试，不含 4.1 新功能；不改变功能基线、协议范围或平台兼容声明。
+
+### Fixed
+
+- **Windows 锁外 state-lock canonicalization 与并发 rename 的 EPERM 竞态。** `canonicalStateFilePath` 在 Windows 改用 Node JS `fs.realpathSync` 而非 `fs.realpathSync.native`：native 经 libuv 以零共享模式打开目标文件，在写锁取得前可能阻塞另一个 writer 的原子 `rename(temp, target)`（`ERROR_ACCESS_DENIED` → `UV_EPERM` / -4048）。JS realpath 使用 lstat/readlink（含 `FILE_SHARE_DELETE`）并继续解析 junction 与路径别名；其它平台保持 native。**没有加入重试、没有吞掉 EPERM，未改变并发测试强度或提示边界。**
+
+### Tests / verified scope
+
+- 新增回归测试：Windows 下不再调用 native realpath；并发 canonicalization 下 500 次原子 rename 不出现 EPERM；既有 junction 断言改为比较解析后的同一真实路径。
+- Windows GitHub Actions（Node 22.16.0、npm 10.9.2）：`npm test` 与 `npm run check` 均为 117/117 pass、0 fail、0 skip；Linux 为 117 tests / 107 pass / 10 Windows-only skip / 0 fail。同一 Windows runner 连续 12 轮 interprocess 并发压力测试通过，0 EPERM。
+- 完整调查、首次执行日志与验收记录见 4.0.3 发布报告；仍未验证的平台不声明兼容。
 
 ## [4.0.2] - 2026-12-20
 

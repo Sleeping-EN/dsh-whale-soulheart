@@ -175,6 +175,18 @@ test('handler failures are returned as generic internal errors without leaking d
   assert.equal(JSON.stringify(body).includes('private details 123'), false);
 });
 
+test('RPC internal errors do not echo sensitive plan text', async () => {
+  const canary = 'PRIVATE_TODAY_PLAN_CANARY_7f4a9c';
+  const { endpoint } = mount({
+    snapshot: async () => { throw new Error(`could not read ${canary}`); },
+  });
+  const body = await (await call(endpoint, { method: 'snapshot' })).json();
+  assert.equal(body.result.ok, false);
+  assert.equal(body.result.error.code, 'soulheart/internal');
+  assert.equal(JSON.stringify(body).includes(canary), false);
+  assert.equal(JSON.stringify(body).includes('could not read'), false);
+});
+
 test('a disposed RPC returns reloading instead of invoking the service', async () => {
   let calls = 0;
   const { endpoint, dispose } = mount({ snapshot: async () => { calls += 1; return {}; } });

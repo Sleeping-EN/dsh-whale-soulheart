@@ -201,3 +201,25 @@ test('Document Mode UI exports valid raw state and imports validated JSON only i
     } finally { await ui.close(); }
   });
 });
+
+test('Document Mode UI validation errors do not echo personal state values', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'rhythm.json');
+    const canary = 'PRIVATE_PENDING_CANARY_62b1e8';
+    await writeStateAtomically(file, {
+      schema_version: 1, date: '2026-12-20', sleep_at: '23:00', wake_at: '07:00',
+      last_speak: '2026-12-20T09:00:00.000Z', today_plan: canary,
+    }, { expectedRevision: null });
+    const ui = await createDocumentUiServer({ filePath: file, token: TOKEN });
+    try {
+      const snap = await api(ui, 'snapshot');
+      const result = await api(ui, 'preview', {
+        baseRevision: snap.body.state.revision,
+        edits: { sleep_at: '99:99', today_plan: canary },
+      });
+      assert.equal(result.status, 400);
+      assert.equal(result.body.code, 'invalid-state');
+      assert.equal(JSON.stringify(result.body).includes(canary), false);
+    } finally { await ui.close(); }
+  });
+});

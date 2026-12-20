@@ -18,7 +18,7 @@ async function withTempDir(run) {
   }
 }
 
-async function harness(dir) {
+async function harness(dir, { history = false, prefix = 'change' } = {}) {
   let tick = Date.parse('2026-12-20T12:00:00.000Z');
   let id = 0;
   const now = () => new Date(tick);
@@ -27,8 +27,10 @@ async function harness(dir) {
   const file = path.join(dir, 'rhythm.json');
   const stateService = createStateService({ ctx, packageRoot: null, env: {}, settingsPath, now });
   const dataService = createDataService({ ctx, packageRoot: null, env: {}, settingsPath, stateService, now });
-  const setupService = createSetupPlanService({ dataService, now, makeId: () => `change-${++id}` });
-  const scheduleService = createSchedulePlanService({ dataService, now, makeId: () => `change-${++id}` });
+  const setupHistory = history ? path.join(dir, 'setup-plan-history.json') : null;
+  const scheduleHistory = history ? path.join(dir, 'schedule-plan-history.json') : null;
+  const setupService = createSetupPlanService({ dataService, now, makeId: () => `${prefix}-${++id}`, historyPath: setupHistory });
+  const scheduleService = createSchedulePlanService({ dataService, now, makeId: () => `${prefix}-${++id}`, historyPath: scheduleHistory });
   const changes = createChangeService({ setupService, scheduleService });
   return { dir, file, dataService, setupService, scheduleService, changes, advance: (ms) => { tick += ms; } };
 }
@@ -73,5 +75,35 @@ test('Dashboard change list and user-confirmed undo cover setup and quiet-hours 
     assert.equal(stateAfter.state.data.sleep_at, '23:00');
     assert.equal(h.changes.list().find((plan) => plan.planId === schedulePlan.planId).status, 'undone');
     assert.equal((await h.changes.undo('missing-plan', { confirm: true })).code, 'plan-not-found');
+  });
+});
+
+test('applied plan history survives service restart and can still be undone safely', async () => {
+  await withTempDir(async (dir) => {
+    const first = await harness(dir, { history: true, prefix: 'first' });
+    const setupPreview = await first.setupService.previewSafeDefault();
+    assert.equal((await first.setupService.applyPlan(setupPreview.plan.planId, { approvalOutcome: 'allowed-once' })).ok, true);
+    const schedulePreview = await first.scheduleService.previewSchedule({ sleep_at: '22:15' });
+    assert.equal((await first.scheduleService.applyPlan(schedulePreview.plan.planId, { approvalOutcome: 'allowed-once' })).ok, true);
+    const unapplied = await first.scheduleService.previewSchedule({ sleep_at: '21:00' });
+    assert.equal(unapplied.ok, true);
+    assert.equal(await fsp.stat(path.join(dir, 'setup-plan-history.json')).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(path.join(dir, 'schedule-plan-history.json')).then(() => true).catch(() => false), true);
+
+    const second = await harness(dir, { history: true, prefix: 'second' });
+    const restored = second.changes.list();
+    assert.equal(restored.some((plan) => plan.planId === setupPreview.plan.planId && plan.status === 'applied'), true);
+    assert.equal(restored.some((plan) => plan.planId === schedulePreview.plan.planId && plan.status === 'applied'), true);
+    assert.equal(restored.some((plan) => plan.planId === unapplied.plan.planId), false);
+
+    assert.equal((await second.changes.undo(schedulePreview.plan.planId, { confirm: true })).ok, true);
+    assert.equal((await second.dataService.snapshot()).state.data.sleep_at, '23:00');
+    assert.equal((await second.changes.undo(setupPreview.plan.planId, { confirm: true })).ok, true);
+    assert.equal((await second.dataService.snapshot()).state.status, 'unconfigured');
+
+    const third = await harness(dir, { history: true, prefix: 'third' });
+    const persisted = third.changes.list();
+    assert.equal(persisted.find((plan) => plan.planId === schedulePreview.plan.planId).status, 'undone');
+    assert.equal(persisted.find((plan) => plan.planId === setupPreview.plan.planId).status, 'undone');
   });
 });

@@ -28,8 +28,13 @@ export function apply(ctx) {
   const settingsPath = defaultSettingsPath({ env });
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
   const dataService = createDataService({ ctx, packageRoot, packageMetadata, env, settingsPath, stateService });
-  const setupService = createSetupPlanService({ dataService });
-  const scheduleService = createSchedulePlanService({ dataService });
+  const changeHistoryDir = path.dirname(settingsPath);
+  const setupService = createSetupPlanService({
+    dataService, historyPath: path.join(changeHistoryDir, 'setup-plan-history.json'),
+  });
+  const scheduleService = createSchedulePlanService({
+    dataService, historyPath: path.join(changeHistoryDir, 'schedule-plan-history.json'),
+  });
   const changeService = createChangeService({ setupService, scheduleService });
   const rpcService = {
     ...dataService,

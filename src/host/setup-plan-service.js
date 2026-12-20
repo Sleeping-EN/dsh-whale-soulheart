@@ -6,6 +6,7 @@
  * recheck the observed base state before touching the data service.
  */
 import { randomUUID } from 'node:crypto';
+import { createPlanHistory } from './plan-history.js';
 
 export const SETUP_PLAN_TTL_MS = 10 * 60 * 1000;
 export const APPROVAL_GRANT = 'allowed-once';
@@ -33,9 +34,12 @@ export function createSetupPlanService({
   now = () => new Date(),
   ttlMs = SETUP_PLAN_TTL_MS,
   makeId = () => randomUUID(),
+  historyPath = null,
 } = {}) {
   if (!dataService) throw new Error('createSetupPlanService requires dataService');
   const plans = new Map();
+  const history = createPlanHistory(historyPath);
+  for (const saved of history.load()) plans.set(saved.planId, saved);
   const nowMs = () => now().getTime();
   const iso = (milliseconds) => new Date(milliseconds).toISOString();
 
@@ -146,6 +150,7 @@ export function createSetupPlanService({
     plan.appliedAt = iso(nowMs());
     plan.appliedRevision = written.snapshot.state.revision;
     plan.appliedSourcePath = written.snapshot.state.source?.path ?? null;
+    history.save(plans);
     return {
       ok: true,
       planId,
@@ -200,11 +205,12 @@ export function createSetupPlanService({
       confirm: true,
     });
     if (!undone.ok) {
-      if (undone.fileRemoved) plan.status = 'undo-partial';
+      if (undone.fileRemoved) { plan.status = 'undo-partial'; history.save(plans); }
       return undone;
     }
     plan.status = 'undone';
     plan.undoneAt = iso(nowMs());
+    history.save(plans);
     return {
       ok: true,
       planId: plan.planId,

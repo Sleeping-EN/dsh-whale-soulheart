@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { createPlanHistory } from './plan-history.js';
 
 export const SCHEDULE_PLAN_TTL_MS = 10 * 60 * 1000;
 
@@ -21,9 +22,12 @@ export function createSchedulePlanService({
   now = () => new Date(),
   ttlMs = SCHEDULE_PLAN_TTL_MS,
   makeId = () => randomUUID(),
+  historyPath = null,
 } = {}) {
   if (!dataService) throw new Error('createSchedulePlanService requires dataService');
   const plans = new Map();
+  const history = createPlanHistory(historyPath);
+  for (const saved of history.load()) plans.set(saved.planId, saved);
   const nowMs = () => now().getTime();
   const iso = (milliseconds) => new Date(milliseconds).toISOString();
 
@@ -116,6 +120,7 @@ export function createSchedulePlanService({
     plan.appliedAt = iso(nowMs());
     plan.appliedRevision = written.revision;
     plan.appliedBackupName = written.backupName ?? null;
+    history.save(plans);
     return {
       ok: true,
       planId: plan.planId,
@@ -192,6 +197,7 @@ export function createSchedulePlanService({
     }
     plan.status = 'undone';
     plan.undoneAt = iso(nowMs());
+    history.save(plans);
     return {
       ok: true,
       planId: plan.planId,

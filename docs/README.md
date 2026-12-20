@@ -9,7 +9,7 @@
 1. 阅读 [项目 README](../README.md)，了解 4.0.3 当前版本的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 当前 4.1 开发方向见 [Roadmap](../ROADMAP.md) 与 README；`docs/4.1/` 的早期产品化任务、用户旅程与验收输入可继续使用。下列 `v4.1-*.md` 是早期的多 Provider 记忆生态设计稿，保留为 **4.2 方向输入**（不是当前 4.1 范围、均未实现）：[现状分析](v4.1-memory-analysis.md)、[Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md)、[作者自审](v4.1-self-review.md)、[未决问题](v4.1-open-questions.md)。
+4. 当前 4.1 开发方向见 [Roadmap](../ROADMAP.md) 与 README；`docs/4.1/` 的早期产品化任务、用户旅程与验收输入可继续使用；当前实现/验证范围见 [4.1 实现状态快照](4.1/4.1-implementation-status.md)。下列 `v4.1-*.md` 是早期的多 Provider 记忆生态设计稿，保留为 **4.2 方向输入**（不是当前 4.1 范围、均未实现）：[现状分析](v4.1-memory-analysis.md)、[Adapter 架构](v4.1-adapter-architecture.md)、[接口与版本兼容](v4.1-interface-contract.md)、[权限安全](v4.1-permission-security.md)、[测试与实施阶段](v4.1-testing-plan.md)、[作者自审](v4.1-self-review.md)、[未决问题](v4.1-open-questions.md)。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 

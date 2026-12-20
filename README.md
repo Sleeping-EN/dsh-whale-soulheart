@@ -33,7 +33,7 @@
 
 **4.2（方向，尚未实现）：** 更完整的 Soulheart 记忆能力、Memory Bridge、连接既有记忆环境、更广泛的跨 Agent/跨环境协作与记忆生态。这里只保留高层次方向，不承诺具体实现或时间。
 
-> 早期的 **Multi-Provider Memory Compatibility** 设计稿仍保留在 [历史 4.1 设计材料](docs/v4.1-memory-analysis.md) 中，现作为 4.2 方向的输入，不是当前 4.1 的公开主定位或承诺。当前 4.1 开发任务以仓库 `docs/4.1/` 与 4.1 总任务书为准。
+> 早期的 **Multi-Provider Memory Compatibility** 设计稿仍保留在 [历史 4.1 设计材料](docs/v4.1-memory-analysis.md) 中，现作为 4.2 方向的输入，不是当前 4.1 的公开主定位或承诺。当前 4.1 开发任务以仓库 `docs/4.1/` 与 4.1 总任务书为准。 当前实现/验证范围见 [4.1 实现状态快照](docs/4.1/4.1-implementation-status.md)。
 
 ## 4.0.x 当前正式版本 — 双模式基础（4.0.0 首发，4.0.3 当前维护）
 

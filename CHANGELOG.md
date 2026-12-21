@@ -8,6 +8,23 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.1.0] - 2026-12-21
+
+> 状态：**2026-12-21 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0>；npm：`dsh-whale-soulheart@4.1.0`（latest）。
+
+4.1.0 是产品化正式版：让普通用户可以通过 DSH 的 Agent 帮助，或使用独立 Document Mode，完成安装、初始化、客制化并持续使用 Soulheart。Document Mode 与 Plugin Mode 并行；写入前说明并请求用户确认，支持预览 → 授权 → 应用 → 验证 → 撤销；数据保存在本地，可备份、可恢复。
+
+### Included
+
+- 汇总 4.1.0-rc.1 至 rc.4 的改动：readiness 与 Start 引导、Agent 协助的环境检查/安装/启用/安全初始化、作息/今日计划/待办的受控客制化与撤销、Dashboard 真实状态与数据管理、Document Mode 独立界面（初始化、编辑、导入/导出、备份/恢复）。
+- 第二轮独立用户测试的反馈处理：Document Mode 在缺失父目录下创建安全默认状态/导入的阻塞已修复；ui 错误提示滚动到可见位置。
+- F-02 决策（晟恩，2026-12-21）：R1=A、R2=A、R3 接受边界；损坏历史重置确认已说明每类仅保留最近 5 份隔离副本，更旧会被永久删除。
+- 公开范围与边界见 [README](README.md)、[4.1 实现状态](docs/4.1/4.1-implementation-status.md) 与 [验收矩阵](docs/4.1/4.1-rc1-acceptance-matrix.md)。
+
+### Scope boundary
+
+Memory Core / Memory Bridge 及更广的记忆生态属于 4.2 方向，不是 4.1.0 的发布内容。4.1.0 只在已声明的 Windows x64 + DSH 0.3.0-rc.4 兼容范围内声明支持。
+
 ## [4.1.0-rc.4] - 2026-12-21 (unpublished candidate)
 
 > 状态：**4.1.0 候选包，尚未发布；未打 tag、未 npm publish。** 本版加入晟恩决定的 F-02 残余风险处理，并更新测试验收记录。
@@ -65,6 +82,25 @@
 - **DSH 版本兼容判断（F-03）：** readiness 使用与 DSH 一致的 semver + includePrerelease 规则：有 `engines.dsh` 时单独判定（含 workspace 不兼容），否则检查所有 `@deepseek-ai/dsh*` peer（peer 的 `workspace:*|^|~` 表示当前运行时）；输出 requirements/unmet/requirementSource，invalid manifest 保守标记；新增 `semver@7.8.6` 运行时依赖。默认仍仅声明 Windows/DSH 0.3.0-rc.4 实测，DSH 官方安装/启动结果保持权威，无自动版本豁免。
 - **历史隔离留存与路径显示（F-02 续）：** 每次再次隔离同一域的损坏历史时，仅保留最新5份 `.corrupt-*`（更旧文件删除并报告）；Start 的初始化变更行只显示目标文件名，不再展示完整绝对路径（完整路径仍留在本地 history/snapshot 供撤销校验）。
 - **范围调整：** 4.1 主线改为现有能力产品化与零门槛使用；早期 Multi-Provider Memory Compatibility 设计稿保留为 4.2 方向输入，不再作为 4.1 公开定位。4.2 仅保留高层次方向，尚未实现或承诺。
+
+## [4.0.5] - 2026-12-21
+
+> 状态：**文档同步补丁，无运行时代码变化。**
+
+### Changed
+
+- 将中英文 README 的 4.1 预告更新为经确认的原文，说明 4.1 产品化方向、范围与当前状态。
+- 当前正式版本指针更新为 4.0.5。
+
+## [4.0.4] - 2026-12-21
+
+> 状态：**文档同步补丁，无运行时代码变化。**
+
+### Changed
+
+- 更新中英文 README、ROADMAP 与文档入口的 4.1 预告：4.1 做产品化；Memory Core、Memory Bridge 与更广的记忆生态属于 4.2 方向。
+- README 与文档入口不再把旧 Multi-Provider 设计稿列为当前 4.1 计划；详细历史资料保留在仓库中。
+- 当前正式版本指针更新为 4.0.4；4.0.0 仍是功能基线，4.0.3 是上一 Windows CI 稳定性维护版本。
 
 ## [4.0.3] - 2026-12-20
 

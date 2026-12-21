@@ -293,3 +293,11 @@ test('explicit confirmed clear deletes saved history records and files but leave
     assert.equal(again.cleared, false);
   });
 });
+
+test('quarantine reset confirmation discloses newest-5 retention and older-copy deletion in both locales', async () => {
+  const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
+  assert.match(source, /最近 5 份损坏副本/);
+  assert.match(source, /更旧的副本会被永久删除/);
+  assert.match(source, /newest 5 damaged copies/);
+  assert.match(source, /older copies are permanently deleted/);
+});

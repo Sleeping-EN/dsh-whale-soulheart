@@ -126,6 +126,47 @@ test('Document Mode UI: missing init, preview without write, confirmed apply, re
   });
 });
 
+test('Document Mode UI init creates a missing parent directory only after confirmation', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'Documents', 'Soulheart', 'rhythm.json');
+    const parent = path.dirname(file);
+    const ui = await createDocumentUiServer({ filePath: file, token: TOKEN });
+    try {
+      const snap = await api(ui, 'snapshot');
+      assert.equal(snap.body.state.status, 'missing');
+      let result = await api(ui, 'init', { confirm: false });
+      assert.equal(result.status, 400);
+      await assert.rejects(fsp.stat(parent), { code: 'ENOENT' });
+      result = await api(ui, 'init', { confirm: true });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.snapshot.state.status, 'ok');
+      assert.equal((await fsp.stat(parent)).isDirectory(), true);
+      assert.equal(JSON.parse(await fsp.readFile(file, 'utf8')).schema_version, 1);
+    } finally { await ui.close(); }
+  });
+});
+
+test('Document Mode UI import creates a missing parent directory only after confirmation', async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, 'NewFolder', 'nested', 'rhythm.json');
+    const parent = path.dirname(file);
+    const text = `${JSON.stringify({
+      schema_version: 1, date: '2026-02-04', sleep_at: '22:00', wake_at: '06:30',
+      last_speak: '2026-02-04T05:00:00.000Z', custom_keep: 'imported',
+    }, null, 2)}\n`;
+    const ui = await createDocumentUiServer({ filePath: file, token: TOKEN });
+    try {
+      let result = await api(ui, 'import', { confirm: false, text });
+      assert.equal(result.status, 400);
+      await assert.rejects(fsp.stat(parent), { code: 'ENOENT' });
+      result = await api(ui, 'import', { confirm: true, text });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.snapshot.state.status, 'ok');
+      assert.equal(await fsp.readFile(file, 'utf8'), text);
+    } finally { await ui.close(); }
+  });
+});
+
 test('Document Mode UI never initializes or edits invalid existing data, and can switch a path without writing', async () => {
   await withTempDir(async (dir) => {
     const file = path.join(dir, 'rhythm.json');

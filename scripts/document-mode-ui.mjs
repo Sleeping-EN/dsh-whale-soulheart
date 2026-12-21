@@ -188,6 +188,14 @@ async function verifyWritten(filePath, revision) {
   }
 }
 
+async function ensureParentDirectory(filePath) {
+  try {
+    await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  } catch {
+    throw new HttpError(500, 'directory-create-failed', '无法创建数据文件夹；请检查路径是否可写。');
+  }
+}
+
 async function initFile(filePath, body) {
   if (body.confirm !== true) throw new HttpError(400, 'confirmation-required', '请明确确认创建。');
   const current = await readCurrent(filePath);
@@ -195,6 +203,7 @@ async function initFile(filePath, body) {
   const state = makeInitialState();
   const validation = validateStateObject(state);
   if (!validation.ok) throw new HttpError(500, 'invalid-state', shortIssues(validation.issues).join('；'));
+  await ensureParentDirectory(filePath);
   const written = await writeStateAtomically(filePath, state, { expectedRevision: null });
   if (!written.ok) {
     if (written.code === 'revision-conflict') throw new HttpError(409, 'target-exists', '目标文件已经存在；此界面不会覆盖它。');
@@ -216,6 +225,7 @@ async function importFileFromUi(filePath, body) {
   }
   const current = await readCurrent(filePath);
   if (current.status !== 'missing') throw new HttpError(409, 'target-exists', '目标文件已经存在，不会覆盖它。要导入到别处：请在上方“文件绝对路径”里填一个尚不存在的新路径，点“切换到这个路径”，再重新导入。');
+  await ensureParentDirectory(filePath);
   const written = await writeStateTextAtomically(filePath, body.text, { expectedRevision: null });
   if (!written.ok) {
     if (written.code === 'revision-conflict') throw new HttpError(409, 'target-exists', '目标文件已经存在，不会覆盖它。要导入到别处：请在上方“文件绝对路径”里填一个尚不存在的新路径，点“切换到这个路径”，再重新导入。');
@@ -422,6 +432,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
     var el = $('notice');
     if(!text){ el.className = 'notice hidden'; el.textContent=''; return; }
     el.className = 'notice ' + (tone || ''); el.textContent = text;
+    if(tone === 'error') el.scrollIntoView({ block: 'nearest' });
   }
   function errText(e){ return (e && e.message) ? e.message : '操作失败'; }
   async function api(route, data){

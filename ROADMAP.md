@@ -2,7 +2,7 @@
 
 ## Current status
 
-The current stable release is **4.0.4**. **4.1 is still in development and verification, and has not been released.**
+The current stable release is **4.0.5**. **4.1 is still in development and verification, and has not been released.**
 
 ## 4.1 — Productization (in development)
 

@@ -10,9 +10,9 @@
 >
 > **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.4 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.0.5 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Current release (released 2026-12-21): 4.0.4** — [GitHub Release v4.0.4](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.4) · [npm `dsh-whale-soulheart@4.0.4`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.4) — documentation-sync patch: updates the public 4.1 preview and current release pointers; no runtime code changes. See [CHANGELOG](CHANGELOG.md).
+**Current release (released 2026-12-21): 4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — documentation-sync patch: updates the public 4.1 preview and current release pointers; no runtime code changes. See [CHANGELOG](CHANGELOG.md).
 
 **Previous maintenance release (2026-12-20): 4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — fixes a Windows state-lock path-canonicalization race that could make an atomic rename fail with EPERM, and adds regression tests. Windows CI stability maintenance only; no 4.1 features.
 
@@ -20,17 +20,32 @@
 
 **Previous maintenance patch (4.0.2, 2026-12-20):** [GitHub Release v4.0.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.2) · [npm `dsh-whale-soulheart@4.0.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.2) — fixes rollback after failed backup-restore verification, missing-source recovery, quarantine concurrency protection, and read-back verification. Older versions are in the [CHANGELOG](CHANGELOG.md).
 
-## v4.1 in development — productization
+## v4.1 Preview — Productization (in development)
 
-**The current stable release is 4.0.4. 4.1 is still in development and verification, and has not been released.**
+> Status: in development and verification; not yet released. The current stable release is 4.0.5.
+> Nothing below is a shipped capability or a delivery-date commitment.
 
-4.1 is about productization: making Soulheart genuinely usable by ordinary people — installation, initialization, customization, and continued use. Document Mode and Plugin Mode work in parallel. Operations follow preview, user authorization, then apply, with undo. Data stays local and can be backed up and restored.
+**The core goal of 4.1 is to make Soulheart genuinely usable by ordinary people.**
 
-The broader memory ecosystem — including Memory Core and Memory Bridge — belongs to the 4.2 direction and is not part of the 4.1 release. See the [Roadmap](ROADMAP.md) for the current 4.1 scope. Unverified capabilities are not stated as implemented.
+4.0.x established the dual-mode architecture, shared protocol, and data-safety foundation. 4.1 is no longer centered on new protocols or memory-ecosystem expansion. Instead, it focuses on turning existing capabilities into a product experience that ordinary users can install, start, configure, and use day to day.
 
-## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.4 current maintenance)
+**Focus of 4.1:**
 
-**The current release is 4.0.4 (released 2026-12-21, documentation-sync patch); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
+- Document Mode and Plugin Mode work in parallel, each with real user flows
+- Lower the technical barrier for installation, first launch, and initialization
+- Allow users to express preferences in natural language to the Agent, following a preview → authorization → apply → verify → undo flow
+- Dashboard shows real state; core operations are usable
+- Clear paths for viewing, backing up, and restoring data, with no silent overwrite of user data
+- Only verified scope is claimed; unverified capabilities are not presented as implemented
+
+**On memory-related capabilities:**
+A more complete Memory Core, Memory Bridge, and integration with a user’s existing memory environment belong to the **4.2 direction** and are out of scope for the 4.1 release. Earlier Multi-Provider Memory Compatibility materials are retained in the repository as input for the 4.2 direction; they are not a current 4.1 plan.
+
+See the [Roadmap](ROADMAP.md).
+
+## 4.0.x current release — dual-mode foundation (4.0.0 first release, 4.0.5 current maintenance)
+
+**The current release is 4.0.5 (released 2026-12-21, documentation-sync patch); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
 
 **Implemented across 4.0.x (since the 4.0.0 feature baseline):**
 
@@ -114,7 +129,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current stable version: 4.0.4 (released 2026-12-21 documentation-sync patch; no runtime code changes).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. **4.1 is still in development and verification, and has not been released.** Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current stable version: 4.0.5 (released 2026-12-21 documentation-sync patch; no runtime code changes).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. **4.1 is still in development and verification, and has not been released.** Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

@@ -1,12 +1,12 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.0.4（2026-12-21，文档同步补丁；功能基线 4.0.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.4) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.4) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。**4.1 尚在开发与查验阶段，尚未发布**：见 [Roadmap](../ROADMAP.md)。
+**最新正式发布：4.0.5（2026-12-21，文档同步补丁；功能基线 4.0.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。**4.1 尚在开发与查验阶段，尚未发布**：见 [Roadmap](../ROADMAP.md)。
 
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目 README](../README.md)，了解 4.0.4 当前版本的双模式与明确未实现的功能边界。
+1. 阅读 [项目 README](../README.md)，了解 4.0.5 当前版本的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
 4. 关注后续方向：读 [Roadmap](../ROADMAP.md) 了解 4.1 产品化的当前范围；更广的记忆生态属于 4.2 方向。
@@ -33,7 +33,7 @@
 | [Document Mode 独立使用](document-mode.md) | 用户、维护者 | 无 DSH 的 read/init/set/import/export CLI、Schema 校验、用户规则与边界 |
 | [Credits / 作者与致谢](credits.md) | 所有人 | 统一正式署名、Lumen 的审查角色边界与大肥鱼非正式头衔 |
 | [A–H 模块状态](a-h-module-status.md) | 用户、维护者 | 准确区分部分实现、仅协议定义、等待 Phase 0；不把 UI 卡片当完整业务 |
-| [Soulheart 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 4.0.x（4.0.0 首发，4.0.4 当前维护）的双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛 |
+| [Soulheart 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 4.0.x（4.0.0 首发，4.0.5 当前维护）的双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛 |
 | [Soulheart 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 4.0 历史验证：测试、真实 UI 临时夹具验证、逐项状态与风险 |
 | [Candidate 4.0 独立审查请求](candidate-4.0-review-brief.md) | 独立审查者、维护者 | 待 Lumen 审查的范围、证据、问题与边界（尚未审查） |
 | [Candidate 4.0 版本基线](candidate-4.0-baseline.md) | 审查者、维护者 | 分支/HEAD、各提交分别对应哪些测试与实测、历史关系 |

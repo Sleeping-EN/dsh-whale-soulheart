@@ -99,7 +99,7 @@ function parseDate(value) {
   return validDateParts(year, month, day) ? { year, month, day, date: value } : null;
 }
 
-function addLocalDays(date, days) {
+export function addLocalDays(date, days) {
   const parsed = parseDate(date);
   if (!parsed) return null;
   const dateValue = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day) + days * MS_DAY);
@@ -353,9 +353,19 @@ export function resolveAt(profile, overrides, nowUtcMs) {
   const currentWindow = built.windows.find((window) => window.valid && nowUtcMs >= window.startUtcMs && nowUtcMs < window.endUtcMs) ?? null;
   let nextBoundary = null;
   if (currentWindow) {
+    // [start, end) windows can abut without overlapping. At the boundary the
+    // user is still continuously inside planned quiet time, so follow the chain
+    // to the first instant that actually becomes awake. A real gap (even one
+    // minute) does not match this identity comparison and ends here.
+    let lastWindow = currentWindow;
+    for (let step = 0; step < built.windows.length; step += 1) {
+      const adjacent = built.windows.find((window) => window.valid && window.startUtcMs === lastWindow.endUtcMs);
+      if (!adjacent) break;
+      lastWindow = adjacent;
+    }
     nextBoundary = {
-      atUtcMs: currentWindow.endUtcMs,
-      localDateTime: formatLocalDateTime(currentWindow.endUtcMs, normalized.timeZone, { seconds: true }),
+      atUtcMs: lastWindow.endUtcMs,
+      localDateTime: formatLocalDateTime(lastWindow.endUtcMs, normalized.timeZone, { seconds: true }),
       toPhase: 'awake',
     };
   } else {

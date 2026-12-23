@@ -289,6 +289,113 @@ window.__ModuleLoader__.load({
     'start.historyClearCancel': '取消',
     'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
     'start.historyClearFailed': '清空历史失败：{reason}',
+    'tab.routine': '作息',
+    'routine.title': 'A 作息配置',
+    'routine.subtitle': '独立 A 配置是唯一生效来源。这里只预览、确认保存和撤销作息；心跳默认关闭，保存不会授予持续调度权限。',
+    'routine.loading': '正在读取 A 作息配置…',
+    'routine.unavailable': '此快照没有 A 作息数据，请刷新。',
+    'routine.statusLabel': 'A 配置状态',
+    'routine.status.missing': '尚未配置',
+    'routine.status.valid': '已保存',
+    'routine.status.invalid': '格式无效',
+    'routine.status.unreadable': '无法读取',
+    'routine.crossDay': '跨日',
+    'routine.sameDay': '同日',
+    'routine.savedIntro': '当前 A 配置：{sleep} 入睡 → {wake} 醒来（{cross}），时区 {zone}。',
+    'routine.noConfig': '尚无 A 独立配置。可以使用下面的自然语言预览或手动字段；A 配置未创建前，旧 rhythm.json 不会被当作生效作息。',
+    'routine.invalidConfig': 'A 配置文件无效：{reason}。没有把它当成默认值，也没有覆盖它；请先备份并检查文件。',
+    'routine.unreadableConfig': 'A 配置文件当前无法读取：{reason}。没有显示替代数据。',
+    'routine.heartbeatOff': 'A2 心跳激活默认关闭。保存只是作息配置，不授予持续调度权限，也不会创建或修改 DSH 任务；宿主中已有心跳任务由原功能管理，下方显示只读观测。',
+    'routine.observedHeartbeat': '宿主现有心跳观测：状态 {status}，任务数 {count}（只读；不是由 A2 启用）。',
+    'routine.historyWarning': 'A 配置修改历史异常：{reason}。历史可能不完整或不能在重启后撤销；当前配置读回仍独立显示，请保留备份并检查该文件。',
+    'routine.forecastTitle': '当前 A 配置的只读预测',
+    'routine.forecastDate': '本地日期：{date}',
+    'routine.now': '现在：{time}（当地）',
+    'routine.phaseSleep': '当前计划：睡眠窗内（静默）',
+    'routine.phaseAwake': '当前计划：清醒时段',
+    'routine.nextBoundary': '下一次状态边界：{time} → {target}',
+    'routine.targetSleep': '进入计划睡眠窗',
+    'routine.targetAwake': '离开计划睡眠窗',
+    'routine.nextHeartbeat': '下一次预计心跳：{time}',
+    'routine.heartbeatReason': '原因：{reason}；跳过 {skipped} 个睡眠窗候选，不补发。',
+    'routine.reason.sleep-window-skip': '睡眠窗跳过',
+    'routine.reason.next-cycle': '下一周期',
+    'routine.windowsTitle': '生效窗口（当前快照，只读）',
+    'routine.window.profile': '常规',
+    'routine.window.override': '临时',
+    'routine.windowLine': '{source}：{start} → {end}',
+    'routine.overridesTitle': '临时覆盖',
+    'routine.noOverrides': '没有临时覆盖。',
+    'routine.overrideLine': '{start} → {end}（覆盖 {date} 开始的窗口）',
+    'routine.newPreviewTitle': '新作息预览',
+    'routine.zoneLabel': '时区（IANA，必须显式）',
+    'routine.zoneHint': '例如 Asia/Shanghai。旧 rhythm.json 没有时区字段，迁移时也需要在这里显式选择。',
+    'routine.nlTitle': '自然语言提出',
+    'routine.nlLabel': '用一句话描述（只预览，不直接保存）',
+    'routine.nlPlaceholder': '例如：以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点',
+    'routine.fillExample': '填入示例',
+    'routine.previewNL': '预览这句话',
+    'routine.manualTitle': '直接修改字段（同样只预览）',
+    'routine.sleepLabel': '入睡（HH:mm）',
+    'routine.wakeLabel': '起床（HH:mm）',
+    'routine.intervalLabel': '预览周期（分钟）',
+    'routine.anchorLabel': '预览锚点（当地 HH:mm）',
+    'routine.anchorNote': '预览锚点和周期只用于展示预计心跳，不是启用锚点，也不授予调度权限。',
+    'routine.previewManual': '预览字段修改',
+    'routine.migrationTitle': '旧 rhythm.json 只读迁移',
+    'routine.migrationAvailable': '旧 rhythm.json 可读：{sleep} → {wake}（日期 {date}）。迁移先预览；旧文件永远不会被修改，迁移后可撤销。',
+    'routine.migrationUnavailable': '旧 rhythm.json 当前不可读或不完整（{status}），迁移不可用。',
+    'routine.migrationPreview': '从旧 rhythm.json 预览迁移',
+    'routine.migrationNeedsNoConfig': '已有 A 配置；旧 rhythm 迁移只在尚无 A 配置时可用。',
+    'routine.previewTitle': '预览（尚未保存）',
+    'routine.previewSource': '来源：{source}',
+    'routine.source.structured': '字段修改',
+    'routine.source.natural-language': '自然语言',
+    'routine.source.legacy-rhythm': '旧 rhythm 迁移',
+    'routine.previewTimezone': '时区：{zone}（{offset}）',
+    'routine.previewRegular': '常规作息：{sleep} 入睡 → {wake} 醒来（{cross}）',
+    'routine.previewOverrides': '临时窗口：{list}',
+    'routine.previewNoOverride': '无',
+    'routine.previewPhase': '当前计划：{phase}',
+    'routine.previewNextBoundary': '下一次边界：{time}',
+    'routine.previewNextHeartbeat': '下一次预计心跳：{time}',
+    'routine.previewSkipped': '睡眠窗跳过 {n} 个候选；不补发。',
+    'routine.previewReady': '预览已生成；尚未保存。',
+    'routine.refreshed': '已重新读取当前快照。',
+    'routine.confirmSave': '确认保存 A 配置',
+    'routine.cancelPreview': '取消预览',
+    'routine.saved': '已保存 A 作息配置；重启后可读回。本次保存不授予调度权限，心跳仍关闭。',
+    'routine.cancelled': '已取消预览；A 配置与旧 rhythm.json 都没有变化，也未创建任务或消息。',
+    'routine.refresh': '刷新读回',
+    'routine.refreshFailed': '刷新读取失败：{reason}。请手动刷新，不要盲目重复操作。',
+    'routine.applyFailed': '保存 A 配置失败：{reason}',
+    'routine.cancelFailed': '取消预览失败：{reason}',
+    'routine.historyTitle': 'A 配置修改记录（Dashboard 撤销）',
+    'routine.historyEmpty': '暂无 A 配置修改记录。',
+    'routine.planSummary': '常规 {sleep} → {wake}，时区 {zone}，临时覆盖 {n} 项',
+    'routine.status.applied': '已保存',
+    'routine.status.undone': '已撤销',
+    'routine.status.previewed': '预览中',
+    'routine.undo': '撤销这次修改',
+    'routine.confirmUndo': '确认撤销',
+    'routine.undoNote': '撤销只恢复 A 独立配置；不会修改 rhythm.json，也不会授予或重建任何调度授权。仅当当前 A 配置仍是这次修改的 revision 时才会执行。',
+    'routine.undone': '已撤销；A 配置恢复为修改前。未改动 rhythm.json，心跳仍关闭。',
+    'routine.undoFailed': '撤销失败：{reason}',
+    'routine.errorEmpty': '请先输入一句作息描述。',
+    'routine.errorEqual': '入睡和起床时间相同；没有保存，原配置不变。',
+    'routine.errorZone': '时区无效；请填 IANA 时区，如 Asia/Shanghai。',
+    'routine.errorTime': '时间格式应为 HH:mm（00:00–23:59）。',
+    'routine.errorExpired': '预览已过期；配置未改，请重新预览。',
+    'routine.errorStale': 'A 配置已被其他写入改变；为保护当前内容，本次操作未执行。请重新预览或刷新。',
+    'routine.errorGap': '临时窗口的本地时间在夏令时切换中不存在；请重新选择时间。',
+    'routine.errorAmbiguous': '临时窗口的本地时间在夏令时重复小时出现两次；当前 A2 界面不提供偏移选择按钮，请改选一个不重复的本地时间后再预览。',
+    'routine.errorOverlap': '配置中的常规/临时窗口与相邻窗口重叠；没有保存，请调整临时窗口。',
+    'routine.errorMissing': '尚无当前 A 配置，无法只补一个临时窗口；请同时说常规入睡与起床时间。',
+    'routine.errorLegacy': '当前没有可用的旧 rhythm.json 作息数据。',
+    'routine.errorExists': '已有 A 独立配置；请用正常预览修改，迁移仅用于尚未配置时。',
+    'routine.errorWrite': '写入未成功或未通过读回校验；可能保持原配置，请查看当前读回状态与备份。',
+    'routine.errorSearchLimited': '在 32 个本地日内没有可展示的预计心跳；预览未保存。',
+    'routine.errorGeneric': '操作未成功：{reason}。',
         'request.error': '状态读取失败',
       },
       en: {
@@ -570,6 +677,113 @@ window.__ModuleLoader__.load({
     'start.historyClearCancel': 'Cancel',
     'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
     'start.historyClearFailed': 'Could not clear history: {reason}',
+    'tab.routine': 'Routine',
+    'routine.title': 'A — routine configuration',
+    'routine.subtitle': 'The independent A configuration is the only effective source. This page only previews, confirms and undoes the routine; the heartbeat is off and saving does not grant scheduling authority.',
+    'routine.loading': 'Reading the A routine configuration…',
+    'routine.unavailable': 'This snapshot has no A routine data. Refresh.',
+    'routine.statusLabel': 'A configuration status',
+    'routine.status.missing': 'Not configured',
+    'routine.status.valid': 'Saved',
+    'routine.status.invalid': 'Invalid format',
+    'routine.status.unreadable': 'Unreadable',
+    'routine.crossDay': 'crosses midnight',
+    'routine.sameDay': 'same day',
+    'routine.savedIntro': 'Current A config: sleep {sleep} → wake {wake} ({cross}), time zone {zone}.',
+    'routine.noConfig': 'There is no independent A routine yet. Use the natural-language preview or the fields below. Until an A config exists, legacy rhythm.json is not treated as the effective routine.',
+    'routine.invalidConfig': 'The A routine config is invalid: {reason}. It was not replaced with defaults or overwritten; back it up and inspect it first.',
+    'routine.unreadableConfig': 'The A routine config cannot be read: {reason}. No substitute data is shown.',
+    'routine.heartbeatOff': 'A2 heartbeat activation is off by default. Saving is configuration-only: it grants no continuous scheduling authority and creates/modifies no DSH task. Existing host heartbeat tasks are managed by the original feature; the read-only observation is shown below.',
+    'routine.observedHeartbeat': 'Existing host heartbeat observation: status {status}, {count} task(s) (read-only; not enabled by A2).',
+    'routine.historyWarning': 'A routine change history is damaged or incomplete: {reason}. History may be incomplete or not survive restart; the current config readback is independent. Keep a backup and inspect the file.',
+    'routine.forecastTitle': 'Read-only forecast for the current A configuration',
+    'routine.forecastDate': 'Local date: {date}',
+    'routine.now': 'Now: {time} (local)',
+    'routine.phaseSleep': 'Planned state: inside the sleep window (quiet)',
+    'routine.phaseAwake': 'Planned state: awake',
+    'routine.nextBoundary': 'Next state boundary: {time} → {target}',
+    'routine.targetSleep': 'enter planned sleep window',
+    'routine.targetAwake': 'leave planned sleep window',
+    'routine.nextHeartbeat': 'Next expected heartbeat: {time}',
+    'routine.heartbeatReason': 'Reason: {reason}; skipped {skipped} candidates inside sleep windows, no catch-up.',
+    'routine.reason.sleep-window-skip': 'skipped sleep windows',
+    'routine.reason.next-cycle': 'next cycle',
+    'routine.windowsTitle': 'Effective windows (current snapshot, read-only)',
+    'routine.window.profile': 'regular',
+    'routine.window.override': 'temporary',
+    'routine.windowLine': '{source}: {start} → {end}',
+    'routine.overridesTitle': 'Temporary overrides',
+    'routine.noOverrides': 'No temporary overrides.',
+    'routine.overrideLine': '{start} → {end} (replaces the window starting {date})',
+    'routine.newPreviewTitle': 'Preview a new routine',
+    'routine.zoneLabel': 'Time zone (IANA, explicit)',
+    'routine.zoneHint': 'For example Asia/Shanghai. Legacy rhythm.json has no time zone field, so choose it here explicitly for migration too.',
+    'routine.nlTitle': 'Natural language',
+    'routine.nlLabel': 'Describe it in one sentence (preview only; not saved yet)',
+    'routine.nlPlaceholder': 'For example: after today sleep at 23:00, wake at 07:00, and tonight temporarily change it to 01:00–09:00',
+    'routine.fillExample': 'Fill example',
+    'routine.previewNL': 'Preview this sentence',
+    'routine.manualTitle': 'Edit fields directly (preview only as well)',
+    'routine.sleepLabel': 'Sleep (HH:mm)',
+    'routine.wakeLabel': 'Wake (HH:mm)',
+    'routine.intervalLabel': 'Preview interval (minutes)',
+    'routine.anchorLabel': 'Preview anchor (local HH:mm)',
+    'routine.anchorNote': 'The preview anchor and interval only show an expected heartbeat. They are not an activation anchor and grant no scheduling authority.',
+    'routine.previewManual': 'Preview field changes',
+    'routine.migrationTitle': 'Read-only legacy rhythm.json migration',
+    'routine.migrationAvailable': 'Legacy rhythm.json is readable: {sleep} → {wake} (date {date}). Migration previews first; the old file is never modified, and migration can be undone.',
+    'routine.migrationUnavailable': 'Legacy rhythm.json is unreadable or incomplete right now ({status}); migration is unavailable.',
+    'routine.migrationPreview': 'Preview migration from legacy rhythm.json',
+    'routine.migrationNeedsNoConfig': 'An A configuration already exists; legacy migration is only available while no A config exists.',
+    'routine.previewTitle': 'Preview (not saved yet)',
+    'routine.previewSource': 'Source: {source}',
+    'routine.source.structured': 'field edit',
+    'routine.source.natural-language': 'natural language',
+    'routine.source.legacy-rhythm': 'legacy rhythm migration',
+    'routine.previewTimezone': 'Time zone: {zone} ({offset})',
+    'routine.previewRegular': 'Regular routine: sleep {sleep} → wake {wake} ({cross})',
+    'routine.previewOverrides': 'Temporary windows: {list}',
+    'routine.previewNoOverride': 'none',
+    'routine.previewPhase': 'Planned state: {phase}',
+    'routine.previewNextBoundary': 'Next boundary: {time}',
+    'routine.previewNextHeartbeat': 'Next expected heartbeat: {time}',
+    'routine.previewSkipped': '{n} candidates skipped inside sleep windows; no catch-up.',
+    'routine.previewReady': 'Preview ready; not saved yet.',
+    'routine.refreshed': 'Current snapshot re-read.',
+    'routine.confirmSave': 'Confirm and save A config',
+    'routine.cancelPreview': 'Cancel preview',
+    'routine.saved': 'A routine saved and readable after restart. Saving grants no scheduling authority; the heartbeat stays off.',
+    'routine.cancelled': 'Preview cancelled; neither the A config nor rhythm.json changed, and no task or message was created.',
+    'routine.refresh': 'Refresh readback',
+    'routine.refreshFailed': 'Refresh failed: {reason}. Refresh manually and do not blindly repeat the operation.',
+    'routine.applyFailed': 'Could not save A config: {reason}',
+    'routine.cancelFailed': 'Could not cancel preview: {reason}',
+    'routine.historyTitle': 'A config changes (undo in Dashboard)',
+    'routine.historyEmpty': 'No A config changes yet.',
+    'routine.planSummary': 'regular {sleep} → {wake}, time zone {zone}, {n} temporary overrides',
+    'routine.status.applied': 'Saved',
+    'routine.status.undone': 'Undone',
+    'routine.status.previewed': 'Previewed',
+    'routine.undo': 'Undo this change',
+    'routine.confirmUndo': 'Confirm undo',
+    'routine.undoNote': 'Undo restores only the independent A config. It never modifies rhythm.json and never grants or recreates scheduling authority. It only runs while the current A config is still the exact revision created by this change.',
+    'routine.undone': 'Undone; the A config is back to its previous state. rhythm.json is unchanged and the heartbeat is still off.',
+    'routine.undoFailed': 'Could not undo: {reason}',
+    'routine.errorEmpty': 'Enter a routine sentence first.',
+    'routine.errorEqual': 'Sleep and wake time are the same; nothing was saved and the previous config is unchanged.',
+    'routine.errorZone': 'Invalid time zone; use an IANA zone such as Asia/Shanghai.',
+    'routine.errorTime': 'Time format must be HH:mm (00:00–23:59).',
+    'routine.errorExpired': 'The preview expired; the config is unchanged. Preview again.',
+    'routine.errorStale': 'The A config changed since the preview; this operation did not run to protect the current contents. Preview or refresh again.',
+    'routine.errorGap': 'A temporary local time does not exist across the DST gap; choose the time again.',
+    'routine.errorAmbiguous': 'A temporary local time occurs twice in the DST repeated hour; the current A2 interface does not offer an offset picker. Choose a non-repeated local time and preview again.',
+    'routine.errorOverlap': 'The configured regular/temporary windows overlap a neighbouring window; nothing was saved. Adjust the temporary window.',
+    'routine.errorMissing': 'There is no current A config yet, so a single temporary override cannot be applied. Also give regular sleep and wake times.',
+    'routine.errorLegacy': 'No usable legacy rhythm.json sleep/wake data is currently available.',
+    'routine.errorExists': 'An A config already exists; use the normal preview to change it. Migration is only for an unconfigured A routine.',
+    'routine.errorWrite': 'The write did not succeed or failed readback; the previous config may be intact. Inspect the current readback and backup.',
+    'routine.errorSearchLimited': 'No expected heartbeat could be shown within 32 local days; the preview was not saved.',
+    'routine.errorGeneric': 'The operation did not succeed: {reason}.',
         'request.error': 'State read failed',
       },
     };
@@ -644,6 +858,7 @@ window.__ModuleLoader__.load({
 .soulheart-field-label{display:block;margin:12px 0 5px;font-size:12px;line-height:1.5;font-weight:600}
 .soulheart-input{display:block;width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:9px 11px;font:inherit;font-size:12.5px;line-height:1.4}
 .soulheart-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-routine-textarea{min-height:88px;resize:vertical}
 .soulheart-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .soulheart-button{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;font-weight:600;padding:7px 12px;cursor:pointer}
 .soulheart-button:disabled{opacity:.5;cursor:default}
@@ -1337,6 +1552,357 @@ window.__ModuleLoader__.load({
           : null);
     }
 
+    function routineDisplayTime(value) {
+      return String(value ?? '').replace('T', ' ').replace(/(\d{2}:\d{2}):\d{2}$/, '$1');
+    }
+
+    function routineOffsetLabel(minutes) {
+      const sign = minutes >= 0 ? '+' : '-';
+      const absolute = Math.abs(minutes);
+      return `UTC${sign}${String(Math.floor(absolute / 60)).padStart(2, '0')}:${String(absolute % 60).padStart(2, '0')}`;
+    }
+
+    function routineDetectZone() {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'; } catch { return 'Asia/Shanghai'; }
+    }
+
+    function routineErrorText(t, value) {
+      const code = value && typeof value === 'object' && typeof value.code === 'string' ? value.code : 'generic';
+      const known = {
+        'invalid-equal-sleep-wake': 'routine.errorEqual', 'invalid-timezone': 'routine.errorZone',
+        'invalid-sleep-time': 'routine.errorTime', 'invalid-wake-time': 'routine.errorTime',
+        'invalid-clock-in-request': 'routine.errorTime', 'plan-expired': 'routine.errorExpired',
+        'stale-plan': 'routine.errorStale', 'state-changed': 'routine.errorStale',
+        'routine-override-time-gap': 'routine.errorGap', 'routine-override-time-ambiguous': 'routine.errorAmbiguous',
+        'missing-current-routine-config': 'routine.errorMissing', 'legacy-rhythm-unavailable': 'routine.errorLegacy',
+        'routine-config-exists': 'routine.errorExists', 'routine-write-failed': 'routine.errorWrite',
+        'undo-write-failed': 'routine.errorWrite', 'routine-verify-failed': 'routine.errorWrite',
+        'undo-verify-failed': 'routine.errorWrite', 'search-limited': 'routine.errorSearchLimited',
+        'windows-overlap': 'routine.errorOverlap',
+      };
+      const key = known[code] ?? 'routine.errorGeneric';
+      return t(key, { reason: code });
+    }
+
+    function RoutinePanel({ t, data, loading, error, call, onSnapshot }) {
+      const routine = data?.routine;
+      const config = routine?.config;
+      const [requestText, setRequestText] = React.useState('');
+      const [zone, setZone] = React.useState(config?.timeZone || routineDetectZone());
+      const [sleepAt, setSleepAt] = React.useState(config?.sleepAt || '23:00');
+      const [wakeAt, setWakeAt] = React.useState(config?.wakeAt || '07:00');
+      const [intervalText, setIntervalText] = React.useState(String(config?.preview?.intervalMinutes ?? 60));
+      const [anchorLocalTime, setAnchorLocalTime] = React.useState(config?.preview?.anchorLocalTime || '22:30');
+      const [plan, setPlan] = React.useState(null);
+      const [undoId, setUndoId] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [message, setMessage] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const busyNow = busy || loading;
+      const exampleText = '以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点';
+
+      React.useEffect(() => {
+        if (!config) return;
+        setZone(config.timeZone);
+        setSleepAt(config.sleepAt);
+        setWakeAt(config.wakeAt);
+        setIntervalText(String(config.preview?.intervalMinutes ?? 60));
+        setAnchorLocalTime(config.preview?.anchorLocalTime || '22:30');
+      }, [config?.revision]);
+
+      async function run(task) {
+        if (busyNow) return;
+        setBusy(true); setMessage(''); setActionError('');
+        try { await task(); } catch (err) {
+          setActionError(t('routine.errorGeneric', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally { setBusy(false); }
+      }
+
+      async function refreshAfterOperation() {
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          setActionError(t('routine.refreshFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        }
+      }
+
+      async function refreshRead() {
+        await run(async () => {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+          setMessage(t('routine.refreshed'));
+        });
+      }
+
+      async function previewFromText() {
+        if (!requestText.trim()) { setActionError(t('routine.errorEmpty')); return; }
+        await run(async () => {
+          const value = await call('routine.previewText', {
+            request: requestText.trim(), ...(zone.trim() ? { timeZone: zone.trim() } : {}),
+          });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function previewFromFields() {
+        await run(async () => {
+          const value = await call('routine.preview', {
+            timeZone: zone.trim(), sleepAt: sleepAt.trim(), wakeAt: wakeAt.trim(),
+            preview: { intervalMinutes: Number(intervalText), anchorLocalTime: anchorLocalTime.trim() },
+          });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function previewMigration() {
+        await run(async () => {
+          const value = await call('routine.migrationPreview', { timeZone: zone.trim() });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function confirmSave() {
+        if (!plan) return;
+        await run(async () => {
+          const value = await call('routine.apply', { planId: plan.planId, confirm: true });
+          if (!value?.ok) {
+            setActionError(routineErrorText(t, value));
+            if (value?.code === 'plan-expired' || value?.code === 'plan-not-available') setPlan(null);
+            await refreshAfterOperation();
+            return;
+          }
+          setPlan(null); setMessage(t('routine.saved'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function cancelPreview() {
+        if (!plan) return;
+        await run(async () => {
+          const value = await call('routine.cancel', { planId: plan.planId });
+          if (!value?.ok) {
+            setActionError(routineErrorText(t, value));
+            await refreshAfterOperation();
+            return;
+          }
+          setPlan(null); setMessage(t('routine.cancelled'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function undoPlan(planId) {
+        await run(async () => {
+          const value = await call('routine.undo', { planId, confirm: true });
+          if (!value?.ok) {
+            setActionError(t('routine.undoFailed', { reason: routineErrorText(t, value) }));
+            await refreshAfterOperation();
+            return;
+          }
+          setUndoId(null); setMessage(t('routine.undone'));
+          await refreshAfterOperation();
+        });
+      }
+
+      const status = routine?.status ?? 'unavailable';
+      const phaseLabel = (preview) => t(preview?.phase === 'sleep-window' ? 'routine.phaseSleep' : 'routine.phaseAwake');
+      const sourceLabel = (source) => t(`routine.source.${source}`);
+      const windowSource = (source) => t(source === 'override' ? 'routine.window.override' : 'routine.window.profile');
+      const crossLabel = (cross) => t(cross ? 'routine.crossDay' : 'routine.sameDay');
+      const overridesText = (preview) => (preview?.overrides?.length > 0
+        ? preview.overrides.map((entry) => t('routine.overrideLine', {
+            start: routineDisplayTime(entry.startLocal), end: routineDisplayTime(entry.endLocal), date: entry.windowStartDate,
+          })).join('；')
+        : t('routine.previewNoOverride'));
+      const lines = [];
+      if (message) lines.push(h('div', { key: 'message', className: 'soulheart-message soulheart-message-ok', role: 'status' }, message));
+      if (actionError) lines.push(h('div', { key: 'error', className: 'soulheart-message soulheart-message-error', role: 'alert' }, actionError));
+      const panelProps = {
+        className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-routine',
+        'aria-labelledby': 'soulheart-tab-button-routine',
+      };
+      if (!routine) {
+        return h('div', panelProps,
+          h('div', { className: 'soulheart-section-head' },
+            h('h2', { className: 'soulheart-section-title' }, t('routine.title')),
+            h('p', { className: 'soulheart-section-sub' }, t('routine.subtitle'))),
+          ...lines,
+          h('section', { className: 'soulheart-source-card' }, t('routine.unavailable')));
+      }
+
+      const sectionHead = h('div', { className: 'soulheart-section-head' },
+        h('h2', { className: 'soulheart-section-title' }, t('routine.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('routine.subtitle')));
+
+      const currentCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, `${t('routine.statusLabel')}: ${t(`routine.status.${status}`)}`),
+        status === 'valid' && config
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.savedIntro', {
+              sleep: config.sleepAt, wake: config.wakeAt, cross: crossLabel(config.wakeAt < config.sleepAt), zone: config.timeZone,
+            }))
+          : status === 'invalid'
+            ? h('p', { className: 'soulheart-source-copy' }, t('routine.invalidConfig', { reason: routine.code || 'invalid' }))
+            : status === 'unreadable'
+              ? h('p', { className: 'soulheart-source-copy' }, t('routine.unreadableConfig', { reason: routine.code || 'unreadable' }))
+              : h('p', { className: 'soulheart-source-copy' }, t('routine.noConfig')),
+        routine.targetPath ? h('p', { className: 'soulheart-source-current-path' }, routine.targetPath) : null,
+        h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatOff')),
+        routine.heartbeat?.observed
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.observedHeartbeat', {
+              status: routine.heartbeat.observed.status,
+              count: routine.heartbeat.observed.taskCount ?? '—',
+            }))
+          : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: refreshRead, disabled: busyNow }, t('routine.refresh'))));
+
+      let forecastCard = null;
+      if (status === 'valid' && routine.forecast) {
+        const forecast = routine.forecast;
+        forecastCard = forecast.ok
+          ? h('section', { className: 'soulheart-source-card' },
+              h('h3', { className: 'soulheart-source-title' }, t('routine.forecastTitle')),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: forecast.localDate })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(forecast.localDateTime) })),
+              h('p', { className: 'soulheart-source-copy' }, phaseLabel(forecast)),
+              forecast.nextBoundary
+                ? h('p', { className: 'soulheart-source-copy' }, t('routine.nextBoundary', {
+                    time: routineDisplayTime(forecast.nextBoundary.localDateTime),
+                    target: t(forecast.nextBoundary.toPhase === 'awake' ? 'routine.targetAwake' : 'routine.targetSleep'),
+                  }))
+                : null,
+              h('p', { className: 'soulheart-source-copy' }, t('routine.nextHeartbeat', { time: routineDisplayTime(forecast.nextHeartbeat?.atLocal) })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatReason', {
+                reason: t(forecast.nextHeartbeat?.reason === 'next-cycle' ? 'routine.reason.next-cycle' : 'routine.reason.sleep-window-skip'),
+                skipped: forecast.nextHeartbeat?.skippedCount ?? 0,
+              })),
+              h('p', { className: 'soulheart-source-copy' }, `${t('routine.overridesTitle')}: ${overridesText(forecast)}`),
+              h('h4', { className: 'soulheart-source-title' }, t('routine.windowsTitle')),
+              h('ul', { className: 'soulheart-list' }, ...forecast.windows.slice(0, 5).map((window, index) => h('li', { key: `${window.windowStartDate}-${index}` },
+                t('routine.windowLine', { source: windowSource(window.source), start: routineDisplayTime(window.startLocal), end: routineDisplayTime(window.endLocal) })))))
+          : h('section', { className: 'soulheart-source-card' },
+              h('h3', { className: 'soulheart-source-title' }, t('routine.forecastTitle')),
+              h('p', { className: 'soulheart-source-copy' }, routineErrorText(t, forecast)));
+      }
+
+      const legacy = routine.legacy;
+      const legacyCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.migrationTitle')),
+        legacy?.available
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.migrationAvailable', {
+              sleep: legacy.sleepAt, wake: legacy.wakeAt, date: legacy.date || '—',
+            }))
+          : h('p', { className: 'soulheart-source-copy' }, t('routine.migrationUnavailable', { status: legacy?.status || 'unavailable' })),
+        legacy?.available && status === 'missing'
+          ? h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: previewMigration, disabled: busyNow }, t('routine.migrationPreview')))
+          : legacy?.available && status === 'valid'
+            ? h('p', { className: 'soulheart-source-copy' }, t('routine.migrationNeedsNoConfig'))
+            : null);
+
+      const newPreviewCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.newPreviewTitle')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-zone' }, t('routine.zoneLabel')),
+        h('input', {
+          id: 'soulheart-routine-zone', type: 'text', className: 'soulheart-input', value: zone,
+          onChange: (event) => setZone(event.target.value), placeholder: 'Asia/Shanghai', disabled: busyNow,
+        }),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.zoneHint')),
+        h('h4', { className: 'soulheart-source-title' }, t('routine.nlTitle')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-text' }, t('routine.nlLabel')),
+        h('textarea', {
+          id: 'soulheart-routine-text', className: 'soulheart-input soulheart-routine-textarea', rows: 3,
+          value: requestText, onChange: (event) => setRequestText(event.target.value),
+          placeholder: t('routine.nlPlaceholder'), disabled: busyNow,
+        }),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromText, disabled: busyNow }, t('routine.previewNL')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setRequestText(exampleText), disabled: busyNow }, t('routine.fillExample'))),
+        h('h4', { className: 'soulheart-source-title' }, t('routine.manualTitle')),
+        h('div', { className: 'soulheart-two-col' },
+          [['soulheart-routine-sleep', t('routine.sleepLabel'), sleepAt, setSleepAt],
+            ['soulheart-routine-wake', t('routine.wakeLabel'), wakeAt, setWakeAt],
+            ['soulheart-routine-interval', t('routine.intervalLabel'), intervalText, setIntervalText],
+            ['soulheart-routine-anchor', t('routine.anchorLabel'), anchorLocalTime, setAnchorLocalTime]]
+            .map(([id, label, value, setter]) => h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+              h('input', { id, type: 'text', className: 'soulheart-input', value, onChange: (event) => setter(event.target.value), disabled: busyNow })))),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.anchorNote')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromFields, disabled: busyNow }, t('routine.previewManual'))));
+
+      let previewCard = null;
+      if (plan) {
+        const preview = plan.preview;
+        previewCard = h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, t('routine.previewTitle')),
+          plan.requestText ? h('p', { className: 'soulheart-source-copy' }, `“${plan.requestText}”`) : null,
+          h('p', { className: 'soulheart-source-copy' }, t('routine.previewSource', { source: sourceLabel(plan.source) })),
+          preview?.ok
+            ? h('div', null,
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewTimezone', {
+                  zone: preview.timeZone, offset: routineOffsetLabel(preview.offsetMinutes ?? 0),
+                })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: preview.localDate })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(preview.localDateTime) })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewRegular', {
+                  sleep: preview.profile.sleepAt, wake: preview.profile.wakeAt, cross: crossLabel(preview.profile.crossDay),
+                })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewOverrides', { list: overridesText(preview) })),
+                h('p', { className: 'soulheart-source-copy' }, phaseLabel(preview)),
+                preview.nextBoundary
+                  ? h('p', { className: 'soulheart-source-copy' }, t('routine.previewNextBoundary', { time: routineDisplayTime(preview.nextBoundary.localDateTime) }))
+                  : null,
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewNextHeartbeat', { time: routineDisplayTime(preview.nextHeartbeat?.atLocal) })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewSkipped', { n: preview.nextHeartbeat?.skippedCount ?? 0 })),
+                h('ul', { className: 'soulheart-list' }, ...preview.windows.slice(0, 5).map((window, index) => h('li', { key: `${window.windowStartDate}-${index}` },
+                  t('routine.windowLine', { source: windowSource(window.source), start: routineDisplayTime(window.startLocal), end: routineDisplayTime(window.endLocal) })))))
+            : h('p', { className: 'soulheart-source-copy' }, routineErrorText(t, preview)),
+          h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatOff')),
+          plan.expired ? h('p', { className: 'soulheart-message soulheart-message-error' }, t('routine.errorExpired')) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: confirmSave, disabled: busyNow || plan.expired || !preview?.ok }, t('routine.confirmSave')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: cancelPreview, disabled: busyNow }, t('routine.cancelPreview'))));
+      }
+
+      const history = (routine.plans || []).filter((entry) => entry.status !== 'previewed').slice(0, 5);
+      const historyCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.historyTitle')),
+        routine.historyWarning
+          ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, t('routine.historyWarning', { reason: routine.historyWarning }))
+          : null,
+        history.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.historyEmpty'))
+          : h('div', null, ...history.map((entry) => {
+              const after = entry.after || {};
+              return h('div', { key: entry.planId, className: 'soulheart-backup-row' },
+                h('div', null,
+                  h('div', null, t('routine.planSummary', {
+                    sleep: after.sleepAt, wake: after.wakeAt, zone: after.timeZone, n: after.overrides?.length ?? 0,
+                  })),
+                  h('div', { className: 'soulheart-source-meta' }, `${t(`routine.status.${entry.status}`)} · ${entry.createdAt}`)),
+                entry.status === 'applied'
+                  ? h('div', { className: 'soulheart-actions' },
+                      h('button', {
+                        type: 'button', className: 'soulheart-button',
+                        onClick: () => { if (undoId === entry.planId) undoPlan(entry.planId); else setUndoId(entry.planId); },
+                        disabled: busyNow,
+                      }, t(undoId === entry.planId ? 'routine.confirmUndo' : 'routine.undo')),
+                      undoId === entry.planId
+                        ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setUndoId(null), disabled: busyNow }, t('start.historyResetCancel'))
+                        : null)
+                  : null);
+            })),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.undoNote')));
+
+      return h('div', panelProps,
+        sectionHead, ...lines,
+        h('div', { className: 'soulheart-source-stack' }, currentCard, forecastCard, legacyCard, newPreviewCard, previewCard, historyCard));
+    }
+
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
       const readiness = data?.readiness;
       const [preview, setPreview] = React.useState(false);
@@ -1466,6 +2032,8 @@ window.__ModuleLoader__.load({
       const isStart = activeTab === 'start';
       const isOverview = activeTab === 'overview';
       const isSource = activeTab === 'source';
+      const isRoutine = activeTab === 'routine';
+      const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
@@ -1488,22 +2056,29 @@ window.__ModuleLoader__.load({
               onClick: () => setTab('overview'),
             }, t('tab.overview')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-routine', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isRoutine, 'aria-controls': 'soulheart-tab-routine',
+              onClick: () => setTab('routine'),
+            }, t('tab.routine')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
               onClick: () => setTab('source'),
             }, t('tab.source')),
             h('button', {
               type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab',
-              'aria-selected': !isStart && !isOverview && !isSource, 'aria-controls': 'soulheart-tab-modules',
+              'aria-selected': isModules, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
           isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
               ? h(Overview, { t, lang, data, loading, error, onRefresh })
-              : isSource
-                ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
-                : h(Modules, { t, lang })));
+              : isRoutine
+                ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
+                : isSource
+                  ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
+                  : h(Modules, { t, lang })));
     }
 
     const plugin = {

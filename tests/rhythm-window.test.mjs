@@ -208,6 +208,41 @@ test('A1 resolveAt reports the sample at 23:15 as a planned sleep window with ne
   assert.equal(awake.nextBoundary.toPhase, 'sleep-window');
 });
 
+test('A1-01 adjacent windows remain continuously quiet and report the real next awake boundary', () => {
+  const consecutiveOverride = {
+    windowStartDate: '2026-12-23',
+    startUtcMs: Date.parse('2026-12-24T05:00:00+08:00'),
+    endUtcMs: Date.parse('2026-12-24T23:00:00+08:00'),
+  };
+  const boundary = Date.parse('2026-12-24T23:00:00+08:00');
+  for (const now of [boundary - 1, boundary, boundary + 1]) {
+    const state = resolveAt(shanghaiProfile, [consecutiveOverride], now);
+    assert.equal(state.ok, true);
+    assert.equal(state.phase, 'sleep-window');
+    assert.equal(state.nextBoundary.localDateTime, '2026-12-25T07:00:00');
+  }
+  for (const now of [Date.parse('2026-12-24T06:00:00+08:00'), Date.parse('2026-12-24T23:00:00+08:00')]) {
+    const next = nextHeartbeatAfter({
+      anchorUtcMs: sampleAnchor, intervalMs: 3600000,
+      nowUtcMs: now, profile: shanghaiProfile, overrides: [consecutiveOverride],
+    });
+    assert.equal(next.ok, true);
+    assert.equal(next.atLocal, '2026-12-25T07:30:00');
+  }
+
+  const separatedOverride = { ...consecutiveOverride, endUtcMs: Date.parse('2026-12-24T22:59:00+08:00') };
+  const beforeGap = resolveAt(shanghaiProfile, [separatedOverride], Date.parse('2026-12-24T22:58:59.999+08:00'));
+  assert.equal(beforeGap.phase, 'sleep-window');
+  assert.equal(beforeGap.nextBoundary.localDateTime, '2026-12-24T22:59:00');
+  const inGap = resolveAt(shanghaiProfile, [separatedOverride], Date.parse('2026-12-24T22:59:30+08:00'));
+  assert.equal(inGap.phase, 'awake');
+  assert.equal(inGap.nextBoundary.localDateTime, '2026-12-24T23:00:00');
+  assert.equal(inGap.nextBoundary.toPhase, 'sleep-window');
+  const afterGap = resolveAt(shanghaiProfile, [separatedOverride], Date.parse('2026-12-24T23:00:00.001+08:00'));
+  assert.equal(afterGap.phase, 'sleep-window');
+  assert.equal(afterGap.nextBoundary.localDateTime, '2026-12-25T07:00:00');
+});
+
 test('A1 nextHeartbeatAfter: sample gives next day 07:30, skips 8 candidates and does not catch up', () => {
   const next = nextHeartbeatAfter({ anchorUtcMs: sampleAnchor, intervalMs: 3600000, nowUtcMs: sampleNow, profile: shanghaiProfile });
   assert.equal(next.ok, true);

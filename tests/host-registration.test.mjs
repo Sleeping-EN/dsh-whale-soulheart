@@ -75,7 +75,7 @@ async function callApply(dir, { withTools }) {
   }
 }
 
-test('Host apply registers the thirteen approval-controlled setup, schedule and daily-plan tools and disposes them', async () => {
+test('Host apply registers the eighteen setup, schedule, daily-plan and routine tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -85,6 +85,8 @@ test('Host apply registers the thirteen approval-controlled setup, schedule and 
       'soulheart_schedule_verify', 'soulheart_schedule_undo',
       'soulheart_daily_preview', 'soulheart_daily_apply',
       'soulheart_daily_verify', 'soulheart_daily_undo',
+      'soulheart_routine_preview', 'soulheart_routine_migration_preview',
+      'soulheart_routine_apply', 'soulheart_routine_verify', 'soulheart_routine_undo',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -93,7 +95,7 @@ test('Host apply registers the thirteen approval-controlled setup, schedule and 
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 13);
+    assert.equal(run.stats.toolDisposals, 18);
   });
 });
 

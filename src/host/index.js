@@ -18,6 +18,7 @@ import { createSchedulePlanService } from './schedule-plan-service.js';
 import { createDailyPlanService } from './daily-plan-service.js';
 import { createChangeService } from './change-service.js';
 import { createSoulheartAgentTools } from './agent-tools.js';
+import { createRoutineService, defaultRoutineConfigPath } from './routine-service.js';
 
 export const name = 'soulheart-prototype';
 
@@ -40,15 +41,21 @@ export function apply(ctx) {
     dataService, historyPath: path.join(changeHistoryDir, 'daily-plan-history.json'),
   });
   const changeService = createChangeService({ setupService, scheduleService, dailyService });
+  const routineService = createRoutineService({
+    dataService,
+    configPath: defaultRoutineConfigPath({ settingsPath, env }),
+    historyPath: path.join(changeHistoryDir, 'a-routine-plan-history.json'),
+  });
   const rpcService = {
     ...dataService,
     snapshot: async () => {
       const data = await dataService.snapshot();
       const view = changeService.viewState();
-      return { ...data, ...view };
+      const routine = await routineService.viewState(data);
+      return { ...data, ...view, routine };
     },
   };
-  registerSoulheartRpc(ctx, rpcService, changeService);
+  registerSoulheartRpc(ctx, rpcService, changeService, routineService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -56,7 +63,7 @@ export function apply(ctx) {
   ctx.inject(['tools'], (scope) => {
     const tools = scope.tools ?? scope.get?.('tools');
     if (!tools || typeof tools.register !== 'function') return;
-    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService, dailyService });
+    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService, dailyService, routineService });
     const disposeTools = agentTools.register(tools);
     scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
   });

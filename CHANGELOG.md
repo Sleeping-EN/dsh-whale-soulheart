@@ -8,9 +8,9 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased] — 4.2.0 A1 candidate (2026-12-23, not released)
+## [Unreleased] — 4.2.0 A1+A2 candidate (2026-12-23, not released)
 
-> 仅在 `feature/4.2.0-a-routines`；未合并 main、未打 tag、未发布。包版本暂仍为 4.1.1（等待 4.1.1 发布决定）。本条目只覆盖 A1 纯计算与只读预览；心跳默认关闭，未接真实调度。
+> 仅在 `feature/4.2.0-a-routines`；未合并 main、未打 tag、未发布。包版本暂仍为 4.1.1（等待 4.1.1 发布决定）。本条目覆盖 A1 纯计算与 A2 独立配置闭环；心跳默认关闭，未接真实调度。
 
 ### Added
 
@@ -18,7 +18,20 @@
 - **DST 边界**：周期 gap 顺延到同日首个有效时刻、ambiguous 取较早实例；顺延后窗口长度为零则报无效并停止该次触发（`invalid-sleep-window`），不推成全天。显式 override 接受已解析的 UTC 开始/结束（不替用户猜重复时刻）。
 - **用户只读预览** `npm run a1:preview`（`scripts/preview-rhythm.mjs` + `src/core/rhythm-preview.js`）：默认样例显示 Asia/Shanghai、跨日 23:00→07:00、23:15 计划睡眠窗、下一次预计 07:30（跳过8个候选，不补发），并显示下一次边界 UTC、DST 请求→实际顺延；CLI 的 `--now`/`--anchor` 强制带 Z 或 ±HH:MM 偏移，显式重复时刻列出两种偏移并要求选择；无文件/宿主/模型/网络副作用。
 - `docs/4.2/4.2.0-a1-rhythm-window.md` 记录操作步骤、输入输出与边界；`tests/rhythm-window.test.mjs` 覆盖所述 A1 样例、DST/override/搜索限制/预览/CLI。
-- 本地验证：A1 测试 **13/13**；全量 `npm run check` **214/214**（Windows Node 24.21）。
+- 本地验证：A1 验收时测试 **13/13**、全量 **214/214**；A2 与 A1-01 回归加入后全量 `npm run check` **235/235**（Windows Node 24.21）。
+
+### A2 — A 独立作息配置闭环（unreleased）
+
+- **独立 A 配置** 默认 `$DSH_HOME/soulheart/a-routine.json`（`SOULHEART_ROUTINE_FILE` 可覆盖），包含 timeZone/sleepAt/wakeAt/overrides/preview 周期偏好；**不是 rhythm.json**，A 配置存在后是唯一生效来源。预览锚点/周期只用于只读预测，不是 A3 启用锚点。
+- **共享服务入口** `src/host/routine-service.js` + RPC：`routine.preview` / `previewText` / `migrationPreview` / `cancel` / `apply` / `verify` / `undo`，Dashboard 与 Agent 共用校验/计划/历史；`routine.apply/undo` 必须 `confirm:true`，Agent 必须 Host 审批。
+- **自然语言**：`src/core/routine-request.js` 解析“以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点”为常规 23:00–07:00、当晚覆盖 12-24 01:00–09:00；Agent tools `soulheart_routine_preview`、`..._migration_preview`、`..._apply`、`..._verify`、`..._undo`。
+- **Dashboard 作息 tab**：当前 A 配置与只读预测（时区/日期/常规与临时窗口/计划静默状态/预计心跳）、自然语言/字段预览、取消预览、确认保存、旧 rhythm 迁移预览、修改记录撤销；中英字典与 source/dictionary 断言。
+- **旧 rhythm 兼容**：只读展示旧 sleep/wake，迁移须显式选时区，迁移先预览；apply/undo 从不改旧 rhythm.json。无配置时旧 rhythm 不会冒充 A 生效来源。
+- **状态**：取消/预览不写盘；过期/旧 revision/写失败/后续修改冲突都有结构化错误且不覆盖；撤销恢复原 A 配置 exact text（原先没有 A 配置则移除）；`grantsSchedulingAuthority:false`、`heartbeatEnabled:false` 始终如此。
+- **A1-01 修复**：`resolveAt` 遇首尾相接窗口沿链找到真正下一次清醒边界（前1ms/边界/后1ms 都静默，下一次 25 日 07:00，心跳仍 07:30）；1 分钟间隔仍显示真实清醒。
+- `npm run a2:demo` 隔离演示完整 取消→确认保存→重启读回→Dashboard 核对→撤销；`docs/4.2/4.2.0-a2-routine-config.md` 记录操作与失败数据状态。
+- **独立复审加固**：cancel/apply/undo 同实例串行队列 + 计划历史锁，取消与写入不能同时成功；迁移预览记下旧 `state.revision`/source，apply 时源已变返回 `stale-migration-source`；Agent apply/undo 审批摘要显示完整 before/after（常规时间、时区、每条临时窗口本地时间、预览周期/锚点）；`validateRoutineConfig` 对全部 overrides 做邻域重叠校验（不依赖32日预测地平线）；snapshot 的 heartbeat 区分 `a2Activation/schedulingAuthority` 与宿主只读 `observed:{status,taskCount}`；Dashboard 显示 historyWarning、宿主观测与预览本地日期时间并补齐 tabpanel ARIA；DST ambiguous 提示不再承诺不存在的偏移选择。
+- **二轮复核补充**：重叠校验覆盖 override 实际起止日期（长跨度不再漏 D+2 及以后）；迁移写入后再次核对旧 rhythm source/revision，若在写窗口内被改则回滚新 A 配置并返回 `stale-migration-source`；自然语言将“睡醒”识别为醒来、“晚上 12 点”映射 00:00；新增相应回归。
 
 ## [4.1.1] - 2026-12-23 (unreleased candidate)
 

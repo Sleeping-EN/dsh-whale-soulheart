@@ -4,6 +4,7 @@
  * ask the host approval service, and only `allowed-once` reaches the service.
  */
 import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { formatLocalDateTime } from '../core/rhythm-window.js';
 
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
 const EMPTY_PARAMETERS = { type: 'object', properties: {}, additionalProperties: false };
@@ -24,6 +25,23 @@ function planIdFrom(args) {
   return args && typeof args.planId === 'string' && args.planId.trim().length > 0
     ? args.planId.trim()
     : null;
+}
+
+function routineLocalText(utcMs, timeZone) {
+  const value = formatLocalDateTime(utcMs, timeZone);
+  return value === null ? String(utcMs) : value.replace('T', ' ');
+}
+
+/** Complete user-visible content of a routine config for the final approval gate. */
+function routineConfigSummary(config, language = 'en') {
+  const overrides = Array.isArray(config?.overrides) ? config.overrides : [];
+  const temp = overrides.length > 0
+    ? overrides.map((item) => `${item.windowStartDate}: ${routineLocalText(item.startUtcMs, config.timeZone)} → ${routineLocalText(item.endUtcMs, config.timeZone)}`).join('; ')
+    : (language === 'zh' ? '无' : 'none');
+  if (language === 'zh') {
+    return `常规 ${config.sleepAt} 入睡 → ${config.wakeAt} 醒来；时区 ${config.timeZone}；预览周期每 ${config.preview.intervalMinutes} 分钟、预览锚点 ${config.preview.anchorLocalTime}；临时窗口：${temp}`;
+  }
+  return `regular sleep ${config.sleepAt} → wake ${config.wakeAt}; time zone ${config.timeZone}; preview every ${config.preview.intervalMinutes} minutes anchored at ${config.preview.anchorLocalTime}; temporary windows: ${temp}`;
 }
 
 async function askApproval(ctx, exec, toolName, reason, displayReason) {
@@ -52,7 +70,7 @@ async function askApproval(ctx, exec, toolName, reason, displayReason) {
   }
 }
 
-export function createSoulheartAgentTools({ ctx, setupService, scheduleService = null, dailyService = null }) {
+export function createSoulheartAgentTools({ ctx, setupService, scheduleService = null, dailyService = null, routineService = null }) {
   function safe(work) {
     return async (args, exec) => {
       try {
@@ -357,6 +375,115 @@ export function createSoulheartAgentTools({ ctx, setupService, scheduleService =
           if (approval.code) return result(approval.code);
           if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
           return await dailyService.undoPlan(planId, { approvalOutcome: approval.outcome });
+        }),
+      },
+    );
+  }
+
+  if (routineService) {
+    definitions.push(
+      {
+        name: 'soulheart_routine_preview',
+        description: 'Preview an A2 routine from a natural-language request such as “以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点”. Does not write any file, create a task, send a message, grant scheduling authority or enable the heartbeat. Returns a short-lived planId, before/after config and a read-only forecast with timeZone, regular windows, temporary overrides, planned sleep phase and next expected heartbeat. Pass the user request verbatim; timeZone is optional when an A routine already exists.',
+        parameters: {
+          type: 'object', additionalProperties: false, required: ['request'],
+          properties: {
+            request: { type: 'string', description: 'The user’s natural-language routine request, verbatim.' },
+            timeZone: { type: 'string', description: 'Optional IANA time zone (for example Asia/Shanghai), required on first use or migration when no A routine exists.' },
+          },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => {
+          const input = args && typeof args === 'object' ? args : {};
+          if (typeof input.request !== 'string' || !input.request.trim()) return result('invalid-routine-request');
+          return await routineService.previewText({
+            request: input.request,
+            ...(typeof input.timeZone === 'string' && input.timeZone.trim() ? { timeZone: input.timeZone.trim() } : {}),
+          });
+        }),
+      },
+      {
+        name: 'soulheart_routine_migration_preview',
+        description: 'Preview creating the independent A2 routine from the currently selected legacy rhythm.json sleep_at/wake_at, with an explicit IANA time zone (legacy rhythm has no time zone field). Read-only; only available while no A routine config exists. The old rhythm.json is never modified. Does not grant scheduling authority or enable the heartbeat.',
+        parameters: {
+          type: 'object', additionalProperties: false, required: ['timeZone'],
+          properties: { timeZone: { type: 'string', description: 'Explicit IANA time zone for interpreting the legacy local times.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => routineService.previewMigration({
+          timeZone: args && typeof args.timeZone === 'string' ? args.timeZone.trim() : undefined,
+        })),
+      },
+      {
+        name: 'soulheart_routine_apply',
+        description: 'Apply an A2 routine preview (including a legacy migration preview) created by soulheart_routine_preview or soulheart_routine_migration_preview. The Host shows the user an approval prompt; this tool cannot supply approval itself. Rechecks the base revision and verifies the write. Saving only changes the independent A routine config: it does not authorize scheduling, does not enable a heartbeat, and does not create or modify any DSH task.',
+        parameters: {
+          type: 'object', additionalProperties: false, required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_routine_preview or soulheart_routine_migration_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          const described = preflight(routineService, planId, 'apply');
+          if (!described.ok) return described;
+          const { plan } = described;
+          const beforeEn = plan.before.exists ? routineConfigSummary(plan.before.config, 'en') : 'no A routine yet';
+          const afterEn = routineConfigSummary(plan.after, 'en');
+          const beforeZh = plan.before.exists ? routineConfigSummary(plan.before.config, 'zh') : '没有 A 配置';
+          const afterZh = routineConfigSummary(plan.after, 'zh');
+          const migration = plan.kind === 'migrate-rhythm-routine' ? ' (migrating the legacy rhythm.json sleep/wake fields)' : '';
+          const migrationZh = plan.kind === 'migrate-rhythm-routine' ? '（从旧 rhythm.json 迁移入睡/起床字段）' : '';
+          const reason = `Allow Soulheart to save the A2 routine configuration in ${plan.targetPath}?${migration} Before: ${beforeEn}. After: ${afterEn}. This is a configuration-only save: it does not authorize scheduling, enable the heartbeat or create a DSH task.`;
+          const approval = await askApproval(ctx, exec, 'soulheart_routine_apply', reason, {
+            en: reason,
+            zh: `允许 Soulheart 将 A2 独立作息配置保存到 ${plan.targetPath} 吗？${migrationZh}修改前：${beforeZh}。将保存为：${afterZh}。这只是配置保存，不授予持续调度权限、不启用心跳、不创建 DSH 任务。`,
+          });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await routineService.applyPlan(planId, { approvalOutcome: approval.outcome });
+        }),
+      },
+      {
+        name: 'soulheart_routine_verify',
+        description: 'Read back and verify that the independent A2 routine config still matches an applied routine plan revision and full configuration. Read-only; never enables scheduling.',
+        parameters: {
+          type: 'object', additionalProperties: false, required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_routine_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          return await routineService.verifyPlan(planId);
+        }),
+      },
+      {
+        name: 'soulheart_routine_undo',
+        description: 'Undo an applied independent A2 routine change. Requires a new Host approval prompt and only proceeds if the current config is still the exact revision created by this plan; it restores the exact previous A routine text (or removes the A config if it did not exist before). It never edits rhythm.json, grants scheduling authority or enables the heartbeat.',
+        parameters: {
+          type: 'object', additionalProperties: false, required: ['planId'],
+          properties: { planId: { type: 'string', description: 'The planId returned by soulheart_routine_preview.' } },
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const planId = planIdFrom(args);
+          if (!planId) return result('plan-id-required');
+          const described = preflight(routineService, planId, 'undo');
+          if (!described.ok) return described;
+          const { plan } = described;
+          const currentEn = routineConfigSummary(plan.after, 'en');
+          const restoreEn = plan.before.exists ? routineConfigSummary(plan.before.config, 'en') : 'remove the A routine config (it did not exist before)';
+          const currentZh = routineConfigSummary(plan.after, 'zh');
+          const restoreZh = plan.before.exists ? routineConfigSummary(plan.before.config, 'zh') : '移除 A 配置（修改前没有 A 配置）';
+          const reason = `Allow Soulheart to undo the A2 routine change in ${plan.targetPath}? Current: ${currentEn}. Restore: ${restoreEn}. It only proceeds if no later revision replaced this change, and it does not change rhythm.json or scheduling.`;
+          const approval = await askApproval(ctx, exec, 'soulheart_routine_undo', reason, {
+            en: reason,
+            zh: `允许 Soulheart 撤销这次 A2 独立作息配置修改并恢复先前的 A 配置吗？当前：${currentZh}。撤销后：${restoreZh}。只有当前仍是本次修改的 revision 时才执行；不会修改 rhythm.json 或授权调度。`,
+          });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await routineService.undoPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
     );

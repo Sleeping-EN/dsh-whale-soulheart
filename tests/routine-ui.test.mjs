@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fsp from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const clientFile = fileURLToPath(new URL('../src/client/index.js', import.meta.url));
+const source = await fsp.readFile(clientFile, 'utf8');
+
+test('A2 Dashboard exposes a routine tab wired to the shared preview/apply/cancel/undo/migration service', () => {
+  assert.match(source, /id: 'soulheart-tab-button-routine'/);
+  assert.match(source, /const isRoutine = activeTab === 'routine';/);
+  assert.match(source, /isRoutine\s*\n\s*\? h\(RoutinePanel, \{ t, data, loading, error, call, onSnapshot \}\)/);
+  for (const method of ['routine.previewText', 'routine.preview', 'routine.migrationPreview', 'routine.cancel', 'routine.apply', 'routine.undo']) {
+    assert.equal(source.includes(`call('${method}'`), true, `Dashboard must call ${method}`);
+  }
+  assert.match(source, /call\('routine\.apply', \{ planId: plan\.planId, confirm: true \}\)/);
+  assert.match(source, /call\('routine\.undo', \{ planId, confirm: true \}\)/);
+  assert.match(source, /call\('routine\.cancel', \{ planId: plan\.planId \}\)/);
+  assert.match(source, /routine\.previewText/);
+  assert.match(source, /t\('routine\.heartbeatOff'\)/);
+  assert.match(source, /不授予持续调度权限/);
+  assert.match(source, /心跳激活默认关闭/);
+  assert.match(source, /role: 'tabpanel', id: 'soulheart-tab-routine'/);
+  assert.match(source, /routine\.historyWarning/);
+  assert.match(source, /旧 rhythm\.json 只读迁移|旧 rhythm\.json/);
+});
+
+test('A2 routine UI dictionary has matching Chinese and English keys, including all static t() references', () => {
+  const zhStart = source.indexOf('zh: {');
+  const enStart = source.indexOf('en: {', zhStart);
+  const dictEnd = source.indexOf('\n    };', enStart);
+  assert.ok(zhStart >= 0 && enStart > zhStart && dictEnd > enStart);
+  const zhBlock = source.slice(zhStart, enStart);
+  const enBlock = source.slice(enStart, dictEnd);
+  const keysOf = (block) => [...block.matchAll(/^\s*'([^']+)':/gm)].map((match) => match[1]);
+  const zhKeys = new Set(keysOf(zhBlock));
+  const enKeys = new Set(keysOf(enBlock));
+  const zhRoutine = [...zhKeys].filter((key) => key === 'tab.routine' || key.startsWith('routine.')).sort();
+  const enRoutine = [...enKeys].filter((key) => key === 'tab.routine' || key.startsWith('routine.')).sort();
+  assert.deepEqual(enRoutine, zhRoutine, 'routine keys must exist in both locales');
+
+  const referenced = new Set([...source.matchAll(/t\('((?:routine\.|tab\.routine)[^']*)'/g)].map((match) => match[1]));
+  for (const key of referenced) assert.equal(zhKeys.has(key), true, `missing Chinese dictionary key ${key}`);
+  for (const key of ['routine.status.missing', 'routine.status.valid', 'routine.status.invalid', 'routine.status.unreadable',
+    'routine.status.applied', 'routine.status.undone', 'routine.status.previewed',
+    'routine.source.structured', 'routine.source.natural-language', 'routine.source.legacy-rhythm',
+    'routine.phaseSleep', 'routine.phaseAwake']) {
+    assert.equal(zhKeys.has(key), true, `missing dynamic key ${key}`);
+    assert.equal(enKeys.has(key), true, `missing English dynamic key ${key}`);
+  }
+});

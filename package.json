@@ -71,6 +71,7 @@
     "document": "node scripts/document-mode.mjs",
     "document:ui": "node scripts/document-mode-ui.mjs",
     "a1:preview": "node scripts/preview-rhythm.mjs",
+    "a2:demo": "node scripts/demo-routine-a2.mjs",
     "test": "node --test",
     "check": "node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
   },

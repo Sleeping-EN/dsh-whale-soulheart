@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -81,6 +81,16 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null) {
     if (changeService) handlers['changes.undo'] = (payload) => changeService.undo(payload.planId, payload);
     if (changeService) handlers['changes.resetHistory'] = (payload) => changeService.resetHistory(payload);
     if (changeService) handlers['changes.clearHistory'] = (payload) => changeService.clearHistory(payload);
+            if (routineService) {
+              handlers['routine.preview'] = (payload) => routineService.previewRoutine(payload);
+              handlers['routine.previewText'] = (payload) => routineService.previewText(payload);
+              handlers['routine.migrationPreview'] = (payload) => routineService.previewMigration(payload);
+              handlers['routine.describe'] = (payload) => routineService.describePlan(payload.planId);
+              handlers['routine.cancel'] = (payload) => routineService.cancelPreview(payload.planId);
+              handlers['routine.apply'] = (payload) => routineService.applyPlanForUser(payload.planId, { confirm: payload.confirm });
+              handlers['routine.verify'] = (payload) => routineService.verifyPlan(payload.planId);
+              handlers['routine.undo'] = (payload) => routineService.undoPlanForUser(payload.planId, { confirm: payload.confirm });
+            }
             const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;
             if (typeof handler !== 'function') {
               result = failure('soulheart/unknown-method', 'Unknown method.');

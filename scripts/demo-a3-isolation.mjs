@@ -1,42 +1,43 @@
 #!/usr/bin/env node
 /**
- * A3 isolation-only walkthrough. It never imports or calls the DSH schedule
- * service: only a fresh temp A config, a synthetic session id, a JSON ledger
- * and an in-memory simulated sink exist. Counts printed below are synthetic
- * unless they say "real host tasks" (which remain zero).
+ * A3 isolation-only walkthrough, now driven by the authorization anchor.
+ *
+ * No DSH schedule import/call. Only a temp A config, host-owned identity
+ * context, synthetic session id, JSON ledger and in-memory simulated sink.
  */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRoutineService } from '../src/host/routine-service.js';
 import { createA3Isolation } from '../src/host/a3-isolation.js';
+import { createA3HostContext } from '../src/host/a3-host-context.js';
 
 const ZONE = 'Asia/Shanghai';
 const SESSION = 'synthetic-session-a3-demo';
-const text = (value) => String(value ?? '').replace('T', ' ').replace(/(\d{2}:\d{2}):\d{2}$/, '$1');
-
-let dir;
-let tick = Date.parse('2026-12-23T22:00:00+08:00');
-const nowNumber = () => tick;
-const nowDate = () => new Date(tick);
-const setNow = (iso) => { tick = Date.parse(iso); };
+const iso = (ms) => new Date(ms).toISOString();
+const short = (value) => String(value ?? '').slice(0, 12) + (String(value ?? '').length > 12 ? '…' : '');
 const decisionText = (decisions) => decisions.map((item) => `${item.reason}${item.simulatedSinkCalled ? '→合成sink' : '→拦截'}`).join('; ');
 
+let dir;
+let tick = Date.parse('2026-12-23T21:15:00+08:00');
+const nowNumber = () => tick;
+const nowDate = () => new Date(tick);
+const setNow = (isoText) => { tick = Date.parse(isoText); };
+
 try {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'soulheart-a3-isolation-'));
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'soulheart-a3-anchor-'));
   const configPath = path.join(dir, 'a-routine.json');
   const ledgerPath = path.join(dir, 'a3-isolation-ledger.json');
-  console.log('A3 隔离验证（临时目录；合成会话；无真实 DSH 调度调用）');
-  console.log('固定起点：2026-12-23 22:00 Asia/Shanghai\n');
+  const hostStatePath = path.join(dir, 'host-owned', 'a3-host-context.json');
+  console.log('A3 隔离验证（anchor 自动算周期；临时配置；合成会话；无真实 DSH 调度调用）');
+  console.log('固定起点：2026-12-23 21:15 Asia/Shanghai；常规睡眠 23:00–07:00\n');
 
-  // First save a real A2 routine config in this temp area. Saving config is
-  // not authorization: no A3 activation or task should exist after this step.
   const dataService = {
     snapshot: async () => ({ state: { status: 'missing', source: null, data: null }, heartbeat: { status: 'unavailable', tasks: [] } }),
   };
   const routine = createRoutineService({
     dataService, configPath, historyPath: path.join(dir, 'a-routine-plan-history.json'), now: nowDate,
-    makeId: () => 'a3-demo-save',
+    makeId: () => 'a3-anchor-save',
   });
   const preview = await routine.previewRoutine({
     timeZone: ZONE, sleepAt: '23:00', wakeAt: '07:00',
@@ -46,122 +47,106 @@ try {
   const saved = await routine.applyPlanForUser(preview.plan.planId, { confirm: true });
   if (!saved.ok) throw new Error(`A2 save failed: ${saved.code}`);
   const afterSave = await routine.viewState();
-  let harness = createA3Isolation({ configPath, ledgerPath, now: nowNumber, label: 'a3-demo' });
+
+  let hostContext = createA3HostContext({ statePath: hostStatePath });
+  let harness = createA3Isolation({ configPath, ledgerPath, now: nowNumber, hostContext, label: 'anchor-demo' });
   let status = await harness.status();
-
   console.log('[1] 保存 A 配置（不授予调度权限）');
-  console.log(`A2 保存成功=${saved.applied}; heartbeat.a2Activation=${afterSave.heartbeat.a2Activation}; schedulingAuthority=${afterSave.heartbeat.schedulingAuthority}`);
-  console.log(`保存后隔离状态：activation=${status.activation}; taskCount=${status.taskCount}; simulatedSinkCalls=${status.queue.simulatedSinkCalls}`);
-  console.log('真实 host 任务改动数：0（隔离 harness 未连接 schedule）\n');
+  console.log(`A2 saved=${saved.applied}; heartbeat.a2Activation=${afterSave.heartbeat.a2Activation}; schedulingAuthority=${afterSave.heartbeat.schedulingAuthority}`);
+  console.log(`保存后：activation=${status.activation}; syntheticTaskCount=${status.taskCount}; simulatedSinkCalls=${status.queue.simulatedSinkCalls}; host-owned context exists=true\n`);
 
-  setNow('2026-12-23T22:05:00+08:00');
-  const authorization = await harness.authorize({ sessionId: SESSION });
-  if (!authorization.ok) throw new Error(`authorize failed: ${authorization.code}`);
-  console.log('[2] 明确授权启用（合成）');
-  console.log(`activation=${authorization.activation.activationId}; status=${authorization.activation.status}; authVersion=${authorization.activation.authorizationVersion}`);
-  console.log(`session=${authorization.activation.sessionId}; anchorUtcMs=${authorization.activation.anchorUtcMs} (${new Date(authorization.activation.anchorUtcMs).toISOString()})`);
-  console.log(`合成任务=${authorization.activation.taskId}; realScheduling=${authorization.realScheduling}; realHostTaskMutations=${authorization.realHostTaskMutations}\n`);
+  setNow('2026-12-23T21:30:00+08:00');
+  const firstAuth = await harness.authorize({ sessionId: SESSION, intervalMinutes: 30 });
+  if (!firstAuth.ok) throw new Error(`authorize failed: ${firstAuth.code}`);
+  const firstDue = await harness.nextDueAt({ afterUtcMs: tick });
+  console.log('[2] 明确授权（合成）——anchor 生成下一个周期');
+  console.log(`anchorUtcMs=${iso(firstAuth.activation.anchorUtcMs)}; intervalMinutes=${firstAuth.activation.intervalMinutes}; nextDue=${iso(firstDue.dueAtUtcMs)}`);
+  console.log(`下一步由 anchor+cadence 算出，不是调用方给的 due；hostIdentity=${short(firstAuth.activation.hostIdentity)}; configIdentity=${short(firstAuth.activation.configIdentity)}; authVersion=${firstAuth.activation.authorizationVersion}\n`);
 
-  setNow('2026-12-23T22:30:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  const afterEnqueue = await harness.status();
-  console.log('[3] 内部触发入队（入队≠送达）');
-  console.log(`queued=${afterEnqueue.queue.queued}; simulatedSinkCalls=${afterEnqueue.queue.simulatedSinkCalls}`);
+  const firstQueued = await harness.scheduleNextPeriod({ afterUtcMs: tick });
+  const duplicate = await harness.scheduleNextPeriod({ afterUtcMs: tick });
+  const secondHost = createA3HostContext({ statePath: hostStatePath });
+  const restartedForDedupe = createA3Isolation({ configPath, ledgerPath, now: nowNumber, hostContext: secondHost, label: 'dedupe-restart' });
+  const duplicateAfterRestart = await restartedForDedupe.enqueueTrigger({ dueAtUtcMs: firstDue.dueAtUtcMs });
+  console.log('[3] 同一周期重复入队（含重启后的重复提交）');
+  console.log(`第一次 queued=${firstQueued.queued}; due=${iso(firstQueued.dueAtUtcMs)}; periodId=${short(firstQueued.periodId)}`);
+  console.log(`同实例再次 queued=${duplicate.queued}, duplicate=${duplicate.duplicate}; 重启后重复 queued=${duplicateAfterRestart.queued}, duplicate=${duplicateAfterRestart.duplicate}; 同 periodId=${duplicateAfterRestart.periodId === firstQueued.periodId}\n`);
+
+  setNow('2026-12-23T22:00:00+08:00');
   let processed = await harness.processDue();
-  console.log(`到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}\n`);
+  console.log('[4] anchor 算出的 22:00 到期，正常处理一次');
+  console.log(`decisions=${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}`);
+  const again = await harness.processDue();
+  console.log(`重复 processDue 本 run decisions=${again.decisions.length}, sink=${again.simulatedSinkCallsThisRun}（不重复）\n`);
 
-  setNow('2026-12-23T22:31:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: Date.parse('2026-12-23T22:45:00+08:00') });
+  const nextPeriod = await harness.scheduleNextPeriod({ afterUtcMs: tick });
+  setNow('2026-12-23T22:01:00+08:00');
+  await harness.revoke();
+  setNow('2026-12-23T22:30:00+08:00');
+  processed = await harness.processDue();
+  console.log('[5] 下一周期 22:30 先入队，之后撤权');
+  console.log(`nextDue=${iso(nextPeriod.dueAtUtcMs)}; 撤权后到期 ${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}（不增）\n`);
+
   setNow('2026-12-23T22:32:00+08:00');
+  const secondAuth = await harness.authorize({ sessionId: SESSION, intervalMinutes: 10 });
+  if (!secondAuth.ok) throw new Error(`reauthorize failed: ${secondAuth.code}`);
+  const secondPeriod = await harness.scheduleNextPeriod({ afterUtcMs: tick });
+  const copyConfigPath = path.join(dir, 'a-routine-copy.json');
+  const copyLedgerPath = path.join(dir, 'a3-isolation-ledger-copy.json');
+  await fs.copyFile(configPath, copyConfigPath);
+  await fs.copyFile(ledgerPath, copyLedgerPath);
+  const copyHarness = createA3Isolation({
+    configPath: copyConfigPath, ledgerPath: copyLedgerPath, now: nowNumber,
+    hostContext: createA3HostContext({ statePath: hostStatePath }), label: 'copied-config-ledger',
+  });
+  setNow('2026-12-23T22:42:00+08:00');
+  const copyResult = await copyHarness.processDue();
+  console.log('[6] 重新授权 interval=10 后，下一周期由 anchor 算到 22:42；复制配置与账本到新路径');
+  console.log(`同源 due=${iso(secondPeriod.dueAtUtcMs)}; 复制后到期 ${decisionText(copyResult.decisions)}; 复制实例本次新 sink=${copyResult.simulatedSinkCallsThisRun}（累计台账值=${copyResult.simulatedSinkCalls}）`);
+  const originalAtDue = await harness.processDue();
+  console.log(`原配置授权到期 ${decisionText(originalAtDue.decisions)}; simulatedSinkCalls=${originalAtDue.simulatedSinkCalls}\n`);
+
+  const backupLedger = await harness.scheduleNextPeriod({ afterUtcMs: tick });
+  setNow('2026-12-23T22:43:00+08:00');
+  const oldLedger = await fs.readFile(ledgerPath, 'utf8');
   await harness.revoke();
-  setNow('2026-12-23T22:45:00+08:00');
-  processed = await harness.processDue();
-  console.log('[4] 已入队后撤权（旧回调在可见投递前被拦截）');
-  console.log(`撤销后到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}\n`);
+  await fs.writeFile(ledgerPath, oldLedger, 'utf8');
+  const restored = createA3Isolation({
+    configPath, ledgerPath, now: nowNumber,
+    hostContext: createA3HostContext({ statePath: hostStatePath }), label: 'old-ledger-restored',
+  });
+  setNow('2026-12-23T22:52:00+08:00');
+  processed = await restored.processDue();
+  const restoredStatus = await restored.status();
+  console.log('[7] 保存旧账本备份 → 撤权 → 把旧账本恢复回同一路径');
+  console.log(`旧备份下一 due=${iso(backupLedger.dueAtUtcMs)}; 恢复后到期 ${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}`);
+  console.log(`恢复账本 activation.status=${restoredStatus.activation.status}; host-owned activationTombstoned=${restoredStatus.hostContext.activationTombstoned}（宿主墓碑胜出）\n`);
 
-  setNow('2026-12-23T22:46:00+08:00');
-  const second = await harness.authorize({ sessionId: SESSION });
-  await harness.enqueueTrigger({ dueAtUtcMs: Date.parse('2026-12-23T22:55:00+08:00') });
-  setNow('2026-12-23T22:48:00+08:00');
-  await harness.pause();
-  setNow('2026-12-23T22:49:00+08:00');
-  const resumed = await harness.resume();
-  console.log('[5] 暂停后恢复（授权版本递增；旧回调失效）');
-  console.log(`新 authVersion=${resumed.activation.authorizationVersion}; anchorUtcMs 仍=${resumed.activation.anchorUtcMs}`);
-  setNow('2026-12-23T22:55:00+08:00');
-  processed = await harness.processDue();
-  console.log(`旧回调到期：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}`);
-  setNow('2026-12-23T22:56:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  processed = await harness.processDue();
-  console.log(`恢复后的新回调：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}\n`);
-
-  setNow('2026-12-23T23:30:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  processed = await harness.processDue();
-  console.log('[6] 静默窗口拦截');
-  console.log(`到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}\n`);
-
-  setNow('2026-12-23T23:31:00+08:00');
-  await harness.simulateTaskPause(second.activation.taskId, { nowUtcMs: tick });
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  processed = await harness.processDue();
-  console.log('[7] 手动停用合成任务（不是暂停授权；gate 发现 task-disabled）');
-  console.log(`到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}`);
-  await harness.simulateTaskResume(second.activation.taskId, { nowUtcMs: tick });
-
-  setNow('2026-12-23T23:32:00+08:00');
-  await harness.simulateTaskDeletion(second.activation.taskId, { nowUtcMs: tick });
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  processed = await harness.processDue();
-  console.log('[8] 手动删除合成任务（gate 发现 task-missing，不自动重建）');
-  console.log(`到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}`);
-  await harness.pause();
-  const resumeAfterDelete = await harness.resume();
-  console.log(`resumeAfterDelete.code=${resumeAfterDelete.code}\n`);
-
-  setNow('2026-12-23T23:33:00+08:00');
-  await harness.revoke();
-  setNow('2026-12-23T23:34:00+08:00');
-  const third = await harness.authorize({ sessionId: SESSION });
-  const configText = await fs.readFile(configPath, 'utf8');
-  const changed = JSON.parse(configText);
-  changed.preview.intervalMinutes = 30;
-  await fs.writeFile(configPath, `${JSON.stringify(changed, null, 2)}\n`, 'utf8');
-  setNow('2026-12-23T23:35:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: tick });
-  processed = await harness.processDue();
-  console.log('[9] 配置切换后旧配置绑定的激活回调');
-  console.log(`到期处理：${decisionText(processed.decisions)}; simulatedSinkCalls=${processed.simulatedSinkCalls}\n`);
-
-  setNow('2026-12-23T23:36:00+08:00');
-  await harness.revoke();
-  setNow('2026-12-23T23:37:00+08:00');
-  const fourth = await harness.authorize({ sessionId: SESSION });
-  const due = Date.parse('2026-12-24T07:05:00+08:00');
-  await harness.enqueueTrigger({ dueAtUtcMs: due });
-  console.log('[10] 重启对账（旧实例停止；新实例读同一隔离 ledger）');
-  console.log(`重启前队列到期=${new Date(due).toISOString()}；重启前 simulatedSinkCalls=${(await harness.status()).queue.simulatedSinkCalls}`);
-
-  setNow('2026-12-24T07:10:00+08:00');
-  const restarted = createA3Isolation({ configPath, ledgerPath, now: nowNumber, label: 'a3-demo-restarted' });
+  await restored.revoke({ nowUtcMs: tick });
+  const thirdAuth = await restored.authorize({ sessionId: SESSION, intervalMinutes: 10 });
+  if (!thirdAuth.ok) throw new Error(`post-tombstone authorize failed: ${thirdAuth.code}`);
+  const afterRestartDue = await restored.scheduleNextPeriod({ afterUtcMs: tick });
+  setNow('2026-12-23T23:03:00+08:00');
+  const restarted = createA3Isolation({
+    configPath, ledgerPath, now: nowNumber,
+    hostContext: createA3HostContext({ statePath: hostStatePath }), label: 'restart-overdue',
+  });
   const reconciled = await restarted.reconcileAfterRestart();
-  console.log(`对账结果：${decisionText(reconciled.decisions)}; overdueBlocked=${reconciled.overdueBlocked}; simulatedSinkCalls=${reconciled.simulatedSinkCalls}`);
+  console.log('[8] 重新确认授权后，下一次 23:02 到期；23:03 重启对账');
+  console.log(`新 anchor=${iso(thirdAuth.activation.anchorUtcMs)}; 下一 due=${iso(afterRestartDue.dueAtUtcMs)}; 重启对账 ${decisionText(reconciled.decisions)}; overdueBlocked=${reconciled.overdueBlocked}; simulatedSinkCalls=${reconciled.simulatedSinkCalls}\n`);
 
   status = await restarted.status();
-  console.log('\n[11] 只读状态与真实边界');
+  console.log('[9] 只读状态与真实边界');
   console.log(JSON.stringify({
     isolationOnly: status.isolationOnly,
     realScheduling: status.realScheduling,
     realHostTaskMutations: status.realHostTaskMutations,
-    taskCounts: status.taskCounts,
     queue: status.queue,
-    callbacks: status.callbacks.map((item) => ({ status: item.status, reason: item.reason })),
+    activationTombstoned: status.hostContext.activationTombstoned,
+    taskCounts: status.taskCounts,
   }, null, 2));
-  console.log('以上 simulatedSinkCalls 是合成 sink 调用次数，不是用户收到消息的证明；没有真实投递。');
-  console.log(`演示结束。临时目录会清理。真实 DSH 任务创建/修改/删除=0；仅合成状态。`);
-  void third;
-  void fourth;
+  console.log('simulatedSinkCalls 是合成 sink 调用次数，不是用户收到消息；没有真实投递。');
+  console.log('真实 DSH 任务创建/修改/删除=0；未连接真实 schedule；仅合成状态。');
 } catch (error) {
   console.error(`A3 隔离演示失败：${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

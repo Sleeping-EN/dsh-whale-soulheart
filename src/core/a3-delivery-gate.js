@@ -8,6 +8,8 @@
  */
 export function evaluateA3DeliveryGate({
   callback, activation, task, currentConfigRevision, quiet, nowUtcMs,
+  currentHostIdentity, currentConfigIdentity, currentLedgerIdentity, hostRevoked,
+  hostActivation,
 } = {}) {
   const deny = (reason, extra = {}) => ({ allow: false, reason, ...extra });
   if (!callback || typeof callback !== 'object'
@@ -15,16 +17,42 @@ export function evaluateA3DeliveryGate({
     || typeof callback.activationId !== 'string'
     || typeof callback.dueAtUtcMs !== 'number' || !Number.isFinite(callback.dueAtUtcMs)
     || typeof callback.authorizationVersion !== 'number'
-    || typeof callback.sessionId !== 'string' || typeof callback.configRevision !== 'string') {
+    || typeof callback.sessionId !== 'string' || typeof callback.configRevision !== 'string'
+    || typeof callback.hostIdentity !== 'string' || typeof callback.configIdentity !== 'string'
+    || typeof callback.ledgerIdentity !== 'string') {
     return deny('invalid-callback');
   }
   if (typeof nowUtcMs !== 'number' || !Number.isFinite(nowUtcMs)) return deny('invalid-now');
+  if (hostRevoked !== true && hostRevoked !== false) return deny('invalid-host-context');
   if (nowUtcMs < callback.dueAtUtcMs) return deny('not-due');
   if (nowUtcMs > callback.dueAtUtcMs) return deny('overdue');
   if (!task || typeof task !== 'object' || task.exists !== true) return deny('task-missing');
   if (typeof task.taskId !== 'string' || task.taskId !== callback.taskId) return deny('task-id-mismatch');
   if (task.activationId !== callback.activationId) return deny('task-owner-mismatch');
   if (!activation || typeof activation !== 'object') return deny('activation-missing');
+  if (typeof activation.hostIdentity !== 'string' || typeof activation.configIdentity !== 'string'
+    || typeof activation.ledgerIdentity !== 'string') return deny('invalid-host-context');
+  if (task.hostIdentity !== activation.hostIdentity || task.configIdentity !== activation.configIdentity
+    || task.ledgerIdentity !== activation.ledgerIdentity) return deny('task-identity-mismatch');
+  if (currentHostIdentity !== activation.hostIdentity) return deny('host-identity-mismatch');
+  if (currentConfigIdentity !== activation.configIdentity) return deny('config-identity-changed');
+  if (currentLedgerIdentity !== activation.ledgerIdentity) return deny('ledger-identity-changed');
+  if (callback.hostIdentity !== activation.hostIdentity || callback.configIdentity !== activation.configIdentity
+    || callback.ledgerIdentity !== activation.ledgerIdentity) return deny('old-identity-callback');
+  if (hostRevoked === true) return deny('authorization-revoked');
+  if (!hostActivation || hostActivation.activationId !== activation.activationId) return deny('activation-not-registered');
+  if (hostActivation.hostIdentity !== activation.hostIdentity
+    || hostActivation.configIdentity !== activation.configIdentity
+    || hostActivation.ledgerIdentity !== activation.ledgerIdentity
+    || hostActivation.sessionId !== activation.sessionId
+    || hostActivation.taskId !== activation.taskId
+    || hostActivation.configRevision !== activation.configRevision
+    || hostActivation.anchorUtcMs !== activation.anchorUtcMs
+    || hostActivation.intervalMinutes !== activation.intervalMinutes) return deny('activation-registration-mismatch');
+  if (hostActivation.authorizationVersion !== activation.authorizationVersion) return deny('authorization-version-mismatch');
+  if (hostActivation.status === 'revoked') return deny('authorization-revoked');
+  if (hostActivation.status === 'paused') return deny('authorization-paused');
+  if (hostActivation.status !== 'active') return deny('authorization-inactive');
   if (typeof activation.taskId !== 'string' || activation.taskId !== callback.taskId) return deny('task-id-mismatch');
   if (activation.activationId !== callback.activationId) return deny('stale-callback');
   if (task.enabled !== true || task.paused === true || task.stopped === true

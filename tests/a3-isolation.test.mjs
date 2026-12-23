@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { evaluateA3DeliveryGate } from '../src/core/a3-delivery-gate.js';
 import { createA3Isolation } from '../src/host/a3-isolation.js';
+import { createA3HostContext } from '../src/host/a3-host-context.js';
 import { createRoutineService } from '../src/host/routine-service.js';
 
 const ZONE = 'Asia/Shanghai';
@@ -28,30 +29,40 @@ async function setup(dir, { config = sampleConfig() } = {}) {
   await fsp.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
   let tick = Date.parse('2026-12-23T22:00:00+08:00');
   const now = () => tick;
-  const makeHarness = () => createA3Isolation({ configPath, ledgerPath, now, label: 'synthetic-test' });
+  const hostStatePath = path.join(dir, 'a3-host-context.json');
+  const hostContext = createA3HostContext({ statePath: hostStatePath });
+  const makeHarness = () => createA3Isolation({ configPath, ledgerPath, now, label: 'synthetic-test', hostContext });
   return {
-    configPath, ledgerPath, now, harness: makeHarness(),
+    configPath, ledgerPath, now, hostContext, hostStatePath, makeHarness, harness: makeHarness(),
     advance: (ms) => { tick += ms; },
     set: (iso) => { tick = Date.parse(iso); },
   };
 }
 
 function gateInputs(now) {
+  const identity = { hostIdentity: 'host-1', configIdentity: 'config-1', ledgerIdentity: 'ledger-1' };
   const callback = {
     callbackId: 'cb', taskId: 'task', activationId: 'act', dueAtUtcMs: now,
     authorizationVersion: 1, sessionId: 'synthetic-session-a', configRevision: 'rev-1',
+    ...identity,
+  };
+  const activation = {
+    activationId: 'act', taskId: 'task', configRevision: 'rev-1', sessionId: 'synthetic-session-a',
+    authorizationVersion: 1, status: 'active', anchorUtcMs: now, intervalMinutes: 30,
+    ...identity,
   };
   return {
     callback,
-    activation: {
-      activationId: 'act', taskId: 'task', configRevision: 'rev-1', sessionId: 'synthetic-session-a',
-      authorizationVersion: 1, status: 'active', anchorUtcMs: now,
-    },
+    activation,
+    hostActivation: { ...activation },
     task: {
       taskId: 'task', activationId: 'act', sessionId: 'synthetic-session-a',
       exists: true, enabled: true, status: 'active',
+      ...identity,
     },
     currentConfigRevision: 'rev-1', quiet: false, nowUtcMs: now,
+    currentHostIdentity: 'host-1', currentConfigIdentity: 'config-1', currentLedgerIdentity: 'ledger-1',
+    hostRevoked: false,
   };
 }
 
@@ -64,7 +75,20 @@ test('A3 delivery gate allows only complete current delivery attempts and fails 
     ['overdue', (x) => { x.nowUtcMs += 1; }, 'overdue'],
     ['manual task deletion', (x) => { x.task.exists = false; }, 'task-missing'],
     ['task ownership', (x) => { x.task.activationId = 'other'; }, 'task-owner-mismatch'],
-    ['activation task id', (x) => { x.activation.taskId = 'other'; }, 'task-id-mismatch'],
+    ['host identity changed', (x) => { x.currentHostIdentity = 'host-2'; }, 'host-identity-mismatch'],
+    ['config identity changed', (x) => { x.currentConfigIdentity = 'config-2'; }, 'config-identity-changed'],
+    ['ledger identity changed', (x) => { x.currentLedgerIdentity = 'ledger-2'; }, 'ledger-identity-changed'],
+    ['task identity mismatch', (x) => { x.task.configIdentity = 'config-2'; }, 'task-identity-mismatch'],
+    ['callback old identity', (x) => { x.callback.hostIdentity = 'host-2'; }, 'old-identity-callback'],
+    ['host revocation tombstone', (x) => { x.hostRevoked = true; }, 'authorization-revoked'],
+    ['hostRevoked missing', (x) => { delete x.hostRevoked; }, 'invalid-host-context'],
+    ['activation identity missing', (x) => { delete x.activation.configIdentity; }, 'invalid-host-context'],
+    ['activation task id', (x) => { x.activation.taskId = 'other'; x.hostActivation.taskId = 'other'; }, 'task-id-mismatch'],
+    ['activation not registered', (x) => { x.hostActivation = null; }, 'activation-not-registered'],
+    ['activation registration mismatch', (x) => { x.hostActivation.anchorUtcMs = 1; }, 'activation-registration-mismatch'],
+    ['host authorization version mismatch', (x) => { x.hostActivation.authorizationVersion = 2; }, 'authorization-version-mismatch'],
+    ['host activation paused', (x) => { x.hostActivation.status = 'paused'; }, 'authorization-paused'],
+    ['host activation revoked', (x) => { x.hostActivation.status = 'revoked'; }, 'authorization-revoked'],
     ['callback and task share another task id', (x) => { x.callback.taskId = 'other'; x.task.taskId = 'other'; }, 'task-id-mismatch'],
     ['task session missing', (x) => { delete x.task.sessionId; }, 'task-session-mismatch'],
     ['task disabled flag', (x) => { x.task.enabled = false; }, 'task-disabled'],
@@ -86,6 +110,236 @@ test('A3 delivery gate allows only complete current delivery attempts and fails 
     assert.equal(decision.allow, false, name);
     assert.equal(decision.reason, reason, name);
   }
+});
+
+test('A3-01 host-owned identities: restart keeps authorization; copied config/ledger or another host does not', async () => {
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    h.set('2026-12-23T21:30:00+08:00');
+    const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
+    assert.equal(auth.nextDueAtUtcMs, Date.parse('2026-12-23T22:00:00+08:00'));
+    assert.equal((await h.harness.scheduleNextPeriod({ afterUtcMs: h.now() })).queued, true);
+    const status = await h.harness.status();
+    assert.equal(status.hostContext.hostIdentity.length > 0, true);
+    assert.equal(status.hostContext.configIdentity.length > 0, true);
+    assert.equal(status.hostContext.ledgerIdentity.length > 0, true);
+    assert.equal(status.hostContext.activationTombstoned, false);
+
+    // A normal host restart uses the same host-owned context (same state path).
+    const sameHost = createA3HostContext({ statePath: h.hostStatePath });
+    const restarted = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'normal-restart', hostContext: sameHost,
+    });
+    h.set('2026-12-23T22:00:00+08:00');
+    const normal = await restarted.processDue();
+    assert.equal(normal.decisions[0].reason, 'allowed');
+    assert.equal(normal.simulatedSinkCalls, 1);
+  });
+
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    h.set('2026-12-23T21:30:00+08:00');
+    await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
+    await h.harness.scheduleNextPeriod({ afterUtcMs: h.now() });
+    h.set('2026-12-23T22:00:00+08:00');
+
+    // Copy config + ledger to different paths in the same directory, same host.
+    const copyConfigPath = path.join(dir, 'a-routine-copy.json');
+    const copyLedgerPath = path.join(dir, 'a3-ledger-copy.json');
+    await fsp.copyFile(h.configPath, copyConfigPath);
+    await fsp.copyFile(h.ledgerPath, copyLedgerPath);
+    const copied = createA3Isolation({
+      configPath: copyConfigPath, ledgerPath: copyLedgerPath, now: h.now, label: 'copied-config-ledger',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    const copiedResult = await copied.processDue();
+    assert.equal(copiedResult.simulatedSinkCalls, 0);
+    assert.equal(copiedResult.decisions[0].reason, 'config-identity-changed');
+
+    // Copy only the ledger to another path (same config, same host).
+    const ledgerOnlyPath = path.join(dir, 'a3-ledger-only-copy.json');
+    await fsp.copyFile(h.ledgerPath, ledgerOnlyPath);
+    const ledgerOnly = createA3Isolation({
+      configPath: h.configPath, ledgerPath: ledgerOnlyPath, now: h.now, label: 'copied-ledger-only',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    const ledgerOnlyResult = await ledgerOnly.processDue();
+    assert.equal(ledgerOnlyResult.simulatedSinkCalls, 0);
+    assert.equal(ledgerOnlyResult.decisions[0].reason, 'ledger-identity-changed');
+
+    // Same config file and ledger content on a different host identity.
+    const otherHostLedgerPath = path.join(dir, 'a3-other-host-ledger.json');
+    await fsp.copyFile(h.ledgerPath, otherHostLedgerPath);
+    const otherHost = createA3Isolation({
+      configPath: h.configPath, ledgerPath: otherHostLedgerPath, now: h.now, label: 'other-host',
+      hostContext: createA3HostContext({ statePath: path.join(dir, 'other-host-context.json') }),
+    });
+    const otherHostResult = await otherHost.processDue();
+    assert.equal(otherHostResult.simulatedSinkCalls, 0);
+    assert.equal(otherHostResult.decisions[0].reason, 'host-identity-mismatch');
+
+    // The original authorization is unaffected by all copy attempts.
+    const originalResult = await h.harness.processDue();
+    assert.equal(originalResult.decisions[0].reason, 'allowed');
+    assert.equal(originalResult.simulatedSinkCalls, 1);
+  });
+});
+
+test('A3-01 host revocation tombstone: an old ledger snapshot cannot revive a revoked activation', async () => {
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    h.set('2026-12-23T21:30:00+08:00');
+    const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
+    await h.harness.scheduleNextPeriod({ afterUtcMs: h.now() });
+    const oldLedger = await fsp.readFile(h.ledgerPath, 'utf8');
+    await h.harness.revoke({ nowUtcMs: h.now() });
+    assert.equal(h.hostContext.isRevoked(auth.activation.activationId), true);
+
+    // Restore the pre-revocation ledger (still says active/queued) without the host context.
+    await fsp.writeFile(h.ledgerPath, oldLedger, 'utf8');
+    const restored = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'restored-old-ledger',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    h.set('2026-12-23T22:00:00+08:00');
+    let result = await restored.processDue();
+    assert.equal(result.decisions[0].reason, 'authorization-revoked');
+    assert.equal(result.simulatedSinkCalls, 0);
+    const blocked = await restored.status();
+    assert.equal(blocked.activation.status, 'active', 'the restored ledger still says active');
+    assert.equal(blocked.hostContext.activationTombstoned, true, 'but the host-owned tombstone wins');
+    assert.equal(blocked.queue.simulatedSinkCalls, 0);
+
+    // Explicit reauthorization after revocation creates a fresh host-scoped activation.
+    await restored.revoke({ nowUtcMs: h.now() });
+    const fresh = await restored.authorize({
+      sessionId: 'synthetic-session-a', intervalMinutes: 30, nowUtcMs: h.now(),
+    });
+    assert.equal(fresh.ok, true);
+    assert.notEqual(fresh.activation.activationId, auth.activation.activationId);
+    assert.equal(fresh.nextDueAtUtcMs, Date.parse('2026-12-23T22:30:00+08:00'));
+    const scheduled = await restored.scheduleNextPeriod({ afterUtcMs: h.now() });
+    assert.equal(scheduled.dueAtUtcMs, Date.parse('2026-12-23T22:30:00+08:00'));
+    h.set('2026-12-23T22:30:00+08:00');
+    result = await restored.processDue();
+    assert.equal(result.decisions[0].reason, 'allowed');
+    assert.equal(result.simulatedSinkCalls, 1);
+  });
+});
+
+test('A3-01 host-issued activation registry: rewriting activation ids in an old ledger cannot bypass revocation', async () => {
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    h.set('2026-12-23T21:30:00+08:00');
+    const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
+    await h.harness.scheduleNextPeriod({ afterUtcMs: h.now() });
+    const oldLedger = await fsp.readFile(h.ledgerPath, 'utf8');
+    await h.harness.revoke();
+
+    const parsed = JSON.parse(oldLedger);
+    const oldId = auth.activation.activationId;
+    const rewrittenId = `a3-activation-rewritten-${Date.now()}`;
+    parsed.activations[rewrittenId] = { ...parsed.activations[oldId], activationId: rewrittenId };
+    delete parsed.activations[oldId];
+    parsed.currentActivationId = rewrittenId;
+    for (const task of Object.values(parsed.tasks)) {
+      if (task.activationId === oldId) task.activationId = rewrittenId;
+    }
+    for (const callback of Object.values(parsed.callbacks)) {
+      if (callback.activationId === oldId) callback.activationId = rewrittenId;
+    }
+    await fsp.writeFile(h.ledgerPath, JSON.stringify(parsed), 'utf8');
+
+    const tampered = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'rewritten-activation-id',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    h.set('2026-12-23T22:00:00+08:00');
+    const result = await tampered.processDue();
+    assert.equal(result.decisions[0].reason, 'activation-not-registered');
+    assert.equal(result.simulatedSinkCalls, 0);
+    const status = await tampered.status();
+    assert.equal(status.activation.status, 'active', 'the edited ledger claims active');
+    assert.equal(status.hostContext.activationTombstoned, false, 'the rewritten id is not tombstoned');
+
+    const fresh = await tampered.authorize({
+      sessionId: 'synthetic-session-a', intervalMinutes: 30, nowUtcMs: h.now(),
+    });
+    assert.equal(fresh.ok, true, 'only an explicit new authorization may replace an unregistered activation');
+    assert.notEqual(fresh.activation.activationId, rewrittenId);
+  });
+});
+
+test('A3 status is read-only for host-owned config mappings; invalid authorization time is rejected', async () => {
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    assert.equal(h.hostContext.snapshot().configCount, 0);
+    const before = await h.harness.status();
+    assert.equal(before.hostContext.configIdentity, null);
+    assert.equal(h.hostContext.snapshot().configCount, 0, 'status must not register a config mapping');
+
+    const invalid = await h.harness.authorize({ sessionId: 'synthetic-session-a', nowUtcMs: Number.NaN });
+    assert.equal(invalid.ok, false);
+    assert.equal(invalid.code, 'invalid-now');
+    assert.equal((await h.harness.status()).activation, null);
+    assert.equal(h.hostContext.snapshot().configCount, 0, 'rejected authorize must not register context');
+  });
+});
+
+test('A3-02 anchor cadence and stable period ids: duplicate same due runs once; distinct periods each run once', async () => {
+  await withTempDir(async (dir) => {
+    const h = await setup(dir);
+    h.set('2026-12-23T21:30:00+08:00');
+    const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
+    assert.equal(auth.nextDueAtUtcMs, Date.parse('2026-12-23T22:00:00+08:00'));
+    assert.equal((await h.harness.nextDueAt({ afterUtcMs: h.now() })).dueAtUtcMs, auth.nextDueAtUtcMs);
+
+    const second = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'second-scheduler',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    const [firstQueued, secondQueued] = await Promise.all([
+      h.harness.scheduleNextPeriod({ afterUtcMs: h.now() }),
+      second.scheduleNextPeriod({ afterUtcMs: h.now() }),
+    ]);
+    assert.equal([firstQueued.queued, secondQueued.queued].filter(Boolean).length, 1);
+    assert.equal([firstQueued.duplicate, secondQueued.duplicate].filter(Boolean).length, 1);
+    assert.equal(firstQueued.periodId, secondQueued.periodId);
+    const periodId = firstQueued.periodId;
+    const due = Date.parse('2026-12-23T22:00:00+08:00');
+
+    const restarted = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'after-enqueue-restart',
+      hostContext: createA3HostContext({ statePath: h.hostStatePath }),
+    });
+    const restartDuplicate = await restarted.enqueueTrigger({ dueAtUtcMs: due });
+    assert.equal(restartDuplicate.duplicate, true);
+    assert.equal(restartDuplicate.periodId, periodId);
+    assert.equal(restartDuplicate.queued, false);
+
+    h.set('2026-12-23T22:00:00+08:00');
+    let result = await h.harness.processDue();
+    assert.equal(result.decisions.length, 1);
+    assert.equal(result.decisions[0].reason, 'allowed');
+    assert.equal(result.simulatedSinkCalls, 1);
+    assert.equal((await h.harness.processDue()).simulatedSinkCallsThisRun, 0);
+
+    const next = await h.harness.scheduleNextPeriod({ afterUtcMs: h.now() });
+    assert.equal(next.dueAtUtcMs, Date.parse('2026-12-23T22:30:00+08:00'));
+    assert.notEqual(next.periodId, periodId);
+    h.set('2026-12-23T22:30:00+08:00');
+    result = await h.harness.processDue();
+    assert.equal(result.decisions.length, 1);
+    assert.equal(result.decisions[0].reason, 'allowed');
+    assert.equal(result.simulatedSinkCalls, 2);
+
+    const duplicateAfterRun = await h.harness.enqueueTrigger({ dueAtUtcMs: due });
+    assert.equal(duplicateAfterRun.duplicate, true);
+    assert.equal(duplicateAfterRun.periodId, periodId);
+    const status = await h.harness.status();
+    assert.equal(status.queue.simulatedSinkCalls, 2);
+    assert.equal(status.queue.periods, 2);
+  });
 });
 
 test('A3 isolation: authorize is explicit, anchor is the authorization UTC, and enqueue alone never calls the sink', async () => {
@@ -262,7 +516,10 @@ test('A3 isolation: restart reconciliation drops overdue callbacks, preserves qu
     const future = await h.harness.enqueueTrigger({ dueAtUtcMs: h.now() });
 
     // A fresh harness (same isolated ledger) represents a host/process restart.
-    const restarted = createA3Isolation({ configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'synthetic-restart' });
+    const restarted = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'synthetic-restart',
+      hostContext: h.hostContext,
+    });
     h.set('2026-12-23T22:35:00+08:00');
     const reconciled = await restarted.reconcileAfterRestart();
     assert.equal(reconciled.overdueBlocked, 1, 'the 22:30 callback is overdue; the 22:40 callback is still future');
@@ -302,7 +559,8 @@ test('A3 isolation: saving an A routine config never creates an activation, task
     const view = await routine.viewState();
     assert.equal(view.heartbeat.a2Activation, false);
     assert.equal(view.heartbeat.schedulingAuthority, false);
-    const isolation = createA3Isolation({ configPath, ledgerPath, now: nowNumber, label: 'after-save' });
+    const hostContext = createA3HostContext({ statePath: path.join(dir, 'a3-host-context.json') });
+    const isolation = createA3Isolation({ configPath, ledgerPath, now: nowNumber, label: 'after-save', hostContext });
     const status = await isolation.status();
     assert.equal(status.activation, null);
     assert.equal(status.activationCount, 0);
@@ -319,7 +577,10 @@ test('A3 isolation: two harness instances on one ledger cannot both claim or cal
     const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a' });
     h.set('2026-12-23T22:30:00+08:00');
     const queued = await h.harness.enqueueTrigger({ dueAtUtcMs: h.now() });
-    const second = createA3Isolation({ configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'second-instance' });
+    const second = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'second-instance',
+      hostContext: h.hostContext,
+    });
     const [firstResult, secondResult] = await Promise.all([h.harness.processDue(), second.processDue()]);
     const called = [...firstResult.decisions, ...secondResult.decisions].filter((item) => item.simulatedSinkCalled);
     assert.equal(called.length, 1, 'one durable claim → one sink call');
@@ -383,7 +644,10 @@ test('A3 isolation: after a durable sink claim, a final persist failure never al
     assert.equal(failed.ok, false);
     assert.equal(failed.code, 'ledger-persist-after-claim-failed');
     assert.equal(failed.simulatedSinkCallsThisRun, 1, 'the simulated sink was called exactly once before final persistence');
-    const afterRestart = createA3Isolation({ configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'after-claim-failure' });
+    const afterRestart = createA3Isolation({
+      configPath: h.configPath, ledgerPath: h.ledgerPath, now: h.now, label: 'after-claim-failure',
+      hostContext: h.hostContext,
+    });
     const state = await afterRestart.status();
     assert.equal(state.queue.sinkClaims, 1);
     assert.equal(state.queue.simulatedSinkCalls, 0);

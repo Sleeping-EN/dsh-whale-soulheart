@@ -14,6 +14,8 @@
 
 **Current release (released 2026-12-21): 4.1.0** — [GitHub Release v4.1.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0) · [npm `dsh-whale-soulheart@4.1.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.1.0) — productization release: lets ordinary users install, initialize, customize, and keep using Soulheart; Document Mode and Plugin Mode work in parallel. See [CHANGELOG](CHANGELOG.md).
 
+**Current fix candidate (unreleased):** **4.1.1** — only on `fix/4.1.1-history-consistency`; fixes history consistency and preview lifecycle (SH-001/002/004/006). Not merged to main, not tagged, and not published to npm. The current release remains 4.1.0.
+
 **Previous documentation-sync release (2026-12-21): 4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — documentation-sync patch: updates the public 4.1 preview and release pointers; no runtime code changes.
 
 **Previous Windows CI stability maintenance release (2026-12-20): 4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — fixes a Windows state-lock path-canonicalization race that could make an atomic rename fail with EPERM, and adds regression tests. Windows CI stability maintenance only; no 4.1 features.

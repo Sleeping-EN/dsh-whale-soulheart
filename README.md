@@ -16,6 +16,8 @@
 
 **当前正式版本（2026-12-21 发布）：4.1.0** — [GitHub Release v4.1.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0) · [npm `dsh-whale-soulheart@4.1.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.1.0) — 4.1 产品化正式版：让普通用户能够安装、初始化、客制化并持续使用 Soulheart；Document Mode 与 Plugin Mode 并行。详见 [CHANGELOG](CHANGELOG.md)。
 
+**当前修复候选（未发布）：** **4.1.1** — 仅在 `fix/4.1.1-history-consistency` 分支，修复历史一致性与预览生命周期（SH-001/002/004/006）；尚未合并 main、未打 tag、未发布 npm。正式版仍为 4.1.0。
+
 **上一文档同步版本（2026-12-21 发布）：4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — 文档同步补丁：更新 4.1 公开预告与版本说明；无运行时代码变化。
 
 **上一 Windows CI 稳定性维护版本（2026-12-20 发布）：4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — 修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试；仅 Windows CI 稳定性维护，不含 4.1 新功能。

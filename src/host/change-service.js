@@ -32,11 +32,11 @@ export function createChangeService({ setupService, scheduleService, dailyServic
     return null;
   }
 
-  function resetHistory({ confirm } = {}) {
+  async function resetHistory({ confirm } = {}) {
     if (confirm !== true) return { ok: false, code: 'confirmation-required' };
     const quarantined = [];
     for (const [service, name] of [[setupService, 'setup'], [scheduleService, 'schedule'], [dailyService, 'daily']]) {
-      const outcome = service?.resetHistory?.();
+      const outcome = await service?.resetHistory?.();
       if (!outcome) continue;
       if (!outcome.ok) return { ...outcome, quarantined };
       if (outcome.reset) {
@@ -49,11 +49,11 @@ export function createChangeService({ setupService, scheduleService, dailyServic
     return { ok: true, reset: quarantined.length > 0, quarantined };
   }
 
-  function clearHistory({ confirm } = {}) {
+  async function clearHistory({ confirm } = {}) {
     if (confirm !== true) return { ok: false, code: 'confirmation-required' };
     let cleared = false;
     for (const service of [setupService, scheduleService, dailyService]) {
-      const outcome = service?.clearHistory?.();
+      const outcome = await service?.clearHistory?.();
       if (!outcome) continue;
       if (!outcome.ok) return outcome;
       if (outcome.cleared) cleared = true;

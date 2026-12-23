@@ -8,6 +8,22 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.1.1] - 2026-12-23 (unreleased candidate)
+
+> 状态：4.1.1 修复分支候选，尚未合并 main、未打 tag、未 npm publish。本条目在审查后随发布更新。
+
+### Fixed
+
+- **SH-001 — 历史记录一致性**：setup / schedule / daily 的 preview→apply→undo 历史改为按文件锁事务化、按 planId 增量合并；两个并发实例的历史记录不会互相覆盖，清空后旧实例的迟到提交/撤销不能复活已清除记录。清空代次只由 clear/reset 改变；历史文件删除的旧语义不变，清空边界保存在无正文的 `.clear-epoch.json` 标记中。
+- **SH-002 — 历史留存回执**：apply/undo 回执明确区分业务写入成功与历史实际留存（`history.status` / `history.persisted` / `undo.availableNow` / `undo.survivesRestart`）；无历史、损坏、写失败和按保留规则未留存不再被误报为“重启后仍可撤销”。
+- **SH-004 — 过期预览占用**：setup / schedule / daily 的过期预览在访问时清理，不再保留 before/after 正文；有效预览上限 100，超限返回 `preview-limit-reached`。
+- **SH-006 — 无历史模式接口**：无历史文件的 `clearHistory` / `resetHistory` 返回明确无操作结果，不再抛 TypeError；其 `save` 不再被解释为已持久化。
+- **R2-01/02 回归**：清空代次不再因普通提交递增；clear 的旧文件删除契约和重复清空 `cleared:false` 保持兼容；新增单进程与 Windows 跨进程并发、清空中断、双撤销与旧实例回写回归。
+
+### Tests
+
+- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交。
+
 ## [4.1.0] - 2026-12-21
 
 > 状态：**2026-12-21 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0>；npm：`dsh-whale-soulheart@4.1.0`（latest）。

@@ -147,7 +147,8 @@ test('plan history detects each corruption kind and refuses to overwrite the dam
         assert.deepEqual(loaded, []);
       }
       const before = await fsp.readFile(file, 'utf8');
-      assert.equal(history.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+      const blockedWrite = await history.runExclusive((tx) => tx.persist({ planId: 'new-plan', status: 'applied' }));
+      assert.equal(blockedWrite.persisted, false);
       assert.equal(await fsp.readFile(file, 'utf8'), before, `${expected}: damaged bytes must be preserved`);
     }
     await fsp.rm(file, { force: true });
@@ -155,7 +156,8 @@ test('plan history detects each corruption kind and refuses to overwrite the dam
     const unreadable = createPlanHistory(file);
     assert.deepEqual(unreadable.load(), []);
     assert.equal(unreadable.warning(), 'history-unreadable');
-    assert.equal(unreadable.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+    const unreadableWrite = await unreadable.runExclusive((tx) => tx.persist({ planId: 'new-plan', status: 'applied' }));
+    assert.equal(unreadableWrite.persisted, false);
   });
 });
 
@@ -222,7 +224,7 @@ test('quarantine retention keeps the newest five corrupt history copies per doma
       await fsp.writeFile(file, `{"version":1,"plans":[${i}`, 'utf8');
       const history = createPlanHistory(file);
       assert.deepEqual(history.load(), []);
-      const outcome = history.reset();
+      const outcome = await history.reset();
       assert.equal(outcome.ok, true);
       quarantined.push(outcome.quarantinedPath);
       lastRemoved = outcome.removedQuarantines;
@@ -253,7 +255,11 @@ test('plan history retention keeps only the newest 100 records and drops records
       planId: 'old-plan', status: 'applied', createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
       targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'old private text' },
     });
-    assert.equal(history.save(plans), true);
+    const snapshotResult = await history.runExclusive(async (tx) => {
+      for (const plan of plans.values()) tx.persist(plan);
+      return true;
+    });
+    assert.equal(snapshotResult, true);
     const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
     assert.equal(saved.plans.length, 100);
     const ids = new Set(saved.plans.map((plan) => plan.planId));

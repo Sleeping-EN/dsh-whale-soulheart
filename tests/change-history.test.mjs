@@ -352,4 +352,15 @@ test('epoch-marker corruption has a separate locale warning and hidden quarantin
   assert.match(source, /historyWarnings: data\.historyWarnings/);
   assert.match(source, /'start\.historyPartialFailed':/);
   assert.match(source, /'start\.historyPreflightFailed':/);
+  assert.match(source, /'start\.historyResetIncomplete':/);
+  assert.match(source, /warning\.code === 'history-reset-incomplete'/);
+});
+
+test('R5-03 history operation results are set before the independent snapshot refresh', async () => {
+  const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
+  assert.match(source, /'start\.historyRefreshAfterSuccess':/);
+  assert.match(source, /'start\.historyRefreshAfterFailure':/);
+  const setResult = /if \(operationError\) setError\(operationError\); else setMessage\(successMessage\);/g;
+  assert.equal((source.match(setResult) ?? []).length, 2);
+  assert.match(source, /setError\(operationError \? `\$\{operationError\} \$\{suffix\}` : suffix\);/);
 });

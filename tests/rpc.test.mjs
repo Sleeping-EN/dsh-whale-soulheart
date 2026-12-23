@@ -167,6 +167,25 @@ test('mutation snapshots include the current change list when the Dashboard chan
   });
 });
 
+test('mutation snapshots include the full live history warnings from changeService.viewState', async () => {
+  const view = {
+    changes: [{ planId: 'p1', status: 'applied' }],
+    historyWarning: 'history-epoch-invalid',
+    historyWarnings: [{ domain: 'daily', kind: 'read', code: 'history-epoch-invalid' }],
+  };
+  const changeService = {
+    viewState: () => view,
+    list: () => view.changes,
+    undo: async () => ({ ok: true }),
+  };
+  const { endpoint } = mount({
+    snapshot: async () => ({ state: { status: 'ok' }, ...view }),
+    initialize: async () => ({ ok: true, snapshot: { state: { status: 'ok' } } }),
+  }, changeService);
+  const body = await (await call(endpoint, { method: 'state.initialize', payload: {} })).json();
+  assert.deepEqual(body.result.value.snapshot, { state: { status: 'ok' }, ...view });
+});
+
 test('handler failures are returned as generic internal errors without leaking details', async () => {
   const { endpoint } = mount({ snapshot: async () => { throw new Error('private details 123'); } });
   const body = await (await call(endpoint, { method: 'snapshot' })).json();

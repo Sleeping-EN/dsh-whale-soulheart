@@ -100,6 +100,7 @@ export function createSchedulePlanService({
       enabled: history.enabled,
       blocked: snapshot.blocked,
       epochKnown: snapshot.epochKnown,
+      resetPending: snapshot.resetPending === true,
       clearEpoch: snapshot.epoch,
       readWarning: snapshot.warning ?? null,
       writeWarning: state.writeWarning ?? null,

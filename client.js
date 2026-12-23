@@ -475,14 +475,17 @@ window.__ModuleLoader__.load({
     'start.historyActionWarning': '最近一次历史操作没有完成，部分文件可能已经发生变化。请查看上方结果的逐域说明，修复原因后再重试。',
     'start.historyCorrupt': '该域的最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，该域不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
     'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动该域的历史文件，也不会自动隔离或重建代次；请先备份该域对应的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
+    'start.historyResetIncomplete': '该域上一次“隔离损坏历史”没有完成：原历史仍保留在原文件或已核验的隔离副本中，系统已锁定该域，直到隔离完成前不会写入或信任旧记录。请再次确认“隔离损坏历史并重新开始”以完成恢复；不要删除 .reset-pending.json 或替换原文件。',
     'start.historyDomainSetup': '初始化设置',
     'start.historyDomainSchedule': '作息修改',
     'start.historyDomainDaily': '每日计划修改',
     'start.historyPartialFailed': '操作只完成了一部分。已发生更改的域：{changed}；未执行的域：{notAttempted}；失败原因：{reason}。已发生的更改不会回滚。检查相应历史文件后，可再次执行同一操作；系统会重新预检每个域。',
     'start.historyPreflightFailed': '操作未开始：{reason}。预检未通过，所有域的历史文件都未被本次操作改动。修复标记或损坏文件后再试。',
     'start.historyExecuteFailedNoChange': '操作未完成且没有改动历史文件：{reason}。修复原因后可重试。',
+    'start.historyRefreshAfterSuccess': '操作已完成，但随后刷新界面失败：{reason}。当前显示的操作结果仍有效；请手动刷新，不要重复执行同一操作。',
+    'start.historyRefreshAfterFailure': '界面刷新也失败了：{reason}。上面的操作结果仍有效，请手动刷新；不要重复执行同一操作。',
     'start.historyReset': '隔离损坏历史并重新开始',
-    'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…），再清空当前历史。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。不会修改 rhythm.json 状态数据。',
+    'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…）并核对原件，再推进清空代次、清空当前历史。若改名或核对失败，原文件会保留并显示“隔离未完成”，之后可再次确认以继续；不会修改 rhythm.json 状态数据。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。',
     'start.historyResetConfirmYes': '确认隔离损坏历史',
     'start.historyResetCancel': '取消',
     'start.historyResetDone': '损坏的历史文件已改名保存到同一目录；新修改可以重新写入历史。',
@@ -751,14 +754,17 @@ window.__ModuleLoader__.load({
     'start.historyActionWarning': 'The latest history operation did not finish; some files may already have changed. Review the per-domain result above, fix the cause, then retry.',
     'start.historyCorrupt': 'This domain’s recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this domain will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
     'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. This domain’s history files have not been changed, and its epoch will not be reinitialised automatically. Back up the matching *-plan-history.json file and .clear-epoch.json marker, then have someone with access inspect and restore the marker.',
+    'start.historyResetIncomplete': 'The previous quarantine reset for this domain did not finish: the original history is still preserved in the original file or a verified quarantine copy, and this domain is locked until the reset completes. Confirm “Quarantine damaged history” again to finish recovery; do not delete .reset-pending.json or replace the original file.',
     'start.historyDomainSetup': 'Initialization settings',
     'start.historyDomainSchedule': 'Quiet-hours change',
     'start.historyDomainDaily': 'Daily plan change',
     'start.historyPartialFailed': 'The operation only partially completed. Domains changed: {changed}; domains not attempted: {notAttempted}; failure: {reason}. Changes already made were not rolled back. Inspect the affected history files, then repeat the same operation; every domain is preflighted again.',
     'start.historyPreflightFailed': 'The operation did not start: {reason}. Preflight failed, so this operation changed no history files in any domain. Fix the marker or damaged file and try again.',
     'start.historyExecuteFailedNoChange': 'The operation did not complete and changed no history files: {reason}. Fix the cause and try again.',
+    'start.historyRefreshAfterSuccess': 'The operation completed, but refreshing the view then failed: {reason}. The shown operation result is still valid; refresh manually and do not repeat the operation.',
+    'start.historyRefreshAfterFailure': 'Refreshing the view also failed: {reason}. The operation result above is still valid; refresh manually and do not repeat the operation.',
     'start.historyReset': 'Quarantine damaged history and restart history',
-    'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-…, then the current history is cleared. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted. Your rhythm.json state data is not changed.',
+    'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-… and verified, then the clear epoch advances and the current history is cleared. If rename or verification fails, the original stays preserved and an “incomplete quarantine” warning appears; confirm again to continue. Your rhythm.json state data is not changed. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted.',
     'start.historyResetConfirmYes': 'Quarantine damaged history',
     'start.historyResetCancel': 'Cancel',
     'start.historyResetDone': 'The damaged history file was renamed into the same directory; new changes can be written to history again.',
@@ -1402,18 +1408,28 @@ window.__ModuleLoader__.load({
       async function resetHistory() {
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
+        let value;
         try {
-          const value = await call('changes.resetHistory', { confirm: true });
-          const snapshot = await call('snapshot');
-          onSnapshot(snapshot);
-          if (!value?.ok) {
-            setError(historyOperationFailure(value) || t('start.historyResetFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
-          setResetConfirm(false);
-          setMessage(t('start.historyResetDone'));
+          value = await call('changes.resetHistory', { confirm: true });
         } catch (err) {
           setError(t('start.historyResetFailed', { reason: err instanceof Error ? err.message : String(err) }));
+          setBusy(false);
+          return;
+        }
+        let operationError = '';
+        let successMessage = '';
+        if (!value?.ok) operationError = historyOperationFailure(value) || t('start.historyResetFailed', { reason: value?.code || t('error.generic') });
+        else { setResetConfirm(false); successMessage = t('start.historyResetDone'); }
+        if (operationError) setError(operationError); else setMessage(successMessage);
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          const suffix = operationError
+            ? t('start.historyRefreshAfterFailure', { reason })
+            : t('start.historyRefreshAfterSuccess', { reason });
+          setError(operationError ? `${operationError} ${suffix}` : suffix);
         } finally {
           setBusy(false);
         }
@@ -1422,18 +1438,28 @@ window.__ModuleLoader__.load({
       async function clearHistory() {
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
+        let value;
         try {
-          const value = await call('changes.clearHistory', { confirm: true });
-          const snapshot = await call('snapshot');
-          onSnapshot(snapshot);
-          if (!value?.ok) {
-            setError(historyOperationFailure(value) || t('start.historyClearFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
-          setClearConfirm(false);
-          setMessage(t('start.historyClearDone'));
+          value = await call('changes.clearHistory', { confirm: true });
         } catch (err) {
           setError(t('start.historyClearFailed', { reason: err instanceof Error ? err.message : String(err) }));
+          setBusy(false);
+          return;
+        }
+        let operationError = '';
+        let successMessage = '';
+        if (!value?.ok) operationError = historyOperationFailure(value) || t('start.historyClearFailed', { reason: value?.code || t('error.generic') });
+        else { setClearConfirm(false); successMessage = t('start.historyClearDone'); }
+        if (operationError) setError(operationError); else setMessage(successMessage);
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          const suffix = operationError
+            ? t('start.historyRefreshAfterFailure', { reason })
+            : t('start.historyRefreshAfterSuccess', { reason });
+          setError(operationError ? `${operationError} ${suffix}` : suffix);
         } finally {
           setBusy(false);
         }
@@ -1457,7 +1483,8 @@ window.__ModuleLoader__.load({
             `${warning.domain ? `${domainLabel(warning.domain)}：` : ''}${t(warning.code === 'history-write-failed'
               ? 'start.historyWarning'
               : isHistoryWriteWarning(warning.code) ? 'start.historyActionWarning'
-                : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
+                : warning.code === 'history-reset-incomplete' ? 'start.historyResetIncomplete'
+                  : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
           showHistoryReset
             ? h('div', { className: 'soulheart-actions' },
                 resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,

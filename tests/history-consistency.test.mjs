@@ -862,7 +862,7 @@ test('R4-01 clear keeps changedFiles true when the marker was written but unlink
   });
 });
 
-test('R4-01 reset reports changedFiles true when the marker is written but quarantining the second domain fails', async () => {
+test('R4-01 reset reports pending recovery when quarantining the second domain fails', async () => {
   await withTempDir(async (dir) => {
     for (const domain of ['setup', 'schedule', 'daily']) {
       await fsp.writeFile(path.join(dir, `${domain}-plan-history.json`), '{', 'utf8');
@@ -890,8 +890,11 @@ test('R4-01 reset reports changedFiles true when the marker is written but quara
     assert.equal(result.quarantined.length, 1);
     const failed = result.results.find((x) => x.domain === 'schedule');
     assert.equal(failed.stage, 'quarantine-rename');
-    assert.equal(failed.markerWritten, true);
+    assert.equal(failed.markerWritten, false);
+    assert.equal(failed.resetPending, true);
     assert.equal(failed.changedFiles, true);
+    assert.equal(await fsp.stat(path.join(dir, 'schedule-plan-history.json.reset-pending.json')).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(path.join(dir, 'schedule-plan-history.json.clear-epoch.json')).then(() => true).catch(() => false), false);
     const retry = await h.changes.resetHistory({ confirm: true });
     assert.equal(retry.ok, true, JSON.stringify(retry));
     assert.equal(retry.reset, true);
@@ -941,6 +944,132 @@ test('R4-03 historyWarnings includes every damaged domain and puts an epoch warn
     await fsp.rm(setupFile, { force: true });
     assert.equal(h.changes.historyWarning(), null);
   });
+});
+
+test('R5-01 failed quarantine stays blocked after restart and retry preserves the original ledger in quarantine', async () => {
+  const domainsForR5 = ['setup', 'schedule', 'daily'];
+  const kinds = ['invalid-json', 'invalid-entry', 'duplicate-id'];
+  for (const domain of domainsForR5) {
+    for (const kind of kinds) {
+      await withTempDir(async (dir) => {
+        const file = path.join(dir, `${domain}-plan-history.json`);
+        const record = {
+          planId: `${domain}-valid-record`, status: 'applied', createdAt: new Date(R4_FIXED_NOW).toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: kind },
+        };
+        let content;
+        if (kind === 'invalid-json') content = '{';
+        else if (kind === 'invalid-entry') content = JSON.stringify({ version: 1, clearEpoch: 0, plans: [record, { planId: 'bad-entry', status: 'unknown' }] });
+        else content = JSON.stringify({ version: 1, clearEpoch: 0, plans: [record, record] });
+        await fsp.writeFile(file, content, 'utf8');
+        const original = await fsp.readFile(file);
+        const h = await harness(dir, { prefix: `r501-${domain}-${kind}` });
+        const originalRename = fs.renameSync;
+        fs.renameSync = function (from, to) {
+          if (String(to).includes(`${domain}-plan-history.json.corrupt-`)) throw new Error('injected quarantine rename failure');
+          return originalRename.call(this, from, to);
+        };
+        let first;
+        try {
+          first = await domainService(h, domain).resetHistory();
+        } finally {
+          fs.renameSync = originalRename;
+        }
+        assert.equal(first.ok, false);
+        assert.equal(first.code, 'history-reset-failed');
+        assert.equal(first.stage, 'quarantine-rename');
+        assert.equal(first.changedFiles, true);
+        assert.equal(first.markerWritten, false);
+        assert.equal(first.resetPending, true);
+        assert.deepEqual(await fsp.readFile(file), original, 'original ledger bytes remain in place');
+        const pendingPath = `${file}.reset-pending.json`;
+        assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), true);
+        assert.equal(await fsp.stat(`${file}.clear-epoch.json`).then(() => true).catch(() => false), false);
+        const entries = await fsp.readdir(dir);
+        assert.equal(entries.some((name) => name.startsWith(`${domain}-plan-history.json.corrupt-`)), false);
+
+        const restarted = await harness(dir, { prefix: `r501-restarted-${domain}-${kind}` });
+        const status = domainService(restarted, domain).historyStatus();
+        assert.equal(status.warning, 'history-reset-incomplete');
+        assert.equal(status.readWarning, 'history-reset-incomplete');
+        assert.equal(status.resetPending, true);
+        assert.equal(status.epochKnown, false);
+        assert.equal(status.blocked, true);
+        assert.equal(restarted.changes.historyWarning(), 'history-reset-incomplete');
+        assert.deepEqual(domainService(restarted, domain).listPlans(100), []);
+
+        const direct = await createPlanHistory(file).runExclusive((tx) => tx.persist({
+          planId: `${domain}-blocked-new`, status: 'applied', createdAt: new Date(R4_FIXED_NOW).toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'must not overwrite' },
+        }));
+        assert.equal(direct.ok, false);
+        assert.equal(direct.status, 'blocked');
+        assert.deepEqual(await fsp.readFile(file), original);
+        const clear = await restarted.changes.clearHistory({ confirm: true });
+        assert.equal(clear.ok, false);
+        assert.equal(clear.stage, 'preflight');
+        assert.equal(clear.code, 'history-reset-incomplete');
+        assert.equal(clear.changedFiles, false);
+        assert.deepEqual(await fsp.readFile(file), original);
+
+        const retry = await domainService(restarted, domain).resetHistory();
+        assert.equal(retry.ok, true, JSON.stringify(retry));
+        assert.equal(retry.reset, true);
+        assert.equal(retry.resumed, true);
+        assert.equal(await fsp.stat(file).then(() => true).catch(() => false), false);
+        assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), false);
+        assert.deepEqual(await fsp.readFile(retry.quarantinedPath), original, 'quarantine file contains the original bytes');
+        const fresh = createPlanHistory(file);
+        assert.deepEqual(fresh.load(), []);
+        assert.equal(fresh.warning(), null);
+      });
+    }
+  }
+});
+
+test('R5-01 a pending reset survives an interruption after the epoch write and completes on the retry', async () => {
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, `${domain}-plan-history.json`);
+      await fsp.writeFile(file, '{', 'utf8');
+      const original = await fsp.readFile(file);
+      const h = await harness(dir, { prefix: `r501-crash-${domain}` });
+      const pendingPath = `${file}.reset-pending.json`;
+      const originalUnlink = fs.unlinkSync;
+      fs.unlinkSync = function (filePath) {
+        if (path.resolve(String(filePath)) === path.resolve(pendingPath)) throw new Error('injected pending cleanup interruption');
+        return originalUnlink.call(this, filePath);
+      };
+      let first;
+      try {
+        first = await domainService(h, domain).resetHistory();
+      } finally {
+        fs.unlinkSync = originalUnlink;
+      }
+      assert.equal(first.ok, false);
+      assert.equal(first.code, 'history-reset-failed');
+      assert.equal(first.stage, 'pending-cleanup');
+      assert.equal(first.markerWritten, true);
+      assert.equal(first.quarantineRenamed, true);
+      assert.equal(await fsp.stat(file).then(() => true).catch(() => false), false);
+      assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), true);
+      assert.equal(JSON.parse(await fsp.readFile(`${file}.clear-epoch.json`, 'utf8')).clearEpoch, 1);
+      assert.deepEqual(await fsp.readFile(first.quarantinedPath), original);
+
+      const restarted = await harness(dir, { prefix: `r501-crash-restart-${domain}` });
+      assert.equal(domainService(restarted, domain).historyStatus().warning, 'history-reset-incomplete');
+      assert.equal(domainService(restarted, domain).historyStatus().resetPending, true);
+      const retry = await domainService(restarted, domain).resetHistory();
+      assert.equal(retry.ok, true, JSON.stringify(retry));
+      assert.equal(retry.reset, true);
+      assert.equal(retry.resumed, true);
+      assert.equal(retry.markerWritten, false);
+      assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), false);
+      assert.deepEqual(await fsp.readFile(retry.quarantinedPath), original);
+      assert.deepEqual(createPlanHistory(file).load(), []);
+      assert.equal(createPlanHistory(file).warning(), null);
+    });
+  }
 });
 
 const workerFile = fileURLToPath(new URL('./helpers/history-worker.mjs', import.meta.url));

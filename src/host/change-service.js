@@ -51,7 +51,8 @@ export function createChangeService({ setupService, scheduleService, dailyServic
   }
 
   function warningSeverity(code) {
-    if (code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved') return 0;
+    if (code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved'
+      || code === 'history-reset-incomplete') return 0;
     if (code === 'history-write-failed' || code === 'history-reset-failed' || code === 'history-clear-failed') return 3;
     return 1;
   }
@@ -84,7 +85,9 @@ export function createChangeService({ setupService, scheduleService, dailyServic
       const status = liveStatus(service);
       let code = null;
       if (status.enabled) {
-        if (!status.epochKnown) code = 'history-epoch-unresolved';
+        if (status.resetPending) {
+          if (operation === 'clear') code = 'history-reset-incomplete';
+        } else if (!status.epochKnown) code = 'history-epoch-unresolved';
         else if (operation === 'clear' && status.blocked) code = 'history-corrupt';
       }
       return { domain, service, status, code };

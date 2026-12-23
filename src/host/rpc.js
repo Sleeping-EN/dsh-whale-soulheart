@@ -87,7 +87,10 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null) {
             } else {
               let value = await handler(call.payload);
               if (changeService && value && typeof value === 'object' && value.snapshot && typeof value.snapshot === 'object') {
-                value = { ...value, snapshot: { ...value.snapshot, changes: changeService.list() } };
+                const view = typeof changeService.viewState === 'function'
+                  ? changeService.viewState()
+                  : { changes: changeService.list?.() ?? [] };
+                value = { ...value, snapshot: { ...value.snapshot, ...view } };
               }
               result = { ok: true, value };
             }

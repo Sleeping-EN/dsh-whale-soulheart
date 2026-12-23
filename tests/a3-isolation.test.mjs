@@ -115,6 +115,13 @@ test('A3 delivery gate allows only complete current delivery attempts and fails 
 test('A3-01 host-owned identities: restart keeps authorization; copied config/ledger or another host does not', async () => {
   await withTempDir(async (dir) => {
     const h = await setup(dir);
+    const futureLedger = path.join(dir, 'future-ledger-does-not-exist.json');
+    const identityBeforeCreate = h.hostContext.ledgerIdentity(futureLedger);
+    await fsp.writeFile(futureLedger, '{}\n', 'utf8');
+    assert.equal(h.hostContext.ledgerIdentity(futureLedger), identityBeforeCreate,
+      'the ledger identity must not change once the file exists');
+    await fsp.rm(futureLedger, { force: true });
+
     h.set('2026-12-23T21:30:00+08:00');
     const auth = await h.harness.authorize({ sessionId: 'synthetic-session-a', intervalMinutes: 30 });
     assert.equal(auth.nextDueAtUtcMs, Date.parse('2026-12-23T22:00:00+08:00'));

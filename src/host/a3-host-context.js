@@ -22,9 +22,12 @@ const STATE_VERSION = 1;
 
 function canonicalPath(filePath) {
   const absolute = path.resolve(filePath);
-  let real = absolute;
-  try { real = fs.realpathSync.native(absolute); } catch { /* missing is allowed for deterministic fallback */ }
-  return process.platform === 'win32' ? real.toLowerCase() : real;
+  // Do NOT use realpathSync here: on Windows a missing file falls back to a
+  // short/raw path, while the same path after creation can resolve to a long
+  // casing/8.3 form. That made ledgerIdentity change between authorize and
+  // the first processDue (seen on a Windows CI runner). The normalized
+  // absolute path is stable before and after file creation.
+  return process.platform === 'win32' ? absolute.toLowerCase() : absolute;
 }
 
 function hash(...parts) {

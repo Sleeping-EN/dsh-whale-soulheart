@@ -8,9 +8,9 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased] — 4.2.0 A1+A2 candidate (2026-12-23, not released)
+## [Unreleased] — 4.2.0 A1+A2 + A3 isolation candidate (2026-12-23, not released)
 
-> 仅在 `feature/4.2.0-a-routines`；未合并 main、未打 tag、未发布。包版本暂仍为 4.1.1（等待 4.1.1 发布决定）。本条目覆盖 A1 纯计算与 A2 独立配置闭环；心跳默认关闭，未接真实调度。
+> 仅在 `feature/4.2.0-a-routines`；未合并 main、未打 tag、未发布。包版本暂仍为 4.1.1（等待 4.1.1 发布决定）。本条目覆盖 A1 纯计算、A2 独立配置闭环、A3 隔离 gate 验证；A3 真实调度未接入，真实用户调度需另授权。
 
 ### Added
 
@@ -18,7 +18,7 @@
 - **DST 边界**：周期 gap 顺延到同日首个有效时刻、ambiguous 取较早实例；顺延后窗口长度为零则报无效并停止该次触发（`invalid-sleep-window`），不推成全天。显式 override 接受已解析的 UTC 开始/结束（不替用户猜重复时刻）。
 - **用户只读预览** `npm run a1:preview`（`scripts/preview-rhythm.mjs` + `src/core/rhythm-preview.js`）：默认样例显示 Asia/Shanghai、跨日 23:00→07:00、23:15 计划睡眠窗、下一次预计 07:30（跳过8个候选，不补发），并显示下一次边界 UTC、DST 请求→实际顺延；CLI 的 `--now`/`--anchor` 强制带 Z 或 ±HH:MM 偏移，显式重复时刻列出两种偏移并要求选择；无文件/宿主/模型/网络副作用。
 - `docs/4.2/4.2.0-a1-rhythm-window.md` 记录操作步骤、输入输出与边界；`tests/rhythm-window.test.mjs` 覆盖所述 A1 样例、DST/override/搜索限制/预览/CLI。
-- 本地验证：A1 验收时测试 **13/13**、全量 **214/214**；A2 与 A1-01 回归加入后全量 `npm run check` **235/235**（Windows Node 24.21）。
+- 本地验证：A1 验收时测试 **13/13**、全量 **214/214**；A1-01/A2 与复审 P2、A3 isolation 回归加入后全量 `npm run check` **251/251**（Windows Node 24.21）。
 
 ### A2 — A 独立作息配置闭环（unreleased）
 
@@ -32,6 +32,15 @@
 - `npm run a2:demo` 隔离演示完整 取消→确认保存→重启读回→Dashboard 核对→撤销；`docs/4.2/4.2.0-a2-routine-config.md` 记录操作与失败数据状态。
 - **独立复审加固**：cancel/apply/undo 同实例串行队列 + 计划历史锁，取消与写入不能同时成功；迁移预览记下旧 `state.revision`/source，apply 时源已变返回 `stale-migration-source`；Agent apply/undo 审批摘要显示完整 before/after（常规时间、时区、每条临时窗口本地时间、预览周期/锚点）；`validateRoutineConfig` 对全部 overrides 做邻域重叠校验（不依赖32日预测地平线）；snapshot 的 heartbeat 区分 `a2Activation/schedulingAuthority` 与宿主只读 `observed:{status,taskCount}`；Dashboard 显示 historyWarning、宿主观测与预览本地日期时间并补齐 tabpanel ARIA；DST ambiguous 提示不再承诺不存在的偏移选择。
 - **二轮复核补充**：重叠校验覆盖 override 实际起止日期（长跨度不再漏 D+2 及以后）；迁移写入后再次核对旧 rhythm source/revision，若在写窗口内被改则回滚新 A 配置并返回 `stale-migration-source`；自然语言将“睡醒”识别为醒来、“晚上 12 点”映射 00:00；新增相应回归。
+
+### A2 复审 P2 修复与 A3 隔离验证
+
+- **A2-01 旧预览误提交**：任何输入变更/开始新预览/失败/过期/stale-plan/config revision 变化都清旧 plan；空请求或失败后需重新成功预览才能确认；确认卡显示预览周期/锚点/起算/时区/窗口。
+- **A2-02 点半**：`点半`=30 分；“11点30”悬空分钟返回 `incomplete-minute-in-request`，不再静默为整点；常规/今晚/明晚/空格测试。
+- **A2-03 跨午夜预览锚点**：以 `updatedAt` 本地日期为固定预览起算基准（非每天 now 重算）；输出 `referenceUtcMs/referenceLocalDateTime`；23:59:59.999 与 00:00:00 都指向 00:30，95分钟/柏林春令时保持锚点 UTC；A3 真实 anchor 另取授权成功 UTC。
+- **A2-04 历史代次异常**：`undo.availableNow/survivesRestart` 与 `plan.undoAvailable` 必须要求 epochKnown；Dashboard 只对 `undoAvailable:true` 显示撤销；直接撤销/先查询/重启后都 `plan-not-found`。
+- **A3 隔离 gate/harness**：`src/core/a3-delivery-gate.js` 在合成 sink 前校验 config revision/任务归属/目标 session/授权状态/authorizationVersion/静默/精确 due；`src/host/a3-isolation.js` 提供授权、pause/resume、revoke、手动停删、入队、`processDue`、重启对账、只读 status。**没有 DSH schedule 调用、没有真实任务/消息**；入队或 simulatedSinkCalls 不等于用户收到消息。`npm run a3:isolated-demo` 完整走授权→通过触发→入队再撤权→暂停恢复旧回调 stale→静默→手动停删→配置切换→重启 overdue；真实任务改动数=0，合成 sink 调用=2。
+- **A3 独立复核加固**：gate 增加 callback/task/activation 三方 taskId 绑定、task.sessionId 必填、task.enabled/paused/status 停用拒绝（`task-id-mismatch`/`task-session-mismatch`/`task-disabled`）；新增 `simulateTaskPause/Resume`（任务停用手动建模，与授权 pause、删除分开）；所有 ledger mutation 经 state-file 锁并重读；合成 sink 前先持久化 `sink-claimed/sinkClaims`，claim 落盘失败不调用，claim 后最终落盘失败不重放，两实例并发只有一个 sink。新增这些回归与 demo 步骤。
 
 ## [4.1.1] - 2026-12-23 (unreleased candidate)
 

@@ -61,7 +61,7 @@ export function validateRoutineConfig(config) {
     return { ok: false, code: 'invalid-preview-interval' };
   }
   if (!validTime(config.preview.anchorLocalTime)) return { ok: false, code: 'invalid-preview-anchor' };
-  if (config.updatedAt !== undefined && (typeof config.updatedAt !== 'string' || !Number.isFinite(Date.parse(config.updatedAt)))) {
+  if (typeof config.updatedAt !== 'string' || !Number.isFinite(Date.parse(config.updatedAt))) {
     return { ok: false, code: 'invalid-updated-at' };
   }
   // Check every override against its neighbouring profile/override windows.
@@ -100,16 +100,19 @@ export function overrideDisplayList(config) {
 
 /**
  * Build the read-only forecast used by both preview and Dashboard readback.
- * The preview anchor is resolved on the current local date (periodic rules:
- * gap shifts, ambiguous uses the earlier instance). It is explicitly only a
- * preview grid and never an authorization grant.
+ * The preview anchor is resolved on the local date of config.updatedAt (the
+ * preview's fixed starting reference), not on today's date, so a saved
+ * forecast stays on the same UTC grid across midnight and after a restart.
+ * It is explicitly only a preview grid and never an authorization grant.
  */
 export function buildRoutineForecast(config, nowUtcMs) {
   const validated = validateRoutineConfig(config);
   if (!validated.ok) return validated;
   const localDate = localDateOf(nowUtcMs, config.timeZone);
   if (localDate === null) return { ok: false, code: 'invalid-now' };
-  const anchor = resolvePeriodicBoundary(`${localDate}T${config.preview.anchorLocalTime}`, config.timeZone);
+  const referenceUtcMs = Date.parse(config.updatedAt);
+  const referenceDate = localDateOf(referenceUtcMs, config.timeZone) ?? localDate;
+  const anchor = resolvePeriodicBoundary(`${referenceDate}T${config.preview.anchorLocalTime}`, config.timeZone);
   if (!anchor.ok) return anchor;
   const base = buildRhythmPreview({
     profile: routineProfile(config),
@@ -121,6 +124,8 @@ export function buildRoutineForecast(config, nowUtcMs) {
   return {
     ...base,
     localDate,
+    referenceUtcMs,
+    referenceLocalDateTime: formatLocalDateTime(referenceUtcMs, config.timeZone, { seconds: true }),
     anchorUtcMs: anchor.utcMs,
     anchorLocalTime: config.preview.anchorLocalTime,
     intervalMinutes: config.preview.intervalMinutes,

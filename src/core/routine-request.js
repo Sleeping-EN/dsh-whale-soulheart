@@ -28,7 +28,7 @@ function hourForPeriod(rawHour, period) {
   return rawHour;
 }
 
-const TIME_PATTERN = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|夜间)?\s*(\d{1,2})\s*(?:点|时)(?:\s*(半|\d{1,2})\s*分)?/g;
+const TIME_PATTERN = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|夜间)?\s*(\d{1,2})\s*(?:点|时)(?:\s*(半)|\s*(\d{1,2})\s*分)?/g;
 
 function extractTimes(segment) {
   const tokens = [];
@@ -36,10 +36,20 @@ function extractTimes(segment) {
   let match;
   while ((match = TIME_PATTERN.exec(segment)) !== null) {
     const rawHour = Number(match[2]);
-    const minute = match[3] === '半' ? 30 : match[3] === undefined ? 0 : Number(match[3]);
+    const minute = match[3] === '半' ? 30 : match[4] === undefined ? 0 : Number(match[4]);
     const hour = hourForPeriod(rawHour, match[1]);
     if (hour > 23 || hour < 0 || minute > 59) {
       return fail('invalid-clock-in-request', { text: match[0] });
+    }
+    // A numeric minute must be written as “N 分”; “点半” is consumed by the
+    // pattern above. A dangling number (for example “11点30”) must never be
+    // silently interpreted as a whole hour — ask the caller to clarify.
+    const rest = segment.slice(TIME_PATTERN.lastIndex);
+    const dangling = /^\s*(?:半|\d+)/.exec(rest);
+    if (dangling) {
+      return fail('incomplete-minute-in-request', {
+        text: `${match[0]}${dangling[0]}`.trim(),
+      });
     }
     const after = segment.slice(TIME_PATTERN.lastIndex, TIME_PATTERN.lastIndex + 5);
     let role = null;

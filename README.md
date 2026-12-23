@@ -18,7 +18,7 @@
 
 **当前修复候选（未发布）：** **4.1.1** — 仅在 `fix/4.1.1-history-consistency` 分支，修复历史一致性与预览生命周期（SH-001/002/004/006）；尚未合并 main、未打 tag、未发布 npm。正式版仍为 4.1.0。
 
-**当前 4.2.0 A1–A2 开发候选（未公开发布）：** 仅在 `feature/4.2.0-a-routines` 分支。A1 提供纯作息计算与只读预览（`npm run a1:preview`）；A2 提供独立的 `a-routine.json` 配置、自然语言与 Dashboard 共享的预览/确认保存/重启读回/撤销，以及旧 rhythm.json 只读迁移预览（`npm run a2:demo`，见 [docs/4.2/4.2.0-a2-routine-config.md](docs/4.2/4.2.0-a2-routine-config.md)）。保存作息不授予调度权限，不创建任务、不发消息；心跳默认关闭，A3 真实调度尚未接入。
+**当前 4.2.0 A1–A2 + A3 隔离验证开发候选（未公开发布）：** 仅在 `feature/4.2.0-a-routines` 分支。A1 提供纯作息计算与只读预览（`npm run a1:preview`）；A2 提供独立的 `a-routine.json` 配置、自然语言与 Dashboard 共享的预览/确认保存/重启读回/撤销，以及旧 rhythm.json 只读迁移预览（`npm run a2:demo`，见 [docs/4.2/4.2.0-a2-routine-config.md](docs/4.2/4.2.0-a2-routine-config.md)）。A3 现只有**隔离验证**的投递前 gate/合成授权状态机（`npm run a3:isolated-demo`，见 [docs/4.2/4.2.0-a3-isolation.md](docs/4.2/4.2.0-a3-isolation.md)）；不调用真实 DSH schedule，不创建任务、不发消息。保存作息不授予调度权限，心跳激活默认关闭；真实用户调度需另授权。
 
 **上一文档同步版本（2026-12-21 发布）：4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — 文档同步补丁：更新 4.1 公开预告与版本说明；无运行时代码变化。
 

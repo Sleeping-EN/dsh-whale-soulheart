@@ -144,6 +144,7 @@ test('A2 natural language preview is read-only; cancel leaves config; save/resta
     assert.equal(view.heartbeat.observed.taskCount === null || typeof view.heartbeat.observed.taskCount === 'number', true);
     const dashboardPlan = view.plans.find((entry) => entry.planId === id);
     assert.equal(dashboardPlan.status, 'applied');
+    assert.equal(dashboardPlan.undoAvailable, true);
     assert.equal(dashboardPlan.preview.nextHeartbeat.atLocal, '2026-12-23T23:30:00');
 
     const undone = await restarted.undoPlanForUser(id, { confirm: true });
@@ -403,4 +404,37 @@ test('A2 damaged routine history is surfaced while current config readback remai
     assert.equal(typeof viewed.historyWarning, 'string');
     assert.match(viewed.historyWarning, /history/);
   });
+});
+
+test('A2-04 invalid history epoch never claims immediate or restart undo is available', async () => {
+  for (const pathName of ['direct', 'after-view', 'after-restart']) {
+    await withTempDir(async (dir) => {
+      const h = await harness(dir);
+      await seedBase(h);
+      await fsp.writeFile(`${h.historyPath}.clear-epoch.json`, '{', 'utf8');
+      const bad = h.makeService();
+      const preview = await bad.previewRoutine({ timeZone: ZONE, sleepAt: '23:00', wakeAt: '07:00' });
+      assert.equal(preview.ok, true, pathName);
+      const applied = await bad.applyPlanForUser(preview.plan.planId, { confirm: true });
+      assert.equal(applied.ok, true, pathName);
+      assert.equal(applied.undoAvailable, false, pathName);
+      assert.equal(applied.undo.availableNow, false, pathName);
+      assert.equal(applied.undo.survivesRestart, false, pathName);
+      assert.equal(applied.history.warning, 'history-epoch-invalid', pathName);
+      assert.equal(JSON.parse(await fsp.readFile(h.configPath, 'utf8')).sleepAt, '23:00', pathName);
+
+      if (pathName === 'after-view') {
+        const viewed = await bad.viewState();
+        assert.match(viewed.historyWarning, /history-epoch-invalid/);
+        const listed = viewed.plans.find((plan) => plan.planId === preview.plan.planId);
+        assert.equal(listed === undefined || listed.undoAvailable === false, true);
+      }
+      const chooser = pathName === 'after-restart' ? h.makeService() : bad;
+      if (pathName === 'after-restart') await chooser.viewState();
+      const undo = await chooser.undoPlanForUser(preview.plan.planId, { confirm: true });
+      assert.equal(undo.ok, false, pathName);
+      assert.equal(undo.code, 'plan-not-found', pathName);
+      assert.equal(JSON.parse(await fsp.readFile(h.configPath, 'utf8')).sleepAt, '23:00', pathName);
+    });
+  }
 });

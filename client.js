@@ -570,6 +570,8 @@ window.__ModuleLoader__.load({
     'routine.previewNextHeartbeat': '下一次预计心跳：{time}',
     'routine.previewSkipped': '睡眠窗跳过 {n} 个候选；不补发。',
     'routine.previewReady': '预览已生成；尚未保存。',
+    'routine.previewInvalidated': '输入已修改，旧预览已失效；请重新预览后才能保存。',
+    'routine.previewAnchorLine': '预览周期：每 {interval} 分钟；预览锚点：{anchor}；预览起算：{reference}（本地）',
     'routine.refreshed': '已重新读取当前快照。',
     'routine.confirmSave': '确认保存 A 配置',
     'routine.cancelPreview': '取消预览',
@@ -958,6 +960,8 @@ window.__ModuleLoader__.load({
     'routine.previewNextHeartbeat': 'Next expected heartbeat: {time}',
     'routine.previewSkipped': '{n} candidates skipped inside sleep windows; no catch-up.',
     'routine.previewReady': 'Preview ready; not saved yet.',
+    'routine.previewInvalidated': 'Input changed; the previous preview is no longer valid. Preview again before saving.',
+    'routine.previewAnchorLine': 'Preview period: every {interval} minutes; preview anchor: {anchor}; preview reference: {reference} (local)',
     'routine.refreshed': 'Current snapshot re-read.',
     'routine.confirmSave': 'Confirm and save A config',
     'routine.cancelPreview': 'Cancel preview',
@@ -1817,7 +1821,20 @@ window.__ModuleLoader__.load({
         setWakeAt(config.wakeAt);
         setIntervalText(String(config.preview?.intervalMinutes ?? 60));
         setAnchorLocalTime(config.preview?.anchorLocalTime || '22:30');
+        setPlan(null);
+        setUndoId(null);
       }, [config?.revision]);
+
+      function invalidatePreview(showNotice = false) {
+        if (!plan) return;
+        setPlan(null); setUndoId(null);
+        if (showNotice) { setMessage(t('routine.previewInvalidated')); setActionError(''); }
+      }
+
+      const editValue = (setter) => (event) => {
+        setter(event.target.value);
+        invalidatePreview(true);
+      };
 
       async function run(task) {
         if (busyNow) return;
@@ -1845,7 +1862,8 @@ window.__ModuleLoader__.load({
       }
 
       async function previewFromText() {
-        if (!requestText.trim()) { setActionError(t('routine.errorEmpty')); return; }
+        invalidatePreview(false);
+        if (!requestText.trim()) { setMessage(''); setActionError(t('routine.errorEmpty')); return; }
         await run(async () => {
           const value = await call('routine.previewText', {
             request: requestText.trim(), ...(zone.trim() ? { timeZone: zone.trim() } : {}),
@@ -1856,6 +1874,7 @@ window.__ModuleLoader__.load({
       }
 
       async function previewFromFields() {
+        invalidatePreview(false);
         await run(async () => {
           const value = await call('routine.preview', {
             timeZone: zone.trim(), sleepAt: sleepAt.trim(), wakeAt: wakeAt.trim(),
@@ -1867,6 +1886,7 @@ window.__ModuleLoader__.load({
       }
 
       async function previewMigration() {
+        invalidatePreview(false);
         await run(async () => {
           const value = await call('routine.migrationPreview', { timeZone: zone.trim() });
           if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
@@ -1880,7 +1900,7 @@ window.__ModuleLoader__.load({
           const value = await call('routine.apply', { planId: plan.planId, confirm: true });
           if (!value?.ok) {
             setActionError(routineErrorText(t, value));
-            if (value?.code === 'plan-expired' || value?.code === 'plan-not-available') setPlan(null);
+            if (value?.code === 'plan-expired' || value?.code === 'plan-not-available' || value?.code === 'stale-plan') setPlan(null);
             await refreshAfterOperation();
             return;
           }
@@ -1976,6 +1996,10 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'soulheart-source-title' }, t('routine.forecastTitle')),
               h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: forecast.localDate })),
               h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(forecast.localDateTime) })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.previewAnchorLine', {
+                interval: forecast.intervalMinutes, anchor: forecast.anchorLocalTime,
+                reference: routineDisplayTime(forecast.referenceLocalDateTime),
+              })),
               h('p', { className: 'soulheart-source-copy' }, phaseLabel(forecast)),
               forecast.nextBoundary
                 ? h('p', { className: 'soulheart-source-copy' }, t('routine.nextBoundary', {
@@ -2017,19 +2041,19 @@ window.__ModuleLoader__.load({
         h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-zone' }, t('routine.zoneLabel')),
         h('input', {
           id: 'soulheart-routine-zone', type: 'text', className: 'soulheart-input', value: zone,
-          onChange: (event) => setZone(event.target.value), placeholder: 'Asia/Shanghai', disabled: busyNow,
+          onChange: editValue(setZone), placeholder: 'Asia/Shanghai', disabled: busyNow,
         }),
         h('p', { className: 'soulheart-source-copy' }, t('routine.zoneHint')),
         h('h4', { className: 'soulheart-source-title' }, t('routine.nlTitle')),
         h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-text' }, t('routine.nlLabel')),
         h('textarea', {
           id: 'soulheart-routine-text', className: 'soulheart-input soulheart-routine-textarea', rows: 3,
-          value: requestText, onChange: (event) => setRequestText(event.target.value),
+          value: requestText, onChange: editValue(setRequestText),
           placeholder: t('routine.nlPlaceholder'), disabled: busyNow,
         }),
         h('div', { className: 'soulheart-actions' },
           h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromText, disabled: busyNow }, t('routine.previewNL')),
-          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setRequestText(exampleText), disabled: busyNow }, t('routine.fillExample'))),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setRequestText(exampleText); invalidatePreview(true); }, disabled: busyNow }, t('routine.fillExample'))),
         h('h4', { className: 'soulheart-source-title' }, t('routine.manualTitle')),
         h('div', { className: 'soulheart-two-col' },
           [['soulheart-routine-sleep', t('routine.sleepLabel'), sleepAt, setSleepAt],
@@ -2038,7 +2062,7 @@ window.__ModuleLoader__.load({
             ['soulheart-routine-anchor', t('routine.anchorLabel'), anchorLocalTime, setAnchorLocalTime]]
             .map(([id, label, value, setter]) => h('div', { key: id },
               h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
-              h('input', { id, type: 'text', className: 'soulheart-input', value, onChange: (event) => setter(event.target.value), disabled: busyNow })))),
+              h('input', { id, type: 'text', className: 'soulheart-input', value, onChange: editValue(setter), disabled: busyNow })))),
         h('p', { className: 'soulheart-source-copy' }, t('routine.anchorNote')),
         h('div', { className: 'soulheart-actions' },
           h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromFields, disabled: busyNow }, t('routine.previewManual'))));
@@ -2057,6 +2081,10 @@ window.__ModuleLoader__.load({
                 })),
                 h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: preview.localDate })),
                 h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(preview.localDateTime) })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewAnchorLine', {
+                  interval: preview.intervalMinutes, anchor: preview.anchorLocalTime,
+                  reference: routineDisplayTime(preview.referenceLocalDateTime),
+                })),
                 h('p', { className: 'soulheart-source-copy' }, t('routine.previewRegular', {
                   sleep: preview.profile.sleepAt, wake: preview.profile.wakeAt, cross: crossLabel(preview.profile.crossDay),
                 })),
@@ -2093,7 +2121,7 @@ window.__ModuleLoader__.load({
                     sleep: after.sleepAt, wake: after.wakeAt, zone: after.timeZone, n: after.overrides?.length ?? 0,
                   })),
                   h('div', { className: 'soulheart-source-meta' }, `${t(`routine.status.${entry.status}`)} · ${entry.createdAt}`)),
-                entry.status === 'applied'
+                entry.status === 'applied' && entry.undoAvailable === true
                   ? h('div', { className: 'soulheart-actions' },
                       h('button', {
                         type: 'button', className: 'soulheart-button',

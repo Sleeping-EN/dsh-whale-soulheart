@@ -49,3 +49,19 @@ test('A2 routine UI dictionary has matching Chinese and English keys, including 
     assert.equal(enKeys.has(key), true, `missing English dynamic key ${key}`);
   }
 });
+
+test('A2-01/A2-03 Dashboard invalidates old previews on edits/failed previews and shows anchor/reference', () => {
+  assert.match(source, /function invalidatePreview\(showNotice = false\)/);
+  assert.match(source, /onChange: editValue\(setZone\)/);
+  assert.match(source, /onChange: editValue\(setRequestText\)/);
+  assert.match(source, /onChange: editValue\(setter\)/);
+  assert.match(source, /async function previewFromText\(\) \{\n\s*invalidatePreview\(false\);/);
+  assert.match(source, /async function previewFromFields\(\) \{\n\s*invalidatePreview\(false\);/);
+  assert.match(source, /async function previewMigration\(\) \{\n\s*invalidatePreview\(false\);/);
+  assert.match(source, /value\?\.code === 'stale-plan'\) setPlan\(null\)/);
+  assert.match(source, /t\('routine\.previewAnchorLine'/);
+  assert.match(source, /reference: routineDisplayTime\(preview\.referenceLocalDateTime\)/);
+  assert.match(source, /reference: routineDisplayTime\(forecast\.referenceLocalDateTime\)/);
+  assert.equal(source.includes('onChange: (event) => setZone'), false);
+  assert.equal(source.includes('onChange: (event) => setRequestText'), false);
+});

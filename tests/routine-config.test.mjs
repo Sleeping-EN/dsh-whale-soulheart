@@ -44,6 +44,24 @@ test('A2 natural language: role labels, period words, next-day early start and m
   assert.equal(wakeVerb.ok, true);
   assert.deepEqual(wakeVerb.regular, { sleepAt: '23:00', wakeAt: '07:00' });
 
+  const halfHours = parseRoutineRequest('以后晚上11点半睡，早上7点半起', { nowUtcMs: now, timeZone: shanghai });
+  assert.equal(halfHours.ok, true);
+  assert.deepEqual(halfHours.regular, { sleepAt: '23:30', wakeAt: '07:30' });
+  const minuteWords = parseRoutineRequest('以后晚上 11 点 30 分睡，早上 7 点 30 分起', { nowUtcMs: now, timeZone: shanghai });
+  assert.equal(minuteWords.ok, true);
+  assert.deepEqual(minuteWords.regular, { sleepAt: '23:30', wakeAt: '07:30' });
+  const halfOverride = parseRoutineRequest('今晚临时改成凌晨1点半到9点半', { nowUtcMs: now, timeZone: shanghai });
+  assert.equal(halfOverride.ok, true);
+  assert.equal(halfOverride.override.windowStartDate, '2026-12-23');
+  assert.equal(halfOverride.override.startLocal, '2026-12-24T01:30');
+  assert.equal(halfOverride.override.endLocal, '2026-12-24T09:30');
+  const tomorrowHalf = parseRoutineRequest('明晚临时 23 点 30 分到早上 7 点半', { nowUtcMs: now, timeZone: shanghai });
+  assert.equal(tomorrowHalf.ok, true);
+  assert.equal(tomorrowHalf.override.windowStartDate, '2026-12-24');
+  assert.equal(tomorrowHalf.override.startLocal, '2026-12-24T23:30');
+  assert.equal(tomorrowHalf.override.endLocal, '2026-12-25T07:30');
+  assert.equal(parseRoutineRequest('以后 11点30睡，早上7点30起', { nowUtcMs: now, timeZone: shanghai }).code, 'incomplete-minute-in-request');
+
   const eveningMidnight = parseRoutineRequest('今晚临时改成晚上 12 点到早上 6 点', { nowUtcMs: now, timeZone: shanghai });
   assert.equal(eveningMidnight.ok, true);
   assert.equal(eveningMidnight.override.startLocal, '2026-12-24T00:00');
@@ -72,6 +90,7 @@ test('A2 routine config validates structure and exposes equal-time/zone/interval
   assert.equal(validateRoutineConfig({ ...config(), timeZone: 'No/SuchZone' }).code, 'invalid-timezone');
   assert.equal(validateRoutineConfig({ ...config(), preview: { intervalMinutes: 0, anchorLocalTime: '22:30' } }).code, 'invalid-preview-interval');
   assert.equal(validateRoutineConfig({ ...config(), preview: { intervalMinutes: 60, anchorLocalTime: '25:00' } }).code, 'invalid-preview-anchor');
+  assert.equal(validateRoutineConfig({ ...config(), updatedAt: undefined }).code, 'invalid-updated-at');
   assert.equal(validateRoutineConfig({ ...config(), overrides: [{ windowStartDate: '2026-12-23', startUtcMs: 1, endUtcMs: 2 }, { windowStartDate: '2026-12-23', startUtcMs: 3, endUtcMs: 4 }] }).code, 'duplicate-override-window');
   assert.equal(validateRoutineConfig({ ...config(), overrides: [{ windowStartDate: '2026-12-23', startUtcMs: 2, endUtcMs: 1 }] }).code, 'invalid-override-window');
   const farOverlaps = [
@@ -119,4 +138,36 @@ test('A2 forecast shows timezone, local date, regular and temporary windows, pha
   assert.equal(baseline.phase, 'sleep-window');
   assert.equal(baseline.nextHeartbeat.atLocal, '2026-12-24T07:30:00');
   assert.equal(baseline.nextHeartbeat.skippedCount, 8);
+});
+
+test('A2-03 preview anchor is fixed by config.updatedAt across midnight, non-whole-day cadence and DST', () => {
+  const overrides = [{
+    windowStartDate: '2026-12-23',
+    startUtcMs: Date.parse('2026-12-24T01:00:00+08:00'),
+    endUtcMs: Date.parse('2026-12-24T09:00:00+08:00'),
+  }];
+  const before = buildRoutineForecast(config(overrides), Date.parse('2026-12-23T23:59:59.999+08:00'));
+  const after = buildRoutineForecast(config(overrides), Date.parse('2026-12-24T00:00:00+08:00'));
+  assert.equal(before.referenceUtcMs, Date.parse('2026-12-23T15:15:00.000Z'));
+  assert.equal(before.referenceLocalDateTime, '2026-12-23T23:15:00');
+  assert.equal(before.anchorUtcMs, Date.parse('2026-12-23T22:30:00+08:00'));
+  assert.equal(after.anchorUtcMs, before.anchorUtcMs);
+  assert.equal(before.nextHeartbeat.atLocal, '2026-12-24T00:30:00');
+  assert.equal(after.nextHeartbeat.atLocal, before.nextHeartbeat.atLocal);
+
+  const ninetyFive = config(overrides);
+  ninetyFive.preview = { intervalMinutes: 95, anchorLocalTime: '22:30' };
+  const ninetyFiveBefore = buildRoutineForecast(ninetyFive, Date.parse('2026-12-23T23:59:59.999+08:00'));
+  const ninetyFiveAfter = buildRoutineForecast(ninetyFive, Date.parse('2026-12-24T00:00:00+08:00'));
+  assert.equal(ninetyFiveAfter.nextHeartbeat.atLocal, '2026-12-24T00:05:00');
+  assert.equal(ninetyFiveAfter.nextHeartbeat.atUtcMs, ninetyFiveBefore.nextHeartbeat.atUtcMs);
+
+  const berlin = { ...config(), timeZone: 'Europe/Berlin', updatedAt: '2026-03-28T22:15:00.000+01:00' };
+  const berlinBefore = buildRoutineForecast(berlin, Date.parse('2026-03-28T23:59:59+01:00'));
+  const berlinAfterMidnight = buildRoutineForecast(berlin, Date.parse('2026-03-29T00:00:01+01:00'));
+  const berlinAfterShift = buildRoutineForecast(berlin, Date.parse('2026-03-29T03:05:00+02:00'));
+  assert.equal(berlinBefore.anchorUtcMs, Date.parse('2026-03-28T21:30:00Z'));
+  assert.equal(berlinAfterMidnight.anchorUtcMs, berlinBefore.anchorUtcMs);
+  assert.equal(berlinAfterShift.anchorUtcMs, berlinBefore.anchorUtcMs);
+  assert.equal(berlinAfterShift.nextHeartbeat.atLocal, '2026-03-29T07:30:00');
 });

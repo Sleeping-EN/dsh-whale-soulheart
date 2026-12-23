@@ -159,6 +159,14 @@ export function createRoutineService({
     return outcome;
   }
 
+  function planUndoAvailable(plan) {
+    if (plan.status !== 'applied') return false;
+    const status = historyStatus();
+    if (!status.enabled) return true;
+    if (!status.epochKnown) return false;
+    return trustedEpochs.get(plan.planId) === status.clearEpoch;
+  }
+
   function planView(plan) {
     const expired = plan.status === 'previewed' && nowMs() >= plan.expiresAtMs;
     const view = {
@@ -177,6 +185,7 @@ export function createRoutineService({
       requiresApproval: true,
       grantsSchedulingAuthority: false,
       heartbeatEnabled: false,
+      undoAvailable: planUndoAvailable(plan),
       ...(plan.requestText ? { requestText: plan.requestText } : {}),
       ...(plan.legacy ? { legacy: clone(plan.legacy) } : {}),
       ...(plan.appliedAt ? { appliedAt: plan.appliedAt } : {}),
@@ -482,7 +491,8 @@ export function createRoutineService({
       plan.appliedRevision = written.revision;
       plan.appliedBackupPath = written.backupPath ?? null;
       const persistence = tx.persist(plan);
-      const retainLocalUndo = !tx.enabled || persistence.status !== 'not-retained' && persistence.status !== 'invalid-record';
+      const retainLocalUndo = !tx.enabled
+        || (tx.epochKnown && persistence.status !== 'not-retained' && persistence.status !== 'invalid-record');
       if (retainLocalUndo && tx.enabled && tx.epochKnown) trustedEpochs.set(plan.planId, tx.clearEpoch);
       const undoNow = retainLocalUndo;
       plans.set(plan.planId, plan);

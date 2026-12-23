@@ -8,6 +8,18 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [Unreleased] — 4.2.0 A1 candidate (2026-12-23, not released)
+
+> 仅在 `feature/4.2.0-a-routines`；未合并 main、未打 tag、未发布。包版本暂仍为 4.1.1（等待 4.1.1 发布决定）。本条目只覆盖 A1 纯计算与只读预览；心跳默认关闭，未接真实调度。
+
+### Added
+
+- **A1 作息窗纯计算** `src/core/rhythm-window.js`：IANA 时区本地时间 → UTC 候选（gap/ambiguous/unique，`candidateDetails` 带本地时刻与偏移）、常规窗口 [start,end)、跨日、临时 override 按 `windowStartDate` 替换、`resolveAt` 当前计划相态与 `nextHeartbeatAfter`（严格晚于 now、原 UTC 锚点、睡眠窗跳过不补发、32 本地日搜索上限且 `searchLocalDays` 硬顶 32）。
+- **DST 边界**：周期 gap 顺延到同日首个有效时刻、ambiguous 取较早实例；顺延后窗口长度为零则报无效并停止该次触发（`invalid-sleep-window`），不推成全天。显式 override 接受已解析的 UTC 开始/结束（不替用户猜重复时刻）。
+- **用户只读预览** `npm run a1:preview`（`scripts/preview-rhythm.mjs` + `src/core/rhythm-preview.js`）：默认样例显示 Asia/Shanghai、跨日 23:00→07:00、23:15 计划睡眠窗、下一次预计 07:30（跳过8个候选，不补发），并显示下一次边界 UTC、DST 请求→实际顺延；CLI 的 `--now`/`--anchor` 强制带 Z 或 ±HH:MM 偏移，显式重复时刻列出两种偏移并要求选择；无文件/宿主/模型/网络副作用。
+- `docs/4.2/4.2.0-a1-rhythm-window.md` 记录操作步骤、输入输出与边界；`tests/rhythm-window.test.mjs` 覆盖所述 A1 样例、DST/override/搜索限制/预览/CLI。
+- 本地验证：A1 测试 **13/13**；全量 `npm run check` **214/214**（Windows Node 24.21）。
+
 ## [4.1.1] - 2026-12-23 (unreleased candidate)
 
 > 状态：4.1.1 修复分支候选，尚未合并 main、未打 tag、未 npm publish。本条目在审查后随发布更新。

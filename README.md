@@ -18,6 +18,8 @@
 
 **当前修复候选（未发布）：** **4.1.1** — 仅在 `fix/4.1.1-history-consistency` 分支，修复历史一致性与预览生命周期（SH-001/002/004/006）；尚未合并 main、未打 tag、未发布 npm。正式版仍为 4.1.0。
 
+**当前 4.2.0 A1 开发候选（未公开发布）：** 仅在 `feature/4.2.0-a-routines` 分支，提供只读的作息窗口纯计算与一条用户预览（`npm run a1:preview`，见 [docs/4.2/4.2.0-a1-rhythm-window.md](docs/4.2/4.2.0-a1-rhythm-window.md)）。它只计算时间：不保存 A 配置、不创建任务、不发消息；心跳默认关闭。尚未实现 A2 配置闭环或 A3 调度接入。
+
 **上一文档同步版本（2026-12-21 发布）：4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — 文档同步补丁：更新 4.1 公开预告与版本说明；无运行时代码变化。
 
 **上一 Windows CI 稳定性维护版本（2026-12-20 发布）：4.0.3** — [GitHub Release v4.0.3](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) · [npm `dsh-whale-soulheart@4.0.3`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.3) — 修复 Windows 下锁外 state-lock 路径解析与并发原子 rename 冲突造成的 EPERM，并补充回归测试；仅 Windows CI 稳定性维护，不含 4.1 新功能。

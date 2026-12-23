@@ -29,7 +29,7 @@
 ### Tests
 
 - `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02 三域回执+立即撤销+重启、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟。
-- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效的预期，新增 R3-05 30 天边界（不同宿主日期）与代次异常 UI 文案断言。全量 `npm run check`：184/184 通过。
+- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效的预期，新增 R3-05 30 天边界（不同宿主日期）与代次异常 UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：185/185 通过。
 
 ## [4.1.0] - 2026-12-21
 

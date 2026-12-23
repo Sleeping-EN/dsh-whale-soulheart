@@ -499,6 +499,14 @@ test('R3-01 external clear followed by corrupt ledger invalidates old caches in 
       assert.deepEqual(domainService(reloaded, domain).listPlans(100), [], `${domain}: list after restart`);
       assert.equal(domainService(reloaded, domain).describePlan(first.planId).code, 'plan-not-found');
       assert.equal(await fsp.readFile(hist, 'utf8'), '{');
+      if (domain !== 'setup') {
+        const fresh = await applyDomainPlan(reloaded, domain, 'fresh-after-restart-without-reset', { scheduleSleepAt: '22:45' });
+        assert.equal(fresh.applied.history.status, 'blocked');
+        const idsAfter = domainService(reloaded, domain).listPlans(100).map((x) => x.planId);
+        assert.deepEqual(idsAfter, [fresh.planId], `${domain}: new write does not bring back the old record`);
+        const afterFreshRestart = await harness(dir, { prefix: `fresh-reload-${domain}` });
+        assert.deepEqual(domainService(afterFreshRestart, domain).listPlans(100), [], `${domain}: corrupt ledger still yields no old text`);
+      }
     });
   }
 });
@@ -647,6 +655,24 @@ test('R3-02 receipts match actual immediate undo and restart availability in all
         assert.equal(undo.ok, true, `${domain}/${mode} immediate undo: ${JSON.stringify(undo)}`);
       });
     }
+  }
+});
+
+test('R3-02 a missing backup makes immediate undo unavailable in both backup-backed domains', async () => {
+  for (const domain of ['schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const h = await harness(dir, { prefix: `missing-backup-${domain}` });
+      await h.initialize();
+      const made = await applyDomainPlan(h, domain, `missing-backup-${domain}`);
+      assert.equal(made.applied.undo.availableNow, true);
+      const ledger = JSON.parse(await fsp.readFile(path.join(dir, `${domain}-plan-history.json`), 'utf8'));
+      const record = ledger.plans.find((x) => x.planId === made.planId);
+      assert.equal(typeof record.appliedBackupName, 'string');
+      await fsp.unlink(path.join(dir, record.appliedBackupName));
+      const undo = await domainService(h, domain).undoPlan(made.planId, { approvalOutcome: 'allowed-once' });
+      assert.equal(undo.ok, false);
+      assert.equal(undo.code, 'undo-unavailable');
+    });
   }
 });
 

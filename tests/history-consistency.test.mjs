@@ -1072,6 +1072,315 @@ test('R5-01 a pending reset survives an interruption after the epoch write and c
   }
 });
 
+test('R6-01 recovery preserves both files and refuses to overwrite a verified quarantine copy', async () => {
+  const variants = ['target-only', 'original-only-match', 'both-same', 'both-different', 'original-only-mismatch', 'neither'];
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    for (const variant of variants) {
+      await withTempDir(async (dir) => {
+        const file = path.join(dir, `${domain}-plan-history.json`);
+        const record = {
+          planId: `${domain}-r601-valid`, status: 'applied', createdAt: new Date(R4_FIXED_NOW).toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'r601' },
+        };
+        const original = JSON.stringify({ version: 1, clearEpoch: 0, plans: [record, { planId: 'invalid', status: 'unknown' }] });
+        await fsp.writeFile(file, original, 'utf8');
+        const h = await harness(dir, { prefix: `r601-${domain}-${variant}` });
+        const markerPath = `${file}.clear-epoch.json`;
+        const originalRename = fs.renameSync;
+        fs.renameSync = function (from, to) {
+          if (path.resolve(String(to)) === path.resolve(markerPath)) throw new Error('injected marker write failure after verified quarantine');
+          return originalRename.call(this, from, to);
+        };
+        let first;
+        try {
+          first = await domainService(h, domain).resetHistory();
+        } finally {
+          fs.renameSync = originalRename;
+        }
+        assert.equal(first.ok, false);
+        assert.equal(first.stage, 'marker-write');
+        assert.equal(first.quarantineRenamed, true);
+        assert.equal(first.resetPending, true);
+        const quarantinePath = first.quarantinedPath;
+        const pendingPath = `${file}.reset-pending.json`;
+        assert.equal(await fsp.stat(quarantinePath).then(() => true).catch(() => false), true);
+        assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), true);
+        assert.equal(await fsp.stat(file).then(() => true).catch(() => false), false);
+        assert.equal(await fsp.stat(markerPath).then(() => true).catch(() => false), false);
+        const originalBytes = Buffer.from(original, 'utf8');
+        assert.deepEqual(await fsp.readFile(quarantinePath), originalBytes);
+
+        if (variant === 'original-only-match') {
+          await fsp.rename(quarantinePath, file);
+        } else if (variant === 'both-same') {
+          await fsp.copyFile(quarantinePath, file);
+        } else if (variant === 'both-different') {
+          await fsp.writeFile(file, 'externally restored different bytes', 'utf8');
+        } else if (variant === 'original-only-mismatch') {
+          await fsp.unlink(quarantinePath);
+          await fsp.writeFile(file, 'externally restored different bytes', 'utf8');
+        } else if (variant === 'neither') {
+          await fsp.unlink(quarantinePath);
+        }
+        const before = await snapshotDirectory(dir);
+        const restarted = await harness(dir, { prefix: `r601-restart-${domain}-${variant}` });
+        const retry = await domainService(restarted, domain).resetHistory();
+        if (variant === 'target-only' || variant === 'original-only-match') {
+          assert.equal(retry.ok, true, JSON.stringify(retry));
+          assert.equal(retry.resumed, true);
+          assert.deepEqual(await fsp.readFile(retry.quarantinedPath), originalBytes);
+          assert.equal(await fsp.stat(file).then(() => true).catch(() => false), false);
+          assert.equal(await fsp.stat(pendingPath).then(() => true).catch(() => false), false);
+          assert.equal(JSON.parse(await fsp.readFile(markerPath, 'utf8')).clearEpoch, 1);
+        } else {
+          assert.equal(retry.ok, false);
+          if (variant === 'neither') {
+            assert.equal(retry.code, 'history-reset-failed');
+            assert.equal(retry.stage, 'recovery-missing');
+          } else {
+            assert.equal(retry.code, 'history-reset-conflict');
+            assert.equal(retry.stage, 'recovery-conflict');
+          }
+          assert.equal(retry.changedFiles, false, `${domain}/${variant}: no writes on conflict`);
+          assert.deepEqual(await snapshotDirectory(dir), before, `${domain}/${variant}: conflict leaves both files untouched`);
+          const again = await domainService(restarted, domain).resetHistory();
+          assert.equal(again.ok, false);
+          assert.deepEqual(await snapshotDirectory(dir), before, `${domain}/${variant}: immediate retry cannot overwrite`);
+          const restartedAgain = await harness(dir, { prefix: `r601-restart-again-${domain}-${variant}` });
+          const afterRestart = await domainService(restartedAgain, domain).resetHistory();
+          assert.equal(afterRestart.ok, false);
+          assert.deepEqual(await snapshotDirectory(dir), before, `${domain}/${variant}: restart cannot overwrite`);
+        }
+      });
+    }
+  }
+});
+
+test('R6-02 quarantine retention follows isolation event order, not restored file mtimes, for normal and resumed resets', async () => {
+  const stamp = (date) => new Date(date);
+  const mtimes = [
+    stamp('2040-01-01T00:00:00.000Z'), stamp('2025-01-01T00:00:00.000Z'), stamp('2025-01-01T00:00:00.000Z'),
+    stamp('2001-01-01T00:00:00.000Z'), stamp('2010-01-01T00:00:00.000Z'), stamp('2002-01-01T00:00:00.000Z'),
+    stamp('1990-01-01T00:00:00.000Z'),
+  ];
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, `${domain}-plan-history.json`);
+      const h = await harness(dir, { prefix: `r602-${domain}` });
+      const entries = [];
+      for (let i = 0; i < 6; i += 1) {
+        const text = `R6-02 ${domain} corrupt payload ${i}`;
+        await fsp.writeFile(file, text, 'utf8');
+        await fsp.utimes(file, mtimes[i], mtimes[i]);
+        const reset = await domainService(h, domain).resetHistory();
+        assert.equal(reset.ok, true, `${domain} reset ${i}: ${JSON.stringify(reset)}`);
+        assert.equal(await fsp.stat(reset.quarantinedPath).then(() => true).catch(() => false), true);
+        assert.equal(reset.removedQuarantines.includes(path.basename(reset.quarantinedPath)), false);
+        assert.equal(await fsp.readFile(reset.quarantinedPath, 'utf8'), text);
+        entries.push({ path: reset.quarantinedPath, text });
+      }
+      assert.equal(await fsp.stat(entries[0].path).then(() => true).catch(() => false), false, `${domain}: oldest event removed`);
+      for (let i = 1; i < 6; i += 1) {
+        assert.equal(await fsp.stat(entries[i].path).then(() => true).catch(() => false), true, `${domain}: event ${i} kept`);
+      }
+
+      const seventhText = `R6-02 ${domain} resumed quarantine`;
+      await fsp.writeFile(file, seventhText, 'utf8');
+      await fsp.utimes(file, mtimes[6], mtimes[6]);
+      const markerPath = `${file}.clear-epoch.json`;
+      const originalRename = fs.renameSync;
+      fs.renameSync = function (from, to) {
+        if (path.resolve(String(to)) === path.resolve(markerPath)) throw new Error('injected marker write failure before prune');
+        return originalRename.call(this, from, to);
+      };
+      let first;
+      try {
+        first = await domainService(h, domain).resetHistory();
+      } finally {
+        fs.renameSync = originalRename;
+      }
+      assert.equal(first.ok, false);
+      assert.equal(first.stage, 'marker-write');
+      assert.equal(first.quarantineRenamed, true);
+      assert.equal(await fsp.readFile(first.quarantinedPath, 'utf8'), seventhText);
+      const restarted = await harness(dir, { prefix: `r602-restart-${domain}` });
+      const retry = await domainService(restarted, domain).resetHistory();
+      assert.equal(retry.ok, true, `${domain} resumed: ${JSON.stringify(retry)}`);
+      assert.equal(retry.resumed, true);
+      assert.equal(await fsp.stat(entries[1].path).then(() => true).catch(() => false), false, `${domain}: next oldest removed after seventh event`);
+      for (let i = 2; i < 6; i += 1) {
+        assert.equal(await fsp.stat(entries[i].path).then(() => true).catch(() => false), true, `${domain}: event ${i} kept after seventh`);
+      }
+      assert.equal(await fsp.stat(first.quarantinedPath).then(() => true).catch(() => false), true);
+      assert.equal(retry.removedQuarantines.includes(path.basename(first.quarantinedPath)), false);
+      assert.equal(await fsp.readFile(first.quarantinedPath, 'utf8'), seventhText);
+    });
+  }
+});
+
+test('R6-03 recovery only accepts the predecessor or target epoch and checks both size and digest', async () => {
+  async function pendingFromMarkerFailure(dir, domain, startEpoch) {
+    const file = path.join(dir, `${domain}-plan-history.json`);
+    const markerPath = `${file}.clear-epoch.json`;
+    const originalBytes = Buffer.from('{', 'utf8');
+    await fsp.writeFile(file, originalBytes);
+    if (startEpoch > 0) await fsp.writeFile(markerPath, JSON.stringify({ version: 1, clearEpoch: startEpoch }), 'utf8');
+    const h = await harness(dir, { prefix: `r603-${domain}-${startEpoch}` });
+    const originalRename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (path.resolve(String(to)) === path.resolve(markerPath)) throw new Error('injected marker write failure');
+      return originalRename.call(this, from, to);
+    };
+    let first;
+    try {
+      first = await domainService(h, domain).resetHistory();
+    } finally {
+      fs.renameSync = originalRename;
+    }
+    assert.equal(first.ok, false);
+    assert.equal(first.stage, 'marker-write');
+    assert.equal(first.quarantineRenamed, true);
+    assert.equal(first.resetPending, true);
+    assert.equal(await fsp.stat(first.quarantinedPath).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(`${file}.reset-pending.json`).then(() => true).catch(() => false), true);
+    return { file, markerPath, quarantinePath: first.quarantinedPath, pendingPath: `${file}.reset-pending.json`, originalBytes };
+  }
+  const scenarios = [
+    { name: 'predecessor', startEpoch: 0, markerEpoch: null, expectSuccess: true, expectedEpoch: 1, markerWritten: true },
+    { name: 'target', startEpoch: 0, markerEpoch: 1, expectSuccess: true, expectedEpoch: 1, markerWritten: false },
+    { name: 'higher', startEpoch: 0, markerEpoch: 4, expectConflict: true, conflictStage: 'epoch-conflict' },
+    { name: 'nonadjacent-old', startEpoch: 2, markerEpoch: 0, expectConflict: true, conflictStage: 'epoch-conflict' },
+    { name: 'invalid', startEpoch: 0, markerInvalid: true, expectConflict: true, conflictStage: 'epoch-conflict' },
+    { name: 'length-mismatch', startEpoch: 0, markerEpoch: null, mutatePending: true, expectConflict: true, conflictStage: 'recovery-conflict' },
+  ];
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    for (const scenario of scenarios) {
+      await withTempDir(async (dir) => {
+        const made = await pendingFromMarkerFailure(dir, domain, scenario.startEpoch);
+        let markerBefore;
+        if (scenario.markerEpoch !== null) {
+          markerBefore = JSON.stringify({ version: 1, clearEpoch: scenario.markerEpoch });
+          await fsp.writeFile(made.markerPath, markerBefore, 'utf8');
+        } else if (scenario.markerInvalid) {
+          markerBefore = '{';
+          await fsp.writeFile(made.markerPath, markerBefore, 'utf8');
+        } else {
+          markerBefore = await fsp.stat(made.markerPath).then(() => 'exists').catch(() => null);
+        }
+        let pendingBefore;
+        if (scenario.mutatePending) {
+          const pending = JSON.parse(await fsp.readFile(made.pendingPath, 'utf8'));
+          pending.originalSize += 50;
+          pendingBefore = JSON.stringify(pending);
+          await fsp.writeFile(made.pendingPath, pendingBefore, 'utf8');
+        } else {
+          pendingBefore = await fsp.readFile(made.pendingPath, 'utf8');
+        }
+        const before = await snapshotDirectory(dir);
+        const restarted = await harness(dir, { prefix: `r603-restart-${domain}-${scenario.name}` });
+        const retry = await domainService(restarted, domain).resetHistory();
+        if (scenario.expectSuccess) {
+          assert.equal(retry.ok, true, `${domain}/${scenario.name}: ${JSON.stringify(retry)}`);
+          assert.equal(retry.resumed, true);
+          assert.equal(retry.clearEpoch, scenario.expectedEpoch);
+          assert.equal(retry.markerWritten, scenario.markerWritten);
+          assert.equal(JSON.parse(await fsp.readFile(made.markerPath, 'utf8')).clearEpoch, scenario.expectedEpoch);
+          assert.equal(await fsp.stat(made.pendingPath).then(() => true).catch(() => false), false);
+          assert.deepEqual(await fsp.readFile(made.quarantinePath), made.originalBytes);
+        } else {
+          assert.equal(retry.ok, false);
+          assert.equal(retry.code, 'history-reset-conflict');
+          assert.equal(retry.stage, scenario.conflictStage, `${domain}/${scenario.name}`);
+          assert.equal(retry.changedFiles, false, `${domain}/${scenario.name}: conflict makes no write`);
+          assert.deepEqual(await snapshotDirectory(dir), before, `${domain}/${scenario.name}: files unchanged`);
+          assert.equal(await fsp.readFile(made.markerPath, 'utf8').then((text) => text).catch(() => null), markerBefore, `${domain}/${scenario.name}: marker untouched`);
+          assert.equal(await fsp.readFile(made.pendingPath, 'utf8'), pendingBefore, `${domain}/${scenario.name}: pending untouched`);
+          assert.deepEqual(await fsp.readFile(made.quarantinePath), made.originalBytes);
+        }
+      });
+    }
+  }
+});
+
+test('R6-04 invalid pending or failed recovery counts only files written by this attempt', async () => {
+  const variants = ['invalid-json', 'missing-fields', 'unreadable', 'copy-mismatch'];
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    for (const variant of variants) {
+      await withTempDir(async (dir) => {
+        const file = path.join(dir, `${domain}-plan-history.json`);
+        const pendingPath = `${file}.reset-pending.json`;
+        if (variant === 'invalid-json') await fsp.writeFile(pendingPath, '{', 'utf8');
+        else if (variant === 'missing-fields') await fsp.writeFile(pendingPath, JSON.stringify({ version: 1 }), 'utf8');
+        else if (variant === 'unreadable') await fsp.mkdir(pendingPath);
+        else {
+          const qName = `${path.basename(file)}.corrupt-manual`;
+          await fsp.writeFile(pendingPath, JSON.stringify({
+            version: 1, nextEpoch: 1, quarantineName: qName,
+            originalSha256: '0'.repeat(64), originalSize: 1,
+          }), 'utf8');
+          await fsp.writeFile(path.join(dir, qName), 'X', 'utf8');
+        }
+        const h = await harness(dir, { prefix: `r604-${domain}-${variant}` });
+        assert.equal(
+          h.changes.historyWarning(),
+          variant === 'copy-mismatch' ? 'history-reset-incomplete' : 'history-reset-pending-invalid',
+          `${domain}/${variant}: live warning`,
+        );
+        const before = await snapshotDirectory(dir);
+        const clear = await h.changes.clearHistory({ confirm: true });
+        assert.equal(clear.ok, false);
+        assert.equal(clear.stage, 'preflight');
+        assert.equal(clear.changedFiles, false);
+        assert.deepEqual(await snapshotDirectory(dir), before);
+
+        const result = await h.changes.resetHistory({ confirm: true });
+        assert.equal(result.ok, false);
+        assert.equal(result.stage, 'execute');
+        assert.equal(result.failedDomain, domain);
+        assert.equal(result.partial, false);
+        assert.equal(result.changedFiles, false);
+        assert.deepEqual(result.changedDomains, []);
+        if (variant === 'copy-mismatch') {
+          assert.equal(result.code, 'history-reset-conflict');
+          assert.equal(result.results.find((x) => x.domain === domain).stage, 'recovery-conflict');
+          assert.equal(result.failureStage, 'recovery-conflict');
+        } else {
+          assert.equal(result.code, 'history-reset-failed');
+          assert.equal(result.results.find((x) => x.domain === domain).stage, 'pending-invalid');
+          assert.equal(result.failureStage, 'pending-invalid');
+        }
+        assert.equal(result.results.find((x) => x.domain === domain).changedFiles, false);
+        assert.deepEqual(await snapshotDirectory(dir), before);
+      });
+    }
+  }
+});
+
+test('R6-04 aggregate still reports earlier real changes when a later domain has an invalid pending file', async () => {
+  await withTempDir(async (dir) => {
+    const setupFile = path.join(dir, 'setup-plan-history.json');
+    const scheduleFile = path.join(dir, 'schedule-plan-history.json');
+    await fsp.writeFile(setupFile, '{', 'utf8');
+    await fsp.writeFile(`${scheduleFile}.reset-pending.json`, '{', 'utf8');
+    const h = await harness(dir, { prefix: 'r604-partial-invalid' });
+    const before = await snapshotDirectory(dir);
+    const result = await h.changes.resetHistory({ confirm: true });
+    assert.equal(result.ok, false);
+    assert.equal(result.stage, 'execute');
+    assert.equal(result.failedDomain, 'schedule');
+    assert.equal(result.partial, true);
+    assert.equal(result.changedFiles, true);
+    assert.deepEqual(result.changedDomains, ['setup']);
+    assert.deepEqual(result.notAttemptedDomains, ['daily']);
+    assert.equal(result.quarantined.length, 1);
+    assert.equal(result.results.find((x) => x.domain === 'schedule').changedFiles, false);
+    assert.equal(result.results.find((x) => x.domain === 'daily').executed, false);
+    const after = await snapshotDirectory(dir);
+    assert.equal(after['schedule-plan-history.json.reset-pending.json'], before['schedule-plan-history.json.reset-pending.json']);
+    assert.equal(Object.keys(after).some((name) => name.startsWith('setup-plan-history.json.corrupt-')), true);
+  });
+});
+
 const workerFile = fileURLToPath(new URL('./helpers/history-worker.mjs', import.meta.url));
 
 async function waitForFile(file, timeoutMs = 15_000) {

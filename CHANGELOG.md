@@ -31,12 +31,17 @@
 - **R5-01 — 隔离未完成/崩溃恢复（P1）**：损坏历史和重置顺序改为“写 content-free `.reset-pending.json` → 隔离改名并校验原件 SHA-256 → 推进 clear-epoch → 删除 pending”。改名/校验/epoch/清理任一中断，重启后仍以 `history-reset-incomplete` 阻塞、epoch 不可信、旧缓存不能回退，新写与 clear 不能覆盖原件；再次 reset 从 pending 恢复并保留/核验隔离副本。此前“代次先推进，隔离失败后重启把旧账本当已清空”的 R5-01 路径已封闭。
 - **R5-02 — 操作返回快照的告警字段**：普通 snapshot 与所有 RPC mutation 的嵌套 snapshot 共用 `changeService.viewState()`，同时带 `changes`、`historyWarning`、`historyWarnings`；再次直接 snapshot/修复标记后字段与按钮一致。
 - **R5-03 — 刷新失败不覆盖操作回执**：History reset/clear 先设置并展示操作结果（成功、预检拒绝、部分完成及已改/未执行域），再独立刷新 snapshot；刷新失败只追加“请手动刷新，不要重复操作”的提示，不再被 `historyClearFailed` 等覆盖。
+- **R6-01 — 恢复不覆盖唯一隔离副本（P1）**：有 pending 时的恢复先比对原路径、目标隔离路径的存在性与内容；两者都在（即使相同）或任一不符都返回 `history-reset-conflict` 且不改文件；仅原件在时必须经尺寸/SHA-256 核验且目标不存在才改名；仅目标在时同样双核验；两者都缺则 `recovery-missing`。重试/重启均不能覆盖证据。
+- **R6-02 — 隔离按事件顺序保留五份（P1）**：新增无正文的 `<history>.quarantine-index.json` 记录隔离事件顺序；每次成功隔离把已核验的当前副本追加并保护，裁剪只删最旧的五个以前事件，当前隔离路径不会出现在 `removedQuarantines`。旧文件无 index 时用 mtime/名称引导；原文件的未来/倒序/相同时间戳不再决定去留。
+- **R6-03 — 清空代次单调与双校验**：恢复只接受前一代（`nextEpoch-1`）或目标代（`nextEpoch`），只在前一代时写新值；更高代、不相邻旧代、不可读/无效代次都返回 `epoch-conflict` 且不回写更低值、不删 pending；隔离原件须同时匹配 `originalSize` 与 `originalSha256`。
+- **R6-04 — 本次写入与既有 pending 分开计数**：pending 文件损坏（无效 JSON/字段缺失/不可读）报 `history-reset-pending-invalid`，reset 返回 `pending-invalid` 且本次 `changedFiles:false`、聚合不把它算入 `changedDomains`/`partial`；先前域确实改动时仍如实汇总。UI 对损坏 pending 隐藏隔离按钮并给“保留文件、核对来源”提示，不再建议盲重试；聚合新增 `failureStage` 供该判断。
 
 ### Tests
 
 - `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02/R4-02 三域六状态×四条撤销路径、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟；R4-01 三域×invalid/unreadable×首中末预检矩阵、clear/reset I/O 故障注入与部分完成、R4-03 运行中损坏→修复→刷新、多域告警优先级。
-- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效、写失败现在区分 read/write 告警的预期，新增 R3-05 30 天边界（不同宿主日期）、R4-03/R5-03 按域告警、R5 刷新失败/隔离未完成 UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：196/196 通过。
+- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效、写失败现在区分 read/write 告警的预期，新增 R3-05 30 天边界（不同宿主日期）、R4-03/R5-03 按域告警、R5 刷新失败/隔离未完成 UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：201/201 通过。
 - R5 新回归：`tests/history-consistency.test.mjs` 三域×无效条目/重复 ID/非法 JSON×隔离改名失败矩阵、pending 恢复、代次推进后中断恢复、旧缓存拒绝/新写 blocked/clear 预检拒绝；`tests/rpc.test.mjs` 的 mutation nested snapshot 带全部告警字段。
+- R6 新回归：三域×六种双文件存在/内容组合的恢复不覆盖冲突矩阵、三域六次实际隔离的时间逆序/相同/未来 mtime 与第七次恢复路径的「最新五份按事件序」、三域×六种代次/长度冲突、三域×四种损坏 pending 与聚合先前域已改仍如实 partial。`tests/change-history.test.mjs` 更新 R6 新 UI 条件断言。
 
 ## [4.1.0] - 2026-12-21
 

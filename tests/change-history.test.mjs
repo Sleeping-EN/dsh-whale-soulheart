@@ -347,13 +347,16 @@ test('epoch-marker corruption has a separate locale warning and hidden quarantin
   assert.match(source, /'start\.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取/);
   assert.match(source, /'start\.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable/);
   assert.match(source, /isEpochWarning = \(code\) => code === 'history-epoch-invalid' \|\| code === 'history-epoch-unreadable' \|\| code === 'history-epoch-unresolved'/);
-  assert.match(source, /const showHistoryReset = hasReadDamage && !hasEpochWarning;/);
+  assert.match(source, /const showHistoryReset = hasReadDamage && !hasEpochWarning && !hasPendingInvalidWarning;/);
   assert.match(source, /const showHistoryClear = changes\.some\(\(plan\) => plan\.status !== 'previewed'\) && !hasReadProblem;/);
   assert.match(source, /historyWarnings: data\.historyWarnings/);
   assert.match(source, /'start\.historyPartialFailed':/);
   assert.match(source, /'start\.historyPreflightFailed':/);
   assert.match(source, /'start\.historyResetIncomplete':/);
+  assert.match(source, /'start\.historyResetPendingInvalid':/);
+  assert.match(source, /'start\.historyResetNeedsInspection':/);
   assert.match(source, /warning\.code === 'history-reset-incomplete'/);
+  assert.match(source, /const hasPendingInvalidWarning = warningsList\.some\(\(warning\) => warning\.code === 'history-reset-pending-invalid'\);/);
 });
 
 test('R5-03 history operation results are set before the independent snapshot refresh', async () => {

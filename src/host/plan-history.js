@@ -52,6 +52,17 @@ function sha256File(filePath) {
   return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
+function fileMatchesPending(filePath, pending) {
+  try {
+    const stat = fs.statSync(filePath);
+    return stat.isFile()
+      && stat.size === pending.originalSize
+      && sha256File(filePath) === pending.originalSha256;
+  } catch {
+    return false;
+  }
+}
+
 function readResetPending(filePath) {
   let text;
   try {
@@ -79,26 +90,91 @@ function readResetPending(filePath) {
   return parsed;
 }
 
-function pruneQuarantines(canonical) {
-  const removed = [];
+const QUARANTINE_INDEX_VERSION = 1;
+
+function quarantineIndexPath(filePath) {
+  return `${filePath}.quarantine-index.json`;
+}
+
+function readQuarantineIndex(filePath) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(quarantineIndexPath(filePath), 'utf8'));
+    if (!plainObject(parsed) || parsed.version !== QUARANTINE_INDEX_VERSION
+      || !Array.isArray(parsed.order) || !parsed.order.every((name) => typeof name === 'string')) return null;
+    const prefix = `${path.basename(filePath)}.corrupt-`;
+    if (!parsed.order.every((name) => path.basename(name) === name && name.startsWith(prefix))) return null;
+    return parsed.order;
+  } catch {
+    return null;
+  }
+}
+
+function listQuarantineFiles(canonical) {
   try {
     const directory = path.dirname(canonical);
     const prefix = `${path.basename(canonical)}.corrupt-`;
-    const entries = fs.readdirSync(directory, { withFileTypes: true })
+    return fs.readdirSync(directory, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.startsWith(prefix))
       .map((entry) => {
         const fullPath = path.join(directory, entry.name);
-        return { name: entry.name, fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs };
-      })
-      .sort((left, right) => right.mtimeMs - left.mtimeMs || right.name.localeCompare(left.name));
-    for (const old of entries.slice(PLAN_HISTORY_MAX_QUARANTINES)) {
-      try {
-        fs.unlinkSync(old.fullPath);
-        removed.push(old.name);
-      } catch { /* an old quarantine that cannot be removed is left in place */ }
-    }
-  } catch { /* quarantine pruning is best-effort and must not undo a successful reset */ }
-  return removed;
+        try { return { name: entry.name, fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs }; }
+        catch { return { name: entry.name, fullPath, mtimeMs: 0 }; }
+      });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Append the quarantine event just completed and retain the last five events.
+ * The order is recorded in a content-free sidecar; mtime (which can belong to
+ * a restored source file or be affected by clock changes) is only a fallback
+ * for quarantine files that predate the index.
+ */
+function recordAndPruneQuarantine(canonical, currentName) {
+  const entries = listQuarantineFiles(canonical);
+  const existing = new Map(entries.map((entry) => [entry.name, entry]));
+  const current = path.basename(currentName);
+  let order = readQuarantineIndex(canonical);
+  if (order === null) {
+    order = entries
+      .filter((entry) => entry.name !== current)
+      .sort((left, right) => left.mtimeMs - right.mtimeMs || left.name.localeCompare(right.name))
+      .map((entry) => entry.name);
+  } else {
+    const seen = new Set();
+    order = order.filter((name) => existing.has(name) && !seen.has(name) && seen.add(name));
+    const known = new Set(order);
+    const unknown = entries
+      .filter((entry) => entry.name !== current && !known.has(entry.name))
+      .sort((left, right) => left.mtimeMs - right.mtimeMs || left.name.localeCompare(right.name))
+      .map((entry) => entry.name);
+    order = [...unknown, ...order];
+  }
+  order = order.filter((name) => name !== current);
+  order.push(current);
+  const keep = new Set(order.slice(-PLAN_HISTORY_MAX_QUARANTINES));
+  const remove = order.filter((name) => !keep.has(name));
+  const removedQuarantines = [];
+  for (const name of remove) {
+    try {
+      fs.unlinkSync(path.join(path.dirname(canonical), name));
+      removedQuarantines.push(name);
+    } catch { /* an older quarantine that cannot be removed stays on disk */ }
+  }
+  const retainedQuarantines = [];
+  for (const name of order) {
+    if (fs.existsSync(path.join(path.dirname(canonical), name))) retainedQuarantines.push(name);
+  }
+  try {
+    writeAtomicSync(quarantineIndexPath(canonical), `${JSON.stringify({
+      version: QUARANTINE_INDEX_VERSION,
+      order: retainedQuarantines,
+    }, null, 2)}\n`);
+  } catch {
+    return { ok: false, removedQuarantines, retainedQuarantines };
+  }
+  return { ok: true, removedQuarantines, retainedQuarantines };
 }
 
 function writeAtomicSync(filePath, text) {
@@ -157,7 +233,8 @@ function readLedgerState(filePath) {
     const epochResult = readClearEpoch(filePath);
     if (epochResult.ok) markerEpoch = epochResult.epoch;
     return {
-      warning: 'history-reset-incomplete', blocked: true, plans: [], epoch: markerEpoch,
+      warning: pendingReset.broken ? 'history-reset-pending-invalid' : 'history-reset-incomplete',
+      blocked: true, plans: [], epoch: markerEpoch,
       epochKnown: false, resetPending: true, pendingReset,
     };
   }
@@ -349,73 +426,144 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
     const outcome = await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
       readWarning = state.warning;
+      let changedFiles = false;
       if (state.resetPending) {
         const pending = state.pendingReset;
         if (!pending || pending.broken) {
           writeWarning = 'history-reset-failed';
           return {
             ok: false, code: 'history-reset-failed', stage: 'pending-invalid',
-            changedFiles: true, markerWritten: false, resetPending: true, warning: state.warning,
+            changedFiles: false, markerWritten: false, resetPending: true,
+            pendingInvalid: pending?.reason ?? 'invalid', warning: state.warning,
           };
         }
         const quarantinePath = path.join(path.dirname(canonical), pending.quarantineName);
-        if (fs.existsSync(canonical)) {
+        const hasOriginal = fs.existsSync(canonical);
+        const hasQuarantine = fs.existsSync(quarantinePath);
+        if (hasOriginal && hasQuarantine) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-conflict', stage: 'recovery-conflict',
+            changedFiles: false, markerWritten: false, resetPending: true,
+            conflict: 'both-present', originalPath: canonical, quarantinedPath: quarantinePath,
+            canonicalMatches: fileMatchesPending(canonical, pending),
+            quarantineMatches: fileMatchesPending(quarantinePath, pending),
+          };
+        }
+        if (!hasOriginal && !hasQuarantine) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-failed', stage: 'recovery-missing',
+            changedFiles: false, markerWritten: false, resetPending: true,
+            originalPath: canonical, quarantinedPath: quarantinePath,
+          };
+        }
+        if (hasOriginal) {
+          if (!fileMatchesPending(canonical, pending)) {
+            writeWarning = 'history-reset-failed';
+            return {
+              ok: false, code: 'history-reset-conflict', stage: 'recovery-conflict',
+              changedFiles: false, markerWritten: false, resetPending: true,
+              conflict: 'original-mismatch', originalPath: canonical, quarantinedPath: quarantinePath,
+              canonicalMatches: false, quarantineMatches: false,
+            };
+          }
           try {
             fs.renameSync(canonical, quarantinePath);
+            changedFiles = true;
           } catch {
             writeWarning = 'history-reset-failed';
             return {
               ok: false, code: 'history-reset-failed', stage: 'quarantine-rename',
-              changedFiles: true, markerWritten: false, quarantineRenamed: false, resetPending: true,
+              changedFiles, markerWritten: false, quarantineRenamed: false, resetPending: true,
             };
           }
         }
         if (!fs.existsSync(quarantinePath)) {
           writeWarning = 'history-reset-failed';
           return {
-            ok: false, code: 'history-reset-failed', stage: 'resume-verify',
-            changedFiles: true, markerWritten: false, resetPending: true,
+            ok: false, code: 'history-reset-failed', stage: 'recovery-missing',
+            changedFiles, markerWritten: false, resetPending: true,
           };
         }
-        let verified = false;
-        try { verified = sha256File(quarantinePath) === pending.originalSha256; } catch { /* missing/unreadable */ }
-        if (!verified) {
+        if (!fileMatchesPending(quarantinePath, pending)) {
           writeWarning = 'history-reset-failed';
           return {
-            ok: false, code: 'history-reset-failed', stage: 'resume-verify',
-            changedFiles: true, markerWritten: false, resetPending: true,
+            ok: false, code: 'history-reset-conflict', stage: 'recovery-conflict',
+            changedFiles, markerWritten: false, resetPending: true, conflict: 'quarantine-mismatch',
+            originalPath: canonical, quarantinedPath: quarantinePath,
+            canonicalMatches: false, quarantineMatches: false,
           };
         }
         const marker = readClearEpoch(canonical);
         let markerWritten = false;
-        if (!marker.ok || marker.epoch !== pending.nextEpoch) {
+        if (!marker.ok) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-conflict', stage: 'epoch-conflict',
+            changedFiles, markerWritten: false, resetPending: true,
+            quarantinedPath: quarantinePath, clearEpochKnown: false,
+          };
+        }
+        if (marker.epoch === pending.nextEpoch) {
+          // The previous attempt already wrote the target epoch.
+        } else if (marker.epoch === pending.nextEpoch - 1) {
           try {
             writeClearEpoch(canonical, pending.nextEpoch);
             markerWritten = true;
+            changedFiles = true;
           } catch {
             writeWarning = 'history-reset-failed';
             return {
               ok: false, code: 'history-reset-failed', stage: 'marker-write',
-              changedFiles: true, markerWritten: false, quarantineRenamed: true, resetPending: true,
+              changedFiles, markerWritten: false, quarantineRenamed: true, resetPending: true,
+              quarantinedPath: quarantinePath,
             };
           }
+        } else {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-conflict', stage: 'epoch-conflict',
+            changedFiles, markerWritten: false, resetPending: true,
+            quarantinedPath: quarantinePath, clearEpoch: marker.epoch, expectedEpoch: pending.nextEpoch,
+          };
+        }
+        const pruned = recordAndPruneQuarantine(canonical, pending.quarantineName);
+        if (pruned.ok) changedFiles = true;
+        if (!pruned.ok) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-failed', stage: 'quarantine-index',
+            changedFiles, markerWritten, quarantineRenamed: true, resetPending: true,
+            quarantinedPath: quarantinePath, clearEpoch: pending.nextEpoch,
+            removedQuarantines: pruned.removedQuarantines,
+          };
+        }
+        if (!fileMatchesPending(quarantinePath, pending)) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-failed', stage: 'retained-verify',
+            changedFiles: true, markerWritten, quarantineRenamed: true, resetPending: true,
+            quarantinedPath: quarantinePath, clearEpoch: pending.nextEpoch,
+          };
         }
         try {
           fs.unlinkSync(resetPendingPath(canonical));
+          changedFiles = true;
         } catch {
           writeWarning = 'history-reset-failed';
           return {
             ok: false, code: 'history-reset-failed', stage: 'pending-cleanup',
-            changedFiles: true, markerWritten, quarantineRenamed: true, resetPending: true,
+            changedFiles, markerWritten, quarantineRenamed: true, resetPending: true,
             clearEpoch: pending.nextEpoch, quarantinedPath: quarantinePath,
           };
         }
-        const removedQuarantines = pruneQuarantines(canonical);
         writeWarning = null;
         readWarning = null;
         return {
-          ok: true, reset: true, resumed: true, quarantinedPath: quarantinePath, removedQuarantines,
-          clearEpoch: pending.nextEpoch, changedFiles: true, markerWritten, quarantineRenamed: true,
+          ok: true, reset: true, resumed: true, quarantinedPath: quarantinePath,
+          removedQuarantines: pruned.removedQuarantines,
+          clearEpoch: pending.nextEpoch, changedFiles, markerWritten, quarantineRenamed: true,
         };
       }
       if (!state.epochKnown) {
@@ -457,6 +605,7 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
       };
       try {
         writeAtomicSync(resetPendingPath(canonical), `${JSON.stringify(pending, null, 2)}\n`);
+        changedFiles = true;
       } catch {
         writeWarning = 'history-reset-failed';
         return {
@@ -466,47 +615,89 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
       }
       try {
         fs.renameSync(canonical, quarantinedPath);
+        changedFiles = true;
       } catch {
         writeWarning = 'history-reset-failed';
         return {
           ok: false, code: 'history-reset-failed', stage: 'quarantine-rename',
-          changedFiles: true, markerWritten: false, quarantineRenamed: false, resetPending: true, clearEpoch: state.epoch,
+          changedFiles, markerWritten: false, quarantineRenamed: false, resetPending: true, clearEpoch: state.epoch,
         };
       }
-      let verified = false;
-      try { verified = sha256File(quarantinedPath) === originalSha256; } catch { /* missing/unreadable */ }
-      if (!verified) {
+      if (!fileMatchesPending(quarantinedPath, pending)) {
         writeWarning = 'history-reset-failed';
         return {
           ok: false, code: 'history-reset-failed', stage: 'verify-quarantine',
-          changedFiles: true, markerWritten: false, quarantineRenamed: true, resetPending: true,
+          changedFiles, markerWritten: false, quarantineRenamed: true, resetPending: true,
+          quarantinedPath,
         };
       }
-      try {
-        writeClearEpoch(canonical, nextEpoch);
-      } catch {
+      const marker = readClearEpoch(canonical);
+      let markerWritten = false;
+      if (!marker.ok) {
         writeWarning = 'history-reset-failed';
         return {
-          ok: false, code: 'history-reset-failed', stage: 'marker-write',
-          changedFiles: true, markerWritten: false, quarantineRenamed: true, resetPending: true, clearEpoch: state.epoch,
+          ok: false, code: 'history-reset-conflict', stage: 'epoch-conflict',
+          changedFiles, markerWritten: false, quarantineRenamed: true, resetPending: true,
+          quarantinedPath, clearEpochKnown: false,
+        };
+      }
+      if (marker.epoch === nextEpoch) {
+        // The epoch was advanced by a concurrent/recovered step; leave it.
+      } else if (marker.epoch === state.epoch) {
+        try {
+          writeClearEpoch(canonical, nextEpoch);
+          markerWritten = true;
+          changedFiles = true;
+        } catch {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-failed', stage: 'marker-write',
+            changedFiles, markerWritten: false, quarantineRenamed: true, resetPending: true, clearEpoch: state.epoch,
+            quarantinedPath,
+          };
+        }
+      } else {
+        writeWarning = 'history-reset-failed';
+        return {
+          ok: false, code: 'history-reset-conflict', stage: 'epoch-conflict',
+          changedFiles, markerWritten: false, quarantineRenamed: true, resetPending: true,
+          quarantinedPath, clearEpoch: marker.epoch, expectedEpoch: nextEpoch,
+        };
+      }
+      const pruned = recordAndPruneQuarantine(canonical, quarantineName);
+      if (pruned.ok) changedFiles = true;
+      if (!pruned.ok) {
+        writeWarning = 'history-reset-failed';
+        return {
+          ok: false, code: 'history-reset-failed', stage: 'quarantine-index',
+          changedFiles, markerWritten, quarantineRenamed: true, resetPending: true,
+          quarantinedPath, clearEpoch: nextEpoch, removedQuarantines: pruned.removedQuarantines,
+        };
+      }
+      if (!fileMatchesPending(quarantinedPath, pending)) {
+        writeWarning = 'history-reset-failed';
+        return {
+          ok: false, code: 'history-reset-failed', stage: 'retained-verify',
+          changedFiles: true, markerWritten, quarantineRenamed: true, resetPending: true,
+          quarantinedPath, clearEpoch: nextEpoch,
         };
       }
       try {
         fs.unlinkSync(resetPendingPath(canonical));
+        changedFiles = true;
       } catch {
         writeWarning = 'history-reset-failed';
         return {
           ok: false, code: 'history-reset-failed', stage: 'pending-cleanup',
-          changedFiles: true, markerWritten: true, quarantineRenamed: true, resetPending: true,
+          changedFiles, markerWritten, quarantineRenamed: true, resetPending: true,
           clearEpoch: nextEpoch, quarantinedPath: quarantinedPath,
         };
       }
-      const removedQuarantines = pruneQuarantines(canonical);
       writeWarning = null;
       readWarning = null;
       return {
-        ok: true, reset: true, quarantinedPath, removedQuarantines, clearEpoch: nextEpoch,
-        changedFiles: true, markerWritten: true, quarantineRenamed: true,
+        ok: true, reset: true, quarantinedPath, removedQuarantines: pruned.removedQuarantines, clearEpoch: nextEpoch,
+        changedFiles, markerWritten, quarantineRenamed: true,
       };
     });
     return outcome;

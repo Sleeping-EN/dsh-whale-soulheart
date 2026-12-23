@@ -52,7 +52,7 @@ export function createChangeService({ setupService, scheduleService, dailyServic
 
   function warningSeverity(code) {
     if (code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved'
-      || code === 'history-reset-incomplete') return 0;
+      || code === 'history-reset-incomplete' || code === 'history-reset-pending-invalid') return 0;
     if (code === 'history-write-failed' || code === 'history-reset-failed' || code === 'history-clear-failed') return 3;
     return 1;
   }
@@ -86,7 +86,10 @@ export function createChangeService({ setupService, scheduleService, dailyServic
       let code = null;
       if (status.enabled) {
         if (status.resetPending) {
-          if (operation === 'clear') code = 'history-reset-incomplete';
+          if (operation === 'clear') {
+            code = status.readWarning === 'history-reset-pending-invalid'
+              ? 'history-reset-pending-invalid' : 'history-reset-incomplete';
+          }
         } else if (!status.epochKnown) code = 'history-epoch-unresolved';
         else if (operation === 'clear' && status.blocked) code = 'history-corrupt';
       }
@@ -175,6 +178,7 @@ export function createChangeService({ setupService, scheduleService, dailyServic
         code: failure.code,
         stage: 'execute',
         failedDomain: failure.domain,
+        failureStage: failure.stage ?? null,
         partial: changedAny,
         changedFiles: changedAny,
         ...(operation === 'clear' ? { cleared } : { reset: quarantined.length > 0, quarantined }),

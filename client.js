@@ -476,6 +476,8 @@ window.__ModuleLoader__.load({
     'start.historyCorrupt': '该域的最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，该域不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
     'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动该域的历史文件，也不会自动隔离或重建代次；请先备份该域对应的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
     'start.historyResetIncomplete': '该域上一次“隔离损坏历史”没有完成：原历史仍保留在原文件或已核验的隔离副本中，系统已锁定该域，直到隔离完成前不会写入或信任旧记录。请再次确认“隔离损坏历史并重新开始”以完成恢复；不要删除 .reset-pending.json 或替换原文件。',
+    'start.historyResetPendingInvalid': '该域的待恢复标记文件损坏或字段无效，系统无法确认要保全的原件或已核验副本。本次没有改动该域的任何文件。请保留原文件、.reset-pending.json 与 .corrupt-* 文件，核对来源后再处理；不要删除、覆盖或盲目重试。',
+    'start.historyResetNeedsInspection': '操作需要人工核对：{reason}。已发生更改的域：{changed}；未执行的域：{notAttempted}。请保留所有历史文件、.reset-pending.json 与 .corrupt-* 副本，核对来源后再处理；不要覆盖或盲目重试。',
     'start.historyDomainSetup': '初始化设置',
     'start.historyDomainSchedule': '作息修改',
     'start.historyDomainDaily': '每日计划修改',
@@ -755,6 +757,8 @@ window.__ModuleLoader__.load({
     'start.historyCorrupt': 'This domain’s recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this domain will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
     'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. This domain’s history files have not been changed, and its epoch will not be reinitialised automatically. Back up the matching *-plan-history.json file and .clear-epoch.json marker, then have someone with access inspect and restore the marker.',
     'start.historyResetIncomplete': 'The previous quarantine reset for this domain did not finish: the original history is still preserved in the original file or a verified quarantine copy, and this domain is locked until the reset completes. Confirm “Quarantine damaged history” again to finish recovery; do not delete .reset-pending.json or replace the original file.',
+    'start.historyResetPendingInvalid': 'The pending-recovery file for this domain is damaged or has invalid fields, so it is not possible to verify which preserved original or quarantine copy is correct. This operation changed no files in this domain. Keep the original file, .reset-pending.json and .corrupt-* copies, inspect their source before acting, and do not delete, overwrite or blindly retry.',
+    'start.historyResetNeedsInspection': 'This operation needs manual inspection: {reason}. Domains changed: {changed}; domains not attempted: {notAttempted}. Keep every original file, .reset-pending.json and .corrupt-* copy; inspect their source before acting, and do not overwrite or blindly retry.',
     'start.historyDomainSetup': 'Initialization settings',
     'start.historyDomainSchedule': 'Quiet-hours change',
     'start.historyDomainDaily': 'Daily plan change',
@@ -1375,6 +1379,11 @@ window.__ModuleLoader__.load({
         const reason = value?.code || t('error.generic');
         const changed = (value?.changedDomains ?? []).map(domainLabel).join('、') || '—';
         const notAttempted = (value?.notAttemptedDomains ?? []).map(domainLabel).join('、') || '—';
+        const failureStage = value?.failureStage ?? value?.stage;
+        if (value?.code === 'history-reset-conflict'
+          || ['pending-invalid', 'recovery-conflict', 'epoch-conflict', 'recovery-missing', 'retained-verify'].includes(failureStage)) {
+          return t('start.historyResetNeedsInspection', { reason, changed, notAttempted });
+        }
         if (value?.stage === 'preflight') return t('start.historyPreflightFailed', { reason });
         if (value?.changedFiles === true) {
           return t('start.historyPartialFailed', { changed, notAttempted, reason });
@@ -1472,9 +1481,10 @@ window.__ModuleLoader__.load({
       const isEpochWarning = (code) => code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved';
       const isHistoryWriteWarning = (code) => code === 'history-write-failed' || code === 'history-clear-failed' || code === 'history-reset-failed';
       const hasEpochWarning = warningsList.some((warning) => isEpochWarning(warning.code));
+      const hasPendingInvalidWarning = warningsList.some((warning) => warning.code === 'history-reset-pending-invalid');
       const hasReadProblem = warningsList.some((warning) => !isHistoryWriteWarning(warning.code));
       const hasReadDamage = warningsList.some((warning) => !isEpochWarning(warning.code) && !isHistoryWriteWarning(warning.code));
-      const showHistoryReset = hasReadDamage && !hasEpochWarning;
+      const showHistoryReset = hasReadDamage && !hasEpochWarning && !hasPendingInvalidWarning;
       const showHistoryClear = changes.some((plan) => plan.status !== 'previewed') && !hasReadProblem;
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
@@ -1483,8 +1493,9 @@ window.__ModuleLoader__.load({
             `${warning.domain ? `${domainLabel(warning.domain)}：` : ''}${t(warning.code === 'history-write-failed'
               ? 'start.historyWarning'
               : isHistoryWriteWarning(warning.code) ? 'start.historyActionWarning'
-                : warning.code === 'history-reset-incomplete' ? 'start.historyResetIncomplete'
-                  : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
+                : warning.code === 'history-reset-pending-invalid' ? 'start.historyResetPendingInvalid'
+                  : warning.code === 'history-reset-incomplete' ? 'start.historyResetIncomplete'
+                    : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
           showHistoryReset
             ? h('div', { className: 'soulheart-actions' },
                 resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,

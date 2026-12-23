@@ -21,15 +21,18 @@
 - **SH-005 — H/F 规范对齐（兼容性调整）**：H 改名为“记忆管理与长期理解”，F/H 移除 `dsh-memory-engine` 依赖与旧 `memory_save`/睡前小记职责说明，改为 Soulheart 自主记忆方向与“仅在授权内向 H 共享”；client 中英文提示不再要求第三方记忆插件。`requiresMemory` 字段与 schema 暂保留以兼容旧清单/校验器。
 - **R2-01/02 回归**：清空代次不再因普通提交递增；clear 的旧文件删除契约和重复清空 `cleared:false` 保持兼容；新增单进程与 Windows 跨进程并发、清空中断、双撤销与旧实例回写回归。
 - **R3-01 — 清空代次可信校验（P1）**：三个计划服务为每条已载入/已提交的持久记录保留来源代次；列表、详情、验证和撤销先核对当前代次。外部清空后（即使随后损坏账本、再 reset）旧缓存不能展示、撤销或写回；移除 reset 后重用旧缓存的兼容例外，保留同一代次的损坏恢复正例。
-- **R3-02 — 回执与实际撤销一致**：同一代次的 `failed` / `not-retained` / `blocked` / disabled 记录允许当前实例本地回退撤销，`availableNow` 与真实结果一致；重启后仍只有持久记录可撤销。setup 补上与另两域一致的 `undo` 回执。
+- **R3-02 → R4-02 — 回执与实际撤销一致**：保存成功、同代可信的 failed / blocked（epoch 已知）以及 disabled 记录按各自真实能力给出 `availableNow`；`not-retained` 与 epochUnknown 明确为 `availableNow:false`，直接撤销、先查询再撤销、Dashboard 与重启路径一致。setup 补上与另两域一致的 `undo` 回执。
 - **R3-03 — 并发预览上限**：三域在异步计算完成后、插入前同步复检容量；并发 105 次最多成功 100 次，其余 `preview-limit-reached`，过期清理后名额可复用。
 - **R3-04 — 代次标记损坏保护**：区分 epoch 标记异常与正文损坏；`history-epoch-invalid` / `history-epoch-unreadable` 时 `reset`/`clear` 返回 `history-epoch-unresolved` 且不改文件、不隔离健康账本；client 显示独立提示并隐藏隔离按钮。
 - **R3-05 — 可控时钟**：history 的 30 天保留窗口使用服务注入的同一时钟；新增 cutoff 前/恰好/后 1ms 与不同宿主日期测试，避免测试随系统日期漂移。
+- **R4-01 — 跨域清空/重置预检与部分完成回执（P1）**：clear/reset 生成任何变更前先检查三个目标域；任一域代次未知（或 clear 遇到 blocked）整体拒绝并保持所有文件不变。通过后逐域锁内执行并记录 `executed/changedFiles/stage/markerWritten/clearEpoch`；任一失败则报告 `partial`、`changedFiles`、`failedDomain`、`changedDomains`、`notAttemptedDomains`、逐域 `results` 与安全重试提示；标记已写而删除/隔离失败不再报成“未改文件”。
+- **R4-02 — 两种剩余的不可兑现回执**：apply 时 epoch 标记未知、或记录被保留规则裁剪，不再承诺立即可撤销（不登记可信缓存、`availableNow:false`）；直接调用、先 list/describe、changes.undo 和重启后的实际撤销一致。
+- **R4-03 — 运行中逐域告警**：history 的当前读告警与上次写入失败分开保存，snapshot/list 实时刷新（损坏与修复无需重启）；快照新增 `historyWarnings`（按域、read/write），旧 `historyWarning` 取最高优先级（epoch 先于普通损坏）。UI 按域显示；epoch 异常时隐藏 reset/clear；普通读取损坏仍可 reset；部分完成回执会刷新并展示失败域/未执行域。
 
 ### Tests
 
-- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02 三域回执+立即撤销+重启、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟。
-- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效的预期，新增 R3-05 30 天边界（不同宿主日期）与代次异常 UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：185/185 通过。
+- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02/R4-02 三域六状态×四条撤销路径、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟；R4-01 三域×invalid/unreadable×首中末预检矩阵、clear/reset I/O 故障注入与部分完成、R4-03 运行中损坏→修复→刷新、多域告警优先级。
+- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效、写失败现在区分 read/write 告警的预期，新增 R3-05 30 天边界（不同宿主日期）、R4-03 按域告警/UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：192/192 通过。
 
 ## [4.1.0] - 2026-12-21
 

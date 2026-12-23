@@ -93,6 +93,20 @@ export function createSchedulePlanService({
     }
   }
 
+  function historyStatus() {
+    const snapshot = history.snapshot();
+    const state = history.warningState?.() ?? { writeWarning: null };
+    return {
+      enabled: history.enabled,
+      blocked: snapshot.blocked,
+      epochKnown: snapshot.epochKnown,
+      clearEpoch: snapshot.epoch,
+      readWarning: snapshot.warning ?? null,
+      writeWarning: state.writeWarning ?? null,
+      warning: snapshot.warning ?? state.writeWarning ?? null,
+    };
+  }
+
   function planView(plan) {
     return structuredClone({
       planId: plan.planId,
@@ -201,8 +215,10 @@ export function createSchedulePlanService({
       plan.appliedRevision = written.revision;
       plan.appliedBackupName = written.backupName ?? null;
       const persistence = tx.persist(plan);
-      if (tx.enabled && tx.epochKnown) trustedEpochs.set(plan.planId, tx.clearEpoch);
-      const undoNow = backupAvailable(plan);
+      const retainLocalUndo = !tx.enabled || (tx.epochKnown
+        && persistence.status !== 'not-retained' && persistence.status !== 'invalid-record');
+      if (retainLocalUndo && tx.enabled) trustedEpochs.set(plan.planId, tx.clearEpoch);
+      const undoNow = backupAvailable(plan) && retainLocalUndo;
       return {
         ok: true,
         planId: plan.planId,
@@ -312,7 +328,8 @@ export function createSchedulePlanService({
 
   return {
     previewSchedule, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
-    historyWarning: () => history.warning(),
+    historyWarning: () => historyStatus().warning,
+    historyStatus,
     resetHistory: async () => {
       const outcome = await history.reset();
       if (outcome?.ok && outcome.reset) forgetPersistedCaches();
@@ -323,7 +340,7 @@ export function createSchedulePlanService({
       if (!outcome.ok) return outcome;
       const hadRecords = [...plans.values()].some((plan) => plan.status !== 'previewed');
       forgetPersistedCaches();
-      return { ok: true, cleared: outcome.cleared || hadRecords };
+      return { ...outcome, ok: true, cleared: outcome.cleared || hadRecords };
     },
   };
 }

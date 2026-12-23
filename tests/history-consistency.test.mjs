@@ -23,6 +23,26 @@ async function withTempDir(run) {
   }
 }
 
+async function snapshotDirectory(dir) {
+  const entries = await fsp.readdir(dir, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  const out = {};
+  for (const entry of entries) {
+    if (entry.isDirectory()) out[entry.name] = '<directory>';
+    else out[entry.name] = (await fsp.readFile(path.join(dir, entry.name))).toString('base64');
+  }
+  return out;
+}
+
+const R4_FIXED_NOW = Date.parse('2026-12-20T12:00:00.000Z');
+async function seedPlanHistory(file, planId) {
+  const history = createPlanHistory(file, { now: () => R4_FIXED_NOW });
+  await history.runExclusive((tx) => tx.persist({
+    planId, status: 'applied', createdAt: new Date(R4_FIXED_NOW).toISOString(),
+    targetPath: path.join(path.dirname(file), 'rhythm.json'), after: { today_plan: planId },
+  }));
+}
+
 async function harness(dir, { prefix = 'h', history = true } = {}) {
   let tick = Date.parse('2026-12-20T12:00:00.000Z');
   let id = 0;
@@ -594,66 +614,85 @@ test('R3-01 a clear waits when business state is written but the history transac
   }
 });
 
-test('R3-02 receipts match actual immediate undo and restart availability in all three domains', async () => {
-  const modes = ['saved', 'failed', 'not-retained', 'blocked', 'disabled'];
-  for (const domain of ['setup', 'schedule', 'daily']) {
-    for (const mode of modes) {
-      await withTempDir(async (dir) => {
-        const historyFile = path.join(dir, `${domain}-plan-history.json`);
-        if (mode === 'not-retained') {
-          const filled = createPlanHistory(historyFile, { now: () => Date.parse('2026-12-20T12:00:00.000Z') });
-          const fixed = Date.parse('2026-12-20T12:00:00.000Z');
-          const seed = await filled.runExclusive(async (tx) => {
-            for (let i = 0; i < 100; i += 1) {
-              tx.persist({
-                planId: `${domain}-newer-filler-${i}`, status: 'applied',
-                createdAt: new Date(fixed + (i + 1) * 1000).toISOString(),
-                targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: `filler-${i}` },
-              });
-            }
-            return true;
+test('R4-02 receipts match direct, query, Dashboard and restart undo paths in all three domains', async () => {
+  const expectations = {
+    saved: { status: 'saved', availableNow: true, survivesRestart: true },
+    failed: { status: 'failed', availableNow: true, survivesRestart: false },
+    'not-retained': { status: 'not-retained', availableNow: false, survivesRestart: false },
+    blocked: { status: 'blocked', availableNow: true, survivesRestart: false },
+    'epoch-unknown': { status: 'blocked', availableNow: false, survivesRestart: false },
+    disabled: { status: 'disabled', availableNow: true, survivesRestart: false },
+  };
+  async function prepareCase(dir, domain, mode) {
+    const historyFile = path.join(dir, `${domain}-plan-history.json`);
+    if (mode === 'not-retained') {
+      const fixed = Date.parse('2026-12-20T12:00:00.000Z');
+      const filled = createPlanHistory(historyFile, { now: () => fixed });
+      await filled.runExclusive(async (tx) => {
+        for (let i = 0; i < 100; i += 1) {
+          tx.persist({
+            planId: `${domain}-newer-filler-${i}`, status: 'applied',
+            createdAt: new Date(fixed + (i + 1) * 1000).toISOString(),
+            targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: `filler-${i}` },
           });
-          assert.equal(seed, true);
         }
-        const h = await harness(dir, { prefix: `r302-${domain}-${mode}`, history: mode !== 'disabled' });
-        if (domain !== 'setup') await h.initialize();
-        if (mode === 'blocked') await fsp.writeFile(historyFile, '{', 'utf8');
-        const preview = domain === 'setup'
-          ? await h.setupService.previewSafeDefault()
-          : domain === 'schedule'
-            ? await h.scheduleService.previewSchedule({ sleep_at: '22:30' })
-            : await h.dailyService.previewDailyPlan({ today_plan: `receipt-${mode}` });
-        assert.equal(preview.ok, true, `${domain}/${mode} preview: ${JSON.stringify(preview)}`);
-
-        const originalRename = fs.renameSync;
-        if (mode === 'failed') {
-          const damage = function (from, to) {
-            if (path.resolve(String(to)) === path.resolve(historyFile)) throw new Error('injected history rename failure');
-            return originalRename.call(this, from, to);
-          };
-          fs.renameSync = damage;
-        }
-        let applied;
-        try {
-          applied = await domainService(h, domain).applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
-        } finally {
-          if (mode === 'failed') fs.renameSync = originalRename;
-        }
-        assert.equal(applied.ok, true, `${domain}/${mode} apply: ${JSON.stringify(applied)}`);
-        const expectedStatus = mode === 'saved' ? 'saved' : mode === 'failed' ? 'failed'
-          : mode === 'not-retained' ? 'not-retained' : mode === 'blocked' ? 'blocked' : 'disabled';
-        assert.equal(applied.history.status, expectedStatus, `${domain}/${mode} history status`);
-        assert.equal(applied.undoAvailable, applied.undo.availableNow, `${domain}/${mode} legacy/local availability`);
-        assert.equal(applied.undo.availableNow, true, `${domain}/${mode} immediate undo`);
-        assert.equal(applied.undo.survivesRestart, mode === 'saved', `${domain}/${mode} restart availability`);
-
-        const probe = await harness(dir, { prefix: `r302-probe-${domain}-${mode}` });
-        const probeIds = domainService(probe, domain).listPlans(300).map((x) => x.planId);
-        assert.equal(probeIds.includes(preview.plan.planId), mode === 'saved', `${domain}/${mode} record after reload`);
-
-        const undo = await domainService(h, domain).undoPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
-        assert.equal(undo.ok, true, `${domain}/${mode} immediate undo: ${JSON.stringify(undo)}`);
       });
+    }
+    const h = await harness(dir, { prefix: `r402-${domain}-${mode}`, history: mode !== 'disabled' });
+    if (domain !== 'setup') await h.initialize();
+    if (mode === 'blocked') await fsp.writeFile(historyFile, '{', 'utf8');
+    const preview = domain === 'setup'
+      ? await h.setupService.previewSafeDefault()
+      : domain === 'schedule'
+        ? await h.scheduleService.previewSchedule({ sleep_at: '22:30' })
+        : await h.dailyService.previewDailyPlan({ today_plan: `receipt-${mode}` });
+    assert.equal(preview.ok, true, `${domain}/${mode} preview: ${JSON.stringify(preview)}`);
+    if (mode === 'epoch-unknown') await fsp.writeFile(`${historyFile}.clear-epoch.json`, '{', 'utf8');
+
+    const originalRename = fs.renameSync;
+    if (mode === 'failed') {
+      fs.renameSync = function (from, to) {
+        if (path.resolve(String(to)) === path.resolve(historyFile)) throw new Error('injected history rename failure');
+        return originalRename.call(this, from, to);
+      };
+    }
+    let applied;
+    try {
+      applied = await domainService(h, domain).applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+    } finally {
+      if (mode === 'failed') fs.renameSync = originalRename;
+    }
+    assert.equal(applied.ok, true, `${domain}/${mode} apply: ${JSON.stringify(applied)}`);
+    return { h, planId: preview.plan.planId, applied };
+  }
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    for (const [mode, expected] of Object.entries(expectations)) {
+      for (const undoPath of ['direct', 'query-then-direct', 'dashboard', 'restart']) {
+        await withTempDir(async (dir) => {
+          const made = await prepareCase(dir, domain, mode);
+          const { h, planId, applied } = made;
+          assert.equal(applied.history.status, expected.status, `${domain}/${mode}/${undoPath} history status`);
+          assert.equal(applied.undoAvailable, applied.undo.availableNow, `${domain}/${mode}/${undoPath} legacy availability`);
+          assert.equal(applied.undo.availableNow, expected.availableNow, `${domain}/${mode}/${undoPath} availableNow`);
+          assert.equal(applied.undo.survivesRestart, expected.survivesRestart, `${domain}/${mode}/${undoPath} survivesRestart`);
+
+          let undo;
+          if (undoPath === 'direct') {
+            undo = await domainService(h, domain).undoPlan(planId, { approvalOutcome: 'allowed-once' });
+          } else if (undoPath === 'query-then-direct') {
+            domainService(h, domain).listPlans(300);
+            domainService(h, domain).describePlan(planId);
+            undo = await domainService(h, domain).undoPlan(planId, { approvalOutcome: 'allowed-once' });
+          } else if (undoPath === 'dashboard') {
+            undo = await h.changes.undo(planId, { confirm: true });
+          } else {
+            const restarted = await harness(dir, { prefix: `r402-restart-${domain}-${mode}` });
+            undo = await restarted.changes.undo(planId, { confirm: true });
+          }
+          const shouldUndo = undoPath === 'restart' ? expected.survivesRestart : expected.availableNow;
+          assert.equal(undo.ok, shouldUndo, `${domain}/${mode}/${undoPath}: ${JSON.stringify(undo)}`);
+        });
+      }
     }
   }
 });
@@ -674,6 +713,234 @@ test('R3-02 a missing backup makes immediate undo unavailable in both backup-bac
       assert.equal(undo.code, 'undo-unavailable');
     });
   }
+});
+
+test('R4-01 clear/reset preflight rejects an invalid or unreadable epoch in any domain without touching files', async () => {
+  const domains = ['setup', 'schedule', 'daily'];
+  for (const operation of ['clear', 'reset']) {
+    for (const target of domains) {
+      for (const markerKind of ['invalid', 'unreadable']) {
+        await withTempDir(async (dir) => {
+          for (const domain of domains) {
+            const file = path.join(dir, `${domain}-plan-history.json`);
+            if (operation === 'reset') await fsp.writeFile(file, '{', 'utf8');
+            else await seedPlanHistory(file, `${domain}-before`);
+            await fsp.writeFile(`${file}.corrupt-seed`, `KEEP-${domain}`, 'utf8');
+          }
+          const h = await harness(dir, { prefix: `r401-pre-${operation}-${target}-${markerKind}` });
+          const marker = path.join(dir, `${target}-plan-history.json.clear-epoch.json`);
+          if (markerKind === 'invalid') await fsp.writeFile(marker, '{', 'utf8');
+          else await fsp.mkdir(marker);
+          const before = await snapshotDirectory(dir);
+          const result = operation === 'clear'
+            ? await h.changes.clearHistory({ confirm: true })
+            : await h.changes.resetHistory({ confirm: true });
+          assert.equal(result.ok, false, `${operation}/${target}/${markerKind}`);
+          assert.equal(result.stage, 'preflight');
+          assert.equal(result.code, 'history-epoch-unresolved');
+          assert.equal(result.changedFiles, false);
+          assert.equal(result.partial, false);
+          assert.equal(result.blockedDomains.some((x) => x.domain === target), true);
+          assert.equal(result.results.every((x) => x.executed === false), true);
+          assert.equal(result.notAttemptedDomains.includes(target), true);
+          assert.deepEqual(await snapshotDirectory(dir), before, `${operation}/${target}/${markerKind}: all bytes unchanged`);
+        });
+      }
+    }
+  }
+});
+
+test('R4-01 clear preflight refuses an ordinary blocked ledger before clearing other domains', async () => {
+  await withTempDir(async (dir) => {
+    for (const domain of ['setup', 'schedule', 'daily']) {
+      await seedPlanHistory(path.join(dir, `${domain}-plan-history.json`), `${domain}-before`);
+    }
+    const h = await harness(dir, { prefix: 'r401-clear-blocked' });
+    await fsp.writeFile(path.join(dir, 'schedule-plan-history.json'), '{', 'utf8');
+    const before = await snapshotDirectory(dir);
+    const result = await h.changes.clearHistory({ confirm: true });
+    assert.equal(result.ok, false);
+    assert.equal(result.stage, 'preflight');
+    assert.equal(result.code, 'history-corrupt');
+    assert.equal(result.changedFiles, false);
+    assert.equal(result.partial, false);
+    assert.equal(result.blockedDomains.some((x) => x.domain === 'schedule'), true);
+    assert.equal(result.results.every((x) => x.executed === false), true);
+    assert.deepEqual(await snapshotDirectory(dir), before);
+  });
+});
+
+test('R4-01 clear reports partial completion and unexecuted domains when the second domain marker write fails', async () => {
+  await withTempDir(async (dir) => {
+    for (const domain of ['setup', 'schedule', 'daily']) {
+      await seedPlanHistory(path.join(dir, `${domain}-plan-history.json`), `${domain}-before`);
+    }
+    const h = await harness(dir, { prefix: 'r401-clear-partial' });
+    const scheduleHistory = path.join(dir, 'schedule-plan-history.json');
+    const scheduleMarker = `${scheduleHistory}.clear-epoch.json`;
+    const originalRename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (path.resolve(String(to)) === path.resolve(scheduleMarker)) throw new Error('injected marker write failure');
+      return originalRename.call(this, from, to);
+    };
+    let result;
+    try {
+      result = await h.changes.clearHistory({ confirm: true });
+    } finally {
+      fs.renameSync = originalRename;
+    }
+    assert.equal(result.ok, false);
+    assert.equal(result.stage, 'execute');
+    assert.equal(result.code, 'history-clear-failed');
+    assert.equal(result.failedDomain, 'schedule');
+    assert.equal(result.partial, true);
+    assert.equal(result.changedFiles, true);
+    assert.deepEqual(result.changedDomains, ['setup']);
+    assert.deepEqual(result.notAttemptedDomains, ['daily']);
+    assert.equal(result.results.find((x) => x.domain === 'setup').changedFiles, true);
+    assert.equal(result.results.find((x) => x.domain === 'schedule').stage, 'marker-write');
+    assert.equal(result.results.find((x) => x.domain === 'daily').executed, false);
+    assert.equal(result.retry.safe, true);
+    assert.equal(await fsp.stat(path.join(dir, 'setup-plan-history.json')).then(() => true).catch(() => false), false);
+    assert.equal((JSON.parse(await fsp.readFile(path.join(dir, 'setup-plan-history.json.clear-epoch.json'), 'utf8'))).clearEpoch, 1);
+    assert.equal(await fsp.stat(scheduleHistory).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(scheduleMarker).then(() => true).catch(() => false), false);
+    assert.equal(await fsp.stat(path.join(dir, 'daily-plan-history.json')).then(() => true).catch(() => false), true);
+    const warnings = h.changes.historyWarnings();
+    assert.equal(warnings.some((x) => x.domain === 'schedule' && x.code === 'history-clear-failed'), true);
+    const retry = await h.changes.clearHistory({ confirm: true });
+    assert.equal(retry.ok, true, JSON.stringify(retry));
+    assert.equal(retry.cleared, true);
+    for (const domain of ['setup', 'schedule', 'daily']) {
+      assert.equal(await fsp.stat(path.join(dir, `${domain}-plan-history.json`)).then(() => true).catch(() => false), false);
+      assert.equal(await fsp.stat(path.join(dir, `${domain}-plan-history.json.clear-epoch.json`)).then(() => true).catch(() => false), true);
+    }
+  });
+});
+
+test('R4-01 clear keeps changedFiles true when the marker was written but unlinking the history fails', async () => {
+  await withTempDir(async (dir) => {
+    for (const domain of ['setup', 'schedule', 'daily']) {
+      await seedPlanHistory(path.join(dir, `${domain}-plan-history.json`), `${domain}-before`);
+    }
+    const h = await harness(dir, { prefix: 'r401-clear-unlink' });
+    const setupHistory = path.join(dir, 'setup-plan-history.json');
+    const originalUnlink = fs.unlinkSync;
+    fs.unlinkSync = function (file) {
+      if (path.resolve(String(file)) === path.resolve(setupHistory)) throw new Error('injected history unlink failure');
+      return originalUnlink.call(this, file);
+    };
+    let result;
+    try {
+      result = await h.changes.clearHistory({ confirm: true });
+    } finally {
+      fs.unlinkSync = originalUnlink;
+    }
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'history-clear-failed');
+    assert.equal(result.failedDomain, 'setup');
+    assert.equal(result.partial, true);
+    assert.equal(result.changedFiles, true);
+    assert.deepEqual(result.changedDomains, ['setup']);
+    assert.deepEqual(result.notAttemptedDomains, ['schedule', 'daily']);
+    const setup = result.results.find((x) => x.domain === 'setup');
+    assert.equal(setup.stage, 'unlink-history');
+    assert.equal(setup.markerWritten, true);
+    assert.equal(setup.changedFiles, true);
+    assert.equal(setup.historyFileRemoved, false);
+    assert.equal(JSON.parse(await fsp.readFile(`${setupHistory}.clear-epoch.json`, 'utf8')).clearEpoch, 1);
+    assert.equal(await fsp.stat(setupHistory).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(path.join(dir, 'schedule-plan-history.json')).then(() => true).catch(() => false), true);
+    assert.equal(await fsp.stat(path.join(dir, 'daily-plan-history.json')).then(() => true).catch(() => false), true);
+    const restarted = await harness(dir, { prefix: 'r401-clear-unlink-restart' });
+    const ids = restarted.changes.list(100).map((x) => x.planId);
+    assert.equal(ids.includes('setup-before'), false);
+    assert.equal(restarted.changes.historyWarning(), null);
+    const retry = await restarted.changes.clearHistory({ confirm: true });
+    assert.equal(retry.ok, true, JSON.stringify(retry));
+    assert.equal(await fsp.stat(setupHistory).then(() => true).catch(() => false), false);
+  });
+});
+
+test('R4-01 reset reports changedFiles true when the marker is written but quarantining the second domain fails', async () => {
+  await withTempDir(async (dir) => {
+    for (const domain of ['setup', 'schedule', 'daily']) {
+      await fsp.writeFile(path.join(dir, `${domain}-plan-history.json`), '{', 'utf8');
+    }
+    const h = await harness(dir, { prefix: 'r401-reset-partial' });
+    const originalRename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (String(to).includes('schedule-plan-history.json.corrupt-')) throw new Error('injected quarantine rename failure');
+      return originalRename.call(this, from, to);
+    };
+    let result;
+    try {
+      result = await h.changes.resetHistory({ confirm: true });
+    } finally {
+      fs.renameSync = originalRename;
+    }
+    assert.equal(result.ok, false);
+    assert.equal(result.stage, 'execute');
+    assert.equal(result.code, 'history-reset-failed');
+    assert.equal(result.failedDomain, 'schedule');
+    assert.equal(result.partial, true);
+    assert.equal(result.changedFiles, true);
+    assert.deepEqual(result.changedDomains, ['setup', 'schedule']);
+    assert.deepEqual(result.notAttemptedDomains, ['daily']);
+    assert.equal(result.quarantined.length, 1);
+    const failed = result.results.find((x) => x.domain === 'schedule');
+    assert.equal(failed.stage, 'quarantine-rename');
+    assert.equal(failed.markerWritten, true);
+    assert.equal(failed.changedFiles, true);
+    const retry = await h.changes.resetHistory({ confirm: true });
+    assert.equal(retry.ok, true, JSON.stringify(retry));
+    assert.equal(retry.reset, true);
+  });
+});
+
+test('R4-03 a live service refreshes epoch warnings and repaired state without restart or a new write', async () => {
+  await withTempDir(async (dir) => {
+    const h = await harness(dir, { prefix: 'r403-live' });
+    await h.initialize();
+    const saved = await applyDailyPlan(h, 'r403-live-record');
+    const marker = path.join(dir, 'daily-plan-history.json.clear-epoch.json');
+    await fsp.writeFile(marker, '{', 'utf8');
+    assert.deepEqual(h.changes.list(100), []);
+    assert.equal(h.changes.historyWarning(), 'history-epoch-invalid');
+    const warnings = h.changes.historyWarnings();
+    assert.equal(warnings.some((x) => x.domain === 'daily' && x.code === 'history-epoch-invalid' && x.kind === 'read'), true);
+    assert.equal(h.changes.viewState(100).historyWarning, 'history-epoch-invalid');
+
+    await fsp.rm(marker, { force: true });
+    assert.equal(h.changes.list(100).some((x) => x.planId === saved.planId), true);
+    assert.equal(h.changes.historyWarning(), null);
+    assert.deepEqual(h.changes.historyWarnings(), []);
+    assert.equal(h.changes.viewState(100).changes.length, 1);
+  });
+});
+
+test('R4-03 historyWarnings includes every damaged domain and puts an epoch warning above earlier body corruption', async () => {
+  await withTempDir(async (dir) => {
+    const setupFile = path.join(dir, 'setup-plan-history.json');
+    const dailyFile = path.join(dir, 'daily-plan-history.json');
+    await fsp.writeFile(setupFile, '{', 'utf8');
+    await seedPlanHistory(dailyFile, 'daily-before');
+    const h = await harness(dir, { prefix: 'r403-multi' });
+    await fsp.writeFile(`${dailyFile}.clear-epoch.json`, '{', 'utf8');
+    const warnings = h.changes.historyWarnings();
+    assert.equal(warnings.some((x) => x.domain === 'setup' && x.code === 'history-invalid-json'), true);
+    assert.equal(warnings.some((x) => x.domain === 'daily' && x.code === 'history-epoch-invalid'), true);
+    assert.equal(warnings[0].code, 'history-epoch-invalid');
+    assert.equal(h.changes.historyWarning(), 'history-epoch-invalid');
+    const view = h.changes.viewState(100);
+    assert.equal(view.historyWarning, 'history-epoch-invalid');
+    assert.equal(view.historyWarnings.some((x) => x.domain === 'setup' && x.code === 'history-invalid-json'), true);
+
+    await fsp.rm(`${dailyFile}.clear-epoch.json`, { force: true });
+    assert.equal(h.changes.historyWarning(), 'history-invalid-json');
+    await fsp.rm(setupFile, { force: true });
+    assert.equal(h.changes.historyWarning(), null);
+  });
 });
 
 const workerFile = fileURLToPath(new URL('./helpers/history-worker.mjs', import.meta.url));

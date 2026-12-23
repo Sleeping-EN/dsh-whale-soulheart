@@ -117,8 +117,10 @@ test('history write failure leaves the applied change intact and is surfaced as 
     const applied = await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
     assert.equal(applied.ok, true);
     assert.equal((await h.dataService.snapshot()).state.status, 'ok');
-    assert.equal(h.setupService.historyWarning(), 'history-write-failed');
-    assert.equal(h.changes.historyWarning(), 'history-write-failed');
+    assert.equal(h.setupService.historyStatus().readWarning, 'history-unreadable');
+    assert.equal(h.setupService.historyStatus().writeWarning, 'history-write-failed');
+    assert.equal(h.setupService.historyWarning(), 'history-unreadable');
+    assert.equal(h.changes.historyWarning(), 'history-unreadable');
     assert.equal(h.changes.list().find((plan) => plan.planId === preview.plan.planId).status, 'applied');
   });
 });
@@ -344,6 +346,10 @@ test('epoch-marker corruption has a separate locale warning and hidden quarantin
   const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
   assert.match(source, /'start\.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取/);
   assert.match(source, /'start\.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable/);
-  assert.match(source, /historyWarning === 'history-epoch-invalid' \|\| historyWarning === 'history-epoch-unreadable'/);
-  assert.match(source, /showHistoryReset/);
+  assert.match(source, /isEpochWarning = \(code\) => code === 'history-epoch-invalid' \|\| code === 'history-epoch-unreadable' \|\| code === 'history-epoch-unresolved'/);
+  assert.match(source, /const showHistoryReset = hasReadDamage && !hasEpochWarning;/);
+  assert.match(source, /const showHistoryClear = changes\.some\(\(plan\) => plan\.status !== 'previewed'\) && !hasReadProblem;/);
+  assert.match(source, /historyWarnings: data\.historyWarnings/);
+  assert.match(source, /'start\.historyPartialFailed':/);
+  assert.match(source, /'start\.historyPreflightFailed':/);
 });

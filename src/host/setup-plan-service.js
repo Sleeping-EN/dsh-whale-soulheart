@@ -94,6 +94,20 @@ export function createSetupPlanService({
     }
   }
 
+  function historyStatus() {
+    const snapshot = history.snapshot();
+    const state = history.warningState?.() ?? { writeWarning: null };
+    return {
+      enabled: history.enabled,
+      blocked: snapshot.blocked,
+      epochKnown: snapshot.epochKnown,
+      clearEpoch: snapshot.epoch,
+      readWarning: snapshot.warning ?? null,
+      writeWarning: state.writeWarning ?? null,
+      warning: snapshot.warning ?? state.writeWarning ?? null,
+    };
+  }
+
   function planView(plan) {
     return structuredClone({
       planId: plan.planId,
@@ -220,7 +234,10 @@ export function createSetupPlanService({
       plan.appliedRevision = written.snapshot.state.revision;
       plan.appliedSourcePath = written.snapshot.state.source?.path ?? null;
       const persistence = tx.persist(plan);
-      if (tx.enabled && tx.epochKnown) trustedEpochs.set(plan.planId, tx.clearEpoch);
+      const retainLocalUndo = !tx.enabled || (tx.epochKnown
+        && persistence.status !== 'not-retained' && persistence.status !== 'invalid-record');
+      if (retainLocalUndo && tx.enabled) trustedEpochs.set(plan.planId, tx.clearEpoch);
+      const undoNow = retainLocalUndo;
       return {
         ok: true,
         planId,
@@ -229,8 +246,8 @@ export function createSetupPlanService({
         revision: plan.appliedRevision,
         verification: { ok: true, readBack: true },
         history: historyReceipt(persistence),
-        undoAvailable: true,
-        undo: { availableNow: true, survivesRestart: persistence.persisted },
+        undoAvailable: undoNow,
+        undo: { availableNow: undoNow, survivesRestart: undoNow && persistence.persisted },
       };
     });
   }
@@ -318,7 +335,8 @@ export function createSetupPlanService({
 
   return {
     readiness, previewSafeDefault, describePlan, listPlans, applyPlan, verifyPlan, undoPlan, undoPlanForUser,
-    historyWarning: () => history.warning(),
+    historyWarning: () => historyStatus().warning,
+    historyStatus,
     resetHistory: async () => {
       const outcome = await history.reset();
       if (outcome?.ok && outcome.reset) forgetPersistedCaches();
@@ -329,7 +347,7 @@ export function createSetupPlanService({
       if (!outcome.ok) return outcome;
       const hadRecords = [...plans.values()].some((plan) => plan.status !== 'previewed');
       forgetPersistedCaches();
-      return { ok: true, cleared: outcome.cleared || hadRecords };
+      return { ...outcome, ok: true, cleared: outcome.cleared || hadRecords };
     },
   };
 }

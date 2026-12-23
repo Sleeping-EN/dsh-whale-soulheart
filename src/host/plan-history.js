@@ -192,6 +192,7 @@ function makeTransaction(state, targetPath, clockMs = Date.now) {
         state.warning = result.warning;
         return { ok: false, persisted: false, status: 'failed', warning: result.warning };
       }
+      state.wrote = true;
       state.warning = null;
       byId.clear();
       for (const item of result.plans) byId.set(item.planId, item);
@@ -218,6 +219,7 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
       load: () => [],
       loadDetailed: () => ({ warning: null, blocked: false, plans: [], epoch: 0, epochKnown: false }),
       warning: () => null,
+      warningState: () => ({ readWarning: null, writeWarning: null, warning: null }),
       snapshot: () => ({ warning: null, blocked: false, plans: [], epoch: 0, epochKnown: false }),
       clear: async () => ({ ok: true, cleared: false }),
       reset: async () => ({ ok: true, reset: false }),
@@ -225,7 +227,9 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
     };
   }
 
-  let warning = null;
+  let readWarning = null;
+  let writeWarning = null;
+  const currentWarning = () => readWarning ?? writeWarning;
   const clockMs = () => {
     const value = now();
     if (value instanceof Date) return value.getTime();
@@ -239,7 +243,7 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
 
   function loadDetailed() {
     const state = readAt();
-    warning = state.warning;
+    readWarning = state.warning;
     return state;
   }
 
@@ -248,7 +252,9 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
   }
 
   function snapshot() {
-    return readAt();
+    const state = readAt();
+    readWarning = state.warning;
+    return state;
   }
 
   async function runExclusive(task) {
@@ -258,7 +264,12 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
       try {
         return await task(tx);
       } finally {
-        warning = state.warning;
+        if (state.warning === 'history-write-failed' || state.warning === 'history-invalid-entry') {
+          writeWarning = state.warning;
+        } else if (state.wrote === true) {
+          writeWarning = null;
+        }
+        readWarning = readLedgerState(canonical).warning;
       }
     });
   }
@@ -266,28 +277,44 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
   async function reset() {
     const outcome = await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
+      readWarning = state.warning;
       if (!state.epochKnown) {
-        return { ok: false, code: 'history-epoch-unresolved', changedFiles: false, warning: state.warning };
+        return {
+          ok: false, code: 'history-epoch-unresolved', stage: 'preflight',
+          changedFiles: false, markerWritten: false, quarantineRenamed: false, warning: state.warning,
+        };
       }
       if (!state.blocked) return { ok: true, reset: false };
       const nextEpoch = state.epoch + 1;
       try {
         writeClearEpoch(canonical, nextEpoch);
       } catch {
-        warning = 'history-reset-failed';
-        return { ok: false, code: 'history-reset-failed' };
+        writeWarning = 'history-reset-failed';
+        return {
+          ok: false, code: 'history-reset-failed', stage: 'marker-write',
+          changedFiles: false, markerWritten: false, quarantineRenamed: false, warning: state.warning,
+        };
       }
       const base = `${canonical}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
       let quarantinedPath = base;
       for (let attempt = 1; fs.existsSync(quarantinedPath); attempt += 1) {
-        if (attempt > 100) { warning = 'history-reset-failed'; return { ok: false, code: 'history-reset-failed' }; }
+        if (attempt > 100) {
+          writeWarning = 'history-reset-failed';
+          return {
+            ok: false, code: 'history-reset-failed', stage: 'quarantine-rename',
+            changedFiles: true, markerWritten: true, quarantineRenamed: false, clearEpoch: nextEpoch,
+          };
+        }
         quarantinedPath = `${base}-${attempt}`;
       }
       try {
         fs.renameSync(canonical, quarantinedPath);
       } catch {
-        warning = 'history-reset-failed';
-        return { ok: false, code: 'history-reset-failed' };
+        writeWarning = 'history-reset-failed';
+        return {
+          ok: false, code: 'history-reset-failed', stage: 'quarantine-rename',
+          changedFiles: true, markerWritten: true, quarantineRenamed: false, clearEpoch: nextEpoch,
+        };
       }
       const removedQuarantines = [];
       try {
@@ -307,8 +334,12 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
           } catch { /* an old quarantine that cannot be removed is left in place */ }
         }
       } catch { /* quarantine pruning is best-effort and must not undo a successful rename */ }
-      warning = null;
-      return { ok: true, reset: true, quarantinedPath, removedQuarantines, clearEpoch: nextEpoch };
+      writeWarning = null;
+      readWarning = null;
+      return {
+        ok: true, reset: true, quarantinedPath, removedQuarantines, clearEpoch: nextEpoch,
+        changedFiles: true, markerWritten: true, quarantineRenamed: true,
+      };
     });
     return outcome;
   }
@@ -316,16 +347,28 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
   async function clear() {
     const outcome = await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
+      readWarning = state.warning;
       if (!state.epochKnown) {
-        return { ok: false, code: 'history-epoch-unresolved', changedFiles: false, warning: state.warning };
+        return {
+          ok: false, code: 'history-epoch-unresolved', stage: 'preflight',
+          changedFiles: false, markerWritten: false, warning: state.warning,
+        };
       }
-      if (state.blocked) return { ok: false, code: 'history-corrupt', warning: state.warning };
+      if (state.blocked) {
+        return {
+          ok: false, code: 'history-corrupt', stage: 'preflight',
+          changedFiles: false, markerWritten: false, warning: state.warning,
+        };
+      }
       const nextEpoch = state.epoch + 1;
       try {
         writeClearEpoch(canonical, nextEpoch);
       } catch {
-        warning = 'history-clear-failed';
-        return { ok: false, code: 'history-clear-failed' };
+        writeWarning = 'history-clear-failed';
+        return {
+          ok: false, code: 'history-clear-failed', stage: 'marker-write',
+          changedFiles: false, markerWritten: false,
+        };
       }
       let cleared = false;
       try {
@@ -333,15 +376,27 @@ export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
         cleared = true;
       } catch (error) {
         if (error?.code !== 'ENOENT') {
-          warning = 'history-clear-failed';
-          return { ok: false, code: 'history-clear-failed', clearEpoch: nextEpoch };
+          writeWarning = 'history-clear-failed';
+          return {
+            ok: false, code: 'history-clear-failed', stage: 'unlink-history',
+            changedFiles: true, markerWritten: true, historyFileRemoved: false, clearEpoch: nextEpoch,
+          };
         }
       }
-      warning = null;
-      return { ok: true, cleared, clearEpoch: nextEpoch };
+      writeWarning = null;
+      readWarning = null;
+      return {
+        ok: true, cleared, clearEpoch: nextEpoch,
+        changedFiles: true, markerWritten: true, historyFileRemoved: cleared,
+      };
     });
     return outcome;
   }
 
-  return { enabled: true, load, loadDetailed, snapshot, warning: () => warning, clear, reset, runExclusive };
+  return {
+    enabled: true, load, loadDetailed, snapshot,
+    warning: currentWarning,
+    warningState: () => ({ readWarning, writeWarning, warning: currentWarning() }),
+    clear, reset, runExclusive,
+  };
 }

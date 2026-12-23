@@ -472,8 +472,15 @@ window.__ModuleLoader__.load({
         'start.changeUndoDone': '已撤销这次修改。',
         'start.changeUndoFailed': '撤销没有完成：{reason}',
     'start.historyWarning': '最近修改历史未能写入磁盘。当前修改本身已成功，但重启后这条记录可能无法撤销；请检查 DSH 设置目录的写入权限。',
-    'start.historyCorrupt': '最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，当前进程不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
-    'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动任何历史文件，也不会自动隔离或重建代次；请先备份该目录下的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
+    'start.historyActionWarning': '最近一次历史操作没有完成，部分文件可能已经发生变化。请查看上方结果的逐域说明，修复原因后再重试。',
+    'start.historyCorrupt': '该域的最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，该域不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
+    'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动该域的历史文件，也不会自动隔离或重建代次；请先备份该域对应的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
+    'start.historyDomainSetup': '初始化设置',
+    'start.historyDomainSchedule': '作息修改',
+    'start.historyDomainDaily': '每日计划修改',
+    'start.historyPartialFailed': '操作只完成了一部分。已发生更改的域：{changed}；未执行的域：{notAttempted}；失败原因：{reason}。已发生的更改不会回滚。检查相应历史文件后，可再次执行同一操作；系统会重新预检每个域。',
+    'start.historyPreflightFailed': '操作未开始：{reason}。预检未通过，所有域的历史文件都未被本次操作改动。修复标记或损坏文件后再试。',
+    'start.historyExecuteFailedNoChange': '操作未完成且没有改动历史文件：{reason}。修复原因后可重试。',
     'start.historyReset': '隔离损坏历史并重新开始',
     'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…），再清空当前历史。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。不会修改 rhythm.json 状态数据。',
     'start.historyResetConfirmYes': '确认隔离损坏历史',
@@ -741,8 +748,15 @@ window.__ModuleLoader__.load({
         'start.changeUndoDone': 'The change was undone.',
         'start.changeUndoFailed': 'Undo did not complete: {reason}',
     'start.historyWarning': 'The recent-change history could not be saved to disk. The change itself succeeded, but it may not be undoable after a restart. Check write access to the DSH settings directory.',
-    'start.historyCorrupt': 'The recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this process will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
-    'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. No history file has been changed, and the epoch will not be reinitialised automatically. Back up the *-plan-history.json files and their .clear-epoch.json markers, then have someone with access inspect and restore the marker.',
+    'start.historyActionWarning': 'The latest history operation did not finish; some files may already have changed. Review the per-domain result above, fix the cause, then retry.',
+    'start.historyCorrupt': 'This domain’s recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this domain will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
+    'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. This domain’s history files have not been changed, and its epoch will not be reinitialised automatically. Back up the matching *-plan-history.json file and .clear-epoch.json marker, then have someone with access inspect and restore the marker.',
+    'start.historyDomainSetup': 'Initialization settings',
+    'start.historyDomainSchedule': 'Quiet-hours change',
+    'start.historyDomainDaily': 'Daily plan change',
+    'start.historyPartialFailed': 'The operation only partially completed. Domains changed: {changed}; domains not attempted: {notAttempted}; failure: {reason}. Changes already made were not rolled back. Inspect the affected history files, then repeat the same operation; every domain is preflighted again.',
+    'start.historyPreflightFailed': 'The operation did not start: {reason}. Preflight failed, so this operation changed no history files in any domain. Fix the marker or damaged file and try again.',
+    'start.historyExecuteFailedNoChange': 'The operation did not complete and changed no history files: {reason}. Fix the cause and try again.',
     'start.historyReset': 'Quarantine damaged history and restart history',
     'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-…, then the current history is cleared. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted. Your rhythm.json state data is not changed.',
     'start.historyResetConfirmYes': 'Quarantine damaged history',
@@ -1327,7 +1341,7 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
     }
 
-    function ChangeHistory({ t, changes, historyWarning, call, onSnapshot }) {
+    function ChangeHistory({ t, changes, historyWarning, historyWarnings, call, onSnapshot }) {
       const [confirmId, setConfirmId] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
@@ -1342,6 +1356,27 @@ window.__ModuleLoader__.load({
         if (plan.status === 'undone') return t('start.changeStatusUndone');
         if (plan.status === 'undo-partial') return t('start.changeStatusPartial');
         return plan.status;
+      }
+
+      function domainLabel(domain) {
+        if (domain === 'setup') return t('start.historyDomainSetup');
+        if (domain === 'schedule') return t('start.historyDomainSchedule');
+        if (domain === 'daily') return t('start.historyDomainDaily');
+        return domain || '';
+      }
+
+      function historyOperationFailure(value) {
+        const reason = value?.code || t('error.generic');
+        const changed = (value?.changedDomains ?? []).map(domainLabel).join('、') || '—';
+        const notAttempted = (value?.notAttemptedDomains ?? []).map(domainLabel).join('、') || '—';
+        if (value?.stage === 'preflight') return t('start.historyPreflightFailed', { reason });
+        if (value?.changedFiles === true) {
+          return t('start.historyPartialFailed', { changed, notAttempted, reason });
+        }
+        if (value?.stage === 'execute' && value?.changedFiles === false) {
+          return t('start.historyExecuteFailedNoChange', { reason });
+        }
+        return null;
       }
 
       async function undoChange(planId) {
@@ -1369,12 +1404,12 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setMessage('');
         try {
           const value = await call('changes.resetHistory', { confirm: true });
-          if (!value?.ok) {
-            setError(t('start.historyResetFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
           const snapshot = await call('snapshot');
           onSnapshot(snapshot);
+          if (!value?.ok) {
+            setError(historyOperationFailure(value) || t('start.historyResetFailed', { reason: value?.code || t('error.generic') }));
+            return;
+          }
           setResetConfirm(false);
           setMessage(t('start.historyResetDone'));
         } catch (err) {
@@ -1389,12 +1424,12 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setMessage('');
         try {
           const value = await call('changes.clearHistory', { confirm: true });
-          if (!value?.ok) {
-            setError(t('start.historyClearFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
           const snapshot = await call('snapshot');
           onSnapshot(snapshot);
+          if (!value?.ok) {
+            setError(historyOperationFailure(value) || t('start.historyClearFailed', { reason: value?.code || t('error.generic') }));
+            return;
+          }
           setClearConfirm(false);
           setMessage(t('start.historyClearDone'));
         } catch (err) {
@@ -1405,12 +1440,24 @@ window.__ModuleLoader__.load({
       }
 
       const recent = changes.slice(0, 5);
-      const epochWarning = historyWarning === 'history-epoch-invalid' || historyWarning === 'history-epoch-unreadable';
-      const showHistoryReset = historyWarning && historyWarning !== 'history-write-failed' && !epochWarning;
+      const warningsList = Array.isArray(historyWarnings) && historyWarnings.length > 0
+        ? historyWarnings
+        : historyWarning ? [{ domain: null, kind: 'legacy', code: historyWarning }] : [];
+      const isEpochWarning = (code) => code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved';
+      const isHistoryWriteWarning = (code) => code === 'history-write-failed' || code === 'history-clear-failed' || code === 'history-reset-failed';
+      const hasEpochWarning = warningsList.some((warning) => isEpochWarning(warning.code));
+      const hasReadProblem = warningsList.some((warning) => !isHistoryWriteWarning(warning.code));
+      const hasReadDamage = warningsList.some((warning) => !isEpochWarning(warning.code) && !isHistoryWriteWarning(warning.code));
+      const showHistoryReset = hasReadDamage && !hasEpochWarning;
+      const showHistoryClear = changes.some((plan) => plan.status !== 'previewed') && !hasReadProblem;
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
-        historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
-          t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : epochWarning ? 'start.historyEpochBroken' : 'start.historyCorrupt'),
+        warningsList.length > 0 ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
+          ...warningsList.map((warning) => h('div', { key: `${warning.domain ?? ''}:${warning.kind ?? ''}:${warning.code}` },
+            `${warning.domain ? `${domainLabel(warning.domain)}：` : ''}${t(warning.code === 'history-write-failed'
+              ? 'start.historyWarning'
+              : isHistoryWriteWarning(warning.code) ? 'start.historyActionWarning'
+                : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
           showHistoryReset
             ? h('div', { className: 'soulheart-actions' },
                 resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,
@@ -1449,7 +1496,7 @@ window.__ModuleLoader__.load({
                         : null)
                   : null);
             })),
-        changes.some((plan) => plan.status !== 'previewed') && !historyWarning
+        showHistoryClear
           ? h('div', { className: 'soulheart-actions' },
               clearConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyClearConfirm')) : null,
               clearConfirm
@@ -1581,7 +1628,7 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'soulheart-list' }, ...agentExamples.map((example, index) => h('li', { key: index }, `“${example}”`))),
             h('p', { className: 'soulheart-source-copy' }, t('start.agentSafety')),
             h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope'))),
-          h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, call, onSnapshot })));
+      h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, historyWarnings: data.historyWarnings, call, onSnapshot })));
     }
 
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {

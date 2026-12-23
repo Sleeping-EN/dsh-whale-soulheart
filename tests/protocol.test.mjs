@@ -28,6 +28,11 @@ test('the plugin module list comes from the shared protocol manifest', () => {
   }
   assert.equal(manifest.permissionEnforcement, 'declared-only');
   assert.equal(MODULES.filter((module) => module.requiresMemory).map((module) => module.id).join(','), 'F,H');
+  const byId = Object.fromEntries(MODULES.map((module) => [module.id, module]));
+  assert.equal(byId.H.name.zh, '记忆管理与长期理解');
+  assert.match(byId.H.summary.zh, /不依赖第三方记忆插件/);
+  assert.deepEqual(byId.H.dependencies, []);
+  assert.deepEqual(byId.F.dependencies, []);
 });
 
 test('module registration schema rejects duplicates, unknown state fields, and undeclared permissions', () => {

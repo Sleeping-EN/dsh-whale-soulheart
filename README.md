@@ -45,7 +45,7 @@
 - 只声明已验证范围，未验证能力不作已实现宣传
 
 **关于记忆相关能力：**
-更完整的 Memory Core、Memory Bridge，以及与用户已有记忆环境的连接，属于 **4.2 方向**，不纳入 4.1 发布范围。早期 Multi-Provider Memory Compatibility 相关材料保留在仓库中作为 4.2 方向参考，不再作为当前 4.1 计划。
+原 4.2 的 Memory Core、Memory Bridge 及更广记忆生态扩张计划已取消（2026-12-23 晟恩确认）。H 的自主记忆与长期理解方向保留，但在 4.2 周期只做前期研究，不承诺功能交付。早期 Multi-Provider Memory Compatibility 相关材料只保留为历史参考。
 
 详见 [Roadmap](ROADMAP.md)。
 
@@ -65,7 +65,7 @@
 
 - **Phase 0 仍为 0/4**；心跳管理仍只读（查询已有匹配任务），不创建、续期、暂停、修改或删除任务；已投递不代表 AI 已完成。
 - **A–H 并非全部实现**（见下表）；没有完整记忆读写或注入、主动沟通或“全部模块已上线”。这些也不属于当前 4.1 的范围。
-- **没有可执行的记忆运行时。** 4.0.x 没有可执行的 Memory Provider Interface、Adapter、自有 Memory Core 或记忆运行时；`dsh-memory-engine` 只出现在 F/H 协议依赖声明与旧文档提示中。Memory Core、Memory Bridge 等属于 4.2 方向，不是 4.1 的交付内容。
+- **没有可执行的记忆运行时。** 4.0.x 没有可执行的 Memory Provider Interface、Adapter、自有 Memory Core 或记忆运行时；F/H 的旧 `dsh-memory-engine` 依赖声明已在 4.1.1 候选中移除，旧文档只作历史。H 的自主记忆方向保留，但原 4.2 记忆扩张计划已取消；4.2 周期只做前期研究，不承诺功能交付。
 - 并发/安全边界：Windows 命名管道仅协调同机、同 canonical 实际路径的 Soulheart 写入者；非 Windows 只有进程内队列；硬链接、UNC/跨机器仍不支持；Windows symlink 未实测；外部不取锁编辑仍有检查 → rename 的 TOCTOU 窗口。RPC 仍在 DSH owner Connection 边界内，不是独立 Agent/Session 隔离；`confirm:true` 不是身份认证。详见 [并发写入与 RPC 边界](docs/candidate-4.0-write-and-rpc-boundary.md)。
 
 ## A–H 模块当前状态（4.0.x）
@@ -79,9 +79,9 @@
 | E 纪念日 | 仅协议字段；无提醒或调度 |
 | F 日记 | 仅协议字段；等待 Phase 0；未接入记忆 |
 | G 主动沟通 | 仅文档协议；无调度或 Agent 注入 |
-| H 记忆联动 | 等待 Phase 0；不读、不写、不注入记忆；记忆生态属 4.2 方向 |
+| H 记忆管理与长期理解 | 等待前期研究；不读、不写、不注入记忆；不依赖第三方记忆插件 |
 
-完整事实见 [A–H 模块状态](docs/a-h-module-status.md)。[模块清单](docs/modules.md) 是早期文档协议草案；其中 `dsh-memory-engine` 的指定依赖属于旧规划，属 4.2 方向输入，不能当作 4.0.x 运行时能力。
+完整事实见 [A–H 模块状态](docs/a-h-module-status.md)。[模块清单](docs/modules.md) 是早期文档协议草案；其中 `dsh-memory-engine` 的指定依赖属于旧规划，当前清单已在 4.1.1 候选中移除该依赖，旧文档只作历史，不能当作 4.0.x 运行时能力。
 
 ## 快速开始
 

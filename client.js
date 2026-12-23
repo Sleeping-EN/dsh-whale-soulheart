@@ -154,17 +154,15 @@ window.__ModuleLoader__.load({
       "en": "Diary"
     },
     "summary": {
-      "zh": "在愿意时用 memory_save 写一篇给自己的日记。",
-      "en": "A diary entry written with memory_save when the assistant wants to."
+      "zh": "自主管理日记原文与历史；仅在授权范围内向 H 共享。",
+      "en": "Owns diary text and history; shares with H only within authorization."
     },
     "state": "documented",
     "requiresMemory": true,
     "fields": [
       "diary_last"
     ],
-    "dependencies": [
-      "dsh-memory-engine"
-    ],
+    "dependencies": [],
     "permissions": {
       "readFields": [
         "diary_last"
@@ -200,19 +198,17 @@ window.__ModuleLoader__.load({
     "id": "H",
     "slug": "memory",
     "name": {
-      "zh": "记忆联动",
-      "en": "Memory integration"
+      "zh": "记忆管理与长期理解",
+      "en": "Memory management & long-term understanding"
     },
     "summary": {
-      "zh": "按需检索记忆，并在睡前写一条当天小记。",
-      "en": "On-demand memory recall and an optional nightly note."
+      "zh": "自主管理记忆数据、来源、权限与生命周期，并形成有授权的长期理解；不依赖第三方记忆插件。",
+      "en": "Owns memory data, provenance, permissions and lifecycle for authorized long-term understanding; no third-party memory plugin is required."
     },
     "state": "documented",
     "requiresMemory": true,
     "fields": [],
-    "dependencies": [
-      "dsh-memory-engine"
-    ],
+    "dependencies": [],
     "permissions": {
       "readFields": [],
       "writeFields": [],
@@ -397,7 +393,7 @@ window.__ModuleLoader__.load({
         'modules.subtitle': '这里展示模块定义与实现状态，不代表它们已启用或可用。',
         'modules.connected': '模块启用状态：rhythm.json 不包含该信息，暂不能判定',
         'module.status': '文档协议 · 未接入',
-        'module.memory': '需要可选的 dsh-memory-engine；本原型未读取',
+        'module.memory': '涉及记忆能力；当前仅有规范声明，不依赖第三方记忆插件',
         'modules.limit': '模块开关与 A–H 业务不在本阶段范围内。',
         'tab.start': '开始',
         'start.title': '开始使用 Soulheart',
@@ -665,7 +661,7 @@ window.__ModuleLoader__.load({
         'modules.subtitle': 'These are module definitions and implementation states; they do not imply a module is enabled or available.',
         'modules.connected': 'Module enablement: rhythm.json does not contain this information',
         'module.status': 'Documented · not connected',
-        'module.memory': 'Requires optional dsh-memory-engine; this prototype does not read it',
+        'module.memory': 'Memory capability is declared in the spec only; no third-party memory plugin is required',
         'modules.limit': 'Module toggles and A–H behavior are outside this phase.',
         'tab.start': 'Start',
         'start.title': 'Get started with Soulheart',

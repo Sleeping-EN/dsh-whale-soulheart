@@ -18,6 +18,7 @@
 - **SH-002 — 历史留存回执**：apply/undo 回执明确区分业务写入成功与历史实际留存（`history.status` / `history.persisted` / `undo.availableNow` / `undo.survivesRestart`）；无历史、损坏、写失败和按保留规则未留存不再被误报为“重启后仍可撤销”。
 - **SH-004 — 过期预览占用**：setup / schedule / daily 的过期预览在访问时清理，不再保留 before/after 正文；有效预览上限 100，超限返回 `preview-limit-reached`。
 - **SH-006 — 无历史模式接口**：无历史文件的 `clearHistory` / `resetHistory` 返回明确无操作结果，不再抛 TypeError；其 `save` 不再被解释为已持久化。
+- **SH-005 — H/F 规范对齐（兼容性调整）**：H 改名为“记忆管理与长期理解”，F/H 移除 `dsh-memory-engine` 依赖与旧 `memory_save`/睡前小记职责说明，改为 Soulheart 自主记忆方向与“仅在授权内向 H 共享”；client 中英文提示不再要求第三方记忆插件。`requiresMemory` 字段与 schema 暂保留以兼容旧清单/校验器。
 - **R2-01/02 回归**：清空代次不再因普通提交递增；clear 的旧文件删除契约和重复清空 `cleared:false` 保持兼容；新增单进程与 Windows 跨进程并发、清空中断、双撤销与旧实例回写回归。
 
 ### Tests

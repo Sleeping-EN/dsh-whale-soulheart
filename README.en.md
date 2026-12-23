@@ -43,7 +43,7 @@
 - Only verified scope is claimed; unverified capabilities are not presented as implemented
 
 **On memory-related capabilities:**
-A more complete Memory Core, Memory Bridge, and integration with a user’s existing memory environment belong to the **4.2 direction** and are out of scope for the 4.1 release. Earlier Multi-Provider Memory Compatibility materials are retained in the repository as input for the 4.2 direction; they are not a current 4.1 plan.
+The former 4.2 plan for a broader Memory Core, Memory Bridge and memory-ecosystem expansion was canceled (confirmed by Sheng En on 2026-12-23). H’s direction of autonomous memory and long-term understanding is retained, but in the 4.2 cycle it is early research only, with no feature-delivery commitment. Earlier Multi-Provider Memory Compatibility material is kept as historical reference only.
 
 See the [Roadmap](ROADMAP.md).
 
@@ -63,7 +63,7 @@ See the [Roadmap](ROADMAP.md).
 
 - **Phase 0 is still 0/4.** Heartbeat management remains read-only (querying existing matching tasks); it does not create, renew, pause, modify, or delete tasks. A delivery does not prove the AI finished the turn.
 - **A–H are not all implemented** (table below). There is no full memory read/write or injection, no proactive communication, and no “all modules live” claim. These are not part of the current 4.1 scope either.
-- **There is no executable memory runtime.** 4.0.x has no executable Memory Provider Interface, adapter, first-party Memory Core, or memory runtime. `dsh-memory-engine` appears only in F/H protocol dependency metadata and old documentation. Memory Core, Memory Bridge and related work belong to the 4.2 direction, not to 4.1 delivery.
+- **There is no executable memory runtime.** 4.0.x has no executable Memory Provider Interface, adapter, first-party Memory Core, or memory runtime. The old F/H `dsh-memory-engine` dependency was removed from the manifest in the 4.1.1 candidate; the old documentation is historical. H’s autonomous memory direction is retained, but the former 4.2 memory-expansion plan is canceled; the 4.2 cycle is early research only, with no feature-delivery commitment.
 - Concurrency/security limits: the Windows named pipe covers only cooperative Soulheart writers on the same machine and canonical real path; non-Windows has only the in-process queue. Hard links, UNC/cross-machine coordination remain unsupported; Windows symlink creation was not verified. External unlocked editors retain the final check-to-rename TOCTOU window. RPC stays within the DSH owner Connection boundary, not separate per-Agent/Session isolation; `confirm:true` is not authentication. See [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
 
 ## A–H module status (4.0.x)
@@ -77,9 +77,9 @@ See the [Roadmap](ROADMAP.md).
 | E Dates | Protocol field only; no reminders or scheduling |
 | F Diary | Protocol field only; waiting on Phase 0; no memory connection |
 | G Proactive style | Documentation protocol only; no scheduling or Agent injection |
-| H Memory integration | Waiting on Phase 0; no memory read/write/injection; the memory ecosystem belongs to the 4.2 direction |
+| H Memory management & long-term understanding | Waiting on early research; no memory read/write/injection; no third-party memory plugin is required |
 
-See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and is input for the 4.2 direction, not a 4.0.x runtime capability.
+See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and was removed from the current manifest in the 4.1.1 candidate. The old documentation is historical and not a 4.0.x runtime capability.
 
 ## Quick start
 

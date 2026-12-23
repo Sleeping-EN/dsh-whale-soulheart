@@ -93,7 +93,7 @@ function writeClearEpoch(filePath, epoch) {
 function readLedgerState(filePath) {
   const epochResult = readClearEpoch(filePath);
   if (!epochResult.ok) {
-    return { warning: epochResult.warning, blocked: true, plans: [], epoch: 0 };
+    return { warning: epochResult.warning, blocked: true, plans: [], epoch: 0, epochKnown: false };
   }
   const epoch = epochResult.epoch;
 
@@ -101,26 +101,26 @@ function readLedgerState(filePath) {
   try {
     text = fs.readFileSync(filePath, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { warning: null, blocked: false, plans: [], epoch };
-    return { warning: 'history-unreadable', blocked: true, plans: [], epoch };
+    if (error?.code === 'ENOENT') return { warning: null, blocked: false, plans: [], epoch, epochKnown: true };
+    return { warning: 'history-unreadable', blocked: true, plans: [], epoch, epochKnown: true };
   }
 
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { warning: 'history-invalid-json', blocked: true, plans: [], epoch };
+    return { warning: 'history-invalid-json', blocked: true, plans: [], epoch, epochKnown: true };
   }
   if (!plainObject(parsed) || parsed.version !== PLAN_HISTORY_VERSION) {
-    return { warning: 'history-version-mismatch', blocked: true, plans: [], epoch };
+    return { warning: 'history-version-mismatch', blocked: true, plans: [], epoch, epochKnown: true };
   }
   if (!Array.isArray(parsed.plans)) {
-    return { warning: 'history-invalid-shape', blocked: true, plans: [], epoch };
+    return { warning: 'history-invalid-shape', blocked: true, plans: [], epoch, epochKnown: true };
   }
 
   const fileEpoch = parsed.clearEpoch === undefined ? 0 : parsed.clearEpoch;
   if (fileEpoch !== epoch) {
-    return { warning: null, blocked: false, plans: [], epoch, stale: true };
+    return { warning: null, blocked: false, plans: [], epoch, epochKnown: true, stale: true };
   }
 
   const valid = [];
@@ -132,13 +132,13 @@ function readLedgerState(filePath) {
     valid.push(plan);
   }
   if (invalid) {
-    return { warning: 'history-invalid-entry', blocked: true, plans: valid, epoch };
+    return { warning: 'history-invalid-entry', blocked: true, plans: valid, epoch, epochKnown: true };
   }
-  return { warning: null, blocked: false, plans: valid, epoch };
+  return { warning: null, blocked: false, plans: valid, epoch, epochKnown: true };
 }
 
-function selectRetained(plans) {
-  const cutoff = Date.now() - PLAN_HISTORY_MAX_AGE_MS;
+function selectRetained(plans, nowMs = Date.now()) {
+  const cutoff = nowMs - PLAN_HISTORY_MAX_AGE_MS;
   return [...plans]
     .filter((plan) => PERSISTED_STATUSES.has(plan.status))
     .filter((plan) => {
@@ -149,9 +149,9 @@ function selectRetained(plans) {
     .slice(-PLAN_HISTORY_MAX_RECORDS);
 }
 
-function writeLedgerFile(filePath, plans, epoch) {
+function writeLedgerFile(filePath, plans, epoch, nowMs = Date.now()) {
   try {
-    const items = selectRetained(plans);
+    const items = selectRetained(plans, nowMs);
     writeAtomicSync(filePath, `${JSON.stringify({
       version: PLAN_HISTORY_VERSION,
       clearEpoch: epoch,
@@ -163,11 +163,12 @@ function writeLedgerFile(filePath, plans, epoch) {
   }
 }
 
-function makeTransaction(state, targetPath) {
+function makeTransaction(state, targetPath, clockMs = Date.now) {
   const byId = new Map(state.plans.map((plan) => [plan.planId, plan]));
   return {
     enabled: true,
     blocked: state.blocked,
+    epochKnown: state.epochKnown !== false,
     clearEpoch: state.epoch,
     get warning() { return state.warning; },
     get(planId) { return byId.get(planId); },
@@ -186,7 +187,7 @@ function makeTransaction(state, targetPath) {
         return { ok: false, persisted: false, status: 'invalid-record', warning: state.warning };
       }
       byId.set(plan.planId, plan);
-      const result = writeLedgerFile(targetPath, [...byId.values()], state.epoch);
+      const result = writeLedgerFile(targetPath, [...byId.values()], state.epoch, clockMs());
       if (!result.ok) {
         state.warning = result.warning;
         return { ok: false, persisted: false, status: 'failed', warning: result.warning };
@@ -200,11 +201,12 @@ function makeTransaction(state, targetPath) {
   };
 }
 
-export function createPlanHistory(filePath = null) {
+export function createPlanHistory(filePath = null, { now = Date.now } = {}) {
   if (!filePath) {
     const disabled = {
       enabled: false,
       blocked: false,
+      epochKnown: false,
       clearEpoch: 0,
       warning: null,
       get: () => undefined,
@@ -214,8 +216,9 @@ export function createPlanHistory(filePath = null) {
     return {
       enabled: false,
       load: () => [],
+      loadDetailed: () => ({ warning: null, blocked: false, plans: [], epoch: 0, epochKnown: false }),
       warning: () => null,
-      snapshot: () => ({ warning: null, blocked: false, plans: [], epoch: 0 }),
+      snapshot: () => ({ warning: null, blocked: false, plans: [], epoch: 0, epochKnown: false }),
       clear: async () => ({ ok: true, cleared: false }),
       reset: async () => ({ ok: true, reset: false }),
       runExclusive: async (task) => task(disabled),
@@ -223,16 +226,25 @@ export function createPlanHistory(filePath = null) {
   }
 
   let warning = null;
+  const clockMs = () => {
+    const value = now();
+    if (value instanceof Date) return value.getTime();
+    return typeof value === 'number' ? value : Date.parse(value);
+  };
 
   function readAt(target = filePath) {
     const state = readLedgerState(target);
     return state;
   }
 
-  function load() {
+  function loadDetailed() {
     const state = readAt();
     warning = state.warning;
-    return state.plans;
+    return state;
+  }
+
+  function load() {
+    return loadDetailed().plans;
   }
 
   function snapshot() {
@@ -242,7 +254,7 @@ export function createPlanHistory(filePath = null) {
   async function runExclusive(task) {
     return await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
-      const tx = makeTransaction(state, canonical);
+      const tx = makeTransaction(state, canonical, clockMs);
       try {
         return await task(tx);
       } finally {
@@ -254,6 +266,9 @@ export function createPlanHistory(filePath = null) {
   async function reset() {
     const outcome = await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
+      if (!state.epochKnown) {
+        return { ok: false, code: 'history-epoch-unresolved', changedFiles: false, warning: state.warning };
+      }
       if (!state.blocked) return { ok: true, reset: false };
       const nextEpoch = state.epoch + 1;
       try {
@@ -301,6 +316,9 @@ export function createPlanHistory(filePath = null) {
   async function clear() {
     const outcome = await withStateFileLock(filePath, async (canonical) => {
       const state = readLedgerState(canonical);
+      if (!state.epochKnown) {
+        return { ok: false, code: 'history-epoch-unresolved', changedFiles: false, warning: state.warning };
+      }
       if (state.blocked) return { ok: false, code: 'history-corrupt', warning: state.warning };
       const nextEpoch = state.epoch + 1;
       try {
@@ -325,5 +343,5 @@ export function createPlanHistory(filePath = null) {
     return outcome;
   }
 
-  return { enabled: true, load, snapshot, warning: () => warning, clear, reset, runExclusive };
+  return { enabled: true, load, loadDetailed, snapshot, warning: () => warning, clear, reset, runExclusive };
 }

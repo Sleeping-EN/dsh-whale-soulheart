@@ -20,10 +20,16 @@
 - **SH-006 — 无历史模式接口**：无历史文件的 `clearHistory` / `resetHistory` 返回明确无操作结果，不再抛 TypeError；其 `save` 不再被解释为已持久化。
 - **SH-005 — H/F 规范对齐（兼容性调整）**：H 改名为“记忆管理与长期理解”，F/H 移除 `dsh-memory-engine` 依赖与旧 `memory_save`/睡前小记职责说明，改为 Soulheart 自主记忆方向与“仅在授权内向 H 共享”；client 中英文提示不再要求第三方记忆插件。`requiresMemory` 字段与 schema 暂保留以兼容旧清单/校验器。
 - **R2-01/02 回归**：清空代次不再因普通提交递增；clear 的旧文件删除契约和重复清空 `cleared:false` 保持兼容；新增单进程与 Windows 跨进程并发、清空中断、双撤销与旧实例回写回归。
+- **R3-01 — 清空代次可信校验（P1）**：三个计划服务为每条已载入/已提交的持久记录保留来源代次；列表、详情、验证和撤销先核对当前代次。外部清空后（即使随后损坏账本、再 reset）旧缓存不能展示、撤销或写回；移除 reset 后重用旧缓存的兼容例外，保留同一代次的损坏恢复正例。
+- **R3-02 — 回执与实际撤销一致**：同一代次的 `failed` / `not-retained` / `blocked` / disabled 记录允许当前实例本地回退撤销，`availableNow` 与真实结果一致；重启后仍只有持久记录可撤销。setup 补上与另两域一致的 `undo` 回执。
+- **R3-03 — 并发预览上限**：三域在异步计算完成后、插入前同步复检容量；并发 105 次最多成功 100 次，其余 `preview-limit-reached`，过期清理后名额可复用。
+- **R3-04 — 代次标记损坏保护**：区分 epoch 标记异常与正文损坏；`history-epoch-invalid` / `history-epoch-unreadable` 时 `reset`/`clear` 返回 `history-epoch-unresolved` 且不改文件、不隔离健康账本；client 显示独立提示并隐藏隔离按钮。
+- **R3-05 — 可控时钟**：history 的 30 天保留窗口使用服务注入的同一时钟；新增 cutoff 前/恰好/后 1ms 与不同宿主日期测试，避免测试随系统日期漂移。
 
 ### Tests
 
-- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交。
+- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02 三域回执+立即撤销+重启、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟。
+- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效的预期，新增 R3-05 30 天边界（不同宿主日期）与代次异常 UI 文案断言。全量 `npm run check`：184/184 通过。
 
 ## [4.1.0] - 2026-12-21
 

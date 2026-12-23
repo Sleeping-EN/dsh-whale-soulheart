@@ -29,9 +29,13 @@ export function createSchedulePlanService({
 } = {}) {
   if (!dataService) throw new Error('createSchedulePlanService requires dataService');
   const plans = new Map();
-  const history = createPlanHistory(historyPath);
-  for (const saved of history.load()) plans.set(saved.planId, saved);
-  let resetFallbackEpoch = null;
+  const history = createPlanHistory(historyPath, { now });
+  const trustedEpochs = new Map();
+  const initialHistory = history.loadDetailed();
+  for (const saved of initialHistory.plans) {
+    plans.set(saved.planId, saved);
+    if (initialHistory.epochKnown) trustedEpochs.set(saved.planId, initialHistory.epoch);
+  }
   const nowMs = () => now().getTime();
   const iso = (milliseconds) => new Date(milliseconds).toISOString();
 
@@ -61,12 +65,32 @@ export function createSchedulePlanService({
   }
 
   function syncHistoryView() {
-    if (!history.enabled || history.warning() !== null) return;
+    if (!history.enabled) return;
     const snapshot = history.snapshot();
-    if (!snapshot || snapshot.blocked) return;
-    if (resetFallbackEpoch !== null && snapshot.epoch === resetFallbackEpoch) return;
-    for (const [planId, plan] of plans) if (plan.status !== 'previewed') plans.delete(planId);
-    for (const saved of snapshot.plans) plans.set(saved.planId, saved);
+    if (!snapshot.epochKnown) {
+      for (const [planId, plan] of plans) {
+        if (plan.status !== 'previewed') { plans.delete(planId); trustedEpochs.delete(planId); }
+      }
+      return;
+    }
+    for (const [planId, plan] of plans) {
+      if (plan.status !== 'previewed' && trustedEpochs.get(planId) !== snapshot.epoch) {
+        plans.delete(planId);
+        trustedEpochs.delete(planId);
+      }
+    }
+    if (snapshot.blocked || history.warning() !== null) return;
+    for (const [planId, plan] of plans) if (plan.status !== 'previewed') { plans.delete(planId); trustedEpochs.delete(planId); }
+    for (const saved of snapshot.plans) {
+      plans.set(saved.planId, saved);
+      trustedEpochs.set(saved.planId, snapshot.epoch);
+    }
+  }
+
+  function forgetPersistedCaches() {
+    for (const [planId, plan] of plans) {
+      if (plan.status !== 'previewed') { plans.delete(planId); trustedEpochs.delete(planId); }
+    }
   }
 
   function planView(plan) {
@@ -115,6 +139,10 @@ export function createSchedulePlanService({
       after: proposal.after,
       baseRevision: proposal.revision,
     };
+    pruneExpiredPreviews(plans, nowMs);
+    if (activePreviewCount(plans) >= MAX_ACTIVE_PREVIEWS) {
+      return failure('preview-limit-reached', { limit: MAX_ACTIVE_PREVIEWS });
+    }
     plans.set(plan.planId, plan);
     return { ok: true, plan: planView(plan) };
   }
@@ -173,6 +201,7 @@ export function createSchedulePlanService({
       plan.appliedRevision = written.revision;
       plan.appliedBackupName = written.backupName ?? null;
       const persistence = tx.persist(plan);
+      if (tx.enabled && tx.epochKnown) trustedEpochs.set(plan.planId, tx.clearEpoch);
       const undoNow = backupAvailable(plan);
       return {
         ok: true,
@@ -232,12 +261,13 @@ export function createSchedulePlanService({
   async function undoPlanCore(planId) {
     return await runHistory(async (tx) => {
       pruneExpiredPreviews(plans, nowMs);
-      const fromLedger = tx.enabled && !tx.blocked;
-      let plan = fromLedger ? tx.get(planId) : undefined;
-      if (!plan && resetFallbackEpoch !== null && resetFallbackEpoch === tx.clearEpoch) {
-        plan = plans.get(planId);
+      let plan = tx.enabled && !tx.blocked ? tx.get(planId) : undefined;
+      if (!plan) {
+        const localTrusted = tx.enabled
+          ? Boolean(tx.epochKnown) && trustedEpochs.get(planId) === tx.clearEpoch
+          : true;
+        if (localTrusted) plan = plans.get(planId);
       }
-      if (!plan && !fromLedger) plan = plans.get(planId);
       if (!plan) return failure('plan-not-found');
       if (plan.status !== 'applied') return failure('plan-not-available', { status: plan.status });
       if (typeof plan.appliedBackupName !== 'string') return failure('undo-unavailable');
@@ -265,6 +295,7 @@ export function createSchedulePlanService({
       plan.status = 'undone';
       plan.undoneAt = iso(nowMs());
       const persistence = tx.persist(plan);
+      if (tx.enabled && tx.epochKnown) trustedEpochs.set(plan.planId, tx.clearEpoch);
       plans.set(plan.planId, plan);
       return {
         ok: true,
@@ -284,16 +315,15 @@ export function createSchedulePlanService({
     historyWarning: () => history.warning(),
     resetHistory: async () => {
       const outcome = await history.reset();
-      if (outcome?.ok && outcome.reset) resetFallbackEpoch = outcome.clearEpoch ?? null;
+      if (outcome?.ok && outcome.reset) forgetPersistedCaches();
       return outcome;
     },
     clearHistory: async () => {
       const outcome = await history.clear();
       if (!outcome.ok) return outcome;
-      resetFallbackEpoch = null;
-      let removedRecords = false;
-      for (const [planId, plan] of plans) if (plan.status !== 'previewed') { plans.delete(planId); removedRecords = true; }
-      return { ok: true, cleared: outcome.cleared || removedRecords };
+      const hadRecords = [...plans.values()].some((plan) => plan.status !== 'previewed');
+      forgetPersistedCaches();
+      return { ok: true, cleared: outcome.cleared || hadRecords };
     },
   };
 }

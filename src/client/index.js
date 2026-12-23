@@ -264,6 +264,7 @@ window.__ModuleLoader__.load({
         'start.changeUndoFailed': '撤销没有完成：{reason}',
     'start.historyWarning': '最近修改历史未能写入磁盘。当前修改本身已成功，但重启后这条记录可能无法撤销；请检查 DSH 设置目录的写入权限。',
     'start.historyCorrupt': '最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，当前进程不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
+    'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动任何历史文件，也不会自动隔离或重建代次；请先备份该目录下的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
     'start.historyReset': '隔离损坏历史并重新开始',
     'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…），再清空当前历史。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。不会修改 rhythm.json 状态数据。',
     'start.historyResetConfirmYes': '确认隔离损坏历史',
@@ -532,6 +533,7 @@ window.__ModuleLoader__.load({
         'start.changeUndoFailed': 'Undo did not complete: {reason}',
     'start.historyWarning': 'The recent-change history could not be saved to disk. The change itself succeeded, but it may not be undoable after a restart. Check write access to the DSH settings directory.',
     'start.historyCorrupt': 'The recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this process will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
+    'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. No history file has been changed, and the epoch will not be reinitialised automatically. Back up the *-plan-history.json files and their .clear-epoch.json markers, then have someone with access inspect and restore the marker.',
     'start.historyReset': 'Quarantine damaged history and restart history',
     'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-…, then the current history is cleared. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted. Your rhythm.json state data is not changed.',
     'start.historyResetConfirmYes': 'Quarantine damaged history',
@@ -1194,11 +1196,13 @@ window.__ModuleLoader__.load({
       }
 
       const recent = changes.slice(0, 5);
+      const epochWarning = historyWarning === 'history-epoch-invalid' || historyWarning === 'history-epoch-unreadable';
+      const showHistoryReset = historyWarning && historyWarning !== 'history-write-failed' && !epochWarning;
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
         historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
-          t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : 'start.historyCorrupt'),
-          historyWarning !== 'history-write-failed'
+          t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : epochWarning ? 'start.historyEpochBroken' : 'start.historyCorrupt'),
+          showHistoryReset
             ? h('div', { className: 'soulheart-actions' },
                 resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,
                 resetConfirm

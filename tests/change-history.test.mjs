@@ -180,7 +180,7 @@ test('a corrupt setup history warns after a successful state change and is not o
   });
 });
 
-test('explicit confirmed reset quarantines corrupt history and allows future history writes', async () => {
+test('explicit confirmed reset quarantines corrupt history, invalidates old undo, and allows future history writes', async () => {
   await withTempDir(async (dir) => {
     const historyPath = path.join(dir, 'setup-plan-history.json');
     const damaged = '{"version":1,"plans":[';
@@ -207,11 +207,17 @@ test('explicit confirmed reset quarantines corrupt history and allows future his
     assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
 
     const undone = await h.changes.undo(preview.plan.planId, { confirm: true });
-    assert.equal(undone.ok, true);
-    assert.equal(h.changes.historyWarning(), null);
-    const rewritten = JSON.parse(await fsp.readFile(historyPath, 'utf8'));
-    assert.equal(rewritten.version, 1);
-    assert.equal(rewritten.plans.some((plan) => plan.planId === preview.plan.planId && plan.status === 'undone'), true);
+    assert.equal(undone.ok, false);
+    assert.equal(undone.code, 'plan-not-found');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
+    await assert.rejects(fsp.stat(historyPath), { code: 'ENOENT' });
+
+    const later = await h.scheduleService.previewSchedule({ sleep_at: '22:30' });
+    assert.equal(later.ok, true);
+    const laterApplied = await h.scheduleService.applyPlan(later.plan.planId, { approvalOutcome: 'allowed-once' });
+    assert.equal(laterApplied.ok, true);
+    const rewritten = JSON.parse(await fsp.readFile(path.join(dir, 'schedule-plan-history.json'), 'utf8'));
+    assert.equal(rewritten.plans.some((plan) => plan.planId === later.plan.planId && plan.status === 'applied'), true);
   });
 });
 
@@ -241,9 +247,10 @@ test('quarantine retention keeps the newest five corrupt history copies per doma
 test('plan history retention keeps only the newest 100 records and drops records older than 30 days', async () => {
   await withTempDir(async (dir) => {
     const file = path.join(dir, 'retention.json');
-    const history = createPlanHistory(file);
+    const fixed = Date.parse('2026-12-20T12:00:00.000Z');
+    const history = createPlanHistory(file, { now: () => fixed });
     const plans = new Map();
-    const now = Date.now();
+    const now = fixed;
     for (let i = 0; i < 105; i += 1) {
       const plan = {
         planId: `plan-${i}`, status: 'applied', createdAt: new Date(now - i * 60_000).toISOString(),
@@ -271,6 +278,31 @@ test('plan history retention keeps only the newest 100 records and drops records
     assert.equal(reloaded.load().length, 100);
     assert.equal(reloaded.warning(), null);
   });
+});
+
+test('plan history retention uses the injected clock at the exact 30-day boundary across host dates', async () => {
+  const day = 24 * 60 * 60 * 1000;
+  const dates = ['2026-12-20T12:00:00.000Z', '2031-07-04T12:00:00.000Z'];
+  for (const date of dates) {
+    const fixed = Date.parse(date);
+    await withTempDir(async (dir) => {
+      const cases = [
+        ['one-ms-before-cutoff', fixed - 30 * day - 1, 0],
+        ['at-cutoff', fixed - 30 * day, 1],
+        ['one-ms-after-cutoff', fixed - 30 * day + 1, 1],
+      ];
+      for (const [name, createdAt, expected] of cases) {
+        const file = path.join(dir, `${name}.json`);
+        const history = createPlanHistory(file, { now: () => fixed });
+        const result = await history.runExclusive((tx) => tx.persist({
+          planId: name, status: 'applied', createdAt: new Date(createdAt).toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: name },
+        }));
+        assert.equal(result.ok, true, name);
+        assert.equal(history.load().length, expected, `${date} ${name}`);
+      }
+    });
+  }
 });
 
 test('explicit confirmed clear deletes saved history records and files but leaves state intact', async () => {
@@ -306,4 +338,12 @@ test('quarantine reset confirmation discloses newest-5 retention and older-copy 
   assert.match(source, /更旧的副本会被永久删除/);
   assert.match(source, /newest 5 damaged copies/);
   assert.match(source, /older copies are permanently deleted/);
+});
+
+test('epoch-marker corruption has a separate locale warning and hidden quarantine action', async () => {
+  const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
+  assert.match(source, /'start\.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取/);
+  assert.match(source, /'start\.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable/);
+  assert.match(source, /historyWarning === 'history-epoch-invalid' \|\| historyWarning === 'history-epoch-unreadable'/);
+  assert.match(source, /showHistoryReset/);
 });

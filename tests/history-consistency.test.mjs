@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
@@ -64,6 +65,23 @@ async function applyDailyPlan(h, todayPlan) {
   const applied = await h.dailyService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
   assert.equal(applied.ok, true, JSON.stringify(applied));
   return { planId: preview.plan.planId, applied };
+}
+
+function domainService(h, domain) {
+  if (domain === 'setup') return h.setupService;
+  if (domain === 'schedule') return h.scheduleService;
+  return h.dailyService;
+}
+
+async function applyDomainPlan(h, domain, value, { scheduleSleepAt = '22:30' } = {}) {
+  let preview;
+  if (domain === 'setup') preview = await h.setupService.previewSafeDefault();
+  else if (domain === 'schedule') preview = await h.scheduleService.previewSchedule({ sleep_at: scheduleSleepAt });
+  else preview = await h.dailyService.previewDailyPlan({ today_plan: value });
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  const applied = await domainService(h, domain).applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+  assert.equal(applied.ok, true, JSON.stringify(applied));
+  return { planId: preview.plan.planId, preview, applied };
 }
 
 test('two service instances keep both daily and schedule history records, without bumping clear epoch', async () => {
@@ -310,22 +328,326 @@ test('expired previews are pruned in setup and schedule services too', async () 
   });
 });
 
-test('a corrupt-history reset keeps the in-process undo path, while a clear does not', async () => {
+test('R3-03 concurrent preview submissions cannot exceed the cap in any domain', async () => {
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const h = await harness(dir, { prefix: `concurrent-${domain}` });
+      if (domain !== 'setup') await h.initialize();
+      const previews = Array.from({ length: 105 }, (_, i) => {
+        if (domain === 'setup') return h.setupService.previewSafeDefault();
+        if (domain === 'schedule') return h.scheduleService.previewSchedule({ sleep_at: '22:30' });
+        return h.dailyService.previewDailyPlan({ today_plan: `concurrent-${i}` });
+      });
+      const results = await Promise.all(previews);
+      const accepted = results.filter((x) => x.ok);
+      const rejected = results.filter((x) => !x.ok);
+      assert.equal(accepted.length, 100, `${domain}: accepted concurrent previews`);
+      assert.equal(rejected.length, 5, `${domain}: rejected concurrent previews`);
+      assert.equal(rejected.every((x) => x.code === 'preview-limit-reached'), true, `${domain}: rejection code`);
+      assert.equal(domainService(h, domain).listPlans(300).length, 100, `${domain}: active preview count`);
+
+      h.advance(11 * 60 * 1000);
+      assert.deepEqual(domainService(h, domain).listPlans(300), [], `${domain}: previews expired`);
+      const fresh = domain === 'setup'
+        ? await h.setupService.previewSafeDefault()
+        : domain === 'schedule'
+          ? await h.scheduleService.previewSchedule({ sleep_at: '22:40' })
+          : await h.dailyService.previewDailyPlan({ today_plan: 'after cap reset' });
+      assert.equal(fresh.ok, true, `${domain}: slot reusable after expiry and cleanup`);
+    });
+  }
+});
+
+test('R3-04 an unknown epoch blocks reset and clear, preserving healthy history and the marker', async () => {
+  async function snapshotDir(dir) {
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    return Promise.all(entries.map(async (entry) => {
+      const full = path.join(dir, entry.name);
+      return [entry.name, entry.isDirectory() ? '<directory>' : await fsp.readFile(full, 'utf8')];
+    }));
+  }
+  for (const markerKind of ['invalid', 'unreadable']) {
+    for (const ledgerKind of ['normal', 'missing', 'corrupt']) {
+      await withTempDir(async (dir) => {
+        const file = path.join(dir, 'plan-history.json');
+        if (ledgerKind === 'normal') {
+          const fixed = Date.parse('2026-12-20T12:00:00.000Z');
+          const history = createPlanHistory(file, { now: () => fixed });
+          await history.runExclusive((tx) => tx.persist({
+            planId: 'healthy-record', status: 'applied', createdAt: new Date(fixed).toISOString(),
+            targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'keep me' },
+          }));
+        } else if (ledgerKind === 'corrupt') {
+          await fsp.writeFile(file, '{', 'utf8');
+        }
+        const marker = `${file}.clear-epoch.json`;
+        if (markerKind === 'invalid') await fsp.writeFile(marker, '{', 'utf8');
+        else await fsp.mkdir(marker);
+        const warning = markerKind === 'invalid' ? 'history-epoch-invalid' : 'history-epoch-unreadable';
+        const before = await snapshotDir(dir);
+
+        const history = createPlanHistory(file);
+        assert.deepEqual(history.load(), []);
+        assert.equal(history.warning(), warning);
+        assert.equal(history.snapshot().epochKnown, false);
+        const reset = await history.reset();
+        assert.equal(reset.ok, false);
+        assert.equal(reset.code, 'history-epoch-unresolved');
+        assert.equal(reset.changedFiles, false);
+        const cleared = await history.clear();
+        assert.equal(cleared.ok, false);
+        assert.equal(cleared.code, 'history-epoch-unresolved');
+        assert.equal(cleared.changedFiles, false);
+        const blockedPersist = await history.runExclusive((tx) => tx.persist({
+          planId: 'must-not-write', status: 'applied', createdAt: new Date().toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'blocked' },
+        }));
+        assert.equal(blockedPersist.ok, false);
+        assert.equal(blockedPersist.status, 'blocked');
+        assert.deepEqual(await snapshotDir(dir), before, `${markerKind}/${ledgerKind}: files untouched`);
+
+        const restarted = createPlanHistory(file);
+        assert.deepEqual(restarted.load(), []);
+        assert.equal(restarted.warning(), warning);
+        assert.equal((await restarted.reset()).code, 'history-epoch-unresolved');
+        assert.deepEqual(await snapshotDir(dir), before, `${markerKind}/${ledgerKind}: unchanged after second load`);
+      });
+    }
+  }
+});
+
+test('R3-05 service createdAt and history pruning share the injected harness clock', async () => {
+  await withTempDir(async (dir) => {
+    const h = await harness(dir, { prefix: 'clock-shared' });
+    await h.initialize();
+    const old = await applyDailyPlan(h, 'a-month-old');
+    h.advance(31 * 24 * 60 * 60 * 1000);
+    const fresh = await applyDailyPlan(h, 'in-the-new-window');
+    const ledger = JSON.parse(await fsp.readFile(path.join(dir, 'daily-plan-history.json'), 'utf8'));
+    assert.equal(ledger.plans.some((x) => x.planId === fresh.planId), true);
+    assert.equal(ledger.plans.some((x) => x.planId === old.planId), false);
+    const reloaded = await harness(dir, { prefix: 'clock-shared-reload' });
+    assert.deepEqual(reloaded.dailyService.listPlans(100).map((x) => x.planId), [fresh.planId]);
+  });
+});
+
+test('a corrupt-history reset invalidates the pre-reset local cache for all domains', async () => {
   await withTempDir(async (dir) => {
     const h = await harness(dir, { prefix: 'reset-undo' });
     const preview = await h.setupService.previewSafeDefault();
     assert.equal((await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' })).ok, true);
     const hist = path.join(dir, 'setup-plan-history.json');
+    const stateBeforeReset = await fsp.readFile(h.file, 'utf8');
     await fsp.writeFile(hist, '{"version":1,"plans":[', 'utf8');
 
     const reset = await h.changes.resetHistory({ confirm: true });
     assert.equal(reset.ok, true);
     assert.equal(reset.reset, true);
     const undo = await h.changes.undo(preview.plan.planId, { confirm: true });
-    assert.equal(undo.ok, true, JSON.stringify(undo));
-    const rewritten = JSON.parse(await fsp.readFile(hist, 'utf8'));
-    assert.equal(rewritten.plans.some((x) => x.planId === preview.plan.planId && x.status === 'undone'), true);
+    assert.equal(undo.ok, false, JSON.stringify(undo));
+    assert.equal(undo.code, 'plan-not-found');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
+    await assert.rejects(fsp.stat(hist), { code: 'ENOENT' });
   });
+});
+
+test('same-generation corruption still allows this live instance to undo its own applied plan', async () => {
+  await withTempDir(async (dir) => {
+    const h = await harness(dir, { prefix: 'same-generation' });
+    await h.initialize();
+    const initial = (await h.dataService.snapshot()).state.data.today_plan;
+    const before = await applyDailyPlan(h, 'same-generation-memory');
+    const hist = path.join(dir, 'daily-plan-history.json');
+    await fsp.writeFile(hist, '{', 'utf8');
+
+    const listed = h.dailyService.listPlans(100);
+    assert.equal(listed.some((x) => x.planId === before.planId), true);
+    const undo = await h.dailyService.undoPlan(before.planId, { approvalOutcome: 'allowed-once' });
+    assert.equal(undo.ok, true, JSON.stringify(undo));
+    assert.equal(undo.history.status, 'blocked');
+    assert.equal(await fsp.readFile(hist, 'utf8'), '{');
+    assert.equal((await h.dataService.snapshot()).state.data.today_plan, initial);
+  });
+});
+
+test('R3-01 external clear followed by corrupt ledger invalidates old caches in all three domains', async () => {
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const old = await harness(dir, { prefix: `old-${domain}` });
+      if (domain !== 'setup') await old.initialize();
+      const first = await applyDomainPlan(old, domain, `old-${domain}`);
+      const clearing = await harness(dir, { prefix: `clear-${domain}` });
+      const cleared = await domainService(clearing, domain).clearHistory();
+      assert.equal(cleared.ok, true, `${domain}: clear`);
+      assert.equal(cleared.cleared, true);
+      const hist = path.join(dir, `${domain}-plan-history.json`);
+      assert.equal(JSON.parse(await fsp.readFile(`${hist}.clear-epoch.json`, 'utf8')).clearEpoch, 1);
+      await fsp.writeFile(hist, '{', 'utf8');
+      const stateBefore = await fsp.readFile(old.file, 'utf8');
+
+      const directUndo = await domainService(old, domain).undoPlan(first.planId, { approvalOutcome: 'allowed-once' });
+      assert.equal(directUndo.ok, false, `${domain}: direct old undo after clear+corrupt`);
+      assert.equal(directUndo.code, 'plan-not-found');
+      assert.equal(await fsp.readFile(old.file, 'utf8'), stateBefore);
+      assert.deepEqual(domainService(old, domain).listPlans(100), [], `${domain}: list after clear+corrupt`);
+      assert.equal(domainService(old, domain).describePlan(first.planId).code, 'plan-not-found');
+      assert.equal((await domainService(old, domain).verifyPlan(first.planId)).ok, false);
+      assert.equal(await fsp.readFile(old.file, 'utf8'), stateBefore);
+
+      const reloaded = await harness(dir, { prefix: `reload-${domain}` });
+      assert.deepEqual(domainService(reloaded, domain).listPlans(100), [], `${domain}: list after restart`);
+      assert.equal(domainService(reloaded, domain).describePlan(first.planId).code, 'plan-not-found');
+      assert.equal(await fsp.readFile(hist, 'utf8'), '{');
+    });
+  }
+});
+
+test('R3-01 reset after external clear does not re-trust old caches; future writes stay in the new generation', async () => {
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const old = await harness(dir, { prefix: `old-${domain}` });
+      if (domain !== 'setup') await old.initialize();
+      const first = await applyDomainPlan(old, domain, `old-${domain}`);
+      const clearing = await harness(dir, { prefix: `clear-${domain}` });
+      assert.equal((await domainService(clearing, domain).clearHistory()).ok, true);
+      const hist = path.join(dir, `${domain}-plan-history.json`);
+      await fsp.writeFile(hist, '{', 'utf8');
+      const stateBefore = await fsp.readFile(old.file, 'utf8');
+
+      const reset = await old.changes.resetHistory({ confirm: true });
+      assert.equal(reset.ok, true, `${domain}: reset`);
+      assert.equal(reset.reset, true);
+      assert.equal(await fsp.readFile(old.file, 'utf8'), stateBefore);
+      assert.deepEqual(domainService(old, domain).listPlans(100), []);
+      const undo = await domainService(old, domain).undoPlan(first.planId, { approvalOutcome: 'allowed-once' });
+      assert.equal(undo.ok, false, `${domain}: old undo after reset`);
+      assert.equal(undo.code, 'plan-not-found');
+      assert.equal(await fsp.readFile(old.file, 'utf8'), stateBefore);
+
+      if (domain !== 'setup') {
+        const fresh = await applyDomainPlan(old, domain, 'fresh-after-reset', { scheduleSleepAt: '22:45' });
+        assert.equal(fresh.applied.history.status, 'saved');
+        const reread = await harness(dir, { prefix: `fresh-reload-${domain}` });
+        const ids = domainService(reread, domain).listPlans(100).map((x) => x.planId);
+        assert.deepEqual(ids, [fresh.planId], `${domain}: only post-reset record survives`);
+        assert.equal(ids.includes(first.planId), false);
+      } else {
+        const reread = await harness(dir, { prefix: 'fresh-reload-setup' });
+        assert.deepEqual(reread.setupService.listPlans(100), []);
+      }
+    });
+  }
+});
+
+test('R3-01 a clear waits when business state is written but the history transaction has not committed', async () => {
+  const businessMethod = { setup: 'initialize', schedule: 'applySchedule', daily: 'applyDailyPlan' };
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    await withTempDir(async (dir) => {
+      const h = await harness(dir, { prefix: `inflight-${domain}` });
+      if (domain !== 'setup') await h.initialize();
+      const preview = domain === 'setup'
+        ? await h.setupService.previewSafeDefault()
+        : domain === 'schedule'
+          ? await h.scheduleService.previewSchedule({ sleep_at: '22:30' })
+          : await h.dailyService.previewDailyPlan({ today_plan: 'business-written-before-clear' });
+      assert.equal(preview.ok, true);
+
+      const method = businessMethod[domain];
+      const original = h.dataService[method];
+      let reachedBusinessWritten;
+      const businessWritten = new Promise((resolve) => { reachedBusinessWritten = resolve; });
+      let releaseGate;
+      const gate = new Promise((resolve) => { releaseGate = resolve; });
+      h.dataService[method] = async function (...args) {
+        const result = await original.apply(this, args);
+        reachedBusinessWritten();
+        await gate;
+        return result;
+      };
+      const applyPromise = domainService(h, domain).applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+      await businessWritten;
+      const clearing = await harness(dir, { prefix: `inflight-clear-${domain}` });
+      let clearSettled = false;
+      const clearPromise = domainService(clearing, domain).clearHistory().then((result) => {
+        clearSettled = true;
+        return result;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.equal(clearSettled, false, `${domain}: clear must wait for the in-flight history transaction`);
+      releaseGate();
+      const [applied, cleared] = await Promise.all([applyPromise, clearPromise]);
+      h.dataService[method] = original;
+      assert.equal(applied.ok, true, `${domain}: apply result ${JSON.stringify(applied)}`);
+      assert.equal(cleared.ok, true, `${domain}: clear result ${JSON.stringify(cleared)}`);
+      assert.equal(cleared.cleared, true);
+      assert.deepEqual(domainService(h, domain).listPlans(100), [], `${domain}: cleared record cannot return`);
+    });
+  }
+});
+
+test('R3-02 receipts match actual immediate undo and restart availability in all three domains', async () => {
+  const modes = ['saved', 'failed', 'not-retained', 'blocked', 'disabled'];
+  for (const domain of ['setup', 'schedule', 'daily']) {
+    for (const mode of modes) {
+      await withTempDir(async (dir) => {
+        const historyFile = path.join(dir, `${domain}-plan-history.json`);
+        if (mode === 'not-retained') {
+          const filled = createPlanHistory(historyFile, { now: () => Date.parse('2026-12-20T12:00:00.000Z') });
+          const fixed = Date.parse('2026-12-20T12:00:00.000Z');
+          const seed = await filled.runExclusive(async (tx) => {
+            for (let i = 0; i < 100; i += 1) {
+              tx.persist({
+                planId: `${domain}-newer-filler-${i}`, status: 'applied',
+                createdAt: new Date(fixed + (i + 1) * 1000).toISOString(),
+                targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: `filler-${i}` },
+              });
+            }
+            return true;
+          });
+          assert.equal(seed, true);
+        }
+        const h = await harness(dir, { prefix: `r302-${domain}-${mode}`, history: mode !== 'disabled' });
+        if (domain !== 'setup') await h.initialize();
+        if (mode === 'blocked') await fsp.writeFile(historyFile, '{', 'utf8');
+        const preview = domain === 'setup'
+          ? await h.setupService.previewSafeDefault()
+          : domain === 'schedule'
+            ? await h.scheduleService.previewSchedule({ sleep_at: '22:30' })
+            : await h.dailyService.previewDailyPlan({ today_plan: `receipt-${mode}` });
+        assert.equal(preview.ok, true, `${domain}/${mode} preview: ${JSON.stringify(preview)}`);
+
+        const originalRename = fs.renameSync;
+        if (mode === 'failed') {
+          const damage = function (from, to) {
+            if (path.resolve(String(to)) === path.resolve(historyFile)) throw new Error('injected history rename failure');
+            return originalRename.call(this, from, to);
+          };
+          fs.renameSync = damage;
+        }
+        let applied;
+        try {
+          applied = await domainService(h, domain).applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+        } finally {
+          if (mode === 'failed') fs.renameSync = originalRename;
+        }
+        assert.equal(applied.ok, true, `${domain}/${mode} apply: ${JSON.stringify(applied)}`);
+        const expectedStatus = mode === 'saved' ? 'saved' : mode === 'failed' ? 'failed'
+          : mode === 'not-retained' ? 'not-retained' : mode === 'blocked' ? 'blocked' : 'disabled';
+        assert.equal(applied.history.status, expectedStatus, `${domain}/${mode} history status`);
+        assert.equal(applied.undoAvailable, applied.undo.availableNow, `${domain}/${mode} legacy/local availability`);
+        assert.equal(applied.undo.availableNow, true, `${domain}/${mode} immediate undo`);
+        assert.equal(applied.undo.survivesRestart, mode === 'saved', `${domain}/${mode} restart availability`);
+
+        const probe = await harness(dir, { prefix: `r302-probe-${domain}-${mode}` });
+        const probeIds = domainService(probe, domain).listPlans(300).map((x) => x.planId);
+        assert.equal(probeIds.includes(preview.plan.planId), mode === 'saved', `${domain}/${mode} record after reload`);
+
+        const undo = await domainService(h, domain).undoPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
+        assert.equal(undo.ok, true, `${domain}/${mode} immediate undo: ${JSON.stringify(undo)}`);
+      });
+    }
+  }
 });
 
 const workerFile = fileURLToPath(new URL('./helpers/history-worker.mjs', import.meta.url));

@@ -1,6 +1,6 @@
-# Soulheart 4.3.0 候选 A–H 模块状态
+# Soulheart 4.3.0 A–H 模块状态
 
-日期：2026-12-24。此表描述 **4.3.0 正式候选**（公开 latest 仍为 4.2.3；4.3.0 尚未正式发布）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+日期：2026-12-24。此表描述 **4.3.0 正式发布**（公开 latest 为 4.3.0）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -24,7 +24,7 @@ H=research
 
 “实现阶段”只看实现；**启用、授权、运行** 是另外三个独立事实。Dashboard 从 Host 当前快照读取它们，读不到显示“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-## 模块状态（4.3.0 候选）
+## 模块状态（4.3.0）
 
 | 模块 | 实现阶段 | 当前范围与边界 |
 | --- | --- | --- |

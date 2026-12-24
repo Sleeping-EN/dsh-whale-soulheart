@@ -2,7 +2,7 @@
 
 > 本文对应最新公开发布 **3.4.0**。`main` 中已开始 Candidate 4.0 的未发布数据源/迁移开发，见 [Candidate 4.0 架构设计](candidate-4.0-architecture.md)。
 >
-> **历史原型资料**：这里的只读 Overview/Modules 与“全部未接入”描述的是 3.4 原型。当前 4.3.0 候选的模块能力阶段、四类状态与边界以 [A–H 模块状态](a-h-module-status.md) 为准；不要用本文判断当前功能。
+> **历史原型资料**：这里的只读 Overview/Modules 与“全部未接入”描述的是 3.4 原型。当前 4.3.0 的模块能力阶段、四类状态与边界以 [A–H 模块状态](a-h-module-status.md) 为准；不要用本文判断当前功能。
 
 这是 Phase 1.5 的可安装 DSH 原生插件原型：**Host 读取真实 `rhythm.json`，Dashboard 只读展示，并通过公开 Schedule API 观测心跳任务**。这不是完整 A–H 插件，也不代表 Phase 0 已通过。
 

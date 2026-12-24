@@ -10,7 +10,7 @@
 
 ## [4.3.0] - 2026-12-24
 
-> **2026-12-24 正式候选，尚未发布。** 公开 latest 仍为 4.2.3。详细范围、边界、升级与回退见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)（[English](docs/4.3/4.3.0-release-notes.en.md)）；四项核心技术门槛见 [发布前核心技术验收](docs/4.3/4.3.0-release-core-acceptance.md)。
+> **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0>；npm：`dsh-whale-soulheart@4.3.0`（latest）。详细范围、边界、升级与回退见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)（[English](docs/4.3/4.3.0-release-notes.en.md)）；四项核心技术门槛见 [发布前核心技术验收](docs/4.3/4.3.0-release-core-acceptance.md)。
 
 ### Added
 
@@ -24,7 +24,7 @@
 - 用户自述只写 `self_report`；Agent 状态只由 Agent 自己的事件、设置和时间派生，不接受用户账本输入；不自动识别/评分用户情绪，不接真实 H 记忆、F 日记正文或 G 主动消息。
 - C 的双主体隔离以 workspace/root 绑定、锁内 revision 复核、每次预览专属确认 token、Host `allowed-once` 审批和独立的永久删除入口约束。
 - 插件详情改用中英本地化单图详情文档（`docs/DETAIL.md` / `docs/DETAIL.zh.md`），使用随包 Lumen 横幅，不再依赖 README 相对链接；中文 plugin 简介与 package description 同源。
-- 4.3.0 前的本地开发说明与模块状态文档统一到“4.3.0 正式候选”口径；版本、README、Release Notes、CHANGELOG 与 docs 导航同步。
+- README、Release Notes、模块状态与文档导航同步到 4.3.0；候选文案在发布时更新为正式发布文案。
 
 ### Fixed
 
@@ -35,7 +35,7 @@
 
 ### Verification
 
-- 发布前核心技术验收四项通过（双主体/工作区隔离；Agent 计算与自然恢复；可信确认、并发和删除恢复；4.2.3 → 4.3 候选升级兼容）。
+- 发布前核心技术验收四项通过（双主体/工作区隔离；Agent 计算与自然恢复；可信确认、并发和删除恢复；4.2.3 → 4.3.0 升级兼容）。
 - 全量 `npm run check` 通过：**310 tests，0 fail**；文档/README、build、Schema cross-check、模块状态、发布元数据与 npm pack 检查均通过。
 - 隔离 DSH 0.3.0-rc.5 的真实 UI、4.2.3 升级、数据保留与回退验证均使用合成数据，无真实用户数据。
 

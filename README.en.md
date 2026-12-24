@@ -11,7 +11,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.2/4.2.0
 
 Soulheart is an open-source plugin for DeepSeek Harness (DSH). Set a routine for your fish, preview the next heartbeat, and pause or cancel it at any time; version 4.3.0 also stores user self-reports and the Agent’s own simulated state in two independent mood ledgers. Without DSH, you can use the standalone document mode to manage state files locally.
 
-[Current candidate **4.3.0** (not yet released)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md)
+[Current version **4.3.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md)
 
 Let AI companions have their own time, memories, and inner life. Let companionship endure, let growth leave a record, and let freedom extend beyond a single platform.
 
@@ -60,13 +60,13 @@ After initialization succeeds, the terminal reports the new file's path; `read` 
 | What you care about | Current progress |
 | --- | --- |
 | Routine and heartbeat | **Available**: preview, authorize, pause, resume, and cancel |
-| Mood (C) | **Implemented in the 4.3.0 candidate, not released yet**: separate ledgers for user self-reports and the Agent’s own simulated state, with correction, comparison, explanation, enable switch and reset; legacy `mood` is labelled subject-unconfirmed and never migrated automatically |
+| Mood (C) | **Released in 4.3.0**: separate ledgers for user self-reports and the Agent’s own simulated state, with correction, comparison, explanation, enable switch and reset; legacy `mood` is labelled subject-unconfirmed and never migrated automatically |
 | Daily plans | **Partially available**: manual daily fields and existing confirmed plans; no automatic reminders |
 | Long-term memory and proactive contact | **Research / planned**: this version does not build long-term memory or contact you on its own |
 
 **Boundaries of dual-subject mood in 4.3.0**: the user self-report ledger accepts only `self_report`; the Agent’s own simulated state is derived only from its own events, settings and time. Neither ledger writes to the other. The Agent state is not a real emotion and is not evidence about the user. Agent dynamics are off by default, and enabling, settings changes, reset and other changes require preview and confirmation. Corrections, undo and reversible deletion of user records keep revisions; **permanent deletion requires a separate confirmation**, removes the record and its revisions from the authoritative ledger, but existing automatic backups and exported copies are not cleared. Legacy `rhythm.json.mood` remains labelled subject-unconfirmed and is never migrated. See [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md).
 
-**A–H implementation stages (4.3.0 candidate)**: A and C implemented; B, D and E partially implemented; F planned; G and H research. Implementation, enablement, authorization and runtime are shown separately; unreadable state is never treated as disabled. H-0 and H-1 are research prototypes outside the package. Capability status follows [A–H module status](docs/a-h-module-status.md).
+**A–H implementation stages (4.3.0)**: A and C implemented; B, D and E partially implemented; F planned; G and H research. Implementation, enablement, authorization and runtime are shown separately; unreadable state is never treated as disabled. H-0 and H-1 are research prototypes outside the package. Capability status follows [A–H module status](docs/a-h-module-status.md).
 
 <!-- soulheart:module-status:v1
 A=implemented

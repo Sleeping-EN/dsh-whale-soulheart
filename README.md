@@ -11,7 +11,7 @@
 
 Soulheart 是一款为 DeepSeek Harness（DSH）设计的开源插件。你可以给自己的鱼设定作息，预览下一次心跳，随时暂停或取消；4.3.0 也用两本相互独立的心情账本保存用户自述与 Agent 自身的模拟状态。没有 DSH，也可以用独立文档模式在本地管理状态文件。
 
-[当前候选 **4.3.0**（尚未正式发布）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)
+[当前版本 **4.3.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)
 
 让 AI 拥有属于自己的时间、记忆与心事。让陪伴拥有连续性，让成长拥有记录，让自由不受平台限制。
 
@@ -60,13 +60,13 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 | 你关心的事 | 当前进展 |
 | --- | --- |
 | 作息和心跳 | **已可用**：可以预览、授权、暂停、恢复和取消 |
-| 心情（C） | **4.3.0 候选已实现，尚未正式发布**：用户自述与 Agent 自身模拟状态各有独立账本，支持更正、对比、解释、开关与重置；旧 `mood` 只标“主体未确认”，不自动迁移 |
+| 心情（C） | **已发布（4.3.0）**：用户自述与 Agent 自身模拟状态各有独立账本，支持更正、对比、解释、开关与重置；旧 `mood` 只标“主体未确认”，不自动迁移 |
 | 日常小计划 | **部分可用**：可以手动维护日常字段和既有受控计划；没有自动提醒 |
 | 长期记忆和主动沟通 | **研究中 / 规划中**：当前版本不会自动建立长期记忆或主动联系你 |
 
 **4.3.0 双主体心情的边界**：用户自述账本只写入 `self_report`，Agent 自身模拟状态只由它自己的事件、设置与时间派生，两本账本互不写入；Agent 不是真实情感，也不是关于用户的事实。Agent 动态默认关闭，开启、修改、重置或进行其他变更都要先预览再确认。用户记录更正/撤销/删除均保留修订；**永久删除必须单独确认**，会从权威账本移除记录及修订，但既有自动备份和已导出的副本不会自动清除。旧 `rhythm.json.mood` 只标“主体未确认”，不迁移。详见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)。
 
-**A–H 实现阶段（4.3.0 候选）**：A、C 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段与启用、授权、运行状态分开展示；读不到状态时不推断为未启用。H-0/H-1 是包外研究原型。能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准。
+**A–H 实现阶段（4.3.0）**：A、C 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段与启用、授权、运行状态分开展示；读不到状态时不推断为未启用。H-0/H-1 是包外研究原型。能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准。
 
 <!-- soulheart:module-status:v1
 A=implemented

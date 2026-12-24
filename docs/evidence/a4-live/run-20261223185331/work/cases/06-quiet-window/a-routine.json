@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "timeZone": "Asia/Shanghai",
+  "sleepAt": "01:54",
+  "wakeAt": "03:54",
+  "overrides": [],
+  "preview": {
+    "intervalMinutes": 1,
+    "anchorLocalTime": "12:00"
+  },
+  "updatedAt": "2026-12-23T18:54:38.826Z"
+}

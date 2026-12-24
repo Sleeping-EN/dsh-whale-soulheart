@@ -1,0 +1,165 @@
+{
+  "label": "reupgrade-candidate-4.2.0-rc4",
+  "atUtcMs": 1798094941618,
+  "heartbeatServicePresent": true,
+  "heartbeatView": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "observedAtUtcMs": 1798094941621,
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798094934655,
+      "authorizationVersion": 1,
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "status": "revoked",
+      "createdAt": 1798094934655,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": 1798094934678
+    },
+    "health": {
+      "ok": false,
+      "code": "authorization-revoked"
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "recentResults": [],
+    "lastResult": null,
+    "sessions": [
+      {
+        "id": "release-4-2-rollback-1798094934632",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "sessionsError": null,
+    "sessionId": "release-4-2-rollback-1798094934632",
+    "hostAuthorizationsWithoutLedger": null,
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    }
+  },
+  "tools": {
+    "present": true,
+    "soulheartTools": [
+      "soulheart_daily_apply",
+      "soulheart_daily_preview",
+      "soulheart_daily_undo",
+      "soulheart_daily_verify",
+      "soulheart_heartbeat_authorize",
+      "soulheart_heartbeat_cancel",
+      "soulheart_heartbeat_pause",
+      "soulheart_heartbeat_resume",
+      "soulheart_heartbeat_status",
+      "soulheart_readiness",
+      "soulheart_routine_apply",
+      "soulheart_routine_migration_preview",
+      "soulheart_routine_preview",
+      "soulheart_routine_undo",
+      "soulheart_routine_verify",
+      "soulheart_schedule_apply",
+      "soulheart_schedule_preview",
+      "soulheart_schedule_undo",
+      "soulheart_schedule_verify",
+      "soulheart_setup_apply",
+      "soulheart_setup_preview",
+      "soulheart_setup_undo",
+      "soulheart_setup_verify"
+    ],
+    "readiness": {
+      "ok": true,
+      "readiness": {
+        "schemaVersion": 1,
+        "checkedAt": "2026-12-24T06:49:01.624Z",
+        "packageVersion": "4.2.0",
+        "overall": "ready",
+        "nextStep": {
+          "kind": "view-overview",
+          "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+        },
+        "warnings": [],
+        "runtime": {
+          "node": {
+            "version": "24.22.3",
+            "minimumMajor": 22,
+            "supported": true
+          },
+          "platform": {
+            "name": "win32",
+            "arch": "x64",
+            "tested": true
+          },
+          "dsh": {
+            "required": "^0.3.0-rc.4",
+            "requirements": {
+              "engines.dsh": "^0.3.0-rc.4"
+            },
+            "unmet": {},
+            "requirementSource": "engines.dsh",
+            "detected": "0.3.0-rc.4",
+            "source": "installation-manifest",
+            "status": "matches"
+          },
+          "npm": {
+            "version": null,
+            "source": null
+          },
+          "electron": "44.11.5"
+        },
+        "modes": {
+          "document": {
+            "available": true,
+            "requiredHost": false
+          },
+          "plugin": {
+            "available": true,
+            "requiredHost": true
+          }
+        },
+        "data": {
+          "status": "ok",
+          "source": {
+            "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+            "displayPath": "rhythm.json",
+            "basis": "configured"
+          },
+          "settings": "ok"
+        },
+        "initialize": {
+          "available": false,
+          "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+        }
+      }
+    }
+  }
+}

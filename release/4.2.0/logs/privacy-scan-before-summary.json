@@ -1,0 +1,11 @@
+{
+  "files": 605,
+  "summary": {
+    "windowsUserHome": 274,
+    "unixUserHome": 55,
+    "localUserName": 266,
+    "localWorkspaceMarker": 221,
+    "email": 2
+  },
+  "note": "counts only; full pre-redaction hits are in the private backup, not public"
+}

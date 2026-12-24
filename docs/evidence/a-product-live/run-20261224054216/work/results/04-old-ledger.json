@@ -1,0 +1,203 @@
+{
+  "phase": "old-ledger",
+  "node": "24.22.3",
+  "after": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "observedAtUtcMs": 1798091067574,
+    "config": {
+      "status": "valid",
+      "revision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "15:42",
+      "wakeAt": "16:42",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "sessionId": "a-product-live-1798090941235",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798090941317,
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "status": "paused",
+      "createdAt": 1798090941317,
+      "pausedAt": 1798091061924,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": {
+      "atUtcMs": 1798091061331,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+      "dueAtUtcMs": 1798091061317
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798091061331,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-2",
+        "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+        "dueAtUtcMs": 1798091061317
+      },
+      {
+        "atUtcMs": 1798091003166,
+        "outcome": "missed",
+        "reason": "overdue",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096",
+        "dueAtUtcMs": 1798091001317
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": "a-product-live-1798090941235",
+    "sessions": [
+      {
+        "id": "a-product-live-1798090941235",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "afterSettled": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "observedAtUtcMs": 1798091069091,
+    "config": {
+      "status": "valid",
+      "revision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "15:42",
+      "wakeAt": "16:42",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "sessionId": "a-product-live-1798090941235",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798090941317,
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "status": "paused",
+      "createdAt": 1798090941317,
+      "pausedAt": 1798091061924,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": {
+      "atUtcMs": 1798091061331,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+      "dueAtUtcMs": 1798091061317
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798091061331,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-2",
+        "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+        "dueAtUtcMs": 1798091061317
+      },
+      {
+        "atUtcMs": 1798091003166,
+        "outcome": "missed",
+        "reason": "overdue",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096",
+        "dueAtUtcMs": 1798091001317
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": "a-product-live-1798090941235",
+    "sessions": [
+      {
+        "id": "a-product-live-1798090941235",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "ok": true,
+  "buildIdentity": {
+    "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+    "worktreeAtStart": "clean",
+    "worktreeStatusAtStart": [],
+    "installedRealpathMatchesRepo": true,
+    "runtimeDigest": {
+      "sha256": "9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "recordedAt": "2026-12-24T05:42:18.593Z"
+  },
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

@@ -154,17 +154,15 @@ window.__ModuleLoader__.load({
       "en": "Diary"
     },
     "summary": {
-      "zh": "在愿意时用 memory_save 写一篇给自己的日记。",
-      "en": "A diary entry written with memory_save when the assistant wants to."
+      "zh": "自主管理日记原文与历史；仅在授权范围内向 H 共享。",
+      "en": "Owns diary text and history; shares with H only within authorization."
     },
     "state": "documented",
     "requiresMemory": true,
     "fields": [
       "diary_last"
     ],
-    "dependencies": [
-      "dsh-memory-engine"
-    ],
+    "dependencies": [],
     "permissions": {
       "readFields": [
         "diary_last"
@@ -200,19 +198,17 @@ window.__ModuleLoader__.load({
     "id": "H",
     "slug": "memory",
     "name": {
-      "zh": "记忆联动",
-      "en": "Memory integration"
+      "zh": "记忆管理与长期理解",
+      "en": "Memory management & long-term understanding"
     },
     "summary": {
-      "zh": "按需检索记忆，并在睡前写一条当天小记。",
-      "en": "On-demand memory recall and an optional nightly note."
+      "zh": "自主管理记忆数据、来源、权限与生命周期，并形成有授权的长期理解；不依赖第三方记忆插件。",
+      "en": "Owns memory data, provenance, permissions and lifecycle for authorized long-term understanding; no third-party memory plugin is required."
     },
     "state": "documented",
     "requiresMemory": true,
     "fields": [],
-    "dependencies": [
-      "dsh-memory-engine"
-    ],
+    "dependencies": [],
     "permissions": {
       "readFields": [],
       "writeFields": [],
@@ -220,7 +216,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-    const VERSION = "4.1.0";
+    const VERSION = "4.2.0";
 
     const DICTIONARY = {
       zh: {
@@ -397,7 +393,7 @@ window.__ModuleLoader__.load({
         'modules.subtitle': '这里展示模块定义与实现状态，不代表它们已启用或可用。',
         'modules.connected': '模块启用状态：rhythm.json 不包含该信息，暂不能判定',
         'module.status': '文档协议 · 未接入',
-        'module.memory': '需要可选的 dsh-memory-engine；本原型未读取',
+        'module.memory': '涉及记忆能力；当前仅有规范声明，不依赖第三方记忆插件',
         'modules.limit': '模块开关与 A–H 业务不在本阶段范围内。',
         'tab.start': '开始',
         'start.title': '开始使用 Soulheart',
@@ -476,9 +472,22 @@ window.__ModuleLoader__.load({
         'start.changeUndoDone': '已撤销这次修改。',
         'start.changeUndoFailed': '撤销没有完成：{reason}',
     'start.historyWarning': '最近修改历史未能写入磁盘。当前修改本身已成功，但重启后这条记录可能无法撤销；请检查 DSH 设置目录的写入权限。',
-    'start.historyCorrupt': '最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，当前进程不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
+    'start.historyActionWarning': '最近一次历史操作没有完成，部分文件可能已经发生变化。请查看上方结果的逐域说明，修复原因后再重试。',
+    'start.historyCorrupt': '该域的最近修改历史文件存在损坏、版本不符或无法读取；为避免静默覆盖，该域不会写入新的历史记录。主状态修改本身不受影响。请备份并修复该历史文件后再重启。',
+    'start.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取，无法确认哪些历史记录仍可信。系统未改动该域的历史文件，也不会自动隔离或重建代次；请先备份该域对应的 *-plan-history.json 与其 .clear-epoch.json 标记，再由有权限的人核对并恢复标记。',
+    'start.historyResetIncomplete': '该域上一次“隔离损坏历史”没有完成：原历史仍保留在原文件或已核验的隔离副本中，系统已锁定该域，直到隔离完成前不会写入或信任旧记录。请再次确认“隔离损坏历史并重新开始”以完成恢复；不要删除 .reset-pending.json 或替换原文件。',
+    'start.historyResetPendingInvalid': '该域的待恢复标记文件损坏或字段无效，系统无法确认要保全的原件或已核验副本。本次没有改动该域的任何文件。请保留原文件、.reset-pending.json 与 .corrupt-* 文件，核对来源后再处理；不要删除、覆盖或盲目重试。',
+    'start.historyResetNeedsInspection': '操作需要人工核对：{reason}。已发生更改的域：{changed}；未执行的域：{notAttempted}。请保留所有历史文件、.reset-pending.json 与 .corrupt-* 副本，核对来源后再处理；不要覆盖或盲目重试。',
+    'start.historyDomainSetup': '初始化设置',
+    'start.historyDomainSchedule': '作息修改',
+    'start.historyDomainDaily': '每日计划修改',
+    'start.historyPartialFailed': '操作只完成了一部分。已发生更改的域：{changed}；未执行的域：{notAttempted}；失败原因：{reason}。已发生的更改不会回滚。检查相应历史文件后，可再次执行同一操作；系统会重新预检每个域。',
+    'start.historyPreflightFailed': '操作未开始：{reason}。预检未通过，所有域的历史文件都未被本次操作改动。修复标记或损坏文件后再试。',
+    'start.historyExecuteFailedNoChange': '操作未完成且没有改动历史文件：{reason}。修复原因后可重试。',
+    'start.historyRefreshAfterSuccess': '操作已完成，但随后刷新界面失败：{reason}。当前显示的操作结果仍有效；请手动刷新，不要重复执行同一操作。',
+    'start.historyRefreshAfterFailure': '界面刷新也失败了：{reason}。上面的操作结果仍有效，请手动刷新；不要重复执行同一操作。',
     'start.historyReset': '隔离损坏历史并重新开始',
-    'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…），再清空当前历史。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。不会修改 rhythm.json 状态数据。',
+    'start.historyResetConfirm': '会先把损坏的历史文件改名保存到同一目录（.corrupt-…）并核对原件，再推进清空代次、清空当前历史。若改名或核对失败，原文件会保留并显示“隔离未完成”，之后可再次确认以继续；不会修改 rhythm.json 状态数据。每次隔离时，每个历史类别只保留最近 5 份损坏副本；更旧的副本会被永久删除。',
     'start.historyResetConfirmYes': '确认隔离损坏历史',
     'start.historyResetCancel': '取消',
     'start.historyResetDone': '损坏的历史文件已改名保存到同一目录；新修改可以重新写入历史。',
@@ -489,6 +498,192 @@ window.__ModuleLoader__.load({
     'start.historyClearCancel': '取消',
     'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
     'start.historyClearFailed': '清空历史失败：{reason}',
+    'tab.routine': '作息',
+    'routine.title': 'A 作息配置',
+    'routine.subtitle': '独立 A 配置是唯一生效来源。这里只预览、确认保存和撤销作息；心跳默认关闭，保存不会授予持续调度权限。',
+    'routine.loading': '正在读取 A 作息配置…',
+    'routine.unavailable': '此快照没有 A 作息数据，请刷新。',
+    'routine.statusLabel': 'A 配置状态',
+    'routine.status.missing': '尚未配置',
+    'routine.status.valid': '已保存',
+    'routine.status.invalid': '格式无效',
+    'routine.status.unreadable': '无法读取',
+    'routine.crossDay': '跨日',
+    'routine.sameDay': '同日',
+    'routine.savedIntro': '当前 A 配置：{sleep} 入睡 → {wake} 醒来（{cross}），时区 {zone}。',
+    'routine.noConfig': '尚无 A 独立配置。可以使用下面的自然语言预览或手动字段；A 配置未创建前，旧 rhythm.json 不会被当作生效作息。',
+    'routine.invalidConfig': 'A 配置文件无效：{reason}。没有把它当成默认值，也没有覆盖它；请先备份并检查文件。',
+    'routine.unreadableConfig': 'A 配置文件当前无法读取：{reason}。没有显示替代数据。',
+    'routine.heartbeatOff': 'A2 心跳激活默认关闭。保存只是作息配置，不授予持续调度权限，也不会创建或修改 DSH 任务；宿主中已有心跳任务由原功能管理，下方显示只读观测。',
+    'routine.observedHeartbeat': '宿主现有心跳观测：状态 {status}，任务数 {count}（只读；不是由 A2 启用）。',
+    'routine.historyWarning': 'A 配置修改历史异常：{reason}。历史可能不完整或不能在重启后撤销；当前配置读回仍独立显示，请保留备份并检查该文件。',
+    'routine.forecastTitle': '当前 A 配置的只读预测',
+    'routine.forecastDate': '本地日期：{date}',
+    'routine.now': '现在：{time}（当地）',
+    'routine.phaseSleep': '当前计划：睡眠窗内（静默）',
+    'routine.phaseAwake': '当前计划：清醒时段',
+    'routine.nextBoundary': '下一次状态边界：{time} → {target}',
+    'routine.targetSleep': '进入计划睡眠窗',
+    'routine.targetAwake': '离开计划睡眠窗',
+    'routine.nextHeartbeat': '下一次预计心跳：{time}',
+    'routine.heartbeatReason': '原因：{reason}；跳过 {skipped} 个睡眠窗候选，不补发。',
+    'routine.reason.sleep-window-skip': '睡眠窗跳过',
+    'routine.reason.next-cycle': '下一周期',
+    'routine.windowsTitle': '生效窗口（当前快照，只读）',
+    'routine.window.profile': '常规',
+    'routine.window.override': '临时',
+    'routine.windowLine': '{source}：{start} → {end}',
+    'routine.overridesTitle': '临时覆盖',
+    'routine.noOverrides': '没有临时覆盖。',
+    'routine.overrideLine': '{start} → {end}（覆盖 {date} 开始的窗口）',
+    'routine.newPreviewTitle': '新作息预览',
+    'routine.zoneLabel': '时区（IANA，必须显式）',
+    'routine.zoneHint': '例如 Asia/Shanghai。旧 rhythm.json 没有时区字段，迁移时也需要在这里显式选择。',
+    'routine.nlTitle': '自然语言提出',
+    'routine.nlLabel': '用一句话描述（只预览，不直接保存）',
+    'routine.nlPlaceholder': '例如：以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点',
+    'routine.fillExample': '填入示例',
+    'routine.previewNL': '预览这句话',
+    'routine.manualTitle': '直接修改字段（同样只预览）',
+    'routine.sleepLabel': '入睡（HH:mm）',
+    'routine.wakeLabel': '起床（HH:mm）',
+    'routine.intervalLabel': '预览周期（分钟）',
+    'routine.anchorLabel': '预览锚点（当地 HH:mm）',
+    'routine.anchorNote': '预览锚点和周期只用于展示预计心跳，不是启用锚点，也不授予调度权限。',
+    'routine.previewManual': '预览字段修改',
+    'routine.migrationTitle': '旧 rhythm.json 只读迁移',
+    'routine.migrationAvailable': '旧 rhythm.json 可读：{sleep} → {wake}（日期 {date}）。迁移先预览；旧文件永远不会被修改，迁移后可撤销。',
+    'routine.migrationUnavailable': '旧 rhythm.json 当前不可读或不完整（{status}），迁移不可用。',
+    'routine.migrationPreview': '从旧 rhythm.json 预览迁移',
+    'routine.migrationNeedsNoConfig': '已有 A 配置；旧 rhythm 迁移只在尚无 A 配置时可用。',
+    'routine.previewTitle': '预览（尚未保存）',
+    'routine.previewSource': '来源：{source}',
+    'routine.source.structured': '字段修改',
+    'routine.source.natural-language': '自然语言',
+    'routine.source.legacy-rhythm': '旧 rhythm 迁移',
+    'routine.previewTimezone': '时区：{zone}（{offset}）',
+    'routine.previewRegular': '常规作息：{sleep} 入睡 → {wake} 醒来（{cross}）',
+    'routine.previewOverrides': '临时窗口：{list}',
+    'routine.previewNoOverride': '无',
+    'routine.previewPhase': '当前计划：{phase}',
+    'routine.previewNextBoundary': '下一次边界：{time}',
+    'routine.previewNextHeartbeat': '下一次预计心跳：{time}',
+    'routine.previewSkipped': '睡眠窗跳过 {n} 个候选；不补发。',
+    'routine.previewReady': '预览已生成；尚未保存。',
+    'routine.previewInvalidated': '输入已修改，旧预览已失效；请重新预览后才能保存。',
+    'routine.previewAnchorLine': '预览周期：每 {interval} 分钟；预览锚点：{anchor}；预览起算：{reference}（本地）',
+    'routine.refreshed': '已重新读取当前快照。',
+    'routine.confirmSave': '确认保存 A 配置',
+    'routine.cancelPreview': '取消预览',
+    'routine.saved': '已保存 A 作息配置；重启后可读回。本次保存不授予调度权限，心跳仍关闭。',
+    'routine.cancelled': '已取消预览；A 配置与旧 rhythm.json 都没有变化，也未创建任务或消息。',
+    'routine.refresh': '刷新读回',
+    'routine.refreshFailed': '刷新读取失败：{reason}。请手动刷新，不要盲目重复操作。',
+    'routine.applyFailed': '保存 A 配置失败：{reason}',
+    'routine.cancelFailed': '取消预览失败：{reason}',
+    'routine.historyTitle': 'A 配置修改记录（Dashboard 撤销）',
+    'routine.historyEmpty': '暂无 A 配置修改记录。',
+    'routine.planSummary': '常规 {sleep} → {wake}，时区 {zone}，临时覆盖 {n} 项',
+    'routine.status.applied': '已保存',
+    'routine.status.undone': '已撤销',
+    'routine.status.previewed': '预览中',
+    'routine.undo': '撤销这次修改',
+    'routine.confirmUndo': '确认撤销',
+    'routine.undoNote': '撤销只恢复 A 独立配置；不会修改 rhythm.json，也不会授予或重建任何调度授权。仅当当前 A 配置仍是这次修改的 revision 时才会执行。',
+    'routine.undone': '已撤销；A 配置恢复为修改前。未改动 rhythm.json，心跳仍关闭。',
+    'routine.undoFailed': '撤销失败：{reason}',
+    'routine.errorEmpty': '请先输入一句作息描述。',
+    'routine.errorEqual': '入睡和起床时间相同；没有保存，原配置不变。',
+    'routine.errorZone': '时区无效；请填 IANA 时区，如 Asia/Shanghai。',
+    'routine.errorTime': '时间格式应为 HH:mm（00:00–23:59）。',
+    'routine.errorExpired': '预览已过期；配置未改，请重新预览。',
+    'routine.errorStale': 'A 配置已被其他写入改变；为保护当前内容，本次操作未执行。请重新预览或刷新。',
+    'routine.errorGap': '临时窗口的本地时间在夏令时切换中不存在；请重新选择时间。',
+    'routine.errorAmbiguous': '临时窗口的本地时间在夏令时重复小时出现两次；当前 A2 界面不提供偏移选择按钮，请改选一个不重复的本地时间后再预览。',
+    'routine.errorOverlap': '配置中的常规/临时窗口与相邻窗口重叠；没有保存，请调整临时窗口。',
+    'routine.errorMissing': '尚无当前 A 配置，无法只补一个临时窗口；请同时说常规入睡与起床时间。',
+    'routine.errorLegacy': '当前没有可用的旧 rhythm.json 作息数据。',
+    'routine.errorExists': '已有 A 独立配置；请用正常预览修改，迁移仅用于尚未配置时。',
+    'routine.errorWrite': '写入未成功或未通过读回校验；可能保持原配置，请查看当前读回状态与备份。',
+    'routine.errorSearchLimited': '在 32 个本地日内没有可展示的预计心跳；预览未保存。',
+    'routine.errorGeneric': '操作未成功：{reason}。',
+    'routine.aheart.title': 'A 心跳（正式入口）',
+    'routine.aheart.subtitle': '保存作息不会自动授权。单独确认后，由 Soulheart 插件计时器产生内部节律事件；不会发送消息、唤醒 Agent 或创建 DSH 调度任务。',
+    'routine.aheart.state.off': '已关闭',
+    'routine.aheart.state.active': '运行中',
+    'routine.aheart.state.paused': '已暂停',
+    'routine.aheart.state.needs-attention': '需要处理',
+    'routine.aheart.stateLine': '状态：{state}。{reason}',
+    'routine.aheart.reason.not-authorized': '尚未授权启用。',
+    'routine.aheart.reason.authorization-paused': '已暂停；可恢复。',
+    'routine.aheart.reason.configuration-changed': '配置已变化，旧授权已暂停；需重新确认授权。',
+    'routine.aheart.reason.routine-config-unavailable': '作息配置当前不可用，心跳保持停止。',
+    'routine.aheart.reason.routine-config-missing': '尚未配置作息，无法授权启用。',
+    'routine.aheart.reason.routine-config-invalid': '作息配置无效，心跳保持停止。',
+    'routine.aheart.reason.routine-config-unreadable': '作息配置无法读取，心跳保持停止。',
+    'routine.aheart.reason.authorization-revoked': '授权已取消或已撤销；如需启用请重新确认。',
+    'routine.aheart.reason.activation-not-registered': '授权未在宿主登记，心跳保持停止。',
+    'routine.aheart.reason.activation-registration-mismatch': '授权登记与账本不一致，心跳保持停止。',
+    'routine.aheart.reason.activation-state-mismatch': '授权状态在宿主与账本间不一致，心跳保持停止。',
+    'routine.aheart.reason.session-missing': '绑定的会话不存在，心跳已暂停。',
+    'routine.aheart.reason.session-check-failed': '无法核实绑定的会话，心跳已暂停。',
+    'routine.aheart.reason.session-unavailable': '绑定的会话当前不可用，心跳已暂停。',
+    'routine.aheart.reason.session-validator-unavailable': '宿主没有提供会话校验，心跳保持停止。',
+    'routine.aheart.reason.session-store-unavailable': '宿主会话存储不可用，心跳保持停止。',
+    'routine.aheart.reason.timer-not-armed': '计时器尚未就绪；请刷新或重新启用。',
+    'routine.aheart.reason.timer-unavailable': '宿主未提供可用计时器，心跳保持停止。',
+    'routine.aheart.reason.timer-schedule-failed': '无法安排下一次计时，心跳保持停止。',
+    'routine.aheart.reason.timer-arm-failed': '计时器启动失败，心跳已暂停。',
+    'routine.aheart.reason.ledger-invalid': '心跳账本无效；已保持停止。请保留备份并检查。',
+    'routine.aheart.reason.host-authorization-without-ledger': 'Host 仍有授权记录，但心跳账本缺失；请先确认取消授权。',
+    'routine.aheart.reason.host-authorization-check-failed': '无法核实 Host 授权记录，心跳保持停止。',
+    'routine.aheart.reason.host-authorization-revoke-failed': '无法撤销 Host 中的授权记录，心跳保持停止。',
+    'routine.aheart.reason.session-check-mismatch': '会话校验与当前授权不匹配，心跳保持停止。',
+    'routine.aheart.reason.generic': '原因：{reason}。',
+    'routine.aheart.configScope': '配置范围：{zone}，{sleep} → {wake}',
+    'routine.aheart.sessionLabel': '绑定会话（来自宿主会话列表）',
+    'routine.aheart.intervalLabel': '心跳周期（分钟，1–1440）',
+    'routine.aheart.sessionHint': '会话 ID 由宿主提供，只读元数据；不读取消息正文。',
+    'routine.aheart.noSessions': '宿主当前没有列出可用会话，暂时不能授权。',
+    'routine.aheart.sessionOption': '{id}（{kind}）',
+    'routine.aheart.sessionLive': '活动',
+    'routine.aheart.sessionPersisted': '已保存',
+    'routine.aheart.sessionUnknown': '可用性未明',
+    'routine.aheart.authorize': '查看授权说明',
+    'routine.aheart.confirmAuthorize': '确认授权启用',
+    'routine.aheart.confirmCancel': '确认',
+    'routine.aheart.back': '返回',
+    'routine.aheart.authorizeExplain': '将授权 Soulheart 为会话 {session} 按当前作息每 {interval} 分钟产生一次内部节律事件。仅在当前配置修订、绑定会话和授权版本仍一致时有效；配置变更或会话失效会暂停并等待重新确认。可随时暂停或取消；取消先撤销授权再清理计时器。不会发送消息、唤醒 Agent、调用模型或创建 DSH 调度任务。',
+    'routine.aheart.pause': '暂停心跳',
+    'routine.aheart.resume': '恢复心跳',
+    'routine.aheart.cancelAuthorization': '取消授权',
+    'routine.aheart.cancelExplain': '取消会先撤销授权，再清理计时器；作息配置保留。旧授权无法恢复，如需再次启用必须重新确认。',
+    'routine.aheart.authorization': '当前授权：会话 {session} · 每 {interval} 分钟 · 版本 {version} · 配置修订 {revision}',
+    'routine.aheart.nextDue': '下一次正式计划：{time}',
+    'routine.aheart.noNextDue': '下一次正式计划：暂无（当前未运行或需要处理）。',
+    'routine.aheart.lastResultTitle': '最近一次结果',
+    'routine.aheart.noResult': '尚无心跳结果。',
+    'routine.aheart.resultLine': '{time} · {outcome} · {reason}',
+    'routine.aheart.outcome.internal-event-accepted': '内部事件已接受',
+    'routine.aheart.outcome.blocked': '已拦截',
+    'routine.aheart.outcome.missed': '已过期跳过',
+    'routine.aheart.reason.allowed': '允许',
+    'routine.aheart.reason.overdue': '过期',
+    'routine.aheart.reason.quiet-window': '静默窗',
+    'routine.aheart.reason.stale-callback': '旧授权回调',
+    'routine.aheart.reason.config-changed': '配置已变化',
+    'routine.aheart.reason.session-mismatch': '会话不一致',
+    'routine.aheart.reasonCode': '原因：{reason}',
+    'routine.aheart.cleanupError': '计时器清理失败：{error}。授权状态另行显示，不能视为已完成清理。',
+    'routine.aheart.savedNote': '保存作息只改配置；必须单独确认授权才会启用。',
+    'routine.aheart.unsupported': '心跳状态暂不可用。',
+    'routine.aheart.error': '心跳操作未成功：{reason}。',
+    'routine.aheart.authorized': '已授权并启动 A 内部心跳；请以下方刷新后的正式计划为准。',
+    'routine.aheart.pausedMsg': 'A 内部心跳已暂停；作息配置保留。',
+    'routine.aheart.resumedMsg': 'A 内部心跳已恢复；下一次合法时点已重算，不追补。',
+    'routine.aheart.cancelledMsg': 'A 心跳授权已取消；作息配置保留。',
+    'routine.aheart.intervalInvalid': '心跳周期必须是 1–1440 的整数分钟。',
+    'routine.aheart.previewImpact': '保存这份预览或撤销历史修改会改变配置修订；现有 A 心跳授权将暂停，需要重新确认，不会自动启用新计划。',
         'request.error': '状态读取失败',
       },
       en: {
@@ -665,7 +860,7 @@ window.__ModuleLoader__.load({
         'modules.subtitle': 'These are module definitions and implementation states; they do not imply a module is enabled or available.',
         'modules.connected': 'Module enablement: rhythm.json does not contain this information',
         'module.status': 'Documented · not connected',
-        'module.memory': 'Requires optional dsh-memory-engine; this prototype does not read it',
+        'module.memory': 'Memory capability is declared in the spec only; no third-party memory plugin is required',
         'modules.limit': 'Module toggles and A–H behavior are outside this phase.',
         'tab.start': 'Start',
         'start.title': 'Get started with Soulheart',
@@ -744,9 +939,22 @@ window.__ModuleLoader__.load({
         'start.changeUndoDone': 'The change was undone.',
         'start.changeUndoFailed': 'Undo did not complete: {reason}',
     'start.historyWarning': 'The recent-change history could not be saved to disk. The change itself succeeded, but it may not be undoable after a restart. Check write access to the DSH settings directory.',
-    'start.historyCorrupt': 'The recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this process will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
+    'start.historyActionWarning': 'The latest history operation did not finish; some files may already have changed. Review the per-domain result above, fix the cause, then retry.',
+    'start.historyCorrupt': 'This domain’s recent-change history file is damaged, has an unsupported version, or cannot be read. To avoid silently overwriting it, this domain will not persist new history. The main state change itself is unaffected. Back up and repair the history file, then restart.',
+    'start.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable, so it is not possible to tell which history records are still trustworthy. This domain’s history files have not been changed, and its epoch will not be reinitialised automatically. Back up the matching *-plan-history.json file and .clear-epoch.json marker, then have someone with access inspect and restore the marker.',
+    'start.historyResetIncomplete': 'The previous quarantine reset for this domain did not finish: the original history is still preserved in the original file or a verified quarantine copy, and this domain is locked until the reset completes. Confirm “Quarantine damaged history” again to finish recovery; do not delete .reset-pending.json or replace the original file.',
+    'start.historyResetPendingInvalid': 'The pending-recovery file for this domain is damaged or has invalid fields, so it is not possible to verify which preserved original or quarantine copy is correct. This operation changed no files in this domain. Keep the original file, .reset-pending.json and .corrupt-* copies, inspect their source before acting, and do not delete, overwrite or blindly retry.',
+    'start.historyResetNeedsInspection': 'This operation needs manual inspection: {reason}. Domains changed: {changed}; domains not attempted: {notAttempted}. Keep every original file, .reset-pending.json and .corrupt-* copy; inspect their source before acting, and do not overwrite or blindly retry.',
+    'start.historyDomainSetup': 'Initialization settings',
+    'start.historyDomainSchedule': 'Quiet-hours change',
+    'start.historyDomainDaily': 'Daily plan change',
+    'start.historyPartialFailed': 'The operation only partially completed. Domains changed: {changed}; domains not attempted: {notAttempted}; failure: {reason}. Changes already made were not rolled back. Inspect the affected history files, then repeat the same operation; every domain is preflighted again.',
+    'start.historyPreflightFailed': 'The operation did not start: {reason}. Preflight failed, so this operation changed no history files in any domain. Fix the marker or damaged file and try again.',
+    'start.historyExecuteFailedNoChange': 'The operation did not complete and changed no history files: {reason}. Fix the cause and try again.',
+    'start.historyRefreshAfterSuccess': 'The operation completed, but refreshing the view then failed: {reason}. The shown operation result is still valid; refresh manually and do not repeat the operation.',
+    'start.historyRefreshAfterFailure': 'Refreshing the view also failed: {reason}. The operation result above is still valid; refresh manually and do not repeat the operation.',
     'start.historyReset': 'Quarantine damaged history and restart history',
-    'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-…, then the current history is cleared. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted. Your rhythm.json state data is not changed.',
+    'start.historyResetConfirm': 'The damaged history file will first be renamed into the same directory as .corrupt-… and verified, then the clear epoch advances and the current history is cleared. If rename or verification fails, the original stays preserved and an “incomplete quarantine” warning appears; confirm again to continue. Your rhythm.json state data is not changed. For each history type, only the newest 5 damaged copies are kept; older copies are permanently deleted.',
     'start.historyResetConfirmYes': 'Quarantine damaged history',
     'start.historyResetCancel': 'Cancel',
     'start.historyResetDone': 'The damaged history file was renamed into the same directory; new changes can be written to history again.',
@@ -757,6 +965,192 @@ window.__ModuleLoader__.load({
     'start.historyClearCancel': 'Cancel',
     'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
     'start.historyClearFailed': 'Could not clear history: {reason}',
+    'tab.routine': 'Routine',
+    'routine.title': 'A — routine configuration',
+    'routine.subtitle': 'The independent A configuration is the only effective source. This page only previews, confirms and undoes the routine; the heartbeat is off and saving does not grant scheduling authority.',
+    'routine.loading': 'Reading the A routine configuration…',
+    'routine.unavailable': 'This snapshot has no A routine data. Refresh.',
+    'routine.statusLabel': 'A configuration status',
+    'routine.status.missing': 'Not configured',
+    'routine.status.valid': 'Saved',
+    'routine.status.invalid': 'Invalid format',
+    'routine.status.unreadable': 'Unreadable',
+    'routine.crossDay': 'crosses midnight',
+    'routine.sameDay': 'same day',
+    'routine.savedIntro': 'Current A config: sleep {sleep} → wake {wake} ({cross}), time zone {zone}.',
+    'routine.noConfig': 'There is no independent A routine yet. Use the natural-language preview or the fields below. Until an A config exists, legacy rhythm.json is not treated as the effective routine.',
+    'routine.invalidConfig': 'The A routine config is invalid: {reason}. It was not replaced with defaults or overwritten; back it up and inspect it first.',
+    'routine.unreadableConfig': 'The A routine config cannot be read: {reason}. No substitute data is shown.',
+    'routine.heartbeatOff': 'A2 heartbeat activation is off by default. Saving is configuration-only: it grants no continuous scheduling authority and creates/modifies no DSH task. Existing host heartbeat tasks are managed by the original feature; the read-only observation is shown below.',
+    'routine.observedHeartbeat': 'Existing host heartbeat observation: status {status}, {count} task(s) (read-only; not enabled by A2).',
+    'routine.historyWarning': 'A routine change history is damaged or incomplete: {reason}. History may be incomplete or not survive restart; the current config readback is independent. Keep a backup and inspect the file.',
+    'routine.forecastTitle': 'Read-only forecast for the current A configuration',
+    'routine.forecastDate': 'Local date: {date}',
+    'routine.now': 'Now: {time} (local)',
+    'routine.phaseSleep': 'Planned state: inside the sleep window (quiet)',
+    'routine.phaseAwake': 'Planned state: awake',
+    'routine.nextBoundary': 'Next state boundary: {time} → {target}',
+    'routine.targetSleep': 'enter planned sleep window',
+    'routine.targetAwake': 'leave planned sleep window',
+    'routine.nextHeartbeat': 'Next expected heartbeat: {time}',
+    'routine.heartbeatReason': 'Reason: {reason}; skipped {skipped} candidates inside sleep windows, no catch-up.',
+    'routine.reason.sleep-window-skip': 'skipped sleep windows',
+    'routine.reason.next-cycle': 'next cycle',
+    'routine.windowsTitle': 'Effective windows (current snapshot, read-only)',
+    'routine.window.profile': 'regular',
+    'routine.window.override': 'temporary',
+    'routine.windowLine': '{source}: {start} → {end}',
+    'routine.overridesTitle': 'Temporary overrides',
+    'routine.noOverrides': 'No temporary overrides.',
+    'routine.overrideLine': '{start} → {end} (replaces the window starting {date})',
+    'routine.newPreviewTitle': 'Preview a new routine',
+    'routine.zoneLabel': 'Time zone (IANA, explicit)',
+    'routine.zoneHint': 'For example Asia/Shanghai. Legacy rhythm.json has no time zone field, so choose it here explicitly for migration too.',
+    'routine.nlTitle': 'Natural language',
+    'routine.nlLabel': 'Describe it in one sentence (preview only; not saved yet)',
+    'routine.nlPlaceholder': 'For example: after today sleep at 23:00, wake at 07:00, and tonight temporarily change it to 01:00–09:00',
+    'routine.fillExample': 'Fill example',
+    'routine.previewNL': 'Preview this sentence',
+    'routine.manualTitle': 'Edit fields directly (preview only as well)',
+    'routine.sleepLabel': 'Sleep (HH:mm)',
+    'routine.wakeLabel': 'Wake (HH:mm)',
+    'routine.intervalLabel': 'Preview interval (minutes)',
+    'routine.anchorLabel': 'Preview anchor (local HH:mm)',
+    'routine.anchorNote': 'The preview anchor and interval only show an expected heartbeat. They are not an activation anchor and grant no scheduling authority.',
+    'routine.previewManual': 'Preview field changes',
+    'routine.migrationTitle': 'Read-only legacy rhythm.json migration',
+    'routine.migrationAvailable': 'Legacy rhythm.json is readable: {sleep} → {wake} (date {date}). Migration previews first; the old file is never modified, and migration can be undone.',
+    'routine.migrationUnavailable': 'Legacy rhythm.json is unreadable or incomplete right now ({status}); migration is unavailable.',
+    'routine.migrationPreview': 'Preview migration from legacy rhythm.json',
+    'routine.migrationNeedsNoConfig': 'An A configuration already exists; legacy migration is only available while no A config exists.',
+    'routine.previewTitle': 'Preview (not saved yet)',
+    'routine.previewSource': 'Source: {source}',
+    'routine.source.structured': 'field edit',
+    'routine.source.natural-language': 'natural language',
+    'routine.source.legacy-rhythm': 'legacy rhythm migration',
+    'routine.previewTimezone': 'Time zone: {zone} ({offset})',
+    'routine.previewRegular': 'Regular routine: sleep {sleep} → wake {wake} ({cross})',
+    'routine.previewOverrides': 'Temporary windows: {list}',
+    'routine.previewNoOverride': 'none',
+    'routine.previewPhase': 'Planned state: {phase}',
+    'routine.previewNextBoundary': 'Next boundary: {time}',
+    'routine.previewNextHeartbeat': 'Next expected heartbeat: {time}',
+    'routine.previewSkipped': '{n} candidates skipped inside sleep windows; no catch-up.',
+    'routine.previewReady': 'Preview ready; not saved yet.',
+    'routine.previewInvalidated': 'Input changed; the previous preview is no longer valid. Preview again before saving.',
+    'routine.previewAnchorLine': 'Preview period: every {interval} minutes; preview anchor: {anchor}; preview reference: {reference} (local)',
+    'routine.refreshed': 'Current snapshot re-read.',
+    'routine.confirmSave': 'Confirm and save A config',
+    'routine.cancelPreview': 'Cancel preview',
+    'routine.saved': 'A routine saved and readable after restart. Saving grants no scheduling authority; the heartbeat stays off.',
+    'routine.cancelled': 'Preview cancelled; neither the A config nor rhythm.json changed, and no task or message was created.',
+    'routine.refresh': 'Refresh readback',
+    'routine.refreshFailed': 'Refresh failed: {reason}. Refresh manually and do not blindly repeat the operation.',
+    'routine.applyFailed': 'Could not save A config: {reason}',
+    'routine.cancelFailed': 'Could not cancel preview: {reason}',
+    'routine.historyTitle': 'A config changes (undo in Dashboard)',
+    'routine.historyEmpty': 'No A config changes yet.',
+    'routine.planSummary': 'regular {sleep} → {wake}, time zone {zone}, {n} temporary overrides',
+    'routine.status.applied': 'Saved',
+    'routine.status.undone': 'Undone',
+    'routine.status.previewed': 'Previewed',
+    'routine.undo': 'Undo this change',
+    'routine.confirmUndo': 'Confirm undo',
+    'routine.undoNote': 'Undo restores only the independent A config. It never modifies rhythm.json and never grants or recreates scheduling authority. It only runs while the current A config is still the exact revision created by this change.',
+    'routine.undone': 'Undone; the A config is back to its previous state. rhythm.json is unchanged and the heartbeat is still off.',
+    'routine.undoFailed': 'Could not undo: {reason}',
+    'routine.errorEmpty': 'Enter a routine sentence first.',
+    'routine.errorEqual': 'Sleep and wake time are the same; nothing was saved and the previous config is unchanged.',
+    'routine.errorZone': 'Invalid time zone; use an IANA zone such as Asia/Shanghai.',
+    'routine.errorTime': 'Time format must be HH:mm (00:00–23:59).',
+    'routine.errorExpired': 'The preview expired; the config is unchanged. Preview again.',
+    'routine.errorStale': 'The A config changed since the preview; this operation did not run to protect the current contents. Preview or refresh again.',
+    'routine.errorGap': 'A temporary local time does not exist across the DST gap; choose the time again.',
+    'routine.errorAmbiguous': 'A temporary local time occurs twice in the DST repeated hour; the current A2 interface does not offer an offset picker. Choose a non-repeated local time and preview again.',
+    'routine.errorOverlap': 'The configured regular/temporary windows overlap a neighbouring window; nothing was saved. Adjust the temporary window.',
+    'routine.errorMissing': 'There is no current A config yet, so a single temporary override cannot be applied. Also give regular sleep and wake times.',
+    'routine.errorLegacy': 'No usable legacy rhythm.json sleep/wake data is currently available.',
+    'routine.errorExists': 'An A config already exists; use the normal preview to change it. Migration is only for an unconfigured A routine.',
+    'routine.errorWrite': 'The write did not succeed or failed readback; the previous config may be intact. Inspect the current readback and backup.',
+    'routine.errorSearchLimited': 'No expected heartbeat could be shown within 32 local days; the preview was not saved.',
+    'routine.errorGeneric': 'The operation did not succeed: {reason}.',
+    'routine.aheart.title': 'A heartbeat (formal entry)',
+    'routine.aheart.subtitle': 'Saving a routine grants nothing. After separate confirmation, the Soulheart Host timer creates internal rhythm events; it sends no message, wakes no Agent and creates no DSH schedule task.',
+    'routine.aheart.state.off': 'Off',
+    'routine.aheart.state.active': 'Running',
+    'routine.aheart.state.paused': 'Paused',
+    'routine.aheart.state.needs-attention': 'Needs attention',
+    'routine.aheart.stateLine': 'State: {state}. {reason}',
+    'routine.aheart.reason.not-authorized': 'Not authorized yet.',
+    'routine.aheart.reason.authorization-paused': 'Paused; it can be resumed.',
+    'routine.aheart.reason.configuration-changed': 'The configuration changed; the old authorization was paused and needs fresh confirmation.',
+    'routine.aheart.reason.routine-config-unavailable': 'The routine configuration is unavailable; the heartbeat stays stopped.',
+    'routine.aheart.reason.routine-config-missing': 'No routine is configured yet, so the heartbeat cannot be authorized.',
+    'routine.aheart.reason.routine-config-invalid': 'The routine configuration is invalid; the heartbeat stays stopped.',
+    'routine.aheart.reason.routine-config-unreadable': 'The routine configuration cannot be read; the heartbeat stays stopped.',
+    'routine.aheart.reason.authorization-revoked': 'The authorization was cancelled or revoked. Confirm again to enable it.',
+    'routine.aheart.reason.activation-not-registered': 'The authorization is not registered with the Host; the heartbeat stays stopped.',
+    'routine.aheart.reason.activation-registration-mismatch': 'The Host registration and ledger disagree; the heartbeat stays stopped.',
+    'routine.aheart.reason.activation-state-mismatch': 'The Host and ledger authorization states disagree; the heartbeat stays stopped.',
+    'routine.aheart.reason.session-missing': 'The bound session no longer exists; the heartbeat is paused.',
+    'routine.aheart.reason.session-check-failed': 'The bound session could not be verified; the heartbeat is paused.',
+    'routine.aheart.reason.session-unavailable': 'The bound session is currently unavailable; the heartbeat is paused.',
+    'routine.aheart.reason.session-validator-unavailable': 'The Host provides no session verification; the heartbeat stays stopped.',
+    'routine.aheart.reason.session-store-unavailable': 'The Host session store is unavailable; the heartbeat stays stopped.',
+    'routine.aheart.reason.timer-not-armed': 'The timer is not ready; refresh or enable again.',
+    'routine.aheart.reason.timer-unavailable': 'The Host provides no usable timer; the heartbeat stays stopped.',
+    'routine.aheart.reason.timer-schedule-failed': 'The next timer could not be arranged; the heartbeat stays stopped.',
+    'routine.aheart.reason.timer-arm-failed': 'The timer could not be started; the heartbeat is paused.',
+    'routine.aheart.reason.ledger-invalid': 'The heartbeat ledger is invalid; the heartbeat stays stopped. Keep a backup and inspect it.',
+    'routine.aheart.reason.host-authorization-without-ledger': 'The Host still has an authorization record but the heartbeat ledger is missing; confirm cancellation first.',
+    'routine.aheart.reason.host-authorization-check-failed': 'The Host authorization records could not be verified; the heartbeat stays stopped.',
+    'routine.aheart.reason.host-authorization-revoke-failed': 'The Host authorization record could not be revoked; the heartbeat stays stopped.',
+    'routine.aheart.reason.session-check-mismatch': 'The session check does not match the current authorization; the heartbeat stays stopped.',
+    'routine.aheart.reason.generic': 'Reason: {reason}.',
+    'routine.aheart.configScope': 'Configuration scope: {zone}, {sleep} → {wake}',
+    'routine.aheart.sessionLabel': 'Bound session (from the Host session list)',
+    'routine.aheart.intervalLabel': 'Heartbeat interval (minutes, 1–1440)',
+    'routine.aheart.sessionHint': 'The Host supplies the session id as read-only metadata; message content is never read here.',
+    'routine.aheart.noSessions': 'The Host currently lists no usable session, so authorization is unavailable.',
+    'routine.aheart.sessionOption': '{id} ({kind})',
+    'routine.aheart.sessionLive': 'live',
+    'routine.aheart.sessionPersisted': 'persisted',
+    'routine.aheart.sessionUnknown': 'availability unknown',
+    'routine.aheart.authorize': 'Review authorization',
+    'routine.aheart.confirmAuthorize': 'Confirm authorization',
+    'routine.aheart.confirmCancel': 'Confirm',
+    'routine.aheart.back': 'Back',
+    'routine.aheart.authorizeExplain': 'Allow Soulheart to create one internal rhythm event for session {session} every {interval} minutes under the saved routine. It is valid only while the config revision, bound session and authorization version still match; a config change or lost session pauses it and asks for fresh confirmation. Pause or cancel at any time; cancel first revokes authorization, then clears the timer. It never sends a message, wakes an Agent, calls a model or creates a DSH schedule task.',
+    'routine.aheart.pause': 'Pause heartbeat',
+    'routine.aheart.resume': 'Resume heartbeat',
+    'routine.aheart.cancelAuthorization': 'Cancel authorization',
+    'routine.aheart.cancelExplain': 'Cancelling first revokes the authorization, then clears the timer; the saved routine remains. A revoked authorization cannot be restored; enabling again needs fresh confirmation.',
+    'routine.aheart.authorization': 'Current authorization: session {session} · every {interval} minutes · version {version} · config revision {revision}',
+    'routine.aheart.nextDue': 'Next formal plan: {time}',
+    'routine.aheart.noNextDue': 'Next formal plan: none (not running or needs attention).',
+    'routine.aheart.lastResultTitle': 'Latest result',
+    'routine.aheart.noResult': 'No heartbeat result yet.',
+    'routine.aheart.resultLine': '{time} · {outcome} · {reason}',
+    'routine.aheart.outcome.internal-event-accepted': 'Internal event accepted',
+    'routine.aheart.outcome.blocked': 'Blocked',
+    'routine.aheart.outcome.missed': 'Expired and skipped',
+    'routine.aheart.reason.allowed': 'allowed',
+    'routine.aheart.reason.overdue': 'overdue',
+    'routine.aheart.reason.quiet-window': 'quiet window',
+    'routine.aheart.reason.stale-callback': 'stale authorization callback',
+    'routine.aheart.reason.config-changed': 'config changed',
+    'routine.aheart.reason.session-mismatch': 'session mismatch',
+    'routine.aheart.reasonCode': 'Reason: {reason}',
+    'routine.aheart.cleanupError': 'Timer cleanup failed: {error}. The authorization state is shown separately; do not treat cleanup as complete.',
+    'routine.aheart.savedNote': 'Saving the routine changes configuration only; the heartbeat needs separate confirmation.',
+    'routine.aheart.unsupported': 'Heartbeat state is unavailable.',
+    'routine.aheart.error': 'Heartbeat action did not succeed: {reason}.',
+    'routine.aheart.authorized': 'The A internal heartbeat was authorized and started; use the refreshed formal plan below.',
+    'routine.aheart.pausedMsg': 'The A internal heartbeat was paused; the saved routine remains.',
+    'routine.aheart.resumedMsg': 'The A internal heartbeat resumed; the next legal period was recalculated without catch-up.',
+    'routine.aheart.cancelledMsg': 'The A heartbeat authorization was cancelled; the saved routine remains.',
+    'routine.aheart.intervalInvalid': 'The heartbeat interval must be an integer from 1 to 1440 minutes.',
+    'routine.aheart.previewImpact': 'Saving this preview or undoing a routine change alters the config revision; the existing A heartbeat authorization will pause and need fresh confirmation. A new plan is never enabled automatically.',
         'request.error': 'State read failed',
       },
     };
@@ -831,6 +1225,7 @@ window.__ModuleLoader__.load({
 .soulheart-field-label{display:block;margin:12px 0 5px;font-size:12px;line-height:1.5;font-weight:600}
 .soulheart-input{display:block;width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:9px 11px;font:inherit;font-size:12.5px;line-height:1.4}
 .soulheart-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-routine-textarea{min-height:88px;resize:vertical}
 .soulheart-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .soulheart-button{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;font-weight:600;padding:7px 12px;cursor:pointer}
 .soulheart-button:disabled{opacity:.5;cursor:default}
@@ -1329,7 +1724,7 @@ window.__ModuleLoader__.load({
         h('p', { className: 'soulheart-source-footnote' }, t('source.savedHint')));
     }
 
-    function ChangeHistory({ t, changes, historyWarning, call, onSnapshot }) {
+    function ChangeHistory({ t, changes, historyWarning, historyWarnings, call, onSnapshot }) {
       const [confirmId, setConfirmId] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
@@ -1344,6 +1739,32 @@ window.__ModuleLoader__.load({
         if (plan.status === 'undone') return t('start.changeStatusUndone');
         if (plan.status === 'undo-partial') return t('start.changeStatusPartial');
         return plan.status;
+      }
+
+      function domainLabel(domain) {
+        if (domain === 'setup') return t('start.historyDomainSetup');
+        if (domain === 'schedule') return t('start.historyDomainSchedule');
+        if (domain === 'daily') return t('start.historyDomainDaily');
+        return domain || '';
+      }
+
+      function historyOperationFailure(value) {
+        const reason = value?.code || t('error.generic');
+        const changed = (value?.changedDomains ?? []).map(domainLabel).join('、') || '—';
+        const notAttempted = (value?.notAttemptedDomains ?? []).map(domainLabel).join('、') || '—';
+        const failureStage = value?.failureStage ?? value?.stage;
+        if (value?.code === 'history-reset-conflict'
+          || ['pending-invalid', 'recovery-conflict', 'epoch-conflict', 'recovery-missing', 'retained-verify'].includes(failureStage)) {
+          return t('start.historyResetNeedsInspection', { reason, changed, notAttempted });
+        }
+        if (value?.stage === 'preflight') return t('start.historyPreflightFailed', { reason });
+        if (value?.changedFiles === true) {
+          return t('start.historyPartialFailed', { changed, notAttempted, reason });
+        }
+        if (value?.stage === 'execute' && value?.changedFiles === false) {
+          return t('start.historyExecuteFailedNoChange', { reason });
+        }
+        return null;
       }
 
       async function undoChange(planId) {
@@ -1369,18 +1790,28 @@ window.__ModuleLoader__.load({
       async function resetHistory() {
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
+        let value;
         try {
-          const value = await call('changes.resetHistory', { confirm: true });
-          if (!value?.ok) {
-            setError(t('start.historyResetFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
-          const snapshot = await call('snapshot');
-          onSnapshot(snapshot);
-          setResetConfirm(false);
-          setMessage(t('start.historyResetDone'));
+          value = await call('changes.resetHistory', { confirm: true });
         } catch (err) {
           setError(t('start.historyResetFailed', { reason: err instanceof Error ? err.message : String(err) }));
+          setBusy(false);
+          return;
+        }
+        let operationError = '';
+        let successMessage = '';
+        if (!value?.ok) operationError = historyOperationFailure(value) || t('start.historyResetFailed', { reason: value?.code || t('error.generic') });
+        else { setResetConfirm(false); successMessage = t('start.historyResetDone'); }
+        if (operationError) setError(operationError); else setMessage(successMessage);
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          const suffix = operationError
+            ? t('start.historyRefreshAfterFailure', { reason })
+            : t('start.historyRefreshAfterSuccess', { reason });
+          setError(operationError ? `${operationError} ${suffix}` : suffix);
         } finally {
           setBusy(false);
         }
@@ -1389,29 +1820,56 @@ window.__ModuleLoader__.load({
       async function clearHistory() {
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
+        let value;
         try {
-          const value = await call('changes.clearHistory', { confirm: true });
-          if (!value?.ok) {
-            setError(t('start.historyClearFailed', { reason: value?.code || t('error.generic') }));
-            return;
-          }
-          const snapshot = await call('snapshot');
-          onSnapshot(snapshot);
-          setClearConfirm(false);
-          setMessage(t('start.historyClearDone'));
+          value = await call('changes.clearHistory', { confirm: true });
         } catch (err) {
           setError(t('start.historyClearFailed', { reason: err instanceof Error ? err.message : String(err) }));
+          setBusy(false);
+          return;
+        }
+        let operationError = '';
+        let successMessage = '';
+        if (!value?.ok) operationError = historyOperationFailure(value) || t('start.historyClearFailed', { reason: value?.code || t('error.generic') });
+        else { setClearConfirm(false); successMessage = t('start.historyClearDone'); }
+        if (operationError) setError(operationError); else setMessage(successMessage);
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          const suffix = operationError
+            ? t('start.historyRefreshAfterFailure', { reason })
+            : t('start.historyRefreshAfterSuccess', { reason });
+          setError(operationError ? `${operationError} ${suffix}` : suffix);
         } finally {
           setBusy(false);
         }
       }
 
       const recent = changes.slice(0, 5);
+      const warningsList = Array.isArray(historyWarnings) && historyWarnings.length > 0
+        ? historyWarnings
+        : historyWarning ? [{ domain: null, kind: 'legacy', code: historyWarning }] : [];
+      const isEpochWarning = (code) => code === 'history-epoch-invalid' || code === 'history-epoch-unreadable' || code === 'history-epoch-unresolved';
+      const isHistoryWriteWarning = (code) => code === 'history-write-failed' || code === 'history-clear-failed' || code === 'history-reset-failed';
+      const hasEpochWarning = warningsList.some((warning) => isEpochWarning(warning.code));
+      const hasPendingInvalidWarning = warningsList.some((warning) => warning.code === 'history-reset-pending-invalid');
+      const hasReadProblem = warningsList.some((warning) => !isHistoryWriteWarning(warning.code));
+      const hasReadDamage = warningsList.some((warning) => !isEpochWarning(warning.code) && !isHistoryWriteWarning(warning.code));
+      const showHistoryReset = hasReadDamage && !hasEpochWarning && !hasPendingInvalidWarning;
+      const showHistoryClear = changes.some((plan) => plan.status !== 'previewed') && !hasReadProblem;
       return h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('start.changeTitle')),
-        historyWarning ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
-          t(historyWarning === 'history-write-failed' ? 'start.historyWarning' : 'start.historyCorrupt'),
-          historyWarning !== 'history-write-failed'
+        warningsList.length > 0 ? h('div', { className: 'soulheart-migration-note', role: 'alert' },
+          ...warningsList.map((warning) => h('div', { key: `${warning.domain ?? ''}:${warning.kind ?? ''}:${warning.code}` },
+            `${warning.domain ? `${domainLabel(warning.domain)}：` : ''}${t(warning.code === 'history-write-failed'
+              ? 'start.historyWarning'
+              : isHistoryWriteWarning(warning.code) ? 'start.historyActionWarning'
+                : warning.code === 'history-reset-pending-invalid' ? 'start.historyResetPendingInvalid'
+                  : warning.code === 'history-reset-incomplete' ? 'start.historyResetIncomplete'
+                    : isEpochWarning(warning.code) ? 'start.historyEpochBroken' : 'start.historyCorrupt')}`)),
+          showHistoryReset
             ? h('div', { className: 'soulheart-actions' },
                 resetConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyResetConfirm')) : null,
                 resetConfirm
@@ -1449,7 +1907,7 @@ window.__ModuleLoader__.load({
                         : null)
                   : null);
             })),
-        changes.some((plan) => plan.status !== 'previewed') && !historyWarning
+        showHistoryClear
           ? h('div', { className: 'soulheart-actions' },
               clearConfirm ? h('span', { className: 'soulheart-source-copy' }, t('start.historyClearConfirm')) : null,
               clearConfirm
@@ -1459,6 +1917,596 @@ window.__ModuleLoader__.load({
                 ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setClearConfirm(false), disabled: busy }, t('start.historyClearCancel'))
                 : null)
           : null);
+    }
+
+    function routineDisplayTime(value) {
+      return String(value ?? '').replace('T', ' ').replace(/(\d{2}:\d{2}):\d{2}$/, '$1');
+    }
+
+    function routineOffsetLabel(minutes) {
+      const sign = minutes >= 0 ? '+' : '-';
+      const absolute = Math.abs(minutes);
+      return `UTC${sign}${String(Math.floor(absolute / 60)).padStart(2, '0')}:${String(absolute % 60).padStart(2, '0')}`;
+    }
+
+    function routineDetectZone() {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'; } catch { return 'Asia/Shanghai'; }
+    }
+
+    function routineErrorText(t, value) {
+      const code = value && typeof value === 'object' && typeof value.code === 'string' ? value.code : 'generic';
+      const known = {
+        'invalid-equal-sleep-wake': 'routine.errorEqual', 'invalid-timezone': 'routine.errorZone',
+        'invalid-sleep-time': 'routine.errorTime', 'invalid-wake-time': 'routine.errorTime',
+        'invalid-clock-in-request': 'routine.errorTime', 'plan-expired': 'routine.errorExpired',
+        'stale-plan': 'routine.errorStale', 'state-changed': 'routine.errorStale',
+        'routine-override-time-gap': 'routine.errorGap', 'routine-override-time-ambiguous': 'routine.errorAmbiguous',
+        'missing-current-routine-config': 'routine.errorMissing', 'legacy-rhythm-unavailable': 'routine.errorLegacy',
+        'routine-config-exists': 'routine.errorExists', 'routine-write-failed': 'routine.errorWrite',
+        'undo-write-failed': 'routine.errorWrite', 'routine-verify-failed': 'routine.errorWrite',
+        'undo-verify-failed': 'routine.errorWrite', 'search-limited': 'routine.errorSearchLimited',
+        'windows-overlap': 'routine.errorOverlap',
+      };
+      const key = known[code] ?? 'routine.errorGeneric';
+      return t(key, { reason: code });
+    }
+
+    const AHEART_REASONS = new Set([
+      'not-authorized', 'authorization-paused', 'configuration-changed', 'routine-config-unavailable',
+      'routine-config-missing', 'routine-config-invalid', 'routine-config-unreadable', 'authorization-revoked',
+      'activation-not-registered', 'activation-registration-mismatch', 'activation-state-mismatch',
+      'session-missing', 'session-check-failed', 'session-unavailable', 'session-validator-unavailable',
+      'session-store-unavailable', 'timer-not-armed', 'timer-unavailable', 'timer-schedule-failed',
+      'timer-arm-failed', 'ledger-invalid', 'allowed', 'overdue', 'quiet-window', 'stale-callback',
+      'config-changed', 'session-mismatch',
+      'host-authorization-without-ledger', 'host-authorization-check-failed',
+      'host-authorization-revoke-failed', 'session-check-mismatch',
+    ]);
+
+    function heartbeatReasonText(t, reason) {
+      if (!reason) return '';
+      if (AHEART_REASONS.has(reason)) return t(`routine.aheart.reason.${reason}`);
+      if (String(reason).startsWith('timer-arm-failed')) return t('routine.aheart.reason.timer-arm-failed');
+      return t('routine.aheart.reason.generic', { reason: String(reason) });
+    }
+
+    function heartbeatTimeText(value) {
+      if (!Number.isFinite(value)) return '—';
+      try { return new Date(value).toLocaleString(); } catch { return String(value); }
+    }
+
+    function RoutinePanel({ t, data, loading, error, call, onSnapshot }) {
+      const routine = data?.routine;
+      const heartbeat = data?.heartbeatRuntime;
+      const config = routine?.config;
+      const [requestText, setRequestText] = React.useState('');
+      const [zone, setZone] = React.useState(config?.timeZone || routineDetectZone());
+      const [sleepAt, setSleepAt] = React.useState(config?.sleepAt || '23:00');
+      const [wakeAt, setWakeAt] = React.useState(config?.wakeAt || '07:00');
+      const [intervalText, setIntervalText] = React.useState(String(config?.preview?.intervalMinutes ?? 60));
+      const [anchorLocalTime, setAnchorLocalTime] = React.useState(config?.preview?.anchorLocalTime || '22:30');
+      const [plan, setPlan] = React.useState(null);
+      const [undoId, setUndoId] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [message, setMessage] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const [heartbeatSession, setHeartbeatSession] = React.useState('');
+      const [heartbeatInterval, setHeartbeatInterval] = React.useState('');
+      const [heartbeatConfirm, setHeartbeatConfirm] = React.useState(null);
+      const busyNow = busy || loading;
+      const exampleText = '以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点';
+
+      React.useEffect(() => {
+        if (!config) return;
+        setZone(config.timeZone);
+        setSleepAt(config.sleepAt);
+        setWakeAt(config.wakeAt);
+        setIntervalText(String(config.preview?.intervalMinutes ?? 60));
+        setAnchorLocalTime(config.preview?.anchorLocalTime || '22:30');
+        setPlan(null);
+        setUndoId(null);
+        setHeartbeatConfirm(null);
+      }, [config?.revision]);
+
+      function invalidatePreview(showNotice = false) {
+        if (!plan) return;
+        setPlan(null); setUndoId(null);
+        if (showNotice) { setMessage(t('routine.previewInvalidated')); setActionError(''); }
+      }
+
+      const editValue = (setter) => (event) => {
+        setter(event.target.value);
+        invalidatePreview(true);
+      };
+
+      async function run(task) {
+        if (busyNow) return;
+        setBusy(true); setMessage(''); setActionError('');
+        try { await task(); } catch (err) {
+          setActionError(t('routine.errorGeneric', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally { setBusy(false); }
+      }
+
+      async function refreshAfterOperation() {
+        try {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+        } catch (err) {
+          setActionError(t('routine.refreshFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        }
+      }
+
+      async function refreshRead() {
+        await run(async () => {
+          const snapshot = await call('snapshot');
+          onSnapshot(snapshot);
+          setMessage(t('routine.refreshed'));
+        });
+      }
+
+      async function previewFromText() {
+        invalidatePreview(false);
+        if (!requestText.trim()) { setMessage(''); setActionError(t('routine.errorEmpty')); return; }
+        await run(async () => {
+          const value = await call('routine.previewText', {
+            request: requestText.trim(), ...(zone.trim() ? { timeZone: zone.trim() } : {}),
+          });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function previewFromFields() {
+        invalidatePreview(false);
+        await run(async () => {
+          const value = await call('routine.preview', {
+            timeZone: zone.trim(), sleepAt: sleepAt.trim(), wakeAt: wakeAt.trim(),
+            preview: { intervalMinutes: Number(intervalText), anchorLocalTime: anchorLocalTime.trim() },
+          });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function previewMigration() {
+        invalidatePreview(false);
+        await run(async () => {
+          const value = await call('routine.migrationPreview', { timeZone: zone.trim() });
+          if (!value?.ok) { setActionError(routineErrorText(t, value)); return; }
+          setPlan(value.plan); setUndoId(null); setMessage(t('routine.previewReady'));
+        });
+      }
+
+      async function confirmSave() {
+        if (!plan) return;
+        await run(async () => {
+          const value = await call('routine.apply', { planId: plan.planId, confirm: true });
+          if (!value?.ok) {
+            setActionError(routineErrorText(t, value));
+            if (value?.code === 'plan-expired' || value?.code === 'plan-not-available' || value?.code === 'stale-plan') setPlan(null);
+            await refreshAfterOperation();
+            return;
+          }
+          setPlan(null); setMessage(t('routine.saved'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function cancelPreview() {
+        if (!plan) return;
+        await run(async () => {
+          const value = await call('routine.cancel', { planId: plan.planId });
+          if (!value?.ok) {
+            setActionError(routineErrorText(t, value));
+            await refreshAfterOperation();
+            return;
+          }
+          setPlan(null); setMessage(t('routine.cancelled'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function undoPlan(planId) {
+        await run(async () => {
+          const value = await call('routine.undo', { planId, confirm: true });
+          if (!value?.ok) {
+            setActionError(t('routine.undoFailed', { reason: routineErrorText(t, value) }));
+            await refreshAfterOperation();
+            return;
+          }
+          setUndoId(null); setMessage(t('routine.undone'));
+          await refreshAfterOperation();
+        });
+      }
+
+      const heartbeatSessions = Array.isArray(heartbeat?.sessions) ? heartbeat.sessions : [];
+      const heartbeatSessionChoice = heartbeatSessions.some((entry) => entry.id === heartbeatSession)
+        ? heartbeatSession
+        : heartbeatSessions.some((entry) => entry.id === heartbeat?.authorization?.sessionId)
+          ? heartbeat.authorization.sessionId
+          : (heartbeatSessions[0]?.id ?? '');
+      const heartbeatIntervalChoice = heartbeatInterval
+        || String(heartbeat?.authorization?.intervalMinutes ?? heartbeat?.config?.previewIntervalMinutes ?? 60);
+
+      async function heartbeatAction(method, payload, successKey) {
+        await run(async () => {
+          const value = await call(`heartbeat.${method}`, { ...payload, confirm: true });
+          if (!value?.ok) {
+            setActionError(t('routine.aheart.error', { reason: heartbeatReasonText(t, value?.code) }));
+            setHeartbeatConfirm(null);
+            await refreshAfterOperation();
+            return;
+          }
+          setHeartbeatConfirm(null);
+          setMessage(t(successKey));
+          await refreshAfterOperation();
+        });
+      }
+
+      function reviewHeartbeatAuthorize() {
+        const intervalMinutes = Number(heartbeatIntervalChoice);
+        if (!heartbeatSessionChoice) {
+          setActionError(t('routine.aheart.noSessions'));
+          setMessage('');
+          return;
+        }
+        if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 1440) {
+          setActionError(t('routine.aheart.intervalInvalid'));
+          setMessage('');
+          return;
+        }
+        setActionError('');
+        setMessage('');
+        setHeartbeatConfirm({ kind: 'authorize', sessionId: heartbeatSessionChoice, intervalMinutes });
+      }
+
+      function reviewHeartbeatCancel() {
+        setActionError('');
+        setMessage('');
+        setHeartbeatConfirm({ kind: 'cancel' });
+      }
+
+      const status = routine?.status ?? 'unavailable';
+      const phaseLabel = (preview) => t(preview?.phase === 'sleep-window' ? 'routine.phaseSleep' : 'routine.phaseAwake');
+      const sourceLabel = (source) => t(`routine.source.${source}`);
+      const windowSource = (source) => t(source === 'override' ? 'routine.window.override' : 'routine.window.profile');
+      const crossLabel = (cross) => t(cross ? 'routine.crossDay' : 'routine.sameDay');
+      const overridesText = (preview) => (preview?.overrides?.length > 0
+        ? preview.overrides.map((entry) => t('routine.overrideLine', {
+            start: routineDisplayTime(entry.startLocal), end: routineDisplayTime(entry.endLocal), date: entry.windowStartDate,
+          })).join('；')
+        : t('routine.previewNoOverride'));
+      const lines = [];
+      if (message) lines.push(h('div', { key: 'message', className: 'soulheart-message soulheart-message-ok', role: 'status' }, message));
+      if (actionError) lines.push(h('div', { key: 'error', className: 'soulheart-message soulheart-message-error', role: 'alert' }, actionError));
+      const panelProps = {
+        className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-routine',
+        'aria-labelledby': 'soulheart-tab-button-routine',
+      };
+      if (!routine) {
+        return h('div', panelProps,
+          h('div', { className: 'soulheart-section-head' },
+            h('h2', { className: 'soulheart-section-title' }, t('routine.title')),
+            h('p', { className: 'soulheart-section-sub' }, t('routine.subtitle'))),
+          ...lines,
+          h('section', { className: 'soulheart-source-card' }, t('routine.unavailable')));
+      }
+
+      const sectionHead = h('div', { className: 'soulheart-section-head' },
+        h('h2', { className: 'soulheart-section-title' }, t('routine.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('routine.subtitle')));
+
+      const currentCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, `${t('routine.statusLabel')}: ${t(`routine.status.${status}`)}`),
+        status === 'valid' && config
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.savedIntro', {
+              sleep: config.sleepAt, wake: config.wakeAt, cross: crossLabel(config.wakeAt < config.sleepAt), zone: config.timeZone,
+            }))
+          : status === 'invalid'
+            ? h('p', { className: 'soulheart-source-copy' }, t('routine.invalidConfig', { reason: routine.code || 'invalid' }))
+            : status === 'unreadable'
+              ? h('p', { className: 'soulheart-source-copy' }, t('routine.unreadableConfig', { reason: routine.code || 'unreadable' }))
+              : h('p', { className: 'soulheart-source-copy' }, t('routine.noConfig')),
+        routine.targetPath ? h('p', { className: 'soulheart-source-current-path' }, routine.targetPath) : null,
+        h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatOff')),
+        routine.heartbeat?.observed
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.observedHeartbeat', {
+              status: routine.heartbeat.observed.status,
+              count: routine.heartbeat.observed.taskCount ?? '—',
+            }))
+          : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: refreshRead, disabled: busyNow }, t('routine.refresh'))));
+
+      let heartbeatCard;
+      if (!heartbeat) {
+        heartbeatCard = h('section', { className: 'soulheart-source-card', id: 'soulheart-a-heartbeat' },
+          h('h3', { className: 'soulheart-source-title' }, t('routine.aheart.title')),
+          h('p', { className: 'soulheart-source-copy' }, t('routine.aheart.unsupported')));
+      } else {
+        const hb = heartbeat;
+        const hbState = hb.phase || 'needs-attention';
+        const hbStateLabel = t(`routine.aheart.state.${hbState}`);
+        const hbAuth = hb.authorization;
+        const hbConfig = hb.config;
+        const hbLines = [
+          h('h3', { key: 'title', className: 'soulheart-source-title' }, t('routine.aheart.title')),
+          h('p', { key: 'subtitle', className: 'soulheart-source-copy' }, t('routine.aheart.subtitle')),
+          h('p', { key: 'state', className: 'soulheart-source-copy' }, t('routine.aheart.stateLine', {
+            state: hbStateLabel, reason: heartbeatReasonText(t, hb.reason),
+          })),
+          hbConfig?.status === 'valid'
+            ? h('p', { key: 'scope', className: 'soulheart-source-copy' }, t('routine.aheart.configScope', {
+                zone: hbConfig.timeZone, sleep: hbConfig.sleepAt, wake: hbConfig.wakeAt,
+              }))
+            : null,
+          hbAuth
+            ? h('p', { key: 'auth', className: 'soulheart-source-copy' }, t('routine.aheart.authorization', {
+                session: hbAuth.sessionId, interval: hbAuth.intervalMinutes,
+                version: hbAuth.authorizationVersion, revision: String(hbAuth.configRevision ?? '').slice(0, 12),
+              }))
+            : null,
+          h('p', { key: 'next', className: 'soulheart-source-copy' }, hb.nextDueAtUtcMs
+            ? t('routine.aheart.nextDue', { time: heartbeatTimeText(hb.nextDueAtUtcMs) })
+            : t('routine.aheart.noNextDue')),
+          hb.timer?.cleanupError
+            ? h('p', { key: 'cleanup', className: 'soulheart-message soulheart-message-error', role: 'alert' },
+                t('routine.aheart.cleanupError', { error: hb.timer.cleanupError }))
+            : null,
+          hb.timer?.error
+            ? h('p', { key: 'timer-error', className: 'soulheart-source-copy' },
+                t('routine.aheart.reasonCode', { reason: heartbeatReasonText(t, hb.timer.error) }))
+            : null,
+          h('h4', { key: 'last-title', className: 'soulheart-source-title' }, t('routine.aheart.lastResultTitle')),
+          hb.lastResult
+            ? h('p', { key: 'last', className: 'soulheart-source-copy' }, t('routine.aheart.resultLine', {
+                time: heartbeatTimeText(hb.lastResult.atUtcMs),
+                outcome: t(`routine.aheart.outcome.${hb.lastResult.outcome}`),
+                reason: heartbeatReasonText(t, hb.lastResult.reason),
+              }))
+            : h('p', { key: 'no-last', className: 'soulheart-source-copy' }, t('routine.aheart.noResult')),
+        ];
+
+        if (heartbeatConfirm?.kind === 'authorize') {
+          hbLines.push(
+            h('p', { key: 'authorize-explain', className: 'soulheart-source-copy' }, t('routine.aheart.authorizeExplain', {
+              session: heartbeatConfirm.sessionId, interval: heartbeatConfirm.intervalMinutes,
+            })),
+            h('div', { key: 'authorize-actions', className: 'soulheart-actions' },
+              h('button', {
+                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                onClick: () => heartbeatAction('authorize', {
+                  sessionId: heartbeatConfirm.sessionId, intervalMinutes: heartbeatConfirm.intervalMinutes,
+                }, 'routine.aheart.authorized'),
+              }, t('routine.aheart.confirmAuthorize')),
+              h('button', {
+                type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                onClick: () => setHeartbeatConfirm(null),
+              }, t('routine.aheart.back'))));
+        } else if (heartbeatConfirm?.kind === 'cancel') {
+          hbLines.push(
+            h('p', { key: 'cancel-explain', className: 'soulheart-source-copy' }, t('routine.aheart.cancelExplain')),
+            h('div', { key: 'cancel-actions', className: 'soulheart-actions' },
+              h('button', {
+                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                onClick: () => heartbeatAction('cancel', {}, 'routine.aheart.cancelledMsg'),
+              }, t('routine.aheart.confirmCancel')),
+              h('button', {
+                type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                onClick: () => setHeartbeatConfirm(null),
+              }, t('routine.aheart.back'))));
+        } else {
+          const hbActions = [];
+          if (hb.phase === 'active' || (hb.phase === 'needs-attention' && hb.capabilities?.canPause)) {
+            hbActions.push(h('button', {
+              key: 'pause', type: 'button', className: 'soulheart-button', disabled: busyNow,
+              onClick: () => heartbeatAction('pause', {}, 'routine.aheart.pausedMsg'),
+            }, t('routine.aheart.pause')));
+          }
+          if (hb.phase === 'paused' && hb.capabilities?.canResume) {
+            hbActions.push(h('button', {
+              key: 'resume', type: 'button', className: 'soulheart-button', disabled: busyNow,
+              onClick: () => heartbeatAction('resume', {}, 'routine.aheart.resumedMsg'),
+            }, t('routine.aheart.resume')));
+          }
+          if (hb.capabilities?.canCancel) {
+            hbActions.push(h('button', {
+              key: 'cancel', type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+              onClick: reviewHeartbeatCancel,
+            }, t('routine.aheart.cancelAuthorization')));
+          }
+          if (hbActions.length > 0) hbLines.push(h('div', { key: 'actions', className: 'soulheart-actions' }, ...hbActions));
+
+          if (hb.capabilities?.canAuthorize && !(hb.phase === 'paused' && hb.capabilities?.canResume)) {
+            const sessionOptions = heartbeatSessions.length > 0
+              ? heartbeatSessions.map((entry) => {
+                  const kind = entry.live === true ? 'live' : (entry.persisted === true ? 'persisted' : 'unknown');
+                  return h('option', { key: entry.id, value: entry.id }, t('routine.aheart.sessionOption', {
+                    id: entry.id, kind: t(`routine.aheart.session${kind === 'live' ? 'Live' : (kind === 'persisted' ? 'Persisted' : 'Unknown')}`),
+                  }));
+                })
+              : [h('option', { key: 'none', value: '' }, t('routine.aheart.noSessions'))];
+            hbLines.push(
+              h('label', { key: 'session-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-session' }, t('routine.aheart.sessionLabel')),
+              h('select', {
+                key: 'session', id: 'soulheart-aheart-session', className: 'soulheart-input',
+                value: heartbeatSessionChoice, disabled: busyNow || heartbeatSessions.length === 0,
+                onChange: (event) => { setHeartbeatSession(event.target.value); setHeartbeatConfirm(null); },
+              }, ...sessionOptions),
+              h('p', { key: 'session-hint', className: 'soulheart-source-copy' }, t('routine.aheart.sessionHint')),
+              h('label', { key: 'interval-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-interval' }, t('routine.aheart.intervalLabel')),
+              h('input', {
+                key: 'interval', id: 'soulheart-aheart-interval', type: 'number', min: 1, max: 1440, step: 1,
+                className: 'soulheart-input', value: heartbeatIntervalChoice, disabled: busyNow,
+                onChange: (event) => { setHeartbeatInterval(event.target.value); setHeartbeatConfirm(null); },
+              }),
+              h('div', { key: 'authorize-start', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', className: 'soulheart-button', disabled: busyNow || heartbeatSessions.length === 0,
+                  onClick: reviewHeartbeatAuthorize,
+                }, t('routine.aheart.authorize'))));
+          }
+        }
+        heartbeatCard = h('section', { className: 'soulheart-source-card', id: 'soulheart-a-heartbeat' }, ...hbLines);
+      }
+
+      let forecastCard = null;
+      if (status === 'valid' && routine.forecast) {
+        const forecast = routine.forecast;
+        forecastCard = forecast.ok
+          ? h('section', { className: 'soulheart-source-card' },
+              h('h3', { className: 'soulheart-source-title' }, t('routine.forecastTitle')),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: forecast.localDate })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(forecast.localDateTime) })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.previewAnchorLine', {
+                interval: forecast.intervalMinutes, anchor: forecast.anchorLocalTime,
+                reference: routineDisplayTime(forecast.referenceLocalDateTime),
+              })),
+              h('p', { className: 'soulheart-source-copy' }, phaseLabel(forecast)),
+              forecast.nextBoundary
+                ? h('p', { className: 'soulheart-source-copy' }, t('routine.nextBoundary', {
+                    time: routineDisplayTime(forecast.nextBoundary.localDateTime),
+                    target: t(forecast.nextBoundary.toPhase === 'awake' ? 'routine.targetAwake' : 'routine.targetSleep'),
+                  }))
+                : null,
+              h('p', { className: 'soulheart-source-copy' }, t('routine.nextHeartbeat', { time: routineDisplayTime(forecast.nextHeartbeat?.atLocal) })),
+              h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatReason', {
+                reason: t(forecast.nextHeartbeat?.reason === 'next-cycle' ? 'routine.reason.next-cycle' : 'routine.reason.sleep-window-skip'),
+                skipped: forecast.nextHeartbeat?.skippedCount ?? 0,
+              })),
+              h('p', { className: 'soulheart-source-copy' }, `${t('routine.overridesTitle')}: ${overridesText(forecast)}`),
+              h('h4', { className: 'soulheart-source-title' }, t('routine.windowsTitle')),
+              h('ul', { className: 'soulheart-list' }, ...forecast.windows.slice(0, 5).map((window, index) => h('li', { key: `${window.windowStartDate}-${index}` },
+                t('routine.windowLine', { source: windowSource(window.source), start: routineDisplayTime(window.startLocal), end: routineDisplayTime(window.endLocal) })))))
+          : h('section', { className: 'soulheart-source-card' },
+              h('h3', { className: 'soulheart-source-title' }, t('routine.forecastTitle')),
+              h('p', { className: 'soulheart-source-copy' }, routineErrorText(t, forecast)));
+      }
+
+      const legacy = routine.legacy;
+      const legacyCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.migrationTitle')),
+        legacy?.available
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.migrationAvailable', {
+              sleep: legacy.sleepAt, wake: legacy.wakeAt, date: legacy.date || '—',
+            }))
+          : h('p', { className: 'soulheart-source-copy' }, t('routine.migrationUnavailable', { status: legacy?.status || 'unavailable' })),
+        legacy?.available && status === 'missing'
+          ? h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', onClick: previewMigration, disabled: busyNow }, t('routine.migrationPreview')))
+          : legacy?.available && status === 'valid'
+            ? h('p', { className: 'soulheart-source-copy' }, t('routine.migrationNeedsNoConfig'))
+            : null);
+
+      const newPreviewCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.newPreviewTitle')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-zone' }, t('routine.zoneLabel')),
+        h('input', {
+          id: 'soulheart-routine-zone', type: 'text', className: 'soulheart-input', value: zone,
+          onChange: editValue(setZone), placeholder: 'Asia/Shanghai', disabled: busyNow,
+        }),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.zoneHint')),
+        h('h4', { className: 'soulheart-source-title' }, t('routine.nlTitle')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-routine-text' }, t('routine.nlLabel')),
+        h('textarea', {
+          id: 'soulheart-routine-text', className: 'soulheart-input soulheart-routine-textarea', rows: 3,
+          value: requestText, onChange: editValue(setRequestText),
+          placeholder: t('routine.nlPlaceholder'), disabled: busyNow,
+        }),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromText, disabled: busyNow }, t('routine.previewNL')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setRequestText(exampleText); invalidatePreview(true); }, disabled: busyNow }, t('routine.fillExample'))),
+        h('h4', { className: 'soulheart-source-title' }, t('routine.manualTitle')),
+        h('div', { className: 'soulheart-two-col' },
+          [['soulheart-routine-sleep', t('routine.sleepLabel'), sleepAt, setSleepAt],
+            ['soulheart-routine-wake', t('routine.wakeLabel'), wakeAt, setWakeAt],
+            ['soulheart-routine-interval', t('routine.intervalLabel'), intervalText, setIntervalText],
+            ['soulheart-routine-anchor', t('routine.anchorLabel'), anchorLocalTime, setAnchorLocalTime]]
+            .map(([id, label, value, setter]) => h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+              h('input', { id, type: 'text', className: 'soulheart-input', value, onChange: editValue(setter), disabled: busyNow })))),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.anchorNote')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: previewFromFields, disabled: busyNow }, t('routine.previewManual'))));
+
+      let previewCard = null;
+      if (plan) {
+        const preview = plan.preview;
+        previewCard = h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, t('routine.previewTitle')),
+          plan.requestText ? h('p', { className: 'soulheart-source-copy' }, `“${plan.requestText}”`) : null,
+          h('p', { className: 'soulheart-source-copy' }, t('routine.previewSource', { source: sourceLabel(plan.source) })),
+          preview?.ok
+            ? h('div', null,
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewTimezone', {
+                  zone: preview.timeZone, offset: routineOffsetLabel(preview.offsetMinutes ?? 0),
+                })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.forecastDate', { date: preview.localDate })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.now', { time: routineDisplayTime(preview.localDateTime) })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewAnchorLine', {
+                  interval: preview.intervalMinutes, anchor: preview.anchorLocalTime,
+                  reference: routineDisplayTime(preview.referenceLocalDateTime),
+                })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewRegular', {
+                  sleep: preview.profile.sleepAt, wake: preview.profile.wakeAt, cross: crossLabel(preview.profile.crossDay),
+                })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewOverrides', { list: overridesText(preview) })),
+                h('p', { className: 'soulheart-source-copy' }, phaseLabel(preview)),
+                preview.nextBoundary
+                  ? h('p', { className: 'soulheart-source-copy' }, t('routine.previewNextBoundary', { time: routineDisplayTime(preview.nextBoundary.localDateTime) }))
+                  : null,
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewNextHeartbeat', { time: routineDisplayTime(preview.nextHeartbeat?.atLocal) })),
+                h('p', { className: 'soulheart-source-copy' }, t('routine.previewSkipped', { n: preview.nextHeartbeat?.skippedCount ?? 0 })),
+                h('ul', { className: 'soulheart-list' }, ...preview.windows.slice(0, 5).map((window, index) => h('li', { key: `${window.windowStartDate}-${index}` },
+                  t('routine.windowLine', { source: windowSource(window.source), start: routineDisplayTime(window.startLocal), end: routineDisplayTime(window.endLocal) })))))
+            : h('p', { className: 'soulheart-source-copy' }, routineErrorText(t, preview)),
+          h('p', { className: 'soulheart-source-copy' }, t('routine.heartbeatOff')),
+          heartbeat?.authorization && ['active', 'paused'].includes(heartbeat.authorization.status)
+            ? h('p', { className: 'soulheart-source-copy' }, t('routine.aheart.previewImpact'))
+            : null,
+          plan.expired ? h('p', { className: 'soulheart-message soulheart-message-error' }, t('routine.errorExpired')) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: confirmSave, disabled: busyNow || plan.expired || !preview?.ok }, t('routine.confirmSave')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: cancelPreview, disabled: busyNow }, t('routine.cancelPreview'))));
+      }
+
+      const history = (routine.plans || []).filter((entry) => entry.status !== 'previewed').slice(0, 5);
+      let historyCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('routine.historyTitle')),
+        routine.historyWarning
+          ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, t('routine.historyWarning', { reason: routine.historyWarning }))
+          : null,
+        history.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('routine.historyEmpty'))
+          : h('div', null, ...history.map((entry) => {
+              const after = entry.after || {};
+              return h('div', { key: entry.planId, className: 'soulheart-backup-row' },
+                h('div', null,
+                  h('div', null, t('routine.planSummary', {
+                    sleep: after.sleepAt, wake: after.wakeAt, zone: after.timeZone, n: after.overrides?.length ?? 0,
+                  })),
+                  h('div', { className: 'soulheart-source-meta' }, `${t(`routine.status.${entry.status}`)} · ${entry.createdAt}`)),
+                entry.status === 'applied' && entry.undoAvailable === true
+                  ? h('div', { className: 'soulheart-actions' },
+                      h('button', {
+                        type: 'button', className: 'soulheart-button',
+                        onClick: () => { if (undoId === entry.planId) undoPlan(entry.planId); else setUndoId(entry.planId); },
+                        disabled: busyNow,
+                      }, t(undoId === entry.planId ? 'routine.confirmUndo' : 'routine.undo')),
+                      undoId === entry.planId
+                        ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setUndoId(null), disabled: busyNow }, t('start.historyResetCancel'))
+                        : null)
+                  : null);
+            })),
+        h('p', { className: 'soulheart-source-copy' }, t('routine.undoNote')));
+      if (heartbeat?.authorization && ['active', 'paused'].includes(heartbeat.authorization.status)) {
+        historyCard = h('div', null, historyCard,
+          h('p', { className: 'soulheart-source-copy' }, t('routine.aheart.previewImpact')));
+      }
+
+      return h('div', panelProps,
+        sectionHead, ...lines,
+        h('div', { className: 'soulheart-source-stack' }, currentCard, heartbeatCard, forecastCard, legacyCard, newPreviewCard, previewCard, historyCard));
     }
 
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
@@ -1581,7 +2629,7 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'soulheart-list' }, ...agentExamples.map((example, index) => h('li', { key: index }, `“${example}”`))),
             h('p', { className: 'soulheart-source-copy' }, t('start.agentSafety')),
             h('p', { className: 'soulheart-source-footnote' }, t('start.agentScope'))),
-          h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, call, onSnapshot })));
+      h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, historyWarnings: data.historyWarnings, call, onSnapshot })));
     }
 
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
@@ -1590,6 +2638,8 @@ window.__ModuleLoader__.load({
       const isStart = activeTab === 'start';
       const isOverview = activeTab === 'overview';
       const isSource = activeTab === 'source';
+      const isRoutine = activeTab === 'routine';
+      const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
@@ -1612,22 +2662,29 @@ window.__ModuleLoader__.load({
               onClick: () => setTab('overview'),
             }, t('tab.overview')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-routine', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isRoutine, 'aria-controls': 'soulheart-tab-routine',
+              onClick: () => setTab('routine'),
+            }, t('tab.routine')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
               onClick: () => setTab('source'),
             }, t('tab.source')),
             h('button', {
               type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab',
-              'aria-selected': !isStart && !isOverview && !isSource, 'aria-controls': 'soulheart-tab-modules',
+              'aria-selected': isModules, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
           isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
               ? h(Overview, { t, lang, data, loading, error, onRefresh })
-              : isSource
-                ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
-                : h(Modules, { t, lang })));
+              : isRoutine
+                ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
+                : isSource
+                  ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
+                  : h(Modules, { t, lang })));
     }
 
     const plugin = {

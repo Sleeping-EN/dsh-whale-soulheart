@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import semver from 'semver';
 import { MODULES, MODULE_IDS } from '../src/core/modules.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,7 +24,10 @@ test('package manifest declares a DSH Bundle and Client entry', () => {
   assert.equal(pkg.exports['./client'], './client.js');
   assert.equal(pkg.exports['./icon'], './icon.svg');
   assert.equal(pkg.exports['./locale/*.json'], './locale/*.json');
-  assert.equal(pkg.engines?.dsh, '0.3.0-rc.4');
+  assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4');
+  assert.equal(semver.satisfies('0.3.0-rc.4', pkg.engines.dsh), true);
+  assert.equal(semver.satisfies('0.3.0-rc.5', pkg.engines.dsh), true);
+  assert.equal(semver.satisfies('0.4.0', pkg.engines.dsh), false);
   assert.ok(pkg.files.includes('client.js'));
   assert.ok(pkg.files.includes('src'));
   assert.ok(pkg.files.includes('icon.svg'));

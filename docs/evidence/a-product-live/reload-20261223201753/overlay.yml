@@ -1,0 +1,6 @@
+- insert:
+    - id: a-product-live-reload-driver
+      name: "file:///<REPOSITORY>/scripts/a-product-live/reload-driver.mjs"
+      config:
+        resultFile: "<REPOSITORY>\\docs\\evidence\\a-product-live\\reload-20261223201753\\work\\reload-result.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\a-product-live\\reload-20261223201753\\work"

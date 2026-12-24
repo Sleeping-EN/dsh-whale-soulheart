@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "hostId": "5ca1f492-1bd0-4202-9cc4-14dce728b9f9",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223191347\\work\\cases\\03-duplicate-load\\a-routine.json": {
+      "id": "a3-config-58377109-fe79-4410-9439-268bfc8dc1bf",
+      "createdAt": "2026-12-23T19:14:07.172Z"
+    }
+  },
+  "activations": {
+    "a3-activation-76c62b28-1c59-4865-ae3e-e28fc2ade04d": {
+      "activationId": "a3-activation-76c62b28-1c59-4865-ae3e-e28fc2ade04d",
+      "hostIdentity": "5ca1f492-1bd0-4202-9cc4-14dce728b9f9",
+      "configIdentity": "a3-config-58377109-fe79-4410-9439-268bfc8dc1bf",
+      "ledgerIdentity": "7d382e0cd7ccce217576937f9c313ff846d6bd336884ef8cde3092a3f6ef93f0",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "e9a6dc4f93966c806e170b07890bf8c135499a7ecdbd78f93cb60939b7ffe6bc",
+      "anchorUtcMs": 1798053202170,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "active",
+      "createdAt": 1798053202170,
+      "updatedAt": 1798053202170
+    }
+  },
+  "revoked": {}
+}

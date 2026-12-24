@@ -1,0 +1,7 @@
+- insert:
+    - id: soulheart-release-rollback-authorize-cancel-rc4
+      name: "file:///<REPOSITORY>/scripts/release-4.2.0/rollback-driver.mjs"
+      config:
+        label: "rollback-authorize-cancel-rc4"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-authorize-cancel-rc4.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\rollback-work"

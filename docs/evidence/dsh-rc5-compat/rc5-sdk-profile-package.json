@@ -1,0 +1,15 @@
+{
+  "name": "dsh-profile-rc5sdk",
+  "private": true,
+  "dependencies": {
+    "dsh-whale-soulheart": "link:<REPOSITORY>"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-sdk-minimal",
+        "dsh-whale-soulheart"
+      ]
+    }
+  }
+}

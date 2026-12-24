@@ -78,13 +78,13 @@
       "slug": "diary",
       "name": { "zh": "日记", "en": "Diary" },
       "summary": {
-        "zh": "在愿意时用 memory_save 写一篇给自己的日记。",
-        "en": "A diary entry written with memory_save when the assistant wants to."
+        "zh": "自主管理日记原文与历史；仅在授权范围内向 H 共享。",
+        "en": "Owns diary text and history; shares with H only within authorization."
       },
       "state": "documented",
       "requiresMemory": true,
       "fields": ["diary_last"],
-      "dependencies": ["dsh-memory-engine"],
+      "dependencies": [],
       "permissions": { "readFields": ["diary_last"], "writeFields": [], "hostCapabilities": [] }
     },
     {
@@ -104,15 +104,15 @@
     {
       "id": "H",
       "slug": "memory",
-      "name": { "zh": "记忆联动", "en": "Memory integration" },
+      "name": { "zh": "记忆管理与长期理解", "en": "Memory management & long-term understanding" },
       "summary": {
-        "zh": "按需检索记忆，并在睡前写一条当天小记。",
-        "en": "On-demand memory recall and an optional nightly note."
+        "zh": "自主管理记忆数据、来源、权限与生命周期，并形成有授权的长期理解；不依赖第三方记忆插件。",
+        "en": "Owns memory data, provenance, permissions and lifecycle for authorized long-term understanding; no third-party memory plugin is required."
       },
       "state": "documented",
       "requiresMemory": true,
       "fields": [],
-      "dependencies": ["dsh-memory-engine"],
+      "dependencies": [],
       "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
     }
   ]

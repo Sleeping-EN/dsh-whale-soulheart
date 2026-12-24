@@ -152,13 +152,13 @@ not ok 24 - canonical lock identity resolves a Windows directory junction for ex
     Expected values to be strictly equal:
     + actual - expected
     
-    + 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
-    - 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
+    + '<USER_HOME>\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
+    - '<USER_HOME>\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
     
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
-  expected: 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
-  actual: 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
+  expected: '<USER_HOME>\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
+  actual: '<USER_HOME>\\AppData\\Local\\Temp\\soulheart-ipc-DwnzRf\\real\\rhythm.json'
   operator: 'strictEqual'
   stack: |-
     TestContext.<anonymous> (file:///D:/a/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:42:12)

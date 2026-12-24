@@ -1,0 +1,311 @@
+{
+  "label": "upgrade-candidate-4.2.0-rc4",
+  "atUtcMs": 1798094931838,
+  "heartbeatServicePresent": true,
+  "heartbeatView": {
+    "phase": "off",
+    "reason": "routine-config-missing",
+    "observedAtUtcMs": 1798094931839,
+    "config": {
+      "status": "missing",
+      "revision": null,
+      "code": null
+    },
+    "authorization": null,
+    "health": {
+      "ok": true,
+      "code": null
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "recentResults": [],
+    "lastResult": null,
+    "sessions": [],
+    "sessionsError": null,
+    "sessionId": null,
+    "hostAuthorizationsWithoutLedger": 0,
+    "capabilities": {
+      "canAuthorize": false,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    }
+  },
+  "tools": {
+    "present": true,
+    "soulheartTools": [
+      "soulheart_daily_apply",
+      "soulheart_daily_preview",
+      "soulheart_daily_undo",
+      "soulheart_daily_verify",
+      "soulheart_heartbeat_authorize",
+      "soulheart_heartbeat_cancel",
+      "soulheart_heartbeat_pause",
+      "soulheart_heartbeat_resume",
+      "soulheart_heartbeat_status",
+      "soulheart_readiness",
+      "soulheart_routine_apply",
+      "soulheart_routine_migration_preview",
+      "soulheart_routine_preview",
+      "soulheart_routine_undo",
+      "soulheart_routine_verify",
+      "soulheart_schedule_apply",
+      "soulheart_schedule_preview",
+      "soulheart_schedule_undo",
+      "soulheart_schedule_verify",
+      "soulheart_setup_apply",
+      "soulheart_setup_preview",
+      "soulheart_setup_undo",
+      "soulheart_setup_verify"
+    ],
+    "readiness": {
+      "ok": true,
+      "readiness": {
+        "schemaVersion": 1,
+        "checkedAt": "2026-12-24T06:48:51.843Z",
+        "packageVersion": "4.2.0",
+        "overall": "ready",
+        "nextStep": {
+          "kind": "view-overview",
+          "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+        },
+        "warnings": [],
+        "runtime": {
+          "node": {
+            "version": "24.22.3",
+            "minimumMajor": 22,
+            "supported": true
+          },
+          "platform": {
+            "name": "win32",
+            "arch": "x64",
+            "tested": true
+          },
+          "dsh": {
+            "required": "^0.3.0-rc.4",
+            "requirements": {
+              "engines.dsh": "^0.3.0-rc.4"
+            },
+            "unmet": {},
+            "requirementSource": "engines.dsh",
+            "detected": "0.3.0-rc.4",
+            "source": "installation-manifest",
+            "status": "matches"
+          },
+          "npm": {
+            "version": null,
+            "source": null
+          },
+          "electron": "44.11.5"
+        },
+        "modes": {
+          "document": {
+            "available": true,
+            "requiredHost": false
+          },
+          "plugin": {
+            "available": true,
+            "requiredHost": true
+          }
+        },
+        "data": {
+          "status": "ok",
+          "source": {
+            "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+            "displayPath": "rhythm.json",
+            "basis": "configured"
+          },
+          "settings": "ok"
+        },
+        "initialize": {
+          "available": false,
+          "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+        }
+      }
+    }
+  },
+  "migrationPreview": {
+    "ok": true,
+    "plan": {
+      "planId": "7164ad09-1607-4c0d-ac44-9576ee3dfa69",
+      "kind": "migrate-rhythm-routine",
+      "source": "legacy-rhythm",
+      "status": "previewed",
+      "createdAt": "2026-12-24T06:48:51.849Z",
+      "expiresAt": "2026-12-24T06:58:51.849Z",
+      "expired": false,
+      "targetPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\soulheart\\a-routine.json",
+      "before": {
+        "exists": false,
+        "revision": null
+      },
+      "after": {
+        "schemaVersion": 1,
+        "timeZone": "Asia/Shanghai",
+        "sleepAt": "23:30",
+        "wakeAt": "07:30",
+        "overrides": [],
+        "preview": {
+          "intervalMinutes": 60,
+          "anchorLocalTime": "22:30"
+        },
+        "updatedAt": "2026-12-24T06:48:51.843Z"
+      },
+      "baseRevision": null,
+      "nowUtcMs": 1798094931844,
+      "requiresApproval": true,
+      "grantsSchedulingAuthority": false,
+      "heartbeatEnabled": false,
+      "undoAvailable": false,
+      "legacy": {
+        "sourcePath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+        "sourceRevision": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927",
+        "date": "2026-01-01",
+        "sleepAt": "23:30",
+        "wakeAt": "07:30"
+      },
+      "preview": {
+        "ok": true,
+        "profile": {
+          "sleepAt": "23:30",
+          "wakeAt": "07:30",
+          "timeZone": "Asia/Shanghai",
+          "crossDay": true
+        },
+        "nowUtcMs": 1798094931844,
+        "localDateTime": "2026-12-24T14:48:51",
+        "timeZone": "Asia/Shanghai",
+        "offsetMinutes": 480,
+        "phase": "awake",
+        "currentWindow": null,
+        "nextBoundary": {
+          "atUtcMs": 1798126200000,
+          "localDateTime": "2026-12-24T23:30:00",
+          "toPhase": "sleep-window"
+        },
+        "nextHeartbeat": {
+          "ok": true,
+          "atUtcMs": 1798122600000,
+          "atLocal": "2026-12-24T22:30:00",
+          "atLocalDate": "2026-12-24",
+          "timeZone": "Asia/Shanghai",
+          "anchorUtcMs": 1798122600000,
+          "intervalMs": 3600000,
+          "nowUtcMs": 1798094931844,
+          "skippedCount": 0,
+          "reason": "next-cycle",
+          "catchUp": false,
+          "strictAfterNow": true,
+          "search": {
+            "localDays": 32,
+            "startDate": "2026-12-24",
+            "lastDate": "2027-01-24",
+            "limited": false
+          }
+        },
+        "overrides": [],
+        "windows": [
+          {
+            "id": "profile:2026-12-23",
+            "windowStartDate": "2026-12-23",
+            "source": "profile",
+            "timeZone": "Asia/Shanghai",
+            "startUtcMs": 1798039800000,
+            "endUtcMs": 1798068600000,
+            "startLocal": "2026-12-23T23:30",
+            "endLocal": "2026-12-24T07:30",
+            "requestedStartLocal": "2026-12-23T23:30",
+            "requestedEndLocal": "2026-12-24T07:30",
+            "startKind": "unique",
+            "endKind": "unique",
+            "startShifted": false,
+            "endShifted": false,
+            "startShiftedMinutes": 0,
+            "endShiftedMinutes": 0,
+            "valid": true
+          },
+          {
+            "id": "profile:2026-12-24",
+            "windowStartDate": "2026-12-24",
+            "source": "profile",
+            "timeZone": "Asia/Shanghai",
+            "startUtcMs": 1798126200000,
+            "endUtcMs": 1798155000000,
+            "startLocal": "2026-12-24T23:30",
+            "endLocal": "2026-12-25T07:30",
+            "requestedStartLocal": "2026-12-24T23:30",
+            "requestedEndLocal": "2026-12-25T07:30",
+            "startKind": "unique",
+            "endKind": "unique",
+            "startShifted": false,
+            "endShifted": false,
+            "startShiftedMinutes": 0,
+            "endShiftedMinutes": 0,
+            "valid": true
+          },
+          {
+            "id": "profile:2026-12-25",
+            "windowStartDate": "2026-12-25",
+            "source": "profile",
+            "timeZone": "Asia/Shanghai",
+            "startUtcMs": 1798212600000,
+            "endUtcMs": 1798241400000,
+            "startLocal": "2026-12-25T23:30",
+            "endLocal": "2026-12-26T07:30",
+            "requestedStartLocal": "2026-12-25T23:30",
+            "requestedEndLocal": "2026-12-26T07:30",
+            "startKind": "unique",
+            "endKind": "unique",
+            "startShifted": false,
+            "endShifted": false,
+            "startShiftedMinutes": 0,
+            "endShiftedMinutes": 0,
+            "valid": true
+          },
+          {
+            "id": "profile:2026-12-26",
+            "windowStartDate": "2026-12-26",
+            "source": "profile",
+            "timeZone": "Asia/Shanghai",
+            "startUtcMs": 1798299000000,
+            "endUtcMs": 1798327800000,
+            "startLocal": "2026-12-26T23:30",
+            "endLocal": "2026-12-27T07:30",
+            "requestedStartLocal": "2026-12-26T23:30",
+            "requestedEndLocal": "2026-12-27T07:30",
+            "startKind": "unique",
+            "endKind": "unique",
+            "startShifted": false,
+            "endShifted": false,
+            "startShiftedMinutes": 0,
+            "endShiftedMinutes": 0,
+            "valid": true
+          }
+        ],
+        "localDate": "2026-12-24",
+        "referenceUtcMs": 1798094931843,
+        "referenceLocalDateTime": "2026-12-24T14:48:51",
+        "anchorUtcMs": 1798122600000,
+        "anchorLocalTime": "22:30",
+        "intervalMinutes": 60,
+        "grantsSchedulingAuthority": false,
+        "heartbeatEnabled": false
+      }
+    }
+  }
+}

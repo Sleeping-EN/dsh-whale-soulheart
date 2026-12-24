@@ -1,0 +1,16 @@
+{
+  "sha256": "6cc73bc3cebc902f0ca75be8e298abee1f623e717512da8f9932c8b264072a90",
+  "entryCount": 159,
+  "packageName": "dsh-whale-soulheart",
+  "packageVersion": "4.2.0",
+  "byKind": {},
+  "unexpected": {
+    "testsOrVendor": [],
+    "evidence": [],
+    "logsOrTemp": [],
+    "lockfile": [],
+    "envFiles": []
+  },
+  "blocking": false,
+  "note": "Final release package after release-status docs; same runtime digest as accepted candidate."
+}

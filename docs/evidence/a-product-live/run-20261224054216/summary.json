@@ -1,0 +1,78 @@
+{
+  "ts": "2026-12-24T05:44:29.647Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216",
+  "dshVersion": "0.3.0-rc.5",
+  "runError": null,
+  "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+  "worktreeAtStart": "clean",
+  "worktreeStatusAtStart": [],
+  "buildIdentity": {
+    "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+    "worktreeAtStart": "clean",
+    "worktreeStatusAtStart": [],
+    "installedRealpathMatchesRepo": true,
+    "runtimeDigest": {
+      "sha256": "9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "recordedAt": "2026-12-24T05:42:18.593Z"
+  },
+  "phases": {
+    "authorize": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 3070,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work\\results\\01-authorize.json"
+    },
+    "restart": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 60453,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work\\results\\02-restart.json"
+    },
+    "cancel": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 3039,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work\\results\\03-cancel.json"
+    },
+    "oldLedger": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 4286,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work\\results\\04-old-ledger.json"
+    }
+  },
+  "beforeCancelLedger": "ledger-before-cancel.json",
+  "tempHomeRemoved": true
+}

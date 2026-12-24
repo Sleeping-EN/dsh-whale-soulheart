@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "hostId": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\06-quiet-window\\a-routine.json": {
+      "id": "a3-config-ce9eeed8-0ad7-4236-aa1c-85844b0fc36f",
+      "createdAt": "2026-12-23T18:54:39.103Z"
+    }
+  },
+  "activations": {
+    "a3-activation-dbab9f64-fdc0-4481-beac-8145e9049669": {
+      "activationId": "a3-activation-dbab9f64-fdc0-4481-beac-8145e9049669",
+      "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+      "configIdentity": "a3-config-ce9eeed8-0ad7-4236-aa1c-85844b0fc36f",
+      "ledgerIdentity": "037111606de7dba4a8595934c0029e07561c472bd6bf48ba3098f0451b069336",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "094749af8d4124c9b3b45626305910b1e65ce6152eb274995e580a1bd9775f6c",
+      "anchorUtcMs": 1798052034102,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "active",
+      "createdAt": 1798052034102,
+      "updatedAt": 1798052034102
+    }
+  },
+  "revoked": {}
+}

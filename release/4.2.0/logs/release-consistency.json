@@ -1,0 +1,145 @@
+{
+  "checkedAt": "2026-12-24T08:02:46.139Z",
+  "version": "4.2.0",
+  "packageName": "dsh-whale-soulheart",
+  "checks": [
+    {
+      "name": "package name",
+      "pass": true,
+      "detail": "dsh-whale-soulheart"
+    },
+    {
+      "name": "package version 4.2.0",
+      "pass": true,
+      "detail": "4.2.0"
+    },
+    {
+      "name": "lock root version",
+      "pass": true,
+      "detail": "4.2.0"
+    },
+    {
+      "name": "lock packages[\"\"] version",
+      "pass": true,
+      "detail": "4.2.0"
+    },
+    {
+      "name": "lock and package dependencies agree",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "lock and package devDependencies agree",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "node engine >=22",
+      "pass": true,
+      "detail": ">=22"
+    },
+    {
+      "name": "dsh engine ^0.3.0-rc.4",
+      "pass": true,
+      "detail": "^0.3.0-rc.4"
+    },
+    {
+      "name": "client bundle version",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-release-notes.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-release-notes.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-release-notes.en.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-release-notes.en.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-user-guide.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-user-guide.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-user-guide.en.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-user-guide.en.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-a-product-user-guide.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-a-product-user-guide.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-a-productization.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-a-productization.md"
+    },
+    {
+      "name": "release doc present: docs/4.2/4.2.0-a-review-fix.md",
+      "pass": true,
+      "detail": "docs/4.2/4.2.0-a-review-fix.md"
+    },
+    {
+      "name": "README zh names 4.2.0 release",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "README en names 4.2.0 release",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "README zh links release notes",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "README en links release notes",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "README zh links 4.2 user guide",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "README en links 4.2 user guide",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "CHANGELOG has 4.2.0 release heading",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "CHANGELOG includes 4.1.1 fixes note",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "package files include src",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "package files include docs",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "package files exclude evidence",
+      "pass": true,
+      "detail": null
+    }
+  ],
+  "passed": 27,
+  "total": 27,
+  "ok": true
+}

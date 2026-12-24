@@ -1,0 +1,23 @@
+{
+  "ts": "2026-12-23T18:56:12.781Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331",
+  "tempHome": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-a4-live-home-lruiCB",
+  "dshVersion": "0.3.0-rc.4",
+  "node": "24.21.0",
+  "command": "<USER_HOME>\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe <USER_HOME>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js --profile a4sdk --patch <REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\overlay.yml",
+  "resultFileExists": true,
+  "stdoutBytes": 0,
+  "stderrBytes": 0,
+  "credentialEnvRemoved": [],
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "closeStatus": "stdin-eof-exit",
+  "gotResult": true,
+  "resultOk": true,
+  "resultError": null,
+  "hasScheduleFileInTempHome": false,
+  "liveElapsedMs": 160967,
+  "tempHomeRemoved": true
+}

@@ -1,0 +1,141 @@
+{
+  "ts": "2026-12-24T05:45:38.774Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\a-product-live\\reload-20261224054435",
+  "dshVersion": "0.3.0-rc.5",
+  "runError": null,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "tempHomeRemoved": true,
+  "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\reload-20261224054435\\work\\reload-result.json",
+  "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+  "worktreeAtStart": "clean",
+  "worktreeStatusAtStart": [],
+  "buildIdentity": {
+    "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+    "worktreeAtStart": "clean",
+    "worktreeStatusAtStart": [],
+    "installedRealpathMatchesRepo": true,
+    "runtimeDigest": {
+      "sha256": "9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "recordedAt": "2026-12-24T05:44:36.151Z"
+  },
+  "resultOk": true,
+  "duplicateLoad": {
+    "created": true,
+    "sameProvider": true,
+    "onlyOneTimer": true,
+    "error": null
+  },
+  "unloaded": {
+    "providerAfterRemove": false,
+    "oldServiceStillReference": true
+  },
+  "reloaded": {
+    "view": {
+      "phase": "active",
+      "reason": "authorized",
+      "timer": {
+        "armed": true,
+        "dueAtUtcMs": 1798091138357,
+        "error": null,
+        "cleanupError": null
+      },
+      "nextDueAtUtcMs": 1798091138357,
+      "lastResult": null,
+      "recentResults": [],
+      "internalEvents": {
+        "accepted": 0,
+        "recentAccepted": 0
+      },
+      "authorization": {
+        "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+        "sessionId": "a-product-reload-1798091078340",
+        "intervalMinutes": 1,
+        "anchorUtcMs": 1798091078357,
+        "authorizationVersion": 1,
+        "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+        "status": "active",
+        "createdAt": 1798091078357,
+        "pausedAt": null,
+        "resumedAt": null,
+        "revokedAt": null
+      }
+    },
+    "providerPresent": true
+  },
+  "sameProviderAfterReload": false,
+  "afterReloadDue": {
+    "lastResult": {
+      "atUtcMs": 1798091138370,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-1a45f8fe02e19b0d80c8647d5e1eec8cc13b89eb0f57320b28fe2bac791b04fa",
+      "dueAtUtcMs": 1798091138357
+    },
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798091198357,
+      "error": null,
+      "cleanupError": null
+    },
+    "phase": "active"
+  },
+  "acceptedDelayMs": 13,
+  "acceptedOnce": 1,
+  "cancel": {
+    "ok": true,
+    "status": "revoked",
+    "activation": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "sessionId": "a-product-reload-1798091078340",
+      "authorizationVersion": 1,
+      "status": "revoked",
+      "anchorUtcMs": 1798091078357,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "528156a9-f499-4cf7-87e0-a5d67568eee7",
+      "configIdentity": "a3-config-544e09b7-3b3a-41ce-8ed5-3c0669931fd5",
+      "ledgerIdentity": "fd3c61b489a0545677726ea417b97455adad527dc2128f3c78e56d68e31e2c3f",
+      "createdAt": 1798091078357,
+      "updatedAt": 1798091138419,
+      "revokedAt": 1798091138419
+    }
+  },
+  "afterCancel": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    }
+  },
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

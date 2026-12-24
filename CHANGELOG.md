@@ -8,6 +8,104 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.2.0] - 2026-12-24
+
+> **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0>；npm：`dsh-whale-soulheart@4.2.0`（latest）。范围覆盖 A1 纯计算、A2 独立配置闭环、A3/A4 授权与计时语义的正式 A 内部心跳入口（默认关闭）；不调用 DSH 原生 schedule、不发消息。4.1.1 未单独发布，其修复线随 4.2.0 交付，下文的 `[4.1.1]` 条目保留为未单独发布的修复记录，不列为历史正式版本。详见 [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.md) 与 `release/4.2.0/` 检查记录。
+
+### 随 4.2.0 交付的 4.1.1 修复线
+
+- 涵盖 SH-001（历史记录一致性）、SH-002（历史留存回执）、SH-004（过期预览清理）、SH-006（无历史模式安全接口）及 SH-005 / R2–R6 回归；详细条目见下文 `[4.1.1]` 节。该修复线没有单独打 tag 或发布 npm，4.2.0 是它的正式交付入口。
+
+### Added
+
+- **A1 作息窗纯计算** `src/core/rhythm-window.js`：IANA 时区本地时间 → UTC 候选（gap/ambiguous/unique，`candidateDetails` 带本地时刻与偏移）、常规窗口 [start,end)、跨日、临时 override 按 `windowStartDate` 替换、`resolveAt` 当前计划相态与 `nextHeartbeatAfter`（严格晚于 now、原 UTC 锚点、睡眠窗跳过不补发、32 本地日搜索上限且 `searchLocalDays` 硬顶 32）。
+- **DST 边界**：周期 gap 顺延到同日首个有效时刻、ambiguous 取较早实例；顺延后窗口长度为零则报无效并停止该次触发（`invalid-sleep-window`），不推成全天。显式 override 接受已解析的 UTC 开始/结束（不替用户猜重复时刻）。
+- **用户只读预览** `npm run a1:preview`（`scripts/preview-rhythm.mjs` + `src/core/rhythm-preview.js`）：默认样例显示 Asia/Shanghai、跨日 23:00→07:00、23:15 计划睡眠窗、下一次预计 07:30（跳过8个候选，不补发），并显示下一次边界 UTC、DST 请求→实际顺延；CLI 的 `--now`/`--anchor` 强制带 Z 或 ±HH:MM 偏移，显式重复时刻列出两种偏移并要求选择；无文件/宿主/模型/网络副作用。
+- `docs/4.2/4.2.0-a1-rhythm-window.md` 记录操作步骤、输入输出与边界；`tests/rhythm-window.test.mjs` 覆盖所述 A1 样例、DST/override/搜索限制/预览/CLI。
+- 本地验证：A1 验收时测试 **13/13**、全量 **214/214**；A1-01/A2、复审 P2、A3 isolation、A4-02 与兼容回归加入后全量 `npm run check` **258/258**（Windows Node 24.21）。
+
+### A2 — A 独立作息配置闭环
+
+- **独立 A 配置** 默认 `$DSH_HOME/soulheart/a-routine.json`（`SOULHEART_ROUTINE_FILE` 可覆盖），包含 timeZone/sleepAt/wakeAt/overrides/preview 周期偏好；**不是 rhythm.json**，A 配置存在后是唯一生效来源。预览锚点/周期只用于只读预测，不是 A3 启用锚点。
+- **共享服务入口** `src/host/routine-service.js` + RPC：`routine.preview` / `previewText` / `migrationPreview` / `cancel` / `apply` / `verify` / `undo`，Dashboard 与 Agent 共用校验/计划/历史；`routine.apply/undo` 必须 `confirm:true`，Agent 必须 Host 审批。
+- **自然语言**：`src/core/routine-request.js` 解析“以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点”为常规 23:00–07:00、当晚覆盖 12-24 01:00–09:00；Agent tools `soulheart_routine_preview`、`..._migration_preview`、`..._apply`、`..._verify`、`..._undo`。
+- **Dashboard 作息 tab**：当前 A 配置与只读预测（时区/日期/常规与临时窗口/计划静默状态/预计心跳）、自然语言/字段预览、取消预览、确认保存、旧 rhythm 迁移预览、修改记录撤销；中英字典与 source/dictionary 断言。
+- **旧 rhythm 兼容**：只读展示旧 sleep/wake，迁移须显式选时区，迁移先预览；apply/undo 从不改旧 rhythm.json。无配置时旧 rhythm 不会冒充 A 生效来源。
+- **状态**：取消/预览不写盘；过期/旧 revision/写失败/后续修改冲突都有结构化错误且不覆盖；撤销恢复原 A 配置 exact text（原先没有 A 配置则移除）；`grantsSchedulingAuthority:false`、`heartbeatEnabled:false` 始终如此。
+- **A1-01 修复**：`resolveAt` 遇首尾相接窗口沿链找到真正下一次清醒边界（前1ms/边界/后1ms 都静默，下一次 25 日 07:00，心跳仍 07:30）；1 分钟间隔仍显示真实清醒。
+- `npm run a2:demo` 隔离演示完整 取消→确认保存→重启读回→Dashboard 核对→撤销；`docs/4.2/4.2.0-a2-routine-config.md` 记录操作与失败数据状态。
+- **独立复审加固**：cancel/apply/undo 同实例串行队列 + 计划历史锁，取消与写入不能同时成功；迁移预览记下旧 `state.revision`/source，apply 时源已变返回 `stale-migration-source`；Agent apply/undo 审批摘要显示完整 before/after（常规时间、时区、每条临时窗口本地时间、预览周期/锚点）；`validateRoutineConfig` 对全部 overrides 做邻域重叠校验（不依赖32日预测地平线）；snapshot 的 heartbeat 区分 `a2Activation/schedulingAuthority` 与宿主只读 `observed:{status,taskCount}`；Dashboard 显示 historyWarning、宿主观测与预览本地日期时间并补齐 tabpanel ARIA；DST ambiguous 提示不再承诺不存在的偏移选择。
+- **二轮复核补充**：重叠校验覆盖 override 实际起止日期（长跨度不再漏 D+2 及以后）；迁移写入后再次核对旧 rhythm source/revision，若在写窗口内被改则回滚新 A 配置并返回 `stale-migration-source`；自然语言将“睡醒”识别为醒来、“晚上 12 点”映射 00:00；新增相应回归。
+
+### A2 复审 P2 修复与 A3 隔离验证
+
+- **A2-01 旧预览误提交**：任何输入变更/开始新预览/失败/过期/stale-plan/config revision 变化都清旧 plan；空请求或失败后需重新成功预览才能确认；确认卡显示预览周期/锚点/起算/时区/窗口。
+- **A2-02 点半**：`点半`=30 分；“11点30”悬空分钟返回 `incomplete-minute-in-request`，不再静默为整点；常规/今晚/明晚/空格测试。
+- **A2-03 跨午夜预览锚点**：以 `updatedAt` 本地日期为固定预览起算基准（非每天 now 重算）；输出 `referenceUtcMs/referenceLocalDateTime`；23:59:59.999 与 00:00:00 都指向 00:30，95分钟/柏林春令时保持锚点 UTC；A3 真实 anchor 另取授权成功 UTC。
+- **A2-04 历史代次异常**：`undo.availableNow/survivesRestart` 与 `plan.undoAvailable` 必须要求 epochKnown；Dashboard 只对 `undoAvailable:true` 显示撤销；直接撤销/先查询/重启后都 `plan-not-found`。
+- **A3 隔离 gate/harness（首轮，后被 anchor 版本扩展）**：`src/core/a3-delivery-gate.js` 在合成 sink 前校验 config revision/任务归属/目标 session/授权状态/authorizationVersion/静默/精确 due；`src/host/a3-isolation.js` 提供授权、pause/resume、revoke、手动停删、入队、`processDue`、重启对账、只读 status。**没有 DSH schedule 调用、没有真实任务/消息**；入队或 simulatedSinkCalls 不等于用户收到消息。首轮 demo 曾走授权→通过触发→入队再撤权→暂停恢复旧回调 stale→静默→手动停删→配置切换→重启 overdue；当前 runner 为下方 anchor 版本（真实任务改动数=0，合成 sink 调用=2）。
+- **A3 独立复核加固**：gate 增加 callback/task/activation 三方 taskId 绑定、task.sessionId 必填、task.enabled/paused/status 停用拒绝（`task-id-mismatch`/`task-session-mismatch`/`task-disabled`）；新增 `simulateTaskPause/Resume`（任务停用手动建模，与授权 pause、删除分开）；所有 ledger mutation 经 state-file 锁并重读；合成 sink 前先持久化 `sink-claimed/sinkClaims`，claim 落盘失败不调用，claim 后最终落盘失败不重放，两实例并发只有一个 sink。新增这些回归与 demo 步骤。
+- **A3-01 宿主上下文**：新增 `src/host/a3-host-context.js`（不属于 config/ledger）：稳定 hostId、宿主路径→configIdentity 映射、host-scoped ledgerIdentity、撤权墓碑。activation/task/callback 都捕获三种身份，gate 每次从当前 hostContext 重算并核对；同目录/新路径复制 config+ledger、仅复制 ledger、换宿主、撤权后恢复旧账本都被拒（config-identity-changed/ledger-identity-changed/host-identity-mismatch/authorization-revoked）；正常重启保留，activationId 随机且旧账本不回滚 tombstone。**此 hostContext 为隔离替代，不是真实 DSH 身份证明。**
+- **A3-02 anchor 周期与去重**：`authorize({sessionId,intervalMinutes})` 以授权成功 UTC 为 anchor；`nextDueAt`/`scheduleNextPeriod` 由 anchor+cadence 算出下一周期（不使用调用方 due 或 A2 preview 周期）。稳定 `periodId` 含 host/config/ledger identity、activation/task、authorizationVersion、dueAtUtcMs；锁内持久 periods，重复入队/两实例并发/重启后重复均只一条 callback、至多一次合成 sink；不同合法周期各一次。
+- **真实宿主投递前拦截审计**：读取安装的 `@deepseek-ai/dsh-schedule` 0.3.0-rc.4 源码；`send()` 先 `agent.followup(message)` (runtime.ts:389) 再 `sessions.flush` (393)，runtime 无 `ctx.emit`，唯一 `schedule/resolve-agent` waterfall (index.ts:78, runtime.ts:499) 只传 sessionId，无 taskId/授权/身份上下文。结论：**没有可靠受支持的 pre-visible gate，停止真实接入**；未创建真实 schedule 任务、未读真实任务列表、未测真实计划/实际触发时差。只读证据见 `Soulheart-4.2.0-A4-host-probe.log`。
+- **A3 独立复核 R1 加固**：hostContext 由仅查墓碑升级为权威签发/登记 activation（host-issued id、config/ledger/session/task/configRevision/anchor/interval/authVersion/status）；gate 校验 `hostActivation` 登记，改写旧账本 activationId 得 `activation-not-registered`，字段/版本不符拒绝；resume 的 authVersion 由 host 递增；pause/resume/revoke 验证上下文。`status()` 改用只读 peek（不写 config mapping）；authorize 拒绝 NaN now。新增篡改 UUID/登记不匹配/只读 status 回归。
+
+### A3 迟到宽限、A4-02 与 DSH rc.5 兼容（2026-12-24）
+
+- **5秒迟到宽限（用户明确许可）**：`A3_LATE_DELIVERY_GRACE_MS=5000`；普通 `processDue` 早到仍 not-due，`due..due+5000ms` 可交付一次，`due+5001ms` 起仍为 overdue 不补发；不可由 config/ledger/callback 放大。
+- **A4-02 重启对账修复**：`reconcileAfterRestart` 使用恢复专用 gate；发现并修复恢复时旧 queued callback 在4ms/2s/5s迟到内被 allowed 的漏口。恢复路径任何 `now > due`（哪怕1ms）都 overdue/missed、sink=false；普通路径保留5秒宽限。同延迟 [4,2000,5000,5001]ms 矩阵、重复对账0、未来周期只 allowed 一次均有回归。A3 20/20、全量258/258。
+- **A4-02 结项（Lumen 独立复核，2026-12-24）**：对提交 `f246a9f` 的定向复核判定通过，建议关闭该 P1；独立 A3 20/20，14组普通/恢复时点补充复测一致。归档日志改用含 A4-02 回归的258项日志（`docs/evidence/a4-02-closure/final-check-258-f246a9f.log`）；旧256项附件不作为最终计数。
+- **DSH 0.3.0-rc.5 兼容 smoke**：rc.5 先拒绝精确 `engines.dsh=0.3.0-rc.4`（incompatible-version），改为 `^0.3.0-rc.4` 后临时 `sdk-minimal` profile 安装成功，dump 含 Soulheart 行，brief boot exit0/stderr空；rc.5 A4 live 的3次合成心跳、暂停/撤权/静默独立拒绝与重载旧due overdue+新allowed结果与 rc.4 一致。见 `docs/4.2/4.2.0-a4-live-heartbeat.md`、`docs/evidence/dsh-rc5-compat/`。仅 Windows 安装/启动/A4 smoke，不是 rc.5 完整 UI 验收。
+
+### A 模块产品化 — 正式内部心跳入口（2026-12-24；首轮 b2f9f8e）
+
+- **正式 Host 心跳服务** `src/host/a-heartbeat-service.js`：默认关闭；A 配置保存/撤销/恢复与持续授权分离；Dashboard RPC `confirm:true` 或 Agent 工具 Host `allowed-once` 才可 authorize/pause/resume/cancel；Agent 会话取可信 `exec.agent.session.id`，模型不能自选会话或自造审批。真实 Host `ctx.timer.timeout` 通过可选 `ctx.get('timer')` 使用；`ctx.effect` dispose；已有 provider 时重复 apply 不重复注册。
+- **启动先对账**：`reconcileAfterRestart` 后 arm；普通 0–5000ms 宽限保持，重启任何正迟到 missed。配置修订/会话失效自动暂停并阻止 resume；旧账本恢复不能复活已撤权计划；清理先 revoke 再 disarm，disarm 失败返回 `timer-cleanup-failed` 且不谎报完成。
+- **两个入口**：Routine Dashboard 加 A 心跳卡（状态/原因、范围、会话/周期、授权说明确认、下一次正式计划、最近结果、暂停/恢复/取消）；新增 5 个 Agent 工具（status 只读，其余 Host approval）。保存/撤销配置时预览与历史提示现有授权将暂停、需重新确认，不自动启用新计划；配置管理在 timer 不可用时仍加载。
+- **验证**：`tests/a-heartbeat-service.test.mjs` 10 项、`a-heartbeat-tools.test.mjs` 2 项、RPC/UI/host-registration 增补；全量 **273/273**（Node24.21）。隔离真实 DSH 0.3.0-rc.5 多进程 live：默认off→确认授权→退出→重启旧due+2583ms仍 missed（0 accepted）→下一合法due +3ms accepted 1→暂停持久→取消 revoked→恢复旧ledger被host tombstone拒绝；另 reload live 验证 duplicate sameProvider/onlyOneTimer、卸载后provider消失、重载后同due只 accepted 1。详见 `docs/4.2/4.2.0-a-productization.md`、用户指南与 `docs/evidence/a-product-live/`。未验证：真实浏览器点击式 UI、系统休眠、硬杀/断电、其他 0.3.x/Linux/macOS、真实用户数据/消息。
+
+### A 模块产品化复核修复 — A-PROD-01 / A-PROD-02 / A-EVID-03（2026-12-24；受测修复提交 81efeee）
+
+- **A-PROD-01（P1）**：普通 `processDue` 和启动 `reconcileAfterRestart` 接收前，用当前 active activation 的 activationId/sessionId 读取宿主会话校验快照并传给 A3 gate；会话缺失/查询失败/快照不匹配均阻止接收并保留原因。`inspect` 仍在拒绝后自动暂停显示 health；不再依赖先调用 `viewState`。A3 gate 的 `sessionCheck` 是可选参数，隔离旧测试默认不变。
+- **A-PROD-02（P1）**：账本缺失但 Host context 仍有同 host/config/ledger 绑定的 live 授权时，view 显示 `needs-attention / host-authorization-without-ledger`、仅可取消、禁止直接重新授权。`cancel` 先按精确绑定持久撤销 Host 授权（写 status=revoked、revokedAt、revoked 集）再清 timer，返回 `recoveredHostAuthorizationWithoutLedger:true` + activationId；真正首装重复取消仍 `alreadyOff`，其他 config/ledger 的授权不受影响；恢复旧 ledger 后再启动仍 off/authorization-revoked、无 timer、0 accepted。
+- **A-EVID-03（P2）**：live runner 在造证据前记录 `testedCommit`、`worktreeAtStart`，安装后计算实际安装包 runtime digest（45 files，sha256 9353af87…）并随四阶段/ reload 结果同一 buildIdentity。修复后 live 从干净 `81efeee05803ca43366bf89e301e8b9186fd17aa` 启动：旧 due 重启后 missed（0 accepted，start view oldDue+2742ms）、下一合法due +14ms accepted 恰1次、pause 跨进程保持、cancel revoked、旧ledger恢复 off/revoked；reload 同 digest / duplicate sameProvider+onlyOneTimer / 重载后 +13ms accepted恰1次。
+- **验证**：`tests/a-heartbeat-service.test.mjs` 12项（新增 A-PROD-01 五路径组、A-PROD-02 完整反例组）；全量 **275/275**（Node24.21）。新证据 `docs/evidence/a-product-live/run-20261224054216/`、`reload-20261224054435/`；详见 `docs/4.2/4.2.0-a-review-fix.md` 与 `final-check-275.log`。Lumen 环境的6项 baseline quarantine/rename 差异本机未复现，保留为环境差异。未重新验证项与原边界相同（真实浏览器 UI、系统休眠、硬杀/断电、其他版本/平台、真实数据消息）。
+
+## [4.1.1] - 2026-12-23 (not separately released; included in 4.2.0)
+
+> 状态：4.1.1 未单独发布；未单独打 tag 或 npm publish。其修复随 4.2.0（2026-12-24）交付。
+
+### Fixed
+
+- **SH-001 — 历史记录一致性**：setup / schedule / daily 的 preview→apply→undo 历史改为按文件锁事务化、按 planId 增量合并；两个并发实例的历史记录不会互相覆盖，清空后旧实例的迟到提交/撤销不能复活已清除记录。清空代次只由 clear/reset 改变；历史文件删除的旧语义不变，清空边界保存在无正文的 `.clear-epoch.json` 标记中。
+- **SH-002 — 历史留存回执**：apply/undo 回执明确区分业务写入成功与历史实际留存（`history.status` / `history.persisted` / `undo.availableNow` / `undo.survivesRestart`）；无历史、损坏、写失败和按保留规则未留存不再被误报为“重启后仍可撤销”。
+- **SH-004 — 过期预览占用**：setup / schedule / daily 的过期预览在访问时清理，不再保留 before/after 正文；有效预览上限 100，超限返回 `preview-limit-reached`。
+- **SH-006 — 无历史模式接口**：无历史文件的 `clearHistory` / `resetHistory` 返回明确无操作结果，不再抛 TypeError；其 `save` 不再被解释为已持久化。
+- **SH-005 — H/F 规范对齐（兼容性调整）**：H 改名为“记忆管理与长期理解”，F/H 移除 `dsh-memory-engine` 依赖与旧 `memory_save`/睡前小记职责说明，改为 Soulheart 自主记忆方向与“仅在授权内向 H 共享”；client 中英文提示不再要求第三方记忆插件。`requiresMemory` 字段与 schema 暂保留以兼容旧清单/校验器。
+- **R2-01/02 回归**：清空代次不再因普通提交递增；clear 的旧文件删除契约和重复清空 `cleared:false` 保持兼容；新增单进程与 Windows 跨进程并发、清空中断、双撤销与旧实例回写回归。
+- **R3-01 — 清空代次可信校验（P1）**：三个计划服务为每条已载入/已提交的持久记录保留来源代次；列表、详情、验证和撤销先核对当前代次。外部清空后（即使随后损坏账本、再 reset）旧缓存不能展示、撤销或写回；移除 reset 后重用旧缓存的兼容例外，保留同一代次的损坏恢复正例。
+- **R3-02 → R4-02 — 回执与实际撤销一致**：保存成功、同代可信的 failed / blocked（epoch 已知）以及 disabled 记录按各自真实能力给出 `availableNow`；`not-retained` 与 epochUnknown 明确为 `availableNow:false`，直接撤销、先查询再撤销、Dashboard 与重启路径一致。setup 补上与另两域一致的 `undo` 回执。
+- **R3-03 — 并发预览上限**：三域在异步计算完成后、插入前同步复检容量；并发 105 次最多成功 100 次，其余 `preview-limit-reached`，过期清理后名额可复用。
+- **R3-04 — 代次标记损坏保护**：区分 epoch 标记异常与正文损坏；`history-epoch-invalid` / `history-epoch-unreadable` 时 `reset`/`clear` 返回 `history-epoch-unresolved` 且不改文件、不隔离健康账本；client 显示独立提示并隐藏隔离按钮。
+- **R3-05 — 可控时钟**：history 的 30 天保留窗口使用服务注入的同一时钟；新增 cutoff 前/恰好/后 1ms 与不同宿主日期测试，避免测试随系统日期漂移。
+- **R4-01 — 跨域清空/重置预检与部分完成回执（P1）**：clear/reset 生成任何变更前先检查三个目标域；任一域代次未知（或 clear 遇到 blocked）整体拒绝并保持所有文件不变。通过后逐域锁内执行并记录 `executed/changedFiles/stage/markerWritten/clearEpoch`；任一失败则报告 `partial`、`changedFiles`、`failedDomain`、`changedDomains`、`notAttemptedDomains`、逐域 `results` 与安全重试提示；标记已写而删除/隔离失败不再报成“未改文件”。
+- **R4-02 — 两种剩余的不可兑现回执**：apply 时 epoch 标记未知、或记录被保留规则裁剪，不再承诺立即可撤销（不登记可信缓存、`availableNow:false`）；直接调用、先 list/describe、changes.undo 和重启后的实际撤销一致。
+- **R4-03 — 运行中逐域告警**：history 的当前读告警与上次写入失败分开保存，snapshot/list 实时刷新（损坏与修复无需重启）；快照新增 `historyWarnings`（按域、read/write），旧 `historyWarning` 取最高优先级（epoch 先于普通损坏）。UI 按域显示；epoch 异常时隐藏 reset/clear；普通读取损坏仍可 reset；部分完成回执会刷新并展示失败域/未执行域。
+- **R5-01 — 隔离未完成/崩溃恢复（P1）**：损坏历史和重置顺序改为“写 content-free `.reset-pending.json` → 隔离改名并校验原件 SHA-256 → 推进 clear-epoch → 删除 pending”。改名/校验/epoch/清理任一中断，重启后仍以 `history-reset-incomplete` 阻塞、epoch 不可信、旧缓存不能回退，新写与 clear 不能覆盖原件；再次 reset 从 pending 恢复并保留/核验隔离副本。此前“代次先推进，隔离失败后重启把旧账本当已清空”的 R5-01 路径已封闭。
+- **R5-02 — 操作返回快照的告警字段**：普通 snapshot 与所有 RPC mutation 的嵌套 snapshot 共用 `changeService.viewState()`，同时带 `changes`、`historyWarning`、`historyWarnings`；再次直接 snapshot/修复标记后字段与按钮一致。
+- **R5-03 — 刷新失败不覆盖操作回执**：History reset/clear 先设置并展示操作结果（成功、预检拒绝、部分完成及已改/未执行域），再独立刷新 snapshot；刷新失败只追加“请手动刷新，不要重复操作”的提示，不再被 `historyClearFailed` 等覆盖。
+- **R6-01 — 恢复不覆盖唯一隔离副本（P1）**：有 pending 时的恢复先比对原路径、目标隔离路径的存在性与内容；两者都在（即使相同）或任一不符都返回 `history-reset-conflict` 且不改文件；仅原件在时必须经尺寸/SHA-256 核验且目标不存在才改名；仅目标在时同样双核验；两者都缺则 `recovery-missing`。重试/重启均不能覆盖证据。
+- **R6-02 — 隔离按事件顺序保留五份（P1）**：新增无正文的 `<history>.quarantine-index.json` 记录隔离事件顺序；每次成功隔离把已核验的当前副本追加并保护，裁剪只删最旧的五个以前事件，当前隔离路径不会出现在 `removedQuarantines`。旧文件无 index 时用 mtime/名称引导；原文件的未来/倒序/相同时间戳不再决定去留。
+- **R6-03 — 清空代次单调与双校验**：恢复只接受前一代（`nextEpoch-1`）或目标代（`nextEpoch`），只在前一代时写新值；更高代、不相邻旧代、不可读/无效代次都返回 `epoch-conflict` 且不回写更低值、不删 pending；隔离原件须同时匹配 `originalSize` 与 `originalSha256`。
+- **R6-04 — 本次写入与既有 pending 分开计数**：pending 文件损坏（无效 JSON/字段缺失/不可读）报 `history-reset-pending-invalid`，reset 返回 `pending-invalid` 且本次 `changedFiles:false`、聚合不把它算入 `changedDomains`/`partial`；先前域确实改动时仍如实汇总。UI 对损坏 pending 隐藏隔离按钮并给“保留文件、核对来源”提示，不再建议盲重试；聚合新增 `failureStage` 供该判断。
+
+### Tests
+
+- `tests/history-consistency.test.mjs`：双实例合并、跨实例清空/撤销、并发撤销、apply 回执四态、保留裁剪、预览清理/上限、无历史契约、清空中断恢复与 Windows 跨进程提交；补齐 R3-01 三域清空+损坏（reset/不 reset/重启）、服务层写入后并发清空、R3-02/R4-02 三域六状态×四条撤销路径、R3-03 并发 105、R3-04 代次异常交叉矩阵、R3-05 共享时钟；R4-01 三域×invalid/unreadable×首中末预检矩阵、clear/reset I/O 故障注入与部分完成、R4-03 运行中损坏→修复→刷新、多域告警优先级。
+- `tests/change-history.test.mjs`：更新 reset 后旧缓存失效、写失败现在区分 read/write 告警的预期，新增 R3-05 30 天边界（不同宿主日期）、R4-03/R5-03 按域告警、R5 刷新失败/隔离未完成 UI 文案断言。另补不 reset 时重启后新写不回旧正文、备份缺失的 schedule 用例。全量 `npm run check`：201/201 通过。
+- R5 新回归：`tests/history-consistency.test.mjs` 三域×无效条目/重复 ID/非法 JSON×隔离改名失败矩阵、pending 恢复、代次推进后中断恢复、旧缓存拒绝/新写 blocked/clear 预检拒绝；`tests/rpc.test.mjs` 的 mutation nested snapshot 带全部告警字段。
+- R6 新回归：三域×六种双文件存在/内容组合的恢复不覆盖冲突矩阵、三域六次实际隔离的时间逆序/相同/未来 mtime 与第七次恢复路径的「最新五份按事件序」、三域×六种代次/长度冲突、三域×四种损坏 pending 与聚合先前域已改仍如实 partial。`tests/change-history.test.mjs` 更新 R6 新 UI 条件断言。
+
 ## [4.1.0] - 2026-12-21
 
 > 状态：**2026-12-21 正式发布**。GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0>；npm：`dsh-whale-soulheart@4.1.0`（latest）。

@@ -1,0 +1,18 @@
+{
+  "soulheart/config.json": {
+    "exists": true,
+    "sha256": "05f9a1b61195c7e125259320f51491d3ce42cbb6eaf6883c681b2cfec1846841"
+  },
+  "soulheart/setup-plan-history.json": {
+    "exists": true,
+    "sha256": "131d063beaf08ee4e2785e7d422c8472f2c5308b4d7705bb7256fd621b0066b0"
+  },
+  "user-data/rhythm.json": {
+    "exists": true,
+    "sha256": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927"
+  },
+  "user-data/rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1": {
+    "exists": true,
+    "sha256": "e077118c45367be783ed5710ef0a24a69de70243bd70f799027435948843cddc"
+  }
+}

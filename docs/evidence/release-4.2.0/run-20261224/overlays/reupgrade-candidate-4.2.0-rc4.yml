@@ -1,0 +1,6 @@
+- insert:
+    - id: soulheart-release-reupgrade-candidate-4.2.0-rc4
+      name: "file:///<REPOSITORY>/scripts/release-4.2.0/release-probe-driver.mjs"
+      config:
+        label: "reupgrade-candidate-4.2.0-rc4"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\reupgrade-candidate-4.2.0-rc4.json"

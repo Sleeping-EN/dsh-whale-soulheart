@@ -1,0 +1,175 @@
+{
+  "phase": "authorize",
+  "node": "24.22.3",
+  "electron": "44.11.5",
+  "syntheticSession": {
+    "id": "a-product-live-1798090941235",
+    "created": true,
+    "live": true
+  },
+  "before": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "observedAtUtcMs": 1798090941316,
+    "config": {
+      "status": "valid",
+      "revision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "15:42",
+      "wakeAt": "16:42",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": null,
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": null,
+    "sessions": [
+      {
+        "id": "a-product-live-1798090941235",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "unconfirmedAttempt": {
+    "ok": false,
+    "code": "confirmation-required"
+  },
+  "authorize": {
+    "ok": true,
+    "activation": {
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "sessionId": "a-product-live-1798090941235",
+      "authorizationVersion": 1,
+      "status": "active",
+      "anchorUtcMs": 1798090941317,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb",
+      "createdAt": 1798090941317,
+      "updatedAt": 1798090941317
+    },
+    "nextDueAtUtcMs": 1798091001317,
+    "authorizationVersion": 1,
+    "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a"
+  },
+  "after": {
+    "phase": "active",
+    "reason": "authorized",
+    "observedAtUtcMs": 1798090941340,
+    "config": {
+      "status": "valid",
+      "revision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "15:42",
+      "wakeAt": "16:42",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "sessionId": "a-product-live-1798090941235",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798090941317,
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "status": "active",
+      "createdAt": 1798090941317,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798091001317,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798091001317,
+    "nextCandidateDueAtUtcMs": 1798091001317,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": false,
+      "canPause": true,
+      "canResume": false,
+      "canCancel": true
+    },
+    "sessionId": "a-product-live-1798090941235",
+    "sessions": [
+      {
+        "id": "a-product-live-1798090941235",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "dueAtUtcMs": 1798091001317,
+  "ok": true,
+  "buildIdentity": {
+    "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+    "worktreeAtStart": "clean",
+    "worktreeStatusAtStart": [],
+    "installedRealpathMatchesRepo": true,
+    "runtimeDigest": {
+      "sha256": "9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "recordedAt": "2026-12-24T05:42:18.593Z"
+  },
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

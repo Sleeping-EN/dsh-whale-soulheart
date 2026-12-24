@@ -1,0 +1,224 @@
+{
+  "startedAtUtcMs": 1798094934629,
+  "before": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "authorization": null,
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "lastResult": null
+  },
+  "sessionId": "release-4-2-rollback-1798094934632",
+  "afterSession": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "authorization": null,
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "lastResult": null
+  },
+  "authorize": {
+    "ok": true,
+    "activation": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "authorizationVersion": 1,
+      "status": "active",
+      "anchorUtcMs": 1798094934655,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "621c31e2-2ea2-47a9-88c6-054fd91c6006",
+      "configIdentity": "a3-config-272bc53a-4975-4f0f-9582-a0a28821e6e2",
+      "ledgerIdentity": "b402e42f9c0c671570c5d6d8884dad2d88253b93f25c19bf79cc9dfd25f4a96e",
+      "createdAt": 1798094934655,
+      "updatedAt": 1798094934655
+    },
+    "nextDueAtUtcMs": 1798094994655,
+    "authorizationVersion": 1,
+    "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f"
+  },
+  "afterAuthorize": {
+    "phase": "active",
+    "reason": "authorized",
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798094994655,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798094994655,
+    "authorization": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798094934655,
+      "authorizationVersion": 1,
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "status": "active",
+      "createdAt": 1798094934655,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "lastResult": null
+  },
+  "cancel": {
+    "ok": true,
+    "status": "revoked",
+    "activation": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "authorizationVersion": 1,
+      "status": "revoked",
+      "anchorUtcMs": 1798094934655,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "621c31e2-2ea2-47a9-88c6-054fd91c6006",
+      "configIdentity": "a3-config-272bc53a-4975-4f0f-9582-a0a28821e6e2",
+      "ledgerIdentity": "b402e42f9c0c671570c5d6d8884dad2d88253b93f25c19bf79cc9dfd25f4a96e",
+      "createdAt": 1798094934655,
+      "updatedAt": 1798094934678,
+      "revokedAt": 1798094934678
+    }
+  },
+  "afterCancel": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "authorization": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798094934655,
+      "authorizationVersion": 1,
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "status": "revoked",
+      "createdAt": 1798094934655,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": 1798094934678
+    },
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "lastResult": null
+  },
+  "settled": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "authorization": {
+      "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+      "sessionId": "release-4-2-rollback-1798094934632",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798094934655,
+      "authorizationVersion": 1,
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "status": "revoked",
+      "createdAt": 1798094934655,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": 1798094934678
+    },
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "lastResult": null
+  },
+  "ok": true,
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "label": "a-heartbeat",
+  "nextActivation": 1,
+  "nextTask": 2,
+  "nextCallback": 4,
+  "nextAuthorizationVersion": 1,
+  "activations": {
+    "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86": {
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb",
+      "sessionId": "a-product-live-1798090941235",
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "anchorUtcMs": 1798090941317,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "paused",
+      "createdAt": 1798090941317,
+      "updatedAt": 1798091061924,
+      "pausedAt": 1798091061924
+    }
+  },
+  "currentActivationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+  "tasks": {
+    "soulheart-a-heartbeat-plan-1": {
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "sessionId": "a-product-live-1798090941235",
+      "exists": true,
+      "enabled": true,
+      "synthetic": true,
+      "createdAt": 1798090941317,
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb"
+    }
+  },
+  "callbacks": {
+    "a3-callback-1": {
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096",
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "sessionId": "a-product-live-1798090941235",
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb",
+      "dueAtUtcMs": 1798091001317,
+      "enqueuedAtUtcMs": 1798090941330,
+      "status": "missed",
+      "decidedAtUtcMs": 1798091003166,
+      "reason": "overdue"
+    },
+    "a3-callback-2": {
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "sessionId": "a-product-live-1798090941235",
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb",
+      "dueAtUtcMs": 1798091061317,
+      "enqueuedAtUtcMs": 1798091003180,
+      "status": "simulated-sink-called",
+      "decidedAtUtcMs": 1798091061331,
+      "reason": "allowed",
+      "claimedAtUtcMs": 1798091061331
+    },
+    "a3-callback-3": {
+      "callbackId": "a3-callback-3",
+      "periodId": "a3-period-b56beab0da339e1a9ad58630cbb28d35296bc0891acf8a818bf11a85cbc14f5b",
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "sessionId": "a-product-live-1798090941235",
+      "authorizationVersion": 1,
+      "configRevision": "de2bd18b85f4a7ff5d0d4c8c81b1d59e931f2aaa8deb8ad8316731158d017b6a",
+      "hostIdentity": "20c50699-6fc8-4985-8571-19863521c434",
+      "configIdentity": "a3-config-fb83beee-4aeb-4ebd-846b-8fe4c1498777",
+      "ledgerIdentity": "9b3a27bcba13d5f1f4e8345fa1099e7959f10b074164b34e3c2c2ee63a110ebb",
+      "dueAtUtcMs": 1798091121317,
+      "enqueuedAtUtcMs": 1798091061349,
+      "status": "queued"
+    }
+  },
+  "periods": {
+    "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096": {
+      "periodId": "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096",
+      "callbackId": "a3-callback-1",
+      "dueAtUtcMs": 1798091001317,
+      "createdAtUtcMs": 1798090941330
+    },
+    "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f": {
+      "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+      "callbackId": "a3-callback-2",
+      "dueAtUtcMs": 1798091061317,
+      "createdAtUtcMs": 1798091003180
+    },
+    "a3-period-b56beab0da339e1a9ad58630cbb28d35296bc0891acf8a818bf11a85cbc14f5b": {
+      "periodId": "a3-period-b56beab0da339e1a9ad58630cbb28d35296bc0891acf8a818bf11a85cbc14f5b",
+      "callbackId": "a3-callback-3",
+      "dueAtUtcMs": 1798091121317,
+      "createdAtUtcMs": 1798091061349
+    }
+  },
+  "sinkEvents": [
+    {
+      "callbackId": "a3-callback-2",
+      "atUtcMs": 1798091061331,
+      "simulatedOnly": true
+    }
+  ],
+  "counters": {
+    "simulatedSinkCalls": 1,
+    "sinkClaims": 1,
+    "blocked": 0,
+    "missed": 1
+  },
+  "audit": [
+    {
+      "event": "restart-reconciliation",
+      "atUtcMs": 1798090940351,
+      "simulatedOnly": true
+    },
+    {
+      "event": "activation-created",
+      "atUtcMs": 1798090941317,
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86",
+      "authorizationVersion": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798090941330,
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-9ef1c9f6f3fb2bf68b1618e923b303f238e58d58e20735efe3d405a609caa096",
+      "dueAtUtcMs": 1798091001317,
+      "simulatedOnly": true
+    },
+    {
+      "event": "delivery-blocked",
+      "atUtcMs": 1798091003166,
+      "callbackId": "a3-callback-1",
+      "reason": "overdue"
+    },
+    {
+      "event": "restart-reconciliation",
+      "atUtcMs": 1798091003166,
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798091003180,
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-bb431201b93087c86eefa9b29b25c385c86f5ff27e9c1881a0d036c2727d2b2f",
+      "dueAtUtcMs": 1798091061317,
+      "simulatedOnly": true
+    },
+    {
+      "event": "simulated-sink-called",
+      "atUtcMs": 1798091061331,
+      "callbackId": "a3-callback-2",
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798091061349,
+      "callbackId": "a3-callback-3",
+      "periodId": "a3-period-b56beab0da339e1a9ad58630cbb28d35296bc0891acf8a818bf11a85cbc14f5b",
+      "dueAtUtcMs": 1798091121317,
+      "simulatedOnly": true
+    },
+    {
+      "event": "authorization-paused",
+      "atUtcMs": 1798091061924,
+      "activationId": "a3-activation-6676f1c5-dbda-4b96-8f6b-bd5b00becd86"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+Already up to date
+
+dependencies:
++ dsh-whale-soulheart link:../../../../../../<workspace-dir>/workspace/soulheart
+
+Done in 31ms using pnpm v12.6.0

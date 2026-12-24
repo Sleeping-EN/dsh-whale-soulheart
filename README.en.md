@@ -10,9 +10,13 @@
 >
 > **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.1.0 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.2.0 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Current release (released 2026-12-21): 4.1.0** — [GitHub Release v4.1.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0) · [npm `dsh-whale-soulheart@4.1.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.1.0) — productization release: lets ordinary users install, initialize, customize, and keep using Soulheart; Document Mode and Plugin Mode work in parallel. See [CHANGELOG](CHANGELOG.md).
+**Current release (released 2026-12-24): 4.2.0** — [GitHub Release v4.2.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm `dsh-whale-soulheart@4.2.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) — centered on the independent A routine configuration (`a-routine.json`), shared preview/confirm-save/undo, and an **optional A internal heartbeat that is off by default**. Heartbeat requires a separate user confirmation, binds a Host session and interval, supports pause/resume/cancel, checks configuration and session validity, and does not backfill on restart. It never sends messages, wakes Agents, calls models, or creates native DSH schedule tasks (the native schedule route stays closed). The 4.1.1 fix line is included. See [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.en.md), [user guide](docs/4.2/4.2.0-user-guide.en.md), [A productization verification](docs/4.2/4.2.0-a-productization.md) and [review-fix report](docs/4.2/4.2.0-a-review-fix.md).
+
+**4.1.1 fix line (not released separately; shipped in 4.2.0):** history consistency and preview lifecycle fixes (SH-001/002/004/006) and related docs updates. It has no separate tag or npm package, and is not presented as a historical formal release.
+
+**Previous release (released 2026-12-21): 4.1.0** — [GitHub Release v4.1.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0) · [npm `dsh-whale-soulheart@4.1.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.1.0) — productization release: lets ordinary users install, initialize, customize, and keep using Soulheart; Document Mode and Plugin Mode work in parallel. See [CHANGELOG](CHANGELOG.md).
 
 **Previous documentation-sync release (2026-12-21): 4.0.5** — [GitHub Release v4.0.5](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.5) · [npm `dsh-whale-soulheart@4.0.5`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.0.5) — documentation-sync patch: updates the public 4.1 preview and release pointers; no runtime code changes.
 
@@ -41,13 +45,13 @@
 - Only verified scope is claimed; unverified capabilities are not presented as implemented
 
 **On memory-related capabilities:**
-A more complete Memory Core, Memory Bridge, and integration with a user’s existing memory environment belong to the **4.2 direction** and are out of scope for the 4.1 release. Earlier Multi-Provider Memory Compatibility materials are retained in the repository as input for the 4.2 direction; they are not a current 4.1 plan.
+The former 4.2 plan for a broader Memory Core, Memory Bridge and memory-ecosystem expansion was canceled (confirmed by Sheng En on 2026-12-23). H’s direction of autonomous memory and long-term understanding is retained, but in the 4.2 cycle it is early research only, with no feature-delivery commitment. Earlier Multi-Provider Memory Compatibility material is kept as historical reference only.
 
 See the [Roadmap](ROADMAP.md).
 
 ## 4.0.x previous release — dual-mode foundation (4.0.0 first release, 4.0.5 last maintenance)
 
-**The previous release is 4.0.5 (released 2026-12-21, documentation-sync patch); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4** (the exact `engines.dsh` pin). Other DSH versions and other platforms are not claimed as equivalent.
+**The previous release is 4.0.5 (released 2026-12-21, documentation-sync patch); 4.0.0 (released 2026-12-19) is the feature baseline.** Tested compatibility: **Windows + DSH 0.3.0-rc.4 and 0.3.0-rc.5**. `engines.dsh` is `^0.3.0-rc.4` (the 0.3.x prerelease line containing the tested rc.4/rc.5; this is not per-version acceptance of every later version). Non-Windows platforms are not claimed equivalent. rc.5 received install/startup smoke plus A4 lifecycle testing, not a full UI acceptance.
 
 **Implemented across 4.0.x (since the 4.0.0 feature baseline):**
 
@@ -61,10 +65,10 @@ See the [Roadmap](ROADMAP.md).
 
 - **Phase 0 is still 0/4.** Heartbeat management remains read-only (querying existing matching tasks); it does not create, renew, pause, modify, or delete tasks. A delivery does not prove the AI finished the turn.
 - **A–H are not all implemented** (table below). There is no full memory read/write or injection, no proactive communication, and no “all modules live” claim. These are not part of the current 4.1 scope either.
-- **There is no executable memory runtime.** 4.0.x has no executable Memory Provider Interface, adapter, first-party Memory Core, or memory runtime. `dsh-memory-engine` appears only in F/H protocol dependency metadata and old documentation. Memory Core, Memory Bridge and related work belong to the 4.2 direction, not to 4.1 delivery.
+- **There is no executable memory runtime.** 4.0.x has no executable Memory Provider Interface, adapter, first-party Memory Core, or memory runtime. The old F/H `dsh-memory-engine` dependency was removed from the manifest in 4.2.0; the old documentation is historical. H’s autonomous memory direction is retained, but the former 4.2 memory-expansion plan is canceled; the 4.2 cycle is early research only, with no feature-delivery commitment.
 - Concurrency/security limits: the Windows named pipe covers only cooperative Soulheart writers on the same machine and canonical real path; non-Windows has only the in-process queue. Hard links, UNC/cross-machine coordination remain unsupported; Windows symlink creation was not verified. External unlocked editors retain the final check-to-rename TOCTOU window. RPC stays within the DSH owner Connection boundary, not separate per-Agent/Session isolation; `confirm:true` is not authentication. See [write/RPC boundary](docs/candidate-4.0-write-and-rpc-boundary.md).
 
-## A–H module status (4.0.x)
+## A–H module status (4.0.x baseline; see [module status](docs/a-h-module-status.md) for the 4.2.0 A update)
 
 | Module | Actual 4.0.x status |
 | --- | --- |
@@ -75,9 +79,9 @@ See the [Roadmap](ROADMAP.md).
 | E Dates | Protocol field only; no reminders or scheduling |
 | F Diary | Protocol field only; waiting on Phase 0; no memory connection |
 | G Proactive style | Documentation protocol only; no scheduling or Agent injection |
-| H Memory integration | Waiting on Phase 0; no memory read/write/injection; the memory ecosystem belongs to the 4.2 direction |
+| H Memory management & long-term understanding | Waiting on early research; no memory read/write/injection; no third-party memory plugin is required |
 
-See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and is input for the 4.2 direction, not a 4.0.x runtime capability.
+See [A–H module status](docs/a-h-module-status.md) for the facts. [The module guide](docs/modules.md) is an early documentation-protocol draft; its `dsh-memory-engine`-specific dependency belongs to the older plan and was removed from the current manifest in 4.2.0. The old documentation is historical and not a 4.0.x runtime capability.
 
 ## Quick start
 
@@ -95,7 +99,7 @@ node scripts/document-mode.mjs set .\rhythm.json mood "今天很好"
 
 ### Plugin Mode (DSH native)
 
-Requires DSH 0.3.0-rc.4 (only Windows was tested for this release). Install the published `dsh-whale-soulheart@4.0.3` or the matching Release tarball through DSH's plugin management. The CLI form is similar to `dsh plugin --profile <profile> add dsh-whale-soulheart@4.0.3`; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup.
+Requires DSH 0.3.0-rc.4 or 0.3.0-rc.5 (tested on Windows; `engines.dsh` is `^0.3.0-rc.4`, other 0.3.x versions are not individually verified). **4.2.0 is published on npm and GitHub Releases**: for example `dsh plugin --profile <profile> add dsh-whale-soulheart@4.2.0`, or use the GitHub Release tarball; consult your DSH version for the exact command. Then open **Soulheart → Data source** in the sidebar and either choose an existing file or explicitly create/import one. A missing `rhythm.json` does not block startup. See the [user guide](docs/4.2/4.2.0-user-guide.en.md) for upgrade, data locations, and rollback.
 
 ## What Soulheart is
 
@@ -116,14 +120,14 @@ Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness
 | Document | Contents |
 | --- | --- |
 | [Documentation index](docs/README.md) | Entry point for all guides |
-| [Roadmap](ROADMAP.md) | 4.1 productization direction, scope, and current status |
+| [Roadmap](ROADMAP.md) | 4.2.0 and later direction, scope, and current status |
 | [Soulheart Protocol](protocol/README.md) | Shared Schema, module definitions, and extension rules |
 | [Document Mode](docs/document-mode.md) | File + CLI use without DSH and its limits |
 | [Soulheart 4.0 architecture](docs/candidate-4.0-architecture.md) | Released 4.0.0 dual-mode, compatibility, and migration design |
 | [A–H module status](docs/a-h-module-status.md) | What is partial, protocol-only, or waiting on Phase 0 |
 | [Final Release Gate report](docs/candidate-4.0.0-final-release-gate.md) | 4.0.0 review, platform verification, Electron revalidation, and limits |
 | [Round-6 evidence](docs/evidence/round-6-final-blockers/README.md) | Linux/Windows CI and Electron revalidation records |
-| [Changelog](CHANGELOG.md) | 4.0.0–4.0.3 release records and 4.1 development status |
+| [Changelog](CHANGELOG.md) | 4.2.0, 4.1, and 4.0.x release records |
 | [Contributing](CONTRIBUTING.md) | Issues, pull requests, and documentation rules |
 | [Versioning](docs/versioning.md) | Semantic Versioning rules |
 
@@ -131,7 +135,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current stable version: 4.1.0 (released 2026-12-21, 4.1 productization release).** The feature baseline is 4.0.0, released 2026-12-19; 4.0.5 is the previous documentation-sync release, 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current stable version: 4.2.0 (released 2026-12-24, A routine configuration and optional internal heartbeat; includes the 4.1.1 fix line).** The previous stable release is 4.1.0 (released 2026-12-21); the feature baseline is 4.0.0, released 2026-12-19. 4.0.5 is the previous documentation-sync release, 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

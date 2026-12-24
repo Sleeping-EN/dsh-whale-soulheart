@@ -18,6 +18,9 @@ import { createSchedulePlanService } from './schedule-plan-service.js';
 import { createDailyPlanService } from './daily-plan-service.js';
 import { createChangeService } from './change-service.js';
 import { createSoulheartAgentTools } from './agent-tools.js';
+import { createRoutineService, defaultRoutineConfigPath } from './routine-service.js';
+import { createAHeartbeatService } from './a-heartbeat-service.js';
+import { createHostSessionAccess } from './a-session-context.js';
 
 export const name = 'soulheart-prototype';
 
@@ -25,6 +28,9 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const packageMetadata = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
 
 export function apply(ctx) {
+  let alreadyProvided = false;
+  try { alreadyProvided = Boolean(ctx.get?.('soulheartHeartbeat')); } catch { alreadyProvided = false; }
+  if (alreadyProvided) return;
   const env = process.env;
   const settingsPath = defaultSettingsPath({ env });
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
@@ -40,15 +46,44 @@ export function apply(ctx) {
     dataService, historyPath: path.join(changeHistoryDir, 'daily-plan-history.json'),
   });
   const changeService = createChangeService({ setupService, scheduleService, dailyService });
+  const routineConfigPath = defaultRoutineConfigPath({ settingsPath, env });
+  const routineService = createRoutineService({
+    dataService,
+    configPath: routineConfigPath,
+    historyPath: path.join(changeHistoryDir, 'a-routine-plan-history.json'),
+  });
+  const hostSessions = createHostSessionAccess(ctx);
+  function timerTimeout(callback, delay) {
+    const timer = ctx.get?.('timer');
+    if (!timer || typeof timer.timeout !== 'function') {
+      const error = new Error('host timer is unavailable');
+      error.code = 'timer-unavailable';
+      throw error;
+    }
+    return timer.timeout(callback, delay);
+  }
+  const heartbeatService = createAHeartbeatService({
+    configPath: routineConfigPath,
+    ledgerPath: path.join(changeHistoryDir, 'a-heartbeat-ledger.json'),
+    hostContextPath: path.join(changeHistoryDir, 'a-heartbeat-host-context.json'),
+    now: () => Date.now(),
+    timerTimeout,
+    isSessionValid: hostSessions.isSessionValid,
+    listSessions: hostSessions.listSessions,
+  });
+  if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
+  ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   const rpcService = {
     ...dataService,
-    snapshot: async () => ({
-      ...(await dataService.snapshot()),
-      changes: changeService.list(),
-      historyWarning: changeService.historyWarning(),
-    }),
+    snapshot: async () => {
+      const data = await dataService.snapshot();
+      const view = changeService.viewState();
+      const routine = await routineService.viewState(data);
+      const heartbeatRuntime = await heartbeatService.viewState();
+      return { ...data, ...view, routine, heartbeatRuntime };
+    },
   };
-  registerSoulheartRpc(ctx, rpcService, changeService);
+  registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -56,12 +91,15 @@ export function apply(ctx) {
   ctx.inject(['tools'], (scope) => {
     const tools = scope.tools ?? scope.get?.('tools');
     if (!tools || typeof tools.register !== 'function') return;
-    const agentTools = createSoulheartAgentTools({ ctx, setupService, scheduleService, dailyService });
+    const agentTools = createSoulheartAgentTools({
+      ctx, setupService, scheduleService, dailyService, routineService, heartbeatService,
+    });
     const disposeTools = agentTools.register(tools);
     scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
   });
 
   // State reads are on-demand; there is no timer, file watcher or subscription
-  // to clean up. The RPC registration is a Cordis effect owned by ctx.
+  // to clean up. The formal heartbeat timer is disposed by the effect above.
+  void heartbeatService.start().catch(() => {});
   ctx.effect(() => () => {}, 'soulheart.state.read-only');
 }

@@ -1,0 +1,1390 @@
+{
+  "startedAt": "2026-12-24T06:48:40.830Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224",
+  "testedCommit": "9c4f7cc9b51a01bebcaf6fe05bc6e3e1358b2475",
+  "worktreeAtStart": "clean",
+  "worktreeStatusAtStart": [],
+  "candidate": {
+    "path": "<WORKSPACE>\\a-research\\release-4.2.0\\final\\dsh-whale-soulheart-4.2.0.tgz",
+    "sha256": "f18e8782d8dd1ad5d690482b02ab8fa98b9dbb5232f02043230c9b2c880dc2ae",
+    "bytes": 1814059
+  },
+  "prior": {
+    "path": "<WORKSPACE>\\a-research\\release-4.2.0\\prior\\dsh-whale-soulheart-4.1.0.tgz",
+    "sha256": "2f3b7eb4d1310625d12c0de128762d4c7448c10fe4b16d54c71229c16c5c8596",
+    "bytes": 1638472
+  },
+  "expected": {
+    "candidate": "4.2.0",
+    "prior": "4.1.0",
+    "dshRc5": "0.3.0-rc.5"
+  },
+  "nodeOuter": "24.21.0",
+  "dshNodeRuntime": {
+    "node": "24.22.3",
+    "acorn": "8.18.0",
+    "ada": "4.0.0",
+    "amaro": "1.1.11",
+    "ares": "1.34.9",
+    "brotli": "1.2.0",
+    "cldr": "48.0",
+    "icu": "78.2",
+    "llhttp": "9.4.4",
+    "merve": "1.2.2",
+    "modules": "149",
+    "napi": "10",
+    "nbytes": "0.1.4",
+    "ncrypto": "0.0.1",
+    "nghttp2": "1.70.0",
+    "nghttp3": "",
+    "ngtcp2": "",
+    "openssl": "0.0.0",
+    "simdjson": "4.6.11",
+    "simdutf": "7.7.0",
+    "sqlite": "3.54.1",
+    "tz": "2026e",
+    "undici": "7.30.2",
+    "unicode": "17.0",
+    "uv": "1.52.1",
+    "uvwasi": "0.0.23",
+    "v8": "15.2.124.45-electron.0",
+    "zlib": "1.3.2.1-motley",
+    "zstd": "1.6.0",
+    "electron": "44.11.5",
+    "chrome": "152.0.7977.169"
+  },
+  "npm": "11.19.0",
+  "fresh": {
+    "homeKind": "temporary DSH_HOME, fresh sdk-minimal profile",
+    "install": {
+      "status": 0,
+      "error": null
+    },
+    "installedVersion": "4.2.0",
+    "installedName": "dsh-whale-soulheart",
+    "dependencies": {
+      "dsh-whale-soulheart": "file:<WORKSPACE>/a-research/release-4.2.0/final/dsh-whale-soulheart-4.2.0.tgz"
+    },
+    "dumpHasSoulheart": true,
+    "runtimeDigest": {
+      "sha256": "89ccb21528c193522235c0775c0766f28d82c7181c5780ae56c51c2468060d6a",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "probe": {
+      "label": "fresh-candidate-rc5",
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\fresh-candidate-rc5.json",
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2559,
+      "result": {
+        "label": "fresh-candidate-rc5",
+        "atUtcMs": 1798094924608,
+        "heartbeatServicePresent": true,
+        "heartbeatView": {
+          "phase": "off",
+          "reason": "routine-config-missing",
+          "observedAtUtcMs": 1798094924610,
+          "config": {
+            "status": "missing",
+            "revision": null,
+            "code": null
+          },
+          "authorization": null,
+          "health": {
+            "ok": true,
+            "code": null
+          },
+          "timer": {
+            "armed": false,
+            "dueAtUtcMs": null,
+            "error": null,
+            "cleanupError": null
+          },
+          "nextDueAtUtcMs": null,
+          "nextCandidateDueAtUtcMs": null,
+          "recentResults": [],
+          "lastResult": null,
+          "sessions": [],
+          "sessionsError": null,
+          "sessionId": null,
+          "hostAuthorizationsWithoutLedger": 0,
+          "capabilities": {
+            "canAuthorize": false,
+            "canPause": false,
+            "canResume": false,
+            "canCancel": false
+          },
+          "lastReconcile": {
+            "ok": true,
+            "code": null,
+            "decisions": []
+          },
+          "internalEvents": {
+            "accepted": 0,
+            "recentAccepted": 0
+          }
+        },
+        "tools": {
+          "present": true,
+          "soulheartTools": [
+            "soulheart_daily_apply",
+            "soulheart_daily_preview",
+            "soulheart_daily_undo",
+            "soulheart_daily_verify",
+            "soulheart_heartbeat_authorize",
+            "soulheart_heartbeat_cancel",
+            "soulheart_heartbeat_pause",
+            "soulheart_heartbeat_resume",
+            "soulheart_heartbeat_status",
+            "soulheart_readiness",
+            "soulheart_routine_apply",
+            "soulheart_routine_migration_preview",
+            "soulheart_routine_preview",
+            "soulheart_routine_undo",
+            "soulheart_routine_verify",
+            "soulheart_schedule_apply",
+            "soulheart_schedule_preview",
+            "soulheart_schedule_undo",
+            "soulheart_schedule_verify",
+            "soulheart_setup_apply",
+            "soulheart_setup_preview",
+            "soulheart_setup_undo",
+            "soulheart_setup_verify"
+          ],
+          "readiness": {
+            "ok": true,
+            "readiness": {
+              "schemaVersion": 1,
+              "checkedAt": "2026-12-24T06:48:44.612Z",
+              "packageVersion": "4.2.0",
+              "overall": "needs-setup",
+              "nextStep": {
+                "kind": "initialize-safe-default"
+              },
+              "warnings": [],
+              "runtime": {
+                "node": {
+                  "version": "24.22.3",
+                  "minimumMajor": 22,
+                  "supported": true
+                },
+                "platform": {
+                  "name": "win32",
+                  "arch": "x64",
+                  "tested": true
+                },
+                "dsh": {
+                  "required": "^0.3.0-rc.4",
+                  "requirements": {
+                    "engines.dsh": "^0.3.0-rc.4"
+                  },
+                  "unmet": {},
+                  "requirementSource": "engines.dsh",
+                  "detected": "0.3.0-rc.5",
+                  "source": "installation-manifest",
+                  "status": "matches"
+                },
+                "npm": {
+                  "version": null,
+                  "source": null
+                },
+                "electron": "44.11.5"
+              },
+              "modes": {
+                "document": {
+                  "available": true,
+                  "requiredHost": false
+                },
+                "plugin": {
+                  "available": true,
+                  "requiredHost": true
+                }
+              },
+              "data": {
+                "status": "unconfigured",
+                "source": null,
+                "settings": "missing"
+              },
+              "initialize": {
+                "available": true,
+                "suggestedPath": "<REPOSITORY>\\rhythm.json"
+              }
+            }
+          }
+        }
+      },
+      "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\fresh-candidate-rc5.stdout.log",
+      "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\fresh-candidate-rc5.stderr.log"
+    },
+    "filesAfter": {
+      "config": false,
+      "routine": false,
+      "heartbeatHostContext": true
+    },
+    "ok": true
+  },
+  "upgrade": {
+    "upgradeHost": {
+      "version": "0.3.0-rc.4",
+      "cli": "isolated npm @deepseek-ai/dsh@0.3.0-rc.4"
+    },
+    "oldInstall": {
+      "status": 0,
+      "error": null
+    },
+    "oldVersion": "4.1.0",
+    "oldDependencies": {
+      "dsh-whale-soulheart": "file:<WORKSPACE>/a-research/release-4.2.0/final/dsh-whale-soulheart-4.2.0.tgz"
+    },
+    "oldRuntimeDigest": {
+      "sha256": "8610ea01a5ca00bf47a6182897ffa86e305b04a266ae763479e0c43dd9eb8bec",
+      "fileCount": 34,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "documentModeSet": {
+      "status": 0,
+      "backupFiles": [
+        "rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1"
+      ]
+    },
+    "baseline": {
+      "files": {
+        "soulheart/config.json": {
+          "exists": true,
+          "sha256": "05f9a1b61195c7e125259320f51491d3ce42cbb6eaf6883c681b2cfec1846841"
+        },
+        "soulheart/setup-plan-history.json": {
+          "exists": true,
+          "sha256": "131d063beaf08ee4e2785e7d422c8472f2c5308b4d7705bb7256fd621b0066b0"
+        },
+        "user-data/rhythm.json": {
+          "exists": true,
+          "sha256": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927"
+        },
+        "user-data/rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1": {
+          "exists": true,
+          "sha256": "e077118c45367be783ed5710ef0a24a69de70243bd70f799027435948843cddc"
+        }
+      },
+      "afterOldProbe": {
+        "ok": true,
+        "changed": [],
+        "missing": [],
+        "checked": 4
+      },
+      "afterUpgradeProbe": {
+        "ok": true,
+        "changed": [],
+        "missing": [],
+        "checked": 4
+      }
+    },
+    "oldProbe": {
+      "label": "upgrade-old-4.1.0-rc4",
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-old-4.1.0-rc4.json",
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2845,
+      "result": {
+        "label": "upgrade-old-4.1.0-rc4",
+        "atUtcMs": 1798094928318,
+        "heartbeatServicePresent": false,
+        "tools": {
+          "present": true,
+          "soulheartTools": [
+            "soulheart_daily_apply",
+            "soulheart_daily_preview",
+            "soulheart_daily_undo",
+            "soulheart_daily_verify",
+            "soulheart_readiness",
+            "soulheart_schedule_apply",
+            "soulheart_schedule_preview",
+            "soulheart_schedule_undo",
+            "soulheart_schedule_verify",
+            "soulheart_setup_apply",
+            "soulheart_setup_preview",
+            "soulheart_setup_undo",
+            "soulheart_setup_verify"
+          ],
+          "readiness": {
+            "ok": true,
+            "readiness": {
+              "schemaVersion": 1,
+              "checkedAt": "2026-12-24T06:48:48.330Z",
+              "packageVersion": "4.1.0",
+              "overall": "ready",
+              "nextStep": {
+                "kind": "view-overview",
+                "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+              },
+              "warnings": [],
+              "runtime": {
+                "node": {
+                  "version": "24.22.3",
+                  "minimumMajor": 22,
+                  "supported": true
+                },
+                "platform": {
+                  "name": "win32",
+                  "arch": "x64",
+                  "tested": true
+                },
+                "dsh": {
+                  "required": "0.3.0-rc.4",
+                  "requirements": {
+                    "engines.dsh": "0.3.0-rc.4"
+                  },
+                  "unmet": {},
+                  "requirementSource": "engines.dsh",
+                  "detected": "0.3.0-rc.4",
+                  "source": "installation-manifest",
+                  "status": "matches"
+                },
+                "npm": {
+                  "version": null,
+                  "source": null
+                },
+                "electron": "44.11.5"
+              },
+              "modes": {
+                "document": {
+                  "available": true,
+                  "requiredHost": false
+                },
+                "plugin": {
+                  "available": true,
+                  "requiredHost": true
+                }
+              },
+              "data": {
+                "status": "ok",
+                "source": {
+                  "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+                  "displayPath": "rhythm.json",
+                  "basis": "configured"
+                },
+                "settings": "ok"
+              },
+              "initialize": {
+                "available": false,
+                "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+              }
+            }
+          }
+        }
+      },
+      "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-old-4.1.0-rc4.stdout.log",
+      "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-old-4.1.0-rc4.stderr.log"
+    },
+    "upgradeInstall": {
+      "status": 0,
+      "error": null
+    },
+    "upgradedVersion": "4.2.0",
+    "upgradedDigest": {
+      "sha256": "89ccb21528c193522235c0775c0766f28d82c7181c5780ae56c51c2468060d6a",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "upgradedDumpHasSoulheart": true,
+    "candidateProbe": {
+      "label": "upgrade-candidate-4.2.0-rc4",
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-candidate-4.2.0-rc4.json",
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2804,
+      "result": {
+        "label": "upgrade-candidate-4.2.0-rc4",
+        "atUtcMs": 1798094931838,
+        "heartbeatServicePresent": true,
+        "heartbeatView": {
+          "phase": "off",
+          "reason": "routine-config-missing",
+          "observedAtUtcMs": 1798094931839,
+          "config": {
+            "status": "missing",
+            "revision": null,
+            "code": null
+          },
+          "authorization": null,
+          "health": {
+            "ok": true,
+            "code": null
+          },
+          "timer": {
+            "armed": false,
+            "dueAtUtcMs": null,
+            "error": null,
+            "cleanupError": null
+          },
+          "nextDueAtUtcMs": null,
+          "nextCandidateDueAtUtcMs": null,
+          "recentResults": [],
+          "lastResult": null,
+          "sessions": [],
+          "sessionsError": null,
+          "sessionId": null,
+          "hostAuthorizationsWithoutLedger": 0,
+          "capabilities": {
+            "canAuthorize": false,
+            "canPause": false,
+            "canResume": false,
+            "canCancel": false
+          },
+          "lastReconcile": {
+            "ok": true,
+            "code": null,
+            "decisions": []
+          },
+          "internalEvents": {
+            "accepted": 0,
+            "recentAccepted": 0
+          }
+        },
+        "tools": {
+          "present": true,
+          "soulheartTools": [
+            "soulheart_daily_apply",
+            "soulheart_daily_preview",
+            "soulheart_daily_undo",
+            "soulheart_daily_verify",
+            "soulheart_heartbeat_authorize",
+            "soulheart_heartbeat_cancel",
+            "soulheart_heartbeat_pause",
+            "soulheart_heartbeat_resume",
+            "soulheart_heartbeat_status",
+            "soulheart_readiness",
+            "soulheart_routine_apply",
+            "soulheart_routine_migration_preview",
+            "soulheart_routine_preview",
+            "soulheart_routine_undo",
+            "soulheart_routine_verify",
+            "soulheart_schedule_apply",
+            "soulheart_schedule_preview",
+            "soulheart_schedule_undo",
+            "soulheart_schedule_verify",
+            "soulheart_setup_apply",
+            "soulheart_setup_preview",
+            "soulheart_setup_undo",
+            "soulheart_setup_verify"
+          ],
+          "readiness": {
+            "ok": true,
+            "readiness": {
+              "schemaVersion": 1,
+              "checkedAt": "2026-12-24T06:48:51.843Z",
+              "packageVersion": "4.2.0",
+              "overall": "ready",
+              "nextStep": {
+                "kind": "view-overview",
+                "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+              },
+              "warnings": [],
+              "runtime": {
+                "node": {
+                  "version": "24.22.3",
+                  "minimumMajor": 22,
+                  "supported": true
+                },
+                "platform": {
+                  "name": "win32",
+                  "arch": "x64",
+                  "tested": true
+                },
+                "dsh": {
+                  "required": "^0.3.0-rc.4",
+                  "requirements": {
+                    "engines.dsh": "^0.3.0-rc.4"
+                  },
+                  "unmet": {},
+                  "requirementSource": "engines.dsh",
+                  "detected": "0.3.0-rc.4",
+                  "source": "installation-manifest",
+                  "status": "matches"
+                },
+                "npm": {
+                  "version": null,
+                  "source": null
+                },
+                "electron": "44.11.5"
+              },
+              "modes": {
+                "document": {
+                  "available": true,
+                  "requiredHost": false
+                },
+                "plugin": {
+                  "available": true,
+                  "requiredHost": true
+                }
+              },
+              "data": {
+                "status": "ok",
+                "source": {
+                  "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+                  "displayPath": "rhythm.json",
+                  "basis": "configured"
+                },
+                "settings": "ok"
+              },
+              "initialize": {
+                "available": false,
+                "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+              }
+            }
+          }
+        },
+        "migrationPreview": {
+          "ok": true,
+          "plan": {
+            "planId": "7164ad09-1607-4c0d-ac44-9576ee3dfa69",
+            "kind": "migrate-rhythm-routine",
+            "source": "legacy-rhythm",
+            "status": "previewed",
+            "createdAt": "2026-12-24T06:48:51.849Z",
+            "expiresAt": "2026-12-24T06:58:51.849Z",
+            "expired": false,
+            "targetPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\soulheart\\a-routine.json",
+            "before": {
+              "exists": false,
+              "revision": null
+            },
+            "after": {
+              "schemaVersion": 1,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:30",
+              "wakeAt": "07:30",
+              "overrides": [],
+              "preview": {
+                "intervalMinutes": 60,
+                "anchorLocalTime": "22:30"
+              },
+              "updatedAt": "2026-12-24T06:48:51.843Z"
+            },
+            "baseRevision": null,
+            "nowUtcMs": 1798094931844,
+            "requiresApproval": true,
+            "grantsSchedulingAuthority": false,
+            "heartbeatEnabled": false,
+            "undoAvailable": false,
+            "legacy": {
+              "sourcePath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+              "sourceRevision": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927",
+              "date": "2026-01-01",
+              "sleepAt": "23:30",
+              "wakeAt": "07:30"
+            },
+            "preview": {
+              "ok": true,
+              "profile": {
+                "sleepAt": "23:30",
+                "wakeAt": "07:30",
+                "timeZone": "Asia/Shanghai",
+                "crossDay": true
+              },
+              "nowUtcMs": 1798094931844,
+              "localDateTime": "2026-12-24T14:48:51",
+              "timeZone": "Asia/Shanghai",
+              "offsetMinutes": 480,
+              "phase": "awake",
+              "currentWindow": null,
+              "nextBoundary": {
+                "atUtcMs": 1798126200000,
+                "localDateTime": "2026-12-24T23:30:00",
+                "toPhase": "sleep-window"
+              },
+              "nextHeartbeat": {
+                "ok": true,
+                "atUtcMs": 1798122600000,
+                "atLocal": "2026-12-24T22:30:00",
+                "atLocalDate": "2026-12-24",
+                "timeZone": "Asia/Shanghai",
+                "anchorUtcMs": 1798122600000,
+                "intervalMs": 3600000,
+                "nowUtcMs": 1798094931844,
+                "skippedCount": 0,
+                "reason": "next-cycle",
+                "catchUp": false,
+                "strictAfterNow": true,
+                "search": {
+                  "localDays": 32,
+                  "startDate": "2026-12-24",
+                  "lastDate": "2027-01-24",
+                  "limited": false
+                }
+              },
+              "overrides": [],
+              "windows": [
+                {
+                  "id": "profile:2026-12-23",
+                  "windowStartDate": "2026-12-23",
+                  "source": "profile",
+                  "timeZone": "Asia/Shanghai",
+                  "startUtcMs": 1798039800000,
+                  "endUtcMs": 1798068600000,
+                  "startLocal": "2026-12-23T23:30",
+                  "endLocal": "2026-12-24T07:30",
+                  "requestedStartLocal": "2026-12-23T23:30",
+                  "requestedEndLocal": "2026-12-24T07:30",
+                  "startKind": "unique",
+                  "endKind": "unique",
+                  "startShifted": false,
+                  "endShifted": false,
+                  "startShiftedMinutes": 0,
+                  "endShiftedMinutes": 0,
+                  "valid": true
+                },
+                {
+                  "id": "profile:2026-12-24",
+                  "windowStartDate": "2026-12-24",
+                  "source": "profile",
+                  "timeZone": "Asia/Shanghai",
+                  "startUtcMs": 1798126200000,
+                  "endUtcMs": 1798155000000,
+                  "startLocal": "2026-12-24T23:30",
+                  "endLocal": "2026-12-25T07:30",
+                  "requestedStartLocal": "2026-12-24T23:30",
+                  "requestedEndLocal": "2026-12-25T07:30",
+                  "startKind": "unique",
+                  "endKind": "unique",
+                  "startShifted": false,
+                  "endShifted": false,
+                  "startShiftedMinutes": 0,
+                  "endShiftedMinutes": 0,
+                  "valid": true
+                },
+                {
+                  "id": "profile:2026-12-25",
+                  "windowStartDate": "2026-12-25",
+                  "source": "profile",
+                  "timeZone": "Asia/Shanghai",
+                  "startUtcMs": 1798212600000,
+                  "endUtcMs": 1798241400000,
+                  "startLocal": "2026-12-25T23:30",
+                  "endLocal": "2026-12-26T07:30",
+                  "requestedStartLocal": "2026-12-25T23:30",
+                  "requestedEndLocal": "2026-12-26T07:30",
+                  "startKind": "unique",
+                  "endKind": "unique",
+                  "startShifted": false,
+                  "endShifted": false,
+                  "startShiftedMinutes": 0,
+                  "endShiftedMinutes": 0,
+                  "valid": true
+                },
+                {
+                  "id": "profile:2026-12-26",
+                  "windowStartDate": "2026-12-26",
+                  "source": "profile",
+                  "timeZone": "Asia/Shanghai",
+                  "startUtcMs": 1798299000000,
+                  "endUtcMs": 1798327800000,
+                  "startLocal": "2026-12-26T23:30",
+                  "endLocal": "2026-12-27T07:30",
+                  "requestedStartLocal": "2026-12-26T23:30",
+                  "requestedEndLocal": "2026-12-27T07:30",
+                  "startKind": "unique",
+                  "endKind": "unique",
+                  "startShifted": false,
+                  "endShifted": false,
+                  "startShiftedMinutes": 0,
+                  "endShiftedMinutes": 0,
+                  "valid": true
+                }
+              ],
+              "localDate": "2026-12-24",
+              "referenceUtcMs": 1798094931843,
+              "referenceLocalDateTime": "2026-12-24T14:48:51",
+              "anchorUtcMs": 1798122600000,
+              "anchorLocalTime": "22:30",
+              "intervalMinutes": 60,
+              "grantsSchedulingAuthority": false,
+              "heartbeatEnabled": false
+            }
+          }
+        }
+      },
+      "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-candidate-4.2.0-rc4.stdout.log",
+      "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-candidate-4.2.0-rc4.stderr.log"
+    },
+    "aRoutineConfigSha256": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+    "ok": true,
+    "rollback": {
+      "authorizeCancelProbe": {
+        "label": "rollback-authorize-cancel-rc4",
+        "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-authorize-cancel-rc4.json",
+        "gotResult": true,
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "closeStatus": "stdin-eof-exit",
+        "elapsedMs": 3071,
+        "result": {
+          "startedAtUtcMs": 1798094934629,
+          "before": {
+            "phase": "off",
+            "reason": "not-authorized",
+            "timer": {
+              "armed": false,
+              "dueAtUtcMs": null,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": null,
+            "authorization": null,
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            },
+            "lastResult": null
+          },
+          "sessionId": "release-4-2-rollback-1798094934632",
+          "afterSession": {
+            "phase": "off",
+            "reason": "not-authorized",
+            "timer": {
+              "armed": false,
+              "dueAtUtcMs": null,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": null,
+            "authorization": null,
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            },
+            "lastResult": null
+          },
+          "authorize": {
+            "ok": true,
+            "activation": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "authorizationVersion": 1,
+              "status": "active",
+              "anchorUtcMs": 1798094934655,
+              "intervalMinutes": 1,
+              "taskId": "soulheart-a-heartbeat-plan-1",
+              "hostIdentity": "621c31e2-2ea2-47a9-88c6-054fd91c6006",
+              "configIdentity": "a3-config-272bc53a-4975-4f0f-9582-a0a28821e6e2",
+              "ledgerIdentity": "b402e42f9c0c671570c5d6d8884dad2d88253b93f25c19bf79cc9dfd25f4a96e",
+              "createdAt": 1798094934655,
+              "updatedAt": 1798094934655
+            },
+            "nextDueAtUtcMs": 1798094994655,
+            "authorizationVersion": 1,
+            "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f"
+          },
+          "afterAuthorize": {
+            "phase": "active",
+            "reason": "authorized",
+            "timer": {
+              "armed": true,
+              "dueAtUtcMs": 1798094994655,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": 1798094994655,
+            "authorization": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "intervalMinutes": 1,
+              "anchorUtcMs": 1798094934655,
+              "authorizationVersion": 1,
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "status": "active",
+              "createdAt": 1798094934655,
+              "pausedAt": null,
+              "resumedAt": null,
+              "revokedAt": null
+            },
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            },
+            "lastResult": null
+          },
+          "cancel": {
+            "ok": true,
+            "status": "revoked",
+            "activation": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "authorizationVersion": 1,
+              "status": "revoked",
+              "anchorUtcMs": 1798094934655,
+              "intervalMinutes": 1,
+              "taskId": "soulheart-a-heartbeat-plan-1",
+              "hostIdentity": "621c31e2-2ea2-47a9-88c6-054fd91c6006",
+              "configIdentity": "a3-config-272bc53a-4975-4f0f-9582-a0a28821e6e2",
+              "ledgerIdentity": "b402e42f9c0c671570c5d6d8884dad2d88253b93f25c19bf79cc9dfd25f4a96e",
+              "createdAt": 1798094934655,
+              "updatedAt": 1798094934678,
+              "revokedAt": 1798094934678
+            }
+          },
+          "afterCancel": {
+            "phase": "off",
+            "reason": "authorization-revoked",
+            "timer": {
+              "armed": false,
+              "dueAtUtcMs": null,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": null,
+            "authorization": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "intervalMinutes": 1,
+              "anchorUtcMs": 1798094934655,
+              "authorizationVersion": 1,
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "status": "revoked",
+              "createdAt": 1798094934655,
+              "pausedAt": null,
+              "resumedAt": null,
+              "revokedAt": 1798094934678
+            },
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            },
+            "lastResult": null
+          },
+          "settled": {
+            "phase": "off",
+            "reason": "authorization-revoked",
+            "timer": {
+              "armed": false,
+              "dueAtUtcMs": null,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": null,
+            "authorization": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "intervalMinutes": 1,
+              "anchorUtcMs": 1798094934655,
+              "authorizationVersion": 1,
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "status": "revoked",
+              "createdAt": 1798094934655,
+              "pausedAt": null,
+              "resumedAt": null,
+              "revokedAt": 1798094934678
+            },
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            },
+            "lastResult": null
+          },
+          "ok": true,
+          "environment": {
+            "node": "24.22.3",
+            "electron": "44.11.5",
+            "timerAvailable": true,
+            "agentCount": 0,
+            "scheduleServicePresent": false
+          }
+        },
+        "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-authorize-cancel-rc4.stdout.log",
+        "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-authorize-cancel-rc4.stderr.log"
+      },
+      "dataAfterUse": {
+        "soulheart/a-heartbeat-host-context.json": {
+          "sha256": "3159c72eec24eabb39b168c46af3955f09407b63488f8dbfd1fe82d97cd827e5",
+          "bytes": 1247
+        },
+        "soulheart/a-heartbeat-ledger.json": {
+          "sha256": "8c5b5a3d57acd1e1c3aef505c7de717174a5dfa82503b47a5943189b54d4a964",
+          "bytes": 3816
+        },
+        "soulheart/a-routine.json": {
+          "sha256": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+          "bytes": 239
+        },
+        "soulheart/config.json": {
+          "sha256": "05f9a1b61195c7e125259320f51491d3ce42cbb6eaf6883c681b2cfec1846841",
+          "bytes": 141
+        },
+        "soulheart/setup-plan-history.json": {
+          "sha256": "131d063beaf08ee4e2785e7d422c8472f2c5308b4d7705bb7256fd621b0066b0",
+          "bytes": 372
+        },
+        "user-data/rhythm.json": {
+          "sha256": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927",
+          "bytes": 740
+        },
+        "user-data/rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1": {
+          "sha256": "e077118c45367be783ed5710ef0a24a69de70243bd70f799027435948843cddc",
+          "bytes": 757
+        }
+      },
+      "dataAfterRollback": {
+        "soulheart/a-heartbeat-host-context.json": {
+          "sha256": "3159c72eec24eabb39b168c46af3955f09407b63488f8dbfd1fe82d97cd827e5",
+          "bytes": 1247
+        },
+        "soulheart/a-heartbeat-ledger.json": {
+          "sha256": "8c5b5a3d57acd1e1c3aef505c7de717174a5dfa82503b47a5943189b54d4a964",
+          "bytes": 3816
+        },
+        "soulheart/a-routine.json": {
+          "sha256": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+          "bytes": 239
+        },
+        "soulheart/config.json": {
+          "sha256": "05f9a1b61195c7e125259320f51491d3ce42cbb6eaf6883c681b2cfec1846841",
+          "bytes": 141
+        },
+        "soulheart/setup-plan-history.json": {
+          "sha256": "131d063beaf08ee4e2785e7d422c8472f2c5308b4d7705bb7256fd621b0066b0",
+          "bytes": 372
+        },
+        "user-data/rhythm.json": {
+          "sha256": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927",
+          "bytes": 740
+        },
+        "user-data/rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1": {
+          "sha256": "e077118c45367be783ed5710ef0a24a69de70243bd70f799027435948843cddc",
+          "bytes": 757
+        }
+      },
+      "dataAfterReupgrade": {
+        "soulheart/a-heartbeat-host-context.json": {
+          "sha256": "3159c72eec24eabb39b168c46af3955f09407b63488f8dbfd1fe82d97cd827e5",
+          "bytes": 1247
+        },
+        "soulheart/a-heartbeat-ledger.json": {
+          "sha256": "371c27ea7450694e1b2fcf7385b10cf502d7ea7f2ac0030a694d5a1c2e70c1b9",
+          "bytes": 3930
+        },
+        "soulheart/a-routine.json": {
+          "sha256": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+          "bytes": 239
+        },
+        "soulheart/config.json": {
+          "sha256": "05f9a1b61195c7e125259320f51491d3ce42cbb6eaf6883c681b2cfec1846841",
+          "bytes": 141
+        },
+        "soulheart/setup-plan-history.json": {
+          "sha256": "131d063beaf08ee4e2785e7d422c8472f2c5308b4d7705bb7256fd621b0066b0",
+          "bytes": 372
+        },
+        "user-data/rhythm.json": {
+          "sha256": "09f79c1bb8dd57ea817cec26a60f309ec7a38d7920a9c8fae7adc5b8cdc9d927",
+          "bytes": 740
+        },
+        "user-data/rhythm.json.bak-2026-12-24T06-48-45-945Z-2229cbf1": {
+          "sha256": "e077118c45367be783ed5710ef0a24a69de70243bd70f799027435948843cddc",
+          "bytes": 757
+        }
+      },
+      "rollbackInstall": {
+        "status": 0,
+        "error": null
+      },
+      "rollbackVersion": "4.1.0",
+      "rollbackOldProbe": {
+        "label": "rollback-old-4.1.0-rc4",
+        "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-old-4.1.0-rc4.json",
+        "gotResult": true,
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "closeStatus": "stdin-eof-exit",
+        "elapsedMs": 2802,
+        "result": {
+          "label": "rollback-old-4.1.0-rc4",
+          "atUtcMs": 1798094938257,
+          "heartbeatServicePresent": false,
+          "tools": {
+            "present": true,
+            "soulheartTools": [
+              "soulheart_daily_apply",
+              "soulheart_daily_preview",
+              "soulheart_daily_undo",
+              "soulheart_daily_verify",
+              "soulheart_readiness",
+              "soulheart_schedule_apply",
+              "soulheart_schedule_preview",
+              "soulheart_schedule_undo",
+              "soulheart_schedule_verify",
+              "soulheart_setup_apply",
+              "soulheart_setup_preview",
+              "soulheart_setup_undo",
+              "soulheart_setup_verify"
+            ],
+            "readiness": {
+              "ok": true,
+              "readiness": {
+                "schemaVersion": 1,
+                "checkedAt": "2026-12-24T06:48:58.261Z",
+                "packageVersion": "4.1.0",
+                "overall": "ready",
+                "nextStep": {
+                  "kind": "view-overview",
+                  "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+                },
+                "warnings": [],
+                "runtime": {
+                  "node": {
+                    "version": "24.22.3",
+                    "minimumMajor": 22,
+                    "supported": true
+                  },
+                  "platform": {
+                    "name": "win32",
+                    "arch": "x64",
+                    "tested": true
+                  },
+                  "dsh": {
+                    "required": "0.3.0-rc.4",
+                    "requirements": {
+                      "engines.dsh": "0.3.0-rc.4"
+                    },
+                    "unmet": {},
+                    "requirementSource": "engines.dsh",
+                    "detected": "0.3.0-rc.4",
+                    "source": "installation-manifest",
+                    "status": "matches"
+                  },
+                  "npm": {
+                    "version": null,
+                    "source": null
+                  },
+                  "electron": "44.11.5"
+                },
+                "modes": {
+                  "document": {
+                    "available": true,
+                    "requiredHost": false
+                  },
+                  "plugin": {
+                    "available": true,
+                    "requiredHost": true
+                  }
+                },
+                "data": {
+                  "status": "ok",
+                  "source": {
+                    "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+                    "displayPath": "rhythm.json",
+                    "basis": "configured"
+                  },
+                  "settings": "ok"
+                },
+                "initialize": {
+                  "available": false,
+                  "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+                }
+              }
+            }
+          }
+        },
+        "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-old-4.1.0-rc4.stdout.log",
+        "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\rollback-old-4.1.0-rc4.stderr.log"
+      },
+      "afterRollbackPreserved": {
+        "ok": true,
+        "changed": [],
+        "missing": [],
+        "checked": 7
+      },
+      "reupgradeInstall": {
+        "status": 0,
+        "error": null
+      },
+      "reupgradedVersion": "4.2.0",
+      "reupgradeProbe": {
+        "label": "reupgrade-candidate-4.2.0-rc4",
+        "resultFile": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\reupgrade-candidate-4.2.0-rc4.json",
+        "gotResult": true,
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "closeStatus": "stdin-eof-exit",
+        "elapsedMs": 2809,
+        "result": {
+          "label": "reupgrade-candidate-4.2.0-rc4",
+          "atUtcMs": 1798094941618,
+          "heartbeatServicePresent": true,
+          "heartbeatView": {
+            "phase": "off",
+            "reason": "authorization-revoked",
+            "observedAtUtcMs": 1798094941621,
+            "config": {
+              "status": "valid",
+              "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "code": null,
+              "timeZone": "Asia/Shanghai",
+              "sleepAt": "23:00",
+              "wakeAt": "07:00",
+              "previewIntervalMinutes": 60,
+              "previewAnchorLocalTime": "22:30"
+            },
+            "authorization": {
+              "activationId": "a3-activation-77d10c8b-8ced-42e3-846a-ff5592f846e9",
+              "sessionId": "release-4-2-rollback-1798094934632",
+              "intervalMinutes": 1,
+              "anchorUtcMs": 1798094934655,
+              "authorizationVersion": 1,
+              "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+              "status": "revoked",
+              "createdAt": 1798094934655,
+              "pausedAt": null,
+              "resumedAt": null,
+              "revokedAt": 1798094934678
+            },
+            "health": {
+              "ok": false,
+              "code": "authorization-revoked"
+            },
+            "timer": {
+              "armed": false,
+              "dueAtUtcMs": null,
+              "error": null,
+              "cleanupError": null
+            },
+            "nextDueAtUtcMs": null,
+            "nextCandidateDueAtUtcMs": null,
+            "recentResults": [],
+            "lastResult": null,
+            "sessions": [
+              {
+                "id": "release-4-2-rollback-1798094934632",
+                "live": false,
+                "persisted": true
+              }
+            ],
+            "sessionsError": null,
+            "sessionId": "release-4-2-rollback-1798094934632",
+            "hostAuthorizationsWithoutLedger": null,
+            "capabilities": {
+              "canAuthorize": true,
+              "canPause": false,
+              "canResume": false,
+              "canCancel": false
+            },
+            "lastReconcile": {
+              "ok": true,
+              "code": null,
+              "decisions": []
+            },
+            "internalEvents": {
+              "accepted": 0,
+              "recentAccepted": 0
+            }
+          },
+          "tools": {
+            "present": true,
+            "soulheartTools": [
+              "soulheart_daily_apply",
+              "soulheart_daily_preview",
+              "soulheart_daily_undo",
+              "soulheart_daily_verify",
+              "soulheart_heartbeat_authorize",
+              "soulheart_heartbeat_cancel",
+              "soulheart_heartbeat_pause",
+              "soulheart_heartbeat_resume",
+              "soulheart_heartbeat_status",
+              "soulheart_readiness",
+              "soulheart_routine_apply",
+              "soulheart_routine_migration_preview",
+              "soulheart_routine_preview",
+              "soulheart_routine_undo",
+              "soulheart_routine_verify",
+              "soulheart_schedule_apply",
+              "soulheart_schedule_preview",
+              "soulheart_schedule_undo",
+              "soulheart_schedule_verify",
+              "soulheart_setup_apply",
+              "soulheart_setup_preview",
+              "soulheart_setup_undo",
+              "soulheart_setup_verify"
+            ],
+            "readiness": {
+              "ok": true,
+              "readiness": {
+                "schemaVersion": 1,
+                "checkedAt": "2026-12-24T06:49:01.624Z",
+                "packageVersion": "4.2.0",
+                "overall": "ready",
+                "nextStep": {
+                  "kind": "view-overview",
+                  "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+                },
+                "warnings": [],
+                "runtime": {
+                  "node": {
+                    "version": "24.22.3",
+                    "minimumMajor": 22,
+                    "supported": true
+                  },
+                  "platform": {
+                    "name": "win32",
+                    "arch": "x64",
+                    "tested": true
+                  },
+                  "dsh": {
+                    "required": "^0.3.0-rc.4",
+                    "requirements": {
+                      "engines.dsh": "^0.3.0-rc.4"
+                    },
+                    "unmet": {},
+                    "requirementSource": "engines.dsh",
+                    "detected": "0.3.0-rc.4",
+                    "source": "installation-manifest",
+                    "status": "matches"
+                  },
+                  "npm": {
+                    "version": null,
+                    "source": null
+                  },
+                  "electron": "44.11.5"
+                },
+                "modes": {
+                  "document": {
+                    "available": true,
+                    "requiredHost": false
+                  },
+                  "plugin": {
+                    "available": true,
+                    "requiredHost": true
+                  }
+                },
+                "data": {
+                  "status": "ok",
+                  "source": {
+                    "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+                    "displayPath": "rhythm.json",
+                    "basis": "configured"
+                  },
+                  "settings": "ok"
+                },
+                "initialize": {
+                  "available": false,
+                  "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+                }
+              }
+            }
+          }
+        },
+        "stdoutLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\reupgrade-candidate-4.2.0-rc4.stdout.log",
+        "stderrLog": "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\reupgrade-candidate-4.2.0-rc4.stderr.log"
+      },
+      "afterReupgradeCorePreserved": {
+        "ok": true,
+        "changed": [],
+        "missing": [],
+        "checked": 5
+      },
+      "ok": true
+    }
+  },
+  "runError": null,
+  "tempHomeRemoved": true,
+  "dshRc5Version": "0.3.0-rc.5",
+  "dshRc4Version": "0.3.0-rc.4",
+  "finishedAt": "2026-12-24T06:49:02.072Z",
+  "runOk": true
+}

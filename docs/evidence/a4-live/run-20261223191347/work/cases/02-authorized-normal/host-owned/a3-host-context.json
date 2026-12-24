@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "hostId": "a3538b0d-5c57-403d-9303-0dbe0ac3b00d",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223191347\\work\\cases\\02-authorized-normal\\a-routine.json": {
+      "id": "a3-config-477aa65c-8924-4a6d-9abf-cee689df7672",
+      "createdAt": "2026-12-23T19:13:51.208Z"
+    }
+  },
+  "activations": {
+    "a3-activation-53ed1698-c22a-4bd5-b781-961fe2d13a20": {
+      "activationId": "a3-activation-53ed1698-c22a-4bd5-b781-961fe2d13a20",
+      "hostIdentity": "a3538b0d-5c57-403d-9303-0dbe0ac3b00d",
+      "configIdentity": "a3-config-477aa65c-8924-4a6d-9abf-cee689df7672",
+      "ledgerIdentity": "e08c029b3e4701b8ba6d6b29300d8ac36db7505d57224777b6ad588c51e73331",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "4dd1b92455a3218607d30a65c50765cf4c3ce3578a7c3899c3812612fa1006f7",
+      "anchorUtcMs": 1798053186207,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "active",
+      "createdAt": 1798053186207,
+      "updatedAt": 1798053186207
+    }
+  },
+  "revoked": {}
+}

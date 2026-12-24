@@ -170,7 +170,7 @@ not ok 28 - two independent writers: the second waits for the lock, then gets a 
   ---
   duration_ms: 306.472998
   type: 'test'
-  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:189:1'
+  location: '<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:189:1'
   failureType: 'testCodeFailure'
   error: |-
     B must wait while A holds the cross-process lock
@@ -183,7 +183,7 @@ not ok 28 - two independent writers: the second waits for the lock, then gets a 
   actual: true
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:204:12)
+    TestContext.<anonymous> (file://<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:204:12)
     async Test.run (node:internal/test_runner/test:1054:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
   ...
@@ -192,7 +192,7 @@ not ok 29 - barrier-started independent writers are serialized by the Windows pi
   ---
   duration_ms: 77.778227
   type: 'test'
-  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:228:1'
+  location: '<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:228:1'
   failureType: 'testCodeFailure'
   error: |-
     [{"ok":true,"backupPath":"/tmp/soulheart-ipc-VkuAp6/rhythm.json.bak-2026-12-19T13-59-08-870Z-276db2d7","bytesWritten":134,"revision":"cdcf9167953c67ba6d21bf84d19aa44a66ec4425ff5ca10e4121f9973996f781"},{"ok":true,"backupPath":"/tmp/soulheart-ipc-VkuAp6/rhythm.json.bak-2026-12-19T13-59-08-869Z-c4af6cbe","bytesWritten":134,"revision":"baf02e3de61f31d33423e8c013ae24086ac787724c41d53a8973c136b3b33e66"}]
@@ -205,7 +205,7 @@ not ok 29 - barrier-started independent writers are serialized by the Windows pi
   actual: 2
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:246:14)
+    TestContext.<anonymous> (file://<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:246:14)
     process.processTicksAndRejections (node:internal/process/task_queues:105:5)
     async Test.run (node:internal/test_runner/test:1054:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
@@ -221,7 +221,7 @@ not ok 31 - a writer that cannot acquire the lock times out without touching the
   ---
   duration_ms: 150.568187
   type: 'test'
-  location: '/home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:287:1'
+  location: '<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:287:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -234,7 +234,7 @@ not ok 31 - a writer that cannot acquire the lock times out without touching the
   actual: true
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///home/runner/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:299:12)
+    TestContext.<anonymous> (file://<USER_HOME>/work/dsh-whale-soulheart/dsh-whale-soulheart/tests/interprocess-write.test.mjs:299:12)
     process.processTicksAndRejections (node:internal/process/task_queues:105:5)
     async Test.run (node:internal/test_runner/test:1054:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:744:7)

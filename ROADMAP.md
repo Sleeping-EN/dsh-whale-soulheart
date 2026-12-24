@@ -2,7 +2,7 @@
 
 ## Current status
 
-The current stable release is **4.1.0** (released 2026-12-21). The previous release is **4.0.5** (documentation sync).
+The current stable release is **4.2.0** (released 2026-12-24). The previous stable release is **4.1.0** (released 2026-12-21); 4.0.5 was the previous documentation-sync release.
 
 ## 4.1 — Productization (released)
 
@@ -13,6 +13,10 @@ The current stable release is **4.1.0** (released 2026-12-21). The previous rele
 - data stays local and can be backed up and restored;
 - only verified scope is claimed; unverified capabilities are not stated as implemented.
 
-The broader memory ecosystem — including Memory Core and Memory Bridge — belongs to the **4.2** direction and is not part of the 4.1 release. 4.1.0 is released; later 4.1.x iterations and 4.2 remain separate.
+The former 4.2 plan for a broader Memory Core, Memory Bridge and memory-ecosystem expansion was canceled (Sheng En, 2026-12-23). 4.2.0 is the first A-module L2 batch (routines and optional basic heartbeat); H is early research only in this cycle and is not a feature-delivery commitment. 4.1.1 was not separately released; its history-consistency fixes are included in 4.2.0.
 
-Earlier Multi-Provider Memory Compatibility material is retained in the repository for traceability as 4.2 direction input. It is not a current 4.1 plan or commitment.
+### 4.2.0 — A routines and optional internal heartbeat (released)
+
+A1 provides pure routine-window calculations and read-only previews. A2 adds the independent `a-routine.json` config, the shared preview/confirm-save/readback/undo loop for natural-language Agent tools and the Dashboard tab, and a read-only legacy `rhythm.json` migration preview. The formal **A internal heartbeat is off by default**: a separate user confirmation binds a Host session and interval, and it supports visible next-plan/latest-result, pause, resume and cancel. It uses the Host plugin's real timer, reuses the accepted A3 authorization/gate/identity/version model, keeps the approved 0–5000ms ordinary-callback grace and no-backfill restart reconciliation, and validates the bound session immediately before delivery. It produces internal rhythm records only; it does not send messages, wake an Agent, call models or create native DSH schedule tasks. The native `dsh-schedule` route stays closed. Lumen closed the A-PROD-01/02 and A-EVID-03 findings; full productization and release evidence is in `docs/4.2/` and `docs/evidence/`. See the 4.2.0 Release Notes and user guide; the released package version is 4.2.0.
+
+Earlier Multi-Provider Memory Compatibility material is retained in the repository for historical traceability only. It is not a current plan or commitment.

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "hostId": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223191347\\work\\cases\\07-unload-reload\\a-routine.json": {
+      "id": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "createdAt": "2026-12-23T19:15:10.625Z"
+    }
+  },
+  "activations": {
+    "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9": {
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "e90790baebc8192e487ae12a81c092f50bd8c4b5e2f4d94ffe26a4e364dcebd3",
+      "anchorUtcMs": 1798053265624,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "active",
+      "createdAt": 1798053265624,
+      "updatedAt": 1798053265624
+    }
+  },
+  "revoked": {}
+}

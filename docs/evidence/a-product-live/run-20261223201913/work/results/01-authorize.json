@@ -1,0 +1,154 @@
+{
+  "phase": "authorize",
+  "node": "24.22.3",
+  "electron": "44.11.5",
+  "syntheticSession": {
+    "id": "a-product-live-1798057155881",
+    "created": true,
+    "live": true
+  },
+  "before": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "observedAtUtcMs": 1798057155906,
+    "config": {
+      "status": "valid",
+      "revision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "06:19",
+      "wakeAt": "07:19",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": null,
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": null,
+    "sessions": [
+      {
+        "id": "a-product-live-1798057155881",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "unconfirmedAttempt": {
+    "ok": false,
+    "code": "confirmation-required"
+  },
+  "authorize": {
+    "ok": true,
+    "activation": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "sessionId": "a-product-live-1798057155881",
+      "authorizationVersion": 1,
+      "status": "active",
+      "anchorUtcMs": 1798057155907,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "e5d30a2f-61e4-4701-95bd-8ee7c3a772a8",
+      "configIdentity": "a3-config-cd6cbc08-d504-45db-bf78-c2383cc6695e",
+      "ledgerIdentity": "8b12615e2215fb5ecad129cc5caa71c46f8adb4b3f4329634ea9a1631a700716",
+      "createdAt": 1798057155907,
+      "updatedAt": 1798057155907
+    },
+    "nextDueAtUtcMs": 1798057215907,
+    "authorizationVersion": 1,
+    "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f"
+  },
+  "after": {
+    "phase": "active",
+    "reason": "authorized",
+    "observedAtUtcMs": 1798057155927,
+    "config": {
+      "status": "valid",
+      "revision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "06:19",
+      "wakeAt": "07:19",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "sessionId": "a-product-live-1798057155881",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798057155907,
+      "authorizationVersion": 1,
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "status": "active",
+      "createdAt": 1798057155907,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798057215907,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798057215907,
+    "nextCandidateDueAtUtcMs": 1798057215907,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": false,
+      "canPause": true,
+      "canResume": false,
+      "canCancel": true
+    },
+    "sessionId": "a-product-live-1798057155881",
+    "sessions": [
+      {
+        "id": "a-product-live-1798057155881",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "dueAtUtcMs": 1798057215907,
+  "ok": true,
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

@@ -1,0 +1,565 @@
+{
+  "startedAt": 1798091078338,
+  "steps": [
+    "duplicate-load",
+    "soulheart-unloaded",
+    "soulheart-reloaded"
+  ],
+  "initial": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "authorization": null
+  },
+  "sessionId": "a-product-reload-1798091078340",
+  "authorize": {
+    "ok": true,
+    "activation": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "sessionId": "a-product-reload-1798091078340",
+      "authorizationVersion": 1,
+      "status": "active",
+      "anchorUtcMs": 1798091078357,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "528156a9-f499-4cf7-87e0-a5d67568eee7",
+      "configIdentity": "a3-config-544e09b7-3b3a-41ce-8ed5-3c0669931fd5",
+      "ledgerIdentity": "fd3c61b489a0545677726ea417b97455adad527dc2128f3c78e56d68e31e2c3f",
+      "createdAt": 1798091078357,
+      "updatedAt": 1798091078357
+    },
+    "nextDueAtUtcMs": 1798091138357,
+    "authorizationVersion": 1,
+    "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e"
+  },
+  "armed": {
+    "phase": "active",
+    "reason": "authorized",
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798091138357,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798091138357,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "authorization": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "sessionId": "a-product-reload-1798091078340",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798091078357,
+      "authorizationVersion": 1,
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "status": "active",
+      "createdAt": 1798091078357,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    }
+  },
+  "duplicateLoad": {
+    "attempted": true,
+    "created": true,
+    "sameProvider": true,
+    "view": {
+      "phase": "active",
+      "reason": "authorized",
+      "timer": {
+        "armed": true,
+        "dueAtUtcMs": 1798091138357,
+        "error": null,
+        "cleanupError": null
+      },
+      "nextDueAtUtcMs": 1798091138357,
+      "lastResult": null,
+      "recentResults": [],
+      "internalEvents": {
+        "accepted": 0,
+        "recentAccepted": 0
+      },
+      "authorization": {
+        "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+        "sessionId": "a-product-reload-1798091078340",
+        "intervalMinutes": 1,
+        "anchorUtcMs": 1798091078357,
+        "authorizationVersion": 1,
+        "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+        "status": "active",
+        "createdAt": 1798091078357,
+        "pausedAt": null,
+        "resumedAt": null,
+        "revokedAt": null
+      }
+    },
+    "onlyOneTimer": true
+  },
+  "loaderEntries": [
+    {
+      "id": "include",
+      "name": "cordis:include",
+      "group": false,
+      "parentId": null
+    },
+    {
+      "id": "include:sdk-app-startup",
+      "name": "@deepseek-ai/dsh-sdk-app",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:sdk-jsonrpc-server",
+      "name": "@deepseek-ai/dsh-sdk-jsonrpc-server",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:deepseek-llm-api-extensions",
+      "name": "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session-log-deepseek",
+      "name": "@deepseek-ai/dsh-session-log-deepseek",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:plugin-package-inventory-deepseek",
+      "name": "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:deepseek-auth",
+      "name": "@deepseek-ai/dsh-deepseek-auth",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:llm-deepseek",
+      "name": "@deepseek-ai/dsh-llm-deepseek-api-key",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:sandbox",
+      "name": "@deepseek-ai/dsh-sandbox-local",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:filesystem",
+      "name": "@deepseek-ai/dsh-fs-local",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:attachment-local",
+      "name": "@deepseek-ai/dsh-attachment-local",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:working-directory",
+      "name": "@deepseek-ai/dsh-working-directory",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:working-directory-context",
+      "name": "@deepseek-ai/dsh-working-directory-context",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session-projection",
+      "name": "@deepseek-ai/dsh-session-projection",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:token-meter",
+      "name": "@deepseek-ai/dsh-token-meter",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:image-offload",
+      "name": "@deepseek-ai/dsh-compaction-image-offload",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:sandbox-policy",
+      "name": "@deepseek-ai/dsh-sandbox-policy",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:subprocess",
+      "name": "@deepseek-ai/dsh-subprocess-local",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:pty",
+      "name": "@deepseek-ai/dsh-terminal",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:terminal-bash",
+      "name": "@deepseek-ai/dsh-terminal-bash",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:terminal-pwsh",
+      "name": "@deepseek-ai/dsh-terminal-bash",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:timer",
+      "name": "@deepseek-ai/cordis-plugin-timer",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:llm",
+      "name": "@deepseek-ai/dsh-llm",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session",
+      "name": "@deepseek-ai/dsh-session-store",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session-title",
+      "name": "@deepseek-ai/dsh-session-title",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:system-prompt",
+      "name": "@deepseek-ai/dsh-system-prompt",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:tools",
+      "name": "@deepseek-ai/dsh-tools",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:tool-registry-native",
+      "name": "@deepseek-ai/dsh-tool-registry-native",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:mcp-resources",
+      "name": "@deepseek-ai/dsh-mcp-resources",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:agent",
+      "name": "@deepseek-ai/dsh-agent",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:llm-retry",
+      "name": "@deepseek-ai/dsh-llm-retry",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:jobs",
+      "name": "@deepseek-ai/dsh-jobs-local",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:agent-loop",
+      "name": "@deepseek-ai/dsh-agent-loop",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:persistent-bash",
+      "name": "@deepseek-ai/dsh-tool-bash-persistent",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:persistent-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh-persistent",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:sessions",
+      "name": "@deepseek-ai/dsh-session-persistence-jsonl",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session-data-persisted",
+      "name": "@deepseek-ai/dsh-session-data-persisted",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:session-checkpoint-policy",
+      "name": "@deepseek-ai/dsh-session-checkpoint-policy",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:soulheart",
+      "name": "dsh-whale-soulheart",
+      "group": false,
+      "parentId": "include"
+    },
+    {
+      "id": "include:a-product-live-reload-driver",
+      "name": "file:///<REPOSITORY>/scripts/a-product-live/reload-driver.mjs",
+      "group": false,
+      "parentId": "include"
+    }
+  ],
+  "mainEntry": {
+    "id": "include:soulheart",
+    "parentId": "include",
+    "name": "dsh-whale-soulheart",
+    "config": {}
+  },
+  "sameProviderAfterReload": false,
+  "afterReloadDue": {
+    "phase": "active",
+    "reason": "authorized",
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798091198357,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798091198357,
+    "lastResult": {
+      "atUtcMs": 1798091138370,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-1a45f8fe02e19b0d80c8647d5e1eec8cc13b89eb0f57320b28fe2bac791b04fa",
+      "dueAtUtcMs": 1798091138357
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798091138370,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-1a45f8fe02e19b0d80c8647d5e1eec8cc13b89eb0f57320b28fe2bac791b04fa",
+        "dueAtUtcMs": 1798091138357
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "authorization": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "sessionId": "a-product-reload-1798091078340",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798091078357,
+      "authorizationVersion": 1,
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "status": "active",
+      "createdAt": 1798091078357,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    }
+  },
+  "acceptedDelayMs": 13,
+  "acceptedOnce": 1,
+  "reloadResult": {
+    "phase": "active",
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798091198357,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798091198357
+  },
+  "cancel": {
+    "ok": true,
+    "status": "revoked",
+    "activation": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "sessionId": "a-product-reload-1798091078340",
+      "authorizationVersion": 1,
+      "status": "revoked",
+      "anchorUtcMs": 1798091078357,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "528156a9-f499-4cf7-87e0-a5d67568eee7",
+      "configIdentity": "a3-config-544e09b7-3b3a-41ce-8ed5-3c0669931fd5",
+      "ledgerIdentity": "fd3c61b489a0545677726ea417b97455adad527dc2128f3c78e56d68e31e2c3f",
+      "createdAt": 1798091078357,
+      "updatedAt": 1798091138419,
+      "revokedAt": 1798091138419
+    }
+  },
+  "afterCancel": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "lastResult": {
+      "atUtcMs": 1798091138370,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-1a45f8fe02e19b0d80c8647d5e1eec8cc13b89eb0f57320b28fe2bac791b04fa",
+      "dueAtUtcMs": 1798091138357
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798091138370,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-1a45f8fe02e19b0d80c8647d5e1eec8cc13b89eb0f57320b28fe2bac791b04fa",
+        "dueAtUtcMs": 1798091138357
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "authorization": {
+      "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+      "sessionId": "a-product-reload-1798091078340",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798091078357,
+      "authorizationVersion": 1,
+      "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+      "status": "revoked",
+      "createdAt": 1798091078357,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": 1798091138419
+    }
+  },
+  "unloaded": {
+    "providerAfterRemove": false,
+    "oldServiceStillReference": true
+  },
+  "reloaded": {
+    "view": {
+      "phase": "active",
+      "reason": "authorized",
+      "timer": {
+        "armed": true,
+        "dueAtUtcMs": 1798091138357,
+        "error": null,
+        "cleanupError": null
+      },
+      "nextDueAtUtcMs": 1798091138357,
+      "lastResult": null,
+      "recentResults": [],
+      "internalEvents": {
+        "accepted": 0,
+        "recentAccepted": 0
+      },
+      "authorization": {
+        "activationId": "a3-activation-beb30aab-3238-4b9f-b60d-ac0ba9d47ed4",
+        "sessionId": "a-product-reload-1798091078340",
+        "intervalMinutes": 1,
+        "anchorUtcMs": 1798091078357,
+        "authorizationVersion": 1,
+        "configRevision": "0b511556045e9db11aae456dd327d9d694afc392d76aceb5b6b9c6fe3600c02e",
+        "status": "active",
+        "createdAt": 1798091078357,
+        "pausedAt": null,
+        "resumedAt": null,
+        "revokedAt": null
+      }
+    },
+    "providerPresent": true
+  },
+  "ok": true,
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  },
+  "buildIdentity": {
+    "testedCommit": "81efeee05803ca43366bf89e301e8b9186fd17aa",
+    "worktreeAtStart": "clean",
+    "worktreeStatusAtStart": [],
+    "installedRealpathMatchesRepo": true,
+    "runtimeDigest": {
+      "sha256": "9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4",
+      "fileCount": 45,
+      "roots": [
+        "package.json",
+        "cordis.patch.yml",
+        "client.js",
+        "icon.svg",
+        "src",
+        "locale",
+        "protocol"
+      ],
+      "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+    },
+    "recordedAt": "2026-12-24T05:44:36.151Z"
+  }
+}

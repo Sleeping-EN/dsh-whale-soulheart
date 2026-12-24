@@ -1,0 +1,10 @@
+✓ Lockfile passes supply-chain policies (verified 3s ago)
+Packages: +1
++
+Progress: resolved 2, reused 2, downloaded 0, added 1, done
+
+dependencies:
+- dsh-whale-soulheart 4.1.0
++ dsh-whale-soulheart 4.2.0
+
+Done in 249ms using pnpm v12.6.0

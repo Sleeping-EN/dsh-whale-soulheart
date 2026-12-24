@@ -205,7 +205,7 @@
 
 - `package.json`、`package-lock.json` 根版本均为 `4.0.0`；`engines.dsh` 精确为 `0.3.0-rc.4`，`engines.node >=22`（本轮只实测 Node 24.21.0）。
 - `npm pack` 实测会包含运行时文件：`client.js`、`src/`、`protocol/`、`locale/`、`cordis.patch.yml`、`scripts/`、`icon.svg` 等；包版本与 UI 显示均为 4.0.0。
-- 通过 `files: ["docs", "!docs/evidence", ...]` 排除 `docs/evidence`：避免测试日志/本机临时路径进入 npm 包。排除前 `npm pack` 有 30 个证据文件；修复后不再包含。扫描候选包未发现 `gse20` 或 `C:\Users\` 字样。
+- 通过 `files: ["docs", "!docs/evidence", ...]` 排除 `docs/evidence`：避免测试日志/本机临时路径进入 npm 包。排除前 `npm pack` 有 30 个证据文件；修复后不再包含。扫描候选包未发现开发者本机用户名或 `C:\Users\` 字样。
 - 包内不含 `tests/`、`vendor/`、`package-lock.json`（npm 默认不打 lockfile）；`tests/` 与证据日志为仓库验证材料。运行时没有第三方依赖；Document Mode 校验只用 Node 标准库，在线/离线 Ajv 是开发期交叉验证。
 - 安装验证：该 4.0.0 候选 tarball 在隔离 DSH profile 中 `dsh plugin add` 成功，并完成 Dashboard 生命周期测试；最后生成的可安装候选包及精确文件清单/哈希见交付回执。
 - 包未包含任何真实用户数据或本地环境文件；UI 验收只使用临时夹具。

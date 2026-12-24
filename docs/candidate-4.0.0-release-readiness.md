@@ -127,7 +127,7 @@ Plugin Mode 在真实 Electron 主窗口通过：安装、启用、Dashboard、�
 
 - 代码/测试基线（本轮实际通过验证的 commit）及最终文档 HEAD 见交付回执；`docs/verification` 日志文件名有 commit/时间。
 - Package/lockfile 版本 4.0.0；`engines.dsh=0.3.0-rc.4`；`package-lock` 同步。
-- 最终 `npm pack` 产出 `dsh-whale-soulheart-4.0.0.tgz`；**不包含** `docs/evidence`、`tests/`、`vendor/`、`package-lock.json`，扫描无 `gse20` / `C:\Users\` 本机路径；包含 client/src/protocol/locale/cordis/许可证/报告。
+- 最终 `npm pack` 产出 `dsh-whale-soulheart-4.0.0.tgz`；**不包含** `docs/evidence`、`tests/`、`vendor/`、`package-lock.json`，扫描无开发者本机用户名 / `C:\Users\` 本机路径；包含 client/src/protocol/locale/cordis/许可证/报告。
 - 最终 tarball 又装入隔离 Electron desktop profile（installed 4.0.0；state-lock 源码哈希一致），重启后 Soulheart 保存来源/状态恢复（`19-electron-final-tarball-recovery.webp`）。
 - 构建检查通过；`client.js` 与源码/包版本一致；离线 Ajv fallback 与 `npm ci` 后 Ajv 都通过 55 例交叉检查。
 - 最终代码/测试 commit `9be7b6c97aa60a35a843ebdd5d3dc0b07f1283fc` 的干净副本：无依赖 98/98；`npm ci` 后连续 10 轮每轮 98/98、0 失败/跳过/取消；最终 `npm run check` 45 Markdown / 333 links / 21 JSON、exit 0。

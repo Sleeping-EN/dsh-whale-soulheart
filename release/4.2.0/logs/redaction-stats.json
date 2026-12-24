@@ -1,0 +1,304 @@
+{
+  "at": "2026-12-24T07:40:05.162Z",
+  "filesScanned": 605,
+  "roots": [
+    "docs/",
+    "maintenance/",
+    "release/"
+  ],
+  "stats": {
+    "workspaceRepository": 201,
+    "workspaceRoot": 13,
+    "windowsUserHome": 56,
+    "unixUserHome": 6,
+    "localWorkspaceMarker": 7,
+    "localUserName": 0,
+    "testerName": 0
+  },
+  "changedFiles": [
+    {
+      "file": "docs/evidence/a-product-live/reload-20261223201753/overlay.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261223201753/plugin-install.stdout.txt",
+      "charactersChanged": -5
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261223201753/summary.json",
+      "charactersChanged": 76
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261223201753/work/reload-result.json",
+      "charactersChanged": 33
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261224054435/overlay.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261224054435/plugin-install.stdout.txt",
+      "charactersChanged": -5
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261224054435/summary.json",
+      "charactersChanged": 76
+    },
+    {
+      "file": "docs/evidence/a-product-live/reload-20261224054435/work/reload-result.json",
+      "charactersChanged": 33
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223200615/overlay-authorize.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223200615/overlay-restart.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223200615/plugin-install.stdout.txt",
+      "charactersChanged": -5
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223200615/summary.json",
+      "charactersChanged": 147
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/overlay-authorize.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/overlay-cancel.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/overlay-old-ledger.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/overlay-restart.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/plugin-install.stdout.txt",
+      "charactersChanged": -5
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261223201913/summary.json",
+      "charactersChanged": 190
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/overlay-authorize.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/overlay-cancel.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/overlay-old-ledger.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/overlay-restart.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/plugin-install.stdout.txt",
+      "charactersChanged": -5
+    },
+    {
+      "file": "docs/evidence/a-product-live/run-20261224054216/summary.json",
+      "charactersChanged": 190
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/live-result.json",
+      "charactersChanged": 1249
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/overlay.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/run-summary.json",
+      "charactersChanged": 91
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/02-authorized-normal/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/03-duplicate-load/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/04-pause-before-due/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/05-revoke-config/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/06-quiet-window/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223185331/work/cases/07-unload-reload/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/live-result.json",
+      "charactersChanged": 1249
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/overlay.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/run-summary.json",
+      "charactersChanged": 91
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/02-authorized-normal/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/03-duplicate-load/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/04-pause-before-due/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/05-revoke-config/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/06-quiet-window/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/a4-live/run-20261223191347/work/cases/07-unload-reload/host-owned/a3-host-context.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/dsh-rc5-compat/01-before-install-rejected.txt",
+      "charactersChanged": 72
+    },
+    {
+      "file": "docs/evidence/dsh-rc5-compat/rc5-sdk-profile-package.json",
+      "charactersChanged": 33
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/cli/fresh-candidate-plugin-add.stdout.log",
+      "charactersChanged": 3
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/cli/upgrade-old-install-plugin-add.stdout.log",
+      "charactersChanged": 3
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/fixtures/document-mode-set.stdout.log",
+      "charactersChanged": 10
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/fresh-candidate-rc5.yml",
+      "charactersChanged": 71
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/reupgrade-candidate-4.2.0-rc4.yml",
+      "charactersChanged": 71
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/rollback-authorize-cancel-rc4.yml",
+      "charactersChanged": 109
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/rollback-old-4.1.0-rc4.yml",
+      "charactersChanged": 71
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/upgrade-candidate-4.2.0-rc4.yml",
+      "charactersChanged": 71
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/overlays/upgrade-old-4.1.0-rc4.yml",
+      "charactersChanged": 71
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/stages/fresh-candidate-rc5.json",
+      "charactersChanged": 38
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/stages/reupgrade-candidate-4.2.0-rc4.json",
+      "charactersChanged": 10
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/stages/rollback-old-4.1.0-rc4.json",
+      "charactersChanged": 10
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/stages/upgrade-candidate-4.2.0-rc4.json",
+      "charactersChanged": 20
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/stages/upgrade-old-4.1.0-rc4.json",
+      "charactersChanged": 10
+    },
+    {
+      "file": "docs/evidence/release-4.2.0/run-20261224/summary.json",
+      "charactersChanged": 914
+    },
+    {
+      "file": "docs/evidence/round-2-remediation/00-before-fix-reproduction.log",
+      "charactersChanged": 3
+    },
+    {
+      "file": "docs/evidence/round-5-release-readiness/desktop-runtime.txt",
+      "charactersChanged": 30
+    },
+    {
+      "file": "docs/evidence/round-6-final-blockers/before-8eef-linux-test.log",
+      "charactersChanged": 6
+    },
+    {
+      "file": "docs/evidence/round-6-final-blockers/before-8eef-windows-test.log",
+      "charactersChanged": 38
+    },
+    {
+      "file": "maintenance/4.0.1-maintenance-review.md",
+      "charactersChanged": 3
+    },
+    {
+      "file": "maintenance/4.0.2-git-state-report.md",
+      "charactersChanged": 33
+    },
+    {
+      "file": "maintenance/4.0.2-test-report.md",
+      "charactersChanged": 33
+    },
+    {
+      "file": "release/4.2.0/Soulheart-4.2.0-npm-Preflight.md",
+      "charactersChanged": -5
+    },
+    {
+      "file": "release/4.2.0/logs/clean-ci/summary.json",
+      "charactersChanged": 28
+    },
+    {
+      "file": "release/4.2.0/logs/package-scan.json",
+      "charactersChanged": 28
+    },
+    {
+      "file": "release/4.2.0/logs/release-validation-summary.json",
+      "charactersChanged": 914
+    },
+    {
+      "file": "release/4.2.0/logs/repo-evidence-privacy-scan.json",
+      "charactersChanged": -5
+    }
+  ]
+}

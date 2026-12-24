@@ -1,0 +1,7 @@
+- insert:
+    - id: a-product-live-driver
+      name: "file:///<REPOSITORY>/scripts/a-product-live/driver.mjs"
+      config:
+        phase: "cancel"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work\\results\\03-cancel.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work"

@@ -1,0 +1,7 @@
+- insert:
+    - id: a4-live-driver
+      name: "file:///<REPOSITORY>/scripts/a4-live/driver.mjs"
+      config:
+        resultFile: "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\live-result.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work"
+        dshVersion: "0.3.0-rc.4"

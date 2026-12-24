@@ -1,0 +1,809 @@
+{
+  "id": "dsh-whale-soulheart@4.2.0",
+  "name": "dsh-whale-soulheart",
+  "version": "4.2.0",
+  "size": 1813830,
+  "unpackedSize": 3011851,
+  "shasum": "7cb0f2b1db512733e196a37cafe72827823c9bc4",
+  "integrity": "sha512-FhGVU/bOTPw5P2IMD/Qy4jvcItsUQ8/aCQaGzwuhT/A3bMxrdt1a+xVGzWC9sE102hCcbY/wo4iNUubY5x9Czg==",
+  "filename": "dsh-whale-soulheart-4.2.0.tgz",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "size": 63363,
+      "mode": 420
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "size": 3493,
+      "mode": 420
+    },
+    {
+      "path": "LICENSE",
+      "size": 1063,
+      "mode": 420
+    },
+    {
+      "path": "README.en.md",
+      "size": 14966,
+      "mode": 420
+    },
+    {
+      "path": "README.md",
+      "size": 13584,
+      "mode": 420
+    },
+    {
+      "path": "ROADMAP.md",
+      "size": 2393,
+      "mode": 420
+    },
+    {
+      "path": "Start-Document-Mode.cmd",
+      "size": 765,
+      "mode": 420
+    },
+    {
+      "path": "client.js",
+      "size": 184880,
+      "mode": 420
+    },
+    {
+      "path": "cordis.patch.yml",
+      "size": 62,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.0.1-author-credits-plan.md",
+      "size": 4785,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-acceptance-plan.md",
+      "size": 7309,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-agent-customization-design.md",
+      "size": 8679,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-agent-installation.md",
+      "size": 6143,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-architecture-plan.md",
+      "size": 8278,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-f02-residual-risk-decision.md",
+      "size": 6496,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-follow-up-issues.md",
+      "size": 8969,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-history-privacy-policy.md",
+      "size": 12957,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-implementation-roadmap.md",
+      "size": 6004,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-implementation-status.md",
+      "size": 12063,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-independent-user-test-kit.md",
+      "size": 4702,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-independent-user-test-round1-2026-12-21.md",
+      "size": 8092,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-independent-user-test-round2-2026-12-21.md",
+      "size": 7050,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-product-requirements.md",
+      "size": 6994,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-rc1-acceptance-matrix.md",
+      "size": 13901,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-release-readiness-assessment-2026-12-20.md",
+      "size": 6667,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-release-readiness-criteria.md",
+      "size": 7233,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-risk-register.md",
+      "size": 6132,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-scope-decision.md",
+      "size": 2541,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.1/4.1-user-journeys.md",
+      "size": 7541,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a-product-user-guide.md",
+      "size": 5705,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a-productization.md",
+      "size": 18513,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a-review-fix.md",
+      "size": 12831,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a1-rhythm-window.md",
+      "size": 8862,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a2-routine-config.md",
+      "size": 13916,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a3-isolation.md",
+      "size": 17526,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-a4-live-heartbeat.md",
+      "size": 12611,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-release-notes.en.md",
+      "size": 6422,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-release-notes.md",
+      "size": 5789,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-user-guide.en.md",
+      "size": 6798,
+      "mode": 420
+    },
+    {
+      "path": "docs/4.2/4.2.0-user-guide.md",
+      "size": 6337,
+      "mode": 420
+    },
+    {
+      "path": "docs/a-h-module-status.md",
+      "size": 2890,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-architecture.md",
+      "size": 13770,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-baseline.md",
+      "size": 6689,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-phase0-status.md",
+      "size": 5187,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-release-verification.md",
+      "size": 8347,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-review-brief.md",
+      "size": 4520,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-review-remediation-2.md",
+      "size": 10143,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-round3-concurrency-report.md",
+      "size": 7577,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-round3-finalization.md",
+      "size": 11518,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-rpc-threat-model.md",
+      "size": 11145,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-schema-consistency.md",
+      "size": 4170,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-verification.md",
+      "size": 10560,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0-write-and-rpc-boundary.md",
+      "size": 15212,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0.0-final-acceptance.md",
+      "size": 25447,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0.0-final-release-gate.md",
+      "size": 11619,
+      "mode": 420
+    },
+    {
+      "path": "docs/candidate-4.0.0-release-readiness.md",
+      "size": 15748,
+      "mode": 420
+    },
+    {
+      "path": "docs/context-protection.md",
+      "size": 5585,
+      "mode": 420
+    },
+    {
+      "path": "docs/credits.md",
+      "size": 895,
+      "mode": 420
+    },
+    {
+      "path": "docs/document-mode.md",
+      "size": 5321,
+      "mode": 420
+    },
+    {
+      "path": "docs/getting-started.md",
+      "size": 9340,
+      "mode": 420
+    },
+    {
+      "path": "docs/heartbeat-prompt.md",
+      "size": 5228,
+      "mode": 420
+    },
+    {
+      "path": "docs/modules.md",
+      "size": 7327,
+      "mode": 420
+    },
+    {
+      "path": "docs/phase-1.5.md",
+      "size": 13833,
+      "mode": 420
+    },
+    {
+      "path": "docs/plugin-assessment.md",
+      "size": 42331,
+      "mode": 420
+    },
+    {
+      "path": "docs/plugin-phase0-decisions.md",
+      "size": 12534,
+      "mode": 420
+    },
+    {
+      "path": "docs/prototype.md",
+      "size": 6523,
+      "mode": 420
+    },
+    {
+      "path": "docs/publishing.md",
+      "size": 4187,
+      "mode": 420
+    },
+    {
+      "path": "docs/README.md",
+      "size": 10249,
+      "mode": 420
+    },
+    {
+      "path": "docs/rhythm-json.md",
+      "size": 3992,
+      "mode": 420
+    },
+    {
+      "path": "docs/screenshots/phase-1.5-modules.png",
+      "size": 385662,
+      "mode": 420
+    },
+    {
+      "path": "docs/screenshots/phase-1.5-overview.png",
+      "size": 232204,
+      "mode": 420
+    },
+    {
+      "path": "docs/screenshots/prototype-modules.png",
+      "size": 328693,
+      "mode": 420
+    },
+    {
+      "path": "docs/screenshots/prototype-overview.png",
+      "size": 348369,
+      "mode": 420
+    },
+    {
+      "path": "docs/screenshots/prototype-sidebar.png",
+      "size": 19702,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-adapter-architecture.md",
+      "size": 10640,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-interface-contract.md",
+      "size": 9467,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-memory-analysis.md",
+      "size": 14807,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-open-questions.md",
+      "size": 10408,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-permission-security.md",
+      "size": 10380,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-self-review.md",
+      "size": 7700,
+      "mode": 420
+    },
+    {
+      "path": "docs/v4.1-testing-plan.md",
+      "size": 9794,
+      "mode": 420
+    },
+    {
+      "path": "docs/versioning.md",
+      "size": 3902,
+      "mode": 420
+    },
+    {
+      "path": "docs/walkthrough.md",
+      "size": 5398,
+      "mode": 420
+    },
+    {
+      "path": "examples/context-watch.cjs",
+      "size": 5295,
+      "mode": 420
+    },
+    {
+      "path": "examples/custom-extension.json",
+      "size": 536,
+      "mode": 420
+    },
+    {
+      "path": "examples/rhythm.json",
+      "size": 757,
+      "mode": 420
+    },
+    {
+      "path": "examples/walkthrough/heartbeat-prompt-A-B-C-D.txt",
+      "size": 1430,
+      "mode": 420
+    },
+    {
+      "path": "examples/walkthrough/rhythm-after-midday.json",
+      "size": 354,
+      "mode": 420
+    },
+    {
+      "path": "examples/walkthrough/rhythm-after-wake.json",
+      "size": 563,
+      "mode": 420
+    },
+    {
+      "path": "examples/walkthrough/rhythm-initial.json",
+      "size": 342,
+      "mode": 420
+    },
+    {
+      "path": "icon.svg",
+      "size": 958,
+      "mode": 420
+    },
+    {
+      "path": "locale/en.json",
+      "size": 328,
+      "mode": 420
+    },
+    {
+      "path": "locale/zh.json",
+      "size": 290,
+      "mode": 420
+    },
+    {
+      "path": "package.json",
+      "size": 2605,
+      "mode": 420
+    },
+    {
+      "path": "protocol/extensions.schema.json",
+      "size": 1471,
+      "mode": 420
+    },
+    {
+      "path": "protocol/manifest.json",
+      "size": 882,
+      "mode": 420
+    },
+    {
+      "path": "protocol/modules.json",
+      "size": 4544,
+      "mode": 420
+    },
+    {
+      "path": "protocol/modules.schema.json",
+      "size": 2454,
+      "mode": 420
+    },
+    {
+      "path": "protocol/README.md",
+      "size": 3851,
+      "mode": 420
+    },
+    {
+      "path": "protocol/rhythm.schema.json",
+      "size": 2387,
+      "mode": 420
+    },
+    {
+      "path": "protocol/validate-extension.mjs",
+      "size": 1368,
+      "mode": 420
+    },
+    {
+      "path": "protocol/validate-modules.mjs",
+      "size": 2248,
+      "mode": 420
+    },
+    {
+      "path": "protocol/validate-rhythm.mjs",
+      "size": 7624,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/build-identity.mjs",
+      "size": 1904,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/driver.mjs",
+      "size": 7828,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/README.md",
+      "size": 4313,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/reload-driver.mjs",
+      "size": 7427,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/run-live.mjs",
+      "size": 8430,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a-product-live/run-reload.mjs",
+      "size": 7189,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a4-live/control.mjs",
+      "size": 4783,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a4-live/driver.mjs",
+      "size": 17015,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a4-live/plugin.mjs",
+      "size": 769,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a4-live/README.md",
+      "size": 3179,
+      "mode": 420
+    },
+    {
+      "path": "scripts/a4-live/run-live.mjs",
+      "size": 6691,
+      "mode": 420
+    },
+    {
+      "path": "scripts/build-client.mjs",
+      "size": 1652,
+      "mode": 420
+    },
+    {
+      "path": "scripts/check-docs.mjs",
+      "size": 6480,
+      "mode": 420
+    },
+    {
+      "path": "scripts/check-extension.mjs",
+      "size": 2748,
+      "mode": 420
+    },
+    {
+      "path": "scripts/check-rhythm.mjs",
+      "size": 1730,
+      "mode": 420
+    },
+    {
+      "path": "scripts/check-schema-consistency.mjs",
+      "size": 9732,
+      "mode": 420
+    },
+    {
+      "path": "scripts/demo-a3-isolation.mjs",
+      "size": 9984,
+      "mode": 420
+    },
+    {
+      "path": "scripts/demo-routine-a2.mjs",
+      "size": 8146,
+      "mode": 420
+    },
+    {
+      "path": "scripts/document-mode-ui.mjs",
+      "size": 41808,
+      "mode": 420
+    },
+    {
+      "path": "scripts/document-mode.mjs",
+      "size": 15880,
+      "mode": 420
+    },
+    {
+      "path": "scripts/preview-rhythm.mjs",
+      "size": 5799,
+      "mode": 420
+    },
+    {
+      "path": "scripts/release-4.2.0/check-release-consistency.mjs",
+      "size": 3244,
+      "mode": 420
+    },
+    {
+      "path": "scripts/release-4.2.0/README.md",
+      "size": 3192,
+      "mode": 420
+    },
+    {
+      "path": "scripts/release-4.2.0/release-probe-driver.mjs",
+      "size": 2911,
+      "mode": 420
+    },
+    {
+      "path": "scripts/release-4.2.0/rollback-driver.mjs",
+      "size": 3890,
+      "mode": 420
+    },
+    {
+      "path": "scripts/release-4.2.0/run-release-validation.mjs",
+      "size": 21990,
+      "mode": 420
+    },
+    {
+      "path": "src/client/index.js",
+      "size": 180147,
+      "mode": 420
+    },
+    {
+      "path": "src/core/a3-delivery-gate.js",
+      "size": 6757,
+      "mode": 420
+    },
+    {
+      "path": "src/core/heartbeat.js",
+      "size": 2209,
+      "mode": 420
+    },
+    {
+      "path": "src/core/modules.js",
+      "size": 764,
+      "mode": 420
+    },
+    {
+      "path": "src/core/readiness.js",
+      "size": 8813,
+      "mode": 420
+    },
+    {
+      "path": "src/core/rhythm-preview.js",
+      "size": 4777,
+      "mode": 420
+    },
+    {
+      "path": "src/core/rhythm-window.js",
+      "size": 21525,
+      "mode": 420
+    },
+    {
+      "path": "src/core/routine-config.js",
+      "size": 6849,
+      "mode": 420
+    },
+    {
+      "path": "src/core/routine-request.js",
+      "size": 6415,
+      "mode": 420
+    },
+    {
+      "path": "src/core/state.js",
+      "size": 214,
+      "mode": 420
+    },
+    {
+      "path": "src/host/a-heartbeat-service.js",
+      "size": 28627,
+      "mode": 420
+    },
+    {
+      "path": "src/host/a-session-context.js",
+      "size": 3027,
+      "mode": 420
+    },
+    {
+      "path": "src/host/a3-host-context.js",
+      "size": 9655,
+      "mode": 420
+    },
+    {
+      "path": "src/host/a3-isolation.js",
+      "size": 27526,
+      "mode": 420
+    },
+    {
+      "path": "src/host/agent-tools.js",
+      "size": 37610,
+      "mode": 420
+    },
+    {
+      "path": "src/host/change-service.js",
+      "size": 8296,
+      "mode": 420
+    },
+    {
+      "path": "src/host/daily-plan-service.js",
+      "size": 12710,
+      "mode": 420
+    },
+    {
+      "path": "src/host/data-service.js",
+      "size": 31611,
+      "mode": 420
+    },
+    {
+      "path": "src/host/index.js",
+      "size": 5063,
+      "mode": 420
+    },
+    {
+      "path": "src/host/plan-history.js",
+      "size": 29680,
+      "mode": 420
+    },
+    {
+      "path": "src/host/preview-retention.js",
+      "size": 699,
+      "mode": 420
+    },
+    {
+      "path": "src/host/routine-service.js",
+      "size": 26033,
+      "mode": 420
+    },
+    {
+      "path": "src/host/rpc.js",
+      "size": 6808,
+      "mode": 420
+    },
+    {
+      "path": "src/host/schedule-plan-service.js",
+      "size": 12623,
+      "mode": 420
+    },
+    {
+      "path": "src/host/settings-store.js",
+      "size": 5377,
+      "mode": 420
+    },
+    {
+      "path": "src/host/setup-plan-service.js",
+      "size": 12988,
+      "mode": 420
+    },
+    {
+      "path": "src/host/state-file.js",
+      "size": 12833,
+      "mode": 420
+    },
+    {
+      "path": "src/host/state-lock.js",
+      "size": 3977,
+      "mode": 420
+    },
+    {
+      "path": "src/host/state-service.js",
+      "size": 7650,
+      "mode": 420
+    },
+    {
+      "path": "src/shared/prototype.js",
+      "size": 159,
+      "mode": 420
+    }
+  ],
+  "entryCount": 159,
+  "bundled": []
+}

@@ -117,8 +117,10 @@ test('history write failure leaves the applied change intact and is surfaced as 
     const applied = await h.setupService.applyPlan(preview.plan.planId, { approvalOutcome: 'allowed-once' });
     assert.equal(applied.ok, true);
     assert.equal((await h.dataService.snapshot()).state.status, 'ok');
-    assert.equal(h.setupService.historyWarning(), 'history-write-failed');
-    assert.equal(h.changes.historyWarning(), 'history-write-failed');
+    assert.equal(h.setupService.historyStatus().readWarning, 'history-unreadable');
+    assert.equal(h.setupService.historyStatus().writeWarning, 'history-write-failed');
+    assert.equal(h.setupService.historyWarning(), 'history-unreadable');
+    assert.equal(h.changes.historyWarning(), 'history-unreadable');
     assert.equal(h.changes.list().find((plan) => plan.planId === preview.plan.planId).status, 'applied');
   });
 });
@@ -147,7 +149,8 @@ test('plan history detects each corruption kind and refuses to overwrite the dam
         assert.deepEqual(loaded, []);
       }
       const before = await fsp.readFile(file, 'utf8');
-      assert.equal(history.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+      const blockedWrite = await history.runExclusive((tx) => tx.persist({ planId: 'new-plan', status: 'applied' }));
+      assert.equal(blockedWrite.persisted, false);
       assert.equal(await fsp.readFile(file, 'utf8'), before, `${expected}: damaged bytes must be preserved`);
     }
     await fsp.rm(file, { force: true });
@@ -155,7 +158,8 @@ test('plan history detects each corruption kind and refuses to overwrite the dam
     const unreadable = createPlanHistory(file);
     assert.deepEqual(unreadable.load(), []);
     assert.equal(unreadable.warning(), 'history-unreadable');
-    assert.equal(unreadable.save(new Map([['new-plan', { planId: 'new-plan', status: 'applied' }]])), false);
+    const unreadableWrite = await unreadable.runExclusive((tx) => tx.persist({ planId: 'new-plan', status: 'applied' }));
+    assert.equal(unreadableWrite.persisted, false);
   });
 });
 
@@ -178,7 +182,7 @@ test('a corrupt setup history warns after a successful state change and is not o
   });
 });
 
-test('explicit confirmed reset quarantines corrupt history and allows future history writes', async () => {
+test('explicit confirmed reset quarantines corrupt history, invalidates old undo, and allows future history writes', async () => {
   await withTempDir(async (dir) => {
     const historyPath = path.join(dir, 'setup-plan-history.json');
     const damaged = '{"version":1,"plans":[';
@@ -205,11 +209,17 @@ test('explicit confirmed reset quarantines corrupt history and allows future his
     assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
 
     const undone = await h.changes.undo(preview.plan.planId, { confirm: true });
-    assert.equal(undone.ok, true);
-    assert.equal(h.changes.historyWarning(), null);
-    const rewritten = JSON.parse(await fsp.readFile(historyPath, 'utf8'));
-    assert.equal(rewritten.version, 1);
-    assert.equal(rewritten.plans.some((plan) => plan.planId === preview.plan.planId && plan.status === 'undone'), true);
+    assert.equal(undone.ok, false);
+    assert.equal(undone.code, 'plan-not-found');
+    assert.equal(await fsp.readFile(h.file, 'utf8'), stateBeforeReset);
+    await assert.rejects(fsp.stat(historyPath), { code: 'ENOENT' });
+
+    const later = await h.scheduleService.previewSchedule({ sleep_at: '22:30' });
+    assert.equal(later.ok, true);
+    const laterApplied = await h.scheduleService.applyPlan(later.plan.planId, { approvalOutcome: 'allowed-once' });
+    assert.equal(laterApplied.ok, true);
+    const rewritten = JSON.parse(await fsp.readFile(path.join(dir, 'schedule-plan-history.json'), 'utf8'));
+    assert.equal(rewritten.plans.some((plan) => plan.planId === later.plan.planId && plan.status === 'applied'), true);
   });
 });
 
@@ -222,7 +232,7 @@ test('quarantine retention keeps the newest five corrupt history copies per doma
       await fsp.writeFile(file, `{"version":1,"plans":[${i}`, 'utf8');
       const history = createPlanHistory(file);
       assert.deepEqual(history.load(), []);
-      const outcome = history.reset();
+      const outcome = await history.reset();
       assert.equal(outcome.ok, true);
       quarantined.push(outcome.quarantinedPath);
       lastRemoved = outcome.removedQuarantines;
@@ -239,9 +249,10 @@ test('quarantine retention keeps the newest five corrupt history copies per doma
 test('plan history retention keeps only the newest 100 records and drops records older than 30 days', async () => {
   await withTempDir(async (dir) => {
     const file = path.join(dir, 'retention.json');
-    const history = createPlanHistory(file);
+    const fixed = Date.parse('2026-12-20T12:00:00.000Z');
+    const history = createPlanHistory(file, { now: () => fixed });
     const plans = new Map();
-    const now = Date.now();
+    const now = fixed;
     for (let i = 0; i < 105; i += 1) {
       const plan = {
         planId: `plan-${i}`, status: 'applied', createdAt: new Date(now - i * 60_000).toISOString(),
@@ -253,7 +264,11 @@ test('plan history retention keeps only the newest 100 records and drops records
       planId: 'old-plan', status: 'applied', createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
       targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: 'old private text' },
     });
-    assert.equal(history.save(plans), true);
+    const snapshotResult = await history.runExclusive(async (tx) => {
+      for (const plan of plans.values()) tx.persist(plan);
+      return true;
+    });
+    assert.equal(snapshotResult, true);
     const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
     assert.equal(saved.plans.length, 100);
     const ids = new Set(saved.plans.map((plan) => plan.planId));
@@ -265,6 +280,31 @@ test('plan history retention keeps only the newest 100 records and drops records
     assert.equal(reloaded.load().length, 100);
     assert.equal(reloaded.warning(), null);
   });
+});
+
+test('plan history retention uses the injected clock at the exact 30-day boundary across host dates', async () => {
+  const day = 24 * 60 * 60 * 1000;
+  const dates = ['2026-12-20T12:00:00.000Z', '2031-07-04T12:00:00.000Z'];
+  for (const date of dates) {
+    const fixed = Date.parse(date);
+    await withTempDir(async (dir) => {
+      const cases = [
+        ['one-ms-before-cutoff', fixed - 30 * day - 1, 0],
+        ['at-cutoff', fixed - 30 * day, 1],
+        ['one-ms-after-cutoff', fixed - 30 * day + 1, 1],
+      ];
+      for (const [name, createdAt, expected] of cases) {
+        const file = path.join(dir, `${name}.json`);
+        const history = createPlanHistory(file, { now: () => fixed });
+        const result = await history.runExclusive((tx) => tx.persist({
+          planId: name, status: 'applied', createdAt: new Date(createdAt).toISOString(),
+          targetPath: path.join(dir, 'rhythm.json'), after: { today_plan: name },
+        }));
+        assert.equal(result.ok, true, name);
+        assert.equal(history.load().length, expected, `${date} ${name}`);
+      }
+    });
+  }
 });
 
 test('explicit confirmed clear deletes saved history records and files but leaves state intact', async () => {
@@ -300,4 +340,30 @@ test('quarantine reset confirmation discloses newest-5 retention and older-copy 
   assert.match(source, /更旧的副本会被永久删除/);
   assert.match(source, /newest 5 damaged copies/);
   assert.match(source, /older copies are permanently deleted/);
+});
+
+test('epoch-marker corruption has a separate locale warning and hidden quarantine action', async () => {
+  const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
+  assert.match(source, /'start\.historyEpochBroken': '最近修改历史的“清空代次”标记损坏或无法读取/);
+  assert.match(source, /'start\.historyEpochBroken': 'The recent-change history clear-epoch marker is damaged or unreadable/);
+  assert.match(source, /isEpochWarning = \(code\) => code === 'history-epoch-invalid' \|\| code === 'history-epoch-unreadable' \|\| code === 'history-epoch-unresolved'/);
+  assert.match(source, /const showHistoryReset = hasReadDamage && !hasEpochWarning && !hasPendingInvalidWarning;/);
+  assert.match(source, /const showHistoryClear = changes\.some\(\(plan\) => plan\.status !== 'previewed'\) && !hasReadProblem;/);
+  assert.match(source, /historyWarnings: data\.historyWarnings/);
+  assert.match(source, /'start\.historyPartialFailed':/);
+  assert.match(source, /'start\.historyPreflightFailed':/);
+  assert.match(source, /'start\.historyResetIncomplete':/);
+  assert.match(source, /'start\.historyResetPendingInvalid':/);
+  assert.match(source, /'start\.historyResetNeedsInspection':/);
+  assert.match(source, /warning\.code === 'history-reset-incomplete'/);
+  assert.match(source, /const hasPendingInvalidWarning = warningsList\.some\(\(warning\) => warning\.code === 'history-reset-pending-invalid'\);/);
+});
+
+test('R5-03 history operation results are set before the independent snapshot refresh', async () => {
+  const source = await fsp.readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
+  assert.match(source, /'start\.historyRefreshAfterSuccess':/);
+  assert.match(source, /'start\.historyRefreshAfterFailure':/);
+  const setResult = /if \(operationError\) setError\(operationError\); else setMessage\(successMessage\);/g;
+  assert.equal((source.match(setResult) ?? []).length, 2);
+  assert.match(source, /setError\(operationError \? `\$\{operationError\} \$\{suffix\}` : suffix\);/);
 });

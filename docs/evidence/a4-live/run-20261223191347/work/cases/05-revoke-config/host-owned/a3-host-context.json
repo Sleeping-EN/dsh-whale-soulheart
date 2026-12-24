@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "hostId": "ae378032-7aa3-4f6e-803f-21a39fea696c",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223191347\\work\\cases\\05-revoke-config\\a-routine.json": {
+      "id": "a3-config-f6775efc-6075-401f-973f-5c79e88da7cf",
+      "createdAt": "2026-12-23T19:14:39.018Z"
+    }
+  },
+  "activations": {
+    "a3-activation-ec9e90c1-e384-4a20-b5e2-6c314c1633df": {
+      "activationId": "a3-activation-ec9e90c1-e384-4a20-b5e2-6c314c1633df",
+      "hostIdentity": "ae378032-7aa3-4f6e-803f-21a39fea696c",
+      "configIdentity": "a3-config-f6775efc-6075-401f-973f-5c79e88da7cf",
+      "ledgerIdentity": "480afba8bd8715f441debec4978748eea8e25993ae00ebcda3f8ee96b6dc2b9b",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "764b5505d39f3f9883350c6dca313bc1c0a8f826dfe5d2040d375e7f704b6781",
+      "anchorUtcMs": 1798053234016,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "revoked",
+      "createdAt": 1798053234016,
+      "updatedAt": 1798053279040,
+      "revokedAt": 1798053279040
+    }
+  },
+  "revoked": {
+    "a3-activation-ec9e90c1-e384-4a20-b5e2-6c314c1633df": {
+      "atUtcMs": 1798053279040
+    }
+  }
+}

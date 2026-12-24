@@ -1,0 +1,16 @@
+{
+  "name": "dsh-whale-soulheart",
+  "version": "4.1.0",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/Sleeping-EN/dsh-whale-soulheart.git",
+    "type": "git"
+  },
+  "homepage": "https://github.com/Sleeping-EN/dsh-whale-soulheart#readme",
+  "dist.tarball": "https://registry.npmjs.org/dsh-whale-soulheart/-/dsh-whale-soulheart-4.1.0.tgz",
+  "dist.integrity": "sha512-xYhFORN+2oFkWY8Oqz6qODcDnw+IZ3KymvNAMFhtPse0TABT0jpmcYUg5p3GpnY4XG4WjwE4MQiEXB1KVvoiKA==",
+  "engines": {
+    "dsh": "0.3.0-rc.4",
+    "node": ">=22"
+  }
+}

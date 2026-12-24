@@ -1,0 +1,6 @@
+- insert:
+    - id: soulheart-release-fresh-candidate-rc5
+      name: "file:///<REPOSITORY>/scripts/release-4.2.0/release-probe-driver.mjs"
+      config:
+        label: "fresh-candidate-rc5"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\fresh-candidate-rc5.json"

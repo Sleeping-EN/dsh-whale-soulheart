@@ -1,15 +1,17 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.1.0（2026-12-21，4.1 产品化正式版；功能基线 4.0.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.1.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.1.0) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
+**最新正式发布：4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
+
+**4.2.0 文档** — [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) · [English Release Notes](4.2/4.2.0-release-notes.en.md) · [4.2.0 用户指南](4.2/4.2.0-user-guide.md) · [English User Guide](4.2/4.2.0-user-guide.en.md) · [A 内部心跳指南](4.2/4.2.0-a-product-user-guide.md) · [A 产品化验收](4.2/4.2.0-a-productization.md) · [复核修复报告](4.2/4.2.0-a-review-fix.md)。4.1.1 未单独发布，其修复随 4.2.0 交付。
 
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目 README](../README.md)，了解 4.1.0 当前版本的双模式与明确未实现的功能边界。
+1. 阅读 [项目 README](../README.md)，了解 4.2.0 当前版本的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 读 [Roadmap](../ROADMAP.md) 了解 4.1.0 产品化范围与后续方向；更广的记忆生态属于 4.2 方向。
+4. 读 [Roadmap](../ROADMAP.md) 了解 4.2.0 范围与后续方向。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 
@@ -17,7 +19,11 @@
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
-| [Roadmap](../ROADMAP.md) | 所有人 | 4.1 产品化方向、范围与当前状态 |
+| [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) | 用户、维护者 | 4.2.0 发布范围、包含的 4.1.1 修复、兼容性、安装升级回退与已知限制 |
+| [4.2.0 用户指南](4.2/4.2.0-user-guide.md) | 用户 | 安装、4.1.0 升级、数据位置、回退与 A 内部心跳入口 |
+| [A 内部心跳用户指南](4.2/4.2.0-a-product-user-guide.md) | 用户 | A 作息预览/确认保存、单独授权启用、暂停恢复取消与错误状态 |
+| [A 模块产品化验收](4.2/4.2.0-a-productization.md) / [复核修复报告](4.2/4.2.0-a-review-fix.md) | 维护者、审查者 | A 产品化实现、A-P01–A-P08 证据、Lumen 复核 A-PROD-01/02 与 A-EVID-03 修复 |
+| [Roadmap](../ROADMAP.md) | 所有人 | 4.2.0 及后续方向、范围与当前状态 |
 | [4.0.3 Windows CI 稳定性维护](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.3) | 所有人 | 已发布的 Windows state-lock realpath / rename EPERM 修复与回归测试；无 4.1 新功能 |
 | [4.0.0 正式 Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.0) | 所有人 | 正式发布说明、下载与已披露边界 |
 | [4.0.1 文案修复补丁](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.0.1) | 所有人 | 插件详情页/locale/Client 头部/包内 README 文案修复；无运行逻辑变更 |
@@ -58,7 +64,7 @@
 | [版本规则](versioning.md) | 使用者、贡献者 | SemVer、自 3.1.0 起的版本策略与历史版本处理 |
 | [插件化实施评估报告](plugin-assessment.md) | 维护者、实现者 | 当前仓库审查、DSH 插件机制、Dashboard 可行性、风险、阶段计划与验收标准 |
 | [Phase 0 决策记录](plugin-phase0-decisions.md) | 维护者、实现者 | 心跳续期、作用域隔离与停用语义的方向、探针计划与放行条件（进行中） |
-| [更新日志](../CHANGELOG.md) | 所有读者 | 已发布版本的变更与 Candidate 4.0 的未发布进展 |
+| [更新日志](../CHANGELOG.md) | 所有读者 | 4.2.0 及各历史正式版本的发布记录 |
 | [参与贡献](../CONTRIBUTING.md) | 反馈者、文档贡献者 | Issue、Pull Request、隐私要求与文案原则 |
 | [发布清单](publishing.md) | 维护者 | 发布新版本、推送标签与创建 GitHub Release 的步骤 |
 

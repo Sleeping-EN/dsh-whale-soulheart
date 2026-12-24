@@ -41,3 +41,10 @@ DSH 官方 `dsh-version.md` 要求在 `engines.dsh` 用 SemVer range；以运行
 3. 如宣称其它 OS，另建真实 Desktop 验收（单测不能顶替）。
 4. 每次 DSH RC 发布：对比官方释出说明与高频 API 文件，重跑 canary，更新矩阵；未复跑不得把新版本标 VERIFIED。
 5. 4.1 Agent 安装前必须读取此矩阵并提示候选状态；安装失败给明确下一步。
+
+## 2026-12-24 addendum — DSH 0.3.0-rc.5
+
+- 当前运行 DSH：`0.3.0-rc.5`（`Runtime.getVersion`/`dsh --version`）；`package.json engines.dsh` 已从精确 `0.3.0-rc.4` 改为 **`^0.3.0-rc.4`**。
+- **rc.4 / Windows**：保持 VERIFIED（前序 A4 live run-20261223185331）。
+- **rc.5 / Windows：SMOKE_VERIFIED**（不是完整 UI 验收）：临时 `DSH_HOME` 的 sdk-minimal profile 经 `dsh plugin ... add` 安装成功、dump 含 Soulheart host 行、brief boot exit0/stderr空（2.5秒后 stdin EOF）；rc.5 A4 live（run-20261223191347）的 3 次合成心跳与独立拒绝原因/重载行为通过。见 `docs/evidence/dsh-rc5-compat/` 和 `docs/4.2/4.2.0-a4-live-heartbeat.md`。
+- 尚未逐项验证的范围：0.3.0 正式版、0.3.1、0.3.x 后续预发布、0.4.x、非 Windows 平台；semver 范围会接纳未来 0.3.x，但不等于逐版本验收。rc.5 的完整 Dashboard/Web UI/RPC 与真实用户场景未复测。

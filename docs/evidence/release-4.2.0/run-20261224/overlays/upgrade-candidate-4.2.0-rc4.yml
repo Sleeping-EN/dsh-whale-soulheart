@@ -1,0 +1,8 @@
+- insert:
+    - id: soulheart-release-upgrade-candidate-4.2.0-rc4
+      name: "file:///<REPOSITORY>/scripts/release-4.2.0/release-probe-driver.mjs"
+      config:
+        label: "upgrade-candidate-4.2.0-rc4"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\release-4.2.0\\run-20261224\\stages\\upgrade-candidate-4.2.0-rc4.json"
+        migrationPreview: true
+        migrationTimeZone: "Asia/Shanghai"

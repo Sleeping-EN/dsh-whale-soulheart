@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "label": "a4-live-07-unload-reload",
+  "nextActivation": 1,
+  "nextTask": 2,
+  "nextCallback": 4,
+  "nextAuthorizationVersion": 1,
+  "activations": {
+    "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9": {
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "e90790baebc8192e487ae12a81c092f50bd8c4b5e2f4d94ffe26a4e364dcebd3",
+      "anchorUtcMs": 1798053265624,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "active",
+      "createdAt": 1798053265624,
+      "updatedAt": 1798053265624
+    }
+  },
+  "currentActivationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+  "tasks": {
+    "a3-synthetic-task-1": {
+      "taskId": "a3-synthetic-task-1",
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "sessionId": "synthetic-a4-live",
+      "exists": true,
+      "enabled": true,
+      "synthetic": true,
+      "createdAt": 1798053265624,
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef"
+    }
+  },
+  "callbacks": {
+    "a3-callback-1": {
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-bab2ce4bd1c75824cc8e040445833e6aa2f67b85f42a7b4ea0e2e64e73571620",
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "taskId": "a3-synthetic-task-1",
+      "sessionId": "synthetic-a4-live",
+      "authorizationVersion": 1,
+      "configRevision": "e90790baebc8192e487ae12a81c092f50bd8c4b5e2f4d94ffe26a4e364dcebd3",
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef",
+      "dueAtUtcMs": 1798053325624,
+      "enqueuedAtUtcMs": 1798053310646,
+      "status": "missed",
+      "decidedAtUtcMs": 1798053385629,
+      "reason": "overdue"
+    },
+    "a3-callback-2": {
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-76b83464d084b697572bf3258fd8aa4e89030bace044fc8eb39bfcf6ccb1e9f6",
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "taskId": "a3-synthetic-task-1",
+      "sessionId": "synthetic-a4-live",
+      "authorizationVersion": 1,
+      "configRevision": "e90790baebc8192e487ae12a81c092f50bd8c4b5e2f4d94ffe26a4e364dcebd3",
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef",
+      "dueAtUtcMs": 1798053385624,
+      "enqueuedAtUtcMs": 1798053327638,
+      "status": "simulated-sink-called",
+      "decidedAtUtcMs": 1798053385629,
+      "reason": "allowed",
+      "claimedAtUtcMs": 1798053385629
+    },
+    "a3-callback-3": {
+      "callbackId": "a3-callback-3",
+      "periodId": "a3-period-000a19d3733fe73bb8f6256dd772345c378493414ea0062fbd761119246c17fb",
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "taskId": "a3-synthetic-task-1",
+      "sessionId": "synthetic-a4-live",
+      "authorizationVersion": 1,
+      "configRevision": "e90790baebc8192e487ae12a81c092f50bd8c4b5e2f4d94ffe26a4e364dcebd3",
+      "hostIdentity": "e180d7d4-75d2-47b1-8dd2-8adca3001c70",
+      "configIdentity": "a3-config-b25851b7-d6b9-47ec-a34d-000595a12319",
+      "ledgerIdentity": "49bec3f4f83f14e4b3c4fe288b38a999057cab53985ed2e703c5a7326df36cef",
+      "dueAtUtcMs": 1798053445624,
+      "enqueuedAtUtcMs": 1798053385638,
+      "status": "queued"
+    }
+  },
+  "periods": {
+    "a3-period-bab2ce4bd1c75824cc8e040445833e6aa2f67b85f42a7b4ea0e2e64e73571620": {
+      "periodId": "a3-period-bab2ce4bd1c75824cc8e040445833e6aa2f67b85f42a7b4ea0e2e64e73571620",
+      "callbackId": "a3-callback-1",
+      "dueAtUtcMs": 1798053325624,
+      "createdAtUtcMs": 1798053310646
+    },
+    "a3-period-76b83464d084b697572bf3258fd8aa4e89030bace044fc8eb39bfcf6ccb1e9f6": {
+      "periodId": "a3-period-76b83464d084b697572bf3258fd8aa4e89030bace044fc8eb39bfcf6ccb1e9f6",
+      "callbackId": "a3-callback-2",
+      "dueAtUtcMs": 1798053385624,
+      "createdAtUtcMs": 1798053327638
+    },
+    "a3-period-000a19d3733fe73bb8f6256dd772345c378493414ea0062fbd761119246c17fb": {
+      "periodId": "a3-period-000a19d3733fe73bb8f6256dd772345c378493414ea0062fbd761119246c17fb",
+      "callbackId": "a3-callback-3",
+      "dueAtUtcMs": 1798053445624,
+      "createdAtUtcMs": 1798053385638
+    }
+  },
+  "sinkEvents": [
+    {
+      "callbackId": "a3-callback-2",
+      "atUtcMs": 1798053385629,
+      "simulatedOnly": true
+    }
+  ],
+  "counters": {
+    "simulatedSinkCalls": 1,
+    "sinkClaims": 1,
+    "blocked": 0,
+    "missed": 1
+  },
+  "audit": [
+    {
+      "event": "activation-created",
+      "atUtcMs": 1798053265624,
+      "activationId": "a3-activation-2315273e-8a9f-4396-96c8-3edcfeab1ce9",
+      "authorizationVersion": 1,
+      "taskId": "a3-synthetic-task-1",
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798053310646,
+      "callbackId": "a3-callback-1",
+      "periodId": "a3-period-bab2ce4bd1c75824cc8e040445833e6aa2f67b85f42a7b4ea0e2e64e73571620",
+      "dueAtUtcMs": 1798053325624,
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798053327638,
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-76b83464d084b697572bf3258fd8aa4e89030bace044fc8eb39bfcf6ccb1e9f6",
+      "dueAtUtcMs": 1798053385624,
+      "simulatedOnly": true
+    },
+    {
+      "event": "delivery-blocked",
+      "atUtcMs": 1798053385629,
+      "callbackId": "a3-callback-1",
+      "reason": "overdue"
+    },
+    {
+      "event": "simulated-sink-called",
+      "atUtcMs": 1798053385629,
+      "callbackId": "a3-callback-2",
+      "simulatedOnly": true
+    },
+    {
+      "event": "callback-enqueued",
+      "atUtcMs": 1798053385638,
+      "callbackId": "a3-callback-3",
+      "periodId": "a3-period-000a19d3733fe73bb8f6256dd772345c378493414ea0062fbd761119246c17fb",
+      "dueAtUtcMs": 1798053445624,
+      "simulatedOnly": true
+    }
+  ]
+}

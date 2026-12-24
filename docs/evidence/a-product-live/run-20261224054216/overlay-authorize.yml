@@ -1,0 +1,8 @@
+- insert:
+    - id: a-product-live-driver
+      name: "file:///<REPOSITORY>/scripts/a-product-live/driver.mjs"
+      config:
+        phase: "authorize"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work\\results\\01-authorize.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261224054216\\work"
+        buildIdentity: {"testedCommit":"81efeee05803ca43366bf89e301e8b9186fd17aa","worktreeAtStart":"clean","worktreeStatusAtStart":[],"installedRealpathMatchesRepo":true,"runtimeDigest":{"sha256":"9353af8702f78df12ff3c43ecc494d35340fd67a714b4e4a1857cfdff4afb6b4","fileCount":45,"roots":["package.json","cordis.patch.yml","client.js","icon.svg","src","locale","protocol"],"definition":"sha256 over sorted relative path + NUL + content + NUL for runtime files"},"recordedAt":"2026-12-24T05:42:18.593Z"}

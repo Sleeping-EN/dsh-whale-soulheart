@@ -1,0 +1,3 @@
+{"seq":1,"type":"start-requested","atMs":1798053230107,"controllerId":"a4-live-unauth-1","reason":"plugin-load"}
+{"seq":2,"type":"arm-failed","atMs":1798053230109,"controllerId":"a4-live-unauth-1","reason":"plugin-load","afterUtcMs":1798053230108,"code":"no-activation"}
+{"seq":3,"type":"disposed","atMs":1798053230823,"controllerId":"a4-live-unauth-1","timerActive":false}

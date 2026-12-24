@@ -1,0 +1,95 @@
+{
+  "product": "Soulheart",
+  "packageName": "dsh-whale-soulheart",
+  "version": "4.2.0",
+  "channel": "release",
+  "sourceBranch": "feature/4.2.0-a-routines",
+  "sourceCommit": "9c4f7cc9b51a01bebcaf6fe05bc6e3e1358b2475",
+  "sourceTree": "87d40883fa9789e96f97ddc113aa237e74f1df45",
+  "builtAt": "2026-12-24T08:00:57.118Z",
+  "hostEnvironment": {
+    "outerNode": "24.21.0",
+    "outerNpm": "11.19.0",
+    "dshNodeRuntime": "24.22.3",
+    "electron": "44.11.5",
+    "dshRc5": "0.3.0-rc.5",
+    "dshRc4": "0.3.0-rc.4"
+  },
+  "packageManifest": {
+    "name": "dsh-whale-soulheart",
+    "version": "4.2.0",
+    "size": 1813830,
+    "unpackedSize": 3011851,
+    "entryCount": 159,
+    "sha256": "6cc73bc3cebc902f0ca75be8e298abee1f623e717512da8f9932c8b264072a90"
+  },
+  "runtimeDigest": {
+    "sha256": "89ccb21528c193522235c0775c0766f28d82c7181c5780ae56c51c2468060d6a",
+    "fileCount": 45,
+    "roots": [
+      "package.json",
+      "cordis.patch.yml",
+      "client.js",
+      "icon.svg",
+      "src",
+      "locale",
+      "protocol"
+    ],
+    "definition": "sha256 over sorted relative path + NUL + content + NUL for runtime files"
+  },
+  "priorRelease": {
+    "version": "4.1.0",
+    "tarballSha256": "2f3b7eb4d1310625d12c0de128762d4c7448c10fe4b16d54c71229c16c5c8596",
+    "bytes": 1638472,
+    "npmIntegrity": "sha512-xYhFORN+2oFkWY8Oqz6qODcDnw+IZ3KymvNAMFhtPse0TABT0jpmcYUg5p3GpnY4XG4WjwE4MQiEXB1KVvoiKA=="
+  },
+  "checks": {
+    "npmRunCheck": "275/275 pass, 0 fail (after release-status docs); candidate clean-copy also 275/275",
+    "releaseConsistency": "27/27 ok",
+    "packageScan": {
+      "blocking": false,
+      "entryCount": 159,
+      "byKind": {}
+    },
+    "releaseValidation": {
+      "runOk": true,
+      "freshOk": true,
+      "upgradeOk": true,
+      "rollbackOk": true,
+      "testedCommit": "9c4f7cc9b51a01bebcaf6fe05bc6e3e1358b2475",
+      "worktreeAtStart": "clean"
+    }
+  },
+  "artifacts": [
+    "dsh-whale-soulheart-4.2.0.tgz",
+    "SHA256SUMS.txt",
+    "build-info.json",
+    "Soulheart-4.2.0-Release-Candidate-Check.md",
+    "Soulheart-4.2.0-npm-Preflight.md",
+    "Soulheart-4.2.0-Wiki-Update-Checklist.md",
+    "Soulheart-4.2.0-Release-Order-and-Incident-Plan.md",
+    "Soulheart-4.2.0-Privacy-Redaction-Report.md",
+    "Soulheart-4.2.0-Final-Release-Operations.md",
+    "docs/4.2/4.2.0-release-notes.md",
+    "docs/4.2/4.2.0-release-notes.en.md",
+    "docs/4.2/4.2.0-user-guide.md",
+    "docs/4.2/4.2.0-user-guide.en.md",
+    "docs/4.2/4.2.0-a-product-user-guide.md",
+    "wiki-preview/",
+    "logs/"
+  ],
+  "note": "Final release package for Soulheart 4.2.0. Release: https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0 ; npm: https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0",
+  "publicCandidate": {
+    "branch": "release/4.2.0-public-candidate",
+    "parent": "200e676e710d6b687ead67c44de9fc33656f880a",
+    "sanitized": true,
+    "runtimeIdenticalToAcceptedSource": true,
+    "note": "Public clean-history candidate; runtime files byte-identical to tested source commit."
+  },
+  "releaseTag": "v4.2.0",
+  "finalReleasePackaging": {
+    "supersedesCandidateTarballSha256": "f18e8782d8dd1ad5d690482b02ab8fa98b9dbb5232f02043230c9b2c880dc2ae",
+    "reason": "Release-status documentation and the release-consistency assertion were updated to the final released wording; the core 45-file runtime digest is unchanged.",
+    "candidateStageEvidence": "DSH install/upgrade/rollback evidence and logs were produced on the pre-release package whose SHA is supersedesCandidateTarballSha256."
+  }
+}

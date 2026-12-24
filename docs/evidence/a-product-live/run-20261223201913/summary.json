@@ -1,0 +1,56 @@
+{
+  "ts": "2026-12-23T20:21:23.826Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913",
+  "dshVersion": "0.3.0-rc.5",
+  "commit": "33e283c4f167ec3fa3cca0bbe56ed281b5f60bb3",
+  "gitDirty": true,
+  "runError": null,
+  "phases": {
+    "authorize": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2378,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work\\results\\01-authorize.json"
+    },
+    "restart": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 60496,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work\\results\\02-restart.json"
+    },
+    "cancel": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2977,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work\\results\\03-cancel.json"
+    },
+    "oldLedger": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 3891,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223201913\\work\\results\\04-old-ledger.json"
+    }
+  },
+  "beforeCancelLedger": "ledger-before-cancel.json",
+  "tempHomeRemoved": true
+}

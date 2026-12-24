@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hostId": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+  "configs": {
+    "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\04-pause-before-due\\a-routine.json": {
+      "id": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+      "createdAt": "2026-12-23T18:54:07.361Z"
+    }
+  },
+  "activations": {
+    "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f": {
+      "activationId": "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f",
+      "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+      "configIdentity": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+      "ledgerIdentity": "4c77300973190d8f0295714732ac62b7711f6d551e071ad39098316c15eee2f0",
+      "sessionId": "synthetic-a4-live",
+      "taskId": "a3-synthetic-task-1",
+      "configRevision": "400acd20eec65517a1efb7a7672a62fad325117a23bd22f70613e61a23a2b2f2",
+      "anchorUtcMs": 1798052002360,
+      "intervalMinutes": 1,
+      "authorizationVersion": 1,
+      "status": "paused",
+      "createdAt": 1798052002360,
+      "updatedAt": 1798052047384,
+      "pausedAt": 1798052047384
+    }
+  },
+  "revoked": {}
+}

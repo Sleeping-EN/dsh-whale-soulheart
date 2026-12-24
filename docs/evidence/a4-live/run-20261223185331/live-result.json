@@ -1,0 +1,3866 @@
+{
+  "startedAt": "2026-12-23T18:53:34.156Z",
+  "node": "24.22.3",
+  "dshVersion": "0.3.0-rc.4",
+  "electron": "44.11.5",
+  "pluginUrl": "file:///<REPOSITORY>/scripts/a4-live/plugin.mjs",
+  "target": "synthetic only; SDK minimal profile; no real credentials",
+  "agentCountAtStart": 0,
+  "scheduleServicePresentAtStart": false,
+  "cases": {
+    "unauthorizedLoad": {
+      "label": "01-unauthorized-load",
+      "statusBeforeRemove": {
+        "isolationOnly": true,
+        "realScheduling": "disabled",
+        "realHostTaskMutations": 0,
+        "ledgerPath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\01-unauthorized-load\\a3-isolation-ledger.json",
+        "config": {
+          "status": "valid",
+          "revision": "1de503aad0c9a3963ebb6eb86858b9594afa0f87a404dcb665cbcc33ef9bb97b"
+        },
+        "hostContext": {
+          "hostIdentity": "fbaae5d6-6ea8-4c67-96e6-c37b052f8010",
+          "configIdentity": null,
+          "ledgerIdentity": "c0ae081aa96414b52d47f84db5b0525effa76e1e94213b426da21ad9afb1a1c4",
+          "configCount": 0,
+          "activationCount": 0,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\01-unauthorized-load\\host-owned\\a3-host-context.json",
+          "activationTombstoned": false
+        },
+        "activation": null,
+        "activationCount": 0,
+        "taskCount": 0,
+        "taskCounts": {
+          "syntheticExisting": 0,
+          "syntheticEnabled": 0,
+          "syntheticTotal": 0
+        },
+        "queue": {
+          "queued": 0,
+          "periods": 0,
+          "sinkClaims": 0,
+          "simulatedSinkCalls": 0,
+          "blocked": 0,
+          "missed": 0
+        },
+        "callbacks": [],
+        "recentAudit": []
+      },
+      "beforeRemove": {
+        "controllerId": "a4-live-unauth-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": false,
+        "timerDisposePresent": false,
+        "armedCount": 0,
+        "lastArm": {
+          "ok": false,
+          "code": "no-activation"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052014192,
+            "controllerId": "a4-live-unauth-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052014194,
+            "controllerId": "a4-live-unauth-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052014193,
+            "code": "no-activation"
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "fbaae5d6-6ea8-4c67-96e6-c37b052f8010",
+          "configCount": 0,
+          "activationCount": 0,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\01-unauthorized-load\\host-owned\\a3-host-context.json"
+        }
+      },
+      "events": [
+        {
+          "seq": 1,
+          "type": "start-requested",
+          "atMs": 1798052014192,
+          "controllerId": "a4-live-unauth-1",
+          "reason": "plugin-load"
+        },
+        {
+          "seq": 2,
+          "type": "arm-failed",
+          "atMs": 1798052014194,
+          "controllerId": "a4-live-unauth-1",
+          "reason": "plugin-load",
+          "afterUtcMs": 1798052014193,
+          "code": "no-activation"
+        }
+      ],
+      "removal": {
+        "before": {
+          "controllerId": "a4-live-unauth-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 0,
+          "lastArm": {
+            "ok": false,
+            "code": "no-activation"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052014192,
+              "controllerId": "a4-live-unauth-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052014194,
+              "controllerId": "a4-live-unauth-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052014193,
+              "code": "no-activation"
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "fbaae5d6-6ea8-4c67-96e6-c37b052f8010",
+            "configCount": 0,
+            "activationCount": 0,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\01-unauthorized-load\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-unauth-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 0,
+          "lastArm": {
+            "ok": false,
+            "code": "no-activation"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052014192,
+              "controllerId": "a4-live-unauth-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052014194,
+              "controllerId": "a4-live-unauth-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052014193,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "disposed",
+              "atMs": 1798052014904,
+              "controllerId": "a4-live-unauth-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "fbaae5d6-6ea8-4c67-96e6-c37b052f8010",
+            "configCount": 0,
+            "activationCount": 0,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\01-unauthorized-load\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    },
+    "normal": {
+      "label": "02-authorized-normal",
+      "auth": {
+        "anchorUtcMs": 1798051970274,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-ae605e72-04f5-4079-8448-52bd76d46248",
+          "configRevision": "0f75742ae5e0ec2110978de302bb217ccd419b3978f14caaed776c6e42eaf755",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798051970274,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+          "configIdentity": "a3-config-766165aa-31e4-4cad-ae8a-6b16ec4a9ad9",
+          "ledgerIdentity": "c13de461e2ab966739a1244385738b0266011ace776721598e3cf5e640b4401c",
+          "createdAt": 1798051970274,
+          "updatedAt": 1798051970274
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-ae605e72-04f5-4079-8448-52bd76d46248",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798051970274,
+          "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+          "configIdentity": "a3-config-766165aa-31e4-4cad-ae8a-6b16ec4a9ad9",
+          "ledgerIdentity": "c13de461e2ab966739a1244385738b0266011ace776721598e3cf5e640b4401c"
+        },
+        "nextDueAtUtcMs": 1798052030274,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "arm": {
+        "dueAtUtcMs": 1798052030274,
+        "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+        "callbackId": "a3-callback-1",
+        "duplicate": false,
+        "armedAtMs": 1798052015297,
+        "afterUtcMs": 1798052015289,
+        "waitMs": 14977,
+        "reason": "after-authorize"
+      },
+      "tick": {
+        "seq": 7,
+        "type": "tick",
+        "atMs": 1798052030289,
+        "controllerId": "a4-live-normal-1",
+        "plannedAtMs": 1798052030274,
+        "actualAtMs": 1798052030285,
+        "delayMs": 11,
+        "gateNowAtStartMs": 1798052030285,
+        "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+        "callbackId": "a3-callback-1",
+        "decisions": [
+          {
+            "callbackId": "a3-callback-1",
+            "status": "simulated-sink-called",
+            "reason": "allowed",
+            "simulatedSinkCalled": true
+          }
+        ],
+        "allowed": true
+      },
+      "autoRearm": {
+        "seq": 8,
+        "type": "armed",
+        "atMs": 1798052030301,
+        "controllerId": "a4-live-normal-1",
+        "reason": "after-tick",
+        "afterUtcMs": 1798052030290,
+        "armedAtMs": 1798052030300,
+        "waitMs": 59974,
+        "dueAtUtcMs": 1798052090274,
+        "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+        "callbackId": "a3-callback-2",
+        "duplicate": false
+      },
+      "afterTick": {
+        "controllerId": "a4-live-normal-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": true,
+        "timerDisposePresent": true,
+        "armedCount": 2,
+        "lastArm": {
+          "dueAtUtcMs": 1798052090274,
+          "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+          "callbackId": "a3-callback-2",
+          "duplicate": false,
+          "armedAtMs": 1798052030300,
+          "afterUtcMs": 1798052030290,
+          "waitMs": 59974,
+          "reason": "after-tick"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052015022,
+            "controllerId": "a4-live-normal-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052015024,
+            "controllerId": "a4-live-normal-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052015023,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052015289,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052015297,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052015289,
+            "armedAtMs": 1798052015297,
+            "waitMs": 14977,
+            "dueAtUtcMs": 1798052030274,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052030285,
+            "controllerId": "a4-live-normal-1",
+            "actualAtMs": 1798052030285,
+            "plannedAtMs": 1798052030274,
+            "delayMs": 11,
+            "dueAtUtcMs": 1798052030274,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052015297
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052030289,
+            "controllerId": "a4-live-normal-1",
+            "gateNowAtStartMs": 1798052030285,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "simulatedSinkCallsThisRun": 1,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052030289,
+            "controllerId": "a4-live-normal-1",
+            "plannedAtMs": 1798052030274,
+            "actualAtMs": 1798052030285,
+            "delayMs": 11,
+            "gateNowAtStartMs": 1798052030285,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "allowed": true
+          },
+          {
+            "seq": 8,
+            "type": "armed",
+            "atMs": 1798052030301,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052030290,
+            "armedAtMs": 1798052030300,
+            "waitMs": 59974,
+            "dueAtUtcMs": 1798052090274,
+            "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\02-authorized-normal\\host-owned\\a3-host-context.json"
+        }
+      },
+      "stop": {
+        "controllerId": "a4-live-normal-1",
+        "running": false,
+        "disposed": false,
+        "timerActive": false,
+        "timerDisposePresent": false,
+        "armedCount": 2,
+        "lastArm": {
+          "dueAtUtcMs": 1798052090274,
+          "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+          "callbackId": "a3-callback-2",
+          "duplicate": false,
+          "armedAtMs": 1798052030300,
+          "afterUtcMs": 1798052030290,
+          "waitMs": 59974,
+          "reason": "after-tick"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052015022,
+            "controllerId": "a4-live-normal-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052015024,
+            "controllerId": "a4-live-normal-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052015023,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052015289,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052015297,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052015289,
+            "armedAtMs": 1798052015297,
+            "waitMs": 14977,
+            "dueAtUtcMs": 1798052030274,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052030285,
+            "controllerId": "a4-live-normal-1",
+            "actualAtMs": 1798052030285,
+            "plannedAtMs": 1798052030274,
+            "delayMs": 11,
+            "dueAtUtcMs": 1798052030274,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052015297
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052030289,
+            "controllerId": "a4-live-normal-1",
+            "gateNowAtStartMs": 1798052030285,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "simulatedSinkCallsThisRun": 1,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052030289,
+            "controllerId": "a4-live-normal-1",
+            "plannedAtMs": 1798052030274,
+            "actualAtMs": 1798052030285,
+            "delayMs": 11,
+            "gateNowAtStartMs": 1798052030285,
+            "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "allowed": true
+          },
+          {
+            "seq": 8,
+            "type": "armed",
+            "atMs": 1798052030301,
+            "controllerId": "a4-live-normal-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052030290,
+            "armedAtMs": 1798052030300,
+            "waitMs": 59974,
+            "dueAtUtcMs": 1798052090274,
+            "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false
+          },
+          {
+            "seq": 9,
+            "type": "stopped",
+            "atMs": 1798052030859,
+            "controllerId": "a4-live-normal-1"
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\02-authorized-normal\\host-owned\\a3-host-context.json"
+        }
+      },
+      "removal": {
+        "before": {
+          "controllerId": "a4-live-normal-1",
+          "running": false,
+          "disposed": false,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052090274,
+            "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false,
+            "armedAtMs": 1798052030300,
+            "afterUtcMs": 1798052030290,
+            "waitMs": 59974,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052015022,
+              "controllerId": "a4-live-normal-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052015024,
+              "controllerId": "a4-live-normal-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052015023,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052015289,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052015297,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052015289,
+              "armedAtMs": 1798052015297,
+              "waitMs": 14977,
+              "dueAtUtcMs": 1798052030274,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052030285,
+              "controllerId": "a4-live-normal-1",
+              "actualAtMs": 1798052030285,
+              "plannedAtMs": 1798052030274,
+              "delayMs": 11,
+              "dueAtUtcMs": 1798052030274,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052015297
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052030289,
+              "controllerId": "a4-live-normal-1",
+              "gateNowAtStartMs": 1798052030285,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "simulatedSinkCallsThisRun": 1,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052030289,
+              "controllerId": "a4-live-normal-1",
+              "plannedAtMs": 1798052030274,
+              "actualAtMs": 1798052030285,
+              "delayMs": 11,
+              "gateNowAtStartMs": 1798052030285,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "allowed": true
+            },
+            {
+              "seq": 8,
+              "type": "armed",
+              "atMs": 1798052030301,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052030290,
+              "armedAtMs": 1798052030300,
+              "waitMs": 59974,
+              "dueAtUtcMs": 1798052090274,
+              "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            },
+            {
+              "seq": 9,
+              "type": "stopped",
+              "atMs": 1798052030859,
+              "controllerId": "a4-live-normal-1"
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\02-authorized-normal\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-normal-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052090274,
+            "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false,
+            "armedAtMs": 1798052030300,
+            "afterUtcMs": 1798052030290,
+            "waitMs": 59974,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052015022,
+              "controllerId": "a4-live-normal-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052015024,
+              "controllerId": "a4-live-normal-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052015023,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052015289,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052015297,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052015289,
+              "armedAtMs": 1798052015297,
+              "waitMs": 14977,
+              "dueAtUtcMs": 1798052030274,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052030285,
+              "controllerId": "a4-live-normal-1",
+              "actualAtMs": 1798052030285,
+              "plannedAtMs": 1798052030274,
+              "delayMs": 11,
+              "dueAtUtcMs": 1798052030274,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052015297
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052030289,
+              "controllerId": "a4-live-normal-1",
+              "gateNowAtStartMs": 1798052030285,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "simulatedSinkCallsThisRun": 1,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052030289,
+              "controllerId": "a4-live-normal-1",
+              "plannedAtMs": 1798052030274,
+              "actualAtMs": 1798052030285,
+              "delayMs": 11,
+              "gateNowAtStartMs": 1798052030285,
+              "periodId": "a3-period-2ec20a4a076be467343bba4f8d20e417a8ad34de133d60a7ce301e679f27ef6f",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "allowed": true
+            },
+            {
+              "seq": 8,
+              "type": "armed",
+              "atMs": 1798052030301,
+              "controllerId": "a4-live-normal-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052030290,
+              "armedAtMs": 1798052030300,
+              "waitMs": 59974,
+              "dueAtUtcMs": 1798052090274,
+              "periodId": "a3-period-686c489510d099e7df3467cc8d5f7ffd31ff7ec7b76ac984fcb8e30db594c0c2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            },
+            {
+              "seq": 9,
+              "type": "stopped",
+              "atMs": 1798052030859,
+              "controllerId": "a4-live-normal-1"
+            },
+            {
+              "seq": 10,
+              "type": "disposed",
+              "atMs": 1798052030860,
+              "controllerId": "a4-live-normal-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "3724a7c9-1afe-416d-be59-436094dd9eb1",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\02-authorized-normal\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    },
+    "duplicateLoad": {
+      "label": "03-duplicate-load",
+      "auth": {
+        "anchorUtcMs": 1798051986296,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-30c07e16-e1fe-451b-b089-37a1254db515",
+          "configRevision": "8647cbd5b3a8577b5f90baac42c3c520aa4d2fe8012ab194238dcdfc1d755997",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798051986296,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+          "configIdentity": "a3-config-48fc8d4a-e322-47f6-ac24-5ecfc50c6726",
+          "ledgerIdentity": "9c89b7c12ac6478664722d0792f7de0d141a421026c1f37435f6806f993f6a71",
+          "createdAt": 1798051986296,
+          "updatedAt": 1798051986296
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-30c07e16-e1fe-451b-b089-37a1254db515",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798051986296,
+          "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+          "configIdentity": "a3-config-48fc8d4a-e322-47f6-ac24-5ecfc50c6726",
+          "ledgerIdentity": "9c89b7c12ac6478664722d0792f7de0d141a421026c1f37435f6806f993f6a71"
+        },
+        "nextDueAtUtcMs": 1798052046296,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "arms": [
+        {
+          "dueAtUtcMs": 1798052106296,
+          "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+          "callbackId": "a3-callback-2",
+          "duplicate": false,
+          "armedAtMs": 1798052046323,
+          "afterUtcMs": 1798052046311,
+          "waitMs": 59973,
+          "reason": "after-tick"
+        },
+        {
+          "dueAtUtcMs": 1798052106296,
+          "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+          "callbackId": "a3-callback-2",
+          "duplicate": true,
+          "armedAtMs": 1798052046330,
+          "afterUtcMs": 1798052046322,
+          "waitMs": 59966,
+          "reason": "after-tick"
+        }
+      ],
+      "ticksA": [
+        {
+          "seq": 7,
+          "plannedAtMs": 1798052046296,
+          "actualAtMs": 1798052046305,
+          "delayMs": 9,
+          "gateNowAtStartMs": 1798052046306,
+          "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+          "callbackId": "a3-callback-1",
+          "allowed": true,
+          "decisions": [
+            {
+              "callbackId": "a3-callback-1",
+              "status": "simulated-sink-called",
+              "reason": "allowed",
+              "simulatedSinkCalled": true
+            }
+          ]
+        }
+      ],
+      "ticksB": [
+        {
+          "seq": 7,
+          "plannedAtMs": 1798052046296,
+          "actualAtMs": 1798052046306,
+          "delayMs": 10,
+          "gateNowAtStartMs": 1798052046307,
+          "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+          "callbackId": "a3-callback-1",
+          "allowed": false,
+          "decisions": []
+        }
+      ],
+      "callbackStatuses": [
+        {
+          "callbackId": "a3-callback-1",
+          "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+          "status": "simulated-sink-called",
+          "reason": "allowed",
+          "dueAtUtcMs": 1798052046296
+        },
+        {
+          "callbackId": "a3-callback-2",
+          "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+          "status": "queued",
+          "reason": null,
+          "dueAtUtcMs": 1798052106296
+        }
+      ],
+      "periodCount": 2,
+      "simulatedSinkCalls": 1,
+      "removals": [
+        {
+          "before": {
+            "controllerId": "a4-live-dup-1",
+            "running": true,
+            "disposed": false,
+            "timerActive": true,
+            "timerDisposePresent": true,
+            "armedCount": 2,
+            "lastArm": {
+              "dueAtUtcMs": 1798052106296,
+              "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+              "callbackId": "a3-callback-2",
+              "duplicate": false,
+              "armedAtMs": 1798052046323,
+              "afterUtcMs": 1798052046311,
+              "waitMs": 59973,
+              "reason": "after-tick"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "start-requested",
+                "atMs": 1798052030985,
+                "controllerId": "a4-live-dup-1",
+                "reason": "plugin-load"
+              },
+              {
+                "seq": 2,
+                "type": "arm-failed",
+                "atMs": 1798052030988,
+                "controllerId": "a4-live-dup-1",
+                "reason": "plugin-load",
+                "afterUtcMs": 1798052030985,
+                "code": "no-activation"
+              },
+              {
+                "seq": 3,
+                "type": "start-requested",
+                "atMs": 1798052031310,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-authorize"
+              },
+              {
+                "seq": 4,
+                "type": "armed",
+                "atMs": 1798052031318,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-authorize",
+                "afterUtcMs": 1798052031311,
+                "armedAtMs": 1798052031318,
+                "waitMs": 14978,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": false
+              },
+              {
+                "seq": 5,
+                "type": "timer-fired",
+                "atMs": 1798052046305,
+                "controllerId": "a4-live-dup-1",
+                "actualAtMs": 1798052046305,
+                "plannedAtMs": 1798052046296,
+                "delayMs": 9,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": false,
+                "armedAtMs": 1798052031318
+              },
+              {
+                "seq": 6,
+                "type": "process-due",
+                "atMs": 1798052046311,
+                "controllerId": "a4-live-dup-1",
+                "gateNowAtStartMs": 1798052046306,
+                "ok": true,
+                "code": null,
+                "decisions": [
+                  {
+                    "callbackId": "a3-callback-1",
+                    "status": "simulated-sink-called",
+                    "reason": "allowed",
+                    "simulatedSinkCalled": true
+                  }
+                ],
+                "simulatedSinkCallsThisRun": 1,
+                "simulatedOnly": true
+              },
+              {
+                "seq": 7,
+                "type": "tick",
+                "atMs": 1798052046311,
+                "controllerId": "a4-live-dup-1",
+                "plannedAtMs": 1798052046296,
+                "actualAtMs": 1798052046305,
+                "delayMs": 9,
+                "gateNowAtStartMs": 1798052046306,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "decisions": [
+                  {
+                    "callbackId": "a3-callback-1",
+                    "status": "simulated-sink-called",
+                    "reason": "allowed",
+                    "simulatedSinkCalled": true
+                  }
+                ],
+                "allowed": true
+              },
+              {
+                "seq": 8,
+                "type": "armed",
+                "atMs": 1798052046323,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-tick",
+                "afterUtcMs": 1798052046311,
+                "armedAtMs": 1798052046323,
+                "waitMs": 59973,
+                "dueAtUtcMs": 1798052106296,
+                "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+                "callbackId": "a3-callback-2",
+                "duplicate": false
+              }
+            ],
+            "hostContext": {
+              "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+              "configCount": 1,
+              "activationCount": 1,
+              "revokedCount": 0,
+              "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\03-duplicate-load\\host-owned\\a3-host-context.json"
+            }
+          },
+          "after": {
+            "controllerId": "a4-live-dup-1",
+            "running": false,
+            "disposed": true,
+            "timerActive": false,
+            "timerDisposePresent": false,
+            "armedCount": 2,
+            "lastArm": {
+              "dueAtUtcMs": 1798052106296,
+              "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+              "callbackId": "a3-callback-2",
+              "duplicate": false,
+              "armedAtMs": 1798052046323,
+              "afterUtcMs": 1798052046311,
+              "waitMs": 59973,
+              "reason": "after-tick"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "start-requested",
+                "atMs": 1798052030985,
+                "controllerId": "a4-live-dup-1",
+                "reason": "plugin-load"
+              },
+              {
+                "seq": 2,
+                "type": "arm-failed",
+                "atMs": 1798052030988,
+                "controllerId": "a4-live-dup-1",
+                "reason": "plugin-load",
+                "afterUtcMs": 1798052030985,
+                "code": "no-activation"
+              },
+              {
+                "seq": 3,
+                "type": "start-requested",
+                "atMs": 1798052031310,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-authorize"
+              },
+              {
+                "seq": 4,
+                "type": "armed",
+                "atMs": 1798052031318,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-authorize",
+                "afterUtcMs": 1798052031311,
+                "armedAtMs": 1798052031318,
+                "waitMs": 14978,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": false
+              },
+              {
+                "seq": 5,
+                "type": "timer-fired",
+                "atMs": 1798052046305,
+                "controllerId": "a4-live-dup-1",
+                "actualAtMs": 1798052046305,
+                "plannedAtMs": 1798052046296,
+                "delayMs": 9,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": false,
+                "armedAtMs": 1798052031318
+              },
+              {
+                "seq": 6,
+                "type": "process-due",
+                "atMs": 1798052046311,
+                "controllerId": "a4-live-dup-1",
+                "gateNowAtStartMs": 1798052046306,
+                "ok": true,
+                "code": null,
+                "decisions": [
+                  {
+                    "callbackId": "a3-callback-1",
+                    "status": "simulated-sink-called",
+                    "reason": "allowed",
+                    "simulatedSinkCalled": true
+                  }
+                ],
+                "simulatedSinkCallsThisRun": 1,
+                "simulatedOnly": true
+              },
+              {
+                "seq": 7,
+                "type": "tick",
+                "atMs": 1798052046311,
+                "controllerId": "a4-live-dup-1",
+                "plannedAtMs": 1798052046296,
+                "actualAtMs": 1798052046305,
+                "delayMs": 9,
+                "gateNowAtStartMs": 1798052046306,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "decisions": [
+                  {
+                    "callbackId": "a3-callback-1",
+                    "status": "simulated-sink-called",
+                    "reason": "allowed",
+                    "simulatedSinkCalled": true
+                  }
+                ],
+                "allowed": true
+              },
+              {
+                "seq": 8,
+                "type": "armed",
+                "atMs": 1798052046323,
+                "controllerId": "a4-live-dup-1",
+                "reason": "after-tick",
+                "afterUtcMs": 1798052046311,
+                "armedAtMs": 1798052046323,
+                "waitMs": 59973,
+                "dueAtUtcMs": 1798052106296,
+                "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+                "callbackId": "a3-callback-2",
+                "duplicate": false
+              },
+              {
+                "seq": 9,
+                "type": "disposed",
+                "atMs": 1798052046882,
+                "controllerId": "a4-live-dup-1",
+                "timerActive": false
+              }
+            ],
+            "hostContext": {
+              "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+              "configCount": 1,
+              "activationCount": 1,
+              "revokedCount": 0,
+              "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\03-duplicate-load\\host-owned\\a3-host-context.json"
+            }
+          }
+        },
+        {
+          "before": {
+            "controllerId": "a4-live-dup-2",
+            "running": true,
+            "disposed": false,
+            "timerActive": true,
+            "timerDisposePresent": true,
+            "armedCount": 2,
+            "lastArm": {
+              "dueAtUtcMs": 1798052106296,
+              "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+              "callbackId": "a3-callback-2",
+              "duplicate": true,
+              "armedAtMs": 1798052046330,
+              "afterUtcMs": 1798052046322,
+              "waitMs": 59966,
+              "reason": "after-tick"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "start-requested",
+                "atMs": 1798052030987,
+                "controllerId": "a4-live-dup-2",
+                "reason": "plugin-load"
+              },
+              {
+                "seq": 2,
+                "type": "arm-failed",
+                "atMs": 1798052030988,
+                "controllerId": "a4-live-dup-2",
+                "reason": "plugin-load",
+                "afterUtcMs": 1798052030987,
+                "code": "no-activation"
+              },
+              {
+                "seq": 3,
+                "type": "start-requested",
+                "atMs": 1798052031318,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-authorize"
+              },
+              {
+                "seq": 4,
+                "type": "armed",
+                "atMs": 1798052031324,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-authorize",
+                "afterUtcMs": 1798052031318,
+                "armedAtMs": 1798052031324,
+                "waitMs": 14972,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": true
+              },
+              {
+                "seq": 5,
+                "type": "timer-fired",
+                "atMs": 1798052046306,
+                "controllerId": "a4-live-dup-2",
+                "actualAtMs": 1798052046306,
+                "plannedAtMs": 1798052046296,
+                "delayMs": 10,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": true,
+                "armedAtMs": 1798052031324
+              },
+              {
+                "seq": 6,
+                "type": "process-due",
+                "atMs": 1798052046322,
+                "controllerId": "a4-live-dup-2",
+                "gateNowAtStartMs": 1798052046307,
+                "ok": true,
+                "code": null,
+                "decisions": [],
+                "simulatedSinkCallsThisRun": 0,
+                "simulatedOnly": true
+              },
+              {
+                "seq": 7,
+                "type": "tick",
+                "atMs": 1798052046322,
+                "controllerId": "a4-live-dup-2",
+                "plannedAtMs": 1798052046296,
+                "actualAtMs": 1798052046306,
+                "delayMs": 10,
+                "gateNowAtStartMs": 1798052046307,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "decisions": [],
+                "allowed": false
+              },
+              {
+                "seq": 8,
+                "type": "armed",
+                "atMs": 1798052046330,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-tick",
+                "afterUtcMs": 1798052046322,
+                "armedAtMs": 1798052046330,
+                "waitMs": 59966,
+                "dueAtUtcMs": 1798052106296,
+                "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+                "callbackId": "a3-callback-2",
+                "duplicate": true
+              }
+            ],
+            "hostContext": {
+              "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+              "configCount": 1,
+              "activationCount": 1,
+              "revokedCount": 0,
+              "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\03-duplicate-load\\host-owned\\a3-host-context.json"
+            }
+          },
+          "after": {
+            "controllerId": "a4-live-dup-2",
+            "running": false,
+            "disposed": true,
+            "timerActive": false,
+            "timerDisposePresent": false,
+            "armedCount": 2,
+            "lastArm": {
+              "dueAtUtcMs": 1798052106296,
+              "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+              "callbackId": "a3-callback-2",
+              "duplicate": true,
+              "armedAtMs": 1798052046330,
+              "afterUtcMs": 1798052046322,
+              "waitMs": 59966,
+              "reason": "after-tick"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "start-requested",
+                "atMs": 1798052030987,
+                "controllerId": "a4-live-dup-2",
+                "reason": "plugin-load"
+              },
+              {
+                "seq": 2,
+                "type": "arm-failed",
+                "atMs": 1798052030988,
+                "controllerId": "a4-live-dup-2",
+                "reason": "plugin-load",
+                "afterUtcMs": 1798052030987,
+                "code": "no-activation"
+              },
+              {
+                "seq": 3,
+                "type": "start-requested",
+                "atMs": 1798052031318,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-authorize"
+              },
+              {
+                "seq": 4,
+                "type": "armed",
+                "atMs": 1798052031324,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-authorize",
+                "afterUtcMs": 1798052031318,
+                "armedAtMs": 1798052031324,
+                "waitMs": 14972,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": true
+              },
+              {
+                "seq": 5,
+                "type": "timer-fired",
+                "atMs": 1798052046306,
+                "controllerId": "a4-live-dup-2",
+                "actualAtMs": 1798052046306,
+                "plannedAtMs": 1798052046296,
+                "delayMs": 10,
+                "dueAtUtcMs": 1798052046296,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "duplicate": true,
+                "armedAtMs": 1798052031324
+              },
+              {
+                "seq": 6,
+                "type": "process-due",
+                "atMs": 1798052046322,
+                "controllerId": "a4-live-dup-2",
+                "gateNowAtStartMs": 1798052046307,
+                "ok": true,
+                "code": null,
+                "decisions": [],
+                "simulatedSinkCallsThisRun": 0,
+                "simulatedOnly": true
+              },
+              {
+                "seq": 7,
+                "type": "tick",
+                "atMs": 1798052046322,
+                "controllerId": "a4-live-dup-2",
+                "plannedAtMs": 1798052046296,
+                "actualAtMs": 1798052046306,
+                "delayMs": 10,
+                "gateNowAtStartMs": 1798052046307,
+                "periodId": "a3-period-4865ef7956193108a3f4d48005b8e1e58a24f6d6ac4acd773b936df1fdab1783",
+                "callbackId": "a3-callback-1",
+                "decisions": [],
+                "allowed": false
+              },
+              {
+                "seq": 8,
+                "type": "armed",
+                "atMs": 1798052046330,
+                "controllerId": "a4-live-dup-2",
+                "reason": "after-tick",
+                "afterUtcMs": 1798052046322,
+                "armedAtMs": 1798052046330,
+                "waitMs": 59966,
+                "dueAtUtcMs": 1798052106296,
+                "periodId": "a3-period-53d220122beebd89968216e35a9c97eb7b2be8e80733402e2018a3afeb55d791",
+                "callbackId": "a3-callback-2",
+                "duplicate": true
+              },
+              {
+                "seq": 9,
+                "type": "disposed",
+                "atMs": 1798052046973,
+                "controllerId": "a4-live-dup-2",
+                "timerActive": false
+              }
+            ],
+            "hostContext": {
+              "hostIdentity": "03119958-0c0c-4a36-b042-eaec26ef4628",
+              "configCount": 1,
+              "activationCount": 1,
+              "revokedCount": 0,
+              "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\03-duplicate-load\\host-owned\\a3-host-context.json"
+            }
+          }
+        }
+      ]
+    },
+    "pause": {
+      "label": "04-pause-before-due",
+      "auth": {
+        "anchorUtcMs": 1798052002360,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f",
+          "configRevision": "400acd20eec65517a1efb7a7672a62fad325117a23bd22f70613e61a23a2b2f2",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798052002360,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+          "configIdentity": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+          "ledgerIdentity": "4c77300973190d8f0295714732ac62b7711f6d551e071ad39098316c15eee2f0",
+          "createdAt": 1798052002360,
+          "updatedAt": 1798052002360
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798052002360,
+          "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+          "configIdentity": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+          "ledgerIdentity": "4c77300973190d8f0295714732ac62b7711f6d551e071ad39098316c15eee2f0"
+        },
+        "nextDueAtUtcMs": 1798052062360,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "arm": {
+        "dueAtUtcMs": 1798052062360,
+        "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+        "callbackId": "a3-callback-1",
+        "duplicate": false,
+        "armedAtMs": 1798052047384,
+        "afterUtcMs": 1798052047374,
+        "waitMs": 14976,
+        "reason": "after-authorize"
+      },
+      "remainingBeforePauseMs": 14976,
+      "pauseResult": {
+        "ok": true,
+        "status": "paused",
+        "activation": {
+          "activationId": "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f",
+          "configRevision": "400acd20eec65517a1efb7a7672a62fad325117a23bd22f70613e61a23a2b2f2",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "paused",
+          "anchorUtcMs": 1798052002360,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+          "configIdentity": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+          "ledgerIdentity": "4c77300973190d8f0295714732ac62b7711f6d551e071ad39098316c15eee2f0",
+          "createdAt": 1798052002360,
+          "updatedAt": 1798052047384,
+          "pausedAt": 1798052047384
+        }
+      },
+      "tick": {
+        "seq": 7,
+        "type": "tick",
+        "atMs": 1798052062368,
+        "controllerId": "a4-live-pause-1",
+        "plannedAtMs": 1798052062360,
+        "actualAtMs": 1798052062364,
+        "delayMs": 4,
+        "gateNowAtStartMs": 1798052062365,
+        "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+        "callbackId": "a3-callback-1",
+        "decisions": [
+          {
+            "callbackId": "a3-callback-1",
+            "status": "blocked",
+            "reason": "authorization-paused",
+            "simulatedSinkCalled": false
+          }
+        ],
+        "allowed": false
+      },
+      "afterTick": {
+        "controllerId": "a4-live-pause-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": false,
+        "timerDisposePresent": false,
+        "armedCount": 1,
+        "lastArm": {
+          "ok": false,
+          "code": "not-active",
+          "status": "paused"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052047096,
+            "controllerId": "a4-live-pause-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052047097,
+            "controllerId": "a4-live-pause-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052047096,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052047374,
+            "controllerId": "a4-live-pause-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052047384,
+            "controllerId": "a4-live-pause-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052047374,
+            "armedAtMs": 1798052047384,
+            "waitMs": 14976,
+            "dueAtUtcMs": 1798052062360,
+            "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052062364,
+            "controllerId": "a4-live-pause-1",
+            "actualAtMs": 1798052062364,
+            "plannedAtMs": 1798052062360,
+            "delayMs": 4,
+            "dueAtUtcMs": 1798052062360,
+            "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052047384
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052062368,
+            "controllerId": "a4-live-pause-1",
+            "gateNowAtStartMs": 1798052062365,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-paused",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "simulatedSinkCallsThisRun": 0,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052062368,
+            "controllerId": "a4-live-pause-1",
+            "plannedAtMs": 1798052062360,
+            "actualAtMs": 1798052062364,
+            "delayMs": 4,
+            "gateNowAtStartMs": 1798052062365,
+            "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-paused",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "allowed": false
+          },
+          {
+            "seq": 8,
+            "type": "arm-failed",
+            "atMs": 1798052062377,
+            "controllerId": "a4-live-pause-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052062368,
+            "code": "not-active"
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\04-pause-before-due\\host-owned\\a3-host-context.json"
+        }
+      },
+      "finalStatus": {
+        "activationId": "a3-activation-8c547090-e1ed-4866-ad83-0701d4ff705f",
+        "configRevision": "400acd20eec65517a1efb7a7672a62fad325117a23bd22f70613e61a23a2b2f2",
+        "sessionId": "synthetic-a4-live",
+        "authorizationVersion": 1,
+        "status": "paused",
+        "anchorUtcMs": 1798052002360,
+        "intervalMinutes": 1,
+        "taskId": "a3-synthetic-task-1",
+        "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+        "configIdentity": "a3-config-1f0965d5-fe60-4f3f-abc3-f8301e24a6b6",
+        "ledgerIdentity": "4c77300973190d8f0295714732ac62b7711f6d551e071ad39098316c15eee2f0",
+        "createdAt": 1798052002360,
+        "updatedAt": 1798052047384,
+        "pausedAt": 1798052047384
+      },
+      "removal": {
+        "before": {
+          "controllerId": "a4-live-pause-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 1,
+          "lastArm": {
+            "ok": false,
+            "code": "not-active",
+            "status": "paused"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052047096,
+              "controllerId": "a4-live-pause-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052047097,
+              "controllerId": "a4-live-pause-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052047096,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052047374,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052047384,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052047374,
+              "armedAtMs": 1798052047384,
+              "waitMs": 14976,
+              "dueAtUtcMs": 1798052062360,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052062364,
+              "controllerId": "a4-live-pause-1",
+              "actualAtMs": 1798052062364,
+              "plannedAtMs": 1798052062360,
+              "delayMs": 4,
+              "dueAtUtcMs": 1798052062360,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052047384
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052062368,
+              "controllerId": "a4-live-pause-1",
+              "gateNowAtStartMs": 1798052062365,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-paused",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052062368,
+              "controllerId": "a4-live-pause-1",
+              "plannedAtMs": 1798052062360,
+              "actualAtMs": 1798052062364,
+              "delayMs": 4,
+              "gateNowAtStartMs": 1798052062365,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-paused",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "arm-failed",
+              "atMs": 1798052062377,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052062368,
+              "code": "not-active"
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\04-pause-before-due\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-pause-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 1,
+          "lastArm": {
+            "ok": false,
+            "code": "not-active",
+            "status": "paused"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052047096,
+              "controllerId": "a4-live-pause-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052047097,
+              "controllerId": "a4-live-pause-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052047096,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052047374,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052047384,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052047374,
+              "armedAtMs": 1798052047384,
+              "waitMs": 14976,
+              "dueAtUtcMs": 1798052062360,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052062364,
+              "controllerId": "a4-live-pause-1",
+              "actualAtMs": 1798052062364,
+              "plannedAtMs": 1798052062360,
+              "delayMs": 4,
+              "dueAtUtcMs": 1798052062360,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052047384
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052062368,
+              "controllerId": "a4-live-pause-1",
+              "gateNowAtStartMs": 1798052062365,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-paused",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052062368,
+              "controllerId": "a4-live-pause-1",
+              "plannedAtMs": 1798052062360,
+              "actualAtMs": 1798052062364,
+              "delayMs": 4,
+              "gateNowAtStartMs": 1798052062365,
+              "periodId": "a3-period-bc3b29bcb2db3b37e3a33de5305af589ddbe241ce2a13a25f530ddea87db802c",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-paused",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "arm-failed",
+              "atMs": 1798052062377,
+              "controllerId": "a4-live-pause-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052062368,
+              "code": "not-active"
+            },
+            {
+              "seq": 9,
+              "type": "disposed",
+              "atMs": 1798052062742,
+              "controllerId": "a4-live-pause-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "31c6cd9a-eee1-4ec0-98f6-640d21fa86cf",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\04-pause-before-due\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    },
+    "revoke": {
+      "label": "05-revoke-config",
+      "auth": {
+        "anchorUtcMs": 1798052018117,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-5f8906b6-8473-4c25-8313-d241ccabca0b",
+          "configRevision": "b746a4d5c04cfcb44cd09289910bac18c2a36169e78ff9983ff397b40cf455db",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798052018117,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+          "configIdentity": "a3-config-534f96e3-0620-4839-adfd-2c06af19e899",
+          "ledgerIdentity": "c3c361d2f6ec211b4ac3d8192cddfe00bbedbf4f331f6aa86d78577c9b10e46f",
+          "createdAt": 1798052018117,
+          "updatedAt": 1798052018117
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-5f8906b6-8473-4c25-8313-d241ccabca0b",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798052018117,
+          "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+          "configIdentity": "a3-config-534f96e3-0620-4839-adfd-2c06af19e899",
+          "ledgerIdentity": "c3c361d2f6ec211b4ac3d8192cddfe00bbedbf4f331f6aa86d78577c9b10e46f"
+        },
+        "nextDueAtUtcMs": 1798052078117,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "arm": {
+        "dueAtUtcMs": 1798052078117,
+        "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+        "callbackId": "a3-callback-1",
+        "duplicate": false,
+        "armedAtMs": 1798052063141,
+        "afterUtcMs": 1798052063131,
+        "waitMs": 14976,
+        "reason": "after-authorize"
+      },
+      "remainingBeforeRevokeMs": 14975,
+      "revokeResult": {
+        "ok": true,
+        "status": "revoked",
+        "activation": {
+          "activationId": "a3-activation-5f8906b6-8473-4c25-8313-d241ccabca0b",
+          "configRevision": "b746a4d5c04cfcb44cd09289910bac18c2a36169e78ff9983ff397b40cf455db",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "revoked",
+          "anchorUtcMs": 1798052018117,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+          "configIdentity": "a3-config-534f96e3-0620-4839-adfd-2c06af19e899",
+          "ledgerIdentity": "c3c361d2f6ec211b4ac3d8192cddfe00bbedbf4f331f6aa86d78577c9b10e46f",
+          "createdAt": 1798052018117,
+          "updatedAt": 1798052063142,
+          "revokedAt": 1798052063142
+        }
+      },
+      "configChange": {
+        "ok": true,
+        "planId": "2d76cec0-c4a8-4339-881b-fa1b39cdcd0c",
+        "applied": true,
+        "kind": "update-routine",
+        "targetPath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\05-revoke-config\\a-routine.json",
+        "before": {
+          "exists": true,
+          "config": {
+            "schemaVersion": 1,
+            "timeZone": "Asia/Shanghai",
+            "sleepAt": "04:54",
+            "wakeAt": "05:54",
+            "overrides": [],
+            "preview": {
+              "intervalMinutes": 1,
+              "anchorLocalTime": "12:00"
+            },
+            "updatedAt": "2026-12-23T18:54:22.836Z"
+          },
+          "revision": "b746a4d5c04cfcb44cd09289910bac18c2a36169e78ff9983ff397b40cf455db"
+        },
+        "after": {
+          "schemaVersion": 1,
+          "timeZone": "Asia/Shanghai",
+          "sleepAt": "04:54",
+          "wakeAt": "05:54",
+          "overrides": [],
+          "preview": {
+            "intervalMinutes": 2,
+            "anchorLocalTime": "12:00"
+          },
+          "updatedAt": "2026-12-23T18:54:23.152Z"
+        },
+        "revision": "d6c85dab19e7ab74d34342d6cff3f498160ec8a88a05e3b031c6fa4da995c973",
+        "verification": {
+          "ok": true,
+          "readBack": true
+        },
+        "undoAvailable": true,
+        "history": {
+          "status": "disabled",
+          "persisted": false
+        },
+        "undo": {
+          "availableNow": true,
+          "survivesRestart": false
+        },
+        "grantsSchedulingAuthority": false,
+        "heartbeatEnabled": false
+      },
+      "tick": {
+        "seq": 7,
+        "type": "tick",
+        "atMs": 1798052078124,
+        "controllerId": "a4-live-revoke-1",
+        "plannedAtMs": 1798052078117,
+        "actualAtMs": 1798052078121,
+        "delayMs": 4,
+        "gateNowAtStartMs": 1798052078122,
+        "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+        "callbackId": "a3-callback-1",
+        "decisions": [
+          {
+            "callbackId": "a3-callback-1",
+            "status": "blocked",
+            "reason": "authorization-revoked",
+            "simulatedSinkCalled": false
+          }
+        ],
+        "allowed": false
+      },
+      "afterTick": {
+        "controllerId": "a4-live-revoke-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": false,
+        "timerDisposePresent": false,
+        "armedCount": 1,
+        "lastArm": {
+          "ok": false,
+          "code": "not-active",
+          "status": "revoked"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052062861,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052062862,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052062862,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052063131,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052063141,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052063131,
+            "armedAtMs": 1798052063141,
+            "waitMs": 14976,
+            "dueAtUtcMs": 1798052078117,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052078121,
+            "controllerId": "a4-live-revoke-1",
+            "actualAtMs": 1798052078121,
+            "plannedAtMs": 1798052078117,
+            "delayMs": 4,
+            "dueAtUtcMs": 1798052078117,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052063141
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052078124,
+            "controllerId": "a4-live-revoke-1",
+            "gateNowAtStartMs": 1798052078122,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-revoked",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "simulatedSinkCallsThisRun": 0,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052078124,
+            "controllerId": "a4-live-revoke-1",
+            "plannedAtMs": 1798052078117,
+            "actualAtMs": 1798052078121,
+            "delayMs": 4,
+            "gateNowAtStartMs": 1798052078122,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-revoked",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "allowed": false
+          },
+          {
+            "seq": 8,
+            "type": "arm-failed",
+            "atMs": 1798052078133,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052078124,
+            "code": "not-active"
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 1,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\05-revoke-config\\host-owned\\a3-host-context.json"
+        }
+      },
+      "afterConfigOnlyStart": {
+        "controllerId": "a4-live-revoke-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": false,
+        "timerDisposePresent": false,
+        "armedCount": 1,
+        "lastArm": {
+          "ok": false,
+          "code": "not-active",
+          "status": "revoked"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052062861,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052062862,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052062862,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052063131,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052063141,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052063131,
+            "armedAtMs": 1798052063141,
+            "waitMs": 14976,
+            "dueAtUtcMs": 1798052078117,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052078121,
+            "controllerId": "a4-live-revoke-1",
+            "actualAtMs": 1798052078121,
+            "plannedAtMs": 1798052078117,
+            "delayMs": 4,
+            "dueAtUtcMs": 1798052078117,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052063141
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052078124,
+            "controllerId": "a4-live-revoke-1",
+            "gateNowAtStartMs": 1798052078122,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-revoked",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "simulatedSinkCallsThisRun": 0,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052078124,
+            "controllerId": "a4-live-revoke-1",
+            "plannedAtMs": 1798052078117,
+            "actualAtMs": 1798052078121,
+            "delayMs": 4,
+            "gateNowAtStartMs": 1798052078122,
+            "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "authorization-revoked",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "allowed": false
+          },
+          {
+            "seq": 8,
+            "type": "arm-failed",
+            "atMs": 1798052078133,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052078124,
+            "code": "not-active"
+          },
+          {
+            "seq": 9,
+            "type": "start-requested",
+            "atMs": 1798052078527,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "config-only-restart-attempt"
+          },
+          {
+            "seq": 10,
+            "type": "arm-failed",
+            "atMs": 1798052078528,
+            "controllerId": "a4-live-revoke-1",
+            "reason": "config-only-restart-attempt",
+            "afterUtcMs": 1798052078527,
+            "code": "not-active"
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 1,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\05-revoke-config\\host-owned\\a3-host-context.json"
+        }
+      },
+      "finalStatus": {
+        "activationId": "a3-activation-5f8906b6-8473-4c25-8313-d241ccabca0b",
+        "configRevision": "b746a4d5c04cfcb44cd09289910bac18c2a36169e78ff9983ff397b40cf455db",
+        "sessionId": "synthetic-a4-live",
+        "authorizationVersion": 1,
+        "status": "revoked",
+        "anchorUtcMs": 1798052018117,
+        "intervalMinutes": 1,
+        "taskId": "a3-synthetic-task-1",
+        "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+        "configIdentity": "a3-config-534f96e3-0620-4839-adfd-2c06af19e899",
+        "ledgerIdentity": "c3c361d2f6ec211b4ac3d8192cddfe00bbedbf4f331f6aa86d78577c9b10e46f",
+        "createdAt": 1798052018117,
+        "updatedAt": 1798052063142,
+        "revokedAt": 1798052063142
+      },
+      "removal": {
+        "before": {
+          "controllerId": "a4-live-revoke-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 1,
+          "lastArm": {
+            "ok": false,
+            "code": "not-active",
+            "status": "revoked"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052062861,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052062862,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052062862,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052063131,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052063141,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052063131,
+              "armedAtMs": 1798052063141,
+              "waitMs": 14976,
+              "dueAtUtcMs": 1798052078117,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052078121,
+              "controllerId": "a4-live-revoke-1",
+              "actualAtMs": 1798052078121,
+              "plannedAtMs": 1798052078117,
+              "delayMs": 4,
+              "dueAtUtcMs": 1798052078117,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052063141
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052078124,
+              "controllerId": "a4-live-revoke-1",
+              "gateNowAtStartMs": 1798052078122,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-revoked",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052078124,
+              "controllerId": "a4-live-revoke-1",
+              "plannedAtMs": 1798052078117,
+              "actualAtMs": 1798052078121,
+              "delayMs": 4,
+              "gateNowAtStartMs": 1798052078122,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-revoked",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "arm-failed",
+              "atMs": 1798052078133,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052078124,
+              "code": "not-active"
+            },
+            {
+              "seq": 9,
+              "type": "start-requested",
+              "atMs": 1798052078527,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "config-only-restart-attempt"
+            },
+            {
+              "seq": 10,
+              "type": "arm-failed",
+              "atMs": 1798052078528,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "config-only-restart-attempt",
+              "afterUtcMs": 1798052078527,
+              "code": "not-active"
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 1,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\05-revoke-config\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-revoke-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 1,
+          "lastArm": {
+            "ok": false,
+            "code": "not-active",
+            "status": "revoked"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052062861,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052062862,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052062862,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052063131,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052063141,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052063131,
+              "armedAtMs": 1798052063141,
+              "waitMs": 14976,
+              "dueAtUtcMs": 1798052078117,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052078121,
+              "controllerId": "a4-live-revoke-1",
+              "actualAtMs": 1798052078121,
+              "plannedAtMs": 1798052078117,
+              "delayMs": 4,
+              "dueAtUtcMs": 1798052078117,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052063141
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052078124,
+              "controllerId": "a4-live-revoke-1",
+              "gateNowAtStartMs": 1798052078122,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-revoked",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052078124,
+              "controllerId": "a4-live-revoke-1",
+              "plannedAtMs": 1798052078117,
+              "actualAtMs": 1798052078121,
+              "delayMs": 4,
+              "gateNowAtStartMs": 1798052078122,
+              "periodId": "a3-period-b1a751d848af0623e10c074a4987af736cc1571efc9f31b55dc859406efb8f8b",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "authorization-revoked",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "arm-failed",
+              "atMs": 1798052078133,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052078124,
+              "code": "not-active"
+            },
+            {
+              "seq": 9,
+              "type": "start-requested",
+              "atMs": 1798052078527,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "config-only-restart-attempt"
+            },
+            {
+              "seq": 10,
+              "type": "arm-failed",
+              "atMs": 1798052078528,
+              "controllerId": "a4-live-revoke-1",
+              "reason": "config-only-restart-attempt",
+              "afterUtcMs": 1798052078527,
+              "code": "not-active"
+            },
+            {
+              "seq": 11,
+              "type": "disposed",
+              "atMs": 1798052078732,
+              "controllerId": "a4-live-revoke-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "4c56ec4f-6b30-43da-b1eb-d4a562fe4cf5",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 1,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\05-revoke-config\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    },
+    "quiet": {
+      "label": "06-quiet-window",
+      "window": {
+        "sleepAt": "01:54",
+        "wakeAt": "03:54"
+      },
+      "auth": {
+        "anchorUtcMs": 1798052034102,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-dbab9f64-fdc0-4481-beac-8145e9049669",
+          "configRevision": "094749af8d4124c9b3b45626305910b1e65ce6152eb274995e580a1bd9775f6c",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798052034102,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+          "configIdentity": "a3-config-ce9eeed8-0ad7-4236-aa1c-85844b0fc36f",
+          "ledgerIdentity": "037111606de7dba4a8595934c0029e07561c472bd6bf48ba3098f0451b069336",
+          "createdAt": 1798052034102,
+          "updatedAt": 1798052034102
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-dbab9f64-fdc0-4481-beac-8145e9049669",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798052034102,
+          "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+          "configIdentity": "a3-config-ce9eeed8-0ad7-4236-aa1c-85844b0fc36f",
+          "ledgerIdentity": "037111606de7dba4a8595934c0029e07561c472bd6bf48ba3098f0451b069336"
+        },
+        "nextDueAtUtcMs": 1798052094102,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "arm": {
+        "dueAtUtcMs": 1798052094102,
+        "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+        "callbackId": "a3-callback-1",
+        "duplicate": false,
+        "armedAtMs": 1798052079124,
+        "afterUtcMs": 1798052079116,
+        "waitMs": 14978,
+        "reason": "after-authorize"
+      },
+      "tick": {
+        "seq": 7,
+        "type": "tick",
+        "atMs": 1798052094118,
+        "controllerId": "a4-live-quiet-1",
+        "plannedAtMs": 1798052094102,
+        "actualAtMs": 1798052094115,
+        "delayMs": 13,
+        "gateNowAtStartMs": 1798052094115,
+        "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+        "callbackId": "a3-callback-1",
+        "decisions": [
+          {
+            "callbackId": "a3-callback-1",
+            "status": "blocked",
+            "reason": "quiet-window",
+            "simulatedSinkCalled": false
+          }
+        ],
+        "allowed": false
+      },
+      "afterTick": {
+        "controllerId": "a4-live-quiet-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": true,
+        "timerDisposePresent": true,
+        "armedCount": 2,
+        "lastArm": {
+          "dueAtUtcMs": 1798052154102,
+          "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+          "callbackId": "a3-callback-2",
+          "duplicate": false,
+          "armedAtMs": 1798052094126,
+          "afterUtcMs": 1798052094118,
+          "waitMs": 59976,
+          "reason": "after-tick"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052078849,
+            "controllerId": "a4-live-quiet-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "arm-failed",
+            "atMs": 1798052078851,
+            "controllerId": "a4-live-quiet-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052078850,
+            "code": "no-activation"
+          },
+          {
+            "seq": 3,
+            "type": "start-requested",
+            "atMs": 1798052079116,
+            "controllerId": "a4-live-quiet-1",
+            "reason": "after-authorize"
+          },
+          {
+            "seq": 4,
+            "type": "armed",
+            "atMs": 1798052079124,
+            "controllerId": "a4-live-quiet-1",
+            "reason": "after-authorize",
+            "afterUtcMs": 1798052079116,
+            "armedAtMs": 1798052079124,
+            "waitMs": 14978,
+            "dueAtUtcMs": 1798052094102,
+            "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+            "callbackId": "a3-callback-1",
+            "duplicate": false
+          },
+          {
+            "seq": 5,
+            "type": "timer-fired",
+            "atMs": 1798052094115,
+            "controllerId": "a4-live-quiet-1",
+            "actualAtMs": 1798052094115,
+            "plannedAtMs": 1798052094102,
+            "delayMs": 13,
+            "dueAtUtcMs": 1798052094102,
+            "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052079124
+          },
+          {
+            "seq": 6,
+            "type": "process-due",
+            "atMs": 1798052094117,
+            "controllerId": "a4-live-quiet-1",
+            "gateNowAtStartMs": 1798052094115,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "quiet-window",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "simulatedSinkCallsThisRun": 0,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 7,
+            "type": "tick",
+            "atMs": 1798052094118,
+            "controllerId": "a4-live-quiet-1",
+            "plannedAtMs": 1798052094102,
+            "actualAtMs": 1798052094115,
+            "delayMs": 13,
+            "gateNowAtStartMs": 1798052094115,
+            "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+            "callbackId": "a3-callback-1",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "blocked",
+                "reason": "quiet-window",
+                "simulatedSinkCalled": false
+              }
+            ],
+            "allowed": false
+          },
+          {
+            "seq": 8,
+            "type": "armed",
+            "atMs": 1798052094126,
+            "controllerId": "a4-live-quiet-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052094118,
+            "armedAtMs": 1798052094126,
+            "waitMs": 59976,
+            "dueAtUtcMs": 1798052154102,
+            "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+            "callbackId": "a3-callback-2",
+            "duplicate": false
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\06-quiet-window\\host-owned\\a3-host-context.json"
+        }
+      },
+      "config": {
+        "status": "valid",
+        "path": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\06-quiet-window\\a-routine.json",
+        "config": {
+          "schemaVersion": 1,
+          "timeZone": "Asia/Shanghai",
+          "sleepAt": "01:54",
+          "wakeAt": "03:54",
+          "overrides": [],
+          "preview": {
+            "intervalMinutes": 1,
+            "anchorLocalTime": "12:00"
+          },
+          "updatedAt": "2026-12-23T18:54:38.826Z"
+        },
+        "revision": "094749af8d4124c9b3b45626305910b1e65ce6152eb274995e580a1bd9775f6c",
+        "text": "{\n  \"schemaVersion\": 1,\n  \"timeZone\": \"Asia/Shanghai\",\n  \"sleepAt\": \"01:54\",\n  \"wakeAt\": \"03:54\",\n  \"overrides\": [],\n  \"preview\": {\n    \"intervalMinutes\": 1,\n    \"anchorLocalTime\": \"12:00\"\n  },\n  \"updatedAt\": \"2026-12-23T18:54:38.826Z\"\n}\n"
+      },
+      "removal": {
+        "before": {
+          "controllerId": "a4-live-quiet-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": true,
+          "timerDisposePresent": true,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052154102,
+            "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+            "callbackId": "a3-callback-2",
+            "duplicate": false,
+            "armedAtMs": 1798052094126,
+            "afterUtcMs": 1798052094118,
+            "waitMs": 59976,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052078849,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052078851,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052078850,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052079116,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052079124,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052079116,
+              "armedAtMs": 1798052079124,
+              "waitMs": 14978,
+              "dueAtUtcMs": 1798052094102,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052094115,
+              "controllerId": "a4-live-quiet-1",
+              "actualAtMs": 1798052094115,
+              "plannedAtMs": 1798052094102,
+              "delayMs": 13,
+              "dueAtUtcMs": 1798052094102,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052079124
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052094117,
+              "controllerId": "a4-live-quiet-1",
+              "gateNowAtStartMs": 1798052094115,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "quiet-window",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052094118,
+              "controllerId": "a4-live-quiet-1",
+              "plannedAtMs": 1798052094102,
+              "actualAtMs": 1798052094115,
+              "delayMs": 13,
+              "gateNowAtStartMs": 1798052094115,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "quiet-window",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "armed",
+              "atMs": 1798052094126,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052094118,
+              "armedAtMs": 1798052094126,
+              "waitMs": 59976,
+              "dueAtUtcMs": 1798052154102,
+              "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\06-quiet-window\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-quiet-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052154102,
+            "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+            "callbackId": "a3-callback-2",
+            "duplicate": false,
+            "armedAtMs": 1798052094126,
+            "afterUtcMs": 1798052094118,
+            "waitMs": 59976,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052078849,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052078851,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052078850,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052079116,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052079124,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052079116,
+              "armedAtMs": 1798052079124,
+              "waitMs": 14978,
+              "dueAtUtcMs": 1798052094102,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "timer-fired",
+              "atMs": 1798052094115,
+              "controllerId": "a4-live-quiet-1",
+              "actualAtMs": 1798052094115,
+              "plannedAtMs": 1798052094102,
+              "delayMs": 13,
+              "dueAtUtcMs": 1798052094102,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "duplicate": false,
+              "armedAtMs": 1798052079124
+            },
+            {
+              "seq": 6,
+              "type": "process-due",
+              "atMs": 1798052094117,
+              "controllerId": "a4-live-quiet-1",
+              "gateNowAtStartMs": 1798052094115,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "quiet-window",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "simulatedSinkCallsThisRun": 0,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 7,
+              "type": "tick",
+              "atMs": 1798052094118,
+              "controllerId": "a4-live-quiet-1",
+              "plannedAtMs": 1798052094102,
+              "actualAtMs": 1798052094115,
+              "delayMs": 13,
+              "gateNowAtStartMs": 1798052094115,
+              "periodId": "a3-period-227116838b5d36061fe9da418756823449988f8e9b0b46e0027e0f16a7ea82f0",
+              "callbackId": "a3-callback-1",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "blocked",
+                  "reason": "quiet-window",
+                  "simulatedSinkCalled": false
+                }
+              ],
+              "allowed": false
+            },
+            {
+              "seq": 8,
+              "type": "armed",
+              "atMs": 1798052094126,
+              "controllerId": "a4-live-quiet-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052094118,
+              "armedAtMs": 1798052094126,
+              "waitMs": 59976,
+              "dueAtUtcMs": 1798052154102,
+              "periodId": "a3-period-e98e84f999b45f8f0656ecad33f013462751864c0353529819a173f6cc4d535e",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            },
+            {
+              "seq": 9,
+              "type": "disposed",
+              "atMs": 1798052094361,
+              "controllerId": "a4-live-quiet-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "053aa92b-2d1e-48c2-a31d-bb3ee91ff2d6",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\06-quiet-window\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    },
+    "unloadReload": {
+      "label": "07-unload-reload",
+      "auth": {
+        "anchorUtcMs": 1798052049734,
+        "ok": true,
+        "activation": {
+          "activationId": "a3-activation-b75a7ebc-dd93-4e98-a8a5-cc9d25c44f50",
+          "configRevision": "0fca6670aad9d0083b59b39e35e2306096a2215b58e01ca456739efe4cf04575",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798052049734,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+          "configIdentity": "a3-config-b8975c89-12f0-4381-b1cd-b0aacb8e4eec",
+          "ledgerIdentity": "d8e325ccdec5ef99999fe1ceb5e27c83f4c7989d40053c0cacae6f6ad74b6b37",
+          "createdAt": 1798052049734,
+          "updatedAt": 1798052049734
+        },
+        "task": {
+          "taskId": "a3-synthetic-task-1",
+          "activationId": "a3-activation-b75a7ebc-dd93-4e98-a8a5-cc9d25c44f50",
+          "sessionId": "synthetic-a4-live",
+          "exists": true,
+          "enabled": true,
+          "synthetic": true,
+          "createdAt": 1798052049734,
+          "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+          "configIdentity": "a3-config-b8975c89-12f0-4381-b1cd-b0aacb8e4eec",
+          "ledgerIdentity": "d8e325ccdec5ef99999fe1ceb5e27c83f4c7989d40053c0cacae6f6ad74b6b37"
+        },
+        "nextDueAtUtcMs": 1798052109734,
+        "simulatedOnly": true,
+        "realScheduling": false,
+        "realHostTaskMutations": 0
+      },
+      "oldDue": 1798052109734,
+      "unload": {
+        "before": {
+          "controllerId": "a4-live-reload-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": true,
+          "timerDisposePresent": true,
+          "armedCount": 1,
+          "lastArm": {
+            "dueAtUtcMs": 1798052109734,
+            "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052094760,
+            "afterUtcMs": 1798052094750,
+            "waitMs": 14974,
+            "reason": "after-authorize"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052094481,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052094483,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052094482,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052094750,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052094761,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052094750,
+              "armedAtMs": 1798052094760,
+              "waitMs": 14974,
+              "dueAtUtcMs": 1798052109734,
+              "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-reload-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 1,
+          "lastArm": {
+            "dueAtUtcMs": 1798052109734,
+            "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+            "callbackId": "a3-callback-1",
+            "duplicate": false,
+            "armedAtMs": 1798052094760,
+            "afterUtcMs": 1798052094750,
+            "waitMs": 14974,
+            "reason": "after-authorize"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052094481,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "arm-failed",
+              "atMs": 1798052094483,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052094482,
+              "code": "no-activation"
+            },
+            {
+              "seq": 3,
+              "type": "start-requested",
+              "atMs": 1798052094750,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-authorize"
+            },
+            {
+              "seq": 4,
+              "type": "armed",
+              "atMs": 1798052094761,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-authorize",
+              "afterUtcMs": 1798052094750,
+              "armedAtMs": 1798052094760,
+              "waitMs": 14974,
+              "dueAtUtcMs": 1798052109734,
+              "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+              "callbackId": "a3-callback-1",
+              "duplicate": false
+            },
+            {
+              "seq": 5,
+              "type": "disposed",
+              "atMs": 1798052094761,
+              "controllerId": "a4-live-reload-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json"
+          }
+        }
+      },
+      "statusAfterOldDue": {
+        "isolationOnly": true,
+        "realScheduling": "disabled",
+        "realHostTaskMutations": 0,
+        "ledgerPath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\a3-isolation-ledger.json",
+        "config": {
+          "status": "valid",
+          "revision": "0fca6670aad9d0083b59b39e35e2306096a2215b58e01ca456739efe4cf04575"
+        },
+        "hostContext": {
+          "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+          "configIdentity": "a3-config-b8975c89-12f0-4381-b1cd-b0aacb8e4eec",
+          "ledgerIdentity": "d8e325ccdec5ef99999fe1ceb5e27c83f4c7989d40053c0cacae6f6ad74b6b37",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json",
+          "activationTombstoned": false
+        },
+        "activation": {
+          "activationId": "a3-activation-b75a7ebc-dd93-4e98-a8a5-cc9d25c44f50",
+          "configRevision": "0fca6670aad9d0083b59b39e35e2306096a2215b58e01ca456739efe4cf04575",
+          "sessionId": "synthetic-a4-live",
+          "authorizationVersion": 1,
+          "status": "active",
+          "anchorUtcMs": 1798052049734,
+          "intervalMinutes": 1,
+          "taskId": "a3-synthetic-task-1",
+          "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+          "configIdentity": "a3-config-b8975c89-12f0-4381-b1cd-b0aacb8e4eec",
+          "ledgerIdentity": "d8e325ccdec5ef99999fe1ceb5e27c83f4c7989d40053c0cacae6f6ad74b6b37",
+          "createdAt": 1798052049734,
+          "updatedAt": 1798052049734
+        },
+        "activationCount": 1,
+        "taskCount": 1,
+        "taskCounts": {
+          "syntheticExisting": 1,
+          "syntheticEnabled": 1,
+          "syntheticTotal": 1
+        },
+        "queue": {
+          "queued": 1,
+          "periods": 1,
+          "sinkClaims": 0,
+          "simulatedSinkCalls": 0,
+          "blocked": 0,
+          "missed": 0
+        },
+        "callbacks": [
+          {
+            "callbackId": "a3-callback-1",
+            "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+            "status": "queued",
+            "reason": null,
+            "dueAtUtcMs": 1798052109734
+          }
+        ],
+        "recentAudit": [
+          {
+            "event": "activation-created",
+            "atUtcMs": 1798052049734,
+            "activationId": "a3-activation-b75a7ebc-dd93-4e98-a8a5-cc9d25c44f50",
+            "authorizationVersion": 1,
+            "taskId": "a3-synthetic-task-1",
+            "simulatedOnly": true
+          },
+          {
+            "event": "callback-enqueued",
+            "atUtcMs": 1798052094759,
+            "callbackId": "a3-callback-1",
+            "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+            "dueAtUtcMs": 1798052109734,
+            "simulatedOnly": true
+          }
+        ]
+      },
+      "ticksAfterUnload": [],
+      "reloadedAtMs": 1798052111837,
+      "reloadArm": {
+        "dueAtUtcMs": 1798052169734,
+        "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+        "callbackId": "a3-callback-2",
+        "duplicate": false,
+        "armedAtMs": 1798052111746,
+        "afterUtcMs": 1798052111745,
+        "waitMs": 57988,
+        "reason": "plugin-load"
+      },
+      "reloadControllerCount": 1,
+      "reloadTickBeforeDue": [],
+      "reloadTicksAfterDue": [
+        {
+          "seq": 5,
+          "plannedAtMs": 1798052169734,
+          "actualAtMs": 1798052169742,
+          "delayMs": 8,
+          "gateNowAtStartMs": 1798052169742,
+          "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+          "callbackId": "a3-callback-2",
+          "allowed": true,
+          "decisions": [
+            {
+              "callbackId": "a3-callback-1",
+              "status": "missed",
+              "reason": "overdue",
+              "simulatedSinkCalled": false
+            },
+            {
+              "callbackId": "a3-callback-2",
+              "status": "simulated-sink-called",
+              "reason": "allowed",
+              "simulatedSinkCalled": true
+            }
+          ]
+        }
+      ],
+      "reloadCallbacksAfterDue": [
+        {
+          "callbackId": "a3-callback-1",
+          "periodId": "a3-period-c1738af0f72a3b854ff071e83517b1232793e1e7959587704666fc8819fb985d",
+          "status": "missed",
+          "reason": "overdue",
+          "dueAtUtcMs": 1798052109734
+        },
+        {
+          "callbackId": "a3-callback-2",
+          "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+          "status": "simulated-sink-called",
+          "reason": "allowed",
+          "dueAtUtcMs": 1798052169734
+        },
+        {
+          "callbackId": "a3-callback-3",
+          "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+          "status": "queued",
+          "reason": null,
+          "dueAtUtcMs": 1798052229734
+        }
+      ],
+      "reloadSnapshotAfterDue": {
+        "controllerId": "a4-live-reload-1",
+        "running": true,
+        "disposed": false,
+        "timerActive": true,
+        "timerDisposePresent": true,
+        "armedCount": 2,
+        "lastArm": {
+          "dueAtUtcMs": 1798052229734,
+          "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+          "callbackId": "a3-callback-3",
+          "duplicate": false,
+          "armedAtMs": 1798052169755,
+          "afterUtcMs": 1798052169746,
+          "waitMs": 59979,
+          "reason": "after-tick"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "start-requested",
+            "atMs": 1798052111744,
+            "controllerId": "a4-live-reload-1",
+            "reason": "plugin-load"
+          },
+          {
+            "seq": 2,
+            "type": "armed",
+            "atMs": 1798052111746,
+            "controllerId": "a4-live-reload-1",
+            "reason": "plugin-load",
+            "afterUtcMs": 1798052111745,
+            "armedAtMs": 1798052111746,
+            "waitMs": 57988,
+            "dueAtUtcMs": 1798052169734,
+            "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false
+          },
+          {
+            "seq": 3,
+            "type": "timer-fired",
+            "atMs": 1798052169742,
+            "controllerId": "a4-live-reload-1",
+            "actualAtMs": 1798052169742,
+            "plannedAtMs": 1798052169734,
+            "delayMs": 8,
+            "dueAtUtcMs": 1798052169734,
+            "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+            "callbackId": "a3-callback-2",
+            "duplicate": false,
+            "armedAtMs": 1798052111746
+          },
+          {
+            "seq": 4,
+            "type": "process-due",
+            "atMs": 1798052169746,
+            "controllerId": "a4-live-reload-1",
+            "gateNowAtStartMs": 1798052169742,
+            "ok": true,
+            "code": null,
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "missed",
+                "reason": "overdue",
+                "simulatedSinkCalled": false
+              },
+              {
+                "callbackId": "a3-callback-2",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "simulatedSinkCallsThisRun": 1,
+            "simulatedOnly": true
+          },
+          {
+            "seq": 5,
+            "type": "tick",
+            "atMs": 1798052169746,
+            "controllerId": "a4-live-reload-1",
+            "plannedAtMs": 1798052169734,
+            "actualAtMs": 1798052169742,
+            "delayMs": 8,
+            "gateNowAtStartMs": 1798052169742,
+            "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+            "callbackId": "a3-callback-2",
+            "decisions": [
+              {
+                "callbackId": "a3-callback-1",
+                "status": "missed",
+                "reason": "overdue",
+                "simulatedSinkCalled": false
+              },
+              {
+                "callbackId": "a3-callback-2",
+                "status": "simulated-sink-called",
+                "reason": "allowed",
+                "simulatedSinkCalled": true
+              }
+            ],
+            "allowed": true
+          },
+          {
+            "seq": 6,
+            "type": "armed",
+            "atMs": 1798052169756,
+            "controllerId": "a4-live-reload-1",
+            "reason": "after-tick",
+            "afterUtcMs": 1798052169746,
+            "armedAtMs": 1798052169755,
+            "waitMs": 59979,
+            "dueAtUtcMs": 1798052229734,
+            "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+            "callbackId": "a3-callback-3",
+            "duplicate": false
+          }
+        ],
+        "hostContext": {
+          "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+          "configCount": 1,
+          "activationCount": 1,
+          "revokedCount": 0,
+          "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json"
+        }
+      },
+      "reloadRemoval": {
+        "before": {
+          "controllerId": "a4-live-reload-1",
+          "running": true,
+          "disposed": false,
+          "timerActive": true,
+          "timerDisposePresent": true,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052229734,
+            "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+            "callbackId": "a3-callback-3",
+            "duplicate": false,
+            "armedAtMs": 1798052169755,
+            "afterUtcMs": 1798052169746,
+            "waitMs": 59979,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052111744,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "armed",
+              "atMs": 1798052111746,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052111745,
+              "armedAtMs": 1798052111746,
+              "waitMs": 57988,
+              "dueAtUtcMs": 1798052169734,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            },
+            {
+              "seq": 3,
+              "type": "timer-fired",
+              "atMs": 1798052169742,
+              "controllerId": "a4-live-reload-1",
+              "actualAtMs": 1798052169742,
+              "plannedAtMs": 1798052169734,
+              "delayMs": 8,
+              "dueAtUtcMs": 1798052169734,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false,
+              "armedAtMs": 1798052111746
+            },
+            {
+              "seq": 4,
+              "type": "process-due",
+              "atMs": 1798052169746,
+              "controllerId": "a4-live-reload-1",
+              "gateNowAtStartMs": 1798052169742,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "missed",
+                  "reason": "overdue",
+                  "simulatedSinkCalled": false
+                },
+                {
+                  "callbackId": "a3-callback-2",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "simulatedSinkCallsThisRun": 1,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 5,
+              "type": "tick",
+              "atMs": 1798052169746,
+              "controllerId": "a4-live-reload-1",
+              "plannedAtMs": 1798052169734,
+              "actualAtMs": 1798052169742,
+              "delayMs": 8,
+              "gateNowAtStartMs": 1798052169742,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "missed",
+                  "reason": "overdue",
+                  "simulatedSinkCalled": false
+                },
+                {
+                  "callbackId": "a3-callback-2",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "allowed": true
+            },
+            {
+              "seq": 6,
+              "type": "armed",
+              "atMs": 1798052169756,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052169746,
+              "armedAtMs": 1798052169755,
+              "waitMs": 59979,
+              "dueAtUtcMs": 1798052229734,
+              "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+              "callbackId": "a3-callback-3",
+              "duplicate": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json"
+          }
+        },
+        "after": {
+          "controllerId": "a4-live-reload-1",
+          "running": false,
+          "disposed": true,
+          "timerActive": false,
+          "timerDisposePresent": false,
+          "armedCount": 2,
+          "lastArm": {
+            "dueAtUtcMs": 1798052229734,
+            "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+            "callbackId": "a3-callback-3",
+            "duplicate": false,
+            "armedAtMs": 1798052169755,
+            "afterUtcMs": 1798052169746,
+            "waitMs": 59979,
+            "reason": "after-tick"
+          },
+          "events": [
+            {
+              "seq": 1,
+              "type": "start-requested",
+              "atMs": 1798052111744,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load"
+            },
+            {
+              "seq": 2,
+              "type": "armed",
+              "atMs": 1798052111746,
+              "controllerId": "a4-live-reload-1",
+              "reason": "plugin-load",
+              "afterUtcMs": 1798052111745,
+              "armedAtMs": 1798052111746,
+              "waitMs": 57988,
+              "dueAtUtcMs": 1798052169734,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false
+            },
+            {
+              "seq": 3,
+              "type": "timer-fired",
+              "atMs": 1798052169742,
+              "controllerId": "a4-live-reload-1",
+              "actualAtMs": 1798052169742,
+              "plannedAtMs": 1798052169734,
+              "delayMs": 8,
+              "dueAtUtcMs": 1798052169734,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "duplicate": false,
+              "armedAtMs": 1798052111746
+            },
+            {
+              "seq": 4,
+              "type": "process-due",
+              "atMs": 1798052169746,
+              "controllerId": "a4-live-reload-1",
+              "gateNowAtStartMs": 1798052169742,
+              "ok": true,
+              "code": null,
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "missed",
+                  "reason": "overdue",
+                  "simulatedSinkCalled": false
+                },
+                {
+                  "callbackId": "a3-callback-2",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "simulatedSinkCallsThisRun": 1,
+              "simulatedOnly": true
+            },
+            {
+              "seq": 5,
+              "type": "tick",
+              "atMs": 1798052169746,
+              "controllerId": "a4-live-reload-1",
+              "plannedAtMs": 1798052169734,
+              "actualAtMs": 1798052169742,
+              "delayMs": 8,
+              "gateNowAtStartMs": 1798052169742,
+              "periodId": "a3-period-511e3466caf3131fb2c208f21156b997758301cca9031d2c64f7e7a3181d6cc2",
+              "callbackId": "a3-callback-2",
+              "decisions": [
+                {
+                  "callbackId": "a3-callback-1",
+                  "status": "missed",
+                  "reason": "overdue",
+                  "simulatedSinkCalled": false
+                },
+                {
+                  "callbackId": "a3-callback-2",
+                  "status": "simulated-sink-called",
+                  "reason": "allowed",
+                  "simulatedSinkCalled": true
+                }
+              ],
+              "allowed": true
+            },
+            {
+              "seq": 6,
+              "type": "armed",
+              "atMs": 1798052169756,
+              "controllerId": "a4-live-reload-1",
+              "reason": "after-tick",
+              "afterUtcMs": 1798052169746,
+              "armedAtMs": 1798052169755,
+              "waitMs": 59979,
+              "dueAtUtcMs": 1798052229734,
+              "periodId": "a3-period-8c830e3415f183f1b537afe1527c2246046f711a9b1b8ae8f683c4dfdcbe6eb7",
+              "callbackId": "a3-callback-3",
+              "duplicate": false
+            },
+            {
+              "seq": 7,
+              "type": "disposed",
+              "atMs": 1798052171744,
+              "controllerId": "a4-live-reload-1",
+              "timerActive": false
+            }
+          ],
+          "hostContext": {
+            "hostIdentity": "e356b643-21ae-43b5-871d-028399ad130e",
+            "configCount": 1,
+            "activationCount": 1,
+            "revokedCount": 0,
+            "statePath": "<REPOSITORY>\\docs\\evidence\\a4-live\\run-20261223185331\\work\\cases\\07-unload-reload\\host-owned\\a3-host-context.json"
+          }
+        }
+      }
+    }
+  },
+  "cleanup": {
+    "targetControllersLeft": [],
+    "targetIdsLeft": []
+  },
+  "ok": true,
+  "agentCountAtEnd": 0,
+  "scheduleServicePresentAtEnd": false,
+  "sideEffects": {
+    "agentWakeupsByThisCode": 0,
+    "userVisibleMessagesByThisCode": 0,
+    "realScheduleTaskAddsByThisCode": 0,
+    "evidence": "Target plugin imports only ctx.timer and node:fs + A3 isolation harness; it never imports dsh-schedule/agent/message/model APIs.",
+    "allowedTickCount": 3,
+    "simulatedSinkCalls": 3,
+    "simulatedOnly": true,
+    "agentCountChanged": false
+  },
+  "finishedAt": "2026-12-23T18:56:11.838Z"
+}

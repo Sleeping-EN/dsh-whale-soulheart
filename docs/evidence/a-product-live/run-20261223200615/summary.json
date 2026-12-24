@@ -1,0 +1,34 @@
+{
+  "ts": "2026-12-23T20:08:56.381Z",
+  "outDir": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223200615",
+  "dshVersion": "0.3.0-rc.5",
+  "commit": "33e283c4f167ec3fa3cca0bbe56ed281b5f60bb3",
+  "gitDirty": true,
+  "runError": "Error: restart phase failed: no accepted event for the next legal due\n    at file:///<REPOSITORY>/scripts/a-product-live/run-live.mjs:108:29",
+  "phases": {
+    "authorize": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 2680,
+      "resultOk": true,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223200615\\work\\results\\01-authorize.json"
+    },
+    "restart": {
+      "gotResult": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "closeStatus": "stdin-eof-exit",
+      "elapsedMs": 97439,
+      "resultOk": false,
+      "resultFile": "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223200615\\work\\results\\02-restart.json"
+    }
+  },
+  "beforeCancelLedger": "ledger-before-cancel.json",
+  "tempHomeRemoved": true
+}

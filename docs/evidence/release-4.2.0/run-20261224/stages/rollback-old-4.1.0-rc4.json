@@ -1,0 +1,88 @@
+{
+  "label": "rollback-old-4.1.0-rc4",
+  "atUtcMs": 1798094938257,
+  "heartbeatServicePresent": false,
+  "tools": {
+    "present": true,
+    "soulheartTools": [
+      "soulheart_daily_apply",
+      "soulheart_daily_preview",
+      "soulheart_daily_undo",
+      "soulheart_daily_verify",
+      "soulheart_readiness",
+      "soulheart_schedule_apply",
+      "soulheart_schedule_preview",
+      "soulheart_schedule_undo",
+      "soulheart_schedule_verify",
+      "soulheart_setup_apply",
+      "soulheart_setup_preview",
+      "soulheart_setup_undo",
+      "soulheart_setup_verify"
+    ],
+    "readiness": {
+      "ok": true,
+      "readiness": {
+        "schemaVersion": 1,
+        "checkedAt": "2026-12-24T06:48:58.261Z",
+        "packageVersion": "4.1.0",
+        "overall": "ready",
+        "nextStep": {
+          "kind": "view-overview",
+          "guidance": "已就绪。打开“总览”查看当前数据，或者直接在对话里说：“把作息改成 22:15 睡、07:00 起，先给我看预览。” 写入前会请求你确认。"
+        },
+        "warnings": [],
+        "runtime": {
+          "node": {
+            "version": "24.22.3",
+            "minimumMajor": 22,
+            "supported": true
+          },
+          "platform": {
+            "name": "win32",
+            "arch": "x64",
+            "tested": true
+          },
+          "dsh": {
+            "required": "0.3.0-rc.4",
+            "requirements": {
+              "engines.dsh": "0.3.0-rc.4"
+            },
+            "unmet": {},
+            "requirementSource": "engines.dsh",
+            "detected": "0.3.0-rc.4",
+            "source": "installation-manifest",
+            "status": "matches"
+          },
+          "npm": {
+            "version": null,
+            "source": null
+          },
+          "electron": "44.11.5"
+        },
+        "modes": {
+          "document": {
+            "available": true,
+            "requiredHost": false
+          },
+          "plugin": {
+            "available": true,
+            "requiredHost": true
+          }
+        },
+        "data": {
+          "status": "ok",
+          "source": {
+            "path": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json",
+            "displayPath": "rhythm.json",
+            "basis": "configured"
+          },
+          "settings": "ok"
+        },
+        "initialize": {
+          "available": false,
+          "suggestedPath": "<USER_HOME>\\AppData\\Local\\Temp\\soulheart-release-upgrade-iSMti0\\user-data\\rhythm.json"
+        }
+      }
+    }
+  }
+}

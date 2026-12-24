@@ -1,0 +1,19 @@
+{
+  "note": "Post-redaction whole-tree privacy scan summary. Raw match rows are deliberately not republished in the public tree; the full scanner output is retained in the private backup.",
+  "summary": {
+    "allowedUiPathPlaceholderOccurrences": 4,
+    "allowedPublicEmailOccurrences": 2,
+    "unwaivedLocalUserPaths": 0,
+    "unwaivedLocalUserNames": 0,
+    "unwaivedLocalWorkspaceMarkers": 0,
+    "unwaivedUnixUserPaths": 0,
+    "unwaivedPhoneNumbers": 0,
+    "unwaivedTokenLikeStrings": 0,
+    "unwaivedPrivateKeys": 0,
+    "unwaivedCredentialAssignments": 0
+  },
+  "allowed": {
+    "uiPathPlaceholder": "Runtime UI sample text only: src/client/index.js and generated client.js (4 occurrences).",
+    "publicEmails": "GitHub noreply commit attribution in a maintenance record; third-party Ajv standalone license author email."
+  }
+}

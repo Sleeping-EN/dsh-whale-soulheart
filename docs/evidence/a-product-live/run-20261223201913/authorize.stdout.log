@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"a-product-live-1798057155881","event":{"type":"turn/start","seq":0,"time":1798057155883,"data":{"turn":1}}}}
+{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"a-product-live-1798057155881","event":{"type":"turn/end","seq":1,"time":1798057155884,"data":{"turn":1,"reason":{"kind":"completed"}}}}}

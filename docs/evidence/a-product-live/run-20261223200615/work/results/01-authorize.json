@@ -1,0 +1,147 @@
+{
+  "phase": "authorize",
+  "node": "24.22.3",
+  "electron": "44.11.5",
+  "syntheticSession": {
+    "id": "a-product-live-1798056378399",
+    "created": true,
+    "live": true
+  },
+  "before": {
+    "phase": "off",
+    "reason": "not-authorized",
+    "observedAtUtcMs": 1798056378423,
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": null,
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": null,
+    "sessions": [
+      {
+        "id": "a-product-live-1798056378399",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "unconfirmedAttempt": {
+    "ok": false,
+    "code": "confirmation-required"
+  },
+  "authorize": {
+    "ok": true,
+    "activation": {
+      "activationId": "a3-activation-d8d794dc-d6dd-406a-8dec-aa3be681102c",
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "sessionId": "a-product-live-1798056378399",
+      "authorizationVersion": 1,
+      "status": "active",
+      "anchorUtcMs": 1798056378425,
+      "intervalMinutes": 1,
+      "taskId": "a3-synthetic-task-1",
+      "hostIdentity": "931bc5f9-5d00-46f0-84b7-9f8511942f09",
+      "configIdentity": "a3-config-35a4f122-2be0-47fb-9f2a-a39d8566bb59",
+      "ledgerIdentity": "cf24126f0473097846fc7ae008b0ec3ee086b53b6c3714d4e04c02c88ed43aa9",
+      "createdAt": 1798056378425,
+      "updatedAt": 1798056378425
+    },
+    "nextDueAtUtcMs": 1798056438425,
+    "authorizationVersion": 1,
+    "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f"
+  },
+  "after": {
+    "phase": "active",
+    "reason": "authorized",
+    "observedAtUtcMs": 1798056378446,
+    "config": {
+      "status": "valid",
+      "revision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "23:00",
+      "wakeAt": "07:00",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-d8d794dc-d6dd-406a-8dec-aa3be681102c",
+      "sessionId": "a-product-live-1798056378399",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798056378425,
+      "authorizationVersion": 1,
+      "configRevision": "c6024362952f757a9d0a1bac16e00dd876da96adac50664a267dde77eb78206f",
+      "status": "active",
+      "createdAt": 1798056378425,
+      "pausedAt": null,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": true,
+      "dueAtUtcMs": 1798056438425,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": 1798056438425,
+    "nextCandidateDueAtUtcMs": 1798056438425,
+    "lastResult": null,
+    "recentResults": [],
+    "internalEvents": {
+      "accepted": 0,
+      "recentAccepted": 0
+    },
+    "capabilities": {
+      "canAuthorize": false,
+      "canPause": true,
+      "canResume": false,
+      "canCancel": true
+    },
+    "sessionId": "a-product-live-1798056378399",
+    "sessions": [
+      {
+        "id": "a-product-live-1798056378399",
+        "live": true,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "dueAtUtcMs": 1798056438425,
+  "ok": true
+}

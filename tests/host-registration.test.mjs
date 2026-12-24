@@ -13,7 +13,7 @@ async function withTempDir(run) {
   }
 }
 
-async function callApply(dir, { withTools }) {
+async function callApply(dir, { withTools, existingHeartbeat = false }) {
   const { apply } = await import('../src/host/index.js');
   const previous = process.env.SOULHEART_CONFIG_FILE;
   process.env.SOULHEART_CONFIG_FILE = path.join(dir, 'settings.json');
@@ -37,6 +37,7 @@ async function callApply(dir, { withTools }) {
   const ctx = {
     get(name) {
       if (name === 'workingDirectory') return { defaultDirectory: dir };
+      if (name === 'soulheartHeartbeat' && existingHeartbeat) return { viewState: async () => ({ phase: 'active' }) };
       return undefined;
     },
     inject(names, callback) {
@@ -75,7 +76,7 @@ async function callApply(dir, { withTools }) {
   }
 }
 
-test('Host apply registers the thirteen approval-controlled setup, schedule and daily-plan tools and disposes them', async () => {
+test('Host apply registers the twenty-three setup, schedule, daily-plan, routine and heartbeat tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -85,15 +86,27 @@ test('Host apply registers the thirteen approval-controlled setup, schedule and 
       'soulheart_schedule_verify', 'soulheart_schedule_undo',
       'soulheart_daily_preview', 'soulheart_daily_apply',
       'soulheart_daily_verify', 'soulheart_daily_undo',
+      'soulheart_routine_preview', 'soulheart_routine_migration_preview',
+      'soulheart_routine_apply', 'soulheart_routine_verify', 'soulheart_routine_undo',
+      'soulheart_heartbeat_status', 'soulheart_heartbeat_authorize',
+      'soulheart_heartbeat_pause', 'soulheart_heartbeat_resume', 'soulheart_heartbeat_cancel',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
     assert.ok(run.injected.some((names) => names.includes('connection')));
     assert.equal(typeof run.rpcRegistrations[0].fetch, 'function');
+    const snapshotResponse = await run.rpcRegistrations[0].fetch(new Request('http://localhost/api/soulheart', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: 'host-snapshot', payload: { method: 'snapshot', payload: {} } }),
+    }));
+    const snapshot = await snapshotResponse.json();
+    assert.equal(snapshot.result.ok, true, JSON.stringify(snapshot));
+    assert.equal(snapshot.result.value.heartbeatRuntime.phase, 'off');
+    assert.equal(snapshot.result.value.heartbeatRuntime.config.status, 'missing');
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 13);
+    assert.equal(run.stats.toolDisposals, 23);
   });
 });
 
@@ -103,5 +116,15 @@ test('Host apply still loads when the optional native tools service is absent', 
     assert.equal(run.registeredTools.length, 0);
     assert.equal(run.rpcRegistrations.length, 1);
     await run.disposeAll();
+  });
+});
+
+test('a duplicate Host apply sees the existing heartbeat provider and registers nothing twice', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, existingHeartbeat: true });
+    assert.equal(run.registeredTools.length, 0);
+    assert.equal(run.rpcRegistrations.length, 0);
+    assert.equal(run.injected.length, 0);
+    assert.equal(run.cleanups.length, 0);
   });
 });

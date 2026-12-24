@@ -1,0 +1,288 @@
+{
+  "phase": "cancel",
+  "node": "24.22.3",
+  "before": {
+    "phase": "paused",
+    "reason": "authorization-paused",
+    "observedAtUtcMs": 1798057278994,
+    "config": {
+      "status": "valid",
+      "revision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "06:19",
+      "wakeAt": "07:19",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "sessionId": "a-product-live-1798057155881",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798057155907,
+      "authorizationVersion": 1,
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "status": "paused",
+      "createdAt": 1798057155907,
+      "pausedAt": 1798057276569,
+      "resumedAt": null,
+      "revokedAt": null
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": 1798057335907,
+    "lastResult": {
+      "atUtcMs": 1798057275910,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+      "dueAtUtcMs": 1798057275907
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798057275910,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-2",
+        "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+        "dueAtUtcMs": 1798057275907
+      },
+      {
+        "atUtcMs": 1798057217582,
+        "outcome": "missed",
+        "reason": "overdue",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-f593bfdc31d43b0cb50151089a702dd07f8741276df1e8cadff87569e6f14525",
+        "dueAtUtcMs": 1798057215907
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": true,
+      "canCancel": true
+    },
+    "sessionId": "a-product-live-1798057155881",
+    "sessions": [
+      {
+        "id": "a-product-live-1798057155881",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "cancel": {
+    "ok": true,
+    "status": "revoked",
+    "activation": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "sessionId": "a-product-live-1798057155881",
+      "authorizationVersion": 1,
+      "status": "revoked",
+      "anchorUtcMs": 1798057155907,
+      "intervalMinutes": 1,
+      "taskId": "soulheart-a-heartbeat-plan-1",
+      "hostIdentity": "e5d30a2f-61e4-4701-95bd-8ee7c3a772a8",
+      "configIdentity": "a3-config-cd6cbc08-d504-45db-bf78-c2383cc6695e",
+      "ledgerIdentity": "8b12615e2215fb5ecad129cc5caa71c46f8adb4b3f4329634ea9a1631a700716",
+      "createdAt": 1798057155907,
+      "updatedAt": 1798057278995,
+      "pausedAt": 1798057276569,
+      "revokedAt": 1798057278995
+    }
+  },
+  "after": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "observedAtUtcMs": 1798057279009,
+    "config": {
+      "status": "valid",
+      "revision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "06:19",
+      "wakeAt": "07:19",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "sessionId": "a-product-live-1798057155881",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798057155907,
+      "authorizationVersion": 1,
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "status": "revoked",
+      "createdAt": 1798057155907,
+      "pausedAt": 1798057276569,
+      "resumedAt": null,
+      "revokedAt": 1798057278995
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": {
+      "atUtcMs": 1798057275910,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+      "dueAtUtcMs": 1798057275907
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798057275910,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-2",
+        "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+        "dueAtUtcMs": 1798057275907
+      },
+      {
+        "atUtcMs": 1798057217582,
+        "outcome": "missed",
+        "reason": "overdue",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-f593bfdc31d43b0cb50151089a702dd07f8741276df1e8cadff87569e6f14525",
+        "dueAtUtcMs": 1798057215907
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": "a-product-live-1798057155881",
+    "sessions": [
+      {
+        "id": "a-product-live-1798057155881",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "afterSettled": {
+    "phase": "off",
+    "reason": "authorization-revoked",
+    "observedAtUtcMs": 1798057279519,
+    "config": {
+      "status": "valid",
+      "revision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "code": null,
+      "timeZone": "Asia/Shanghai",
+      "sleepAt": "06:19",
+      "wakeAt": "07:19",
+      "previewIntervalMinutes": 60,
+      "previewAnchorLocalTime": "22:30"
+    },
+    "authorization": {
+      "activationId": "a3-activation-1e27c233-76d7-4700-9b7a-4a9374f2cbd8",
+      "sessionId": "a-product-live-1798057155881",
+      "intervalMinutes": 1,
+      "anchorUtcMs": 1798057155907,
+      "authorizationVersion": 1,
+      "configRevision": "f08de13d94e51c7c8fe3e0d0419c3abad0a2b8f10ff2541dbc50d018b4e3690f",
+      "status": "revoked",
+      "createdAt": 1798057155907,
+      "pausedAt": 1798057276569,
+      "resumedAt": null,
+      "revokedAt": 1798057278995
+    },
+    "timer": {
+      "armed": false,
+      "dueAtUtcMs": null,
+      "error": null,
+      "cleanupError": null
+    },
+    "nextDueAtUtcMs": null,
+    "nextCandidateDueAtUtcMs": null,
+    "lastResult": {
+      "atUtcMs": 1798057275910,
+      "outcome": "internal-event-accepted",
+      "reason": "allowed",
+      "callbackId": "a3-callback-2",
+      "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+      "dueAtUtcMs": 1798057275907
+    },
+    "recentResults": [
+      {
+        "atUtcMs": 1798057275910,
+        "outcome": "internal-event-accepted",
+        "reason": "allowed",
+        "callbackId": "a3-callback-2",
+        "periodId": "a3-period-64780b672b4d26f4b5ee36d6574e47d39c640b932d06d54aa28d3f7f73d8ef88",
+        "dueAtUtcMs": 1798057275907
+      },
+      {
+        "atUtcMs": 1798057217582,
+        "outcome": "missed",
+        "reason": "overdue",
+        "callbackId": "a3-callback-1",
+        "periodId": "a3-period-f593bfdc31d43b0cb50151089a702dd07f8741276df1e8cadff87569e6f14525",
+        "dueAtUtcMs": 1798057215907
+      }
+    ],
+    "internalEvents": {
+      "accepted": 1,
+      "recentAccepted": 1
+    },
+    "capabilities": {
+      "canAuthorize": true,
+      "canPause": false,
+      "canResume": false,
+      "canCancel": false
+    },
+    "sessionId": "a-product-live-1798057155881",
+    "sessions": [
+      {
+        "id": "a-product-live-1798057155881",
+        "live": false,
+        "persisted": true
+      }
+    ],
+    "lastReconcile": {
+      "ok": true,
+      "code": null,
+      "decisions": []
+    }
+  },
+  "ok": true,
+  "environment": {
+    "node": "24.22.3",
+    "electron": "44.11.5",
+    "timerAvailable": true,
+    "agentCount": 0,
+    "scheduleServicePresent": false
+  }
+}

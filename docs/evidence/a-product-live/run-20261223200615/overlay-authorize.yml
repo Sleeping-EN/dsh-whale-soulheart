@@ -1,0 +1,7 @@
+- insert:
+    - id: a-product-live-driver
+      name: "file:///<REPOSITORY>/scripts/a-product-live/driver.mjs"
+      config:
+        phase: "authorize"
+        resultFile: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223200615\\work\\results\\01-authorize.json"
+        workDir: "<REPOSITORY>\\docs\\evidence\\a-product-live\\run-20261223200615\\work"

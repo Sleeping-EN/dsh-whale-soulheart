@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSoulheartRpc } from '../src/host/rpc.js';
 
-function mount(service, changeService = null) {
+function mount(service, changeService = null, routineService = null, heartbeatService = null) {
   let endpoint;
   let dispose;
   const ctx = {
@@ -14,7 +14,7 @@ function mount(service, changeService = null) {
       });
     },
   };
-  registerSoulheartRpc(ctx, service, changeService);
+  registerSoulheartRpc(ctx, service, changeService, routineService, heartbeatService);
   assert.ok(endpoint);
   return { endpoint, dispose };
 }
@@ -167,6 +167,78 @@ test('mutation snapshots include the current change list when the Dashboard chan
   });
 });
 
+test('mutation snapshots include the full live history warnings from changeService.viewState', async () => {
+  const view = {
+    changes: [{ planId: 'p1', status: 'applied' }],
+    historyWarning: 'history-epoch-invalid',
+    historyWarnings: [{ domain: 'daily', kind: 'read', code: 'history-epoch-invalid' }],
+  };
+  const changeService = {
+    viewState: () => view,
+    list: () => view.changes,
+    undo: async () => ({ ok: true }),
+  };
+  const { endpoint } = mount({
+    snapshot: async () => ({ state: { status: 'ok' }, ...view }),
+    initialize: async () => ({ ok: true, snapshot: { state: { status: 'ok' } } }),
+  }, changeService);
+  const body = await (await call(endpoint, { method: 'state.initialize', payload: {} })).json();
+  assert.deepEqual(body.result.value.snapshot, { state: { status: 'ok' }, ...view });
+});
+
+test('routine RPC routes preview, cancel, apply, verify and undo to the shared routine service with confirmation', async () => {
+  const calls = [];
+  const routineService = {
+    previewText: async (payload) => { calls.push(['previewText', payload]); return { ok: true, plan: { planId: 'routine-1' } }; },
+    previewRoutine: async (payload) => { calls.push(['preview', payload]); return { ok: true, plan: { planId: 'routine-2' } }; },
+    previewMigration: async (payload) => { calls.push(['migrationPreview', payload]); return { ok: true, plan: { planId: 'routine-3' } }; },
+    describePlan: async (planId) => { calls.push(['describe', planId]); return { ok: true, plan: { planId } }; },
+    cancelPreview: async (planId) => { calls.push(['cancel', planId]); return { ok: true, cancelled: true }; },
+    verifyPlan: async (planId) => { calls.push(['verify', planId]); return { ok: true, verified: true }; },
+    applyPlanForUser: async (planId, options) => {
+      calls.push(['apply', planId, options]);
+      if (options?.confirm !== true) return { ok: false, code: 'confirmation-required' };
+      return { ok: true, applied: true };
+    },
+    undoPlanForUser: async (planId, options) => {
+      calls.push(['undo', planId, options]);
+      if (options?.confirm !== true) return { ok: false, code: 'confirmation-required' };
+      return { ok: true, undone: true };
+    },
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, null, routineService);
+  const preview = await (await call(endpoint, { method: 'routine.previewText', payload: { request: '以后 23 点睡，早上 7 点起', timeZone: 'Asia/Shanghai' } })).json();
+  assert.equal(preview.result.value.plan.planId, 'routine-1');
+  await (await call(endpoint, { method: 'routine.preview', payload: { timeZone: 'Asia/Shanghai' } })).json();
+  await (await call(endpoint, { method: 'routine.migrationPreview', payload: { timeZone: 'Asia/Shanghai' } })).json();
+  await (await call(endpoint, { method: 'routine.describe', payload: { planId: 'routine-1' } })).json();
+  await (await call(endpoint, { method: 'routine.cancel', payload: { planId: 'routine-1' } })).json();
+  await (await call(endpoint, { method: 'routine.verify', payload: { planId: 'routine-1' } })).json();
+  const denied = await (await call(endpoint, { method: 'routine.apply', payload: { planId: 'routine-1' } })).json();
+  assert.equal(denied.result.value.code, 'confirmation-required');
+  const applied = await (await call(endpoint, { method: 'routine.apply', payload: { planId: 'routine-1', confirm: true } })).json();
+  assert.equal(applied.result.value.applied, true);
+  const undo = await (await call(endpoint, { method: 'routine.undo', payload: { planId: 'routine-1', confirm: true } })).json();
+  assert.equal(undo.result.value.undone, true);
+  assert.deepEqual(calls, [
+    ['previewText', { request: '以后 23 点睡，早上 7 点起', timeZone: 'Asia/Shanghai' }],
+    ['preview', { timeZone: 'Asia/Shanghai' }],
+    ['migrationPreview', { timeZone: 'Asia/Shanghai' }],
+    ['describe', 'routine-1'],
+    ['cancel', 'routine-1'],
+    ['verify', 'routine-1'],
+    ['apply', 'routine-1', { confirm: undefined }],
+    ['apply', 'routine-1', { confirm: true }],
+    ['undo', 'routine-1', { confirm: true }],
+  ]);
+});
+
+test('routine RPC methods are unknown when no routine service is mounted', async () => {
+  const { endpoint } = mount({ snapshot: async () => ({}) });
+  const body = await (await call(endpoint, { method: 'routine.previewText', payload: {} })).json();
+  assert.equal(body.result.error.code, 'soulheart/unknown-method');
+});
+
 test('handler failures are returned as generic internal errors without leaking details', async () => {
   const { endpoint } = mount({ snapshot: async () => { throw new Error('private details 123'); } });
   const body = await (await call(endpoint, { method: 'snapshot' })).json();
@@ -195,4 +267,47 @@ test('a disposed RPC returns reloading instead of invoking the service', async (
   const body = await (await call(endpoint, { method: 'snapshot' })).json();
   assert.equal(body.result.error.code, 'soulheart/reloading');
   assert.equal(calls, 0);
+});
+
+test('heartbeat RPC methods delegate to the shared service and only pass a dashboard confirmation after confirm:true', async () => {
+  const calls = [];
+  const heartbeatService = {
+    viewState: async () => ({ ok: true, phase: 'off' }),
+    authorize: async (input) => {
+      calls.push(['authorize', input]);
+      return input.confirmation?.kind === 'dashboard' && input.confirmation.confirm === true
+        ? { ok: true, phase: 'active' }
+        : { ok: false, code: 'confirmation-required' };
+    },
+    pause: async (input) => { calls.push(['pause', input]); return input.confirmation ? { ok: true } : { ok: false, code: 'confirmation-required' }; },
+    resume: async (input) => { calls.push(['resume', input]); return input.confirmation ? { ok: true } : { ok: false, code: 'confirmation-required' }; },
+    cancel: async (input) => { calls.push(['cancel', input]); return input.confirmation ? { ok: true } : { ok: false, code: 'confirmation-required' }; },
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, null, null, heartbeatService);
+  const view = await (await call(endpoint, { method: 'heartbeat.view', payload: {} })).json();
+  assert.deepEqual(view.result.value, { ok: true, phase: 'off' });
+
+  const denied = await (await call(endpoint, { method: 'heartbeat.authorize', payload: {
+    sessionId: 'session-a', intervalMinutes: 60,
+  } })).json();
+  assert.equal(denied.result.value.code, 'confirmation-required');
+  assert.equal(calls.at(-1)[1].confirmation, null);
+
+  const allowed = await (await call(endpoint, { method: 'heartbeat.authorize', payload: {
+    sessionId: 'session-a', intervalMinutes: 60, confirm: true,
+  } })).json();
+  assert.equal(allowed.result.value.phase, 'active');
+  assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
+  assert.equal(calls.at(-1)[1].sessionId, 'session-a');
+  assert.equal(calls.at(-1)[1].intervalMinutes, 60);
+
+  for (const method of ['pause', 'resume', 'cancel']) {
+    const before = calls.length;
+    const no = await (await call(endpoint, { method: `heartbeat.${method}`, payload: {} })).json();
+    assert.equal(no.result.value.code, 'confirmation-required');
+    assert.equal(calls[before][1].confirmation, null);
+    const yes = await (await call(endpoint, { method: `heartbeat.${method}`, payload: { confirm: true } })).json();
+    assert.equal(yes.result.value.ok, true);
+    assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
+  }
 });

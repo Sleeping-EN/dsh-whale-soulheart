@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -81,13 +81,40 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null) {
     if (changeService) handlers['changes.undo'] = (payload) => changeService.undo(payload.planId, payload);
     if (changeService) handlers['changes.resetHistory'] = (payload) => changeService.resetHistory(payload);
     if (changeService) handlers['changes.clearHistory'] = (payload) => changeService.clearHistory(payload);
+            if (routineService) {
+              handlers['routine.preview'] = (payload) => routineService.previewRoutine(payload);
+              handlers['routine.previewText'] = (payload) => routineService.previewText(payload);
+              handlers['routine.migrationPreview'] = (payload) => routineService.previewMigration(payload);
+              handlers['routine.describe'] = (payload) => routineService.describePlan(payload.planId);
+              handlers['routine.cancel'] = (payload) => routineService.cancelPreview(payload.planId);
+              handlers['routine.apply'] = (payload) => routineService.applyPlanForUser(payload.planId, { confirm: payload.confirm });
+              handlers['routine.verify'] = (payload) => routineService.verifyPlan(payload.planId);
+              handlers['routine.undo'] = (payload) => routineService.undoPlanForUser(payload.planId, { confirm: payload.confirm });
+            }
+            if (heartbeatService) {
+              const userConfirmation = (payload) => payload?.confirm === true
+                ? { kind: 'dashboard', confirm: true }
+                : null;
+              handlers['heartbeat.view'] = () => heartbeatService.viewState();
+              handlers['heartbeat.authorize'] = (payload) => heartbeatService.authorize({
+                sessionId: payload?.sessionId,
+                intervalMinutes: payload?.intervalMinutes,
+                confirmation: userConfirmation(payload),
+              });
+              handlers['heartbeat.pause'] = (payload) => heartbeatService.pause({ confirmation: userConfirmation(payload) });
+              handlers['heartbeat.resume'] = (payload) => heartbeatService.resume({ confirmation: userConfirmation(payload) });
+              handlers['heartbeat.cancel'] = (payload) => heartbeatService.cancel({ confirmation: userConfirmation(payload) });
+            }
             const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;
             if (typeof handler !== 'function') {
               result = failure('soulheart/unknown-method', 'Unknown method.');
             } else {
               let value = await handler(call.payload);
               if (changeService && value && typeof value === 'object' && value.snapshot && typeof value.snapshot === 'object') {
-                value = { ...value, snapshot: { ...value.snapshot, changes: changeService.list() } };
+                const view = typeof changeService.viewState === 'function'
+                  ? changeService.viewState()
+                  : { changes: changeService.list?.() ?? [] };
+                value = { ...value, snapshot: { ...value.snapshot, ...view } };
               }
               result = { ok: true, value };
             }

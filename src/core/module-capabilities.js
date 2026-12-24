@@ -1,0 +1,85 @@
+/**
+ * One vocabulary for "where a module is" and a snapshot that keeps four
+ * separate questions apart:
+ *   implementation — planned / research / partial / implemented (manifest)
+ *   enablement     — host/current configuration can enable this feature?
+ *   authorization  — does a standing user grant exist?
+ *   runtime        — what does the host say is happening now?
+ *
+ * Missing inputs produce explicit "unknown" values and are never rendered as
+ * "disabled". This module is pure and is shared by the Host snapshot + tests.
+ * The static implementation stage lives in protocol/modules.json so Dashboard,
+ * README, Wiki and docs/a-h-module-status.md can be checked against one source.
+ */
+import { MODULES } from './modules.js';
+
+export const MODULE_CAPABILITY_STAGE_IDS = Object.freeze(['planned', 'research', 'partial', 'implemented']);
+export const MODULE_CAPABILITY_STAGES = Object.freeze({
+  planned: { id: 'planned', order: 0, label: { zh: '规划', en: 'Planned' } },
+  research: { id: 'research', order: 1, label: { zh: '研究', en: 'Research' } },
+  partial: { id: 'partial', order: 2, label: { zh: '部分实现', en: 'Partially implemented' } },
+  implemented: { id: 'implemented', order: 3, label: { zh: '已实现', en: 'Implemented' } },
+});
+
+export function moduleCapabilityStage(module) {
+  return MODULE_CAPABILITY_STAGES[module?.capabilityStage] ?? null;
+}
+
+export function summarizeModuleStages(modules = MODULES) {
+  const counts = { planned: 0, research: 0, partial: 0, implemented: 0 };
+  for (const module of modules) {
+    if (Object.hasOwn(counts, module.capabilityStage)) counts[module.capabilityStage] += 1;
+  }
+  return counts;
+}
+
+function stageOf(id) {
+  return MODULES.find((module) => module.id === id)?.capabilityStage ?? 'unknown';
+}
+
+function aStatuses(heartbeatRuntime) {
+  if (!heartbeatRuntime || typeof heartbeatRuntime !== 'object') {
+    return { enablement: 'not-exposed', authorization: 'unknown', runtime: 'unknown' };
+  }
+  const phase = heartbeatRuntime.phase;
+  const runtime = { active: 'running', paused: 'paused', off: 'off', 'needs-attention': 'attention' }[phase] ?? 'unknown';
+  const authorization = heartbeatRuntime.authorization;
+  let auth = 'unknown';
+  if (authorization && ['active', 'paused', 'revoked'].includes(authorization.status)) auth = authorization.status;
+  else if (!authorization && phase === 'off') auth = heartbeatRuntime.reason === 'authorization-revoked' ? 'revoked' : 'none';
+  return { enablement: 'not-exposed', authorization: auth, runtime };
+}
+
+function cStatuses(cMood) {
+  if (!cMood || cMood.ok !== true) {
+    return { enablement: 'unknown', authorization: 'per-action', runtime: 'unknown' };
+  }
+  const userStatus = cMood.user?.status;
+  const agentStatus = cMood.agent?.status;
+  const readable = [userStatus, agentStatus].every((status) => status === 'ok' || status === 'missing');
+  return {
+    enablement: cMood.agent?.enabled ? 'c-agent-enabled' : 'c-agent-disabled',
+    authorization: 'per-action',
+    runtime: readable ? 'local-ready' : 'attention',
+    userStatus: userStatus ?? 'unknown',
+    agentStatus: agentStatus ?? 'unknown',
+  };
+}
+
+export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null } = {}) {
+  const out = {};
+  for (const module of MODULES) {
+    const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
+    if (module.id === 'A') out.A = { id: 'A', capabilityStage: stage, ...aStatuses(heartbeatRuntime) };
+    else if (module.id === 'C') out.C = { id: 'C', capabilityStage: stage, ...cStatuses(cMood) };
+    else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
+  }
+  // A missing or unreadable heartbeat view must not make A look disabled.
+  if (out.A && out.A.capabilityStage !== stageOf('A')) out.A.capabilityStage = stageOf('A');
+  return out;
+}
+
+/** Human-readable labels for docs/check scripts (not used by the HTML view). */
+export function moduleStageLabel(stage, lang = 'zh') {
+  return MODULE_CAPABILITY_STAGES[stage]?.label?.[lang] ?? null;
+}

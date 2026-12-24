@@ -49,7 +49,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 
 ### 4 能力与路线
 
-- 用“已可用 / 部分可用 / 研究或实验 / 规划”分层。研究原型不是已发布功能；不要把 4.3 的心情规划写成现成能力。
+- 模块阶段统一用“规划 / 研究 / 部分实现 / 已实现”四阶段，并与 `protocol/modules.json` 同步。它是实现阶段，不等于已发布或已授权：4.3 开发分支的 C 要写“已实现，未发布”并保留当前边界；研究原型不是已发布功能；不要沿用未核实的旧能力描述。
 - 必须链接 [A–H 模块状态](../a-h-module-status.md)、[Roadmap](../../ROADMAP.md)、[开放协议](../../protocol/README.md) 与 [文档目录](../README.md)。
 - 需要保留早期 3.x 指南链接时，明确标为历史资料，不用旧指南冒充当前插件能力。
 
@@ -80,6 +80,14 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 - 不要为了版本数字整齐改历史指南文件名（例如 `docs/4.2/4.2.0-user-guide.md` 保留原名）。正式发布前不得擅自推送、打标签、发布 npm/Release 或改 Wiki。
 - GitHub 后台的 About、社交预览上传与仓库设置不属于 README 文件改动；只有获得单独授权才可执行。
 
+## 插件详情、npm 元数据与模块状态一致性
+
+- `locale/zh.json`、`locale/en.json` 的 `meta.description` 是 DSH 插件简介，必须与 `package.json.description`、README 当前能力和实际实现一致；`release:metadata:check` 要求中文简介逐字等于 package 描述，并检查英文简介与两份 README 的关键能力/边界词。不要继续使用“心跳只读”“未接入全部模块”等未经实现核实的旧说明。
+- DSH 插件详情页不是 GitHub README 渲染器：它不完整渲染 README 的原始 HTML，相对链接/相对图片在详情页会被当作普通文本，且 npm 包不包含 `.github/assets/` 下的 README 品牌图。不要依赖 README fallback 作为插件详情。每个 locale 的 `meta.detail` 必须指向 `docs/DETAIL.zh.md` / `docs/DETAIL.md`；详情文档只有一行本地图片（图片在同一 `docs/` 目录、随 `docs` 一起进 npm 包、PNG/JPEG/WebP 且宿主单图上限内）。功能用法和边界写在 `meta.description`，不把链接堆到详情文档。详情图使用已批准的 Lumen 视觉；保留 `icon.png`（512×512）与侧栏爱心 `HEART_PATH`，不改用外部资源。
+- 模块实现阶段唯一来源是 `protocol/modules.json` 的 `capabilityStage`（`planned` / `research` / `partial` / `implemented`），摘要也要描述当前实现，不能复用早期手动协议。Dashboard 从 manifest 读取阶段；A 的开启/授权/运行读取真实 Host 心跳，C 读取自身当前账本；读不到状态显示未知，不推断为未启用。
+- 每次模块交付同时更新：① `protocol/modules.json` 与 Dashboard（由 manifest 自动同步）；② `README.md` 与 `README.en.md` 的模块能力说明和 `<!-- soulheart:module-status:v1 … -->` marker；③ [docs/a-h-module-status.md](../a-h-module-status.md) 的表格与 marker；④ Wiki `Scope-and-Status` 页面及仓库里的同步快照 [docs/4.3/wiki-scope-and-status.md](../4.3/wiki-scope-and-status.md)。四处 marker 必须与 manifest 一致；本地 Wiki 检出可用 `npm run module:status:check -- --wiki <wiki-checkout>`（或 `SOULHEART_WIKI_DIR`）额外核对。
+- `npm run release:metadata:check` 检查简介/README/Dashboard 文案、单图详情文档、`npm pack --dry-run --json` 的实际内容和图标；`npm run check` 已串联模块状态检查、发布元数据检查与既有全部检查。它们无网络、无第三方依赖。
+
 ## 图片与视觉规范
 
 - 品牌方向：深海蓝底、青蓝线条、暖珊瑚色心跳点；横幅以鲸鱼轮廓和一条延伸的心跳线为主体，留出呼吸空间。品牌素材由 Lumen 统一设计提供；维护者负责位置、排版、真实截图与工程集成，不自行重画或替换品牌视觉。
@@ -92,7 +100,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
   | 项目图标 | `icon.png` | 512 × 512 RGBA PNG | Lumen 透明 Logo 缩图，192149 bytes，小于 DSH 图标 256 KiB 上限。`package.json` 的 `./icon` 与 `files` 指向它；旧 `icon.svg` 存档在 `.github/assets/brand/soulheart-icon-4.2.2.svg`。 |
   | 实机截图 | `.github/assets/readme/soulheart-routine-preview.png` | 944 × 388 | DSH 0.3.0-rc.5 + Soulheart 4.2.2 的“作息”只读预测；合成数据，已裁掉路径/会话区域。 |
 
-- 以上 `.github/assets/` 下的图片供 GitHub 主页使用，不在 npm 发布白名单内；`icon.png` 是运行时图标，必须在 `files` 中。每次增删 README 图片后运行 `npm pack --dry-run --json`，确认不需要的图片没有进入包；不要删除运行时图标与所需素材。
+- 以上 `.github/assets/` 下的图片供 GitHub 主页使用，不在 npm 发布白名单内；`icon.png` 是运行时图标，必须在 `files` 中。插件详情页另用 `docs/DETAIL*.md` 引用的 `docs/` 单图（它必须在 npm 包内）。每次增删 README/详情图片后运行 `npm pack --dry-run --json`，确认 GitHub README 图片未被误带进包、详情图已随包且运行时图标仍在；不要删除原有鲸鱼 Logo 和侧栏爱心图标。
 - 所有插图用原生 Markdown 图片语法，写有意义的中文/英文替代文本。避免自定义 CSS、脚本、外部追踪图、热链和不必要徽章；不依赖 GitHub 之外的渲染服务。
 - 截图必须来自真实 UI；示例值用合成数据，不含本机路径、账号、会话、凭据或私人信息。裁切与隐私处理在对应说明中写清楚；不能伪造 UI。
 - 新图或改图后检查浅色、深色和窄屏（约 390px 宽）下的可读性，并确认图片没有横向溢出。若只改了文案而不碰图，可复用已有视觉检查记录；若换图，必须重新检查。

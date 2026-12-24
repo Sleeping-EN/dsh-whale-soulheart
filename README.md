@@ -60,10 +60,22 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 | 你关心的事 | 当前进展 |
 | --- | --- |
 | 作息和心跳 | **已可用**：可以预览、授权、暂停、恢复和取消 |
-| 心情和日常 | **部分可用**：可以手动记录部分状态；专用心情流程仍在规划中 |
+| 心情（C） | **4.3 开发分支已实现，未发布**：用户自述与 Agent 自身模拟状态各有独立账本，支持更正、对比、解释、开关与重置；旧 `mood` 只标“主体未确认”，不自动迁移 |
+| 日常小计划 | **部分可用**：可以手动维护日常字段和既有受控计划；没有自动提醒 |
 | 长期记忆和主动沟通 | **研究中 / 规划中**：当前版本不会自动建立长期记忆或主动联系你 |
 
-能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准：H-0/H-1 为不在当前包内的研究原型，4.3 的心情规划独立保留。
+**A–H 实现阶段（4.3 开发分支，未发布）**：A、C 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段与启用、授权、运行状态分开展示；读不到状态时不推断为未启用。H-0/H-1 是包外研究原型。能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准。
+
+<!-- soulheart:module-status:v1
+A=implemented
+B=partial
+C=implemented
+D=partial
+E=partial
+F=planned
+G=research
+H=research
+-->
 
 [模块状态](docs/a-h-module-status.md) · [发展路线](ROADMAP.md) · [开放协议](protocol/README.md) · [文档目录](docs/README.md) · [版本历史](CHANGELOG.md)
 

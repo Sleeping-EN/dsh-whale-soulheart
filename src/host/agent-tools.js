@@ -44,7 +44,7 @@ function routineConfigSummary(config, language = 'en') {
   return `regular sleep ${config.sleepAt} → wake ${config.wakeAt}; time zone ${config.timeZone}; preview every ${config.preview.intervalMinutes} minutes anchored at ${config.preview.anchorLocalTime}; temporary windows: ${temp}`;
 }
 
-async function askApproval(ctx, exec, toolName, reason, displayReason) {
+export async function askApproval(ctx, exec, toolName, reason, displayReason) {
   let approval;
   try {
     approval = ctx.get?.('approval');

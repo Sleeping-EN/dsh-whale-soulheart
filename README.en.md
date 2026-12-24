@@ -60,10 +60,22 @@ After initialization succeeds, the terminal reports the new file's path; `read` 
 | What you care about | Current progress |
 | --- | --- |
 | Routine and heartbeat | **Available**: preview, authorize, pause, resume, and cancel |
-| Mood and daily life | **Partially available**: record some fields by hand; a dedicated mood workflow is still planned |
+| Mood (C) | **Implemented on the 4.3 development branch, not released yet**: separate ledgers for user self-reports and the Agent’s own simulated state, with correction, comparison, explanation, enable switch and reset; legacy `mood` is labelled subject-unconfirmed and never migrated automatically |
+| Daily plans | **Partially available**: manual daily fields and existing confirmed plans; no automatic reminders |
 | Long-term memory and proactive contact | **Research / planned**: this version does not build long-term memory or contact you on its own |
 
-Capability status follows the [A–H module status](docs/a-h-module-status.md): H-0 and H-1 are research prototypes that are not in the current package, and the 4.3 mood plan remains separate.
+**A–H implementation stages (4.3 development branch, not released)**: A and C implemented; B, D and E partially implemented; F planned; G and H research. Implementation, enablement, authorization and runtime are shown separately; unreadable state is never treated as disabled. H-0 and H-1 are research prototypes outside the package. Capability status follows [A–H module status](docs/a-h-module-status.md).
+
+<!-- soulheart:module-status:v1
+A=implemented
+B=partial
+C=implemented
+D=partial
+E=partial
+F=planned
+G=research
+H=research
+-->
 
 [Module status](docs/a-h-module-status.md) · [Roadmap](ROADMAP.md) · [Open protocol](protocol/README.md) · [Documentation index](docs/README.md) · [Version history](CHANGELOG.md)
 

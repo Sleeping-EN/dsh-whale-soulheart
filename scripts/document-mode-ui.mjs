@@ -17,6 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { parseJsonText, parseStateText, validateStateObject } from '../protocol/validate-rhythm.mjs';
 import { contentRevision, writeStateAtomically, writeStateTextAtomically } from '../src/host/state-file.js';
 import { buildReadiness, collectRuntimeInfo } from '../src/core/readiness.js';
+import { createCMoodService } from '../src/host/c-mood-service.js';
+import { makeWorkspaceIdentity } from '../src/host/c-mood-workspace.js';
+import { cMoodLedgerPaths, readCMoodLedger } from '../src/host/c-mood-store.js';
+import { defaultSettingsPath } from '../src/host/settings-store.js';
+import { MOOD_HTML } from './document-mode-mood-ui.mjs';
 
 const PACKAGE = JSON.parse(await fsp.readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const EDIT_FIELDS = ['date', 'sleep_at', 'wake_at', 'today_plan', 'pending', 'mood', 'dream', 'sleep_quality', 'next_question'];
@@ -351,7 +356,8 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
 <body>
 <header><div class="wrap"><div class="eyebrow">SOULHEART · DOCUMENT MODE</div><h1>本地数据面板</h1><p>不需要 DSH。只读写你指定的本地文件；不会自动迁移、覆盖或启用未实现的功能。</p></div></header>
 <main class="wrap">
-  <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+    <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+    <div class="row"><a class="linkButton" href="mood">打开 C 心情页面（独立账本）</a></div>
   <section class="card">
     <div class="row between"><div><h2>数据文件</h2><div id="fileLine" class="mono small muted"></div></div><span id="statePill" class="pill warn">载入中</span></div>
     <div class="row" style="margin-top:12px"><div class="grow"><label for="pathInput">文件绝对路径</label><input id="pathInput" type="text" autocomplete="off" spellcheck="false"></div><button id="selectBtn" class="quiet">切换到这个路径</button><button id="reloadBtn">重新读取</button></div>
@@ -392,9 +398,9 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
         <div class="field" style="grid-column:1/-1"><label for="f-today_plan">今天的小计划</label><textarea id="f-today_plan" style="min-height:72px"></textarea></div>
         <div class="field" style="grid-column:1/-1"><label for="f-pending">待办（每行一条）</label><textarea id="f-pending" style="min-height:92px"></textarea></div>
       </div>
-      <details><summary>更多可选字段</summary>
+      <details><summary>更多可选字段（其中“旧版 mood”主体未确认，不参与 C 新账本）</summary>
         <div class="grid" style="margin-top:12px">
-          <div class="field"><label for="f-mood">心情</label><input id="f-mood" type="text"></div>
+          <div class="field"><label for="f-mood">旧版 mood（主体未确认）</label><input id="f-mood" type="text"></div>
           <div class="field"><label for="f-sleep_quality">睡眠质量</label><input id="f-sleep_quality" type="text"></div>
           <div class="field"><label for="f-dream">梦</label><textarea id="f-dream" style="min-height:70px"></textarea></div>
           <div class="field"><label for="f-next_question">下一次想问的事</label><textarea id="f-next_question" style="min-height:70px"></textarea></div>
@@ -588,9 +594,21 @@ function sendHtml(res) {
   res.end(HTML);
 }
 
+function sendMoodHtml(res) {
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(MOOD_HTML),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:",
+  });
+  res.end(MOOD_HTML);
+}
+
 /**
  * Create a loopback Document Mode UI server.
- * @param {{ filePath: string, token?: string, host?: string, port?: number }} options
+ * @param {{ filePath: string, token?: string, host?: string, port?: number, workspaceRoot?: string, moodDataRoot?: string }} options
  */
 export async function createDocumentUiServer(options = {}) {
   if (typeof options.filePath !== 'string' || options.filePath.trim() === '') {
@@ -601,6 +619,23 @@ export async function createDocumentUiServer(options = {}) {
   let activeFile = path.resolve(options.filePath);
   const token = typeof options.token === 'string' && options.token.length > 0 ? options.token : randomBytes(24).toString('hex');
   const base = `/t/${token}`;
+  const explicitWorkspaceRoot = typeof options.workspaceRoot === 'string' && options.workspaceRoot.trim().length > 0
+    ? path.resolve(options.workspaceRoot) : null;
+  const moodDataRoot = typeof options.moodDataRoot === 'string' && options.moodDataRoot.trim().length > 0
+    ? path.resolve(options.moodDataRoot)
+    : path.join(path.dirname(defaultSettingsPath({ env: process.env })), 'c-mood');
+  const moodService = createCMoodService({ dataRoot: moodDataRoot });
+  function moodWorkspace() {
+    const root = explicitWorkspaceRoot ?? path.dirname(activeFile);
+    return makeWorkspaceIdentity(root, path.basename(root));
+  }
+  async function buildMoodSnapshot() {
+    const workspace = moodWorkspace();
+    if (!workspace) return { ok: false, code: 'workspace-unavailable' };
+    const view = await moodService.view(workspace);
+    if (!view.ok) return view;
+    return { ...view, backups: await moodService.listBackups(workspace) };
+  }
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -608,7 +643,28 @@ export async function createDocumentUiServer(options = {}) {
       if (url.pathname === base && req.method === 'GET') { res.writeHead(302, { Location: `${base}/` }); res.end(); return; }
       const route = url.pathname.slice(base.length);
       if (req.method === 'GET' && (route === '/' || route === '/index.html')) { sendHtml(res); return; }
+      if (req.method === 'GET' && route === '/mood') { sendMoodHtml(res); return; }
       if (req.method === 'GET' && route === '/api/snapshot') { sendJson(res, 200, await buildSnapshot(activeFile)); return; }
+      if (req.method === 'GET' && route === '/api/mood') { sendJson(res, 200, await buildMoodSnapshot()); return; }
+      if (req.method === 'GET' && route === '/api/mood/export') {
+        const subject = url.searchParams.get('subject');
+        if (subject !== 'user' && subject !== 'agent') throw new HttpError(400, 'invalid-subject', 'subject 必须是 user 或 agent。');
+        const workspace = moodWorkspace();
+        if (!workspace) throw new HttpError(409, 'workspace-unavailable', '当前没有绑定工作区。');
+        const target = cMoodLedgerPaths(moodDataRoot, workspace)[subject];
+        const read = await readCMoodLedger(target, subject, workspace);
+        if (read.status !== 'ok') throw new HttpError(409, 'no-exportable-mood-ledger', '当前没有可导出的有效 ' + subject + ' 账本。');
+        const bytes = Buffer.from(read.text, 'utf8');
+        const downloadName = `soulheart-c-${subject}-${workspace.id.slice(3, 11)}.json`;
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': bytes.length,
+          'Content-Disposition': `attachment; filename="soulheart-c-${subject}.json"; filename*=UTF-8''${encodeURIComponent(downloadName)}`,
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+        });
+        res.end(bytes);
+        return;
+      }
       if (req.method === 'GET' && route === '/api/export') {
         const current = await readCurrent(activeFile);
         if (current.status !== 'ok') throw new HttpError(409, 'no-exportable-state', '当前没有可导出的有效数据。');
@@ -632,6 +688,17 @@ export async function createDocumentUiServer(options = {}) {
         }
         const body = await readJsonBody(req);
         let result;
+        if (route.startsWith('/api/mood/')) {
+          const workspace = moodWorkspace();
+          if (!workspace) result = { ok: false, code: 'workspace-unavailable' };
+          else if (route === '/api/mood/preview') result = await moodService.previewAction(workspace, body.action, body.input ?? {}, { entry: 'document-mode', actor: 'user' });
+          else if (route === '/api/mood/apply') result = await moodService.applyPlanFromDocumentMode(body.planId, { workspace, confirmationToken: body.confirmationToken });
+          else if (route === '/api/mood/purge') result = await moodService.applyPlanFromDocumentMode(body.planId, { workspace, confirmationToken: body.confirmationToken, hardDelete: true });
+          else if (route === '/api/mood/cancel') result = await moodService.cancelPlan(body.planId, workspace);
+          else throw new HttpError(404, 'not-found', '未知接口。');
+          sendJson(res, 200, result);
+          return;
+        }
         if (route === '/api/preview') result = await previewEdit(activeFile, body);
         else if (route === '/api/apply') result = await applyEdit(activeFile, body);
         else if (route === '/api/init') result = await initFile(activeFile, body);
@@ -683,24 +750,28 @@ function parseCli(args) {
   const flags = new Set();
   const positionals = [];
   let port = 0;
+  let workspaceRoot = null;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--open') flags.add('--open');
     else if (arg === '--port') {
       port = Number(args[++i]);
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('invalid --port');
+    } else if (arg === '--workspace-root') {
+      workspaceRoot = args[++i];
+      if (!workspaceRoot) throw new Error('missing value for --workspace-root');
     } else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`);
     else positionals.push(arg);
   }
   if (positionals.length > 1) throw new Error('only one file path is accepted');
-  return { filePath: positionals[0] ? path.resolve(positionals[0]) : defaultFile(), port, open: flags.has('--open') };
+  return { filePath: positionals[0] ? path.resolve(positionals[0]) : defaultFile(), port, open: flags.has('--open'), workspaceRoot };
 }
 
 async function main() {
   let options;
   try { options = parseCli(process.argv.slice(2)); }
-  catch (error) { console.error(error.message); console.error('Usage: node scripts/document-mode-ui.mjs [file] [--port N] [--open]'); process.exitCode = 2; return; }
-  const ui = await createDocumentUiServer({ filePath: options.filePath, port: options.port });
+  catch (error) { console.error(error.message); console.error('Usage: node scripts/document-mode-ui.mjs [file] [--port N] [--open] [--workspace-root DIR]'); process.exitCode = 2; return; }
+  const ui = await createDocumentUiServer({ filePath: options.filePath, port: options.port, workspaceRoot: options.workspaceRoot ?? undefined });
   console.log('Soulheart Document Mode UI — 本机运行，不需要 DSH');
   console.log(`数据文件: ${ui.filePath}`);
   console.log('请打开下面的地址（保持此窗口开启；关闭窗口即停止服务）:');

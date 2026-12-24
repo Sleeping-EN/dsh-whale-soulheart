@@ -9,6 +9,9 @@ import path from 'node:path';
 import { parseJsonText, parseStateText, validateStateObject } from '../protocol/validate-rhythm.mjs';
 import { contentRevision, writeStateAtomically, writeStateTextAtomically } from '../src/host/state-file.js';
 import { buildReadiness, collectRuntimeInfo } from '../src/core/readiness.js';
+import { createCMoodService } from '../src/host/c-mood-service.js';
+import { makeWorkspaceIdentity } from '../src/host/c-mood-workspace.js';
+import { defaultSettingsPath } from '../src/host/settings-store.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const packageMetadata = JSON.parse(await fsp.readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -23,6 +26,8 @@ Usage:
   node scripts/document-mode.mjs export <source> <destination> [--overwrite]
   node scripts/document-mode.mjs backups <file> [--json]
   node scripts/document-mode.mjs restore <file> <backupName> [--dry-run]
+  node scripts/document-mode.mjs mood <file> [--json] [--workspace-root DIR]
+  node scripts/document-mode.mjs mood-action <file> <action> [json-input] [--confirm | --confirm-permanent-delete] [--workspace-root DIR]
 
 Notes:
   - status never writes. It reports runtime, data state and a next step; --json prints the structured readiness.
@@ -31,6 +36,7 @@ Notes:
   - set/init/import/export use a backup + atomic write + readback for existing data.
   - import never overwrites; export only overwrites with the explicit --overwrite flag.
   - backups lists matching state backups; restore writes a validated backup back with a revision check and makes a new backup.
+  - mood reads the C user/Agent mood ledgers for the workspace rooted at the data file directory (or --workspace-root). mood-action previews without writing; rerun the same command with --confirm to apply, or --confirm-permanent-delete for user-purge only. Use the Document Mode UI for the full guided mood workflow.
   - user extensions are validated separately: node scripts/check-extension.mjs <file>`;
 
 function fail(message, code = 1) {
@@ -350,6 +356,75 @@ async function restoreCommand(args) {
   }, null, 2));
 }
 
+function parseMoodArgs(args) {
+  const flags = new Set();
+  const positionals = [];
+  let workspaceRoot = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--confirm' || arg === '--json' || arg === '--confirm-permanent-delete') flags.add(arg);
+    else if (arg === '--workspace-root') {
+      workspaceRoot = args[++i];
+      if (!workspaceRoot) throw new Error('missing value for --workspace-root');
+    } else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`);
+    else positionals.push(arg);
+  }
+  return { flags, positionals, workspaceRoot };
+}
+
+function moodWorkspaceFor(file, workspaceRoot) {
+  const root = workspaceRoot ? path.resolve(workspaceRoot) : path.dirname(path.resolve(file));
+  const workspace = makeWorkspaceIdentity(root, path.basename(root));
+  if (!workspace) throw new Error(`workspace-unavailable: ${root}`);
+  return workspace;
+}
+
+function moodDataRootFor() {
+  return path.join(path.dirname(defaultSettingsPath({ env: process.env })), 'c-mood');
+}
+
+async function moodCommand(args) {
+  const parsed = parseMoodArgs(args);
+  if (parsed.positionals.length !== 1) { fail(USAGE, 2); return; }
+  const file = path.resolve(parsed.positionals[0]);
+  const workspace = moodWorkspaceFor(file, parsed.workspaceRoot);
+  const service = createCMoodService({ dataRoot: moodDataRootFor() });
+  const view = await service.view(workspace);
+  if (!view.ok) { fail(view.code ?? 'mood-unavailable', 1); return; }
+  const backups = await service.listBackups(workspace);
+  console.log(JSON.stringify({ ...view, backups }, null, 2));
+}
+
+async function moodActionCommand(args) {
+  const parsed = parseMoodArgs(args);
+  if (parsed.positionals.length < 2 || parsed.positionals.length > 3) { fail(USAGE, 2); return; }
+  const file = path.resolve(parsed.positionals[0]);
+  const action = parsed.positionals[1];
+  let input = {};
+  if (parsed.positionals[2]) {
+    try { input = JSON.parse(parsed.positionals[2]); } catch { fail('invalid-input-json', 2); return; }
+  }
+  const workspace = moodWorkspaceFor(file, parsed.workspaceRoot);
+  const service = createCMoodService({ dataRoot: moodDataRootFor() });
+  const preview = await service.previewAction(workspace, action, input, { entry: 'document-mode', actor: 'user' });
+  if (!preview.ok) { fail(preview.code ?? 'preview-failed', 1); return; }
+  const wantsConfirm = parsed.flags.has('--confirm');
+  const wantsPermanent = parsed.flags.has('--confirm-permanent-delete');
+  if (preview.plan.requiresHardDelete ? !wantsPermanent : wantsPermanent) {
+    console.log(JSON.stringify({ ok: true, preview: preview.plan, wrote: false, message: preview.plan.requiresHardDelete ? 'Permanent deletion requires --confirm-permanent-delete; nothing written.' : 'This action is not a permanent deletion; use --confirm; nothing written.' }, null, 2));
+    return;
+  }
+  if (!wantsConfirm && !wantsPermanent) {
+    console.log(JSON.stringify({ ok: true, preview: preview.plan, wrote: false, message: 'Preview only. Re-run the same command with --confirm to apply (or --confirm-permanent-delete for a user-purge plan).' }, null, 2));
+    return;
+  }
+  const applied = await service.applyPlanFromDocumentMode(preview.planId, {
+    workspace, confirmationToken: preview.confirmationToken, hardDelete: preview.plan.requiresHardDelete,
+  });
+  if (!applied.ok) { fail(applied.code ?? 'apply-failed', 1); return; }
+  console.log(JSON.stringify({ ok: true, applied: true, action, view: applied.view, backupPath: applied.backupPath ?? null }, null, 2));
+}
+
 const [command, ...rest] = process.argv.slice(2);
 try {
   switch (command) {
@@ -361,6 +436,8 @@ try {
     case 'export': await exportCommand(rest); break;
     case 'backups': await backupsCommand(rest); break;
     case 'restore': await restoreCommand(rest); break;
+    case 'mood': await moodCommand(rest); break;
+    case 'mood-action': await moodActionCommand(rest); break;
     case 'help': case '--help': console.log(USAGE); break;
     default: fail(USAGE, 2);
   }

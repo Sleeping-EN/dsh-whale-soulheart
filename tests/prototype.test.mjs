@@ -142,7 +142,11 @@ test('locale metadata exists for the plugin entry', () => {
     const metadata = JSON.parse(read(`locale/${locale}.json`)).meta;
     assert.equal(metadata.title, 'Soulheart');
     assert.ok(metadata.description.length > 20);
-    assert.equal('detail' in metadata, false);
+    assert.match(metadata.detail, /^docs\/DETAIL(?:\.zh)?\.md$/);
+    const detail = read(metadata.detail);
+    const lines = detail.split(/\r?\n/).filter((line) => line.trim());
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^!\[[^\]]+\]\([^)]+\.png\)$/);
   }
 });
 

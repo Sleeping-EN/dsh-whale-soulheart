@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
         'panel.aria': 'Soulheart 状态与数据源面板',
         'header.kicker': 'DSH 原生插件 · 4.0 系列',
         'header.title': 'Soulheart',
-        'header.lead': '真实状态、数据源与心跳观测。',
+        'header.lead': '双主体心情、真实状态、数据源与心跳观测。',
     'header.badge': '正式版',
     'header.badgeCandidate': '候选版',
         'notice.loadingTitle': '正在读取状态…',
@@ -44,16 +44,16 @@ window.__ModuleLoader__.load({
         'tab.source': '数据源',
         'tab.modules': '模块',
         'overview.title': '总览',
-        'overview.subtitle': '来自 Host 状态快照；读取失败时不会显示默认值，写入只发生在“开始”或“数据源”页经确认的操作。',
+        'overview.subtitle': '来自 Host 状态快照；模块的实现、启用、授权、运行状态分开展示，读不到时不推断为未启用；写入只发生在经确认的操作中。',
         'card.source': '数据源连接',
         'card.rhythm': 'rhythm.json 读取状态',
         'card.today': '今日状态',
         'card.heartbeat': '心跳任务',
         'card.delivery': '最近投递',
         'card.dream': '梦境状态',
-        'card.mood': '心情状态',
+        'card.mood': '旧版心情原值（主体未确认）',
         'card.dates': '纪念日概览',
-        'card.modules': '模块启用情况',
+        'card.modules': '模块实现阶段',
         'value.loading': '读取中…',
         'value.connected': '已连接',
         'value.disconnected': '未连接',
@@ -87,7 +87,7 @@ window.__ModuleLoader__.load({
         'delivery.none': '暂无投递记录',
         'delivery.caveat': '已投递到会话，不代表 AI 已完成这一轮',
         'dream.note': '来自 rhythm.json；可能是 AI 生成内容，不代表用户陈述。',
-        'mood.note': '来自 rhythm.json 的状态记录。',
+        'mood.note': '来自旧 rhythm.json；主体未确认，不参与新的 C 历史，也不会自动归给用户或 Agent。',
         'sleep.window': '作息',
         'today.plan': '今日小计划',
         'dates.count': '{count} 条',
@@ -180,12 +180,40 @@ window.__ModuleLoader__.load({
         'limits.three': 'Phase 0 的作用域与可靠性决策',
         'footnote': '状态快照只读 · 数据源写入需明确确认并备份 · 心跳查询不改变任务',
         'lastLoaded': '读取于',
-        'modules.title': 'A–H 模块',
-        'modules.subtitle': '这里展示模块定义与实现状态，不代表它们已启用或可用。',
-        'modules.connected': '模块启用状态：rhythm.json 不包含该信息，暂不能判定',
-        'module.status': '文档协议 · 未接入',
-        'module.memory': '涉及记忆能力；当前仅有规范声明，不依赖第三方记忆插件',
-        'modules.limit': '模块开关与 A–H 业务不在本阶段范围内。',
+    'modules.title': 'A–H 模块',
+    'modules.subtitle': '能力阶段来自统一 manifest；启用、授权、运行读取当前 Host 状态。读不到时显示未知，不推断为未启用。',
+    'modules.connected': '实现、启用、授权、运行是四类独立信息，不互相代替；本页不会启用或授权任何模块。',
+    'modules.overviewHelp': '详见 A–H 模块页；实现阶段、启用、授权与运行状态分开显示。',
+    'modules.limit': '本页只读状态；不提供模块级启用、授权或权限修改。',
+    'module.memory': '与长期记忆方向相关；当前实现与研究边界见模块说明。',
+    'module.stageCounts': '已实现 {implemented} · 部分实现 {partial} · 规划 {planned} · 研究 {research}',
+    'module.field.implementation': '实现状态',
+    'module.field.enablement': '启用状态',
+    'module.field.authorization': '授权状态',
+    'module.field.runtime': '运行状态',
+    'module.stage.planned': '规划',
+    'module.stage.research': '研究',
+    'module.stage.partial': '部分实现',
+    'module.stage.implemented': '已实现',
+    'module.stage.unknown': '未知',
+    'module.enable.not-exposed': '未提供模块级开关',
+    'module.enable.unknown': '未知（无模块级启用状态源）',
+    'module.enable.c-agent-enabled': 'Agent 自身动态：已启用',
+    'module.enable.c-agent-disabled': 'Agent 自身动态：未启用（默认关闭）',
+    'module.auth.unknown': '未知（无法读取）',
+    'module.auth.active': '当前已授权',
+    'module.auth.paused': '已授权（暂停）',
+    'module.auth.revoked': '已撤销',
+    'module.auth.none': '未授权（无授权记录）',
+    'module.auth.per-action': '每次操作单独确认（无长期授权）',
+    'module.auth.not-applicable': '不适用（无独立授权）',
+    'module.run.unknown': '未知（无法读取）',
+    'module.run.running': '运行中',
+    'module.run.paused': '已暂停',
+    'module.run.off': '关闭',
+    'module.run.attention': '需要处理',
+    'module.run.not-applicable': '不适用（无独立运行状态）',
+    'module.run.local-ready': '本地账本可读',
         'tab.start': '开始',
         'start.title': '开始使用 Soulheart',
         'start.subtitle': '检查当前环境与真实数据状态，再按清楚的下一步安全开始。',
@@ -290,6 +318,70 @@ window.__ModuleLoader__.load({
     'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
     'start.historyClearFailed': '清空历史失败：{reason}',
     'tab.routine': '作息',
+    'tab.mood': '心情',
+    'mood.title': 'C 心情与变化',
+    'mood.subtitle': '用户自述账本与 Agent 自身模拟状态相互独立，按工作区绑定。预览不写盘；应用前会再核对版本。',
+    'mood.loading': '正在读取 C 心情账本…',
+    'mood.failed': '操作没有完成：{code}',
+    'mood.applied': '已应用，页面已回读更新。',
+    'mood.workspace': '工作区（账本绑定）',
+    'mood.workspaceHint': '每个工作区只能访问自己的账本；切换工作区是显式操作。',
+    'mood.noWorkspace': '没有可用工作区；账本访问默认关闭。',
+    'mood.refresh': '重新读取',
+    'mood.legacyTitle': '旧版 rhythm.json.mood · 主体未确认',
+    'mood.legacyBody': '原值原样保留；不参与新历史，也不会自动归给用户或 Agent。',
+    'mood.legacyNone': '无旧版原值',
+    'mood.userTitle': '用户自述',
+    'mood.userSubtitle': '只写入 self_report。观察与推断仅预留，不自动生成。',
+    'mood.userEmpty': '还没有用户自述记录。',
+    'mood.add': '添加自述',
+    'mood.previewAdd': '预览新增',
+    'mood.previewCorrect': '预览更正',
+    'mood.saveCorrect': '更正这条',
+    'mood.undo': '撤销上次更改',
+    'mood.delete': '删除（可撤销）',
+    'mood.purge': '永久删除…',
+    'mood.cancelEdit': '取消编辑',
+    'mood.recordDeleted': '已删除（可撤销）',
+    'mood.rev': '修订 {n}',
+    'mood.occurredDate': '发生日期（YYYY-MM-DD）',
+    'mood.occurredTime': '发生时刻（HH:mm，可留空）',
+    'mood.timeZone': '时区（IANA）',
+    'mood.text': '原话',
+    'mood.reason': '用户明确说过的原因（可留空）',
+    'mood.channel': '来源：{kind} / {channel}',
+    'mood.recordedAt': '录入 {time}',
+    'mood.previewTitle': '确认将要应用的变更',
+    'mood.confirmApply': '确认应用',
+    'mood.confirmPurge': '确认永久删除（不可撤销）',
+    'mood.cancelPreview': '取消预览',
+    'mood.hardDeleteWarning': '彻底删除会移除这条记录及全部修订；自动备份和已导出的副本仍可能含有它。此操作不可撤销。',
+    'mood.agentTitle': 'Agent 自身模拟状态',
+    'mood.agentSubtitle': '默认关闭；只由 Agent 自己的事件评估、设置与时间派生，不接受用户账本输入。',
+    'mood.agentOff': '未启用',
+    'mood.agentOn': '已启用',
+    'mood.agentEnable': '启用（预览）',
+    'mood.agentDisable': '停用（预览）',
+    'mood.agentReset': '重置到基线（预览）',
+    'mood.agentSim': '模拟内部状态，不是真实情感，也不是关于用户的事实。',
+    'mood.baseline': '基线',
+    'mood.current': '当前派生状态',
+    'mood.evaluatedAt': '计算于 {time}',
+    'mood.contributions': '生效贡献（事件 × 衰减）',
+    'mood.noContrib': '当前没有生效事件。',
+    'mood.events': 'Agent 自身事件',
+    'mood.noEvents': '还没有 Agent 自身事件。',
+    'mood.eventVoid': '撤回事件',
+    'mood.eventRestore': '恢复事件',
+    'mood.eventMeta': '事件 {id} · {status} · 修订 {rev}',
+    'mood.settingsTitle': '客制化基线 / 强度 / 半衰期',
+    'mood.valence': '愉悦度',
+    'mood.energy': '能量',
+    'mood.tension': '紧绷度',
+    'mood.impactScale': '影响强度（0–3）',
+    'mood.halfLife': '恢复半衰期（分钟）',
+    'mood.previewSettings': '预览设置',
+    'mood.agentEventNote': 'Agent 事件只能由已启用的 Agent 自身工具记录，Dashboard 只能查看、撤回或恢复。',
     'routine.title': 'A 作息配置',
     'routine.subtitle': '独立 A 配置是唯一生效来源。这里只预览、确认保存和撤销作息；心跳默认关闭，保存不会授予持续调度权限。',
     'routine.loading': '正在读取 A 作息配置…',
@@ -482,7 +574,7 @@ window.__ModuleLoader__.load({
         'panel.aria': 'Soulheart state and data-source panel',
         'header.kicker': 'Native DSH plugin · 4.0 series',
         'header.title': 'Soulheart',
-        'header.lead': 'Real state, data source, and heartbeat observation.',
+        'header.lead': 'Dual-subject mood, real state, data source, and heartbeat observation.',
     'header.badge': 'Stable',
     'header.badgeCandidate': 'Release candidate',
         'notice.loadingTitle': 'Reading state…',
@@ -511,16 +603,16 @@ window.__ModuleLoader__.load({
         'tab.source': 'Data source',
         'tab.modules': 'Modules',
         'overview.title': 'Overview',
-        'overview.subtitle': 'State from the Host snapshot. No defaults are displayed when a read fails; writes happen only on Start or Data source after confirmation.',
+        'overview.subtitle': 'State from the Host snapshot. Implementation, enablement, authorization and runtime are shown separately; unreadable state is not inferred as disabled. Writes happen only after confirmation.',
         'card.source': 'Data source connection',
         'card.rhythm': 'rhythm.json read status',
         'card.today': 'Today',
         'card.heartbeat': 'Heartbeat task',
         'card.delivery': 'Last delivery',
         'card.dream': 'Dream',
-        'card.mood': 'Mood',
+        'card.mood': 'Legacy mood value (subject unconfirmed)',
         'card.dates': 'Dates',
-        'card.modules': 'Enabled modules',
+        'card.modules': 'Module implementation stages',
         'value.loading': 'Reading…',
         'value.connected': 'Connected',
         'value.disconnected': 'Not connected',
@@ -554,7 +646,7 @@ window.__ModuleLoader__.load({
         'delivery.none': 'No delivery record',
         'delivery.caveat': 'Delivered to the session; not proof that the AI finished the turn',
         'dream.note': 'From rhythm.json; this may be AI-generated content, not a statement by the user.',
-        'mood.note': 'A state record from rhythm.json.',
+        'mood.note': 'From the legacy rhythm.json; the subject is unconfirmed and it is not part of either new C ledger.',
         'sleep.window': 'Routine',
         'today.plan': 'Today’s small plan',
         'dates.count': '{count} total',
@@ -647,12 +739,40 @@ window.__ModuleLoader__.load({
         'limits.three': 'Phase 0 scope and reliability decisions',
         'footnote': 'Read-only state snapshot · confirmed and backed-up source writes · heartbeat queries do not change tasks',
         'lastLoaded': 'Read at',
-        'modules.title': 'A–H modules',
-        'modules.subtitle': 'These are module definitions and implementation states; they do not imply a module is enabled or available.',
-        'modules.connected': 'Module enablement: rhythm.json does not contain this information',
-        'module.status': 'Documented · not connected',
-        'module.memory': 'Memory capability is declared in the spec only; no third-party memory plugin is required',
-        'modules.limit': 'Module toggles and A–H behavior are outside this phase.',
+    'modules.title': 'A–H modules',
+    'modules.subtitle': 'Capability stage comes from the shared manifest; enablement, authorization and runtime read current Host state. Unreadable state is shown as unknown, never as disabled.',
+    'modules.connected': 'Implementation, enablement, authorization and runtime are four separate facts; this page never enables or authorizes a module.',
+    'modules.overviewHelp': 'See the A–H modules page; implementation, enablement, authorization and runtime are shown separately.',
+    'modules.limit': 'Read-only status page: no module-level enable, authorization or permission changes here.',
+    'module.memory': 'Related to the long-term memory direction; see the module description for its current boundary.',
+    'module.stageCounts': 'Implemented {implemented} · Partially implemented {partial} · Planned {planned} · Research {research}',
+    'module.field.implementation': 'Implementation',
+    'module.field.enablement': 'Enablement',
+    'module.field.authorization': 'Authorization',
+    'module.field.runtime': 'Runtime',
+    'module.stage.planned': 'Planned',
+    'module.stage.research': 'Research',
+    'module.stage.partial': 'Partially implemented',
+    'module.stage.implemented': 'Implemented',
+    'module.stage.unknown': 'Unknown',
+    'module.enable.not-exposed': 'No module-level switch is exposed',
+    'module.enable.unknown': 'Unknown (no module-level enable state source)',
+    'module.enable.c-agent-enabled': 'Agent self-state: enabled',
+    'module.enable.c-agent-disabled': 'Agent self-state: disabled (default off)',
+    'module.auth.unknown': 'Unknown (unreadable)',
+    'module.auth.active': 'Currently authorized',
+    'module.auth.paused': 'Authorized (paused)',
+    'module.auth.revoked': 'Revoked',
+    'module.auth.none': 'Not authorized (no authorization record)',
+    'module.auth.per-action': 'Separate confirmation per action (no standing grant)',
+    'module.auth.not-applicable': 'Not applicable (no separate authorization)',
+    'module.run.unknown': 'Unknown (unreadable)',
+    'module.run.running': 'Running',
+    'module.run.paused': 'Paused',
+    'module.run.off': 'Off',
+    'module.run.attention': 'Needs attention',
+    'module.run.not-applicable': 'Not applicable (no separate runtime)',
+    'module.run.local-ready': 'Local ledgers readable',
         'tab.start': 'Start',
         'start.title': 'Get started with Soulheart',
         'start.subtitle': 'Check the current environment and real data state, then follow a clear next step.',
@@ -757,6 +877,70 @@ window.__ModuleLoader__.load({
     'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
     'start.historyClearFailed': 'Could not clear history: {reason}',
     'tab.routine': 'Routine',
+    'tab.mood': 'Mood',
+    'mood.title': 'C — mood and change',
+    'mood.subtitle': 'The user self-report ledger and the Agent’s own simulated state are separate and workspace-bound. Previews do not write; apply rechecks the revision.',
+    'mood.loading': 'Reading the C mood ledgers…',
+    'mood.failed': 'The action did not complete: {code}',
+    'mood.applied': 'Applied and read back from disk.',
+    'mood.workspace': 'Workspace (ledger binding)',
+    'mood.workspaceHint': 'Each workspace can access only its own ledgers; switching workspace is an explicit action.',
+    'mood.noWorkspace': 'No available workspace; ledger access is closed by default.',
+    'mood.refresh': 'Read again',
+    'mood.legacyTitle': 'Legacy rhythm.json.mood · subject unconfirmed',
+    'mood.legacyBody': 'The old value is kept as-is. It is not part of the new history and is not assigned to the user or the Agent.',
+    'mood.legacyNone': 'No legacy value',
+    'mood.userTitle': 'User self-report',
+    'mood.userSubtitle': 'Only self_report is written. Observation and inference are reserved and never generated automatically.',
+    'mood.userEmpty': 'No user self-report records yet.',
+    'mood.add': 'Add self-report',
+    'mood.previewAdd': 'Preview add',
+    'mood.previewCorrect': 'Preview correction',
+    'mood.saveCorrect': 'Correct this record',
+    'mood.undo': 'Undo last change',
+    'mood.delete': 'Delete (reversible)',
+    'mood.purge': 'Permanently delete…',
+    'mood.cancelEdit': 'Cancel editing',
+    'mood.recordDeleted': 'Deleted (reversible)',
+    'mood.rev': 'Revision {n}',
+    'mood.occurredDate': 'Occurred date (YYYY-MM-DD)',
+    'mood.occurredTime': 'Occurred time (HH:mm, optional)',
+    'mood.timeZone': 'Time zone (IANA)',
+    'mood.text': 'Words',
+    'mood.reason': 'Reason the user explicitly gave (optional)',
+    'mood.channel': 'Source: {kind} / {channel}',
+    'mood.recordedAt': 'Recorded {time}',
+    'mood.previewTitle': 'Confirm the change to apply',
+    'mood.confirmApply': 'Apply change',
+    'mood.confirmPurge': 'Permanently delete (irreversible)',
+    'mood.cancelPreview': 'Cancel preview',
+    'mood.hardDeleteWarning': 'Permanent deletion removes this record and all its revisions. Automatic backups and previously exported copies may still contain it. This cannot be undone.',
+    'mood.agentTitle': 'Agent’s own simulated state',
+    'mood.agentSubtitle': 'Off by default; derived only from the Agent’s own event appraisals, settings and time. It does not take input from the user ledger.',
+    'mood.agentOff': 'Disabled',
+    'mood.agentOn': 'Enabled',
+    'mood.agentEnable': 'Enable (preview)',
+    'mood.agentDisable': 'Disable (preview)',
+    'mood.agentReset': 'Reset to baseline (preview)',
+    'mood.agentSim': 'Simulated internal state — not a real human emotion and not evidence about the user.',
+    'mood.baseline': 'Baseline',
+    'mood.current': 'Current derived state',
+    'mood.evaluatedAt': 'Evaluated at {time}',
+    'mood.contributions': 'Active contributions (event × decay)',
+    'mood.noContrib': 'No active event contributions now.',
+    'mood.events': 'Agent-owned events',
+    'mood.noEvents': 'No Agent-owned events yet.',
+    'mood.eventVoid': 'Void event',
+    'mood.eventRestore': 'Restore event',
+    'mood.eventMeta': 'Event {id} · {status} · revision {rev}',
+    'mood.settingsTitle': 'Customize baseline / intensity / half-life',
+    'mood.valence': 'Valence',
+    'mood.energy': 'Energy',
+    'mood.tension': 'Tension',
+    'mood.impactScale': 'Impact scale (0–3)',
+    'mood.halfLife': 'Recovery half-life (minutes)',
+    'mood.previewSettings': 'Preview settings',
+    'mood.agentEventNote': 'Only the enabled Agent tool can record Agent events; this dashboard can view, void or restore them.',
     'routine.title': 'A — routine configuration',
     'routine.subtitle': 'The independent A configuration is the only effective source. This page only previews, confirms and undoes the routine; the heartbeat is off and saving does not grant scheduling authority.',
     'routine.loading': 'Reading the A routine configuration…',
@@ -1232,6 +1416,10 @@ window.__ModuleLoader__.load({
       if (stateOk) readHelp = `${t('source.readOnly')} · ${t('source.lastRead')} ${formatDateTime(data.fetchedAt, lang)}`;
       else readHelp = stateHelp;
 
+      const stageCounts = { planned: 0, research: 0, partial: 0, implemented: 0 };
+      for (const item of MODULES) {
+        if (Object.hasOwn(stageCounts, item.capabilityStage)) stageCounts[item.capabilityStage] += 1;
+      }
       return [
         { label: t('card.source'), value: sourceValue, help: sourceHelp },
         { label: t('card.rhythm'), value: loading ? loadingValue : error ? disconnected : readStatusLabel(t, state?.status), help: readHelp },
@@ -1241,7 +1429,7 @@ window.__ModuleLoader__.load({
         { label: t('card.dream'), value: dreamValue, help: value ? t('dream.note') : null, text: Boolean(value && value.dream) },
         { label: t('card.mood'), value: moodValue, help: value ? t('mood.note') : null, text: Boolean(value && value.mood) },
         { label: t('card.dates'), value: datesValue, help: datesHelp },
-        { label: t('card.modules'), value: t('value.unavailable'), help: t('modules.connected') },
+        { label: t('card.modules'), value: t('module.stageCounts', stageCounts), help: t('modules.overviewHelp') },
       ];
     }
 
@@ -1299,22 +1487,46 @@ window.__ModuleLoader__.load({
           t('footnote') + (data?.fetchedAt ? ` · ${t('lastLoaded')} ${formatDateTime(data.fetchedAt, lang)}` : '')));
     }
 
-    function Modules({ t, lang }) {
+    function Modules({ t, lang, data }) {
       const moduleLanguage = lang === 'zh' ? 'zh' : 'en';
+      function moduleLabel(group, code) {
+        const normalized = typeof code === 'string' && code.length > 0 ? code : 'unknown';
+        const key = `module.${group}.${normalized}`;
+        const value = t(key);
+        return value === key ? t('module.stage.unknown') : value;
+      }
+      function stageText(stage) {
+        const key = `module.stage.${stage}`;
+        const value = t(key);
+        return value === key ? t('module.stage.unknown') : value;
+      }
+      function stateRow(labelKey, value) {
+        return h('div', { key: labelKey, style: { display: 'grid', gridTemplateColumns: '76px 1fr', gap: '8px', alignItems: 'baseline' } },
+          h('span', { className: 'soulheart-card-label' }, t(labelKey)),
+          h('span', null, value));
+      }
       return h('div', { role: 'tabpanel', id: 'soulheart-tab-modules', 'aria-labelledby': 'soulheart-tab-button-modules' },
         h('div', { className: 'soulheart-section-head' },
           h('h2', { className: 'soulheart-section-title' }, t('modules.title')),
           h('p', { className: 'soulheart-section-sub' }, t('modules.subtitle'))),
         h('div', { className: 'soulheart-module-note' }, t('modules.connected')),
         h('div', { className: 'soulheart-module-grid' },
-          MODULES.map((module) => h('article', { key: module.id, className: 'soulheart-module' },
-            h('div', { className: 'soulheart-module-head' },
-              h('span', { className: 'soulheart-letter', 'aria-hidden': true }, module.id),
-              h('div', { className: 'soulheart-module-name' }, module.name[moduleLanguage])),
-            h('p', { className: 'soulheart-module-copy' }, module.summary[moduleLanguage]),
-            h('div', { className: 'soulheart-module-foot' },
-              h('span', { className: 'soulheart-pill' }, t('module.status')),
-              module.requiresMemory ? h('span', { className: 'soulheart-memory-note' }, t('module.memory')) : null)))),
+          MODULES.map((module) => {
+            const status = data?.moduleStatus?.[module.id] ?? {};
+            return h('article', { key: module.id, className: 'soulheart-module' },
+              h('div', { className: 'soulheart-module-head' },
+                h('span', { className: 'soulheart-letter', 'aria-hidden': true }, module.id),
+                h('div', { className: 'soulheart-module-name' }, module.name[moduleLanguage]),
+                h('span', { className: 'soulheart-pill' }, stageText(module.capabilityStage))),
+              h('p', { className: 'soulheart-module-copy' }, module.summary[moduleLanguage]),
+              h('div', { style: { display: 'grid', gap: '4px', marginTop: '10px', fontSize: '12px', lineHeight: '1.55' } },
+                stateRow('module.field.implementation', stageText(module.capabilityStage)),
+                stateRow('module.field.enablement', moduleLabel('enable', status.enablement)),
+                stateRow('module.field.authorization', moduleLabel('auth', status.authorization)),
+                stateRow('module.field.runtime', moduleLabel('run', status.runtime))),
+              h('div', { className: 'soulheart-module-foot' },
+                module.requiresMemory ? h('span', { className: 'soulheart-memory-note' }, t('module.memory')) : null)));
+          })),
         h('p', { className: 'soulheart-module-limit' }, t('modules.limit')));
     }
 
@@ -2300,6 +2512,253 @@ window.__ModuleLoader__.load({
         h('div', { className: 'soulheart-source-stack' }, currentCard, heartbeatCard, forecastCard, legacyCard, newPreviewCard, previewCard, historyCard));
     }
 
+    function MoodPanel({ t, lang, call, legacyMood }) {
+      function moodDefaultZone() {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+      }
+      function moodLocalDate() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      }
+      function moodBlankForm() {
+        return { occurred_date: moodLocalDate(), occurred_time: '', time_zone: moodDefaultZone(), text: '', reason: '' };
+      }
+      function moodFieldsOf(settings) {
+        return {
+          valence: String(settings.baseline.valence), energy: String(settings.baseline.energy), tension: String(settings.baseline.tension),
+          impactScale: String(settings.impactScale), halfLifeMinutes: String(settings.halfLifeMinutes),
+        };
+      }
+      const [overview, setOverview] = React.useState(null);
+      const [workspaceId, setWorkspaceId] = React.useState('');
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [editingId, setEditingId] = React.useState('');
+      const [form, setForm] = React.useState(moodBlankForm);
+      const [agentFields, setAgentFields] = React.useState({ valence: '50', energy: '50', tension: '50', impactScale: '1', halfLifeMinutes: '720' });
+
+      function failText(result) { return t('mood.failed', { code: result?.code ?? 'error' }); }
+      async function loadOverview() {
+        setLoading(true); setError(''); setMessage('');
+        try {
+          const result = await call('mood.overview');
+          if (result?.ok !== true) { setOverview(null); setView(null); setError(failText(result)); return; }
+          setOverview(result);
+          setWorkspaceId(result.defaultWorkspaceId || '');
+          setView(result.view || null);
+          setPreview(null);
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setLoading(false); }
+      }
+      React.useEffect(() => { loadOverview(); }, []);
+      const settingsKey = view?.agent ? JSON.stringify(view.agent.settings) : '';
+      React.useEffect(() => {
+        if (view?.agent?.settings) setAgentFields(moodFieldsOf(view.agent.settings));
+      }, [settingsKey]);
+
+      async function switchWorkspace(nextId) {
+        setWorkspaceId(nextId); setPreview(null); setError(''); setMessage('');
+        if (!nextId) { setView(null); return; }
+        setBusy(true);
+        try {
+          const result = await call('mood.view', { workspaceId: nextId });
+          if (result?.ok !== true) setError(failText(result));
+          else { setView(result); setEditingId(''); setForm(moodBlankForm()); }
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setBusy(false); }
+      }
+      async function review(action, input) {
+        if (!workspaceId) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const result = await call('mood.preview', { workspaceId, action, input });
+          if (result?.ok !== true) { setError(failText(result)); return; }
+          setPreview(result);
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setBusy(false); }
+      }
+      async function confirmPreview() {
+        if (!preview || !workspaceId) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const method = preview.plan.requiresHardDelete ? 'mood.purgeApply' : 'mood.apply';
+          const result = await call(method, {
+            workspaceId, planId: preview.planId, confirmationToken: preview.confirmationToken,
+          });
+          if (result?.ok !== true) { setError(failText(result)); return; }
+          setView(result.view); setPreview(null); setMessage(t('mood.applied'));
+          if (!preview.plan.action.startsWith('agent')) { setEditingId(''); setForm(moodBlankForm()); }
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        if (!preview || !workspaceId) return;
+        setBusy(true); setError('');
+        try {
+          const result = await call('mood.cancel', { workspaceId, planId: preview.planId });
+          if (result?.ok !== true) setError(failText(result));
+          else { setPreview(null); setMessage(''); }
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setBusy(false); }
+      }
+      function startEditing(record) {
+        setEditingId(record.id);
+        setForm({
+          occurred_date: record.occurred_date, occurred_time: record.occurred_time || '',
+          time_zone: record.time_zone, text: record.text, reason: record.reason || '',
+        });
+        setPreview(null); setError(''); setMessage('');
+      }
+      function submitForm() {
+        const input = {
+          occurred_date: form.occurred_date, occurred_time: form.occurred_time.trim() || null,
+          time_zone: form.time_zone, text: form.text, reason: form.reason.trim() || null,
+        };
+        if (editingId) {
+          const record = view?.user?.records?.find((item) => item.id === editingId);
+          input.recordId = editingId;
+          if (record) input.targetRevision = record.revision;
+          review('user-correct', input);
+        } else review('user-add', input);
+      }
+      function editField(key) { return (event) => setForm({ ...form, [key]: event.target.value }); }
+      function editAgentField(key) { return (event) => setAgentFields({ ...agentFields, [key]: event.target.value }); }
+      function dimText(state) {
+        return `${t('mood.valence')} ${state.valence} · ${t('mood.energy')} ${state.energy} · ${t('mood.tension')} ${state.tension}`;
+      }
+      function agentSettingsInput() {
+        return {
+          baseline: { valence: Number(agentFields.valence), energy: Number(agentFields.energy), tension: Number(agentFields.tension) },
+          impactScale: Number(agentFields.impactScale), halfLifeMinutes: Number(agentFields.halfLifeMinutes),
+        };
+      }
+
+      const disabled = busy || loading;
+      const lines = [];
+      if (error) lines.push(h('div', { key: 'error', className: 'soulheart-message soulheart-message-error', role: 'alert' }, error));
+      if (message) lines.push(h('div', { key: 'message', className: 'soulheart-message soulheart-message-ok', role: 'status' }, message));
+      const panelProps = { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-mood', 'aria-labelledby': 'soulheart-tab-button-mood' };
+      if (loading) return h('div', panelProps, h('h2', { className: 'soulheart-section-title' }, t('mood.title')), h('p', { className: 'soulheart-section-sub' }, t('mood.loading')));
+      if (!overview) return h('div', panelProps, h('h2', { className: 'soulheart-section-title' }, t('mood.title')), ...lines, h('div', { className: 'soulheart-source-card' }, t('mood.noWorkspace')));
+
+      const workspaceOptions = overview.workspaces.map((item) => h('option', { key: item.id, value: item.id }, item.title || item.root || item.id));
+      const workspaceBar = h('section', { className: 'soulheart-source-card' },
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-mood-workspace' }, t('mood.workspace')),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          h('select', {
+            id: 'soulheart-mood-workspace', className: 'soulheart-input', style: { flex: '1 1 260px' },
+            value: workspaceId, disabled: disabled, onChange: (event) => switchWorkspace(event.target.value),
+          },
+            h('option', { value: '' }, lang === 'zh' ? '请选择工作区' : 'Choose a workspace'),
+            ...workspaceOptions),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: loadOverview, disabled: disabled }, t('mood.refresh'))),
+        h('p', { className: 'soulheart-source-copy' }, t('mood.workspaceHint')));
+
+      const legacyCard = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('mood.legacyTitle')),
+        h('p', { className: 'soulheart-source-copy' }, legacyMood ? legacyMood : t('mood.legacyNone')),
+        h('p', { className: 'soulheart-source-footnote' }, t('mood.legacyBody')));
+
+      const previewCard = preview ? h('section', { className: 'soulheart-source-card', 'aria-live': 'polite' },
+        h('h3', { className: 'soulheart-source-title' }, t('mood.previewTitle')),
+        h('p', { className: 'soulheart-source-copy' }, preview.plan.summary),
+        preview.plan.requiresHardDelete ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, t('mood.hardDeleteWarning')) : null,
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' } },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: confirmPreview, disabled: disabled },
+            preview.plan.requiresHardDelete ? t('mood.confirmPurge') : t('mood.confirmApply')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: cancelPreview, disabled: disabled }, t('mood.cancelPreview')))) : null;
+
+      if (!view) return h('div', panelProps,
+        h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')), ...lines, workspaceBar, legacyCard);
+
+      const records = view.user?.records || [];
+      const userTitle = h('h3', { className: 'soulheart-source-title' }, t('mood.userTitle'));
+      const field = (id, label, kind, value, setter, placeholder = '') => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        kind === 'textarea'
+          ? h('textarea', { id, className: 'soulheart-input', rows: 2, value, onChange: setter, disabled, placeholder })
+          : h('input', { id, className: 'soulheart-input', type: 'text', value, onChange: setter, disabled, placeholder }));
+
+      const selfForm = h('section', { className: 'soulheart-source-card' },
+        userTitle, h('p', { className: 'soulheart-source-copy' }, t('mood.userSubtitle')),
+        h('div', { className: 'soulheart-form', style: { display: 'grid', gap: '4px' } },
+          field('soulheart-mood-date', t('mood.occurredDate'), 'input', form.occurred_date, editField('occurred_date')),
+          field('soulheart-mood-time', t('mood.occurredTime'), 'input', form.occurred_time, editField('occurred_time')),
+          field('soulheart-mood-zone', t('mood.timeZone'), 'input', form.time_zone, editField('time_zone')),
+          field('soulheart-mood-text', t('mood.text'), 'textarea', form.text, editField('text')),
+          field('soulheart-mood-reason', t('mood.reason'), 'input', form.reason, editField('reason'))),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' } },
+          h('button', { type: 'button', className: 'soulheart-button', onClick: submitForm, disabled },
+            editingId ? t('mood.saveCorrect') : t('mood.previewAdd')),
+          editingId ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => { setEditingId(''); setForm(moodBlankForm()); setPreview(null); }, disabled }, t('mood.cancelEdit')) : null));
+
+      const recordCards = records.length === 0
+        ? h('p', { className: 'soulheart-source-copy' }, t('mood.userEmpty'))
+        : h('ul', { className: 'soulheart-list', style: { listStyle: 'none', padding: 0, margin: '10px 0 0' } }, ...records.map((record) => {
+          const actionButton = (key, label, action, input, quiet = false) => h('button', {
+            key, type: 'button', className: quiet ? 'soulheart-button soulheart-button-quiet' : 'soulheart-button',
+            disabled, onClick: () => review(action, input || { recordId: record.id }),
+          }, label);
+          return h('li', { key: record.id, className: 'soulheart-card', style: { minHeight: 0, marginTop: '10px' } },
+            h('div', { style: { fontWeight: 650, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, record.text),
+            h('p', { className: 'soulheart-card-help' },
+              `${record.occurred_date}${record.occurred_time ? ' ' + record.occurred_time : ''} · ${record.time_zone} · ${t('mood.rev', { n: record.revision })} · ${t('mood.recordedAt', { time: formatDateTime(record.recorded_at, lang) })}`),
+            h('p', { className: 'soulheart-card-help' }, t('mood.channel', { kind: record.source?.kind || '—', channel: record.source?.channel || '—' })),
+            record.reason ? h('p', { className: 'soulheart-card-help' }, `${t('mood.reason')}: ${record.reason}`) : null,
+            record.status === 'deleted' ? h('p', { className: 'soulheart-card-help' }, t('mood.recordDeleted')) : null,
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+              record.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => startEditing(record), disabled }, t('mood.previewCorrect')) : null,
+              record.revision > 1 ? actionButton('undo', t('mood.undo'), 'user-undo', null, true) : null,
+              record.status === 'active' ? actionButton('delete', t('mood.delete'), 'user-delete', null, true) : null,
+              actionButton('purge', t('mood.purge'), 'user-purge', null, true)));
+        }));
+
+      const agent = view.agent;
+      const agentDerived = agent?.derived || { state: { valence: 50, energy: 50, tension: 50 }, baseline: { valence: 50, energy: 50, tension: 50 }, contributions: [] };
+      const agentSettingField = (key, label) => field(`soulheart-agent-${key}`, label, 'input', agentFields[key], editAgentField(key));
+      const agentSection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('mood.agentTitle')),
+        h('p', { className: 'soulheart-source-copy' }, t('mood.agentSubtitle')),
+        h('p', { className: 'soulheart-source-copy' }, `${t('mood.agentSim')} ${agent?.enabled ? t('mood.agentOn') : t('mood.agentOff')} · ${t('mood.evaluatedAt', { time: formatDateTime(agentDerived.evaluatedAt, lang) })}`),
+        h('p', { className: 'soulheart-source-copy' }, `${t('mood.current')}: ${dimText(agentDerived.state)} · ${t('mood.baseline')}: ${dimText(agentDerived.baseline)}`),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+          !agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-enable', {}), disabled }, t('mood.agentEnable')) : null,
+          agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-disable', {}), disabled }, t('mood.agentDisable')) : null,
+          agent?.exists ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-reset', {}), disabled }, t('mood.agentReset')) : null),
+        h('h4', { className: 'soulheart-source-title' }, t('mood.contributions')),
+        agentDerived.contributions?.length
+          ? h('ul', { className: 'soulheart-list' }, ...agentDerived.contributions.slice(0, 5).map((item) => h('li', { key: item.eventId },
+              `${item.summary} · ${item.appraisal} · ${Math.round(item.ageMinutes)} min · ×${item.factor}`)))
+          : h('p', { className: 'soulheart-source-copy' }, t('mood.noContrib')),
+        h('details', { style: { marginTop: '10px' } },
+          h('summary', { className: 'soulheart-field-label' }, t('mood.settingsTitle')),
+          h('div', { style: { display: 'grid', gap: '4px' } },
+            agentSettingField('valence', t('mood.valence')), agentSettingField('energy', t('mood.energy')), agentSettingField('tension', t('mood.tension')),
+            agentSettingField('impactScale', t('mood.impactScale')), agentSettingField('halfLifeMinutes', t('mood.halfLife'))),
+          h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-settings', agentSettingsInput()), disabled }, t('mood.previewSettings'))),
+        h('p', { className: 'soulheart-source-footnote' }, t('mood.agentEventNote')),
+        h('h4', { className: 'soulheart-source-title' }, t('mood.events')),
+        agent?.events?.length
+          ? h('ul', { className: 'soulheart-list' }, ...agent.events.slice(0, 20).map((ev) => h('li', { key: ev.id },
+              h('div', null, `${ev.summary} · ${ev.appraisal}`),
+              h('div', { className: 'soulheart-card-help' }, t('mood.eventMeta', { id: ev.id, status: ev.status, rev: ev.revision })),
+              h('button', {
+                type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled,
+                onClick: () => review(ev.status === 'active' ? 'agent-event-void' : 'agent-event-restore', { eventId: ev.id, targetRevision: ev.revision }),
+              }, ev.status === 'active' ? t('mood.eventVoid') : t('mood.eventRestore')))))
+          : h('p', { className: 'soulheart-source-copy' }, t('mood.noEvents')));
+
+      return h('div', panelProps,
+        h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')),
+        ...lines, workspaceBar, previewCard, legacyCard, selfForm, recordCards, agentSection);
+    }
+
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
       const readiness = data?.readiness;
       const [preview, setPreview] = React.useState(false);
@@ -2430,6 +2889,7 @@ window.__ModuleLoader__.load({
       const isOverview = activeTab === 'overview';
       const isSource = activeTab === 'source';
       const isRoutine = activeTab === 'routine';
+      const isMood = activeTab === 'mood';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
@@ -2458,6 +2918,11 @@ window.__ModuleLoader__.load({
               onClick: () => setTab('routine'),
             }, t('tab.routine')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-mood', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isMood, 'aria-controls': 'soulheart-tab-mood',
+              onClick: () => setTab('mood'),
+            }, t('tab.mood')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
               onClick: () => setTab('source'),
@@ -2473,9 +2938,11 @@ window.__ModuleLoader__.load({
               ? h(Overview, { t, lang, data, loading, error, onRefresh })
               : isRoutine
                 ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
-                : isSource
-                  ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
-                  : h(Modules, { t, lang })));
+                : isMood
+                  ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })
+                  : isSource
+                    ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
+                    : h(Modules, { t, lang, data })));
     }
 
     const plugin = {

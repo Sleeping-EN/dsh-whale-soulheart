@@ -76,7 +76,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false }) {
   }
 }
 
-test('Host apply registers the twenty-three setup, schedule, daily-plan, routine and heartbeat tools and disposes them', async () => {
+test('Host apply registers the thirty-one mood, setup, schedule, daily-plan, routine and heartbeat tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -90,6 +90,9 @@ test('Host apply registers the twenty-three setup, schedule, daily-plan, routine
       'soulheart_routine_apply', 'soulheart_routine_verify', 'soulheart_routine_undo',
       'soulheart_heartbeat_status', 'soulheart_heartbeat_authorize',
       'soulheart_heartbeat_pause', 'soulheart_heartbeat_resume', 'soulheart_heartbeat_cancel',
+      'soulheart_mood_view', 'soulheart_mood_user_preview', 'soulheart_mood_agent_preview',
+      'soulheart_mood_apply', 'soulheart_mood_purge_apply', 'soulheart_mood_cancel',
+      'soulheart_mood_record_agent_event', 'soulheart_mood_restore_preview',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -103,10 +106,17 @@ test('Host apply registers the twenty-three setup, schedule, daily-plan, routine
     assert.equal(snapshot.result.ok, true, JSON.stringify(snapshot));
     assert.equal(snapshot.result.value.heartbeatRuntime.phase, 'off');
     assert.equal(snapshot.result.value.heartbeatRuntime.config.status, 'missing');
+    assert.equal(snapshot.result.value.moduleStatus.A.capabilityStage, 'implemented');
+    assert.equal(snapshot.result.value.moduleStatus.A.runtime, 'off');
+    assert.equal(snapshot.result.value.moduleStatus.A.authorization, 'none');
+    // The fake ctx has no workspace registry: C state must be unknown, never "disabled".
+    assert.equal(snapshot.result.value.moduleStatus.C.runtime, 'unknown');
+    assert.equal(snapshot.result.value.moduleStatus.C.enablement, 'unknown');
+    assert.equal(snapshot.result.value.moduleStatus.H.capabilityStage, 'research');
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 23);
+    assert.equal(run.stats.toolDisposals, 31);
   });
 });
 

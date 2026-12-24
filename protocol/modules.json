@@ -8,13 +8,14 @@
       "slug": "rhythm",
       "name": { "zh": "作息与心跳", "en": "Routines & heartbeat" },
       "summary": {
-        "zh": "约定睡眠与清醒时段，并按随机间隔预约下一次心跳。",
-        "en": "Sleep and wake windows, with a heartbeat scheduled at random intervals."
+        "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。",
+        "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session."
       },
       "state": "documented",
+      "capabilityStage": "implemented",
       "requiresMemory": false,
       "fields": ["date", "sleep_at", "wake_at", "last_speak"],
-      "dependencies": ["DSH schedule tools"],
+      "dependencies": [],
       "permissions": { "readFields": ["date", "sleep_at", "wake_at", "last_speak"], "writeFields": [], "hostCapabilities": [] }
     },
     {
@@ -22,10 +23,11 @@
       "slug": "dreams",
       "name": { "zh": "梦与睡眠", "en": "Dreams & sleep" },
       "summary": {
-        "zh": "在睡眠时段做梦，醒来后记录梦与睡眠质量。",
-        "en": "Dreams during sleep, recorded on waking with sleep quality."
+        "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。",
+        "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming."
       },
       "state": "documented",
+      "capabilityStage": "partial",
       "requiresMemory": false,
       "fields": ["dream", "sleep_quality"],
       "dependencies": [],
@@ -36,10 +38,11 @@
       "slug": "mood",
       "name": { "zh": "心情", "en": "Mood" },
       "summary": {
-        "zh": "记录当天心情，让它随经历和梦境变化，并延续到第二天。",
-        "en": "A mood record that can change with the day and carry into tomorrow."
+        "zh": "4.3 开发分支的双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。",
+        "en": "Dual-subject basic mood on the 4.3 development branch: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet."
       },
       "state": "documented",
+      "capabilityStage": "implemented",
       "requiresMemory": false,
       "fields": ["mood"],
       "dependencies": [],
@@ -50,10 +53,11 @@
       "slug": "small-days",
       "name": { "zh": "小日子", "en": "Small days" },
       "summary": {
-        "zh": "今天给自己留一件小事，再留一个明天想问的问题。",
-        "en": "One small plan for today and one question for tomorrow."
+        "zh": "小日子与日常计划的共享状态字段；有既有受控编辑/撤销，不提供自动计划或提醒。",
+        "en": "Shared state fields for small days and daily plans; existing confirmed editing/undo, without automatic planning or reminders."
       },
       "state": "documented",
+      "capabilityStage": "partial",
       "requiresMemory": false,
       "fields": ["today_plan", "next_question", "pending"],
       "dependencies": [],
@@ -64,10 +68,11 @@
       "slug": "dates",
       "name": { "zh": "纪念日", "en": "Dates" },
       "summary": {
-        "zh": "用 dates 记录生日、纪念日、截止日等重要的日子。",
-        "en": "Important days kept in the dates list."
+        "zh": "用 dates 共享状态字段记录重要日子；没有自动提醒或调度。",
+        "en": "Important days in the shared dates state field; no automatic reminders or scheduling."
       },
       "state": "documented",
+      "capabilityStage": "partial",
       "requiresMemory": false,
       "fields": ["dates"],
       "dependencies": [],
@@ -78,10 +83,11 @@
       "slug": "diary",
       "name": { "zh": "日记", "en": "Diary" },
       "summary": {
-        "zh": "自主管理日记原文与历史；仅在授权范围内向 H 共享。",
-        "en": "Owns diary text and history; shares with H only within authorization."
+        "zh": "日记原文与历史的规划方向；当前没有日记运行时，只有兼容字段 diary_last。",
+        "en": "Planned direction for diary text and history; no diary runtime yet, only the compatibility field diary_last."
       },
       "state": "documented",
+      "capabilityStage": "planned",
       "requiresMemory": true,
       "fields": ["diary_last"],
       "dependencies": [],
@@ -92,10 +98,11 @@
       "slug": "style",
       "name": { "zh": "主动沟通风格", "en": "Proactive style" },
       "summary": {
-        "zh": "约定平时、想念、疲倦时的间隔与表达方式。",
-        "en": "Preferred pacing and tone for proactive messages."
+        "zh": "主动沟通的研究方向；当前没有主动消息，也不由 A 心跳或 C 触发。",
+        "en": "Research direction for proactive communication; no proactive messages now, and neither A heartbeat nor C triggers them."
       },
       "state": "documented",
+      "capabilityStage": "research",
       "requiresMemory": false,
       "fields": [],
       "dependencies": ["A"],
@@ -106,10 +113,11 @@
       "slug": "memory",
       "name": { "zh": "记忆管理与长期理解", "en": "Memory management & long-term understanding" },
       "summary": {
-        "zh": "自主管理记忆数据、来源、权限与生命周期，并形成有授权的长期理解；不依赖第三方记忆插件。",
-        "en": "Owns memory data, provenance, permissions and lifecycle for authorized long-term understanding; no third-party memory plugin is required."
+        "zh": "记忆管理与长期理解的长期方向；当前只做研究，不接入真实记忆，也不自动注入。",
+        "en": "Long-term direction for memory management and understanding; research only now, with no real memory or automatic injection connected."
       },
       "state": "documented",
+      "capabilityStage": "research",
       "requiresMemory": true,
       "fields": [],
       "dependencies": [],

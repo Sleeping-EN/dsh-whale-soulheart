@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -104,6 +104,59 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['heartbeat.pause'] = (payload) => heartbeatService.pause({ confirmation: userConfirmation(payload) });
               handlers['heartbeat.resume'] = (payload) => heartbeatService.resume({ confirmation: userConfirmation(payload) });
               handlers['heartbeat.cancel'] = (payload) => heartbeatService.cancel({ confirmation: userConfirmation(payload) });
+            }
+            if (mood) {
+              const moodWorkspace = async (payload) => {
+                if (typeof payload?.workspaceId === 'string' && payload.workspaceId.length > 0) {
+                  return await mood.workspaces.getById(payload.workspaceId);
+                }
+                return await mood.workspaces.defaultWorkspace();
+              };
+              const moodFailure = (code) => ({ ok: false, code });
+              handlers['mood.overview'] = async () => {
+                const workspaces = (await mood.workspaces.list()).map((workspace) => ({
+                  id: workspace.id, root: workspace.root, title: workspace.title ?? null,
+                }));
+                const fallback = await mood.workspaces.defaultWorkspace();
+                return {
+                  ok: true, workspaces, defaultWorkspaceId: fallback?.id ?? null,
+                  view: fallback ? await mood.service.view(fallback) : null,
+                };
+              };
+              handlers['mood.view'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return await mood.service.view(workspace);
+              };
+              handlers['mood.preview'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return await mood.service.previewAction(workspace, payload.action, payload.input ?? {}, { entry: 'dashboard', actor: 'user' });
+              };
+              handlers['mood.apply'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return await mood.service.applyPlanFromDashboard(payload.planId, {
+                  workspace, confirmationToken: payload.confirmationToken,
+                });
+              };
+              handlers['mood.purgeApply'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return await mood.service.applyPlanFromDashboard(payload.planId, {
+                  workspace, confirmationToken: payload.confirmationToken, hardDelete: true,
+                });
+              };
+              handlers['mood.cancel'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return mood.service.cancelPlan(payload.planId, workspace);
+              };
+              handlers['mood.backups'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                return await mood.service.listBackups(workspace);
+              };
             }
             const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;
             if (typeof handler !== 'function') {

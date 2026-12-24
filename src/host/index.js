@@ -21,6 +21,10 @@ import { createSoulheartAgentTools } from './agent-tools.js';
 import { createRoutineService, defaultRoutineConfigPath } from './routine-service.js';
 import { createAHeartbeatService } from './a-heartbeat-service.js';
 import { createHostSessionAccess } from './a-session-context.js';
+import { createCMoodService } from './c-mood-service.js';
+import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
+import { createSoulheartMoodTools } from './c-mood-tools.js';
+import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
 
@@ -71,6 +75,11 @@ export function apply(ctx) {
     isSessionValid: hostSessions.isSessionValid,
     listSessions: hostSessions.listSessions,
   });
+  const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx);
+  const cMoodService = createCMoodService({
+    dataRoot: path.join(changeHistoryDir, 'c-mood'),
+    now: () => Date.now(),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   const rpcService = {
@@ -80,10 +89,22 @@ export function apply(ctx) {
       const view = changeService.viewState();
       const routine = await routineService.viewState(data);
       const heartbeatRuntime = await heartbeatService.viewState();
-      return { ...data, ...view, routine, heartbeatRuntime };
+      let cMoodView = null;
+      try {
+        const workspace = await cMoodWorkspaces.defaultWorkspace();
+        if (workspace) {
+          const result = await cMoodService.view(workspace);
+          if (result?.ok) cMoodView = result;
+        }
+      } catch {}
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView });
+      return { ...data, ...view, routine, heartbeatRuntime, moduleStatus };
     },
   };
-  registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService);
+  registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
+    service: cMoodService,
+    workspaces: cMoodWorkspaces,
+  });
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -96,6 +117,11 @@ export function apply(ctx) {
     });
     const disposeTools = agentTools.register(tools);
     scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
+    const moodTools = createSoulheartMoodTools({
+      ctx, moodService: cMoodService, moodWorkspaces: cMoodWorkspaces,
+    });
+    const disposeMoodTools = moodTools.register(tools);
+    scope.effect(() => () => disposeMoodTools(), 'soulheart.mood-tools');
   });
 
   // State reads are on-demand; there is no timer, file watcher or subscription

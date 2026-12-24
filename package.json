@@ -1,7 +1,7 @@
 {
   "name": "dsh-whale-soulheart",
   "version": "4.2.3",
-  "description": "Soulheart：面向 DeepSeek Harness（DSH）的双模式陪伴连续性插件。Document Mode 与 DSH 原生插件模式共享协议，支持经确认的状态与数据源读写；A 模块提供默认关闭的独立内部节律，B–H 与记忆未接入。",
+  "description": "Soulheart（鲸心）是面向 DeepSeek Harness（DSH）的本地优先陪伴连续性插件，提供独立文档模式与 DSH 原生插件模式。4.3 开发分支为 C 心情提供双主体基础系统：用户自述与 Agent 自身模拟状态使用独立账本，可经确认修正、查看解释与重置；A 模块提供默认关闭、需单独授权的内部心跳。当前不接入真实 H 记忆，也不发送主动消息。",
   "license": "MIT",
   "author": "晟恩 — Project Planner; 大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer; Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor",
   "type": "module",
@@ -74,8 +74,10 @@
     "a2:demo": "node scripts/demo-routine-a2.mjs",
     "a3:isolated-demo": "node scripts/demo-a3-isolation.mjs",
     "readme:check": "node scripts/check-readme.mjs",
+    "module:status:check": "node scripts/check-module-status.mjs",
+    "release:metadata:check": "node scripts/check-release-metadata.mjs",
     "test": "node --test",
-    "check": "node scripts/check-docs.mjs && node scripts/check-readme.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
+    "check": "node scripts/check-docs.mjs && node scripts/check-readme.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && node scripts/check-module-status.mjs && node scripts/check-release-metadata.mjs && npm test"
   },
   "devDependencies": {
     "ajv": "8.20.0",

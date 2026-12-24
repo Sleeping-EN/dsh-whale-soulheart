@@ -2,9 +2,7 @@
 
 ## Current status
 
-The current stable release is **4.2.2** (released 2026-12-24; acknowledgements update, functionality inherited from 4.2.0). The previous stable release is **4.2.1** (released 2026-12-24; acknowledgements update); the earlier stable release is **4.2.0** (released 2026-12-24), followed by **4.1.0** (released 2026-12-21). 4.0.5 was the previous documentation-sync release.
-
-A local **4.2.3** candidate is in preparation as a documentation, visual, and maintenance-process update. It does not change runtime behavior and is not yet released.
+The current stable release is **4.2.3** (released 2026-12-24; documentation, visual, and maintenance-process update, functionality inherited from 4.2.2). The previous stable release is **4.2.2** (released 2026-12-24; acknowledgements update); the earlier releases are **4.2.1** (released 2026-12-24) and **4.2.0** (released 2026-12-24), followed by **4.1.0** (released 2026-12-21). 4.0.5 was the previous documentation-sync release.
 
 ## 4.1 — Productization (released)
 

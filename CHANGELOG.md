@@ -10,7 +10,7 @@
 
 ## [4.2.3] - 2026-12-24
 
-> **本地候选，尚未发布。** 功能基线沿用 4.2.2；本版为文档、视觉与维护流程更新，不改变运行逻辑。
+> **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.3>；npm：`dsh-whale-soulheart@4.2.3`（latest）。功能基线沿用 4.2.2；本版为文档、视觉与维护流程更新，不改变运行逻辑。
 
 ### 首页与视觉
 

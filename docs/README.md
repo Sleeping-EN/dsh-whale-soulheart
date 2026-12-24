@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.2.2（2026-12-24，致谢海星与小汐；功能继承 4.2.0）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.2) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.2) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.2.1（2026-12-24，致谢 Ethostella 与 Ethos）；更早 4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）；4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
+**最新正式发布：4.2.3（2026-12-24，首页、视觉与维护流程更新；功能基线 4.2.2）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.3) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.3) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.2.2（2026-12-24，致谢海星与小汐；功能继承 4.2.0）；更早 4.2.1（2026-12-24，致谢 Ethostella 与 Ethos）；更早 4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）；4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
 
 **4.2.0 文档** — [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) · [English Release Notes](4.2/4.2.0-release-notes.en.md) · [4.2.0 用户指南](4.2/4.2.0-user-guide.md) · [English User Guide](4.2/4.2.0-user-guide.en.md) · [A 内部心跳指南](4.2/4.2.0-a-product-user-guide.md) · [A 产品化验收](4.2/4.2.0-a-productization.md) · [复核修复报告](4.2/4.2.0-a-review-fix.md)。4.1.1 未单独发布，其修复随 4.2.0 交付。
 
@@ -8,16 +8,16 @@
 
 **4.2.2 文档** — [4.2.2 Release Notes](4.2/4.2.2-release-notes.md) · [English](4.2/4.2.2-release-notes.en.md)。致谢版本，功能继承 4.2.0。
 
-**4.2.3 候选文档** — [4.2.3 Release Notes](4.2/4.2.3-release-notes.md) · [English](4.2/4.2.3-release-notes.en.md) · [README / GitHub 主页维护规范](maintenance/readme-style.md)。本地候选，尚未发布；功能基线沿用 4.2.2。
+**4.2.3 文档** — [4.2.3 Release Notes](4.2/4.2.3-release-notes.md) · [English](4.2/4.2.3-release-notes.en.md) · [README / GitHub 主页维护规范](maintenance/readme-style.md)。首页、视觉与维护流程更新；功能基线沿用 4.2.2。
 
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目 README](../README.md)，了解 4.2.2 当前版本的双模式与明确未实现的功能边界。
+1. 阅读 [项目 README](../README.md)，了解 4.2.3 当前版本的双模式与明确未实现的功能边界。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 读 [Roadmap](../ROADMAP.md) 了解 4.2.2 范围与后续方向。
+4. 读 [Roadmap](../ROADMAP.md) 了解 4.2.3 范围与后续方向。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 

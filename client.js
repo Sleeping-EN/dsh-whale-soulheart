@@ -412,7 +412,7 @@ window.__ModuleLoader__.load({
     'module.stage.implemented': '已实现',
     'module.stage.unknown': '未知',
     'module.enable.not-exposed': '未提供模块级开关',
-    'module.enable.unknown': '未知（无模块级启用状态源）',
+    'module.enable.unknown': '未知（无法读取）',
     'module.enable.c-agent-enabled': 'Agent 自身动态：已启用',
     'module.enable.c-agent-disabled': 'Agent 自身动态：未启用（默认关闭）',
     'module.auth.unknown': '未知（无法读取）',
@@ -574,6 +574,8 @@ window.__ModuleLoader__.load({
     'mood.agentTitle': 'Agent 自身模拟状态',
     'mood.agentSubtitle': '默认关闭；只由 Agent 自己的事件评估、设置与时间派生，不接受用户账本输入。',
     'mood.agentOff': '未启用',
+    'mood.agentUnreadable': 'Agent 心情账本无法读取（{status}）。',
+    'mood.agentEnableUnknown': '启用状态：未知（无法读取）。在修复账本前不显示派生状态，也不提供启用、停用、重置或设置按钮。',
     'mood.agentOn': '已启用',
     'mood.agentEnable': '启用（预览）',
     'mood.agentDisable': '停用（预览）',
@@ -971,7 +973,7 @@ window.__ModuleLoader__.load({
     'module.stage.implemented': 'Implemented',
     'module.stage.unknown': 'Unknown',
     'module.enable.not-exposed': 'No module-level switch is exposed',
-    'module.enable.unknown': 'Unknown (no module-level enable state source)',
+    'module.enable.unknown': 'Unknown (unreadable)',
     'module.enable.c-agent-enabled': 'Agent self-state: enabled',
     'module.enable.c-agent-disabled': 'Agent self-state: disabled (default off)',
     'module.auth.unknown': 'Unknown (unreadable)',
@@ -1133,6 +1135,8 @@ window.__ModuleLoader__.load({
     'mood.agentTitle': 'Agent’s own simulated state',
     'mood.agentSubtitle': 'Off by default; derived only from the Agent’s own event appraisals, settings and time. It does not take input from the user ledger.',
     'mood.agentOff': 'Disabled',
+    'mood.agentUnreadable': 'The Agent mood ledger is unreadable ({status}).',
+    'mood.agentEnableUnknown': 'Enablement: unknown (unreadable). Until the ledger is repaired, derived state and enable, disable, reset or settings controls are unavailable.',
     'mood.agentOn': 'Enabled',
     'mood.agentEnable': 'Enable (preview)',
     'mood.agentDisable': 'Disable (preview)',
@@ -1740,7 +1744,7 @@ window.__ModuleLoader__.load({
                 stateRow('module.field.authorization', moduleLabel('auth', status.authorization)),
                 stateRow('module.field.runtime', moduleLabel('run', status.runtime))),
               h('div', { className: 'soulheart-module-foot' },
-                module.requiresMemory ? h('span', { className: 'soulheart-memory-note' }, t('module.memory')) : null)));
+                module.requiresMemory ? h('span', { className: 'soulheart-memory-note' }, t('module.memory')) : null));
           })),
         h('p', { className: 'soulheart-module-limit' }, t('modules.limit')));
     }
@@ -2934,39 +2938,48 @@ window.__ModuleLoader__.load({
         }));
 
       const agent = view.agent;
+      const agentKnown = agent?.status === 'ok' || agent?.status === 'missing';
       const agentDerived = agent?.derived || { state: { valence: 50, energy: 50, tension: 50 }, baseline: { valence: 50, energy: 50, tension: 50 }, contributions: [] };
       const agentSettingField = (key, label) => field(`soulheart-agent-${key}`, label, 'input', agentFields[key], editAgentField(key));
+      const agentDetails = agentKnown
+        ? [
+          h('p', { key: 'agent-state', className: 'soulheart-source-copy' }, `${t('mood.agentSim')} ${agent?.enabled ? t('mood.agentOn') : t('mood.agentOff')} · ${t('mood.evaluatedAt', { time: formatDateTime(agentDerived.evaluatedAt, lang) })}`),
+          h('p', { key: 'agent-derived', className: 'soulheart-source-copy' }, `${t('mood.current')}: ${dimText(agentDerived.state)} · ${t('mood.baseline')}: ${dimText(agentDerived.baseline)}`),
+          h('div', { key: 'agent-controls', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+            !agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-enable', {}), disabled }, t('mood.agentEnable')) : null,
+            agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-disable', {}), disabled }, t('mood.agentDisable')) : null,
+            agent?.exists ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-reset', {}), disabled }, t('mood.agentReset')) : null),
+          h('h4', { key: 'agent-contrib-head', className: 'soulheart-source-title' }, t('mood.contributions')),
+          agentDerived.contributions?.length
+            ? h('ul', { key: 'agent-contribs', className: 'soulheart-list' }, ...agentDerived.contributions.slice(0, 5).map((item) => h('li', { key: item.eventId },
+                `${item.summary} · ${item.appraisal} · ${Math.round(item.ageMinutes)} min · ×${item.factor}`)))
+            : h('p', { key: 'agent-no-contrib', className: 'soulheart-source-copy' }, t('mood.noContrib')),
+          h('details', { key: 'agent-settings', style: { marginTop: '10px' } },
+            h('summary', { className: 'soulheart-field-label' }, t('mood.settingsTitle')),
+            h('div', { style: { display: 'grid', gap: '4px' } },
+              agentSettingField('valence', t('mood.valence')), agentSettingField('energy', t('mood.energy')), agentSettingField('tension', t('mood.tension')),
+              agentSettingField('impactScale', t('mood.impactScale')), agentSettingField('halfLifeMinutes', t('mood.halfLife'))),
+            h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-settings', agentSettingsInput()), disabled }, t('mood.previewSettings'))),
+          h('p', { key: 'agent-note', className: 'soulheart-source-footnote' }, t('mood.agentEventNote')),
+          h('h4', { key: 'agent-events-head', className: 'soulheart-source-title' }, t('mood.events')),
+          agent?.events?.length
+            ? h('ul', { key: 'agent-events', className: 'soulheart-list' }, ...agent.events.slice(0, 20).map((ev) => h('li', { key: ev.id },
+                h('div', null, `${ev.summary} · ${ev.appraisal}`),
+                h('div', { className: 'soulheart-card-help' }, t('mood.eventMeta', { id: ev.id, status: ev.status, rev: ev.revision })),
+                h('button', {
+                  type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled,
+                  onClick: () => review(ev.status === 'active' ? 'agent-event-void' : 'agent-event-restore', { eventId: ev.id, targetRevision: ev.revision }),
+                }, ev.status === 'active' ? t('mood.eventVoid') : t('mood.eventRestore')))))
+            : h('p', { key: 'agent-no-events', className: 'soulheart-source-copy' }, t('mood.noEvents')),
+        ]
+        : [
+          h('div', { key: 'agent-unreadable', className: 'soulheart-message soulheart-message-error', role: 'alert' }, t('mood.agentUnreadable', { status: agent?.status || 'unknown' })),
+          h('p', { key: 'agent-unknown', className: 'soulheart-source-copy' }, t('mood.agentEnableUnknown')),
+        ];
       const agentSection = h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('mood.agentTitle')),
         h('p', { className: 'soulheart-source-copy' }, t('mood.agentSubtitle')),
-        h('p', { className: 'soulheart-source-copy' }, `${t('mood.agentSim')} ${agent?.enabled ? t('mood.agentOn') : t('mood.agentOff')} · ${t('mood.evaluatedAt', { time: formatDateTime(agentDerived.evaluatedAt, lang) })}`),
-        h('p', { className: 'soulheart-source-copy' }, `${t('mood.current')}: ${dimText(agentDerived.state)} · ${t('mood.baseline')}: ${dimText(agentDerived.baseline)}`),
-        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
-          !agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-enable', {}), disabled }, t('mood.agentEnable')) : null,
-          agent?.enabled ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-disable', {}), disabled }, t('mood.agentDisable')) : null,
-          agent?.exists ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => review('agent-reset', {}), disabled }, t('mood.agentReset')) : null),
-        h('h4', { className: 'soulheart-source-title' }, t('mood.contributions')),
-        agentDerived.contributions?.length
-          ? h('ul', { className: 'soulheart-list' }, ...agentDerived.contributions.slice(0, 5).map((item) => h('li', { key: item.eventId },
-              `${item.summary} · ${item.appraisal} · ${Math.round(item.ageMinutes)} min · ×${item.factor}`)))
-          : h('p', { className: 'soulheart-source-copy' }, t('mood.noContrib')),
-        h('details', { style: { marginTop: '10px' } },
-          h('summary', { className: 'soulheart-field-label' }, t('mood.settingsTitle')),
-          h('div', { style: { display: 'grid', gap: '4px' } },
-            agentSettingField('valence', t('mood.valence')), agentSettingField('energy', t('mood.energy')), agentSettingField('tension', t('mood.tension')),
-            agentSettingField('impactScale', t('mood.impactScale')), agentSettingField('halfLifeMinutes', t('mood.halfLife'))),
-          h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-settings', agentSettingsInput()), disabled }, t('mood.previewSettings'))),
-        h('p', { className: 'soulheart-source-footnote' }, t('mood.agentEventNote')),
-        h('h4', { className: 'soulheart-source-title' }, t('mood.events')),
-        agent?.events?.length
-          ? h('ul', { className: 'soulheart-list' }, ...agent.events.slice(0, 20).map((ev) => h('li', { key: ev.id },
-              h('div', null, `${ev.summary} · ${ev.appraisal}`),
-              h('div', { className: 'soulheart-card-help' }, t('mood.eventMeta', { id: ev.id, status: ev.status, rev: ev.revision })),
-              h('button', {
-                type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled,
-                onClick: () => review(ev.status === 'active' ? 'agent-event-void' : 'agent-event-restore', { eventId: ev.id, targetRevision: ev.revision }),
-              }, ev.status === 'active' ? t('mood.eventVoid') : t('mood.eventRestore')))))
-          : h('p', { className: 'soulheart-source-copy' }, t('mood.noEvents')));
+        ...agentDetails);
 
       return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { MODULES } from '../src/core/modules.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,6 +20,17 @@ let output = template
 
 if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VERSION__')) {
   throw new Error('client template placeholders were not replaced');
+}
+
+// A stale string comparison once accepted a template with unbalanced
+// parentheses, so validate syntax before writing or reporting a match.
+for (const [label, text] of [['src/client/index.js', template], ['client.js', output]]) {
+  try {
+    new vm.Script(text, { filename: label });
+  } catch (error) {
+    process.stderr.write(`client syntax error in ${label}: ${error.message}\n`);
+    process.exit(1);
+  }
 }
 
 if (process.argv.includes('--check')) {

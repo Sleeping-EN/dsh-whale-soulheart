@@ -57,8 +57,14 @@ function cStatuses(cMood) {
   const userStatus = cMood.user?.status;
   const agentStatus = cMood.agent?.status;
   const readable = [userStatus, agentStatus].every((status) => status === 'ok' || status === 'missing');
+  // Only a successfully read ledger (ok) or a confirmed-absent ledger (missing,
+  // whose documented default is off) can reveal enablement. Invalid/corrupt/
+  // unreadable statuses omit `enabled`; they must stay unknown, not become off.
+  let enablement = 'unknown';
+  if (agentStatus === 'ok') enablement = cMood.agent.enabled === true ? 'c-agent-enabled' : 'c-agent-disabled';
+  else if (agentStatus === 'missing') enablement = 'c-agent-disabled';
   return {
-    enablement: cMood.agent?.enabled ? 'c-agent-enabled' : 'c-agent-disabled',
+    enablement,
     authorization: 'per-action',
     runtime: readable ? 'local-ready' : 'attention',
     userStatus: userStatus ?? 'unknown',

@@ -43,6 +43,7 @@ H=research
 - **启用状态**：当前没有统一模块级启用开关。Dashboard 对该类显示“未提供模块级开关/未知”，不推断为未启用。C 的“Agent 自身动态”开关单独读取 C 账本（默认关闭）；用户自述始终按需可用。
 - **授权状态**：A 的授权状态来自 Host 的真实心跳数据（active / paused / revoked / none / unknown）；C 无长期授权，每次操作单独确认；其余模块不适用。没有新的授权或权限模型被扩大。
 - **运行状态**：A 从 Host `heartbeatRuntime.phase` 映射（running / paused / off / attention / unknown）；C 从 C 当前账本视图映射（本地账本可读 / unknown）；其余显示不适用。读取失败是 unknown，不显示“未启用”。
+- **C 账本异常**：Agent 心情账本若为 `invalid-json`、`unreadable`、`incompatible-version`、`invalid-ledger` 或 `workspace-mismatch`，C 的启用状态显示“未知（无法读取）”、运行状态显示“需要处理”；C 页面明确提示账本无法读取并隐藏派生/启用/设置控件，不回退为“未启用”或基线 50。用户账本仍独立可读。
 - 本页/总览/Dashboard 只读；不自动启用、不授予权限。
 - 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；Wiki 源快照见 [wiki-scope-and-status.md](4.3/wiki-scope-and-status.md)。
 

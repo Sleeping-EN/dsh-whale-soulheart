@@ -2,6 +2,8 @@
 
 **最新正式发布：4.2.3（2026-12-24，首页、视觉与维护流程更新；功能基线 4.2.2）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.3) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.3) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.2.2（2026-12-24，致谢海星与小汐；功能继承 4.2.0）；更早 4.2.1（2026-12-24，致谢 Ethostella 与 Ethos）；更早 4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）；4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
 
+**当前正式候选：4.3.0（尚未发布）** — [4.3.0 Release Notes](4.3/4.3.0-release-notes.md) · [English](4.3/4.3.0-release-notes.en.md) · [发布前核心技术验收](4.3/4.3.0-release-core-acceptance.md)。C 双主体基础心情、A–H 模块状态修正与元数据/视觉修复；公开 latest 仍为 4.2.3。
+
 **4.2.0 文档** — [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) · [English Release Notes](4.2/4.2.0-release-notes.en.md) · [4.2.0 用户指南](4.2/4.2.0-user-guide.md) · [English User Guide](4.2/4.2.0-user-guide.en.md) · [A 内部心跳指南](4.2/4.2.0-a-product-user-guide.md) · [A 产品化验收](4.2/4.2.0-a-productization.md) · [复核修复报告](4.2/4.2.0-a-review-fix.md)。4.1.1 未单独发布，其修复随 4.2.0 交付。
 
 **4.2.1 文档** — [4.2.1 Release Notes](4.2/4.2.1-release-notes.md) · [English](4.2/4.2.1-release-notes.en.md)。致谢版本，功能继承 4.2.0。
@@ -10,16 +12,16 @@
 
 **4.2.3 文档** — [4.2.3 Release Notes](4.2/4.2.3-release-notes.md) · [English](4.2/4.2.3-release-notes.en.md) · [README / GitHub 主页维护规范](maintenance/readme-style.md)。首页、视觉与维护流程更新；功能基线沿用 4.2.2。
 
-**4.3.0 开发文档（未发布）** — [4.3.0 双主体基础心情规划与实施记录](4.3/4.3.0-plan.md) · [发布前核心技术验收](4.3/4.3.0-release-core-acceptance.md) · [模块状态](a-h-module-status.md) · [Wiki 状态源快照](4.3/wiki-scope-and-status.md)。本地开发中的 C 双主体心情、A–H 模块状态修复与发布元数据检查；公开 latest 仍为 4.2.3。
+**4.3.0 候选文档** — [4.3.0 Release Notes](4.3/4.3.0-release-notes.md) · [English Release Notes](4.3/4.3.0-release-notes.en.md) · [4.3.0 双主体基础心情规划与实施记录](4.3/4.3.0-plan.md) · [发布前核心技术验收](4.3/4.3.0-release-core-acceptance.md) · [模块状态](a-h-module-status.md) · [Wiki 状态源快照](4.3/wiki-scope-and-status.md)。正式候选范围：C 双主体心情、A–H 模块状态修复与发布元数据检查；公开 latest 仍为 4.2.3。
 
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目 README](../README.md)，了解 4.2.3 当前版本的双模式与明确未实现的功能边界。
+1. 阅读 [项目 README](../README.md)，了解 4.3.0 候选的双模式、双主体心情边界与明确未实现的功能。
 2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想用 DSH 插件：从 [4.0 架构与边界](candidate-4.0-architecture.md) 和 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 开始。
 3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 读 [Roadmap](../ROADMAP.md) 了解 4.2.3 范围与后续方向。
+4. 读 [Roadmap](../ROADMAP.md) 了解 4.3.0 候选范围与后续方向。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 
@@ -27,6 +29,9 @@
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
+| [4.3.0 Release Notes](4.3/4.3.0-release-notes.md) · [English](4.3/4.3.0-release-notes.en.md) | 用户、维护者 | 4.3.0 正式候选：C 双主体基础心情、用户边界、升级/回退与验证 |
+| [4.3.0 发布前核心技术验收](4.3/4.3.0-release-core-acceptance.md) | 维护者、审查者 | 四项核心技术门槛的通过判据与证据 |
+| [4.3.0 双主体基础心情规划与实施记录](4.3/4.3.0-plan.md) | 维护者、实现者 | C 的实现决定、工程约束与验收记录 |
 | [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) | 用户、维护者 | 4.2.0 发布范围、包含的 4.1.1 修复、兼容性、安装升级回退与已知限制 |
 | [4.2.0 用户指南](4.2/4.2.0-user-guide.md) | 用户 | 安装、4.1.0 升级、数据位置、回退与 A 内部心跳入口 |
 | [A 内部心跳用户指南](4.2/4.2.0-a-product-user-guide.md) | 用户 | A 作息预览/确认保存、单独授权启用、暂停恢复取消与错误状态 |

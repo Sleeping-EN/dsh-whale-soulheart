@@ -9,9 +9,9 @@
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
-Soulheart 是一款为 DeepSeek Harness（DSH）设计的开源插件。你可以给自己的鱼设定作息，预览下一次心跳，随时暂停或取消。没有 DSH，也可以用独立文档模式在本地管理状态文件。
+Soulheart 是一款为 DeepSeek Harness（DSH）设计的开源插件。你可以给自己的鱼设定作息，预览下一次心跳，随时暂停或取消；4.3.0 也用两本相互独立的心情账本保存用户自述与 Agent 自身的模拟状态。没有 DSH，也可以用独立文档模式在本地管理状态文件。
 
-[当前版本 **4.2.3**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.3) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.3) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.2.3 Release Notes](docs/4.2/4.2.3-release-notes.md)
+[当前候选 **4.3.0**（尚未正式发布）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)
 
 让 AI 拥有属于自己的时间、记忆与心事。让陪伴拥有连续性，让成长拥有记录，让自由不受平台限制。
 
@@ -36,7 +36,7 @@ Soulheart 是一款为 DeepSeek Harness（DSH）设计的开源插件。你可�
 在终端里把 `<profile>` 换成你的 DSH 配置名称，再运行下面的命令。
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.2.3
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.3.0
 ```
 
 启用成功后，DSH 侧栏会出现 **Soulheart**。打开它，在 **数据源** 选择已有文件或创建新文件；看到状态页后，先预览作息，确认合适再保存。心跳授权需要单独确认。
@@ -45,7 +45,7 @@ Windows 已验证 DSH 0.3.0-rc.4 和 rc.5。其他版本、升级与回退见[�
 
 ### 想先在本地试试
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.2.3 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.2.3.zip)，在项目根目录打开终端。以下示例使用新的文件名，请勿把私人状态文件提交到仓库。
+准备 Node.js 22 或更高版本，下载并解压 [v4.3.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.3.0.zip)，在项目根目录打开终端。以下示例使用新的文件名，请勿把私人状态文件提交到仓库。
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -60,11 +60,13 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 | 你关心的事 | 当前进展 |
 | --- | --- |
 | 作息和心跳 | **已可用**：可以预览、授权、暂停、恢复和取消 |
-| 心情（C） | **4.3 开发分支已实现，未发布**：用户自述与 Agent 自身模拟状态各有独立账本，支持更正、对比、解释、开关与重置；旧 `mood` 只标“主体未确认”，不自动迁移 |
+| 心情（C） | **4.3.0 候选已实现，尚未正式发布**：用户自述与 Agent 自身模拟状态各有独立账本，支持更正、对比、解释、开关与重置；旧 `mood` 只标“主体未确认”，不自动迁移 |
 | 日常小计划 | **部分可用**：可以手动维护日常字段和既有受控计划；没有自动提醒 |
 | 长期记忆和主动沟通 | **研究中 / 规划中**：当前版本不会自动建立长期记忆或主动联系你 |
 
-**A–H 实现阶段（4.3 开发分支，未发布）**：A、C 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段与启用、授权、运行状态分开展示；读不到状态时不推断为未启用。H-0/H-1 是包外研究原型。能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准。
+**4.3.0 双主体心情的边界**：用户自述账本只写入 `self_report`，Agent 自身模拟状态只由它自己的事件、设置与时间派生，两本账本互不写入；Agent 不是真实情感，也不是关于用户的事实。Agent 动态默认关闭，开启、修改、重置或进行其他变更都要先预览再确认。用户记录更正/撤销/删除均保留修订；**永久删除必须单独确认**，会从权威账本移除记录及修订，但既有自动备份和已导出的副本不会自动清除。旧 `rhythm.json.mood` 只标“主体未确认”，不迁移。详见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)。
+
+**A–H 实现阶段（4.3.0 候选）**：A、C 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段与启用、授权、运行状态分开展示；读不到状态时不推断为未启用。H-0/H-1 是包外研究原型。能力状态以 [A–H 模块状态](docs/a-h-module-status.md) 为准。
 
 <!-- soulheart:module-status:v1
 A=implemented

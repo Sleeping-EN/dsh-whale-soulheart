@@ -75,8 +75,8 @@ window.__ModuleLoader__.load({
       "en": "Mood"
     },
     "summary": {
-      "zh": "4.3 开发分支的双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。",
-      "en": "Dual-subject basic mood on the 4.3 development branch: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet."
+      "zh": "4.3.0 的双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。",
+      "en": "Dual-subject basic mood in 4.3.0: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -222,7 +222,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-    const VERSION = "4.2.3";
+    const VERSION = "4.3.0";
 
     const DICTIONARY = {
       zh: {

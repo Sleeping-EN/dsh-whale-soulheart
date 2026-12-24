@@ -4,6 +4,8 @@
 
 The current stable release is **4.2.3** (released 2026-12-24; documentation, visual, and maintenance-process update, functionality inherited from 4.2.2). The previous stable release is **4.2.2** (released 2026-12-24; acknowledgements update); the earlier releases are **4.2.1** (released 2026-12-24) and **4.2.0** (released 2026-12-24), followed by **4.1.0** (released 2026-12-21). 4.0.5 was the previous documentation-sync release.
 
+**Current release candidate: 4.3.0 (not yet published).** The candidate keeps A's existing routine and optional internal-heartbeat behavior and adds C's dual-subject basic mood system: user self-reports and the Agent's own simulated state use separate workspace-bound ledgers, with preview/confirmation, correction/undo, reversible deletion and separately confirmed permanent deletion. It does not connect real H memory, F diary text, G proactive messages or deep mood linkage. See the [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md) and the [core release acceptance](docs/4.3/4.3.0-release-core-acceptance.md). No 4.4 work has started.
+
 ## 4.1 — Productization (released)
 
 4.1 is about making Soulheart genuinely usable by ordinary people — installation, initialization, customization, and continued use:

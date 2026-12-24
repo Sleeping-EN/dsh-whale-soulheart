@@ -8,6 +8,37 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.3.0] - 2026-12-24
+
+> **2026-12-24 正式候选，尚未发布。** 公开 latest 仍为 4.2.3。详细范围、边界、升级与回退见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)（[English](docs/4.3/4.3.0-release-notes.en.md)）；四项核心技术门槛见 [发布前核心技术验收](docs/4.3/4.3.0-release-core-acceptance.md)。
+
+### Added
+
+- **C 双主体基础心情**：用户自述账本与 Agent 自身模拟状态各自独立（`c-user-mood.json` / `c-agent-state.json`），按 Host 确认的 workspace 绑定；支持用户新增/更正/撤销/软删/恢复/独立确认的永久删除，以及 Agent 事件影响、三维状态、可调基线与强度/半衰期、确定性派生、自然恢复、解释、开关、设置、epoch 重置和事件撤回/恢复。
+- Agent 动态默认关闭；C 入口覆盖 Dashboard 心情页、DSH Agent 工具与 Document Mode C 页面/`mood`、`mood-action` CLI。旧 `rhythm.json.mood` 保持原样并标“主体未确认”，不迁移。
+- A–H 模块的 `capabilityStage` 四阶段（规划、研究、部分实现、已实现）；Dashboard 分开展示实现/启用/授权/运行，A 接入真实 Host 心跳状态。
+- 长期一致性检查：`check-module-status.mjs`、`check-release-metadata.mjs`；四源模块状态 marker 与 locale/package/Dashboard/README/npm pack 对齐。
+
+### Changed
+
+- 用户自述只写 `self_report`；Agent 状态只由 Agent 自己的事件、设置和时间派生，不接受用户账本输入；不自动识别/评分用户情绪，不接真实 H 记忆、F 日记正文或 G 主动消息。
+- C 的双主体隔离以 workspace/root 绑定、锁内 revision 复核、每次预览专属确认 token、Host `allowed-once` 审批和独立的永久删除入口约束。
+- 插件详情改用中英本地化单图详情文档（`docs/DETAIL.md` / `docs/DETAIL.zh.md`），使用随包 Lumen 横幅，不再依赖 README 相对链接；中文 plugin 简介与 package description 同源。
+- 4.3.0 前的本地开发说明与模块状态文档统一到“4.3.0 正式候选”口径；版本、README、Release Notes、CHANGELOG 与 docs 导航同步。
+
+### Fixed
+
+- **UI-001**：移除 A–H 统一“文档协议 · 未接入”硬编码，按真实实现阶段与实时状态显示。
+- **UI-002 / UI-003**：插件简介元数据与实现/包一致；DSH 详情页横幅与本地图片可正常显示（元数据单图路径）。
+- **UI-004**：Agent 心情账本损坏/不可读/状态异常时启用状态为未知，C 页面显示无法读取并隐藏派生/写入控件，不显示“未启用”或基线 50。
+- 构建设施：`scripts/build-client.mjs` 在构建/校验前增加 JavaScript 语法解析，避免未注册 client 模块被旧 build check 放过。
+
+### Verification
+
+- 发布前核心技术验收四项通过（双主体/工作区隔离；Agent 计算与自然恢复；可信确认、并发和删除恢复；4.2.3 → 4.3 候选升级兼容）。
+- 全量 `npm run check` 通过：**310 tests，0 fail**；文档/README、build、Schema cross-check、模块状态、发布元数据与 npm pack 检查均通过。
+- 隔离 DSH 0.3.0-rc.5 的真实 UI、4.2.3 升级、数据保留与回退验证均使用合成数据，无真实用户数据。
+
 ## [4.2.3] - 2026-12-24
 
 > **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.3>；npm：`dsh-whale-soulheart@4.2.3`（latest）。功能基线沿用 4.2.2；本版为文档、视觉与维护流程更新，不改变运行逻辑。

@@ -113,7 +113,11 @@ Soulheart is an open-source continuity and companionship framework for DeepSeek 
 
 大肥鱼's playful honorary title: **Keeper of the Rice Bowl, Chief Whale Officer** (饭碗守护者 · 首席鲸鱼官).
 
-Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness）. See [Credits](docs/credits.md).
+Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness）. See [Credits](docs/credits.en.md).
+
+**Acknowledgements**
+
+When Soulheart was still only a document marked v1.6, Ethostella and his Ethos were already using it. Thank you for your early trust and encouragement—it gave me the courage to make Soulheart public and keep building it. Read the full note in [4.2.1 acknowledgements](docs/credits.en.md) and the [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.en.md).
 
 ## Documentation
 

@@ -4,6 +4,8 @@
 
 **4.2.0 文档** — [4.2.0 Release Notes](4.2/4.2.0-release-notes.md) · [English Release Notes](4.2/4.2.0-release-notes.en.md) · [4.2.0 用户指南](4.2/4.2.0-user-guide.md) · [English User Guide](4.2/4.2.0-user-guide.en.md) · [A 内部心跳指南](4.2/4.2.0-a-product-user-guide.md) · [A 产品化验收](4.2/4.2.0-a-productization.md) · [复核修复报告](4.2/4.2.0-a-review-fix.md)。4.1.1 未单独发布，其修复随 4.2.0 交付。
 
+**4.2.1 待发布致谢（预览；当前 latest 仍为 4.2.0）** — [4.2.1 Release Notes](4.2/4.2.1-release-notes.md) · [English](4.2/4.2.1-release-notes.en.md)。
+
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：
@@ -37,7 +39,7 @@
 | [第五轮发布准备证据](evidence/round-5-release-readiness/README.md) | 维护者、审查者 | 修复前后 junction 探针、Electron 桌面截图/会话、最终日志与总结 |
 | [第四轮最终验收证据](evidence/round-4-final-acceptance/README.md) | 维护者、审查者 | 最终日志、10 轮摘要、17 张真实 UI 截图、junction 反例与人工会话记录 |
 | [Document Mode 独立使用](document-mode.md) | 用户、维护者 | 无 DSH 的 read/init/set/import/export CLI、Schema 校验、用户规则与边界 |
-| [Credits / 作者与致谢](credits.md) | 所有人 | 统一正式署名、Lumen 的审查角色边界与大肥鱼非正式头衔 |
+| [Credits / 作者与致谢](credits.md) · [English](credits.en.md) | 所有人 | 统一正式署名、Lumen 的审查角色边界与大肥鱼非正式头衔 |
 | [A–H 模块状态](a-h-module-status.md) | 用户、维护者 | 准确区分部分实现、仅协议定义、等待 Phase 0；不把 UI 卡片当完整业务 |
 | [Soulheart 4.0 架构设计](candidate-4.0-architecture.md) | 维护者、实现者 | 4.0.x 上一正式版本（4.0.0 首发，4.0.5 最后维护）的双模式、协议边界、数据源、兼容迁移与 Phase 0 门槛 |
 | [Soulheart 4.0 验证记录](candidate-4.0-verification.md) | 维护者、实现者 | 4.0 历史验证：测试、真实 UI 临时夹具验证、逐项状态与风险 |

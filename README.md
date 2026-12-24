@@ -117,6 +117,10 @@ Soulheart 是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框�
 
 Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署名来源：[Credits / 作者与致谢](docs/credits.md)。
 
+**致谢**
+
+Soulheart 还只是一份标着 v1.6 的文档时，Ethostella 和他的 Ethos 就已经用上了它。谢谢你们当年的信任与鼓励，让我有勇气把 Soulheart 公开，继续做下去。全文见 [4.2.1 致谢](docs/credits.md) 与 [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.md)。
+
 ## 文档导航
 
 | 文档 | 内容 |

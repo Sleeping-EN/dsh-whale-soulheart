@@ -11,7 +11,7 @@
 
 Soulheart 是一款为 DeepSeek Harness（DSH）设计的开源插件。你可以给自己的鱼设定作息，预览下一次心跳，随时暂停或取消；4.3 系列也用两本相互独立的心情账本保存用户自述与 Agent 自身的模拟状态。没有 DSH，也可以用独立文档模式在本地管理状态文件。
 
-[当前候选 **4.3.1**（尚未正式发布）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)
+[当前版本 **4.3.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)
 
 让 AI 拥有属于自己的时间、记忆与心事。让陪伴拥有连续性，让成长拥有记录，让自由不受平台限制。
 
@@ -68,7 +68,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 ![Soulheart 4.3.1 的 C 心情页：上下分区展示用户自述与 Agent 自身模拟状态，包含记录修订、衰减贡献和事件](.github/assets/readme/soulheart-mood-preview.png)
 
-*实机截图：隔离 DSH 0.3.0-rc.5 中 Soulheart 4.3.1 候选的 C 心情页。使用合成数据，不含本机路径或会话信息：两条用户自述，以及一条 Agent 自身事件和按时间派生的模拟状态。*
+*实机截图：隔离 DSH 0.3.0-rc.5 中 Soulheart 4.3.1 的 C 心情页。使用合成数据，不含本机路径或会话信息：两条用户自述，以及一条 Agent 自身事件和按时间派生的模拟状态。*
 
 在 **Soulheart → 心情**，用户自述按“预览新增 → 确认应用”保存，可更正、撤销或删除（可撤销）。Agent 自身模拟状态**默认关闭**；启用、设置、事件与重置都先预览再确认。两本账本由同一个工作区绑定，但用户记录不会写入 Agent 账本，Agent 的状态也不能当作用户事实。
 

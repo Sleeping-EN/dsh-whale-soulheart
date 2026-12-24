@@ -10,7 +10,7 @@
 
 ## [4.3.1] - 2026-12-24
 
-> **2026-12-24 文档与版本一致性候选，尚未发布。** 公开 latest 仍为 4.3.0。本版不新增业务功能，不改变 A–H 架构、数据格式或权限模型。范围见 [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)（[English](docs/4.3/4.3.1-release-notes.en.md)）与 [4.3.1 用户指南](docs/4.3/4.3.1-user-guide.md)。
+> **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1>；npm：`dsh-whale-soulheart@4.3.1`（latest）。本版不新增业务功能，不改变 A–H 架构、数据格式或权限模型。范围见 [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)（[English](docs/4.3/4.3.1-release-notes.en.md)）与 [4.3.1 用户指南](docs/4.3/4.3.1-user-guide.md)。
 
 ### Added
 
@@ -19,7 +19,7 @@
 
 ### Changed
 
-- README、Wiki、docs 导航和版本入口统一到 4.3.1 当前候选；旧 4.2.0 指南及历史发布记录保留为历史资料。
+- README、Wiki、docs 导航和版本入口统一到 4.3.1；旧 4.2.0 指南及历史发布记录保留为历史资料。
 - Dashboard 总览旧的原型/“仍未接入”/Phase 0 文案与 Agent 能力范围更新为 4.3 实际能力；插件简介与 protocol 摘要移除过时版本字面，界面版本由 package.json 构建注入。
 
 ### Fixed
@@ -29,7 +29,7 @@
 
 ### Verification
 
-- 本地 `npm run check` 包含新的版本检查与反向测试；以隔离 DSH 的全新用户流程完成从 README 当前入口到安装并操作 C 模块，使用合成数据。
+- 本地 `npm run check` 包含新的版本检查与反向测试（316 tests，0 fail）；以隔离 DSH 的全新用户流程完成从 README 当前入口到安装并操作 C 模块，使用合成数据。
 
 ## [4.3.0] - 2026-12-24
 

@@ -1,6 +1,6 @@
-# 功能状态与边界（4.3.1 候选）
+# 功能状态与边界（4.3.1）
 
-> 对应 **4.3.1 文档与版本一致性候选**（2026-12-24；公开 latest 仍为 4.3.0）。本页区分规划、研究、部分实现、已实现，并读出当前启用/授权/运行状态；不把协议字段、卡片或研究原型当成完整功能。主仓库依据：[A–H 模块状态](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/a-h-module-status.md)。
+> 对应 **4.3.1 文档与版本一致性正式发布**（2026-12-24；公开 latest 为 4.3.1）。本页区分规划、研究、部分实现、已实现，并读出当前启用/授权/运行状态；不把协议字段、卡片或研究原型当成完整功能。主仓库依据：[A–H 模块状态](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/a-h-module-status.md)。
 
 <!-- soulheart:module-status:v1
 A=implemented

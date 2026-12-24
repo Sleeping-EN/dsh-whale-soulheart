@@ -1,6 +1,6 @@
-# Soulheart 4.3.1 候选 A–H 模块状态
+# Soulheart 4.3.1 A–H 模块状态
 
-日期：2026-12-24。此表描述 **4.3.1 文档与版本一致性候选**（公开 latest 仍为 4.3.0）；功能状态继承 4.3.0。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+日期：2026-12-24。此表描述 **4.3.1 文档与版本一致性正式发布**（公开 latest 为 4.3.1）；功能状态继承 4.3.0。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented

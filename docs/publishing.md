@@ -6,6 +6,16 @@
 
 主页（`README.md` / `README.en.md`）的结构、双语同步、图片和版本入口，统一遵循 [README / GitHub 主页维护规范](maintenance/readme-style.md)。发布说明与候选版本也要遵循其中的版本与图片规则。
 
+### 当前版本入口检查（4.3.1 发布的教训）
+
+- 当前版本的指南、Release Notes、安装命令、源码链接和 Release/npm 链接必须由 `package.json.version` 经 `scripts/lib/release-info.mjs` 派生；不要把旧版用户指南（如 `docs/4.2/4.2.0-user-guide.md`）写进 README 或当前入口检查器。旧指南仍保留原名，但明确标为历史资料。
+- 历史记录与当前入口分开维护：不要全局替换旧版本号、旧 Release Notes、已发布 tag 或旧用户指南；只改当前版本入口，同时新增当前版双语文档。
+- 候选与正式状态使用同一版 Release Notes 的中英状态，并由 `scripts/check-release-status.mjs` / `npm run check` 校验。**准备发布时，先把当前 README、用户指南、Release Notes、docs 导航、ROADMAP、模块状态和 Wiki 源快照切换成正式发布文案并清除当前入口的候选措辞，再跑一次全量检查**；候选期的通过不代表 released 模式通过。
+- 每次改版本入口检查，都新增反向测试：旧安装命令、旧源码 zip、错误的当前指南链接、版本号变化后的动态期望、正式发布后仍残留候选措辞。测试用临时 fixture，不修改真实发布记录。
+- 发布候选用独立的 `DSH_HOME`、全新 profile 和空 workspace 从 README 当前入口 → 当前用户指南 → 候选 tar 走一遍新用户流程：安装、初始化、C 用户自述新增/预览/确认、Agent 动态开关；只使用合成数据并核对磁盘回读。
+- 正式发布后先用 GitHub API/publish 结果和 npm registry 复核 main、annotated tag、Release（非草稿）、附件 SHA-256、npm latest 与 tarball SHA-256，并等待 main CI 的 Linux/Windows 全部成功；再用全新隔离 profile 从公开 npm 版本安装并核对文件/功能。Wiki 导航和 Scope 快照也要在发布后同步公开版本。
+- 任何检查器如果重写已发布状态，都需要在正式化提交上再次运行 `npm run check`、重新打包并核对最终 tar 的 SHA-256；不要复用候选期的 tar 哈希作为已发布哈希。
+
 ## 0. 准备版本
 
 按本次变更更新以下文件：

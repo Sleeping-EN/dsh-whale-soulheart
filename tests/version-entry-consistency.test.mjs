@@ -83,20 +83,23 @@ test('check-readme rejects an old source-zip version in README', async (t) => {
   assert.match(result.stderr, /包含非当前版本的源码 zip 链接/);
 });
 
-test('released notes with candidate wording left in README/user guide are rejected', () => {
-  const fakeReleased = (file) => {
+test('released status rejects candidate wording left in README/user guide', () => {
+  const candidateWording = (file) => {
     const rel = path.relative(ROOT, file).replaceAll('\\', '/');
-    if (rel === info.releaseNotes) return '# Soulheart 4.3.1 Release Notes\n\n**版本：4.3.1 · 日期：2026-12-24 · 状态：已正式发布。**\n';
-    if (rel === info.releaseNotesEn) return '# Soulheart 4.3.1 Release Notes\n\n**Version: 4.3.1 · Date: 2026-12-24 · Status: Released.**\n';
-    return fs.readFileSync(file, 'utf8');
+    let text = fs.readFileSync(file, 'utf8');
+    if (rel === 'README.md') text = text.replace('当前版本 **4.3.1**', '当前候选 **4.3.1**（尚未正式发布）');
+    if (rel === 'README.en.md') text = text.replace('Current version **4.3.1**', 'Current candidate **4.3.1** (not yet released)');
+    if (rel === info.userGuide) text = text.replace('**状态：4.3.1 已正式发布（2026-12-24）。**', '**状态：4.3.1 文档与版本一致性候选，尚未正式发布。**');
+    if (rel === info.userGuideEn) text = text.replace('**Status: 4.3.1 released (2026-12-24).**', '**Status: 4.3.1 documentation and version-consistency candidate, not yet released.**');
+    return text;
   };
-  const released = checkReleaseStatus({ readFile: fakeReleased });
+  const released = checkReleaseStatus({ readFile: candidateWording });
   assert.equal(released.stage, 'released');
   assert.equal(released.ok, false);
   for (const file of ['README.md', 'README.en.md', info.userGuide, info.userGuideEn]) {
     assert.ok(released.issues.some((issue) => issue.includes(file) && issue.includes('candidate wording')), `missing candidate-wording failure for ${file}: ${released.issues.join('\n')}`);
   }
-  const candidate = checkReleaseStatus();
-  assert.equal(candidate.stage, 'candidate');
-  assert.equal(candidate.ok, true, candidate.issues.join('\n'));
+  const baseline = checkReleaseStatus();
+  assert.equal(baseline.stage, 'released');
+  assert.equal(baseline.ok, true, baseline.issues.join('\n'));
 });

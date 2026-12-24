@@ -11,7 +11,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.3/4.3.1
 
 Soulheart is an open-source plugin for DeepSeek Harness (DSH). Set a routine for your fish, preview the next heartbeat, and pause or cancel it at any time; the 4.3 series also stores user self-reports and the Agent’s own simulated state in two independent mood ledgers. Without DSH, you can use the standalone document mode to manage state files locally.
 
-[Current candidate **4.3.1** (not yet released)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.en.md)
+[Current version **4.3.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.en.md)
 
 Let AI companions have their own time, memories, and inner life. Let companionship endure, let growth leave a record, and let freedom extend beyond a single platform.
 
@@ -68,7 +68,7 @@ After initialization succeeds, the terminal reports the new file's path; `read` 
 
 ![Soulheart 4.3.1 C mood page: user self-reports and the Agent’s own simulated state in two sections, including record revisions, decay contributions and events](.github/assets/readme/soulheart-mood-preview.png)
 
-*Real screenshot: the C mood page in the Soulheart 4.3.1 candidate inside an isolated DSH 0.3.0-rc.5. Synthetic data, with no local paths or session information: two user self-reports plus one of the Agent’s own events and its time-derived simulated state.*
+*Real screenshot: the C mood page in Soulheart 4.3.1 inside an isolated DSH 0.3.0-rc.5. Synthetic data, with no local paths or session information: two user self-reports plus one of the Agent’s own events and its time-derived simulated state.*
 
 In **Soulheart → Mood**, save a user self-report with “Preview add → Confirm apply”; records can be corrected, undone or deleted (reversibly). The Agent’s own simulated state is **off by default**; enabling, settings, events and reset each use preview then confirmation. Both ledgers are bound to the same workspace, but user records never write the Agent ledger and the Agent state is not evidence about the user.
 

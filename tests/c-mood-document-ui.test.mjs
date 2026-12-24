@@ -33,7 +33,7 @@ test('Document Mode mood page is token-gated and shares one local workspace-boun
     assert.equal(snap.body.ok, true);
     assert.equal(snap.body.user.status, 'missing');
     assert.equal(snap.body.agent.enabled, false);
-    assert.equal(snap.body.workspace.root, dir);
+    assert.equal(snap.body.workspace.root, await fsp.realpath(dir));
 
     const preview = await api(ui, 'mood/preview', { action: 'user-add', input: BASE });
     assert.equal(preview.status, 200);

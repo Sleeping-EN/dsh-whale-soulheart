@@ -10,7 +10,7 @@
 
 **4.2.3 文档** — [4.2.3 Release Notes](4.2/4.2.3-release-notes.md) · [English](4.2/4.2.3-release-notes.en.md) · [README / GitHub 主页维护规范](maintenance/readme-style.md)。首页、视觉与维护流程更新；功能基线沿用 4.2.2。
 
-**4.3.0 开发文档（未发布）** — [4.3.0 双主体基础心情规划与实施记录](4.3/4.3.0-plan.md) · [模块状态](a-h-module-status.md) · [Wiki 状态源快照](4.3/wiki-scope-and-status.md)。本地开发中的 C 双主体心情、A–H 模块状态修复与发布元数据检查；公开 latest 仍为 4.2.3。
+**4.3.0 开发文档（未发布）** — [4.3.0 双主体基础心情规划与实施记录](4.3/4.3.0-plan.md) · [发布前核心技术验收](4.3/4.3.0-release-core-acceptance.md) · [模块状态](a-h-module-status.md) · [Wiki 状态源快照](4.3/wiki-scope-and-status.md)。本地开发中的 C 双主体心情、A–H 模块状态修复与发布元数据检查；公开 latest 仍为 4.2.3。
 
 ## 新读者阅读顺序
 

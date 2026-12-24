@@ -216,7 +216,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-    const VERSION = "4.2.0";
+    const VERSION = "4.2.1";
 
     const DICTIONARY = {
       zh: {

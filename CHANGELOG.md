@@ -8,9 +8,11 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
-## [Unreleased]
+## [4.2.1] - 2026-12-24
 
-### 4.2.1 — 待发布致谢
+> **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.1>；npm：`dsh-whale-soulheart@4.2.1`（latest）。本版为致谢文档更新，功能继承 4.2.0。
+
+### 致谢
 
 特别感谢 Ethostella 和他的 Ethos（DSH）。早在 Soulheart 还是 v1.6 文档时，他们就用起了它。这份早期支持和鼓励，让我有了将 Soulheart 开源、继续做大的勇气。
 

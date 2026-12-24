@@ -5,7 +5,7 @@ import path from 'node:path';
 // Runtime content fingerprint. It intentionally excludes tests, scripts and
 // docs so that evidence documents can be added after the tested code commit
 // without changing what the installed plugin executes.
-export const RUNTIME_DIGEST_ROOTS = ['package.json', 'cordis.patch.yml', 'client.js', 'icon.svg', 'src', 'locale', 'protocol'];
+export const RUNTIME_DIGEST_ROOTS = ['package.json', 'cordis.patch.yml', 'client.js', 'icon.png', 'src', 'locale', 'protocol'];
 
 function walk(root, relative, out) {
   const absolute = path.join(root, relative);

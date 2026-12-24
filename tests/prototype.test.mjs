@@ -22,7 +22,7 @@ test('package manifest declares a DSH Bundle and Client entry', () => {
   assert.equal(pkg.dsh?.client?.platform, 'web');
   assert.equal(pkg.exports['.'], './src/host/index.js');
   assert.equal(pkg.exports['./client'], './client.js');
-  assert.equal(pkg.exports['./icon'], './icon.svg');
+  assert.equal(pkg.exports['./icon'], './icon.png');
   assert.equal(pkg.exports['./locale/*.json'], './locale/*.json');
   assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4');
   assert.equal(semver.satisfies('0.3.0-rc.4', pkg.engines.dsh), true);
@@ -30,7 +30,7 @@ test('package manifest declares a DSH Bundle and Client entry', () => {
   assert.equal(semver.satisfies('0.4.0', pkg.engines.dsh), false);
   assert.ok(pkg.files.includes('client.js'));
   assert.ok(pkg.files.includes('src'));
-  assert.ok(pkg.files.includes('icon.svg'));
+  assert.ok(pkg.files.includes('icon.png'));
   assert.ok(pkg.files.includes('cordis.patch.yml'));
   assert.ok(pkg.files.includes('locale'));
 });
@@ -146,10 +146,11 @@ test('locale metadata exists for the plugin entry', () => {
   }
 });
 
-test('the original icon is a local SVG within the display size limit', () => {
-  const icon = read('icon.svg');
-  assert.match(icon, /^<svg /);
-  assert.match(icon, /viewBox="0 0 64 64"/);
-  assert.equal(/(?:href|src)\s*=\s*["']https?:/i.test(icon), false);
-  assert.ok(Buffer.byteLength(icon) <= 256 * 1024);
+test('the project icon is a local 512px transparent PNG within the display size limit', () => {
+  const icon = fs.readFileSync(path.join(root, 'icon.png'));
+  assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(icon.readUInt32BE(16), 512);
+  assert.equal(icon.readUInt32BE(20), 512);
+  assert.equal(icon[25], 6);
+  assert.ok(icon.length <= 256 * 1024);
 });

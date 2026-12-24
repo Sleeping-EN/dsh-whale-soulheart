@@ -8,6 +8,20 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.2.3] - 2026-12-24
+
+> **本地候选，尚未发布。** 功能基线沿用 4.2.2；本版为文档、视觉与维护流程更新，不改变运行逻辑。
+
+### 首页与视觉
+
+- 重写中英文 README：固定六段内容顺序，统一双语章节标记、入口、版本与能力边界；顶部只保留 4.2.3 一个当前版本链接。
+- 接入 Lumen 设计的深海蓝/青蓝心跳/暖珊瑚色鲸鱼视觉：README 横幅、GitHub Social Preview 与透明项目图标；加入一张合成数据的 Soulheart 4.2.2 作息页实机截图。
+
+### 长期维护
+
+- 新增 [README / GitHub 主页维护规范](docs/maintenance/readme-style.md) 与根 `AGENTS.md`，并让贡献指南和发布清单链接同一规范。
+- 新增 `scripts/check-readme.mjs`，接入 `npm run check` 与现有 CI；检查章节顺序、双语入口、版本、安装示例、Credits、快速开始与图片替代文本。
+
 ## [4.2.2] - 2026-12-24
 
 > **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.2>；npm：`dsh-whale-soulheart@4.2.2`（latest）。本版为致谢文档更新，功能继承 4.2.0。

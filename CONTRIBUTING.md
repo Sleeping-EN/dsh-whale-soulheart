@@ -2,11 +2,13 @@
 
 欢迎参与 Soulheart 的改进。本项目围绕 AI 的陪伴与成长，同时重视使用者的隐私与安全。
 
+修改 README、首页图片或发布说明前，请先读 [README / GitHub 主页维护规范](docs/maintenance/readme-style.md)。它说明双语结构、必需入口、版本与图片规则；DSH 项目会话的 [AGENTS.md](AGENTS.md) 也会提示先读这份规范。
+
 ## 提交前
 
 - 请先阅读 [开始使用](docs/getting-started.md) 与 [模块清单](docs/modules.md)，确认问题不属于已知行为。
 - 请检索现有的 [Issues](https://github.com/Sleeping-EN/dsh-whale-soulheart/issues) 与 [Discussions](https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions)，避免重复。
-- 当前仓库包含文档协议与 3.4.0（Phase 1.5）只读插件原型：可读取真实状态并查询心跳，但状态编辑、自动续期与记忆尚未接入。提交 Issue 时，请注明涉及原型、文档、示例或 DSH 版本。
+- 当前公开版本与功能范围以 [README](README.md) 和 [A–H 模块状态](docs/a-h-module-status.md) 为准。提交 Issue 时，请注明涉及版本、DSH 版本、平台，以及问题属于文档、示例还是插件。
 - **请勿在公开页面发布私人信息。** 任务 id、QQ 号、会话记录、记忆全文、真实日记、真实 `rhythm.json`、密钥及含个人信息的截图，均不应公开。需要举例时，可使用 `<助手名>`、`<主人>`、`<你的定时任务 id>`，或自行构造虚构数据。
 
 ## 可贡献的内容
@@ -44,6 +46,8 @@
    ```sh
    npm run check
    ```
+
+   `npm run check` 包含 README 结构及中英文一致性检查；改动首页时，请先看 [维护规范](docs/maintenance/readme-style.md)。
 
 5. 发起 Pull Request，说明改动内容、原因及影响的模块，并确认其中不包含真实个人数据。
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "4.2.2",
+  "version": "4.2.3",
   "description": "Soulheart：面向 DeepSeek Harness（DSH）的双模式陪伴连续性插件。Document Mode 与 DSH 原生插件模式共享协议，支持经确认的状态与数据源读写；A 模块提供默认关闭的独立内部节律，B–H 与记忆未接入。",
   "license": "MIT",
   "author": "晟恩 — Project Planner; 大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer; Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor",
@@ -10,7 +10,7 @@
     ".": "./src/host/index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg",
+    "./icon": "./icon.png",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -59,7 +59,7 @@
     "client.js",
     "cordis.patch.yml",
     "locale",
-    "icon.svg",
+    "icon.png",
     "Start-Document-Mode.cmd"
   ],
   "scripts": {
@@ -73,8 +73,9 @@
     "a1:preview": "node scripts/preview-rhythm.mjs",
     "a2:demo": "node scripts/demo-routine-a2.mjs",
     "a3:isolated-demo": "node scripts/demo-a3-isolation.mjs",
+    "readme:check": "node scripts/check-readme.mjs",
     "test": "node --test",
-    "check": "node scripts/check-docs.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
+    "check": "node scripts/check-docs.mjs && node scripts/check-readme.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && npm test"
   },
   "devDependencies": {
     "ajv": "8.20.0",

@@ -8,6 +8,8 @@
 
 **4.2.2 文档** — [4.2.2 Release Notes](4.2/4.2.2-release-notes.md) · [English](4.2/4.2.2-release-notes.en.md)。致谢版本，功能继承 4.2.0。
 
+**4.2.3 候选文档** — [4.2.3 Release Notes](4.2/4.2.3-release-notes.md) · [English](4.2/4.2.3-release-notes.en.md) · [README / GitHub 主页维护规范](maintenance/readme-style.md)。本地候选，尚未发布；功能基线沿用 4.2.2。
+
 ## 新读者阅读顺序
 
 建议按以下顺序阅读：

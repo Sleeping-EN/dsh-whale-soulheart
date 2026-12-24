@@ -4,12 +4,14 @@
 
 版本号如何递增，见 [版本规则](versioning.md)。所有发布操作应由账号持有人确认后执行。
 
+主页（`README.md` / `README.en.md`）的结构、双语同步、图片和版本入口，统一遵循 [README / GitHub 主页维护规范](maintenance/readme-style.md)。发布说明与候选版本也要遵循其中的版本与图片规则。
+
 ## 0. 准备版本
 
 按本次变更更新以下文件：
 
 - `package.json` 的 `version`；
-- README 顶部的当前版本与「版本」一节；
+- README.md 与 README.en.md 顶部的当前版本、Release/npm 入口与安装示例（按 [主页维护规范](maintenance/readme-style.md) 同步中英文）；
 - `docs/README.md`、`docs/versioning.md` 等文档中的当前版本；
 - [CHANGELOG.md](../CHANGELOG.md)：将 `[Unreleased]` 的内容归入新版本标题与日期；若该节为空，按本次实际变更填写。
 
@@ -26,6 +28,7 @@ npm pack --dry-run
 确认：
 
 - `npm run check` 通过；
+- 主页规范检查通过（已包含在 `npm run check`；也可单独运行 `npm run readme:check`）；
 - 打包清单与版本号正确；
 - 没有真实 `rhythm.json`、任务 id、聊天记录、密钥、私人日记或截图进入仓库与包内。
 

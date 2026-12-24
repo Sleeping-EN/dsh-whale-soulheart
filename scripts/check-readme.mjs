@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+let root = defaultRoot;
+for (let i = 0; i < args.length; i += 1) {
+  if (args[i] === '--root') {
+    const value = args[i + 1];
+    if (!value) {
+      process.stderr.write('用法：node scripts/check-readme.mjs [--root <仓库副本>]\n');
+      process.exit(2);
+    }
+    root = path.resolve(value);
+    i += 1;
+  } else if (args[i] === '--help' || args[i] === '-h') {
+    process.stdout.write('用法：node scripts/check-readme.mjs [--root <仓库副本>]\n');
+    process.exit(0);
+  } else {
+    process.stderr.write(`未知参数：${args[i]}\n`);
+    process.exit(2);
+  }
+}
+
+const errors = [];
+function fail(file, message) {
+  errors.push(`${file}: ${message}`);
+}
+
+function read(file) {
+  return fs.readFileSync(path.join(root, file), 'utf8');
+}
+
+function exists(relativePath) {
+  return fs.existsSync(path.join(root, relativePath));
+}
+
+function rel(file) {
+  return path.relative(root, file).split(path.sep).join('/');
+}
+
+function stripCode(text) {
+  const out = [];
+  let inFence = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      out.push('');
+    } else {
+      out.push(inFence ? '' : line);
+    }
+  }
+  return out.join('\n').replace(/`[^`\n]*`/g, '');
+}
+
+let pkg;
+try {
+  pkg = JSON.parse(read('package.json'));
+} catch (error) {
+  process.stderr.write(`无法读取 package.json：${error.message}\n`);
+  process.exit(1);
+}
+const version = pkg.version;
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+  fail('package.json', `version 不是可用的发布版本：${version}`);
+}
+
+const sections = [
+  {
+    id: 'identity',
+    zh: 'Soulheart',
+    en: 'Soulheart',
+    level: 1,
+    label: '项目标识',
+    links: [
+      ['README.md', '语言切换'],
+      ['docs/4.2/4.2.0-user-guide.md', '安装指南（顶部）'],
+      ['https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki', 'Wiki（顶部）'],
+      ['CHANGELOG.md', '更新日志（顶部）'],
+      ['docs/credits.md', '致谢（顶部）'],
+      ['https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE', 'MIT License（顶部）'],
+    ],
+  },
+  {
+    id: 'experience',
+    zh: '从一次心跳开始',
+    en: 'Starting with one heartbeat',
+    level: 2,
+    label: '实际体验',
+    links: [['.github/assets/readme/soulheart-routine-preview.png', '实机截图']],
+  },
+  {
+    id: 'quickstart',
+    zh: '选一种方式开始',
+    en: 'Choose how to begin',
+    level: 2,
+    label: '快速开始',
+    links: [
+      ['docs/4.2/4.2.0-user-guide.md', '完整安装、升级与回退指南'],
+      ['docs/document-mode.md', 'Document Mode 指南'],
+    ],
+  },
+  {
+    id: 'capabilities',
+    zh: '今天能做什么，接下来想做什么',
+    en: 'What works today, and what comes next',
+    level: 2,
+    label: '能力与路线',
+    links: [
+      ['docs/a-h-module-status.md', 'A–H 模块状态'],
+      ['ROADMAP.md', 'Roadmap'],
+      ['protocol/README.md', '开放协议'],
+      ['docs/README.md', '文档目录'],
+      ['CHANGELOG.md', '版本历史'],
+    ],
+  },
+  {
+    id: 'origin',
+    zh: '最初的 600 字',
+    en: 'The first 600 characters',
+    level: 2,
+    label: '起源与致谢',
+    links: [
+      ['https://github.com/Ethostella', 'Ethostella 链接'],
+      ['https://github.com/Haixing-Xiaoxi', '海星链接'],
+      ['docs/credits.md', '完整 Credits 入口'],
+      ['CHANGELOG.md', '历史入口'],
+    ],
+  },
+  {
+    id: 'community',
+    zh: '一起参与',
+    en: 'Get involved',
+    level: 2,
+    label: '社区与许可',
+    links: [
+      ['https://github.com/Sleeping-EN/dsh-whale-soulheart/issues/new/choose', 'Issues'],
+      ['https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions', 'Discussions'],
+      ['CONTRIBUTING.md', '贡献指南'],
+      ['https://space.bilibili.com/3546767008205600', 'B 站主页'],
+      ['https://www.douyin.com/user/MS4wLjABAAAAoYPCNO_aozg3B33ofbEn99d681DQkXgD7eOmYFP6xaU', '抖音主页'],
+      ['https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE', 'MIT License'],
+      ['docs/credits.md', '完整署名与致谢'],
+    ],
+  },
+];
+const expectedIds = sections.map((section) => section.id);
+
+const languageDocs = [
+  { key: 'zh', file: 'README.md' },
+  { key: 'en', file: 'README.en.md' },
+];
+
+function canonicalLink(target) {
+  return target
+    .replace(/^<|>$/g, '')
+    .split('#')[0]
+    .replace(/^\.\//, '')
+    .replace(/\.en\.md$/, '.md');
+}
+
+function markdownLinks(text) {
+  return [...text.matchAll(/\[[^\]\n]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((match) => match[1]);
+}
+
+const docs = {};
+for (const lang of languageDocs) {
+  let raw;
+  try {
+    raw = read(lang.file);
+  } catch (error) {
+    fail(lang.file, `无法读取：${error.message}`);
+    continue;
+  }
+  const text = stripCode(raw);
+  const matches = [...text.matchAll(/<!--\s*readme:section\s+([a-z0-9-]+)\s*-->/gi)];
+  const ids = matches.map((match) => match[1].toLowerCase());
+  const missing = expectedIds.filter((id) => !ids.includes(id));
+  const unknown = ids.filter((id) => !expectedIds.includes(id));
+  const duplicated = ids.filter((id, index) => ids.indexOf(id) !== index);
+  for (const id of missing) fail(lang.file, `缺少章节标记 readme:section ${id}`);
+  for (const id of unknown) fail(lang.file, `发现未知章节标记 readme:section ${id}`);
+  for (const id of [...new Set(duplicated)]) fail(lang.file, `章节标记 readme:section ${id} 重复`);
+  if (missing.length === 0 && unknown.length === 0 && duplicated.length === 0 && ids.join(',') !== expectedIds.join(',')) {
+    fail(lang.file, `章节顺序错误：应为 ${expectedIds.join(' → ')}；实际为 ${ids.join(' → ')}`);
+  }
+
+  const blocks = {};
+  for (let i = 0; i < matches.length; i += 1) {
+    const id = matches[i][1].toLowerCase();
+    if (blocks[id]) continue;
+    const start = matches[i].index + matches[i][0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    blocks[id] = text.slice(start, end);
+  }
+  docs[lang.key] = { file: lang.file, raw, text, ids, blocks };
+}
+
+function headings(block) {
+  return block
+    .split(/\r?\n/)
+    .map((line) => /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line))
+    .filter(Boolean)
+    .map((match) => ({ level: match[1].length, text: match[2].trim() }));
+}
+
+for (const lang of languageDocs) {
+  const doc = docs[lang.key];
+  if (!doc) continue;
+  for (const section of sections) {
+    const block = doc.blocks[section.id];
+    if (block === undefined) continue;
+    const all = headings(block);
+    const h1 = all.filter((heading) => heading.level === 1).map((heading) => heading.text);
+    const h2 = all.filter((heading) => heading.level === 2).map((heading) => heading.text);
+    if (section.id === 'identity') {
+      if (h1.length !== 1 || h1[0] !== 'Soulheart') fail(doc.file, `项目标识标题应为唯一的 # Soulheart，实际为 ${JSON.stringify(h1)}`);
+      if (h2.length !== 0) fail(doc.file, `项目标识不能包含 ## 章节：${h2.join('；')}`);
+    } else {
+      if (h1.length !== 0) fail(doc.file, `章节 ${section.id} 不应有 H1 标题：${h1.join('；')}`);
+      const expectedHeading = section[lang.key];
+      if (h2.length !== 1 || h2[0] !== expectedHeading) {
+        fail(doc.file, `章节 ${section.id} 的标题应为「${expectedHeading}」，实际为 ${JSON.stringify(h2)}`);
+      }
+    }
+
+    const links = markdownLinks(block).map(canonicalLink);
+    const linkSet = new Set(links);
+    for (const [target, label] of section.links) {
+      if (!linkSet.has(canonicalLink(target))) {
+        fail(doc.file, `章节 ${section.id} 缺少必需入口「${label}」：${target}`);
+      }
+    }
+
+    const images = [...block.matchAll(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
+    for (const image of images) {
+      const alt = image[1].trim();
+      const target = image[2].replace(/^<|>$/g, '');
+      if (alt.length < 5) fail(doc.file, `图片缺少有意义的替代文本：${target}`);
+      if (/^https?:/i.test(target)) fail(doc.file, `README 图片不应依赖外部 URL：${target}`);
+      const file = path.resolve(path.dirname(path.join(root, doc.file)), target.split(/[?#]/)[0]);
+      if (!fs.existsSync(file)) fail(doc.file, `图片文件不存在：${target}`);
+    }
+    if (section.id === 'experience' && images.length === 0) {
+      fail(doc.file, '实际体验章节缺少实机截图（无合适素材时可先用文字例子，但交付候选必须有图）');
+    }
+  }
+
+  const identity = doc.blocks.identity ?? '';
+  const identityLinks = markdownLinks(identity).map(canonicalLink);
+  const releaseUrl = `https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v${version}`;
+  const npmUrl = `https://www.npmjs.com/package/dsh-whale-soulheart/v/${version}`;
+  const releaseLinks = identityLinks.filter((target) => /\/releases\/tag\/v\d/.test(target));
+  const npmLinks = identityLinks.filter((target) => target.includes('npmjs.com/package/dsh-whale-soulheart/v/'));
+  if (releaseLinks.length !== 1 || releaseLinks[0] !== releaseUrl) {
+    fail(doc.file, `项目标识应只有当前版本 Release 链接 ${releaseUrl}；实际为 ${JSON.stringify(releaseLinks)}`);
+  }
+  if (npmLinks.length !== 1 || npmLinks[0] !== npmUrl) {
+    fail(doc.file, `项目标识应只有当前版本 npm 链接 ${npmUrl}；实际为 ${JSON.stringify(npmLinks)}`);
+  }
+  if (!doc.raw.includes(`**${version}**`)) {
+    fail(doc.file, `顶部当前版本缺少加粗版本号 **${version}**`);
+  }
+
+  const quickstartSource = doc.raw;
+  if (!quickstartSource.includes(`dsh plugin --profile <profile> add dsh-whale-soulheart@${version}`)) {
+    fail(doc.file, `快速开始的 DSH 安装示例没有使用当前版本 dsh-whale-soulheart@${version}`);
+  }
+  if (!quickstartSource.includes(`archive/refs/tags/v${version}.zip`)) {
+    fail(doc.file, `快速开始的源码 zip 链接没有使用当前版本 v${version}`);
+  }
+  if (!quickstartSource.includes('Node.js 22')) {
+    fail(doc.file, '快速开始缺少 Node.js 22 前提');
+  }
+  if (!quickstartSource.includes('document-mode.mjs init') || !quickstartSource.includes('document-mode.mjs read')) {
+    fail(doc.file, '快速开始时缺少 Document Mode 的 init/read 示例');
+  }
+  if (!quickstartSource.includes('0.3.0-rc.4') || !quickstartSource.includes('0.3.0-rc.5')) {
+    fail(doc.file, '快速开始缺少已验证的 DSH 版本（0.3.0-rc.4 / rc.5）');
+  }
+
+  const origin = doc.blocks.origin ?? '';
+  if (!origin.includes('Ethostella') || !origin.includes('Haixing-Xiaoxi')) {
+    fail(doc.file, '起源与致谢缺少 Ethostella 或海星姓名/链接');
+  }
+}
+
+if (docs.zh && docs.en) {
+  for (const section of sections) {
+    const zh = markdownLinks(docs.zh.blocks[section.id] ?? '').map(canonicalLink).sort();
+    const en = markdownLinks(docs.en.blocks[section.id] ?? '').map(canonicalLink).sort();
+    if (JSON.stringify(zh) !== JSON.stringify(en)) {
+      const missing = en.filter((target, index) => zh.filter((x) => x === target).length <= index);
+      const extra = zh.filter((target, index) => en.filter((x) => x === target).length <= index);
+      fail('README.en.md', `章节 ${section.id} 的链接集合与 README.md 不一致；英文缺少 ${JSON.stringify([...new Set(missing)])}，英文多出 ${JSON.stringify([...new Set(extra)])}`);
+    }
+  }
+}
+
+if (version) {
+  const majorMinor = version.split('.').slice(0, 2).join('.');
+  for (const suffix of ['.md', '.en.md']) {
+    const releaseNotes = `docs/${majorMinor}/${version}-release-notes${suffix}`;
+    if (!exists(releaseNotes)) fail(releaseNotes, '缺少当前版本的 Release Notes 候选');
+  }
+  let changelog = '';
+  try {
+    changelog = read('CHANGELOG.md');
+  } catch {
+    fail('CHANGELOG.md', '无法读取');
+  }
+  if (changelog && !changelog.includes(`## [${version}] - `)) {
+    fail('CHANGELOG.md', `没有找到当前版本 ${version} 的版本标题`);
+  }
+}
+
+if (errors.length > 0) {
+  process.stderr.write(`README 检查未通过，共 ${errors.length} 项：\n`);
+  for (const error of errors) process.stderr.write(`- ${error}\n`);
+  process.exit(1);
+}
+
+const imageCount = Object.values(docs).reduce((sum, doc) => sum + [...doc.text.matchAll(/!\[([^\]\n]*)\]\(([^)\s]+)/g)].length, 0);
+process.stdout.write(`README 检查通过：2 个语言版本，${sections.length} 个固定章节，版本 ${version}，${imageCount} 张图片。\n`);

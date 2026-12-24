@@ -12,11 +12,13 @@
 >
 > **代码负责可靠性，协议负责开放性，用户负责最终授权。**
 
-**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.2.1 当前正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
+**Soulheart（`dsh-whale-soulheart`）是面向 DeepSeek Harness（DSH）的开源陪伴连续性插件框架。** 4.2.2 当前正式版提供共享同一协议的两种使用方式：**独立 Document Mode**（无需 DSH）与 **DSH 原生 Plugin Mode**。
 
-**当前正式版本（2026-12-24 发布）：4.2.1** — [GitHub Release v4.2.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.1) · [npm `dsh-whale-soulheart@4.2.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.1) — 致谢版本：向 Ethostella 和他的 Ethos（DSH）致谢。功能内容继承 4.2.0。详见 [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.md) 与 [Credits / 作者与致谢](docs/credits.md)。
+**当前正式版本（2026-12-24 发布）：4.2.2** — [GitHub Release v4.2.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.2) · [npm `dsh-whale-soulheart@4.2.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.2) — 致谢版本：向海星和他的小汐（DSH）致谢。功能内容继承 4.2.0。详见 [4.2.2 Release Notes](docs/4.2/4.2.2-release-notes.md) 与 [Credits / 作者与致谢](docs/credits.md)。
 
-**上一正式版本（2026-12-24 发布）：4.2.0** — [GitHub Release v4.2.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm `dsh-whale-soulheart@4.2.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) — 以 A 独立作息配置（`a-routine.json`）、共享预览/确认保存/撤销、以及默认关闭的**可选 A 内部心跳**为主体：心跳必须由用户单独确认，绑定宿主会话和周期，支持暂停/恢复/取消、配置版本/会话校验与重启对账不补发；不会发消息、唤醒 Agent、调用模型或创建 DSH 原生 schedule 任务（原生 schedule 路线继续关闭）。4.1.1 修复线一并包含。详见 [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.md)、[用户指南](docs/4.2/4.2.0-user-guide.md)、[A 产品化验收](docs/4.2/4.2.0-a-productization.md) 与 [复核修复报告](docs/4.2/4.2.0-a-review-fix.md)。
+**上一正式版本（2026-12-24 发布）：4.2.1** — [GitHub Release v4.2.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.1) · [npm `dsh-whale-soulheart@4.2.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.1) — 致谢版本：向 Ethostella 和他的 Ethos（DSH）致谢。功能内容继承 4.2.0。详见 [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.md) 与 [Credits / 作者与致谢](docs/credits.md)。
+
+**更早正式版本（2026-12-24 发布）：4.2.0** — [GitHub Release v4.2.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm `dsh-whale-soulheart@4.2.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) — 以 A 独立作息配置（`a-routine.json`）、共享预览/确认保存/撤销、以及默认关闭的**可选 A 内部心跳**为主体：心跳必须由用户单独确认，绑定宿主会话和周期，支持暂停/恢复/取消、配置版本/会话校验与重启对账不补发；不会发消息、唤醒 Agent、调用模型或创建 DSH 原生 schedule 任务（原生 schedule 路线继续关闭）。4.1.1 修复线一并包含。详见 [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.md)、[用户指南](docs/4.2/4.2.0-user-guide.md)、[A 产品化验收](docs/4.2/4.2.0-a-productization.md) 与 [复核修复报告](docs/4.2/4.2.0-a-review-fix.md)。
 
 **4.1.1 修复线（未单独发布，已随 4.2.0 发布）：** 修复历史一致性与预览生命周期（SH-001/002/004/006）等；没有单独的 tag 或 npm 包，因此不把 4.1.1 作为历史正式版本，也不单独发布。
 
@@ -123,6 +125,8 @@ Soulheart 由晟恩与大肥鱼（DeepSeek Harness）共同构思和开发。署
 
 Soulheart 还只是一份标着 v1.6 的文档时，Ethostella 和他的 Ethos 就已经用上了它。谢谢你们当年的信任与鼓励，让我有勇气把 Soulheart 公开，继续做下去。全文见 [4.2.1 致谢](docs/credits.md) 与 [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.md)。
 
+海星和小汐把长期陪伴 Agent 的实践经验分享给了我们。谢谢你们；这份分享也让我们更认真地追问：记忆从哪里来，又会怎样影响以后的回答。全文见 [4.2.2 致谢](docs/credits.md) 与 [4.2.2 Release Notes](docs/4.2/4.2.2-release-notes.md)。
+
 ## 文档导航
 
 | 文档 | 内容 |
@@ -143,7 +147,7 @@ Soulheart 还只是一份标着 v1.6 的文档时，Ethostella 和他的 Ethos �
 
 ## 版本
 
-当前正式版是 **4.2.1**（2026-12-24 发布，致谢 Ethostella 与 Ethos；功能继承 4.2.0）。上一正式版 4.2.0（2026-12-24 发布，A 独立作息与可选内部心跳；4.1.1 修复线一并交付）；更早的正式版 4.1.0（2026-12-21 发布）；功能基线为 2026-12-19 发布的 4.0.0，4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的备份恢复安全补丁。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
+当前正式版是 **4.2.2**（2026-12-24 发布，致谢海星与小汐；功能继承 4.2.0）。上一正式版 4.2.1（2026-12-24 发布，致谢 Ethostella 与 Ethos）；更早的正式版 4.2.0（2026-12-24 发布，A 独立作息与可选内部心跳；4.1.1 修复线一并交付）；4.1.0（2026-12-21 发布）；功能基线为 2026-12-19 发布的 4.0.0，4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的备份恢复安全补丁。自 3.1.0 起遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)，详见 [版本规则](docs/versioning.md)。
 
 ## 许可证
 

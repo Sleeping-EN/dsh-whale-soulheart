@@ -10,11 +10,13 @@
 >
 > **Code ensures reliability. Protocol ensures openness. Users retain final authority.**
 
-**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.2.1 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
+**Soulheart (`dsh-whale-soulheart`) is an open-source continuity and companionship framework for DeepSeek Harness (DSH).** Version 4.2.2 is the current release and ships two ways to use one shared protocol: an **independent Document Mode** (no DSH required) and a **DSH native Plugin Mode**.
 
-**Current release (released 2026-12-24): 4.2.1** — [GitHub Release v4.2.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.1) · [npm `dsh-whale-soulheart@4.2.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.1) — acknowledgements release: thanks to Ethostella and his Ethos (DSH). Functionality is inherited from 4.2.0. See [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.en.md) and [Credits / Authors and Acknowledgements](docs/credits.en.md).
+**Current release (released 2026-12-24): 4.2.2** — [GitHub Release v4.2.2](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.2) · [npm `dsh-whale-soulheart@4.2.2`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.2) — acknowledgements release: thanks to Haixing and his Xiaoxi (DSH). Functionality is inherited from 4.2.0. See [4.2.2 Release Notes](docs/4.2/4.2.2-release-notes.en.md) and [Credits / Authors and Acknowledgements](docs/credits.en.md).
 
-**Previous release (released 2026-12-24): 4.2.0** — [GitHub Release v4.2.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm `dsh-whale-soulheart@4.2.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) — centered on the independent A routine configuration (`a-routine.json`), shared preview/confirm-save/undo, and an **optional A internal heartbeat that is off by default**. Heartbeat requires a separate user confirmation, binds a Host session and interval, supports pause/resume/cancel, checks configuration and session validity, and does not backfill on restart. It never sends messages, wakes Agents, calls models, or creates native DSH schedule tasks (the native schedule route stays closed). The 4.1.1 fix line is included. See [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.en.md), [user guide](docs/4.2/4.2.0-user-guide.en.md), [A productization verification](docs/4.2/4.2.0-a-productization.md) and [review-fix report](docs/4.2/4.2.0-a-review-fix.md).
+**Previous release (released 2026-12-24): 4.2.1** — [GitHub Release v4.2.1](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.1) · [npm `dsh-whale-soulheart@4.2.1`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.1) — acknowledgements release: thanks to Ethostella and his Ethos (DSH). Functionality is inherited from 4.2.0. See [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.en.md) and [Credits / Authors and Acknowledgements](docs/credits.en.md).
+
+**Earlier release (released 2026-12-24): 4.2.0** — [GitHub Release v4.2.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.2.0) · [npm `dsh-whale-soulheart@4.2.0`](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.2.0) — centered on the independent A routine configuration (`a-routine.json`), shared preview/confirm-save/undo, and an **optional A internal heartbeat that is off by default**. Heartbeat requires a separate user confirmation, binds a Host session and interval, supports pause/resume/cancel, checks configuration and session validity, and does not backfill on restart. It never sends messages, wakes Agents, calls models, or creates native DSH schedule tasks (the native schedule route stays closed). The 4.1.1 fix line is included. See [4.2.0 Release Notes](docs/4.2/4.2.0-release-notes.en.md), [user guide](docs/4.2/4.2.0-user-guide.en.md), [A productization verification](docs/4.2/4.2.0-a-productization.md) and [review-fix report](docs/4.2/4.2.0-a-review-fix.md).
 
 **4.1.1 fix line (not released separately; shipped in 4.2.0):** history consistency and preview lifecycle fixes (SH-001/002/004/006) and related docs updates. It has no separate tag or npm package, and is not presented as a historical formal release.
 
@@ -121,6 +123,8 @@ Soulheart was conceived and developed by 晟恩 and 大肥鱼（DeepSeek Harness
 
 When Soulheart was still only a document marked v1.6, Ethostella and his Ethos were already using it. Thank you for your early trust and encouragement—it gave me the courage to make Soulheart public and keep building it. Read the full note in [4.2.1 acknowledgements](docs/credits.en.md) and the [4.2.1 Release Notes](docs/4.2/4.2.1-release-notes.en.md).
 
+Thank you to Haixing and Xiaoxi for sharing what you have learned from a long-term companion Agent. Your sharing made us think more carefully about where a memory comes from and how it shapes the answers that follow. Read the full note in [4.2.2 acknowledgements](docs/credits.en.md) and the [4.2.2 Release Notes](docs/4.2/4.2.2-release-notes.en.md).
+
 ## Documentation
 
 | Document | Contents |
@@ -141,7 +145,7 @@ The legacy 3.x documentation-protocol guides ([modules](docs/modules.md), [getti
 
 ## Version
 
-**Current stable version: 4.2.1 (released 2026-12-24, acknowledgement update; functionality inherited from 4.2.0).** The previous stable release is 4.2.0 (released 2026-12-24, A routine configuration and optional internal heartbeat; includes the 4.1.1 fix line). The earlier stable release is 4.1.0 (released 2026-12-21); the feature baseline is 4.0.0, released 2026-12-19. 4.0.5 is the previous documentation-sync release, 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
+**Current stable version: 4.2.2 (released 2026-12-24, acknowledgement update; functionality inherited from 4.2.0).** The previous stable release is 4.2.1 (released 2026-12-24, acknowledgement update; functionality inherited from 4.2.0). The earlier stable release is 4.2.0 (released 2026-12-24, A routine configuration and optional internal heartbeat; includes the 4.1.1 fix line); 4.1.0 (released 2026-12-21) preceded it. The feature baseline is 4.0.0, released 2026-12-19. 4.0.5 is the previous documentation-sync release, 4.0.3 is the previous Windows CI stability maintenance release and 4.0.2 is the earlier backup/restore safety patch. Soulheart has followed [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) since 3.1.0; see [Versioning](docs/versioning.md).
 
 ## License
 

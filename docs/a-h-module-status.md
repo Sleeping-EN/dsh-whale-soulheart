@@ -1,6 +1,6 @@
-# Soulheart 4.3.0 A–H 模块状态
+# Soulheart 4.3.1 候选 A–H 模块状态
 
-日期：2026-12-24。此表描述 **4.3.0 正式发布**（公开 latest 为 4.3.0）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+日期：2026-12-24。此表描述 **4.3.1 文档与版本一致性候选**（公开 latest 仍为 4.3.0）；功能状态继承 4.3.0。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -24,13 +24,13 @@ H=research
 
 “实现阶段”只看实现；**启用、授权、运行** 是另外三个独立事实。Dashboard 从 Host 当前快照读取它们，读不到显示“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-## 模块状态（4.3.0）
+## 模块状态（4.3 系列）
 
 | 模块 | 实现阶段 | 当前范围与边界 |
 | --- | --- | --- |
 | **A. 作息与心跳** | **已实现** | A1 作息计算/只读预览；A2 独立 `a-routine.json` 的预览/确认保存/撤销；可选 A 内部心跳默认关闭、用户单独确认并绑定宿主会话，支持暂停/恢复/取消与重启对账。实际运行/授权显示读取 Host `heartbeatRuntime`；不调用 DSH 原生 schedule，不发消息、不唤醒 Agent、不调模型。 |
 | **B. 梦与睡眠** | **部分实现** | 共享状态字段 `dream` / `sleep_quality` 可记录和显示；没有睡眠监测、自动做梦或后台生成。 |
-| **C. 心情** | **已实现** | 4.3.0：用户自述与 Agent 自身模拟状态各用独立账本 `c-user-mood.json` / `c-agent-state.json`；用户记录可新增、纠正、撤销、删除、对比/恢复；Agent 状态由自己的事件、基线与时间确定性派生，默认关闭、可解释/重置/客制化。旧 `rhythm.json.mood` 只读标“主体未确认”。无深度联动，无自动情绪推断，不接 H/G/F。 |
+| **C. 心情** | **已实现** | 4.3 系列：用户自述与 Agent 自身模拟状态各用独立账本 `c-user-mood.json` / `c-agent-state.json`；用户记录可新增、纠正、撤销、删除、对比/恢复；Agent 状态由自己的事件、基线与时间确定性派生，默认关闭、可解释/重置/客制化。旧 `rhythm.json.mood` 只读标“主体未确认”。无深度联动，无自动情绪推断，不接 H/G/F。 |
 | **D. 小日子与日常计划** | **部分实现** | `today_plan` / `next_question` / `pending` 为共享状态字段；既有受控计划/撤销能力可用；没有自动计划或提醒。 |
 | **E. 纪念日** | **部分实现** | `dates` 字段经共享 Schema 校验和展示；没有自动提醒或调度。 |
 | **F. 日记** | **规划** | 有日记原文、修订、导出、授权读取的方向与边界；当前无日记运行时，只有兼容字段 `diary_last`，不复制全文到 C。 |
@@ -47,4 +47,4 @@ H=research
 - 本页/总览/Dashboard 只读；不自动启用、不授予权限。
 - 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；Wiki 源快照见 [wiki-scope-and-status.md](4.3/wiki-scope-and-status.md)。
 
-相关：[4.3.0 规划与工程决定](4.3/4.3.0-plan.md) · [4.2.3 Release Notes](4.2/4.2.3-release-notes.md)
+相关：[4.3.1 用户指南](4.3/4.3.1-user-guide.md) · [4.3.1 Release Notes](4.3/4.3.1-release-notes.md) · [4.3.0 规划与工程决定](4.3/4.3.0-plan.md) · [4.2.3 Release Notes](4.2/4.2.3-release-notes.md)

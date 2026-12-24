@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { releaseInfo, installCommandVersions, sourceZipVersions, userGuideLinks } from './lib/release-info.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -66,6 +67,7 @@ const version = pkg.version;
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
   fail('package.json', `version 不是可用的发布版本：${version}`);
 }
+const info = releaseInfo(version);
 
 const sections = [
   {
@@ -76,7 +78,7 @@ const sections = [
     label: '项目标识',
     links: [
       ['README.md', '语言切换'],
-      ['docs/4.2/4.2.0-user-guide.md', '安装指南（顶部）'],
+      [info.userGuide, '当前版本安装指南（顶部）'],
       ['https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki', 'Wiki（顶部）'],
       ['CHANGELOG.md', '更新日志（顶部）'],
       ['docs/credits.md', '致谢（顶部）'],
@@ -98,7 +100,7 @@ const sections = [
     level: 2,
     label: '快速开始',
     links: [
-      ['docs/4.2/4.2.0-user-guide.md', '完整安装、升级与回退指南'],
+      [info.userGuide, '当前版本完整安装、升级与回退指南'],
       ['docs/document-mode.md', 'Document Mode 指南'],
     ],
   },
@@ -114,6 +116,7 @@ const sections = [
       ['protocol/README.md', '开放协议'],
       ['docs/README.md', '文档目录'],
       ['CHANGELOG.md', '版本历史'],
+      ['.github/assets/readme/soulheart-mood-preview.png', 'C 心情实机截图'],
     ],
   },
   {
@@ -233,6 +236,13 @@ for (const lang of languageDocs) {
         fail(doc.file, `章节 ${section.id} 缺少必需入口「${label}」：${target}`);
       }
     }
+    if (section.id === 'identity' || section.id === 'quickstart') {
+      const guideLinks = userGuideLinks(block);
+      const wrongGuides = guideLinks.filter((link) => link !== info.userGuide && link !== info.userGuideEn);
+      if (wrongGuides.length > 0) {
+        fail(doc.file, `章节 ${section.id} 的用户指南入口必须是当前版本 ${info.userGuide}；实际指向 ${JSON.stringify([...new Set(wrongGuides)])}`);
+      }
+    }
 
     const images = [...block.matchAll(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
     for (const image of images) {
@@ -268,8 +278,16 @@ for (const lang of languageDocs) {
   if (!quickstartSource.includes(`dsh plugin --profile <profile> add dsh-whale-soulheart@${version}`)) {
     fail(doc.file, `快速开始的 DSH 安装示例没有使用当前版本 dsh-whale-soulheart@${version}`);
   }
+  const wrongInstallVersions = [...new Set(installCommandVersions(quickstartSource).filter((v) => v !== version))];
+  if (wrongInstallVersions.length > 0) {
+    fail(doc.file, `包含非当前版本的 DSH 安装命令：${JSON.stringify(wrongInstallVersions)}`);
+  }
   if (!quickstartSource.includes(`archive/refs/tags/v${version}.zip`)) {
     fail(doc.file, `快速开始的源码 zip 链接没有使用当前版本 v${version}`);
+  }
+  const wrongZipVersions = [...new Set(sourceZipVersions(quickstartSource).filter((v) => v !== version))];
+  if (wrongZipVersions.length > 0) {
+    fail(doc.file, `包含非当前版本的源码 zip 链接：${JSON.stringify(wrongZipVersions)}`);
   }
   if (!quickstartSource.includes('Node.js 22')) {
     fail(doc.file, '快速开始缺少 Node.js 22 前提');
@@ -304,6 +322,9 @@ if (version) {
   for (const suffix of ['.md', '.en.md']) {
     const releaseNotes = `docs/${majorMinor}/${version}-release-notes${suffix}`;
     if (!exists(releaseNotes)) fail(releaseNotes, '缺少当前版本的 Release Notes 候选');
+  }
+  for (const guide of [info.userGuide, info.userGuideEn]) {
+    if (!exists(guide)) fail(guide, '缺少当前版本的用户指南');
   }
   let changelog = '';
   try {

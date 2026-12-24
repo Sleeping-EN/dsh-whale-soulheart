@@ -25,7 +25,7 @@ npm run document:ui -- .\rhythm.json --open
 
 仍是 CLI 的能力：`status` 的完整 `--json` 输出、`check-rhythm` / extension 校验、`backups --json` / `restore --dry-run`，以及需要覆盖/复杂参数的导入导出。图形界面是入口，不取代 CLI。
 
-### 4.3.0：C 双主体心情页面
+### 4.3 系列：C 双主体心情页面
 
 主页面新增 **“打开 C 心情页面（独立账本）”**。它和 DSH Dashboard 使用同一个 `$DSH_HOME/soulheart/c-mood/<workspace-key>/` 数据根：用户自述账本 `c-user-mood.json` 与 Agent 自身模拟状态账本 `c-agent-state.json` 各自独立；旧 `rhythm.json.mood` 保持原样并标“主体未确认”，不迁移。页面可预览/确认用户记录的新增、更正、撤销、软删除、独立确认的彻底删除与备份恢复；Agent 区域可查看派生解释、启用/设置/重置/事件撤回与恢复。确认 token 只在预览之后的页面里使用；不可读或损坏的状态不会被覆盖。
 
@@ -38,7 +38,7 @@ node scripts/document-mode.mjs mood-action .\rhythm.json user-add '{"occurred_da
 node scripts/document-mode.mjs mood-action .\rhythm.json user-add '{"occurred_date":"2026-12-24","occurred_time":null,"time_zone":"Asia/Shanghai","text":"有点紧张"}' --confirm
 ```
 
-`mood` 只读查看；`mood-action` 不加确认只预览，加 `--confirm` 才应用；`user-purge` 必须另外使用 `--confirm-permanent-delete`（不能用 `--confirm`）。彻底删除只从权威账本移除记录与修订，既有备份/导出副本仍可能保留旧值，详见 [4.3.0 规划](4.3/4.3.0-plan.md)。
+`mood` 只读查看；`mood-action` 不加确认只预览，加 `--confirm` 才应用；`user-purge` 必须另外使用 `--confirm-permanent-delete`（不能用 `--confirm`）。彻底删除只从权威账本移除记录与修订，既有备份/导出副本仍可能保留旧值，详见 [4.3.1 用户指南](4.3/4.3.1-user-guide.md)。
 
 ## 命令
 

@@ -49,7 +49,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 
 ### 4 能力与路线
 
-- 模块阶段统一用“规划 / 研究 / 部分实现 / 已实现”四阶段，并与 `protocol/modules.json` 同步。它是实现阶段，不等于已发布或已授权：候选期的 C 要写“4.3.0 候选已实现，尚未正式发布”并保留当前边界，正式发布后再按实际发布状态更新；研究原型不是已发布功能；不要沿用未核实的旧能力描述。
+- 模块阶段统一用“规划 / 研究 / 部分实现 / 已实现”四阶段，并与 `protocol/modules.json` 同步。它是实现阶段，不等于已发布或已授权：候选期按 `package.json` 的当前版本写“<version> 候选已实现，尚未正式发布”并保留当前边界，正式发布后再按实际发布状态更新；研究原型不是已发布功能；不要沿用未核实的旧能力描述。
 - 必须链接 [A–H 模块状态](../a-h-module-status.md)、[Roadmap](../../ROADMAP.md)、[开放协议](../../protocol/README.md) 与 [文档目录](../README.md)。
 - 需要保留早期 3.x 指南链接时，明确标为历史资料，不用旧指南冒充当前插件能力。
 
@@ -68,14 +68,15 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 
 - `README.md` 对应 `README.en.md`。两块都使用本规范表中的同一组章节标记，标记顺序完全一致。
 - 中文标题与 English title 按上表映射；不要只改一个语言的标题。
-- 英文自然改写，但保持姓名、品牌名、数字、版本、链接目标与能力边界一致。存在英文文档时使用英文入口（例如 `docs/4.2/4.2.0-user-guide.en.md`、`docs/credits.en.md`）；检查器会把 `.en.md` 与对应中文文档视为同一目标来比较链接集合。
+- 英文自然改写，但保持姓名、品牌名、数字、版本、链接目标与能力边界一致。存在英文文档时使用英文入口（例如 `docs/4.3/4.3.1-user-guide.en.md`、`docs/credits.en.md`）；检查器会把 `.en.md` 与对应中文文档视为同一目标来比较链接集合。
 - 任何必需的入口在两种语言中都要可达。旧横幅、旧截图或旧段落不是保留入口的替代品。
 
 ## 版本来源与发布同步
 
 - 唯一版本来源是 `package.json` 的 `version`；`CHANGELOG.md` 的最新标题必须与它一致（现有 `scripts/check-docs.mjs` 已保护这一点）。
 - README 的中英文顶部都包含当前版本 GitHub Release 链接、对应的版本化 npm 链接、同一版本号的安装示例，以及同版本源码 zip 链接。顶部身份区只放当前版本，不能出现第二个 Release 链接。
-- 发布前把 `docs/<major.minor>/<version>-release-notes.md` 与 `.en.md` 准备成对应候选；正式发布后再核对 GitHub Release、npm 与 tag 的公开链接。候选期间的链接可以尚未生效，但不能把候选写成已发布事实。
+- 发布前把 `docs/<major.minor>/<version>-release-notes.md`、`docs/<major.minor>/<version>-user-guide.md` 与对应 `.en.md` 准备成当前候选；正式发布后再核对 GitHub Release、npm 与 tag 的公开链接。候选期间的链接可以尚未生效，但不能把候选写成已发布事实。
+- 当前用户指南、Release Notes、Release/npm/源码链接和安装命令统一由 `scripts/lib/release-info.mjs` 从 `package.json.version` 派生；`check-readme.mjs` 与 `check-release-status.mjs` 使用这些派生值。不得把 `docs/4.2/4.2.0-user-guide.md` 这类历史指南写成当前入口，旧版本手册保留原文件名仅作历史。
 - 更新版本时同步 `package.json` / lock / 构建产物（按项目既有构建方式），并确认 `CHANGELOG`、README、版本说明与 `docs/README.md` 的表述不矛盾。历史发布的 tag、Release Notes 与 `v4.2.0` 旧指南文件名不要改写。
 - 不要为了版本数字整齐改历史指南文件名（例如 `docs/4.2/4.2.0-user-guide.md` 保留原名）。正式发布前不得擅自推送、打标签、发布 npm/Release 或改 Wiki。
 - GitHub 后台的 About、社交预览上传与仓库设置不属于 README 文件改动；只有获得单独授权才可执行。
@@ -99,6 +100,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
   | GitHub Social Preview | `.github/assets/social/soulheart-social-preview.png` | 1280 × 640 | 由 Lumen 的 1774 × 887 原稿等比缩放；上传后台另行授权。 |
   | 项目图标 | `icon.png` | 512 × 512 RGBA PNG | Lumen 透明 Logo 缩图，192149 bytes，小于 DSH 图标 256 KiB 上限。`package.json` 的 `./icon` 与 `files` 指向它；旧 `icon.svg` 存档在 `.github/assets/brand/soulheart-icon-4.2.2.svg`。 |
   | 实机截图 | `.github/assets/readme/soulheart-routine-preview.png` | 944 × 388 | DSH 0.3.0-rc.5 + Soulheart 4.2.2 的“作息”只读预测；合成数据，已裁掉路径/会话区域。 |
+  | C 心情实机截图 | `.github/assets/readme/soulheart-mood-preview.png` | 944 × 740 | 隔离 DSH 0.3.0-rc.5 + Soulheart 4.3.1 候选的 C 心情页；合成数据（两条用户自述、Agent 自身事件与衰减贡献），已裁掉浏览器外框、侧栏和路径/会话区域。 |
 
 - 以上 `.github/assets/` 下的图片供 GitHub 主页使用，不在 npm 发布白名单内；`icon.png` 是运行时图标，必须在 `files` 中。插件详情页另用 `docs/DETAIL*.md` 引用的 `docs/` 单图（它必须在 npm 包内）。每次增删 README/详情图片后运行 `npm pack --dry-run --json`，确认 GitHub README 图片未被误带进包、详情图已随包且运行时图标仍在；不要删除原有鲸鱼 Logo 和侧栏爱心图标。
 - 所有插图用原生 Markdown 图片语法，写有意义的中文/英文替代文本。避免自定义 CSS、脚本、外部追踪图、热链和不必要徽章；不依赖 GitHub 之外的渲染服务。

@@ -83,6 +83,9 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
   if (!client.includes("'module.field.runtime'") || !client.includes('module.capabilityStage')) {
     issues.push('Dashboard must render separate implementation/enablement/authorization/runtime fields from module.capabilityStage');
   }
+  for (const phrase of ['这一版原型做什么', '仍未接入', 'Phase 0 的作用域与可靠性决策', 'What this phase does', 'Still not connected', 'Phase 0 scope and reliability decisions']) {
+    if (client.includes(phrase)) issues.push(`Dashboard still contains stale prototype copy: ${phrase}`);
+  }
   if (!client.includes("'header.lead': '双主体心情、真实状态、数据源与心跳观测。'")) issues.push('Dashboard Chinese header lead is not updated');
   if (!client.includes("'header.lead': 'Dual-subject mood, real state, data source, and heartbeat observation.'")) issues.push('Dashboard English header lead is not updated');
 

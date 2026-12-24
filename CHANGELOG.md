@@ -8,6 +8,29 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.3.1] - 2026-12-24
+
+> **2026-12-24 文档与版本一致性候选，尚未发布。** 公开 latest 仍为 4.3.0。本版不新增业务功能，不改变 A–H 架构、数据格式或权限模型。范围见 [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)（[English](docs/4.3/4.3.1-release-notes.en.md)）与 [4.3.1 用户指南](docs/4.3/4.3.1-user-guide.md)。
+
+### Added
+
+- 当前版中英 [4.3.1 用户指南](docs/4.3/4.3.1-user-guide.md) / [English](docs/4.3/4.3.1-user-guide.en.md)：安装、升级、回退、A 作息与内部心跳、C 双主体心情、权限与删除/备份边界。
+- README 中英的 C 心情实机截图与操作展示；统一版本信息源 `scripts/lib/release-info.mjs` 与 `check-release-status.mjs`；旧安装命令、错误当前指南链接、正式发布后候选残留的反向测试。
+
+### Changed
+
+- README、Wiki、docs 导航和版本入口统一到 4.3.1 当前候选；旧 4.2.0 指南及历史发布记录保留为历史资料。
+- Dashboard 总览旧的原型/“仍未接入”/Phase 0 文案与 Agent 能力范围更新为 4.3 实际能力；插件简介与 protocol 摘要移除过时版本字面，界面版本由 package.json 构建注入。
+
+### Fixed
+
+- 修正 README 顶部与快速开始长期指向 4.2.0 用户指南的旧入口；检查器不再把 4.2.0 指南硬编码为当前入口。
+- 版本一致性检查现在由 package.json 动态派生当前指南、Release Notes 与安装命令，并拦截旧版本安装命令、源码 zip、错误当前指南链接及已发布后的候选文案。
+
+### Verification
+
+- 本地 `npm run check` 包含新的版本检查与反向测试；以隔离 DSH 的全新用户流程完成从 README 当前入口到安装并操作 C 模块，使用合成数据。
+
 ## [4.3.0] - 2026-12-24
 
 > **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0>；npm：`dsh-whale-soulheart@4.3.0`（latest）。详细范围、边界、升级与回退见 [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.md)（[English](docs/4.3/4.3.0-release-notes.en.md)）；四项核心技术门槛见 [发布前核心技术验收](docs/4.3/4.3.0-release-core-acceptance.md)。

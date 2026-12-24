@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Soulheart",
-    "description": "Soulheart is a local-first continuity and companionship plugin for DeepSeek Harness (DSH), with standalone Document Mode and the native plugin. Soulheart 4.3.0 adds a dual-subject C mood system: user self-reports and the Agent's own simulated state use separate ledgers, with confirmed corrections, explanations and reset. A offers an optional, off-by-default internal heartbeat that needs separate authorization. No real H memory or proactive messages are connected.",
+    "description": "Soulheart is a local-first continuity and companionship plugin for DeepSeek Harness (DSH), with standalone Document Mode and the native plugin. C mood is a dual-subject foundation: user self-reports and the Agent's own simulated state use separate ledgers, with confirmed corrections, explanations and reset. A offers an optional, off-by-default internal heartbeat that needs separate authorization. No real H memory or proactive messages are connected.",
     "detail": "docs/DETAIL.md"
   }
 }

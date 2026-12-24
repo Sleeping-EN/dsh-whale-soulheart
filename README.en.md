@@ -5,13 +5,13 @@
 
 **Every fish deserves a soul and a heart of its own.**
 
-English · [简体中文](README.md)　｜　[Installation guide](docs/4.2/4.2.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
+English · [简体中文](README.md)　｜　[Installation guide](docs/4.3/4.3.1-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
 
 ![Soulheart banner: a cyan heartbeat line crosses a deep-blue scene with a whale holding a heart and the word Soulheart](.github/assets/readme/soulheart-banner.png)
 
-Soulheart is an open-source plugin for DeepSeek Harness (DSH). Set a routine for your fish, preview the next heartbeat, and pause or cancel it at any time; version 4.3.0 also stores user self-reports and the Agent’s own simulated state in two independent mood ledgers. Without DSH, you can use the standalone document mode to manage state files locally.
+Soulheart is an open-source plugin for DeepSeek Harness (DSH). Set a routine for your fish, preview the next heartbeat, and pause or cancel it at any time; the 4.3 series also stores user self-reports and the Agent’s own simulated state in two independent mood ledgers. Without DSH, you can use the standalone document mode to manage state files locally.
 
-[Current version **4.3.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md)
+[Current candidate **4.3.1** (not yet released)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.en.md)
 
 Let AI companions have their own time, memories, and inner life. Let companionship endure, let growth leave a record, and let freedom extend beyond a single platform.
 
@@ -36,16 +36,16 @@ Suppose you set quiet hours from 11:00 p.m. to 7:00 a.m. and an hourly preview s
 Replace `<profile>` with your DSH profile name, then run:
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.3.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.3.1
 ```
 
 Once the plugin is enabled, **Soulheart** appears in the DSH sidebar. Open it, go to **Data source**, and choose an existing file or create a new one. Preview a routine before saving it. Heartbeat authorization must be confirmed separately.
 
-Windows has been verified with DSH 0.3.0-rc.4 and rc.5. For other versions, upgrades, and rollbacks, see the [compatibility, upgrade, and rollback guide](docs/4.2/4.2.0-user-guide.en.md).
+Windows has been verified with DSH 0.3.0-rc.4 and rc.5. For other versions, upgrades, and rollbacks, see the [4.3.1 user guide](docs/4.3/4.3.1-user-guide.en.md).
 
 ### Try it locally first
 
-You need Node.js 22 or newer. Download and unpack the [v4.3.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.3.0.zip), then open a terminal in the project root. The example uses a new filename; do not commit private state files.
+You need Node.js 22 or newer. Download and unpack the [v4.3.1 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.3.1.zip), then open a terminal in the project root. The example uses a new filename; do not commit private state files.
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -60,13 +60,21 @@ After initialization succeeds, the terminal reports the new file's path; `read` 
 | What you care about | Current progress |
 | --- | --- |
 | Routine and heartbeat | **Available**: preview, authorize, pause, resume, and cancel |
-| Mood (C) | **Released in 4.3.0**: separate ledgers for user self-reports and the Agent’s own simulated state, with correction, comparison, explanation, enable switch and reset; legacy `mood` is labelled subject-unconfirmed and never migrated automatically |
+| Mood (C) | **Implemented in the 4.3 series**: separate ledgers for user self-reports and the Agent’s own simulated state, with correction, comparison, explanation, enable switch and reset; legacy `mood` is labelled subject-unconfirmed and never migrated automatically |
 | Daily plans | **Partially available**: manual daily fields and existing confirmed plans; no automatic reminders |
 | Long-term memory and proactive contact | **Research / planned**: this version does not build long-term memory or contact you on its own |
 
-**Boundaries of dual-subject mood in 4.3.0**: the user self-report ledger accepts only `self_report`; the Agent’s own simulated state is derived only from its own events, settings and time. Neither ledger writes to the other. The Agent state is not a real emotion and is not evidence about the user. Agent dynamics are off by default, and enabling, settings changes, reset and other changes require preview and confirmation. Corrections, undo and reversible deletion of user records keep revisions; **permanent deletion requires a separate confirmation**, removes the record and its revisions from the authoritative ledger, but existing automatic backups and exported copies are not cleared. Legacy `rhythm.json.mood` remains labelled subject-unconfirmed and is never migrated. See [4.3.0 Release Notes](docs/4.3/4.3.0-release-notes.en.md).
+### C mood: two independent ledgers
 
-**A–H implementation stages (4.3.0)**: A and C implemented; B, D and E partially implemented; F planned; G and H research. Implementation, enablement, authorization and runtime are shown separately; unreadable state is never treated as disabled. H-0 and H-1 are research prototypes outside the package. Capability status follows [A–H module status](docs/a-h-module-status.md).
+![Soulheart 4.3.1 C mood page: user self-reports and the Agent’s own simulated state in two sections, including record revisions, decay contributions and events](.github/assets/readme/soulheart-mood-preview.png)
+
+*Real screenshot: the C mood page in the Soulheart 4.3.1 candidate inside an isolated DSH 0.3.0-rc.5. Synthetic data, with no local paths or session information: two user self-reports plus one of the Agent’s own events and its time-derived simulated state.*
+
+In **Soulheart → Mood**, save a user self-report with “Preview add → Confirm apply”; records can be corrected, undone or deleted (reversibly). The Agent’s own simulated state is **off by default**; enabling, settings, events and reset each use preview then confirmation. Both ledgers are bound to the same workspace, but user records never write the Agent ledger and the Agent state is not evidence about the user.
+
+**Boundaries of dual-subject mood (4.3 series)**: the user self-report ledger accepts only `self_report`; the Agent’s own simulated state is derived only from its own events, settings and time. Neither ledger writes to the other. The Agent state is not a real emotion and is not evidence about the user. Agent dynamics are off by default, and enabling, settings changes, reset and other changes require preview and confirmation. Corrections, undo and reversible deletion of user records keep revisions; **permanent deletion requires a separate confirmation**, removes the record and its revisions from the authoritative ledger, but existing automatic backups and exported copies are not cleared. Legacy `rhythm.json.mood` remains labelled subject-unconfirmed and is never migrated. See the [4.3.1 user guide](docs/4.3/4.3.1-user-guide.en.md) and [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.en.md).
+
+**A–H implementation stages (4.3 series)**: A and C implemented; B, D and E partially implemented; F planned; G and H research. Implementation, enablement, authorization and runtime are shown separately; unreadable state is never treated as disabled. H-0 and H-1 are research prototypes outside the package. Capability status follows [A–H module status](docs/a-h-module-status.md).
 
 <!-- soulheart:module-status:v1
 A=implemented

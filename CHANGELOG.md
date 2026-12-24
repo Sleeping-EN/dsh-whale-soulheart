@@ -31,6 +31,7 @@
 - **UI-001**：移除 A–H 统一“文档协议 · 未接入”硬编码，按真实实现阶段与实时状态显示。
 - **UI-002 / UI-003**：插件简介元数据与实现/包一致；DSH 详情页横幅与本地图片可正常显示（元数据单图路径）。
 - **UI-004**：Agent 心情账本损坏/不可读/状态异常时启用状态为未知，C 页面显示无法读取并隐藏派生/写入控件，不显示“未启用”或基线 50。
+- Windows 8.3 短路径：C 工作区 canonical root 使用 native realpath，避免 runner 的 `RUNNER~1` 与长路径被视为不同 root；`c-mood-workspace` 回归测试已在 Windows CI 捕获。
 - 构建设施：`scripts/build-client.mjs` 在构建/校验前增加 JavaScript 语法解析，避免未注册 client 模块被旧 build check 放过。
 
 ### Verification

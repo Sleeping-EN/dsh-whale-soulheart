@@ -14,7 +14,10 @@ import { createHash } from 'node:crypto';
 export function canonicalWorkspaceRoot(root) {
   if (typeof root !== 'string' || root.trim().length === 0) return null;
   try {
-    const real = fs.realpathSync(root);
+    // Node's JS realpath can preserve a Windows 8.3 short name (for example
+    // RUNNER~1) while the promises/native APIs return the long canonical path.
+    // Use the native result so one workspace has one stable root and hash.
+    const real = fs.realpathSync.native(root);
     if (!fs.statSync(real).isDirectory()) return null;
     return path.resolve(real);
   } catch {

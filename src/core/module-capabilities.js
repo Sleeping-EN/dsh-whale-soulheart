@@ -72,12 +72,30 @@ function cStatuses(cMood) {
   };
 }
 
-export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null } = {}) {
+function iStatuses(persona) {
+  if (!persona || typeof persona !== 'object' || persona.ok === false) {
+    return {
+      enablement: 'not-exposed', authorization: 'per-action', runtime: 'unknown',
+      saved: null, attached: null, verified: null,
+    };
+  }
+  const saved = persona.hasContent === true;
+  const attached = persona.attached === true;
+  const verified = saved && attached && persona.verified === true;
+  return {
+    enablement: 'not-exposed', authorization: 'per-action',
+    runtime: verified ? 'verified' : attached ? 'attached' : saved ? 'saved' : 'empty',
+    saved, attached, verified,
+  };
+}
+
+export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null } = {}) {
   const out = {};
   for (const module of MODULES) {
     const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
     if (module.id === 'A') out.A = { id: 'A', capabilityStage: stage, ...aStatuses(heartbeatRuntime) };
     else if (module.id === 'C') out.C = { id: 'C', capabilityStage: stage, ...cStatuses(cMood) };
+    else if (module.id === 'I') out.I = { id: 'I', capabilityStage: stage, ...iStatuses(persona) };
     else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
   }
   // A missing or unreadable heartbeat view must not make A look disabled.

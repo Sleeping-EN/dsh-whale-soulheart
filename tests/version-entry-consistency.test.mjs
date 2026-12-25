@@ -46,12 +46,12 @@ test('check-readme dynamically expects the guide named by package version', asyn
   assert.equal(checkReadme(dir).status, 0, checkReadme(dir).stderr);
   const pkgPath = path.join(dir, 'package.json');
   const pkg = JSON.parse(await fsp.readFile(pkgPath, 'utf8'));
-  pkg.version = '4.4.0';
+  pkg.version = '9.9.9';
   await fsp.writeFile(pkgPath, JSON.stringify(pkg, null, 2));
   const result = checkReadme(dir);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /docs\/4\.4\/4\.4\.0-user-guide\.md/);
-  assert.match(result.stderr, /没有使用当前版本 dsh-whale-soulheart@4\.4\.0/);
+  assert.match(result.stderr, /docs\/9\.9\/9\.9\.9-user-guide\.md/);
+  assert.match(result.stderr, /没有使用当前版本 dsh-whale-soulheart@9\.9\.9/);
 });
 
 test('check-readme rejects an old installation command left in README', async (t) => {
@@ -83,23 +83,21 @@ test('check-readme rejects an old source-zip version in README', async (t) => {
   assert.match(result.stderr, /包含非当前版本的源码 zip 链接/);
 });
 
-test('released status rejects candidate wording left in README/user guide', () => {
-  const candidateWording = (file) => {
-    const rel = path.relative(ROOT, file).replaceAll('\\', '/');
-    let text = fs.readFileSync(file, 'utf8');
-    if (rel === 'README.md') text = text.replace('当前版本 **4.3.1**', '当前候选 **4.3.1**（尚未正式发布）');
-    if (rel === 'README.en.md') text = text.replace('Current version **4.3.1**', 'Current candidate **4.3.1** (not yet released)');
-    if (rel === info.userGuide) text = text.replace('**状态：4.3.1 已正式发布（2026-12-24）。**', '**状态：4.3.1 文档与版本一致性候选，尚未正式发布。**');
-    if (rel === info.userGuideEn) text = text.replace('**Status: 4.3.1 released (2026-12-24).**', '**Status: 4.3.1 documentation and version-consistency candidate, not yet released.**');
-    return text;
-  };
-  const released = checkReleaseStatus({ readFile: candidateWording });
+test('released status rejects candidate wording left in README/user guide', async (t) => {
+  const dir = await makeFixture(t);
+  const baseline = checkReleaseStatus({ root: dir });
+  assert.equal(baseline.stage, 'released');
+  assert.equal(baseline.ok, true, baseline.issues.join('\n'));
+  for (const [file, wording] of [
+    ['README.md', '当前候选'],
+    ['README.en.md', 'Current candidate'],
+    [info.userGuide, '正式候选'],
+    [info.userGuideEn, 'Release candidate'],
+  ]) await fsp.appendFile(path.join(dir, file), `\n${wording}\n`);
+  const released = checkReleaseStatus({ root: dir });
   assert.equal(released.stage, 'released');
   assert.equal(released.ok, false);
   for (const file of ['README.md', 'README.en.md', info.userGuide, info.userGuideEn]) {
     assert.ok(released.issues.some((issue) => issue.includes(file) && issue.includes('candidate wording')), `missing candidate-wording failure for ${file}: ${released.issues.join('\n')}`);
   }
-  const baseline = checkReleaseStatus();
-  assert.equal(baseline.stage, 'released');
-  assert.equal(baseline.ok, true, baseline.issues.join('\n'));
 });

@@ -7,15 +7,16 @@ window.__ModuleLoader__.load({
 
     const NS = 'soulheartPrototype';
     const MODULES = /*__SOULHEART_MODULES__*/[];
-    const VERSION = /*__SOULHEART_VERSION__*/"";
+const VERSION = /*__SOULHEART_VERSION__*/"";
+const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 
     const DICTIONARY = {
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.0 系列',
+        'header.kicker': 'DSH 原生插件 · 4.4 系列',
         'header.title': 'Soulheart',
-        'header.lead': '双主体心情、真实状态、数据源与心跳观测。',
+        'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
     'header.badgeCandidate': '候选版',
         'notice.loadingTitle': '正在读取状态…',
@@ -48,7 +49,11 @@ window.__ModuleLoader__.load({
         'card.source': '数据源连接',
         'card.rhythm': 'rhythm.json 读取状态',
         'card.today': '今日状态',
+        'card.routine': 'A 作息摘要',
+        'card.moodSummary': 'C 双主体心情摘要',
+        'card.persona': 'I 人设状态',
         'card.heartbeat': '心跳任务',
+        'card.heartbeatDetails': '心跳任务明细',
         'card.delivery': '最近投递',
         'card.dream': '梦境状态',
         'card.mood': '旧版心情原值（主体未确认）',
@@ -83,6 +88,11 @@ window.__ModuleLoader__.load({
         'heartbeat.unavailable': '当前 DSH 没有提供 schedule 服务，无法查询心跳任务。',
         'heartbeat.error': '心跳任务查询失败；没有显示其他任务。',
         'heartbeat.unverified': '没有满足三项协议特征、可确认归属的任务；不会展示其他任务。',
+        'heartbeat.stateEmpty': '无任务',
+        'heartbeat.stateUnknown': '未确认',
+        'heartbeat.emptyHelp': '当前没有心跳任务记录。',
+        'heartbeat.invalidSkipped': '已忽略 {count} 条无效任务记录。',
+        'heartbeat.detailsEmpty': '当前没有可显示的心跳任务。',
         'heartbeat.deliveryCaveat': '“已投递”只表示消息进入会话收件箱，不代表 AI 已完成这一轮。本阶段不验证模型执行结果。',
         'delivery.none': '暂无投递记录',
         'delivery.caveat': '已投递到会话，不代表 AI 已完成这一轮',
@@ -180,10 +190,10 @@ window.__ModuleLoader__.load({
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
-    'modules.title': 'A–H 模块',
+    'modules.title': 'A–I 模块',
     'modules.subtitle': '能力阶段来自统一 manifest；启用、授权、运行读取当前 Host 状态。读不到时显示未知，不推断为未启用。',
     'modules.connected': '实现、启用、授权、运行是四类独立信息，不互相代替；本页不会启用或授权任何模块。',
-    'modules.overviewHelp': '详见 A–H 模块页；实现阶段、启用、授权与运行状态分开显示。',
+    'modules.overviewHelp': '详见 A–I 模块页；实现阶段、启用、授权与运行状态分开显示。',
     'modules.limit': '本页只读状态；不提供模块级启用、授权或权限修改。',
     'module.memory': '与长期记忆方向相关；当前实现与研究边界见模块说明。',
     'module.stageCounts': '已实现 {implemented} · 部分实现 {partial} · 规划 {planned} · 研究 {research}',
@@ -214,6 +224,10 @@ window.__ModuleLoader__.load({
     'module.run.attention': '需要处理',
     'module.run.not-applicable': '不适用（无独立运行状态）',
     'module.run.local-ready': '本地账本可读',
+    'module.run.empty': '尚未配置',
+    'module.run.saved': '已保存，等待宿主挂接',
+    'module.run.attached': '已挂接，尚未验证生效',
+    'module.run.verified': '已验证生效',
         'tab.start': '开始',
         'start.title': '开始使用 Soulheart',
         'start.subtitle': '检查当前环境与真实数据状态，再按清楚的下一步安全开始。',
@@ -570,13 +584,139 @@ window.__ModuleLoader__.load({
     'routine.aheart.intervalInvalid': '心跳周期必须是 1–1440 的整数分钟。',
     'routine.aheart.previewImpact': '保存这份预览或撤销历史修改会改变配置修订；现有 A 心跳授权将暂停，需要重新确认，不会自动启用新计划。',
         'request.error': '状态读取失败',
+        'tab.persona': '人设',
+        'console.manage': '管理卡片',
+        'console.manageTitle': '总览卡片',
+        'console.manageHint': '总览只显示你主动添加的卡片。未添加或已移除的内容不占位，也不会触发额外读取。',
+        'console.hideManager': '收起卡片管理',
+        'console.directory': '可添加的卡片',
+        'console.add': '添加',
+        'console.added': '已添加',
+        'console.remove': '移除',
+        'console.up': '上移',
+        'console.down': '下移',
+        'console.selected': '当前展示顺序',
+        'console.emptyTitle': '总览还是空的',
+        'console.empty': '还没有添加卡片。按需要从目录里挑选一张；不添加就不会展示它的内容。',
+        'console.cleared': '你已经主动清空总览。可以再次添加卡片。',
+        'console.noWorkspace': '没有可绑定到 Host 工作区的布局；身份不明确时不会复用其他工作区或鱼的布局。',
+        'console.unavailable': '无法读取卡片布局；当前不会显示任何卡片。',
+        'console.restoreLegacy': '恢复旧版固定总览',
+        'console.restoreLegacyHint': '只在你点击后恢复；新装用户不会自动得到旧版卡片。',
+        'console.clearAll': '清空总览',
+        'console.clearedTitle': '总览已清空',
+        'console.actionFailed': '卡片布局操作未成功：{reason}',
+        'console.general': '通用',
+        'console.skipUnknown': '已安全跳过 {count} 个未知卡片。',
+        'console.cardError': '这张卡片读取失败；其他卡片不受影响。',
+        'console.retry': '重试',
+        'console.availabilityFailed': '有 {count} 张卡片的可用性检查失败，未列入目录。',
+        'console.moodUserCount': '用户自述 {count} 条',
+        'console.moodAgentOn': 'Agent 已启用',
+        'console.moodAgentOff': 'Agent 未启用',
+        'console.moodAgentUnknown': 'Agent 读取状态未知',
+        'console.moodDerived': 'Agent 派生：愉悦度 {valence} · 能量 {energy} · 紧绷度 {tension}',
+        'console.personaSaved': '已保存，等待宿主挂接',
+        'console.personaAttached': '已挂接，尚未验证生效',
+        'console.personaVerified': '已验证生效',
+        'console.personaEmpty': '尚未配置人设',
+        'console.personaHelp': '{sources} 个来源 · {prefs} 条长期偏好',
+        'console.routineValid': '{sleep} – {wake} · {timeZone}',
+        'console.routineMissing': '尚未配置 A 作息',
+        'console.card.source.desc': '当前数据源是否已连接，以及它的只读路径别名。',
+        'console.card.rhythm.desc': 'rhythm.json 的读取状态；损坏时不会显示部分内容。',
+        'console.card.today.desc': '今天的日期、静息窗口与今日计划。',
+        'console.card.heartbeat.desc': '当前 A 心跳或同类任务的只读匹配状态。',
+        'console.card.delivery.desc': '最近投递时间；没有记录时显示无记录。',
+        'console.card.heartbeat-details.desc': '已有心跳任务的详细只读面板。',
+        'console.card.dream.desc': '共享状态中的梦境记录；没有自动梦境生成。',
+        'console.card.legacy-mood.desc': '旧版 rhythm.json.mood 原值；主体未确认，不迁移到 C 账本。',
+        'console.card.dates.desc': '纪念日数量与最近日期；不提供提醒或调度。',
+        'console.card.modules.desc': 'A–I 各模块的统一实现阶段汇总；详细状态在模块页。',
+        'console.card.routine-summary.desc': 'A 独立作息的当前配置摘要；不授权心跳。',
+        'console.card.mood-summary.desc': 'C 用户自述数量与 Agent 派生状态摘要，不显示原文。',
+        'console.card.persona-status.desc': 'I 人设的已保存、已挂接、已验证状态；不显示人设原文。',
+        'console.card.overview-notes.desc': '旧版总览里的能力与边界说明。',
+        'persona.loading': '正在读取人设配置…',
+        'persona.title': '人设与表达',
+        'persona.subtitle': '先保护已有口吻，再经预览与确认修改。I 独立工作，不要求开启 A 或 H。',
+        'persona.hostTitle': '保存与宿主挂接',
+        'persona.savedYes': '已保存',
+        'persona.savedNo': '尚未保存',
+        'persona.attachedYes': '已挂接',
+        'persona.attachedNo': '未挂接',
+        'persona.verifiedYes': '已验证生效',
+        'persona.verifiedNo': '未验证生效',
+        'persona.hostNote': '“已保存”只表示写入本插件数据；“已挂接”表示已向 Host systemPrompt 注册；“已验证生效”表示 Host 的 assemble 里恰好包含一次本段文本。',
+        'persona.sourceTitle': '人设来源',
+        'persona.sourceHint': '只使用你主动粘贴或导入的来源，不扫描其他文件。相同段落键按优先级选取高者；锁定段落不会被静默覆盖。',
+        'persona.sourceEmpty': '还没有人设来源。也可以只用下面的偏好。',
+        'persona.label': '来源名称',
+        'persona.key': '段落键',
+        'persona.keyHint': '留空即用来源名称；相同键 = 冲突段落。',
+        'persona.sourceText': '原文（保留你的措辞）',
+        'persona.scope': '作用域',
+        'persona.priority': '优先级',
+        'persona.addSource': '预览新增来源',
+        'persona.preferenceTitle': '已确认的长期偏好',
+        'persona.preferenceHint': '这里只保存你确认过的长期修改，不保存临时表达。',
+        'persona.preferenceEmpty': '还没有确认的长期偏好。',
+        'persona.wishTitle': '先许个愿',
+        'persona.wishHint': '临场表达不会变成长期规则；歧义先问。分析不写盘，确认前可以改、拒绝或关闭建议。',
+        'persona.wishPlaceholder': '例如：以后工作时简洁些，平时照旧',
+        'persona.wishAnalyze': '分析这句话',
+        'persona.wishNotSaved': '仅作分析建议，没有写入人设。',
+        'persona.kind.temporary': '临时表达：只影响当前约定的范围，不固化为长期规则。',
+        'persona.kind.long_term': '长期修改：仍要先预览、确认后才会保存。',
+        'persona.kind.joke': '像玩笑：不会当成长期规则。',
+        'persona.kind.ambiguous': '有歧义：先问清对象与范围，不会自动保存。',
+        'persona.previewForPreference': '把原话改为长期偏好并预览',
+        'persona.historyTitle': '版本历史',
+        'persona.historyEmpty': '还没有可回滚的版本。',
+        'persona.rollback': '预览回滚到此版本',
+        'persona.conflictsTitle': '段落冲突与锁定',
+        'persona.conflictLine': '「{key}」有多条来源；优先级胜者：{winner}',
+        'persona.conflictNone': '当前没有段落冲突。',
+        'persona.preferences': '长期偏好',
+        'persona.preferenceText': '偏好内容',
+        'persona.addPreference': '预览新增长期偏好',
+        'persona.removeSource': '移除来源',
+        'persona.removePreference': '移除偏好',
+        'persona.lockSource': '锁定',
+        'persona.unlockSource': '解锁',
+        'persona.locked': '已锁定',
+        'persona.previewTitle': '请核对差异',
+        'persona.confirm': '确认应用',
+        'persona.cancel': '取消预览',
+        'persona.applied': '已应用，页面已回读更新。',
+        'persona.effectiveTitle': '当前有效运行提示',
+        'persona.effectiveEmpty': '尚未生成运行提示；确认人设来源或长期偏好后才会挂接内容。',
+        'persona.exportRedacted': '查看脱敏导出',
+        'persona.exportHint': '导出仅含人设文本与范围，不含内部 ID、本机路径、时间戳。',
+        'persona.exportCopy': '导出文本',
+        'persona.exportHide': '收起导出',
+        'persona.scope.global': '通用',
+        'persona.scope.work': '工作场景',
+        'persona.warningShort': '有锁定段落太短；系统只提示，没有删改锁定内容。',
+        'persona.historyCount': '来源 {sources} · 偏好 {prefs}',
+        'persona.actionError': '操作未成功：{code}',
+        'persona.formError': '请填写名称和原文。',
+        'persona.changedCount': '有 {count} 个未知状态。',
+        'persona.badge': 'I 独立可用',
+        'persona.raisePriority': '提高优先级',
+        'persona.lowerPriority': '降低优先级',
+        'persona.importTitle': '导入预览',
+        'persona.importHint': '粘贴脱敏导出文本；先预览差异，确认前不写入。',
+        'persona.importPreview': '预览导入',
+        'persona.importInvalid': '导入文本不是有效的 Soulheart 人设导出。',
+        'persona.previewDiff': '差异与范围',
       },
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.0 series',
+        'header.kicker': 'Native DSH plugin · 4.4 series',
         'header.title': 'Soulheart',
-        'header.lead': 'Dual-subject mood, real state, data source, and heartbeat observation.',
+        'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
     'header.badgeCandidate': 'Release candidate',
         'notice.loadingTitle': 'Reading state…',
@@ -609,7 +749,11 @@ window.__ModuleLoader__.load({
         'card.source': 'Data source connection',
         'card.rhythm': 'rhythm.json read status',
         'card.today': 'Today',
+        'card.routine': 'A routine summary',
+        'card.moodSummary': 'C dual-subject mood summary',
+        'card.persona': 'I persona status',
         'card.heartbeat': 'Heartbeat task',
+        'card.heartbeatDetails': 'Heartbeat task details',
         'card.delivery': 'Last delivery',
         'card.dream': 'Dream',
         'card.mood': 'Legacy mood value (subject unconfirmed)',
@@ -644,6 +788,11 @@ window.__ModuleLoader__.load({
         'heartbeat.unavailable': 'The current DSH has no schedule service available, so heartbeat tasks cannot be queried.',
         'heartbeat.error': 'Heartbeat task query failed; no other tasks are displayed.',
         'heartbeat.unverified': 'No task passed all three protocol signatures with a confirmable relation; other tasks are not displayed.',
+        'heartbeat.stateEmpty': 'No tasks',
+        'heartbeat.stateUnknown': 'Not confirmed',
+        'heartbeat.emptyHelp': 'There are currently no heartbeat task records.',
+        'heartbeat.invalidSkipped': 'Ignored {count} invalid task record(s).',
+        'heartbeat.detailsEmpty': 'No heartbeat task to show.',
         'heartbeat.deliveryCaveat': '“Delivered” only means the message entered the session inbox, not that the AI finished the turn. This phase does not verify model execution.',
         'delivery.none': 'No delivery record',
         'delivery.caveat': 'Delivered to the session; not proof that the AI finished the turn',
@@ -741,10 +890,10 @@ window.__ModuleLoader__.load({
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',
-    'modules.title': 'A–H modules',
+    'modules.title': 'A–I modules',
     'modules.subtitle': 'Capability stage comes from the shared manifest; enablement, authorization and runtime read current Host state. Unreadable state is shown as unknown, never as disabled.',
     'modules.connected': 'Implementation, enablement, authorization and runtime are four separate facts; this page never enables or authorizes a module.',
-    'modules.overviewHelp': 'See the A–H modules page; implementation, enablement, authorization and runtime are shown separately.',
+    'modules.overviewHelp': 'See the A–I modules page; implementation, enablement, authorization and runtime are shown separately.',
     'modules.limit': 'Read-only status page: no module-level enable, authorization or permission changes here.',
     'module.memory': 'Related to the long-term memory direction; see the module description for its current boundary.',
     'module.stageCounts': 'Implemented {implemented} · Partially implemented {partial} · Planned {planned} · Research {research}',
@@ -775,6 +924,10 @@ window.__ModuleLoader__.load({
     'module.run.attention': 'Needs attention',
     'module.run.not-applicable': 'Not applicable (no separate runtime)',
     'module.run.local-ready': 'Local ledgers readable',
+    'module.run.empty': 'Not configured',
+    'module.run.saved': 'Saved; awaiting host attachment',
+    'module.run.attached': 'Attached; not yet verified as effective',
+    'module.run.verified': 'Verified effective',
         'tab.start': 'Start',
         'start.title': 'Get started with Soulheart',
         'start.subtitle': 'Check the current environment and real data state, then follow a clear next step.',
@@ -1131,6 +1284,132 @@ window.__ModuleLoader__.load({
     'routine.aheart.intervalInvalid': 'The heartbeat interval must be an integer from 1 to 1440 minutes.',
     'routine.aheart.previewImpact': 'Saving this preview or undoing a routine change alters the config revision; the existing A heartbeat authorization will pause and need fresh confirmation. A new plan is never enabled automatically.',
         'request.error': 'State read failed',
+        'tab.persona': 'Persona',
+        'console.manage': 'Manage cards',
+        'console.manageTitle': 'Overview cards',
+        'console.manageHint': 'Overview shows only the cards you added. Unadded or removed cards take no space and trigger no extra reads.',
+        'console.hideManager': 'Hide card manager',
+        'console.directory': 'Available cards',
+        'console.add': 'Add',
+        'console.added': 'Added',
+        'console.remove': 'Remove',
+        'console.up': 'Move up',
+        'console.down': 'Move down',
+        'console.selected': 'Display order',
+        'console.emptyTitle': 'Your overview is empty',
+        'console.empty': 'No cards added yet. Pick one from the directory when you need it; nothing is shown until you add it.',
+        'console.cleared': 'You cleared your overview. You can add cards again at any time.',
+        'console.noWorkspace': 'No layout can be bound to a Host workspace; without a clear identity this will not reuse another workspace or fish layout.',
+        'console.unavailable': 'The card layout could not be read; no cards are shown.',
+        'console.restoreLegacy': 'Restore the old fixed overview',
+        'console.restoreLegacyHint': 'Only when you click. New installs never get the old cards automatically.',
+        'console.clearAll': 'Clear overview',
+        'console.clearedTitle': 'Overview cleared',
+        'console.actionFailed': 'Card layout action failed: {reason}',
+        'console.general': 'General',
+        'console.skipUnknown': 'Safely skipped {count} unknown cards.',
+        'console.cardError': 'This card could not be read; the other cards continue to work.',
+        'console.retry': 'Retry',
+        'console.availabilityFailed': '{count} card(s) failed the availability check and were omitted from the directory.',
+        'console.moodUserCount': '{count} user self-reports',
+        'console.moodAgentOn': 'Agent enabled',
+        'console.moodAgentOff': 'Agent disabled',
+        'console.moodAgentUnknown': 'Agent state unknown',
+        'console.moodDerived': 'Agent derived: valence {valence} · energy {energy} · tension {tension}',
+        'console.personaSaved': 'Saved; awaiting host attachment',
+        'console.personaAttached': 'Attached; not yet verified as effective',
+        'console.personaVerified': 'Verified effective',
+        'console.personaEmpty': 'No persona configured',
+        'console.personaHelp': '{sources} sources · {prefs} long-term preferences',
+        'console.routineValid': '{sleep} – {wake} · {timeZone}',
+        'console.routineMissing': 'No A routine configured',
+        'console.card.source.desc': 'Whether the current data source is connected, with its read-only path alias.',
+        'console.card.rhythm.desc': 'rhythm.json read status; corrupt content is never shown partially.',
+        'console.card.today.desc': 'Today’s date, rest window and today plan.',
+        'console.card.heartbeat.desc': 'Read-only match status for A heartbeat or similar tasks.',
+        'console.card.delivery.desc': 'Last delivery time; no record when absent.',
+        'console.card.heartbeat-details.desc': 'The detailed read-only panel for matched heartbeat tasks.',
+        'console.card.dream.desc': 'Dream entries in shared state; no automatic dream generation.',
+        'console.card.legacy-mood.desc': 'Legacy rhythm.json.mood value; subject unconfirmed, never migrated to C.',
+        'console.card.dates.desc': 'Count and nearest date of anniversaries; no reminders or scheduling.',
+        'console.card.modules.desc': 'A–I implementation-stage summary; details live on the Modules page.',
+        'console.card.routine-summary.desc': 'Current A routine summary; does not authorize the heartbeat.',
+        'console.card.mood-summary.desc': 'C user-report count and Agent derived-state summary without source text.',
+        'console.card.persona-status.desc': 'I persona saved, attached and verified status; no persona source text.',
+        'console.card.overview-notes.desc': 'The capability and boundary notes from the old overview.',
+        'persona.loading': 'Reading persona configuration…',
+        'persona.title': 'Persona & expression',
+        'persona.subtitle': 'Protect your existing voice first, then change it through preview and confirmation. I works on its own without A or H.',
+        'persona.hostTitle': 'Saved and host attachment',
+        'persona.savedYes': 'Saved',
+        'persona.savedNo': 'Not saved',
+        'persona.attachedYes': 'Attached',
+        'persona.attachedNo': 'Not attached',
+        'persona.verifiedYes': 'Verified effective',
+        'persona.verifiedNo': 'Not verified as effective',
+        'persona.hostNote': 'Saved only means written to this plugin’s own data; attached means registered with the Host systemPrompt; verified effective means the Host assemble contains exactly one copy of this text.',
+        'persona.sourceTitle': 'Persona sources',
+        'persona.sourceHint': 'Only sources you paste or import are used; other files are never scanned. Sources sharing a section key compete by priority; locked content is never silently overwritten.',
+        'persona.sourceEmpty': 'No persona sources yet. You can also use preferences only.',
+        'persona.label': 'Source name',
+        'persona.key': 'Section key',
+        'persona.keyHint': 'Blank uses the source name; the same key marks a conflicting section.',
+        'persona.sourceText': 'Original text (keep your wording)',
+        'persona.scope': 'Scope',
+        'persona.priority': 'Priority',
+        'persona.addSource': 'Preview add source',
+        'persona.preferenceTitle': 'Confirmed long-term preferences',
+        'persona.preferenceHint': 'Only confirmed long-term changes are stored here; temporary expressions are not.',
+        'persona.preferenceEmpty': 'No confirmed long-term preferences yet.',
+        'persona.wishTitle': 'Make a wish first',
+        'persona.wishHint': 'A temporary expression never becomes a long-term rule; ambiguity is asked first. Analysis does not write; before confirming you can edit, decline or close the suggestion.',
+        'persona.wishPlaceholder': 'e.g. be concise at work, otherwise as before',
+        'persona.wishAnalyze': 'Analyze this wish',
+        'persona.wishNotSaved': 'Analysis only — nothing was written to your persona.',
+        'persona.kind.temporary': 'Temporary: only for the agreed current scope; never stored as a long-term rule.',
+        'persona.kind.long_term': 'Long-term change: still requires preview and confirmation before saving.',
+        'persona.kind.joke': 'Looks like a joke: not treated as a long-term rule.',
+        'persona.kind.ambiguous': 'Ambiguous: clarify the subject and scope first; never saved automatically.',
+        'persona.previewForPreference': 'Rephrase as a long-term preference and preview',
+        'persona.historyTitle': 'Version history',
+        'persona.historyEmpty': 'No rollback versions yet.',
+        'persona.rollback': 'Preview rollback to this version',
+        'persona.conflictsTitle': 'Section conflicts and locks',
+        'persona.conflictLine': '“{key}” has multiple sources; priority winner: {winner}',
+        'persona.conflictNone': 'No section conflicts right now.',
+        'persona.preferences': 'Long-term preferences',
+        'persona.preferenceText': 'Preference text',
+        'persona.addPreference': 'Preview add long-term preference',
+        'persona.removeSource': 'Remove source',
+        'persona.removePreference': 'Remove preference',
+        'persona.lockSource': 'Lock',
+        'persona.unlockSource': 'Unlock',
+        'persona.locked': 'Locked',
+        'persona.previewTitle': 'Review the difference',
+        'persona.confirm': 'Confirm apply',
+        'persona.cancel': 'Cancel preview',
+        'persona.applied': 'Applied and read back.',
+        'persona.effectiveTitle': 'Current effective runtime prompt',
+        'persona.effectiveEmpty': 'No runtime prompt yet; confirmed persona sources or long-term preferences will supply content.',
+        'persona.exportRedacted': 'Show redacted export',
+        'persona.exportHint': 'The export contains persona text and scope only; no internal ids, local paths or timestamps.',
+        'persona.exportCopy': 'Export text',
+        'persona.exportHide': 'Hide export',
+        'persona.scope.global': 'Global',
+        'persona.scope.work': 'Work',
+        'persona.warningShort': 'A locked section is very short; the system warns without removing or editing locked content.',
+        'persona.historyCount': '{sources} sources · {prefs} preferences',
+        'persona.actionError': 'Action failed: {code}',
+        'persona.formError': 'Please provide a name and original text.',
+        'persona.changedCount': '{count} unknown states.',
+        'persona.badge': 'I works alone',
+        'persona.raisePriority': 'Raise priority',
+        'persona.lowerPriority': 'Lower priority',
+        'persona.importTitle': 'Import preview',
+        'persona.importHint': 'Paste a redacted export; review the difference first, nothing is written before confirmation.',
+        'persona.importPreview': 'Preview import',
+        'persona.importInvalid': 'That text is not a valid Soulheart persona export.',
+        'persona.previewDiff': 'Difference and scope',
       },
     };
 
@@ -1164,6 +1443,12 @@ window.__ModuleLoader__.load({
 .soulheart-section-title{margin:0;font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 .soulheart-section-sub{margin:5px 0 0;font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .soulheart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.soulheart-console-order{display:grid;gap:8px;padding-left:20px;margin:8px 0 12px}
+.soulheart-console-order li{padding:6px 0;overflow-wrap:anywhere}
+.soulheart-console-order-actions{display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:8px}
+.soulheart-console-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:8px 0 12px}
+.soulheart-console-manager{margin-bottom:14px}
+.soulheart-console-empty{margin-top:24px}
 .soulheart-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);padding:16px;min-height:118px;box-sizing:border-box}
 .soulheart-card-label{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .soulheart-card-value{margin:8px 0 0;font-size:21px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
@@ -1221,7 +1506,7 @@ window.__ModuleLoader__.load({
 .soulheart-file-input{max-width:100%;font:inherit;font-size:12px}
 .soulheart-file-selected{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .soulheart-source-footnote{margin:16px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
-@media (max-width:640px){.soulheart-wrap{padding:22px 16px 40px}.soulheart-title{font-size:26px}.soulheart-header{gap:12px}.soulheart-mark{width:42px;height:42px;border-radius:13px}.soulheart-notice{padding:12px 13px}.soulheart-card{min-height:108px;padding:14px}.soulheart-module{min-height:0}.soulheart-card-value{font-size:19px}.soulheart-refresh{margin-left:0}}
+@media (max-width:640px){.soulheart-wrap{padding:22px 16px 40px}.soulheart-title{font-size:26px}.soulheart-header{gap:12px}.soulheart-mark{width:42px;height:42px;border-radius:13px}.soulheart-notice{padding:12px 13px}.soulheart-card{min-height:108px;padding:14px}.soulheart-module{min-height:0}.soulheart-card-value{font-size:19px}.soulheart-refresh{margin-left:0}.soulheart-console-order-actions{display:flex;margin-left:0;margin-top:5px}.soulheart-console-directory{grid-template-columns:1fr}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -1261,6 +1546,7 @@ window.__ModuleLoader__.load({
     }
 
     function primaryTask(tasks) {
+      if (!Array.isArray(tasks)) return null;
       return tasks.find((task) => task.status === 'active') || tasks[0] || null;
     }
 
@@ -1335,56 +1621,92 @@ window.__ModuleLoader__.load({
         ...lines.map((line, index) => h('div', { key: index, className: 'soulheart-card-help' }, line)));
     }
 
-    function buildOverviewCards(t, lang, data, loading, error) {
-      const state = data?.state;
-      const stateOk = state?.status === 'ok';
-      const value = stateOk ? state.data : null;
+    function isConsoleRecord(value) {
+      return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function consoleHeartbeatView(data) {
       const heartbeat = data?.heartbeat;
-      const tasks = heartbeat?.tasks || [];
-      const task = primaryTask(tasks);
+      if (!isConsoleRecord(heartbeat)) return { kind: 'invalid', tasks: [], invalidCount: 0 };
+      if (!Array.isArray(heartbeat.tasks)) return { kind: 'invalid', tasks: [], invalidCount: 0 };
+      const tasks = [];
+      let invalidCount = 0;
+      for (const task of heartbeat.tasks) {
+        if (!isConsoleRecord(task)
+          || typeof task.id !== 'string' || task.id.length === 0
+          || typeof task.title !== 'string'
+          || typeof task.status !== 'string' || task.status.length === 0) {
+          invalidCount += 1;
+          continue;
+        }
+        tasks.push(task);
+      }
+      if (heartbeat.status === 'error') return { kind: 'error', tasks: [], invalidCount };
+      if (heartbeat.status === 'unavailable') return { kind: 'unavailable', tasks: [], invalidCount };
+      if (heartbeat.status !== 'ok') {
+        if (tasks.length === 0 && invalidCount > 0) return { kind: 'invalid', tasks: [], invalidCount };
+        return { kind: 'unknown', tasks: [], invalidCount };
+      }
+      if (tasks.length > 0) return { kind: 'ok', tasks, invalidCount };
+      if (invalidCount > 0) return { kind: 'invalid', tasks: [], invalidCount };
+      return { kind: 'empty', tasks: [], invalidCount: 0 };
+    }
+
+    function requireHeartbeatView(data) {
+      const view = consoleHeartbeatView(data);
+      if (view.kind === 'invalid') throw new Error('console heartbeat data invalid');
+      return view;
+    }
+
+    function consoleHeartbeatValue(t, view) {
+      if (view.kind === 'ok') {
+        const task = primaryTask(view.tasks);
+        return task ? taskStatusText(t, task.status) : t('value.unavailable');
+      }
+      if (view.kind === 'empty') return t('heartbeat.stateEmpty');
+      if (view.kind === 'unknown') return t('heartbeat.stateUnknown');
+      if (view.kind === 'unavailable') return t('value.unavailable');
+      if (view.kind === 'error') return t('value.unreadable');
+      return t('value.unavailable');
+    }
+
+    function readStateDomain(data) {
+      const state = data?.state;
+      if (state !== undefined && state !== null && !isConsoleRecord(state)) throw new Error('console state data invalid');
+      const stateOk = state?.status === 'ok';
+      return { state, stateOk, value: stateOk ? state.data : null };
+    }
+
+    function readSourceCard({ t, data, loading, error }) {
+      const { state, stateOk } = readStateDomain(data);
       const loadingValue = t('value.loading');
       const disconnected = t('value.disconnected');
-      const noRead = t('value.notRead');
-      const unavailable = loading ? loadingValue : error ? disconnected : noRead;
-      const stateHelp = state?.source?.displayPath || t('source.none');
-
       let sourceValue;
       if (loading) sourceValue = loadingValue;
       else if (error) sourceValue = disconnected;
-      else if (state?.status === 'ok') sourceValue = t('value.connected');
+      else if (stateOk) sourceValue = t('value.connected');
       else if (state?.status === 'unconfigured') sourceValue = t('value.unconfigured');
       else sourceValue = disconnected;
-
       let sourceHelp;
-      if (state?.source?.displayPath) {
-        sourceHelp = `${state.source.displayPath} · ${sourceBasisText(t, state.source.basis)}`;
-      } else sourceHelp = t('source.none');
+      if (state?.source?.displayPath) sourceHelp = `${state.source.displayPath} · ${sourceBasisText(t, state.source.basis)}`;
+      else sourceHelp = t('source.none');
+      return { id: 'source', label: t('card.source'), value: sourceValue, help: sourceHelp };
+    }
 
-      let heartbeatValue;
-      if (loading) heartbeatValue = loadingValue;
-      else if (error) heartbeatValue = disconnected;
-      else if (heartbeat?.status === 'ok' && task) heartbeatValue = taskStatusText(t, task.status);
-      else if (heartbeat?.status === 'unavailable') heartbeatValue = t('value.unavailable');
-      else if (heartbeat?.status === 'error') heartbeatValue = t('value.unreadable');
-      else heartbeatValue = t('value.noMatch');
+    function readRhythmCard({ t, lang, data, loading, error }) {
+      const { state, stateOk } = readStateDomain(data);
+      const loadingValue = t('value.loading');
+      const disconnected = t('value.disconnected');
+      const stateHelp = state?.source?.displayPath || t('source.none');
+      let readHelp;
+      if (stateOk) readHelp = `${t('source.readOnly')} · ${t('source.lastRead')} ${formatDateTime(data.fetchedAt, lang)}`;
+      else readHelp = stateHelp;
+      return { id: 'rhythm', label: t('card.rhythm'), value: loading ? loadingValue : error ? disconnected : readStatusLabel(t, state?.status), help: readHelp };
+    }
 
-      let heartbeatHelp;
-      if (heartbeat?.status === 'ok' && task) heartbeatHelp = [task.title, t('heartbeat.matchShort')];
-      else if (heartbeat?.status === 'unavailable') heartbeatHelp = t('heartbeat.unavailable');
-      else if (heartbeat?.status === 'error') heartbeatHelp = t('heartbeat.error');
-      else if (heartbeat?.status === 'unverified') heartbeatHelp = t('heartbeat.unverified');
-
-      let deliveryValue = loading ? loadingValue : error ? disconnected : t('value.noRecord');
-      let deliveryHelp;
-      if (heartbeat?.status === 'ok' && task?.lastDelivery) {
-        deliveryValue = formatDateTime(task.lastDelivery.deliveredAt || task.lastDelivery.scheduledAt, lang);
-        deliveryHelp = t('delivery.caveat');
-      } else if (heartbeat?.status === 'unavailable') {
-        deliveryValue = t('value.unavailable');
-      } else if (heartbeat?.status === 'error') {
-        deliveryValue = t('value.unreadable');
-      }
-
+    function readTodayCard({ t, data, loading, error }) {
+      const { value } = readStateDomain(data);
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
       let todayValue = unavailable;
       let todayHelp;
       if (value) {
@@ -1392,14 +1714,86 @@ window.__ModuleLoader__.load({
         todayHelp = [`${t('sleep.window')} ${value.sleep_at} – ${value.wake_at}`];
         if (value.today_plan) todayHelp.push(`${t('today.plan')} ${value.today_plan}`);
       }
+      return { id: 'today', label: t('card.today'), value: todayValue, help: todayHelp };
+    }
 
-      let dreamValue = unavailable;
-      let moodValue = unavailable;
-      if (value) {
-        dreamValue = value.dream || t('value.noRecord');
-        moodValue = value.mood || t('value.noRecord');
+    function readRoutineSummaryCard({ t, data, loading, error }) {
+      const routine = data?.routine;
+      if (routine !== undefined && routine !== null && !isConsoleRecord(routine)) throw new Error('console routine data invalid');
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
+      let routineValue = unavailable;
+      let routineHelp = null;
+      if (!loading && !error) {
+        if (routine?.status === 'valid' && routine.config) {
+          routineValue = t('console.routineValid', {
+            sleep: routine.config.sleepAt, wake: routine.config.wakeAt, timeZone: routine.config.timeZone,
+          });
+          routineHelp = routine.forecast?.nextHeartbeatAt || routine.forecast?.nextHeartbeat || null;
+        } else if (routine?.status === 'missing') routineValue = t('console.routineMissing');
+        else if (routine?.status === 'invalid' || routine?.status === 'unreadable') routineValue = t('value.unreadable');
       }
+      return { id: 'routine-summary', label: t('card.routine'), value: routineValue, help: routineHelp };
+    }
 
+    function readHeartbeatCard({ t, data, loading, error }) {
+      if (loading) return { id: 'heartbeat', label: t('card.heartbeat'), value: t('value.loading'), help: null };
+      if (error) return { id: 'heartbeat', label: t('card.heartbeat'), value: t('value.disconnected'), help: null };
+      const view = requireHeartbeatView(data);
+      let heartbeatHelp;
+      if (view.kind === 'ok') {
+        const task = primaryTask(view.tasks);
+        heartbeatHelp = [task.title || task.id, t('heartbeat.matchShort')];
+        if (view.invalidCount > 0) heartbeatHelp.push(t('heartbeat.invalidSkipped', { count: view.invalidCount }));
+      } else if (view.kind === 'unavailable') heartbeatHelp = t('heartbeat.unavailable');
+      else if (view.kind === 'error') heartbeatHelp = t('heartbeat.error');
+      else if (view.kind === 'unknown') heartbeatHelp = t('heartbeat.unverified');
+      else if (view.kind === 'empty') heartbeatHelp = t('heartbeat.emptyHelp');
+      return { id: 'heartbeat', label: t('card.heartbeat'), value: consoleHeartbeatValue(t, view), help: heartbeatHelp };
+    }
+
+    function readDeliveryCard({ t, lang, data, loading, error }) {
+      if (loading) return { id: 'delivery', label: t('card.delivery'), value: t('value.loading'), help: null };
+      if (error) return { id: 'delivery', label: t('card.delivery'), value: t('value.disconnected'), help: null };
+      const view = requireHeartbeatView(data);
+      let deliveryValue = t('value.noRecord');
+      let deliveryHelp;
+      if (view.kind === 'ok') {
+        const task = primaryTask(view.tasks);
+        const delivered = task?.lastDelivery?.deliveredAt || task?.lastDelivery?.scheduledAt;
+        if (typeof delivered === 'string' && delivered.length > 0) {
+          deliveryValue = formatDateTime(delivered, lang);
+          deliveryHelp = t('delivery.caveat');
+        }
+      } else if (view.kind === 'unavailable') deliveryValue = t('value.unavailable');
+      else if (view.kind === 'error') deliveryValue = t('value.unreadable');
+      else if (view.kind === 'unknown') { deliveryValue = t('heartbeat.stateUnknown'); deliveryHelp = t('heartbeat.unverified'); }
+      return { id: 'delivery', label: t('card.delivery'), value: deliveryValue, help: deliveryHelp };
+    }
+
+    function readHeartbeatDetailsCard({ data, loading, error }) {
+      if (loading || error) return null;
+      return requireHeartbeatView(data);
+    }
+
+    function readDreamCard({ t, data, loading, error }) {
+      const { value } = readStateDomain(data);
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
+      let dreamValue = unavailable;
+      if (value) dreamValue = value.dream || t('value.noRecord');
+      return { id: 'dream', label: t('card.dream'), value: dreamValue, help: value ? t('dream.note') : null, text: Boolean(value && value.dream) };
+    }
+
+    function readLegacyMoodCard({ t, data, loading, error }) {
+      const { value } = readStateDomain(data);
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
+      let moodValue = unavailable;
+      if (value) moodValue = value.mood || t('value.noRecord');
+      return { id: 'legacy-mood', label: t('card.mood'), value: moodValue, help: value ? t('mood.note') : null, text: Boolean(value && value.mood) };
+    }
+
+    function readDatesCard({ t, data, loading, error }) {
+      const { value } = readStateDomain(data);
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
       let datesValue = unavailable;
       let datesHelp;
       if (value) {
@@ -1415,42 +1809,82 @@ window.__ModuleLoader__.load({
           datesHelp = upcoming ? `${t('dates.upcoming')}${upcoming.name} · ${upcoming.date}` : t('dates.noneUpcoming');
         }
       }
+      return { id: 'dates', label: t('card.dates'), value: datesValue, help: datesHelp };
+    }
 
-      let readHelp;
-      if (stateOk) readHelp = `${t('source.readOnly')} · ${t('source.lastRead')} ${formatDateTime(data.fetchedAt, lang)}`;
-      else readHelp = stateHelp;
+    function readMoodSummaryCard({ t, data, loading, error }) {
+      const mood = data?.cMoodSummary;
+      if (mood !== undefined && mood !== null && !isConsoleRecord(mood)) throw new Error('console mood summary data invalid');
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
+      let moodValue = unavailable;
+      let moodHelp = null;
+      if (!loading && !error) {
+        if (mood?.ok) {
+          const agentText = mood.agentEnabled === true ? t('console.moodAgentOn')
+            : mood.agentEnabled === false ? t('console.moodAgentOff') : t('console.moodAgentUnknown');
+          moodValue = `${t('console.moodUserCount', { count: mood.userActiveCount ?? 0 })} · ${agentText}`;
+          if (mood.agentDerived) moodHelp = t('console.moodDerived', mood.agentDerived);
+        } else moodValue = t('value.unavailable');
+      }
+      return { id: 'mood-summary', label: t('card.moodSummary'), value: moodValue, help: moodHelp };
+    }
 
+    function readPersonaStatusCard({ t, data, loading, error }) {
+      const persona = data?.personaSummary;
+      if (persona !== undefined && persona !== null && !isConsoleRecord(persona)) throw new Error('console persona summary data invalid');
+      const unavailable = loading ? t('value.loading') : error ? t('value.disconnected') : t('value.notRead');
+      let personaValue = unavailable;
+      let personaHelp = null;
+      if (!loading && !error) {
+        if (persona?.ok === true) {
+          personaValue = !persona.hasContent ? t('console.personaEmpty')
+            : persona.verified ? t('console.personaVerified')
+              : persona.attached ? t('console.personaAttached')
+                : t('console.personaSaved');
+          personaHelp = t('console.personaHelp', { sources: persona.sourceCount ?? 0, prefs: persona.preferenceCount ?? 0 });
+        } else personaValue = t('value.unavailable');
+      }
+      return { id: 'persona-status', label: t('card.persona'), value: personaValue, help: personaHelp };
+    }
+
+    function readModulesCard({ t, data }) {
+      const moduleStatus = data?.moduleStatus;
+      if (moduleStatus !== undefined && moduleStatus !== null && !isConsoleRecord(moduleStatus)) throw new Error('console module status data invalid');
       const stageCounts = { planned: 0, research: 0, partial: 0, implemented: 0 };
       for (const item of MODULES) {
         if (Object.hasOwn(stageCounts, item.capabilityStage)) stageCounts[item.capabilityStage] += 1;
       }
-      return [
-        { label: t('card.source'), value: sourceValue, help: sourceHelp },
-        { label: t('card.rhythm'), value: loading ? loadingValue : error ? disconnected : readStatusLabel(t, state?.status), help: readHelp },
-        { label: t('card.today'), value: todayValue, help: todayHelp },
-        { label: t('card.heartbeat'), value: heartbeatValue, help: heartbeatHelp },
-        { label: t('card.delivery'), value: deliveryValue, help: deliveryHelp },
-        { label: t('card.dream'), value: dreamValue, help: value ? t('dream.note') : null, text: Boolean(value && value.dream) },
-        { label: t('card.mood'), value: moodValue, help: value ? t('mood.note') : null, text: Boolean(value && value.mood) },
-        { label: t('card.dates'), value: datesValue, help: datesHelp },
-        { label: t('card.modules'), value: t('module.stageCounts', stageCounts), help: t('modules.overviewHelp') },
-      ];
+      return { id: 'modules', label: t('card.modules'), value: t('module.stageCounts', stageCounts), help: t('modules.overviewHelp') };
     }
 
-    function HeartbeatDetails({ t, lang, data, loading, error }) {
-      if (loading || error) return null;
-      const heartbeat = data?.heartbeat;
-      if (heartbeat?.status !== 'ok' || heartbeat.tasks.length === 0) return null;
+    function readOverviewNotesCard({ t, lang, data }) {
+      return { id: 'overview-notes', label: t('scope.title'), value: null, help: null, text: false, notes: true, fetchedAt: data?.fetchedAt };
+    }
 
-      return h('section', { className: 'soulheart-task-panel', 'aria-label': t('heartbeat.matchTitle') },
-        h('h3', { className: 'soulheart-section-title' }, t('heartbeat.matchTitle')),
+    const CONSOLE_CARD_READERS = {
+      source: readSourceCard, rhythm: readRhythmCard, today: readTodayCard,
+      'routine-summary': readRoutineSummaryCard, heartbeat: readHeartbeatCard, delivery: readDeliveryCard,
+      'heartbeat-details': readHeartbeatDetailsCard, dream: readDreamCard, 'legacy-mood': readLegacyMoodCard,
+      dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
+      modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
+    };
+    function HeartbeatDetails({ t, lang, model }) {
+      if (!model) return null;
+      const view = model;
+      const section = (...children) => h('section', { className: 'soulheart-task-panel', 'aria-label': t('heartbeat.matchTitle') },
+        h('h3', { className: 'soulheart-section-title' }, t('heartbeat.matchTitle')), ...children);
+      if (view.kind === 'empty') return section(h('p', { className: 'soulheart-card-help' }, t('heartbeat.detailsEmpty')));
+      if (view.kind !== 'ok') return section(h('p', { className: 'soulheart-card-help' }, consoleHeartbeatValue(t, view)));
+      return section(
         h('p', { className: 'soulheart-section-sub' }, t('heartbeat.panelSubtitle')),
-        ...heartbeat.tasks.map((task) => {
-          const nextText = task.status === 'active' && (task.scheduledAtLocal || task.scheduledAt)
-            ? formatDateTime(task.scheduledAtLocal || task.scheduledAt, lang)
+        ...view.tasks.map((task) => {
+          const nextAt = task.scheduledAtLocal || task.scheduledAt;
+          const nextText = task.status === 'active' && typeof nextAt === 'string' && nextAt
+            ? formatDateTime(nextAt, lang)
             : t('heartbeat.none');
-          const deliveryText = task.lastDelivery
-            ? formatDateTime(task.lastDelivery.deliveredAt || task.lastDelivery.scheduledAt, lang)
+          const deliveredAt = task.lastDelivery?.deliveredAt || task.lastDelivery?.scheduledAt;
+          const deliveryText = typeof deliveredAt === 'string' && deliveredAt
+            ? formatDateTime(deliveredAt, lang)
             : t('delivery.none');
           return h('div', { className: 'soulheart-task-row', key: task.id },
             h('div', { className: 'soulheart-task-head' },
@@ -1461,34 +1895,200 @@ window.__ModuleLoader__.load({
               h('span', null, `${t('heartbeat.lastDelivery')}: ${deliveryText}`)),
             h('div', { className: 'soulheart-task-owner' }, t('heartbeat.ownership')));
         }),
+        view.invalidCount > 0 ? h('p', { className: 'soulheart-card-help' }, t('heartbeat.invalidSkipped', { count: view.invalidCount })) : null,
         h('p', { className: 'soulheart-task-caveat' }, t('heartbeat.deliveryCaveat')));
     }
 
-    function Overview({ t, lang, data, loading, error, onRefresh }) {
-      const cards = buildOverviewCards(t, lang, data, loading, error);
+    class ConsoleCardBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { failed: false }; }
+      static getDerivedStateFromError() { return { failed: true }; }
+      componentDidCatch() {
+        try { console.warn('soulheart.console.card_error', { cardId: this.props.cardId || null, kind: 'render' }); } catch { /* logging is best-effort and must not repeat the failure */ }
+      }
+      render() {
+        return this.state.failed
+          ? h(ConsoleCardFailure, { t: this.props.t, onRetry: this.props.onRetry })
+          : this.props.children;
+      }
+    }
+
+    function ConsoleCardFailure({ t, onRetry }) {
+      return h('div', { className: 'soulheart-card soulheart-card-error', role: 'alert' },
+        h('div', { className: 'soulheart-card-help' }, t('console.cardError')),
+        onRetry ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: onRetry }, t('console.retry')) : null);
+    }
+
+    function ConsoleModelCard({ model }) {
+      return model ? h(Card, model) : null;
+    }
+
+    function ConsoleOverviewNotes({ t, lang, data }) {
+      return h('div', null,
+        h('div', { className: 'soulheart-two-col' },
+          h('div', { className: 'soulheart-list-card' },
+            h('h3', { className: 'soulheart-list-title' }, t('scope.title')),
+            h('ul', { className: 'soulheart-list' },
+              h('li', null, t('scope.one')), h('li', null, t('scope.two')), h('li', null, t('scope.three')))),
+          h('div', { className: 'soulheart-list-card' },
+            h('h3', { className: 'soulheart-list-title' }, t('limits.title')),
+            h('ul', { className: 'soulheart-list' },
+              h('li', null, t('limits.one')), h('li', null, t('limits.two')), h('li', null, t('limits.three'))))),
+        h('p', { className: 'soulheart-footnote' },
+          t('footnote') + (data?.fetchedAt ? ` · ${t('lastLoaded')} ${formatDateTime(data.fetchedAt, lang)}` : '')));
+    }
+
+    const CONSOLE_CARDS = [
+      { id: 'source', moduleId: 'core', titleKey: 'card.source', descriptionKey: 'console.card.source.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.source, render: ConsoleModelCard },
+      { id: 'rhythm', moduleId: 'core', titleKey: 'card.rhythm', descriptionKey: 'console.card.rhythm.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.rhythm, render: ConsoleModelCard },
+      { id: 'today', moduleId: 'core', titleKey: 'card.today', descriptionKey: 'console.card.today.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.today, render: ConsoleModelCard },
+      { id: 'routine-summary', moduleId: 'A', titleKey: 'card.routine', descriptionKey: 'console.card.routine-summary.desc', dataNeeds: ['routine'], available: () => true, read: CONSOLE_CARD_READERS['routine-summary'], render: ConsoleModelCard },
+      { id: 'heartbeat', moduleId: 'A', titleKey: 'card.heartbeat', descriptionKey: 'console.card.heartbeat.desc', dataNeeds: ['heartbeat'], available: () => true, read: CONSOLE_CARD_READERS.heartbeat, render: ConsoleModelCard },
+      { id: 'delivery', moduleId: 'A', titleKey: 'card.delivery', descriptionKey: 'console.card.delivery.desc', dataNeeds: ['heartbeat'], available: () => true, read: CONSOLE_CARD_READERS.delivery, render: ConsoleModelCard },
+      { id: 'heartbeat-details', moduleId: 'A', titleKey: 'card.heartbeatDetails', descriptionKey: 'console.card.heartbeat-details.desc', dataNeeds: ['heartbeat'], available: () => true, read: CONSOLE_CARD_READERS['heartbeat-details'], render: HeartbeatDetails },
+      { id: 'dream', moduleId: 'B', titleKey: 'card.dream', descriptionKey: 'console.card.dream.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.dream, render: ConsoleModelCard },
+      { id: 'legacy-mood', moduleId: 'C', titleKey: 'card.mood', descriptionKey: 'console.card.legacy-mood.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['legacy-mood'], render: ConsoleModelCard },
+      { id: 'dates', moduleId: 'E', titleKey: 'card.dates', descriptionKey: 'console.card.dates.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.dates, render: ConsoleModelCard },
+      { id: 'mood-summary', moduleId: 'C', titleKey: 'card.moodSummary', descriptionKey: 'console.card.mood-summary.desc', dataNeeds: ['cMoodSummary'], available: () => true, read: CONSOLE_CARD_READERS['mood-summary'], render: ConsoleModelCard },
+      { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
+      { id: 'modules', moduleId: 'core', titleKey: 'card.modules', descriptionKey: 'console.card.modules.desc', dataNeeds: ['moduleStatus'], available: () => true, read: CONSOLE_CARD_READERS.modules, render: ConsoleModelCard },
+      { id: 'overview-notes', moduleId: 'core', titleKey: 'scope.title', descriptionKey: 'console.card.overview-notes.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['overview-notes'], render: ConsoleOverviewNotes },
+    ];
+    function createConsoleCardRegistry(cards) {
+      const list = [...cards];
+      const byId = new Map();
+      for (const card of list) {
+        if (!card || typeof card.id !== 'string' || !card.id) throw new Error('console card id is required');
+        if (byId.has(card.id)) throw new Error(`duplicate console card id: ${card.id}`);
+        for (const field of ['moduleId', 'titleKey', 'descriptionKey', 'render']) if (!card[field]) throw new Error(`console card ${card.id} misses ${field}`);
+        if (!Array.isArray(card.dataNeeds) || typeof card.available !== 'function') throw new Error(`console card ${card.id} has invalid data/availability`);
+        if (card.read !== undefined && typeof card.read !== 'function') throw new Error(`console card ${card.id} has invalid read adapter`);
+        byId.set(card.id, card);
+      }
+      return Object.freeze({
+        list: Object.freeze(list), byId,
+        resolve(ids) { return (Array.isArray(ids) ? ids : []).map((id) => byId.get(id)).filter(Boolean); },
+      });
+    }
+    const CONSOLE_REGISTRY = createConsoleCardRegistry(CONSOLE_CARDS);
+    const CONSOLE_CARD_BY_ID = CONSOLE_REGISTRY.byId;
+    function readConsoleCard(def, context) {
+      if (typeof def.read !== 'function') return { ok: true, model: null };
+      try { return { ok: true, model: def.read(context) }; }
+      catch {
+        try { console.warn('soulheart.console.card_error', { cardId: def.id, kind: 'read' }); } catch { /* logging is best-effort */ }
+        return { ok: false, model: null };
+      }
+    }
+
+    function consoleCardAvailability(def, data) {
+      try { return { ok: true, available: Boolean(def.available(data)) }; }
+      catch {
+        try { console.warn('soulheart.console.card_error', { cardId: def.id, kind: 'availability' }); } catch { /* logging is best-effort */ }
+        return { ok: false, available: false };
+      }
+    }
+
+    function ConsoleManager({ t, layout, onAction, busy, actionError, data }) {
+      const selected = layout.selectedCardIds;
+      const availability = CONSOLE_CARDS.map((card) => ({ card, ...consoleCardAvailability(card, data) }));
+      const available = availability.filter((entry) => entry.ok && entry.available).map((entry) => entry.card);
+      const availabilityFailed = availability.filter((entry) => !entry.ok).length;
+      const unknownCount = selected.filter((id) => !CONSOLE_CARD_BY_ID.has(id)).length;
+      return h('section', { className: 'soulheart-source-card soulheart-console-manager', 'aria-label': t('console.manageTitle') },
+        h('h3', { className: 'soulheart-source-title' }, t('console.manageTitle')),
+        h('p', { className: 'soulheart-source-copy' }, t('console.manageHint')),
+        actionError ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, actionError) : null,
+        availabilityFailed > 0 ? h('p', { className: 'soulheart-card-help', role: 'status' }, t('console.availabilityFailed', { count: availabilityFailed })) : null,
+        unknownCount > 0 ? h('p', { className: 'soulheart-card-help' }, t('console.skipUnknown', { count: unknownCount })) : null,
+        h('h4', { className: 'soulheart-source-title' }, t('console.selected')),
+        selected.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, layout.state === 'cleared' ? t('console.cleared') : t('console.empty'))
+          : h('ol', { className: 'soulheart-console-order' }, ...selected.map((id, index) => {
+            const def = CONSOLE_CARD_BY_ID.get(id);
+            if (!def) return null;
+            return h('li', { key: id },
+              h('span', null, t(def.titleKey)),
+              h('span', { className: 'soulheart-console-order-actions' },
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || index === 0, onClick: () => onAction('move', { cardId: id, direction: 'up' }) }, t('console.up')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || index === selected.length - 1, onClick: () => onAction('move', { cardId: id, direction: 'down' }) }, t('console.down')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => onAction('remove', { cardId: id }) }, t('console.remove'))));
+          })),
+        h('h4', { className: 'soulheart-source-title' }, t('console.directory')),
+        h('div', { className: 'soulheart-console-directory' }, ...available.map((def) => {
+          const added = selected.includes(def.id);
+          return h('article', { key: def.id, className: 'soulheart-list-card' },
+            h('div', { style: { display: 'flex', gap: '10px', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap' } },
+              h('strong', null, t(def.titleKey)),
+              h('span', { className: 'soulheart-pill' }, added ? t('console.added') : (def.moduleId === 'core' ? t('console.general') : def.moduleId))),
+            h('p', { className: 'soulheart-card-help' }, t(def.descriptionKey)),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || added, onClick: () => onAction('add', { cardId: def.id }) }, added ? t('console.added') : t('console.add')));
+        })),
+        selected.length > 0 ? h('div', { style: { marginTop: '8px' } },
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => onAction('clear', {}) }, t('console.clearAll'))) : null,
+        h('div', { className: 'soulheart-console-legacy' },
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !layout.legacyCardIds?.length, onClick: () => onAction('restoreLegacy', {}) }, t('console.restoreLegacy')),
+          h('p', { className: 'soulheart-card-help' }, t('console.restoreLegacyHint'))));
+    }
+
+    function Overview({ t, lang, data, loading, error, onRefresh, call }) {
       const notice = deriveNotice(t, data, loading, error);
+      const [layout, setLayout] = React.useState(data?.console ?? null);
+      const [managing, setManaging] = React.useState(false);
+      const [busy, setBusy] = React.useState(false);
+      const [actionError, setActionError] = React.useState('');
+      const [retryTick, setRetryTick] = React.useState(0);
+      React.useEffect(() => { setLayout(data?.console ?? null); }, [data?.console?.scopeKey, data?.console?.revision, data?.console?.state]);
+      if (!call) return null;
+
+      async function layoutAction(action, payload) {
+        if (busy || !layout || layout.ok !== true) return;
+        setBusy(true); setActionError('');
+        try {
+          const value = await call(`console.${action}`, {
+            ...payload, workspaceId: layout.workspaceId, expectedRevision: layout.revision,
+          });
+          if (value?.ok && value.layout) { setLayout(value.layout); }
+          else if (value?.current) { setLayout(value.current); setActionError(t('console.actionFailed', { reason: value.code || 'unknown' })); }
+          else setActionError(t('console.actionFailed', { reason: value?.code || 'unknown' }));
+        } catch (err) {
+          setActionError(t('console.actionFailed', { reason: err instanceof Error ? err.message : String(err) }));
+        } finally { setBusy(false); }
+      }
+
+      if (layout && layout.ok === true && layout.selectedCardIds.length === 0 && !managing) {
+        return h('div', { role: 'tabpanel', id: 'soulheart-tab-overview', 'aria-labelledby': 'soulheart-tab-button-overview' },
+          (error || loading) ? h(Notice, { t, notice, loading, onRefresh }) : null,
+          h('section', { className: 'soulheart-list-card soulheart-console-empty', style: { marginTop: '24px' } },
+            h('h2', { className: 'soulheart-section-title' }, t(layout.state === 'cleared' ? 'console.clearedTitle' : 'console.emptyTitle')),
+            h('p', { className: 'soulheart-section-sub' }, t(layout.state === 'cleared' ? 'console.cleared' : 'console.empty')),
+            h('button', { type: 'button', className: 'soulheart-button', onClick: () => setManaging(true) }, t('console.manage'))));
+      }
+
+      const selected = layout?.ok === true ? CONSOLE_REGISTRY.resolve(layout.selectedCardIds) : [];
+      function retryCard() {
+        setRetryTick((value) => value + 1);
+        if (typeof onRefresh === 'function') onRefresh();
+      }
       return h('div', { role: 'tabpanel', id: 'soulheart-tab-overview', 'aria-labelledby': 'soulheart-tab-button-overview' },
         h(Notice, { t, notice, loading, onRefresh }),
         h('div', { className: 'soulheart-section-head', style: { marginTop: '24px' } },
           h('h2', { className: 'soulheart-section-title' }, t('overview.title')),
           h('p', { className: 'soulheart-section-sub' }, t('overview.subtitle'))),
-        h('div', { className: 'soulheart-grid' }, cards.map((card) => h(Card, { key: card.label, ...card }))),
-        h(HeartbeatDetails, { t, lang, data, loading, error }),
-        h('div', { className: 'soulheart-two-col' },
-          h('div', { className: 'soulheart-list-card' },
-            h('h3', { className: 'soulheart-list-title' }, t('scope.title')),
-            h('ul', { className: 'soulheart-list' },
-              h('li', null, t('scope.one')),
-              h('li', null, t('scope.two')),
-              h('li', null, t('scope.three')))),
-          h('div', { className: 'soulheart-list-card' },
-            h('h3', { className: 'soulheart-list-title' }, t('limits.title')),
-            h('ul', { className: 'soulheart-list' },
-              h('li', null, t('limits.one')),
-              h('li', null, t('limits.two')),
-              h('li', null, t('limits.three'))))),
-        h('p', { className: 'soulheart-footnote' },
-          t('footnote') + (data?.fetchedAt ? ` · ${t('lastLoaded')} ${formatDateTime(data.fetchedAt, lang)}` : '')));
+        layout?.ok === true
+          ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' } },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setManaging((value) => !value), 'aria-expanded': managing }, t(managing ? 'console.hideManager' : 'console.manage')))
+          : h('div', { className: 'soulheart-migration-note' }, t(layout ? 'console.unavailable' : 'console.noWorkspace')),
+        managing && layout?.ok === true
+          ? h(ConsoleManager, { t, layout, onAction: layoutAction, busy, actionError, data })
+          : null,
+        selected.length > 0
+          ? h('div', { className: 'soulheart-grid' }, ...selected.map((def) => {
+            const Renderer = def.render;
+            const read = readConsoleCard(def, { t, lang, data, loading, error });
+            return h(ConsoleCardBoundary, { key: `${def.id}:${data?.fetchedAt || ''}:${retryTick}`, t, cardId: def.id, onRetry: retryCard },
+              read.ok ? h(Renderer, { t, lang, data, loading, error, model: read.model }) : h(ConsoleCardFailure, { t, onRetry: retryCard }));
+          }))
+          : null);
     }
 
     function Modules({ t, lang, data }) {
@@ -2895,6 +3495,242 @@ window.__ModuleLoader__.load({
       h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, historyWarnings: data.historyWarnings, call, onSnapshot })));
     }
 
+    function PersonaPanel({ t, lang, call }) {
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [wishText, setWishText] = React.useState('');
+      const [wish, setWish] = React.useState(null);
+      const [exportText, setExportText] = React.useState('');
+      const [exportVisible, setExportVisible] = React.useState(false);
+      const [importText, setImportText] = React.useState('');
+      const [sourceDraft, setSourceDraft] = React.useState({ label: '', key: '', scope: 'global', priority: '100', text: '' });
+      const [preferenceText, setPreferenceText] = React.useState('');
+      const [preferenceScope, setPreferenceScope] = React.useState('global');
+
+      async function load() {
+        setLoading(true); setError('');
+        try {
+          const value = await call('persona.view', {});
+          if (value?.ok !== true) { setView(null); setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
+          setView(value);
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setLoading(false); }
+      }
+      React.useEffect(() => { load(); }, []);
+
+      async function review(action, input) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('persona.preview', { action, input });
+          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          else setPreview(value);
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setBusy(false); }
+      }
+
+      async function confirmPreview() {
+        if (!preview || busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('persona.apply', { planId: preview.planId, confirmationToken: preview.confirmationToken });
+          if (value?.ok !== true) { setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
+          setView(value.view); setPreview(null); setMessage(t('persona.applied')); setWish(null);
+          if (value.view?.history && preview.action === 'source-add') setSourceDraft({ label: '', key: '', scope: 'global', priority: '100', text: '' });
+          if (preview.action === 'preference-add') setPreferenceText('');
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setBusy(false); }
+      }
+
+      async function cancelPreview() {
+        if (!preview || busy) return;
+        setBusy(true); setError('');
+        try {
+          const value = await call('persona.cancel', { planId: preview.planId });
+          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          else { setPreview(null); setMessage(''); }
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setBusy(false); }
+      }
+
+      async function analyzeWish() {
+        if (busy || !wishText.trim()) return;
+        setBusy(true); setError(''); setMessage(''); setWish(null);
+        try {
+          const value = await call('persona.wish', { text: wishText });
+          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          else setWish(value);
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setBusy(false); }
+      }
+
+      async function showExport() {
+        if (busy) return;
+        setBusy(true); setError('');
+        try {
+          const value = await call('persona.export', {});
+          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          else { setExportText(JSON.stringify(value.document, null, 2)); setExportVisible(true); }
+        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
+        finally { setBusy(false); }
+      }
+
+      const disabled = busy || loading;
+      const field = (id, label, kind, value, setter, placeholder = '') => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        kind === 'textarea'
+          ? h('textarea', { id, className: 'soulheart-input', rows: 3, value, onChange: setter, disabled, placeholder })
+          : h('input', { id, className: 'soulheart-input', type: 'text', value, onChange: setter, disabled, placeholder }));
+      const panelProps = { role: 'tabpanel', className: 'soulheart-section', id: 'soulheart-tab-persona', 'aria-labelledby': 'soulheart-tab-button-persona' };
+      const head = h('div', { className: 'soulheart-section-head' },
+        h('h2', { className: 'soulheart-section-title' }, t('persona.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('persona.subtitle')));
+      if (loading) return h('div', panelProps, head, h('p', { className: 'soulheart-section-sub' }, t('persona.loading')));
+      if (!view) {
+        return h('div', panelProps, head,
+          error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+          h('button', { type: 'button', className: 'soulheart-button', onClick: load, disabled }, t('refresh')));
+      }
+
+      const hasContent = Boolean(view.effectivePrompt);
+      const host = view.host || {};
+      const lines = [];
+      if (message) lines.push(h('div', { key: 'message', className: 'soulheart-message soulheart-message-ok', role: 'status' }, message));
+      if (error) lines.push(h('div', { key: 'error', className: 'soulheart-message soulheart-message-error', role: 'alert' }, error));
+
+      const hostSection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.hostTitle')),
+        h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, hasContent ? t('persona.savedYes') : t('persona.savedNo')),
+        h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, host.attached ? t('persona.attachedYes') : t('persona.attachedNo')),
+        h('p', { className: 'soulheart-pill', style: { display: 'inline-block' } }, host.verified ? t('persona.verifiedYes') : t('persona.verifiedNo')),
+        h('p', { className: 'soulheart-source-footnote' }, t('persona.hostNote')),
+        host.reason ? h('p', { className: 'soulheart-card-help' }, String(host.reason)) : null);
+
+      const sourceForm = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.sourceTitle')),
+        h('p', { className: 'soulheart-source-copy' }, t('persona.sourceHint')),
+        h('div', { style: { display: 'grid', gap: '4px' } },
+          field('soulheart-persona-label', t('persona.label'), 'input', sourceDraft.label, (event) => setSourceDraft({ ...sourceDraft, label: event.target.value })),
+          field('soulheart-persona-key', t('persona.key'), 'input', sourceDraft.key, (event) => setSourceDraft({ ...sourceDraft, key: event.target.value }), t('persona.keyHint')),
+          field('soulheart-persona-priority', t('persona.priority'), 'input', sourceDraft.priority, (event) => setSourceDraft({ ...sourceDraft, priority: event.target.value })),
+          h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-persona-scope' }, t('persona.scope')),
+            h('select', { id: 'soulheart-persona-scope', className: 'soulheart-input', value: sourceDraft.scope, disabled, onChange: (event) => setSourceDraft({ ...sourceDraft, scope: event.target.value }) },
+              h('option', { value: 'global' }, t('persona.scope.global')), h('option', { value: 'work' }, t('persona.scope.work')))),
+          field('soulheart-persona-text', t('persona.sourceText'), 'textarea', sourceDraft.text, (event) => setSourceDraft({ ...sourceDraft, text: event.target.value }))),
+        h('button', {
+          type: 'button', className: 'soulheart-button', disabled,
+          onClick: () => {
+            if (!sourceDraft.label.trim() || !sourceDraft.text.trim()) { setError(t('persona.formError')); return; }
+            review('source-add', { ...sourceDraft, priority: Number(sourceDraft.priority) });
+          },
+        }, t('persona.addSource')));
+
+      const sources = view.sources.map((source) => (
+        h('li', { key: source.id, className: 'soulheart-source-card', style: { marginTop: '10px' } },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+            h('strong', null, source.label),
+            h('span', { className: 'soulheart-pill' }, `${t(`persona.scope.${source.scope}`)} · ${source.priority}${source.locked ? ' · ' + t('persona.locked') : ''}`)),
+          h('p', { className: 'soulheart-card-help' }, `#${source.key}${source.fileName ? ' · ' + source.fileName : ''}`),
+          h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '8px 0' } }, source.text),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('source-lock', { sourceId: source.id, locked: !source.locked }) }, t(source.locked ? 'persona.unlockSource' : 'persona.lockSource')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('source-priority', { sourceId: source.id, priority: Math.min(1000, source.priority + 10) }) }, t('persona.raisePriority')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('source-priority', { sourceId: source.id, priority: Math.max(0, source.priority - 10) }) }, t('persona.lowerPriority')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('source-remove', { sourceId: source.id }) }, t('persona.removeSource')))
+        )
+      ));
+
+      const preferencesSection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.preferenceTitle')),
+        h('p', { className: 'soulheart-source-copy' }, t('persona.preferenceHint')),
+        view.preferences.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('persona.preferenceEmpty'))
+          : h('ul', { className: 'soulheart-list' }, ...view.preferences.map((pref) => h('li', { key: pref.id },
+            `${pref.text} · ${t(`persona.scope.${pref.scope}`)} `,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('preference-remove', { preferenceId: pref.id }) }, t('persona.removePreference'))))),
+        h('div', { style: { display: 'grid', gap: '4px', marginTop: '8px' } },
+          field('soulheart-persona-preference', t('persona.preferenceText'), 'input', preferenceText, (event) => setPreferenceText(event.target.value)),
+          h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-persona-preference-scope' }, t('persona.scope')),
+            h('select', { id: 'soulheart-persona-preference-scope', className: 'soulheart-input', value: preferenceScope, disabled, onChange: (event) => setPreferenceScope(event.target.value) },
+              h('option', { value: 'global' }, t('persona.scope.global')), h('option', { value: 'work' }, t('persona.scope.work'))))),
+        h('button', { type: 'button', className: 'soulheart-button', disabled, onClick: () => { if (preferenceText.trim()) review('preference-add', { text: preferenceText, scope: preferenceScope }); } }, t('persona.addPreference')));
+
+      const wishBtns = [];
+      if (wish?.kind === 'long_term') wishBtns.push(h('button', { key: 'pref', type: 'button', className: 'soulheart-button', disabled, onClick: () => review('preference-add', { text: wishText, scope: wish.scope === 'work' ? 'work' : 'global' }) }, t('persona.previewForPreference')));
+      wishBtns.push(h('button', { key: 'close', type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => setWish(null) }, t('persona.cancel')));
+      const wishSection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.wishTitle')),
+        h('p', { className: 'soulheart-source-copy' }, t('persona.wishHint')),
+        field('soulheart-persona-wish', t('persona.wishTitle'), 'textarea', wishText, (event) => { setWishText(event.target.value); setWish(null); }, t('persona.wishPlaceholder')),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+          h('button', { type: 'button', className: 'soulheart-button', disabled, onClick: analyzeWish }, t('persona.wishAnalyze'))),
+        wish ? h('div', { style: { marginTop: '8px' } },
+          h('p', { className: 'soulheart-source-copy' }, t(`persona.kind.${wish.kind}`)),
+          h('p', { className: 'soulheart-card-help' }, wish.summary || ''),
+          h('p', { className: 'soulheart-source-footnote' }, t('persona.wishNotSaved')),
+          ...wishBtns) : null);
+
+      const conflictsSection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.conflictsTitle')),
+        view.conflicts.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('persona.conflictNone'))
+          : h('ul', { className: 'soulheart-list' }, ...view.conflicts.map((item, index) => h('li', { key: `${item.scope}-${item.key}-${index}` }, t('persona.conflictLine', { key: item.key, winner: item.winner })))),
+        view.warnings.some((item) => item.code === 'locked-section-too-short') ? h('p', { className: 'soulheart-migration-note' }, t('persona.warningShort')) : null,
+        h('details', { style: { marginTop: '10px' } },
+          h('summary', { className: 'soulheart-field-label' }, t('persona.effectiveTitle')),
+          view.effectivePrompt ? h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, view.effectivePrompt) : h('p', { className: 'soulheart-source-copy' }, t('persona.effectiveEmpty'))));
+
+      const historySection = h('section', { className: 'soulheart-source-card' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.historyTitle')),
+        view.history.length === 0
+          ? h('p', { className: 'soulheart-source-copy' }, t('persona.historyEmpty'))
+          : h('ul', { className: 'soulheart-list' }, ...view.history.map((entry) => h('li', { key: `${entry.revision}-${entry.action}` },
+            `${entry.revision} · ${entry.action || '—'} · ${entry.summary || ''} `,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: () => review('rollback', { revision: entry.revision }) }, t('persona.rollback'))))));
+
+      const transferSection = h('section', { className: 'soulheart-source-card' },
+        h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: exportVisible ? () => setExportVisible(false) : showExport }, t(exportVisible ? 'persona.exportHide' : 'persona.exportRedacted')),
+        h('p', { className: 'soulheart-card-help' }, t('persona.exportHint')),
+        exportVisible ? h('textarea', { readOnly: true, rows: 6, className: 'soulheart-input', value: exportText, 'aria-label': t('persona.exportCopy') }) : null,
+        h('h4', { className: 'soulheart-source-title' }, t('persona.importTitle')),
+        h('p', { className: 'soulheart-card-help' }, t('persona.importHint')),
+        field('soulheart-persona-import', t('persona.importTitle'), 'textarea', importText, (event) => setImportText(event.target.value)),
+        h('button', {
+          type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled,
+          onClick: () => { try { const document = JSON.parse(importText); review('import', { document }); } catch { setError(t('persona.importInvalid')); } },
+        }, t('persona.importPreview')));
+
+      const previewCard = preview ? h('section', { className: 'soulheart-source-card', role: 'status' },
+        h('h3', { className: 'soulheart-source-title' }, t('persona.previewTitle')),
+        h('p', { className: 'soulheart-source-copy' }, preview.summary || ''),
+        h('details', { open: true }, h('summary', { className: 'soulheart-field-label' }, t('persona.previewDiff')),
+          h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, JSON.stringify(preview.diff, null, 2))),
+        h('p', { className: 'soulheart-source-footnote' }, t('persona.wishNotSaved')),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          h('button', { type: 'button', className: 'soulheart-button', disabled, onClick: confirmPreview }, t('persona.confirm')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: cancelPreview }, t('persona.cancel')))) : null;
+
+      return h('div', panelProps,
+        head,
+        ...lines,
+        h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginBottom: '10px' } }, t('persona.badge')),
+        previewCard,
+        hostSection,
+        wishSection,
+        preferencesSection,
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, t('persona.sourceTitle')),
+          view.sources.length === 0 ? h('p', { className: 'soulheart-source-copy' }, t('persona.sourceEmpty')) : h('ul', { className: 'soulheart-list', style: { listStyle: 'none', padding: 0 } }, ...sources),
+          sourceForm),
+        conflictsSection,
+        historySection,
+        transferSection);
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -2903,6 +3739,7 @@ window.__ModuleLoader__.load({
       const isSource = activeTab === 'source';
       const isRoutine = activeTab === 'routine';
       const isMood = activeTab === 'mood';
+      const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
@@ -2913,7 +3750,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'soulheart-kicker' }, t('header.kicker')),
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
-            h('span', { className: 'soulheart-badge' }, t(/-[0-9A-Za-z]/.test(VERSION) ? 'header.badgeCandidate' : 'header.badge') + ' · ' + VERSION)),
+      h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
           h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria') },
             h('button', {
               type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab',
@@ -2936,6 +3773,11 @@ window.__ModuleLoader__.load({
               onClick: () => setTab('mood'),
             }, t('tab.mood')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
+              onClick: () => setTab('persona'),
+            }, t('tab.persona')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
               onClick: () => setTab('source'),
@@ -2948,11 +3790,13 @@ window.__ModuleLoader__.load({
           isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
-              ? h(Overview, { t, lang, data, loading, error, onRefresh })
+              ? h(Overview, { t, lang, data, loading, error, onRefresh, call })
               : isRoutine
                 ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
                 : isMood
                   ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })
+                  : isPersona
+                    ? h(PersonaPanel, { t, lang, call })
                   : isSource
                     ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
                     : h(Modules, { t, lang, data })));
@@ -2961,6 +3805,7 @@ window.__ModuleLoader__.load({
     const plugin = {
       name: 'soulheart-prototype-client',
       inject: ['slots', 'locale', 'connection'],
+      __consoleRegistry: Object.freeze({ cards: CONSOLE_CARDS, createRegistry: createConsoleCardRegistry, readCard: readConsoleCard, heartbeatView: consoleHeartbeatView, cardAvailability: consoleCardAvailability }),
 
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICTIONARY), 'soulheart.locale');

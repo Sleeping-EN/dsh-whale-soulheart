@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -156,6 +156,58 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
                 return await mood.service.listBackups(workspace);
+              };
+            }
+            if (persona) {
+              handlers['persona.view'] = async () => await persona.view();
+              handlers['persona.wish'] = async (payload) => persona.summarizeWish(payload?.text);
+              handlers['persona.preview'] = async (payload) => await persona.previewAction(
+                payload?.action, payload?.input ?? {}, { entry: 'dashboard', actor: 'user' },
+              );
+              handlers['persona.apply'] = async (payload) => await persona.applyPlanFromDashboard(payload?.planId, {
+                confirmationToken: payload?.confirmationToken,
+              });
+              handlers['persona.cancel'] = async (payload) => persona.cancel(payload?.planId);
+              handlers['persona.export'] = async () => persona.exportRedacted();
+            }
+            if (consoleLayout && mood) {
+              const consoleWorkspace = async (payload) => {
+                if (typeof payload?.workspaceId === 'string' && payload.workspaceId.length > 0) {
+                  return await mood.workspaces.getById(payload.workspaceId);
+                }
+                return await mood.workspaces.defaultWorkspace();
+              };
+              const consoleFail = () => ({ ok: false, code: 'workspace-unavailable' });
+              handlers['console.workspaces'] = async () => {
+                const workspaces = (await mood.workspaces.list()).map((workspace) => ({
+                  id: workspace.id, root: workspace.root, title: workspace.title ?? null,
+                }));
+                const fallback = await mood.workspaces.defaultWorkspace();
+                return { ok: true, workspaces, defaultWorkspaceId: fallback?.id ?? null };
+              };
+              handlers['console.view'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.view(workspace) : consoleFail();
+              };
+              handlers['console.add'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.add(workspace, payload?.cardId, { expectedRevision: payload?.expectedRevision }) : consoleFail();
+              };
+              handlers['console.remove'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.remove(workspace, payload?.cardId, { expectedRevision: payload?.expectedRevision }) : consoleFail();
+              };
+              handlers['console.move'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.move(workspace, payload?.cardId, payload?.direction, { expectedRevision: payload?.expectedRevision }) : consoleFail();
+              };
+              handlers['console.clear'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.clear(workspace, { expectedRevision: payload?.expectedRevision }) : consoleFail();
+              };
+              handlers['console.restoreLegacy'] = async (payload) => {
+                const workspace = await consoleWorkspace(payload);
+                return workspace ? await consoleLayout.restoreLegacy(workspace, { expectedRevision: payload?.expectedRevision }) : consoleFail();
               };
             }
             const handler = Object.prototype.hasOwnProperty.call(handlers, call.method) ? handlers[call.method] : undefined;

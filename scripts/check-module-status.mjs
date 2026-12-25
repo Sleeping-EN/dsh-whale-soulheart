@@ -6,7 +6,7 @@
  * Wiki source snapshot each carry a machine-readable block. A future change
  * to any one module must update all four or this check fails.
  *
- * The repository copy of the Wiki page is docs/4.3/wiki-scope-and-status.md.
+ * The repository copy of the Wiki page is docs/4.4/wiki-scope-and-status.md.
  * An actual local Wiki checkout can additionally be verified by passing
  * --wiki <dir> (or SOULHEART_WIKI_DIR); the script compares that file with the
  * repository snapshot byte-for-normalized-newline.
@@ -21,11 +21,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER_RE = /<!--\s*soulheart:module-status:v1\s*\r?\n([\s\S]*?)\r?\n-->/g;
 const STAGES = new Set(Object.keys(MODULE_CAPABILITY_STAGES));
 const LABELS = Object.fromEntries(Object.entries(MODULE_CAPABILITY_STAGES).map(([id, stage]) => [id, stage.label.zh]));
+export const EXPECTED_MODULE_IDS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
 const SOURCES = [
   'README.md',
   'README.en.md',
   'docs/a-h-module-status.md',
-  'docs/4.3/wiki-scope-and-status.md',
+  'docs/4.4/wiki-scope-and-status.md',
 ];
 const STALE = [
   '文档协议 · 未接入',
@@ -48,7 +49,7 @@ export function extractModuleStatus(text) {
   const issues = [];
   for (const line of matches[0][1].split(/\r?\n/)) {
     if (line.trim() === '') continue;
-    const m = /^([A-H])=(planned|research|partial|implemented)$/.exec(line.trim());
+    const m = /^([A-Z])=(planned|research|partial|implemented)$/.exec(line.trim());
     if (!m) { issues.push(`malformed marker line: ${line.trim()}`); continue; }
     if (Object.hasOwn(map, m[1])) issues.push(`duplicate module id ${m[1]}`);
     map[m[1]] = m[2];
@@ -64,7 +65,8 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
   const validation = validateModulesManifest(manifest);
   if (!validation.ok) issues.push('protocol/modules.json: ' + validation.issues.map((entry) => `${entry.path} ${entry.code}`).join('; '));
   const expected = Object.fromEntries((manifest.modules ?? []).map((module) => [module.id, module.capabilityStage]));
-  if (Object.keys(expected).join(',') !== 'A,B,C,D,E,F,G,H') issues.push('manifest must contain exactly modules A–H in order');
+  const manifestIds = Object.keys(expected);
+  if (manifestIds.join(',') !== EXPECTED_MODULE_IDS.join(',')) issues.push(`manifest must contain exactly modules ${EXPECTED_MODULE_IDS.join('–')} in order`);
   for (const [id, stage] of Object.entries(expected)) if (!STAGES.has(stage)) issues.push(`manifest ${id} has invalid capabilityStage ${stage}`);
 
   const parsed = {};
@@ -75,6 +77,7 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
     const got = extractModuleStatus(text);
     if (!got.ok) { issues.push(`${rel}: ${got.issues.join('; ')}`); continue; }
     parsed[rel] = got.map;
+    if (Object.keys(got.map).join(',') !== manifestIds.join(',')) issues.push(`${rel}: marker order/ids must match manifest order`);
     for (const [id, stage] of Object.entries(expected)) {
       if (got.map[id] !== stage) issues.push(`${rel}: ${id}=${got.map[id] ?? 'missing'} does not match manifest ${id}=${stage}`);
     }
@@ -107,7 +110,7 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
   }
 
   let wikiChecked = null;
-  const snapshotPath = path.join(root, 'docs/4.3/wiki-scope-and-status.md');
+  const snapshotPath = path.join(root, 'docs/4.4/wiki-scope-and-status.md');
   if (wikiDir) {
     const pagePath = path.join(path.resolve(wikiDir), 'Scope-and-Status.md');
     if (!exists(pagePath)) issues.push(`Wiki checkout has no Scope-and-Status.md: ${pagePath}`);
@@ -115,7 +118,7 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
       const page = normalize(readFile(pagePath));
       const snapshot = exists(snapshotPath) ? normalize(readFile(snapshotPath)) : '';
       wikiChecked = pagePath;
-      if (page !== snapshot) issues.push('actual Wiki Scope-and-Status.md differs from docs/4.3/wiki-scope-and-status.md snapshot');
+    if (page !== snapshot) issues.push('actual Wiki Scope-and-Status.md differs from docs/4.4/wiki-scope-and-status.md snapshot');
       const got = extractModuleStatus(page);
       if (!got.ok) issues.push(`Wiki page: ${got.issues.join('; ')}`);
     }

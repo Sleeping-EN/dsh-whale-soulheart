@@ -8,6 +8,32 @@
 >
 > 1.x 条目依据 2026-12-17 的原始更新日志整理；2.0–3.1 依据 2026-12-19 的 V3.1 主文档与各次实际改动记录整理。早期版本曾用名「人类作息心跳」「心跳协议」「灵魂与心」，现统一使用 Soulheart（`dsh-whale-soulheart`）。
 
+## [4.4.0] - 2026-12-25
+
+> **2026-12-25 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.0>；npm：`dsh-whale-soulheart@4.4.0`（latest）。本版交付控制台卡片一期与 I 人设管理，不接真实 H/F/G，不改变 A 心跳授权边界。范围见 [4.4.0 Release Notes](docs/4.4/4.4.0-release-notes.md) 与 [4.4.0 用户指南](docs/4.4/4.4.0-user-guide.md)。
+
+### Added
+
+- **控制台卡片一期**：总览初始为空，仅“管理卡片”；目录展示可添加卡片的双语标题/简述/状态；可添加、移除、上移/下移并重启恢复。布局按配置/工作区/鱼身份隔离写入 `console-layouts.json`，区分未初始化与主动清空；旧版固定总览仅由用户主动恢复。支持 A、C、I 摘要及原总览信息卡片，失效 ID 安全跳过，单卡渲染错误隔离。
+- **I 人设与表达**：独立于 A/H 的 `persona-state.json`；来源名称/段落键/作用域/优先级、锁定、长期偏好、版本历史；预览→确认→回读、外部变化停止覆盖、回滚、脱敏导出与导入预览。Host `systemPrompt.section` 单一挂接，assemble 验证；区分已保存/已挂接/已验证。许愿分类覆盖临时/长期/玩笑/歧义；Agent 只可建议，写入需 Host allowed-once。
+- **A–I 模块清单**：I=implemented，无硬依赖；修正 schema/validator 的 ID 与依赖校验，拒绝重复与悬空引用；模块状态文本校验改由 manifest 驱动并显式断言 A–I。
+
+### Changed
+
+- `src/client/index.js` 总览改为注册表驱动，`HeartbeatDetails` 与旧边界说明也受卡片选择控制；模块状态页继续列出全部 A–I。新增 Persona 页与 tab。
+- 兼容与边界：I 不修改 A 作息/C 账本/旧 mood，不读无关文件；A 心跳授权、默认关闭、会话绑定不变；C 双主体继续分账；F/G/H 无新增功能。
+- 版本源、README、docs 导航、ROADMAP/versioning、模块状态与 Wiki 源稿同步到 4.4.0 正式发布状态；历史 4.3.1 文档保留原貌。
+
+### Fixed
+
+- 总览不再用一套共享 builder 构建全部模型；14 张内置卡按需读取并绑定自己的 read。心跳 `tasks` 容器与每个元素先验证，`[null, 有效项]` 保留有效项并提示忽略坏项；非数组、`[null]` 或全部无效时只让心跳相关卡局部失败。读取、渲染、可用性判断逐卡隔离，错误卡可“重试”，其他卡、目录和移除操作继续可用。
+- 心跳状态优先级：`unverified`/未知状态即使夹带 active 任务，也只显示“未确认”，不再显示已启用或已送达；`error`/`unavailable` 保留错误或不可用；`ok + []` 为无任务，`unverified + []` 为未确认。未改 Host 协议、任务、授权与 I 提示链。
+- PA3 故障隔离回归与 PA4 P2 断言纳入 `tests/console-ui.test.mjs`；文档同步 PA1 历史、PA2–PA4 补验、操作边界和 PA2 T09 计数勘误：0→1→1→1，历史 marker 不计作重复注入。
+
+### Verification
+
+- 自动化与隔离 DSH 验收见 4.4.0 验证记录（保留 PA1 原表，追加 PA2–PA4 补验与勘误）。正式发布前后的最终安装、T01–T11 实测、哈希与 CI 状态见包外正式发布报告，包内不自引用。
+
 ## [4.3.1] - 2026-12-24
 
 > **2026-12-24 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1>；npm：`dsh-whale-soulheart@4.3.1`（latest）。本版不新增业务功能，不改变 A–H 架构、数据格式或权限模型。范围见 [4.3.1 Release Notes](docs/4.3/4.3.1-release-notes.md)（[English](docs/4.3/4.3.1-release-notes.en.md)）与 [4.3.1 用户指南](docs/4.3/4.3.1-user-guide.md)。

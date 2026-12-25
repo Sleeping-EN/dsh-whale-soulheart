@@ -17,15 +17,15 @@ import { createCMoodService } from '../src/host/c-mood-service.js';
 import { makeWorkspaceIdentity } from '../src/host/c-mood-workspace.js';
 import { cMoodLedgerPaths } from '../src/host/c-mood-store.js';
 
-test('A–H have one shared four-stage vocabulary and the manifest is its canonical source', () => {
+test('A–I have one shared four-stage vocabulary and the manifest is its canonical source', () => {
   assert.deepEqual([...MODULE_CAPABILITY_STAGE_IDS], ['planned', 'research', 'partial', 'implemented']);
-  assert.equal(MODULES.length, 8);
+  assert.equal(MODULES.length, 9);
   for (const module of MODULES) {
     assert.ok(MODULE_CAPABILITY_STAGE_IDS.includes(module.capabilityStage), module.id);
     assert.ok(moduleCapabilityStage(module), module.id);
     assert.ok(module.summary.zh.length > 0 && module.summary.en.length > 0, module.id);
   }
-  assert.deepEqual(summarizeModuleStages(), { planned: 1, research: 2, partial: 3, implemented: 2 });
+  assert.deepEqual(summarizeModuleStages(), { planned: 1, research: 2, partial: 3, implemented: 3 });
   assert.equal(MODULE_CAPABILITY_STAGES.implemented.label.zh, '已实现');
   assert.equal(MODULE_CAPABILITY_STAGES.planned.label.en, 'Planned');
 });
@@ -76,6 +76,22 @@ test('C reads its current state: Agent self-state defaults to disabled, user sel
     assert.equal(status[id].runtime, 'not-applicable');
     assert.notEqual(status[id].runtime, 'disabled');
   }
+});
+
+test('I distinguishes saved, attached and verified instead of treating saved text as effective', () => {
+  let status = buildModuleStatusSnapshot({ persona: null });
+  assert.equal(status.I.runtime, 'unknown');
+  assert.equal(status.I.saved, null);
+  status = buildModuleStatusSnapshot({ persona: { ok: true, hasContent: false } });
+  assert.equal(status.I.runtime, 'empty');
+  assert.equal(status.I.saved, false);
+  status = buildModuleStatusSnapshot({ persona: { ok: true, hasContent: true, attached: false, verified: false } });
+  assert.equal(status.I.runtime, 'saved');
+  status = buildModuleStatusSnapshot({ persona: { ok: true, hasContent: true, attached: true, verified: false } });
+  assert.equal(status.I.runtime, 'attached');
+  status = buildModuleStatusSnapshot({ persona: { ok: true, hasContent: true, attached: true, verified: true } });
+  assert.equal(status.I.runtime, 'verified');
+  assert.equal(status.I.verified, true);
 });
 
 test('UI-004: a corrupt/unreadable/abnormal Agent mood ledger makes enablement unknown, never disabled', () => {

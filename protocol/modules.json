@@ -122,6 +122,21 @@
       "fields": [],
       "dependencies": [],
       "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
+    },
+    {
+      "id": "I",
+      "slug": "persona",
+      "name": { "zh": "人设与表达", "en": "Persona & expression" },
+      "summary": {
+        "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。",
+        "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt."
+      },
+      "state": "documented",
+      "capabilityStage": "implemented",
+      "requiresMemory": false,
+      "fields": [],
+      "dependencies": [],
+      "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
     }
   ]
 }

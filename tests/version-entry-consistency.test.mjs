@@ -83,18 +83,24 @@ test('check-readme rejects an old source-zip version in README', async (t) => {
   assert.match(result.stderr, /包含非当前版本的源码 zip 链接/);
 });
 
-test('released status rejects candidate wording left in README/user guide', async (t) => {
-  const dir = await makeFixture(t);
-  const baseline = checkReleaseStatus({ root: dir });
-  assert.equal(baseline.stage, 'released');
-  assert.equal(baseline.ok, true, baseline.issues.join('\n'));
-  for (const [file, wording] of [
+test('released status rejects candidate wording left in README/user guide', () => {
+  const candidateWording = new Map([
     ['README.md', '当前候选'],
     ['README.en.md', 'Current candidate'],
     [info.userGuide, '正式候选'],
     [info.userGuideEn, 'Release candidate'],
-  ]) await fsp.appendFile(path.join(dir, file), `\n${wording}\n`);
-  const released = checkReleaseStatus({ root: dir });
+  ]);
+  const releasedNotes = new Map([
+    [info.releaseNotes, `# Soulheart ${info.version} Release Notes\n\n**版本：${info.version} · 状态：已正式发布。**\n`],
+    [info.releaseNotesEn, `# Soulheart ${info.version} Release Notes\n\n**Version: ${info.version} · Status: Released.**\n`],
+  ]);
+  const readFile = (file) => {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/');
+    if (releasedNotes.has(rel)) return releasedNotes.get(rel);
+    const text = fs.readFileSync(file, 'utf8');
+    return candidateWording.has(rel) ? `${text}\n${candidateWording.get(rel)}\n` : text;
+  };
+  const released = checkReleaseStatus({ readFile });
   assert.equal(released.stage, 'released');
   assert.equal(released.ok, false);
   for (const file of ['README.md', 'README.en.md', info.userGuide, info.userGuideEn]) {

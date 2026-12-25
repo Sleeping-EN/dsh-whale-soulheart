@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { checkPackageDocs, getPackFiles, ROOT } from '../scripts/check-package-docs.mjs';
+
+const packFiles = getPackFiles();
+const read = (rel, mutate) => {
+  const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  return mutate && mutate[rel] ? mutate[rel](text) : text;
+};
+
+test('package docs: every shipped local link, anchor and image resolves in the npm allowlist', () => {
+  const result = checkPackageDocs();
+  assert.equal(result.ok, true, result.issues.join('\n'));
+  assert.ok(result.stats.links > 100, `expected a meaningful link scan, got ${result.stats.links}`);
+  assert.equal(result.stats.repoOnlyImages, 6, 'the two READMEs each reference three GitHub-only homepage images');
+});
+
+test('package docs: removing the DSH detail image is caught as a missing required resource', () => {
+  const withoutDetail = packFiles.filter((file) => file !== 'docs/DETAIL.png');
+  const result = checkPackageDocs({ files: withoutDetail });
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((issue) => issue.includes('missing required package resource: docs/DETAIL.png')));
+});
+
+test('package docs: broken local links and missing heading anchors fail', () => {
+  const broken = checkPackageDocs({ readFile: (file) => read(file, {
+    'docs/README.md': (text) => `${text}\n\n[broken link](4.4/does-not-exist.md)\n`,
+  }) });
+  assert.equal(broken.ok, false);
+  assert.ok(broken.issues.some((issue) => issue.includes('package-local link target missing: 4.4/does-not-exist.md')));
+  const badAnchor = checkPackageDocs({ readFile: (file) => read(file, {
+    'docs/README.md': (text) => `${text}\n\n[bad anchor](4.4/4.4.1-user-guide.md#this-anchor-does-not-exist)\n`,
+  }) });
+  assert.equal(badAnchor.ok, false);
+  assert.ok(badAnchor.issues.some((issue) => issue.includes('missing anchor in docs/4.4/4.4.1-user-guide.md')));
+});
+
+test('package docs: old documentation accidentally added back to the package is rejected', () => {
+  const extra = [...packFiles, 'docs/4.3/4.3.1-user-guide.md'];
+  const result = checkPackageDocs({ files: extra });
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((issue) => issue.includes('historical/unexpected docs file is shipped: docs/4.3/4.3.1-user-guide.md')));
+});
+
+test('package manifest uses an explicit docs allowlist and check includes the package docs checker', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.ok(Array.isArray(pkg.files));
+  assert.equal(pkg.files.includes('docs'), false);
+  assert.ok(pkg.files.includes('docs/README.md') && pkg.files.includes('docs/DETAIL.png'));
+  assert.match(pkg.scripts.check, /npm run package:docs:check/);
+  assert.equal(pkg.scripts['package:docs:check'], 'node scripts/check-package-docs.mjs');
+});

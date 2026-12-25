@@ -6,7 +6,7 @@
 
 ## 提交前
 
-- 请先阅读 [开始使用](docs/getting-started.md) 与 [模块清单](docs/modules.md)，确认问题不属于已知行为。
+- 请先阅读 [4.4.1 用户指南](docs/4.4/4.4.1-user-guide.md) 与 [文档导航](docs/README.md)，确认问题不属于已知行为；历史 3.x 手册只在[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)保留。
 - 请检索现有的 [Issues](https://github.com/Sleeping-EN/dsh-whale-soulheart/issues) 与 [Discussions](https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions)，避免重复。
 - 当前公开版本与功能范围以 [README](README.md) 和 [A–H 模块状态](docs/a-h-module-status.md) 为准。提交 Issue 时，请注明涉及版本、DSH 版本、平台，以及问题属于文档、示例还是插件。
 - **请勿在公开页面发布私人信息。** 任务 id、QQ 号、会话记录、记忆全文、真实日记、真实 `rhythm.json`、密钥及含个人信息的截图，均不应公开。需要举例时，可使用 `<助手名>`、`<主人>`、`<你的定时任务 id>`，或自行构造虚构数据。

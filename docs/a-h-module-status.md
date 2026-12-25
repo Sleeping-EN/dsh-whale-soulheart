@@ -1,6 +1,6 @@
 # Soulheart A–I 模块状态
 
-此表描述 **4.4.0 正式版**（2026-12-25 已发布；latest 为 4.4.0）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+此表描述 **4.4.1 正式版**（2026-12-26 已发布；latest 为 4.4.1；模块阶段继承 4.4.0，文档与安装包精简不改变本页阶段或权限语义）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -25,7 +25,7 @@ I=implemented
 
 “实现阶段”只看实现；**启用、授权、运行** 是另外三个独立事实。Dashboard 从 Host 当前快照读取它们，读不到显示“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-## 模块状态（4.3 系列）
+## 模块状态（4.4 稳定版）
 
 | 模块 | 实现阶段 | 当前范围与边界 |
 | --- | --- | --- |
@@ -47,6 +47,6 @@ I=implemented
 - **运行状态**：A 从 Host `heartbeatRuntime.phase` 映射（running / paused / off / attention / unknown）；C 从 C 当前账本视图映射（本地账本可读 / unknown）；其余显示不适用。读取失败是 unknown，不显示“未启用”。
 - **C 账本异常**：Agent 心情账本若为 `invalid-json`、`unreadable`、`incompatible-version`、`invalid-ledger` 或 `workspace-mismatch`，C 的启用状态显示“未知（无法读取）”、运行状态显示“需要处理”；C 页面明确提示账本无法读取并隐藏派生/启用/设置控件，不回退为“未启用”或基线 50。用户账本仍独立可读。
 - 本页/总览/Dashboard 只读；不自动启用、不授予权限。
-- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；Wiki 源快照见 [wiki-scope-and-status.md](4.3/wiki-scope-and-status.md)。
+- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；Wiki 源快照见 [wiki-scope-and-status.md](4.4/wiki-scope-and-status.md)。
 
-相关：[4.3.1 用户指南](4.3/4.3.1-user-guide.md) · [4.3.1 Release Notes](4.3/4.3.1-release-notes.md) · [4.3.0 规划与工程决定](4.3/4.3.0-plan.md) · [4.2.3 Release Notes](4.2/4.2.3-release-notes.md)
+相关：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（稳定版；4.4.1 不改变模块阶段）

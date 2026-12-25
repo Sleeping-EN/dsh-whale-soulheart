@@ -244,7 +244,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.4.0";
+const VERSION = "4.4.1";
 const RELEASE_STAGE = "released";
 
     const DICTIONARY = {

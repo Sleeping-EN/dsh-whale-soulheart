@@ -17,7 +17,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 test('the plugin module list comes from the shared protocol manifest', () => {
   const manifest = JSON.parse(read('protocol/modules.json'));
   assert.deepEqual(MODULES.map((module) => module.id), MODULE_IDS);
-  assert.deepEqual(MODULES.map((module) => module.id), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+  assert.deepEqual(MODULES.map((module) => module.id), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
   for (const module of MODULES) {
     assert.equal(module.state, 'documented');
     assert.ok(Array.isArray(module.fields));

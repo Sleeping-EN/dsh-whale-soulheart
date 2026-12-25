@@ -11,7 +11,7 @@ function issue(pathName, code, expected) {
 }
 
 /**
- * Validate the official A–H registration manifest and the safe defaults of
+ * Validate the official A–I registration manifest and the safe defaults of
  * this phase: no duplicate ids, only known state fields, no declared write
  * capability, and no references to missing module ids.
  */
@@ -39,7 +39,7 @@ export function validateModulesManifest(value) {
       issues.push(issue(`modules[${index}].permissions.hostCapabilities`, 'host-capability-not-enabled', 'empty array'));
     }
     for (const dependency of module.dependencies ?? []) {
-      if (/^[A-H]$/.test(dependency) && !ids.has(dependency)) {
+      if (!ids.has(dependency)) {
         issues.push(issue(`modules[${index}].dependencies`, 'unknown-module-dependency', dependency));
       }
     }

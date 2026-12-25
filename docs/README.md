@@ -1,6 +1,10 @@
 # Soulheart 文档导航
 
-**最新正式发布：4.3.1（2026-12-24，文档与版本一致性修复；功能基线继承 4.3.0，不新增业务功能）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.3.0（2026-12-24，C 双主体基础心情、A–H 模块状态修正及元数据/视觉更新；功能基线承接 4.2.3）；更早 4.2.3（2026-12-24，首页、视觉与维护流程更新；功能基线 4.2.2）；更早 4.2.2（2026-12-24，致谢海星与小汐；功能继承 4.2.0）；更早 4.2.1（2026-12-24，致谢 Ethostella 与 Ethos）；更早 4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）；4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
+**当前正式版：4.4.0 控制台卡片一期与 I 人设管理（2026-12-25 已正式发布）** — [4.4.0 用户指南](4.4/4.4.0-user-guide.md) · [English](4.4/4.4.0-user-guide.en.md) · [4.4.0 Release Notes](4.4/4.4.0-release-notes.md) · [English](4.4/4.4.0-release-notes.en.md) · [验证记录](4.4/4.4.0-verification.md) · [English](4.4/4.4.0-verification.en.md) · [Wiki 状态源快照](4.4/wiki-scope-and-status.md)。
+
+**上一正式发布：4.3.1（2026-12-24，文档与版本一致性修复；功能基线继承 4.3.0，不新增业务功能）** — [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.3.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.3.1) · [README](../README.md) · [CHANGELOG](../CHANGELOG.md)。上一正式版 4.3.0（2026-12-24，C 双主体基础心情、A–H 模块状态修正及元数据/视觉更新；功能基线承接 4.2.3）；更早 4.2.3（2026-12-24，首页、视觉与维护流程更新；功能基线 4.2.2）；更早 4.2.2（2026-12-24，致谢海星与小汐；功能继承 4.2.0）；更早 4.2.1（2026-12-24，致谢 Ethostella 与 Ethos）；更早 4.2.0（2026-12-24，A 独立作息配置与可选内部心跳；4.1.1 修复线随附）；4.1.0（2026-12-21，产品化正式版；功能基线 4.0.0）；4.0.5 是上一文档同步版本，4.0.3 是上一 Windows CI 稳定性维护版本，4.0.2 是更早的安全维护补丁。详见 [Roadmap](../ROADMAP.md)。
+
+**4.4.0 正式版文档** — [4.4.0 用户指南](4.4/4.4.0-user-guide.md) · [English User Guide](4.4/4.4.0-user-guide.en.md) · [4.4.0 Release Notes](4.4/4.4.0-release-notes.md) · [English](4.4/4.4.0-release-notes.en.md) · [验证记录](4.4/4.4.0-verification.md) · [English](4.4/4.4.0-verification.en.md)。控制台卡片一期、故障隔离、I 人设管理、A–I 模块状态与用户数据边界；已正式发布。
 
 **4.3.1 用户指南与 Release Notes** — [4.3.1 用户指南](4.3/4.3.1-user-guide.md) · [English User Guide](4.3/4.3.1-user-guide.en.md) · [4.3.1 Release Notes](4.3/4.3.1-release-notes.md) · [English](4.3/4.3.1-release-notes.en.md)。文档与版本一致性修复：当前用户入口、界面文案、动态版本入口与反向测试。旧版指南和发布记录保留为历史。
 
@@ -20,10 +24,10 @@
 
 建议按以下顺序阅读：
 
-1. 阅读 [项目 README](../README.md)，了解 4.3.1 的双模式、双主体心情边界与明确未实现的功能；安装从 [4.3.1 用户指南](4.3/4.3.1-user-guide.md) 开始。
-2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想安装 DSH 插件：按 [4.3.1 用户指南](4.3/4.3.1-user-guide.md) 开始；[4.0 架构与边界](candidate-4.0-architecture.md) 与 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 仅作架构背景。
-3. 查看 [A–H 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
-4. 读 [Roadmap](../ROADMAP.md) 了解 4.3 系列范围与后续方向。
+1. 阅读 [项目 README](../README.md)，了解 4.4.0 正式版的控制台卡片、I 人设边界与明确未实现的功能；安装从 [4.4.0 用户指南](4.4/4.4.0-user-guide.md) 开始。
+2. 想不安装 DSH 就使用：读 [Document Mode](document-mode.md)；想安装 DSH 插件：按 [4.4.0 用户指南](4.4/4.4.0-user-guide.md) 开始；[4.0 架构与边界](candidate-4.0-architecture.md) 与 [Final Release Gate 报告](candidate-4.0.0-final-release-gate.md) 仅作架构背景。
+3. 查看 [A–I 模块状态](a-h-module-status.md)，不要把协议字段当作已实现模块。
+4. 读 [Roadmap](../ROADMAP.md) 了解 4.4 系列范围与后续方向。
 
 旧版 3.x 文档协议指南（[modules](modules.md)、[getting-started](getting-started.md)、[heartbeat-prompt](heartbeat-prompt.md)、[walkthrough](walkthrough.md)）仅作为历史资料保留；描述的不是 4.0.x 插件运行时功能，也不是 v4.1 承诺。
 
@@ -31,6 +35,9 @@
 
 | 文档 | 适用读者 | 内容 |
 | --- | --- | --- |
+| [4.4.0 用户指南](4.4/4.4.0-user-guide.md) · [English](4.4/4.4.0-user-guide.en.md) | 用户 | 当前正式版的安装、升级/回退、控制台卡片、I 人设与 A/C 边界 |
+| [4.4.0 Release Notes](4.4/4.4.0-release-notes.md) · [English](4.4/4.4.0-release-notes.en.md) | 用户、维护者 | 控制台一期与 I 人设范围、兼容与限制 |
+| [4.4.0 验证记录](4.4/4.4.0-verification.md) · [English](4.4/4.4.0-verification.en.md) | 维护者、审查者 | PA1 原始 T01–T11、PA2–PA4 补验、T09 计数勘误与限制 |
 | [4.3.1 用户指南](4.3/4.3.1-user-guide.md) · [English](4.3/4.3.1-user-guide.en.md) | 用户 | 当前版本的安装、升级、回退、作息、双主体心情与权限说明 |
 | [4.3.1 Release Notes](4.3/4.3.1-release-notes.md) · [English](4.3/4.3.1-release-notes.en.md) | 用户、维护者 | 文档与版本一致性修复的范围、边界和验证 |
 | [4.3.0 Release Notes](4.3/4.3.0-release-notes.md) · [English](4.3/4.3.0-release-notes.en.md) | 用户、维护者 | 4.3.0 正式发布：C 双主体基础心情、用户边界、升级/回退与验证 |

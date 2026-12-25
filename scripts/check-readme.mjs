@@ -111,7 +111,7 @@ const sections = [
     level: 2,
     label: '能力与路线',
     links: [
-      ['docs/a-h-module-status.md', 'A–H 模块状态'],
+      ['docs/a-h-module-status.md', 'A–I 模块状态'],
       ['ROADMAP.md', 'Roadmap'],
       ['protocol/README.md', '开放协议'],
       ['docs/README.md', '文档目录'],

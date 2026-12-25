@@ -3,11 +3,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { MODULES } from '../src/core/modules.js';
+import { classifyReleaseStage, releaseInfo } from './lib/release-info.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const templatePath = path.join(root, 'src', 'client', 'index.js');
 const outputPath = path.join(root, 'client.js');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+let releaseStage = 'candidate';
+try {
+  const info = releaseInfo(packageJson.version);
+  const zhNotes = fs.readFileSync(path.join(root, info.releaseNotes), 'utf8');
+  const enNotes = fs.readFileSync(path.join(root, info.releaseNotesEn), 'utf8');
+  releaseStage = classifyReleaseStage(zhNotes, enNotes) || 'candidate';
+} catch {
+  releaseStage = 'candidate';
+}
 
 // Windows checkouts with core.autocrlf produce CRLF in the template but the
 // injected JSON is always LF. Compare/build semantically normalized LF text so
@@ -16,9 +26,10 @@ const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
 const template = normalizeEol(fs.readFileSync(templatePath, 'utf8'));
 let output = template
   .replace('/*__SOULHEART_MODULES__*/[]', JSON.stringify(MODULES, null, 2))
-  .replace('/*__SOULHEART_VERSION__*/""', JSON.stringify(packageJson.version));
+  .replace('/*__SOULHEART_VERSION__*/""', JSON.stringify(packageJson.version))
+  .replace('/*__SOULHEART_RELEASE_STAGE__*/""', JSON.stringify(releaseStage));
 
-if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VERSION__')) {
+if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VERSION__') || output.includes('__SOULHEART_RELEASE_STAGE__')) {
   throw new Error('client template placeholders were not replaced');
 }
 

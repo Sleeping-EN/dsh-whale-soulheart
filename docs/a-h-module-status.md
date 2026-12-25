@@ -1,6 +1,6 @@
-# Soulheart 4.3.1 A–H 模块状态
+# Soulheart A–I 模块状态
 
-日期：2026-12-24。此表描述 **4.3.1 文档与版本一致性正式发布**（公开 latest 为 4.3.1）；功能状态继承 4.3.0。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+此表描述 **4.4.0 正式版**（2026-12-25 已发布；latest 为 4.4.0）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -11,6 +11,7 @@ E=partial
 F=planned
 G=research
 H=research
+I=implemented
 -->
 
 ## 统一能力阶段定义
@@ -36,6 +37,7 @@ H=research
 | **F. 日记** | **规划** | 有日记原文、修订、导出、授权读取的方向与边界；当前无日记运行时，只有兼容字段 `diary_last`，不复制全文到 C。 |
 | **G. 主动沟通** | **研究** | 只做候选来源、时机、静默、去重、授权与回执预研；当前没有主动消息，A 心跳和 C 都不触发它。 |
 | **H. 记忆与长期理解** | **研究** | 研究方向；当前不接真实记忆、不注入、不读取 H；H-0/H-1 是不随包发布的研究原型。 |
+| **I. 人设与表达** | **已实现** | 独立于 A/H 的本地人设来源、已确认长期偏好、锁定段落与版本历史；经预览/确认后才写入，支持回滚、脱敏导出与导入预览。真实运行提示经 Host `systemPrompt.section` 挂接并验证 assemble；不写系统提示为权限，不删除真实经历，不扫描无关文档。 |
 
 ## 状态读取与边界
 

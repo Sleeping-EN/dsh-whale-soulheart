@@ -24,12 +24,40 @@ import { createHostSessionAccess } from './a-session-context.js';
 import { createCMoodService } from './c-mood-service.js';
 import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
 import { createSoulheartMoodTools } from './c-mood-tools.js';
+import { createPersonaService } from './persona-service.js';
+import { attachPersonaPrompt } from './persona-prompt.js';
+import { createSoulheartPersonaTools } from './persona-tools.js';
+import { createConsoleLayoutService } from './console-layout-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const packageMetadata = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+
+function summarizeCMood(view) {
+  if (!view?.ok) return null;
+  const userRecords = Array.isArray(view.user?.records) ? view.user.records : [];
+  const active = userRecords.filter((record) => record.status === 'active');
+  const latest = active.find((record) => typeof record.occurred_date === 'string') ?? null;
+  const agent = view.agent ?? {};
+  const agentKnown = agent.status === 'ok' || agent.status === 'missing';
+  const derived = agentKnown && agent.derived?.state
+    ? {
+      valence: agent.derived.state.valence, energy: agent.derived.state.energy, tension: agent.derived.state.tension,
+    }
+    : null;
+  return {
+    ok: true,
+    userStatus: view.user?.status ?? 'unknown',
+    userRecordCount: userRecords.length,
+    userActiveCount: active.length,
+    latestOccurredDate: latest?.occurred_date ?? null,
+    agentStatus: agent.status ?? 'unknown',
+    agentEnabled: agentKnown ? (agent.status === 'missing' ? false : agent.enabled === true) : null,
+    agentDerived: derived,
+  };
+}
 
 export function apply(ctx) {
   let alreadyProvided = false;
@@ -80,6 +108,14 @@ export function apply(ctx) {
     dataRoot: path.join(changeHistoryDir, 'c-mood'),
     now: () => Date.now(),
   });
+  const personaService = createPersonaService({
+    statePath: path.join(changeHistoryDir, 'persona', 'persona-state.json'),
+    now: () => Date.now(),
+  });
+  const consoleLayoutService = createConsoleLayoutService({
+    layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
+    now: () => Date.now(),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   const rpcService = {
@@ -90,21 +126,31 @@ export function apply(ctx) {
       const routine = await routineService.viewState(data);
       const heartbeatRuntime = await heartbeatService.viewState();
       let cMoodView = null;
+      let moodSummary = null;
+      let consoleView = null;
       try {
         const workspace = await cMoodWorkspaces.defaultWorkspace();
         if (workspace) {
           const result = await cMoodService.view(workspace);
-          if (result?.ok) cMoodView = result;
+          if (result?.ok) {
+            cMoodView = result;
+            moodSummary = summarizeCMood(result);
+          }
+          consoleView = await consoleLayoutService.view(workspace);
         }
       } catch {}
-      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView });
-      return { ...data, ...view, routine, heartbeatRuntime, moduleStatus };
+      const personaSummary = await personaService.summary();
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary });
+      return {
+        ...data, ...view, routine, heartbeatRuntime, moduleStatus,
+        cMoodSummary: moodSummary, console: consoleView, personaSummary,
+      };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  });
+  }, personaService, consoleLayoutService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -122,6 +168,17 @@ export function apply(ctx) {
     });
     const disposeMoodTools = moodTools.register(tools);
     scope.effect(() => () => disposeMoodTools(), 'soulheart.mood-tools');
+    const personaTools = createSoulheartPersonaTools({ ctx, personaService });
+    const disposePersonaTools = personaTools.register(tools);
+    scope.effect(() => () => disposePersonaTools(), 'soulheart.persona-tools');
+  });
+
+  ctx.inject(['systemPrompt'], (scope) => {
+    const prompt = scope.systemPrompt ?? scope.get?.('systemPrompt');
+    if (!prompt) return;
+    const bridge = attachPersonaPrompt(prompt, personaService);
+    if (!bridge.attached) return;
+    scope.effect(() => () => bridge.dispose(), 'soulheart.persona-prompt');
   });
 
   // State reads are on-demand; there is no timer, file watcher or subscription

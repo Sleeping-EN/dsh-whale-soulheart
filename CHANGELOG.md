@@ -2,22 +2,22 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页只保留当前文档维护候选 **4.4.1** 与当前稳定版 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.4.1** 与上一正式版 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
-## [4.4.1] - 2026-12-25
+## [4.4.1] - 2026-12-26
 
-> **本地文档维护候选，尚未发布。** 当前稳定版仍是 4.4.0。本版只整理文档、导航与发布包，不增加功能，不改运行逻辑、授权、用户数据格式或模块状态语义。完整说明见 [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)，本地验证见 [4.4.1 验证记录](docs/4.4/4.4.1-verification.md)。
+> **2026-12-26 正式发布。** GitHub Release：<https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1>；npm：`dsh-whale-soulheart@4.4.1`（latest）。本版只整理文档、导航与发布包，不增加功能，不改运行逻辑、授权、用户数据格式或模块状态语义。完整说明见 [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)，完整验证见 [4.4.1 验证记录](docs/4.4/4.4.1-verification.md)。
 
 ### Changed
 
 - 重写中英文首页与文档导航：主导航只保留 **快速开始、使用指南、数据与安全、开发者中心、历史档案** 五个入口，新读者顺序前移，重复版本入口合并。
 - 4.3.1 及更早的完整 CHANGELOG 与旧导航归档；旧指南、阶段计划、独立审查、历史截图与证据继续留在仓库但不随 npm 包分发。
-- [ROADMAP](ROADMAP.md) 保留“4.4.0 是当前稳定版”，已交付细节链接版本记录，4.4.1 不提前写成已发布。
+- [ROADMAP](ROADMAP.md) 已将当前稳定版更新为 4.4.1，并保留 4.4.0 的发布记录链接。
 - `package.json` 的 `files` 收紧为明确白名单，保持运行文件、协议、必要示例、当前指南、许可证与详情横幅；新增随包链接/锚点/图片检查与反例。
 
 ### Verification
 
-- 本地检查、包体积对比与隔离验收见 [4.4.1 验证记录](docs/4.4/4.4.1-verification.md) 及包外交付报告。未推送、未打 tag、未发布；没有远端 CI 或远端 Wiki 结果。
+- 本地检查、最终补验（I 挂接/卸载/重启/重装）、包体积对比与隔离验收见 [4.4.1 验证记录](docs/4.4/4.4.1-verification.md)；候选远端 CI run 51813307992 的 Windows 与 Linux 均 success。正式发布后的 npm、tag、GitHub Release 与 Wiki 状态见包外正式发布回执。
 
 ## [4.4.0] - 2026-12-25
 

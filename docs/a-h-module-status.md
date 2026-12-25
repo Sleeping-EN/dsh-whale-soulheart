@@ -1,6 +1,6 @@
 # Soulheart A–I 模块状态
 
-此表描述 **4.4.0 正式版**（2026-12-25 已发布；latest 为 4.4.0）的模块阶段。**4.4.1 是文档治理与安装包精简候选，尚未发布，不改变本页阶段或权限语义。** 它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+此表描述 **4.4.1 正式版**（2026-12-26 已发布；latest 为 4.4.1；模块阶段继承 4.4.0，文档与安装包精简不改变本页阶段或权限语义）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented

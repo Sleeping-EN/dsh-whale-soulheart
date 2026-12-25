@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-当前稳定版是 **4.4.0**；**4.4.1 是文档治理与安装包精简候选，尚未发布**。本页只保留五个入口；旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。
+**当前正式版：4.4.1 文档治理与安装包精简（2026-12-26 已正式发布）。** 本页只保留五个入口；旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。
 
 ## 快速开始
 
@@ -13,7 +13,7 @@
 
 ## 使用指南
 
-- [4.4.1 用户指南（中文）](4.4/4.4.1-user-guide.md) / [English](4.4/4.4.1-user-guide.en.md) — 当前稳定版 4.4.0 的功能与操作流程；4.4.1 候选不改变它们。
+- [4.4.1 用户指南（中文）](4.4/4.4.1-user-guide.md) / [English](4.4/4.4.1-user-guide.en.md) — 当前正式版 4.4.1 的文档与 4.4.0 的功能操作流程；4.4.1 不改变运行逻辑。
 - [4.4.1 Release Notes（中文）](4.4/4.4.1-release-notes.md) / [English](4.4/4.4.1-release-notes.en.md) — 文档范围、兼容性与回退说明。
 - [Credits / 作者与致谢](credits.md) / [English](credits.en.md) — 贡献与署名。
 - [A–I 模块状态](a-h-module-status.md) — 实现阶段与启用、授权、运行状态的区别。
@@ -37,6 +37,6 @@
 ## 历史档案
 
 - [历史档案索引](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)（仅仓库，需联网）— 4.4.0 及更早的指南、Release Notes、验证记录、阶段计划、独立审查与历史截图。
-- [4.3.1 及更早的完整 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）— 完整历史全文；主 [CHANGELOG](../CHANGELOG.md) 只保留当前候选与 4.4.0。
+- [4.3.1 及更早的完整 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）— 完整历史全文；主 [CHANGELOG](../CHANGELOG.md) 保留 4.4.1 与 4.4.0。
 - 历史证据保留在仓库的 `docs/evidence/`；不随安装包分发。
 - 需要离线操作时，只依赖本页“快速开始 / 使用指南 / 数据与安全”列出的文档；历史档案需要网络访问。

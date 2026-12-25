@@ -2,9 +2,9 @@
 
 ## Current status
 
-The current stable release is **4.4.0** (released 2026-12-25). Its scope, compatibility notes and user steps are in the [4.4.0 Release Notes](docs/4.4/4.4.0-release-notes.md), [4.4.0 User Guide](docs/4.4/4.4.0-user-guide.md) and [CHANGELOG](CHANGELOG.md). The full history of earlier releases is in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and the archived CHANGELOG.
+The current stable release is **4.4.1** (released 2026-12-26; documentation governance, navigation and package-slimming patch, with functionality inherited from 4.4.0). Its scope, compatibility notes and user steps are in the [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md), [4.4.1 User Guide](docs/4.4/4.4.1-user-guide.md) and [CHANGELOG](CHANGELOG.md).
 
-**Next candidate: 4.4.1 documentation maintenance** (in progress; not yet published). It reorganizes navigation, moves historical material out of the npm package and narrows the package allowlist. It does not add runtime capability or change authorization, data formats or module-stage semantics. The current stable release remains 4.4.0 until a separate release is approved. See the [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md).
+The previous stable release is **4.4.0** (released 2026-12-25; Console card phase 1, per-card fault isolation and I persona management). Its scope and compatibility notes are in the [4.4.0 Release Notes](docs/4.4/4.4.0-release-notes.md), [4.4.0 User Guide](docs/4.4/4.4.0-user-guide.md) and [CHANGELOG](CHANGELOG.md). The full history of earlier releases is in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and the archived CHANGELOG.
 
 ## What we are working toward
 

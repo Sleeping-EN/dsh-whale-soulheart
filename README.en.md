@@ -11,7 +11,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.4/4.4.1
 
 Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
 
-Current stable release **4.4.0**; **4.4.1** (documentation-governance and package-slimming candidate, not yet published). [Current candidate **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.en.md)
+[Current release **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat

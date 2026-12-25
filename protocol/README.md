@@ -2,7 +2,7 @@
 
 `protocol/` 是独立于 DSH 插件的共享协议目录。它是 Document Mode 的规范来源，也被 Plugin Mode 直接引用；插件不是协议的唯一实现。
 
-> 协议 manifest 的 `status` 为 `candidate`，协议版本为 1.0.0；这是协议 1.0 的状态，不等同于插件发布阶段。当前稳定版是 4.4.0，4.4.1 是文档治理候选（尚未发布）。实现、启用、授权与运行状态分开读取，见 [A–I 模块状态](../docs/a-h-module-status.md)。
+> 协议 manifest 的 `status` 为 `candidate`，协议版本为 1.0.0；这是协议 1.0 的状态，不等同于插件发布阶段。当前稳定版是 4.4.1（2026-12-26 正式发布）。实现、启用、授权与运行状态分开读取，见 [A–I 模块状态](../docs/a-h-module-status.md)。
 
 ## 文件
 

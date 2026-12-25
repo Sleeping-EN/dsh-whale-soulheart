@@ -11,7 +11,7 @@
 
 开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；没有 DSH 时可用独立文档模式。
 
-当前稳定版 **4.4.0**；**4.4.1**（文档治理与安装包精简候选，尚未发布）。[当前候选 **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)
+[当前正式版 **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始

@@ -9,16 +9,14 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.4/4.4.1
 
 ![Soulheart banner: a cyan heartbeat line on a deep blue sea, with a whale holding a heart and the Soulheart wordmark](.github/assets/readme/soulheart-banner.png)
 
-Soulheart is an open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still manage state files with Document Mode.
+Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
 
-The current stable release is **4.4.0**. **4.4.1** is a documentation-governance and package-slimming candidate, not yet published. [Current candidate **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.en.md)
+Current stable release **4.4.0**; **4.4.1** (documentation-governance and package-slimming candidate, not yet published). [Current candidate **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
 
 ![Soulheart 4.2.2 routine prediction: quiet 23:00–07:00, every 60 minutes from 22:30; at 18:46 the next predicted heartbeat is 22:30](.github/assets/readme/soulheart-routine-preview.png)
-
-*Real screenshot: the read-only routine preview in Soulheart inside DSH 0.3.0-rc.5. Synthetic data: Asia/Shanghai, quiet 23:00–07:00, every 60 minutes from 22:30.*
 
 With quiet 23:00–07:00 and a 60-minute cadence from 22:30, a 23:15 preview predicts the next heartbeat at 07:30 the next day.
 
@@ -35,9 +33,9 @@ Replace `<profile>` with your DSH profile name:
 dsh plugin --profile <profile> add dsh-whale-soulheart@4.4.1
 ```
 
-After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / rc.5 are verified on Windows; see the [user guide](docs/4.4/4.4.1-user-guide.en.md) for other versions and platforms.
+After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.4/4.4.1-user-guide.en.md) for other versions and platforms.
 
-**From this page to the key operations**: install §2, upgrade §3, authorization §5, backup, restore and deletion §9, rollback §10 of the guide. Use the [4.4.1 user guide](docs/4.4/4.4.1-user-guide.en.md) for full steps, permission boundaries and data locations. **Permanent deletion does not clear existing automatic backups or exported copies.**
+**From this page to the key operations**: install §2, upgrade §3, authorization §5, backup, restore and deletion §9, rollback §10 of the guide. See the guide above for full steps, permission boundaries and data locations. **Permanent deletion does not clear existing automatic backups or exported copies.**
 
 ### Try it locally first
 
@@ -53,23 +51,15 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## What works today, and what comes next
 
-| What you care about | Current progress |
-| --- | --- |
-| Routine and heartbeat | **Implemented**: preview, separate authorization, pause, resume and cancel; off by default |
-| Mood (C) | **Implemented**: user self-reports and the Agent’s own simulated state use separate ledgers, with correction, comparison, explanation and reset |
-| Persona & expression (I) | **4.4.0 release**: independent sources, long-term preferences, locks and versions; preview/confirm, rollback, redacted export and verified Host attachment |
-| Console | **4.4.0 release**: an empty-by-default overview and opt-in cards; remove or hide changes display only and stops no heartbeat, authorization or data |
-| Other modules | B, D and E partially implemented; F planned; G and H research; implementation stage is not runtime status |
+**Current progress**: A, C and I are implemented; B, D and E are partially implemented; F is planned; G and H are research. Implementation stage is not enablement, authorization or runtime.
 
 ### C mood: two separate ledgers
 
 ![Soulheart 4.3.1 C mood page: user self-reports and the Agent’s own simulated state in two sections, with record revisions, decay contributions and events](.github/assets/readme/soulheart-mood-preview.png)
 
-*Real screenshot: the C mood page in Soulheart inside isolated DSH 0.3.0-rc.5; synthetic data.*
-
 User self-reports go only to `self_report`; the Agent’s own state derives only from its own events, settings and time. The two separate ledgers do not write to each other; the Agent state is not a real emotion or evidence about the user. Agent dynamics are off by default and every write is previewed and confirmed. Legacy `rhythm.json.mood` remains “subject unconfirmed” and is never migrated.
 
-**Boundaries**: I reads only sources you choose and leaves external originals and old session history unchanged. A single console-card failure is local and retryable. A, C and I are implemented; B, D and E are partial, F planned, G and H research. Unreadable state is not treated as disabled; H-0/H-1 are research prototypes outside the package. See [A–I module status](docs/a-h-module-status.md).
+**Boundaries**: I reads only sources you choose and leaves external originals and old session history unchanged; a single card failure is local and retryable. Unreadable state is not treated as disabled; H-0/H-1 are research prototypes outside the package. See [A–I module status](docs/a-h-module-status.md).
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -83,7 +73,7 @@ H=research
 I=implemented
 -->
 
-[Module status](docs/a-h-module-status.md) · [Roadmap](ROADMAP.md) · [Open protocol](protocol/README.md) · [Documentation](docs/README.md) · [Version history](CHANGELOG.md) · [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)
+[Roadmap](ROADMAP.md) · [Open protocol](protocol/README.md) · [Documentation](docs/README.md) · [Version history](CHANGELOG.md) · [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)
 
 <!-- readme:section origin -->
 ## The first 600 characters

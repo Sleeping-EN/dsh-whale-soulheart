@@ -9,16 +9,14 @@
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
-Soulheart 是为 DeepSeek Harness（DSH）设计的开源陪伴插件：作息与心跳、两本独立的心情账本，以及由你确认的人设与表达；没有 DSH 时也可用独立文档模式。
+开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；没有 DSH 时可用独立文档模式。
 
-当前稳定版是 **4.4.0**；**4.4.1** 是文档治理与安装包精简候选，尚未发布。[当前候选 **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)
+当前稳定版 **4.4.0**；**4.4.1**（文档治理与安装包精简候选，尚未发布）。[当前候选 **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
 
 ![Soulheart 4.2.2 作息页的只读预测：23:00–07:00 静默，自 22:30 起每 60 分钟；18:46 时下一次预计心跳为 22:30](.github/assets/readme/soulheart-routine-preview.png)
-
-*实机截图：DSH 0.3.0-rc.5 中 Soulheart 的「作息」只读预测。合成数据：Asia/Shanghai，23:00–07:00 静默，自 22:30 起每 60 分钟。*
 
 例如静默 23:00–07:00、从 22:30 起每 60 分钟一次时，在 23:15 查看，下一次预计心跳是次日 07:30。
 
@@ -35,9 +33,9 @@ Soulheart 是为 DeepSeek Harness（DSH）设计的开源陪伴插件：作息�
 dsh plugin --profile <profile> add dsh-whale-soulheart@4.4.1
 ```
 
-启用后侧栏出现 **Soulheart**。在 **数据源** 选择或创建文件，先预览再确认。Windows 已验证 DSH 0.3.0-rc.4 / rc.5；其他版本与平台见[用户指南](docs/4.4/4.4.1-user-guide.md)。
+启用后侧栏出现 **Soulheart**。在 **数据源** 选择或创建文件，先预览再确认。Windows 已验证 DSH 0.3.0-rc.4 / 0.3.0-rc.5；其他版本与平台见[用户指南](docs/4.4/4.4.1-user-guide.md)。
 
-**从首页到关键操作**：安装见指南 §2，升级见 §3，授权见 §5，备份、恢复与删除见 §9，回退见 §10。完整步骤、权限边界与数据位置都以[4.4.1 用户指南](docs/4.4/4.4.1-user-guide.md)为准。**永久删除不会自动清除已有自动备份或已导出的副本。**
+**从首页到关键操作**：安装见指南 §2，升级见 §3，授权见 §5，备份、恢复与删除见 §9，回退见 §10。完整步骤、权限边界与数据位置见该指南。**永久删除不会自动清除已有自动备份或已导出的副本。**
 
 ### 想先在本地试试
 
@@ -53,23 +51,15 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## 今天能做什么，接下来想做什么
 
-| 你关心的事 | 当前进展 |
-| --- | --- |
-| 作息和心跳 | **已实现**：预览、单独授权、暂停、恢复、取消；默认关闭 |
-| 心情（C） | **已实现**：用户自述与 Agent 自身模拟状态是两本独立账本，可更正、对比、解释、重置 |
-| 人设与表达（I） | **4.4.0 正式版**：独立来源、长期偏好、锁定与版本；预览确认、回滚、脱敏导出与 Host 挂接验证 |
-| 控制台 | **4.4.0 正式版**：总览默认空白，按需添加；移除或隐藏只改显示，不停止心跳、不撤销授权、不删除数据 |
-| 其他模块 | B、D、E 部分实现；F 规划；G、H 研究；实现阶段与运行状态分开 |
+**当前进展**：A、C、I 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段不等于启用、授权或正在运行。
 
 ### C 双主体：两本独立账本
 
 ![Soulheart 4.3.1 的 C 心情页：上下分区展示用户自述与 Agent 自身模拟状态，包含记录修订、衰减贡献和事件](.github/assets/readme/soulheart-mood-preview.png)
 
-*实机截图：隔离 DSH 0.3.0-rc.5 中 Soulheart 的 C 心情页；合成数据。*
-
 用户自述只写入 `self_report`，Agent 自身状态只由它自己的事件、设置与时间派生。两本账本互不写入，Agent 状态不是真实情感，也不是关于用户的事实。Agent 动态默认关闭，写入先预览再确认；旧 `rhythm.json.mood` 只标“主体未确认”，不迁移。
 
-**边界**：I 的来源只来自你选择的输入，不改外部原文或旧会话；控制台单卡异常只局部失败并可重试。A、C、I 已实现；B、D、E 部分实现，F 规划，G、H 研究。读不到状态时不推断为未启用；H-0/H-1 是包外研究原型。详见 [A–I 模块状态](docs/a-h-module-status.md)。
+**边界**：I 只来自你选择的输入，不改外部原文或旧会话；单卡故障只局部提示并可重试。读不到状态时不推断为未启用；H-0/H-1 是包外研究原型。详见 [A–I 模块状态](docs/a-h-module-status.md)。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -83,7 +73,7 @@ H=research
 I=implemented
 -->
 
-[模块状态](docs/a-h-module-status.md) · [发展路线](ROADMAP.md) · [开放协议](protocol/README.md) · [文档目录](docs/README.md) · [版本历史](CHANGELOG.md) · [历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)
+[发展路线](ROADMAP.md) · [开放协议](protocol/README.md) · [文档目录](docs/README.md) · [版本历史](CHANGELOG.md) · [历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)
 
 <!-- readme:section origin -->
 ## 最初的 600 字

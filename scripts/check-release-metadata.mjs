@@ -96,7 +96,8 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
   if (!fs.readFileSync(path.join(ROOT, 'scripts/document-mode-mood-ui.mjs'), 'utf8').includes('C 心情')) issues.push('Document Mode C page title missing');
 
   if (runPack) {
-    if (!pkg.files?.includes('docs') || !pkg.files?.includes('locale')) issues.push('package files must include docs and locale');
+    if (!Array.isArray(pkg.files) || !pkg.files.includes('locale')) issues.push('package files must include locale');
+    if (pkg.files?.includes('docs')) issues.push('package files must use an explicit docs allowlist, not the whole docs directory');
     const npmCli = process.env.npm_execpath;
     const args = [npmCli, 'pack', '--dry-run', '--json', '--ignore-scripts'];
     let r;

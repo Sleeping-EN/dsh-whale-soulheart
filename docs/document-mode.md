@@ -38,7 +38,7 @@ node scripts/document-mode.mjs mood-action .\rhythm.json user-add '{"occurred_da
 node scripts/document-mode.mjs mood-action .\rhythm.json user-add '{"occurred_date":"2026-12-24","occurred_time":null,"time_zone":"Asia/Shanghai","text":"有点紧张"}' --confirm
 ```
 
-`mood` 只读查看；`mood-action` 不加确认只预览，加 `--confirm` 才应用；`user-purge` 必须另外使用 `--confirm-permanent-delete`（不能用 `--confirm`）。彻底删除只从权威账本移除记录与修订，既有备份/导出副本仍可能保留旧值，详见 [4.3.1 用户指南](4.3/4.3.1-user-guide.md)。
+`mood` 只读查看；`mood-action` 不加确认只预览，加 `--confirm` 才应用；`user-purge` 必须另外使用 `--confirm-permanent-delete`（不能用 `--confirm`）。彻底删除只从权威账本移除记录与修订，既有备份/导出副本仍可能保留旧值，详见 [4.4.1 用户指南](4.4/4.4.1-user-guide.md)。
 
 ## 命令
 
@@ -73,4 +73,4 @@ node scripts/check-extension.mjs .\my-extension.json
 - Document Mode 是 **JSON 文件 + CLI + 本地 Web 图形入口**。图形入口覆盖初始化、常用字段编辑与备份恢复；`import / export` 等仍用 CLI。不要公开本机 `rhythm.json` 或带随机访问地址的 UI 链接。
 - 不修改 A–H 业务、不执行自定义模块、不接触 DSH 宿主任务或 Session/记忆。Phase 0 仍保持关闭。
 - `set` 是显式的用户操作，不是自动心跳或 Agent 自行修改。`read` 输出含用户数据，请勿把私人文件贴进 Issue。
-- 已知别名/外部编辑边界见 [并发安全边界](candidate-4.0-write-and-rpc-boundary.md) 与 [Release Readiness 报告](candidate-4.0.0-release-readiness.md)。
+- 已知别名/外部编辑边界见[并发安全边界（仓库历史）](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/candidate-4.0-write-and-rpc-boundary.md)与[Release Readiness 报告（仓库历史）](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/candidate-4.0.0-release-readiness.md)，需联网。

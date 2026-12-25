@@ -1,15 +1,15 @@
-# Soulheart Protocol — candidate 1.0
+# Soulheart Protocol — 1.0
 
 `protocol/` 是独立于 DSH 插件的共享协议目录。它是 Document Mode 的规范来源，也被 Plugin Mode 直接引用；插件不是协议的唯一实现。
 
-> 状态：candidate。它还不是 4.0.0 发布，不代表 A–H 已运行。完整产品边界见 [双模式架构设计](../docs/candidate-4.0-architecture.md)。
+> 协议 manifest 的 `status` 为 `candidate`，协议版本为 1.0.0；这是协议 1.0 的状态，不等同于插件发布阶段。当前稳定版是 4.4.0，4.4.1 是文档治理候选（尚未发布）。实现、启用、授权与运行状态分开读取，见 [A–I 模块状态](../docs/a-h-module-status.md)。
 
 ## 文件
 
 - [manifest.json](manifest.json)：协议版本、状态 Schema 版本与扩展入口。
 - [rhythm.schema.json](rhythm.schema.json)：`rhythm.json` 的正式字段定义，schema 版本 `1`。
-- [modules.json](modules.json)：A–H 的名称、字段、依赖与声明范围；全部仍是文档定义，不是已实现运行时。
-- [modules.schema.json](modules.schema.json)：模块注册规范与声明范围；当前所有模块均为 `documented`，写入与宿主能力声明必须为空。
+- [modules.json](modules.json)：A–I 的名称、字段、依赖、声明范围与 `capabilityStage`；实现阶段与启用、授权、运行状态分开。
+- [modules.schema.json](modules.schema.json)：模块注册规范与声明范围；阶段字段按当前 manifest 校验，声明不等于已授权或正在运行。
 - [extensions.schema.json](extensions.schema.json)：用户自定义规则与未来模块的格式草案。
 
 ## Document Mode
@@ -29,10 +29,10 @@ node scripts/check-rhythm.mjs .\rhythm.json
 ## 版本与兼容
 
 - **插件包版本**（`package.json`）只表示分发版本。
-- **协议版本**（`protocolVersion`）是文档和 Schema 的兼容性版本；当前 candidate 为 `1.0.0`。
+- **协议版本**（`protocolVersion`）是文档和 Schema 的兼容性版本；当前为 `1.0.0`，manifest 状态仍为 `candidate`。
 - **状态格式版本**（`schema_version`）是 `rhythm.json` 的可选顶层字段，当前只支持整数 `1`。没有该字段的既有文件按版本 `1` 读取。
 - 未知字段不会被判为错误，也不会被文档模式删除；未来的写入工具必须保留它们。只有显式 `schema_version` 不是 `1` 时，才报告“版本不兼容”。
-- 本阶段不自动迁移文件。迁移预览、备份与恢复属于 [数据管理设计](../docs/candidate-4.0-architecture.md) 的交付范围；实际执行前必须有明确确认。
+- 协议不自动迁移用户文件。当前迁移预览、备份、恢复与确认边界见 [4.4.1 用户指南](../docs/4.4/4.4.1-user-guide.md)；实际执行前必须有明确确认。
 
 ## 用户规则与自定义
 
@@ -50,8 +50,8 @@ node scripts/check-extension.mjs --init .\my-soulheart-extension.json
 
 ## 验证范围
 
-本阶段验证 Schema 约束、字段存在与格式、版本识别、未知字段保留与文档模式独立命令行。它不验证 A–H 业务、宿主生命周期、任务写入或 Session 隔离；这些分别见 Phase 0 与后续阶段记录。
+协议校验覆盖 Schema 约束、字段存在与格式、版本识别、未知字段保留与文档模式独立命令行；宿主生命周期、授权与任务运行证据见仓库历史记录 [4.4.0 验证记录](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/4.4/4.4.0-verification.md)。
 
 ## 开发期交叉验证
 
-`npm run protocol:crosscheck` 用 Ajv 2020-12 + ajv-formats 对照当前 schema 与自定义验证器；Ajv 仅在 `devDependencies`，Document Mode 运行时不依赖它。当前 55 个输入 0 差异，修复前发现的三类格式差异与支持范围见 [Schema 一致性报告](../docs/candidate-4.0-schema-consistency.md)。
+`npm run protocol:crosscheck` 用 Ajv 2020-12 + ajv-formats 对照当前 schema 与自定义验证器；Ajv 仅在 `devDependencies`，Document Mode 运行时不依赖它。当前 55 个输入 0 差异，修复前发现的三类格式差异与支持范围见[Schema 一致性报告（仓库历史）](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/candidate-4.0-schema-consistency.md)（需联网）。

@@ -41,7 +41,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.4.1
 
 ### 想先在本地试试
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.4.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.4.1.zip)，在项目根目录执行：
+准备 Node.js 22 或更高版本，下载并解压 [v4.4.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.4.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json

@@ -41,7 +41,7 @@ After enabling, open **Soulheart** in the sidebar. Choose or create a file in **
 
 ### Try it locally first
 
-Use Node.js 22 or newer, download and unpack the [v4.4.1 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.4.1.zip), then run from the project root:
+Use Node.js 22 or newer, download and unpack the [v4.4.1 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.4.1.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json

@@ -153,15 +153,17 @@ test('4.6 autonomy: out-of-range suggested time becomes a wish and falls back; v
   assert.equal(afterIdea.wishes.length, 2);
 });
 
-test('4.6 autonomy: a cycle is reused after restart and an existing user schedule snapshot is never modified', async (t) => {
+test('4.6 autonomy: a cycle is reused after restart and restarting does not invoke the model', async (t) => {
   const h = await fixture(t);
-  const before = { heartbeat: { phase: 'active', nextDueAtUtcMs: T0 + 777777 } };
   await enable(h);
   const stateBefore = await h.service.viewState();
-  const again = createAutonomyService({ statePath: h.statePath, now: () => T0 + 1000, timerTimeout: (cb, ms) => { const t = { cb, ms }; h.timers.push(t); return () => { t.cancelled = true; }; }, invokeModel: async () => { throw new Error('unexpected model call'); } });
+  let restartModelCalls = 0;
+  const again = createAutonomyService({ statePath: h.statePath, now: () => T0 + 1000, timerTimeout: (cb, ms) => { const t = { cb, ms }; h.timers.push(t); return () => { t.cancelled = true; }; }, invokeModel: async () => { restartModelCalls += 1; throw new Error('unexpected model call'); } });
   const stateAfter = await again.viewState();
   assert.equal(stateAfter.nextDueAtUtcMs, stateBefore.nextDueAtUtcMs);
-  assert.deepEqual(before.heartbeat, { phase: 'active', nextDueAtUtcMs: T0 + 777777 });
+  assert.equal(stateAfter.authorization.version, stateBefore.authorization.version);
+  await again.start();
+  assert.equal(restartModelCalls, 0, 'restarting must arm the stored schedule without calling the model');
 });
 
 test('4.6 autonomy: an expired response is discarded and a valid suggested time inside the preauthorized window is used', async (t) => {

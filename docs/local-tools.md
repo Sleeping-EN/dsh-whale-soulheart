@@ -1,6 +1,6 @@
 # Soulheart 本地状态工具｜Local file tools
 
-历史命令沿用 document-mode 名称，便于旧用户继续管理文件。配置 DSH 请使用[文档版](document-mode.md)。
+历史命令沿用 document-mode 名称，便于旧用户继续管理文件。配置 DSH 可使用可选的[文档版](document-mode.md)；插件版是核心维护路径，文档版不承诺永久维护。
 
 `status` 与 `readiness.modes.document` 等兼容字段只表示这些本地文件工具可用，不代表 DSH 已配置文档版或文档版成熟；文档版的能力与验收见[双模式说明](dual-modes.md)。
 

@@ -9,7 +9,7 @@
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
-开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；文档版通过长提示词配置 DSH，插件版提供原生控制台。
+以 DSH 原生插件为核心的陪伴连续性方案：作息与心跳、两本独立账本、由你确认的人设与表达；另提供可选的文档版，通过长提示词配置 DSH。
 
 [当前正式版 **4.7.1**（2026-12-26）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.7.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.7.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md)
 
@@ -39,9 +39,9 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.7.1
 
 ### 在 DSH 里使用文档版
 
-把[完整配置提示词](docs/document-mode.md)交给 DSH，告诉它「保留已有设置，先给我看方案」。你会得到一份个人运行提示词与配置预览。无需安装 Soulheart 插件或另跑 Node 命令。长期加载和定时任务分别核实。可以一直用文档版。
+把[完整配置提示词](docs/document-mode.md)交给 DSH，告诉它「保留已有设置，先给我看方案」。你会得到一份个人运行提示词与配置预览。无需安装 Soulheart 插件或另跑 Node 命令。长期加载和定时任务分别核实。**插件版是本项目的核心维护路径；文档版是可选使用形式，不承诺永久维护。**
 
-两种模式的能力差异与各自验收标准见[双模式说明](docs/dual-modes.md)。
+插件版核心定位、文档版可选策略与能力差异/验收标准见[双模式说明](docs/dual-modes.md)。
 
 ### 可选的本地文件工具
 

@@ -9,7 +9,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.7/4.7.1
 
 ![Soulheart banner: a cyan heartbeat line on a deep blue sea, with a whale holding a heart and the Soulheart wordmark](.github/assets/readme/soulheart-banner.png)
 
-Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Configure DSH with a long prompt in Document Mode or use the native plugin dashboard.
+An open-source continuity and companionship solution centered on the native DeepSeek Harness (DSH) plugin: routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. An optional Document Mode can configure DSH through a long prompt.
 
 [Current stable **4.7.1** (released 2026-12-26)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.7.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.7.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.en.md)
 
@@ -39,9 +39,9 @@ After enabling, open **Soulheart** in the sidebar. Choose or create a file in **
 
 ### Document Mode in DSH
 
-Give your DSH assistant the [full configuration prompt](docs/document-mode.md) in the language you prefer. The supplied text is in Chinese. Paste it and ask “Use these instructions, respond in English, keep my current settings and preview the changes first.” Expect a tailored prompt and a plan. No Soulheart installation or separate Node.js command is needed. Verify persistent loading and timers separately.
+Give your DSH assistant the [full configuration prompt](docs/document-mode.md) in the language you prefer. The supplied text is in Chinese. Paste it and ask “Use these instructions, respond in English, keep my current settings and preview the changes first.” Expect a tailored prompt and a plan. No Soulheart installation or separate Node.js command is needed. Verify persistent loading and timers separately. **The native plugin is the core maintained path; Document Mode is an optional form with no permanent-maintenance promise.**
 
-See the [dual-mode comparison and acceptance criteria](docs/dual-modes.md) for the differences and independent acceptance of each mode.
+See the [dual-mode positioning, capabilities and acceptance criteria](docs/dual-modes.md) for the plugin-first strategy and the optional Document Mode.
 
 ### Optional local file tools
 

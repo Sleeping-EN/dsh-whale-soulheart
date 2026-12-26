@@ -9,7 +9,7 @@ import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION, H_MEMORY_KINDS, H_MEMORY_EPI
 import crypto from 'node:crypto';
 import { normalizeAudience } from '../core/audience.js';
 import { verificationAssessment } from '../core/h-memory-extensions.js';
-import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
+import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, undoRangeOf, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
 
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
 function scopeIdOf(scope) {
@@ -339,11 +339,9 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const undoPreviewId = `hup_${crypto.randomUUID()}`;
     const undoConfirmationToken = crypto.randomBytes(24).toString('base64url');
     const undoExpiresAtUtcMs = nowMs() + LEGACY_UNDO_PREVIEW_TTL_MS;
-    const range = JSON.stringify({ status: preview.status,
-      deletable: preview.deletable.map((x) => x.externalId).sort(),
-      blocked: preview.blocked.map((x) => x.externalId).sort(),
-      alreadyRemoved: preview.alreadyRemoved.map((x) => x.externalId).sort() });
-    legacyUndoPreviews.set(undoPreviewId, { workspaceId, batchId, undoConfirmationToken, undoExpiresAtUtcMs, range, used: false });
+    const range = undoRangeOf(preview);
+    const allowedDeletionMemoryIds = preview.deletable.map((x) => x.memoryId).filter(Boolean).sort();
+    legacyUndoPreviews.set(undoPreviewId, { workspaceId, batchId, undoConfirmationToken, undoExpiresAtUtcMs, range, allowedDeletionMemoryIds, used: false });
     return { ...preview, undoPreviewId, undoConfirmationToken, undoExpiresAtUtcMs };
   }
   function legacyUndoApply(scope, input = {}) {
@@ -360,12 +358,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (input.undoConfirmationToken !== entry.undoConfirmationToken) return fail('undo-confirmation-token-invalid');
     const current = previewLegacyUndo(store, { batchId: entry.batchId, workspaceId });
     if (!current.ok) return current;
-    const range = JSON.stringify({ status: current.status,
-      deletable: current.deletable.map((x) => x.externalId).sort(),
-      blocked: current.blocked.map((x) => x.externalId).sort(),
-      alreadyRemoved: current.alreadyRemoved.map((x) => x.externalId).sort() });
-    if (range !== entry.range) { entry.used = true; return fail('undo-preview-stale', { requiresRepreview: true, counts: current.counts }); }
-    const result = applyLegacyUndo(store, { batchId: entry.batchId, workspaceId, actor: workspaceId, confirm: true, now: nowMs() });
+    const range = undoRangeOf(current);
+    if (JSON.stringify(range) !== JSON.stringify(entry.range)) { entry.used = true; return fail('undo-preview-stale', { requiresRepreview: true, counts: current.counts }); }
+    const result = applyLegacyUndo(store, { batchId: entry.batchId, workspaceId, actor: workspaceId, confirm: true, now: nowMs(),
+      expectedRange: entry.range, allowedDeletionMemoryIds: entry.allowedDeletionMemoryIds });
     entry.used = true;
     return result;
   }

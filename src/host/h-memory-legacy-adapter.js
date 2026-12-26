@@ -358,33 +358,71 @@ export function previewLegacyUndo(store, { batchId, workspaceId }) {
     warning: '撤销只删除该批独占、未锁定、无有效加强、版本/元数据/标签未变且未被其他记录依赖的 H 记忆；blocked 项保留，原模块与原始对话永不删除。' };
 }
 
-export function applyLegacyUndo(store, { batchId, workspaceId, actor, confirm = false, now = store.now() } = {}) {
+export function undoRangeOf(preview) {
+  return { status: preview.status,
+    deletable: preview.deletable.map((x) => x.memoryId).filter(Boolean).sort(),
+    blocked: preview.blocked.map((x) => x.memoryId).filter(Boolean).sort(),
+    alreadyRemoved: preview.alreadyRemoved.map((x) => x.memoryId).filter(Boolean).sort() };
+}
+
+export function applyLegacyUndo(store, { batchId, workspaceId, actor, confirm = false, now = store.now(),
+  expectedRange = null, allowedDeletionMemoryIds = null } = {}) {
   if (confirm !== true) return { ok: false, code: 'confirmation-required' };
-  const preview = previewLegacyUndo(store, { batchId, workspaceId });
-  if (!preview.ok) return preview;
-  const removed = []; const alreadyRemoved = []; const at = new Date(now).toISOString();
-  const markUndone = store.db.prepare("UPDATE legacy_items SET action='undone', undone_at=? WHERE batch_id=? AND external_id=?");
-  for (const item of preview.alreadyRemoved) {
-    markUndone.run(at, batchId, item.externalId);
-    alreadyRemoved.push(item.externalId);
+  if (!expectedRange || !Array.isArray(allowedDeletionMemoryIds)) return { ok: false, code: 'undo-preview-required' };
+  const allowedDeletion = new Set(allowedDeletionMemoryIds);
+  let outcome = null;
+  try {
+    store.tx(() => {
+      // BEGIN IMMEDIATE makes this recheck and all deletions one serialized
+      // SQLite write transaction: a second connection cannot change locks,
+      // versions, or relations between the check and the delete.
+      const preview = previewLegacyUndo(store, { batchId, workspaceId });
+      if (!preview.ok) { outcome = preview; return; }
+      const range = undoRangeOf(preview);
+      const bounded = preview.deletable.every((item) => allowedDeletion.has(item.memoryId));
+      if (JSON.stringify(range) !== JSON.stringify(expectedRange) || !bounded) {
+        outcome = { ok: false, code: 'undo-preview-stale', requiresRepreview: true, counts: preview.counts };
+        return;
+      }
+      const removed = []; const alreadyRemoved = []; const at = new Date(now).toISOString();
+      const markUndone = store.db.prepare("UPDATE legacy_items SET action='undone', undone_at=? WHERE batch_id=? AND external_id=?");
+      for (const item of preview.alreadyRemoved) {
+        markUndone.run(at, batchId, item.externalId);
+        alreadyRemoved.push(item.externalId);
+      }
+      for (const item of preview.deletable) {
+        if (!allowedDeletion.has(item.memoryId)) {
+          outcome = { ok: false, code: 'undo-preview-stale', requiresRepreview: true, counts: preview.counts };
+          throw new Error('undo-deletion-bound-exceeded');
+        }
+        let result;
+        try { result = store.deleteMemory({ memoryId: item.memoryId, actor, confirm: true, purgeSourceCopies: true,
+          reason: 'legacy-batch-undo', inTransaction: true }); }
+        catch (error) { preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: 'delete-failed',
+          detail: String(error?.message || error).slice(0, 200) }); continue; }
+        if (!result.ok) {
+          if (!store.memoryRow(item.memoryId)) { markUndone.run(at, batchId, item.externalId); alreadyRemoved.push(item.externalId); continue; }
+          preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: result.code ?? 'delete-failed' }); continue;
+        }
+        markUndone.run(at, batchId, item.externalId);
+        removed.push(item.externalId);
+      }
+      const remaining = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='imported'").get(batchId).n;
+      const resolved = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='undone'").get(batchId).n;
+      const status = remaining === 0 ? 'undone' : resolved > 0 ? 'partially-undone' : 'undo-blocked';
+      store.db.prepare('UPDATE legacy_batches SET status=?, undone_at=? WHERE id=?').run(status, at, batchId);
+      outcome = { ok: true, batchId, status, removed, alreadyRemoved, blocked: preview.blocked, removedCount: removed.length,
+        alreadyRemovedCount: alreadyRemoved.length, blockedCount: preview.blocked.length };
+    });
+  } catch (error) {
+    if (String(error?.message || error) === 'undo-deletion-bound-exceeded') return { ok: false, code: 'undo-preview-stale', requiresRepreview: true };
+    return { ok: false, code: 'undo-transaction-failed', rolledBack: true, error: String(error?.message || error).slice(0, 200) };
   }
-  for (const item of preview.deletable) {
-    let result;
-    try { result = store.deleteMemory({ memoryId: item.memoryId, actor, confirm: true, purgeSourceCopies: true, reason: 'legacy-batch-undo' }); }
-    catch (error) { preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: 'delete-failed', detail: String(error?.message || error).slice(0, 200) }); continue; }
-    if (!result.ok) {
-      if (!store.memoryRow(item.memoryId)) { markUndone.run(at, batchId, item.externalId); alreadyRemoved.push(item.externalId); continue; }
-      preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: result.code ?? 'delete-failed' }); continue;
-    }
-    markUndone.run(at, batchId, item.externalId);
-    removed.push(item.externalId);
+  if (outcome?.ok) {
+    const index = store.flushIndexJobs();
+    outcome.indexCleanup = index.ok ? 'complete' : 'pending';
   }
-  const remaining = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='imported'").get(batchId).n;
-  const resolved = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='undone'").get(batchId).n;
-  const status = remaining === 0 ? 'undone' : resolved > 0 ? 'partially-undone' : 'undo-blocked';
-  store.db.prepare('UPDATE legacy_batches SET status=?, undone_at=? WHERE id=?').run(status, at, batchId);
-  return { ok: true, batchId, status, removed, alreadyRemoved, blocked: preview.blocked, removedCount: removed.length,
-    alreadyRemovedCount: alreadyRemoved.length, blockedCount: preview.blocked.length };
+  return outcome;
 }
 
 export function listLegacyBatches(store, { workspaceId }) {

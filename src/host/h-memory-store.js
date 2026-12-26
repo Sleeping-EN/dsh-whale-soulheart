@@ -994,7 +994,7 @@ class HMemoryStore {
       hint: 'purgeSourceCopies=true deletes only exclusive H source copies; shared sources are retained. Module-owned originals are outside H.' };
   }
 
-  deleteMemory({ memoryId, actor, confirm = false, purgeSourceCopies = false, reason = 'user-delete' }) {
+  deleteMemory({ memoryId, actor, confirm = false, purgeSourceCopies = false, reason = 'user-delete', inTransaction = false }) {
     const preview = this.previewMemoryDeletion({ memoryId, actor });
     if (!preview.ok) return preview;
     if (!confirm) return { ok: false, code: 'confirmation-required', preview };
@@ -1003,7 +1003,7 @@ class HMemoryStore {
     const exclusiveIds = preview.exclusiveSources.map((s) => s.sourceId);
     const retainedSharedSourceIds = preview.sharedSources.map((s) => s.sourceId);
     const deletedSourceIds = purgeSourceCopies ? exclusiveIds : [];
-    this.tx(() => {
+    const perform = () => {
       this.db.prepare("INSERT INTO tombstones(kind,object_id,scope_id,content_hash,deleted_at,reason) VALUES('memory',?,?,?,?,?)")
         .run(memoryId, memory.scope_id, sha256(memory.content), at, reason);
       this.rememberDeletion('memory', memoryId);
@@ -1029,7 +1029,10 @@ class HMemoryStore {
       this.audit({ actor, action: 'memory.deleted', objectId: memoryId, scopeId: memory.scope_id, reason,
         before: { contentHash: sha256(memory.content) }, after: { purgedSources: deletedSourceIds.length, retainedSharedSources: retainedSharedSourceIds.length } });
       this.queueIndexTx(memoryId, 'delete', 'deleted');
-    });
+    };
+    if (inTransaction) perform(); else this.tx(perform);
+    if (inTransaction) return { ok: true, memoryId, deletedSourceIds, retainedSharedSourceIds, purgeSourceCopies,
+      indexCleanup: 'pending-outer-transaction', indexError: null };
     const index = this.flushIndexJobs();
     return { ok: true, memoryId, deletedSourceIds, retainedSharedSourceIds, purgeSourceCopies,
       indexCleanup: index.ok ? 'complete' : 'pending', indexError: index.ok ? null : index.error ?? null };

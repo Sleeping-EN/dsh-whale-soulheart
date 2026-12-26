@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHMemoryService } from '../src/host/h-memory-service.js';
+import { openHMemoryStore } from '../src/host/h-memory-store.js';
 
 const NOW0 = Date.parse('2026-12-27T03:30:00+08:00');
 const scope = { workspaceId: 'ws-a', sessionId: 's-a', contextAudience: 'owner' };
@@ -110,4 +111,67 @@ test('round4 P1: relations to a protected batch item block clean peers transitiv
     const done = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true, ...undoPayload(allClean) });
     assert.equal(done.ok, true); assert.equal(done.status, 'undone');
   } finally { cleanup(service, root); }
+});
+
+test('round5 P0 race: unlocking B after service range validation cannot expand the confirmed set', () => {
+  const root = mkroot('race-unlock'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
+  const other = openHMemoryStore({ rootDir: root, now: () => NOW0 });
+  try {
+    const batch = importItems(service, ['race-u-a', 'race-u-b']); const a = batch.ids['race-u-a']; const b = batch.ids['race-u-b'];
+    service.setLocked(scope, b, true);
+    const preview = service.legacyUndoPreview(scope, batch.batchId);
+    assert.equal(preview.counts.deletable, 1); assert.equal(preview.counts.blocked, 1);
+    const originalMemoryRow = service.store.memoryRow.bind(service.store); let calls = 0; let toggled = false;
+    service.store.memoryRow = (id) => { const row = originalMemoryRow(id); calls += 1;
+      if (calls === 2 && !toggled) { toggled = true; assert.equal(other.setMemoryLocked({ memoryId: b, actor: 'ws-a', locked: false }).ok, true); }
+      return row; };
+    let result;
+    try { result = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true, ...undoPayload(preview) }); }
+    finally { service.store.memoryRow = originalMemoryRow; }
+    assert.equal(toggled, true, 'second independent SQLite connection must have unlocked B between validation and adapter check');
+    assert.equal(result.ok, false); assert.equal(result.code, 'undo-preview-stale');
+    assert.ok(service.store.memoryRow(a)); assert.ok(service.store.memoryRow(b), 'the confirmed set {A} must never be expanded to delete B');
+  } finally { other.close(); cleanup(service, root); }
+});
+
+test('round5 P0 reverse lock: locking B after validation must invalidate preview instead of deleting the remaining A', () => {
+  const root = mkroot('race-lock'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
+  const other = openHMemoryStore({ rootDir: root, now: () => NOW0 });
+  try {
+    const batch = importItems(service, ['race-l-a', 'race-l-b']); const a = batch.ids['race-l-a']; const b = batch.ids['race-l-b'];
+    const preview = service.legacyUndoPreview(scope, batch.batchId);
+    assert.equal(preview.counts.deletable, 2);
+    const originalMemoryRow = service.store.memoryRow.bind(service.store); let calls = 0; let toggled = false;
+    service.store.memoryRow = (id) => { const row = originalMemoryRow(id); calls += 1;
+      if (calls === 2 && !toggled) { toggled = true; assert.equal(other.setMemoryLocked({ memoryId: b, actor: 'ws-a', locked: true }).ok, true); }
+      return row; };
+    let result;
+    try { result = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true, ...undoPayload(preview) }); }
+    finally { service.store.memoryRow = originalMemoryRow; }
+    assert.equal(toggled, true);
+    assert.equal(result.ok, false); assert.equal(result.code, 'undo-preview-stale');
+    assert.ok(service.store.memoryRow(a), 'range shrink must require re-preview, not delete A');
+    assert.ok(service.store.memoryRow(b));
+  } finally { other.close(); cleanup(service, root); }
+});
+
+test('round5 P0: BEGIN IMMEDIATE recheck blocks a second SQLite connection write until undo commits', () => {
+  const root = mkroot('race-tx'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
+  const other = openHMemoryStore({ rootDir: root, now: () => NOW0 });
+  try {
+    const batch = importItems(service, ['race-tx-a', 'race-tx-b']); const a = batch.ids['race-tx-a']; const b = batch.ids['race-tx-b'];
+    const preview = service.legacyUndoPreview(scope, batch.batchId);
+    const originalDelete = service.store.deleteMemory.bind(service.store); let probed = false; let probe = null;
+    service.store.deleteMemory = (opts) => { if (!probed) { probed = true; other.db.exec('PRAGMA busy_timeout=0');
+        try { const r = other.setMemoryLocked({ memoryId: b, actor: 'ws-a', locked: true }); probe = r.ok ? 'write-succeeded' : 'write-rejected'; }
+        catch { probe = 'write-error'; } }
+      return originalDelete(opts); };
+    let result;
+    try { result = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true, ...undoPayload(preview) }); }
+    finally { service.store.deleteMemory = originalDelete; }
+    assert.equal(probed, true);
+    assert.notEqual(probe, 'write-succeeded', 'second connection must not write between in-transaction recheck and delete');
+    assert.equal(result.ok, true); assert.equal(result.status, 'undone');
+    assert.equal(service.store.memoryRow(a), null); assert.equal(service.store.memoryRow(b), null);
+  } finally { other.close(); cleanup(service, root); }
 });

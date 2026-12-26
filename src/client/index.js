@@ -4491,6 +4491,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [preview, setPreview] = React.useState(null);
       const [review, setReview] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
+      const [editingId, setEditingId] = React.useState('');
+      const [reflectId, setReflectId] = React.useState('');
       async function load(next = audience) {
         setLoading(true); setError('');
         try {
@@ -4507,14 +4509,17 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
       }
-      async function previewAdd() {
+      async function previewCompose() {
         await run(async () => {
-          const result = await call('diary.preview', { action: 'add', input: {
+          const action = editingId ? 'revise' : reflectId ? 'reflect' : 'add';
+          const input = {
             contextAudience: audience, workspaceId: 'ui-workspace', sessionId: 'ui-session', author: 'user',
             perspective, body, occurredAt: new Date().toISOString(), sourceKind: 'manual',
-          } });
+            ...(editingId ? { id: editingId } : {}), ...(reflectId ? { parentId: reflectId } : {}),
+          };
+          const result = await call('diary.preview', { action, input });
           if (!result?.ok) { setError(result?.code || 'diary-preview-failed'); return; }
-          setPreview({ ...result, action: 'add' });
+          setPreview({ ...result, action });
           setNotice(L('已生成预览，尚未写盘。', 'Preview created; nothing has been written.'));
         });
       }
@@ -4534,7 +4539,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           });
           if (!result?.ok) { setError(result?.code || 'diary-apply-failed'); return; }
           const wasDelete = preview.action === 'delete'; setPreview(null); setReview(null);
-          if (!wasDelete) setBody('');
+          if (!wasDelete) { setBody(''); if (preview.action === 'revise' || preview.action === 'reflect') { setEditingId(''); setReflectId(''); } }
           setNotice(wasDelete ? L('已删除。', 'Deleted.') : L('已保存并回读。', 'Saved and read back.'));
           await load(audience); if (typeof onRefresh === 'function') onRefresh();
         });
@@ -4568,27 +4573,29 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         h('section', { className: 'soulheart-source-card' },
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
-          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); } }),
+          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); } }),
           view && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`${view.quarantinedCount} 条被隔离；不可读取。`, `${view.quarantinedCount} entries quarantined; not readable.`)) : null,
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(audience) }, L('刷新日记', 'Refresh diary')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('json') }, L('导出 JSON', 'Export JSON')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('markdown') }, L('导出 Markdown', 'Export Markdown')))),
         h('section', { className: 'soulheart-source-card' },
-          h('h3', { className: 'soulheart-source-title' }, L('手动新增', 'Manual entry')),
+          h('h3', { className: 'soulheart-source-title' }, editingId ? L('修订日记（保存后保留旧版）', 'Revise diary (old version is kept)') : reflectId ? L('追加理解（原记录不变）', 'Append understanding (original stays)') : L('手动新增', 'Manual entry')),
+          (editingId || reflectId) ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L(`当前模式：${editingId ? '修订' : '追加理解'}。确认前不会写盘。`, `Current mode: ${editingId ? 'revise' : 'append understanding'}. Nothing is written until confirm.`)) : null,
+          (editingId || reflectId) ? h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setEditingId(''); setReflectId(''); setPreview(null); setBody(''); setNotice(''); } }, L('取消编辑模式', 'Cancel edit mode'))) : null,
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-perspective' }, L('区分：事实 / 观察 / 推断 / 感受', 'Perspective: fact / observation / inference / feeling')),
           h('select', { id: 'soulheart-diary-perspective', className: 'soulheart-input', value: perspective, onChange: (e) => setPerspective(e.target.value) },
             ...['fact', 'observation', 'inference', 'feeling'].map((item) => h('option', { key: item, value: item }, item))),
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-body' }, L('正文', 'Text')),
           h('textarea', { id: 'soulheart-diary-body', className: 'soulheart-input', rows: 4, value: body, onChange: (e) => { setBody(e.target.value); setPreview(null); } }),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewAdd }, L('预览新增日记', 'Preview new diary entry')))),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewCompose }, editingId ? L('预览修订日记', 'Preview diary revision') : reflectId ? L('预览追加理解', 'Preview appended understanding') : L('预览新增日记', 'Preview new diary entry')))),
         preview ? h('section', { className: 'soulheart-source-card', 'aria-live': 'polite' },
-          h('h3', { className: 'soulheart-source-title' }, preview.action === 'delete' ? L('待确认：删除', 'Pending: delete') : L('待确认：保存日记', 'Pending: save diary')),
+          h('h3', { className: 'soulheart-source-title' }, preview.action === 'delete' ? L('待确认：删除', 'Pending: delete') : preview.action === 'revise' ? L('待确认：修订', 'Pending: revise') : preview.action === 'reflect' ? L('待确认：追加理解', 'Pending: append understanding') : L('待确认：保存日记', 'Pending: save diary')),
           h('p', { className: 'soulheart-source-copy' }, preview.summary),
           h('p', { className: 'soulheart-source-copy' }, L('尚未写盘；确认前可取消。', 'Nothing is written yet; you can still reject this preview.')),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmPreview }, preview.action === 'delete' ? L('确认删除日记', 'Confirm diary delete') : L('确认保存日记', 'Confirm diary save')),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmPreview }, preview.action === 'delete' ? L('确认删除日记', 'Confirm diary delete') : preview.action === 'revise' ? L('确认保存修订', 'Confirm diary revision') : preview.action === 'reflect' ? L('确认追加理解', 'Confirm appended understanding') : L('确认保存日记', 'Confirm diary save')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); } }, L('拒绝（丢弃预览）', 'Reject (discard preview)')))) : null,
         review ? h('section', { className: 'soulheart-source-card', role: 'status' },
           h('h3', { className: 'soulheart-source-title' }, L('只回顾（未写入）', 'Review only (not written)')),
@@ -4599,9 +4606,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,
         ...entries.map((entry) => h('article', { className: 'soulheart-source-card', key: entry.id },
           h('p', { className: 'soulheart-source-copy' }, entry.body),
-          h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${entry.audience.join(', ')}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${entry.audience.join(', ')}${entry.parentId ? ' · ↳ ' + entry.parentId : ''}`),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => reviewEntry(entry) }, L('只回顾（不写）', 'Review only (no write)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setEditingId(entry.id); setReflectId(''); setPerspective(entry.perspective); setBody(entry.body); setPreview(null); setReview(null); setNotice(L('正在修订；确认前不会写盘。', 'Revising; nothing is written until confirm.')); } }, L('修订…', 'Revise…')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setReflectId(entry.id); setEditingId(''); setPerspective('inference'); setBody(''); setPreview(null); setReview(null); setNotice(L('正在为这条追加理解；原记录不会变化。', 'Appending understanding; the original stays unchanged.')); } }, L('追加理解…', 'Append understanding…')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewDelete(entry) }, L('删除…', 'Delete…'))))));
     }
 

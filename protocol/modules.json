@@ -201,11 +201,11 @@
         "en": "Memory management & long-term understanding"
       },
       "summary": {
-        "zh": "记忆管理与长期理解的长期方向；当前只做研究，不接入真实记忆，也不自动注入。",
-        "en": "Long-term direction for memory management and understanding; research only now, with no real memory or automatic injection connected."
+        "zh": "4.8.0 候选（未发布）：原生 H 离线管理、显式查询、独立授权与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步未接入。",
+        "en": "Unpublished 4.8.0 candidate: native H offline management, explicit query, separate authorization and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync is not connected."
       },
       "state": "documented",
-      "capabilityStage": "research",
+      "capabilityStage": "partial",
       "requiresMemory": true,
       "fields": [],
       "dependencies": [],

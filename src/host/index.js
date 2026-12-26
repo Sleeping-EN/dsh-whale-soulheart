@@ -32,6 +32,8 @@ import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js'
 import { createSoulheartFDiaryTools } from './f-diary-tools.js';
 import { createAutonomyService } from './autonomy-service.js';
 import { createGProactiveService } from './g-proactive-service.js';
+import { createHMemoryService } from './h-memory-service.js';
+import { createSoulheartHMemoryTools } from './h-memory-tools.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
@@ -230,10 +232,14 @@ export function apply(ctx) {
     listTimedReviewEvents: (scope) => fDiaryService.timedReviewEvents(scope),
     getAutonomyView: async () => autonomyService.viewState(),
   });
+  const hMemoryService = createHMemoryService({
+    dataDir: path.join(changeHistoryDir, 'h-memory'),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
   ctx.effect(() => () => gProactiveService.dispose(), 'soulheart.g-proactive-runtime');
+  ctx.effect(() => () => hMemoryService.close(), 'soulheart.h-memory-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -260,17 +266,22 @@ export function apply(ctx) {
       const fDiarySummary = diaryContext ? fDiaryService.summary({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
       const autonomy = autonomyService.viewState();
       let gProactive = diaryContext ? await gProactiveService.view({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
-      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive });
+      let hMemorySummary = { ok: false, code: 'h-scope-unavailable' };
+      if (diaryContext) {
+        const hView = hMemoryService.view({ workspaceId: diaryContext.workspaceId });
+        hMemorySummary = hView.ok ? { ok: true, summary: hView.summary, policy: hView.policy, autoInject: false, modelCall: false } : hView;
+      }
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive, hMemory: hMemorySummary });
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, gProactive, diaryContext,
+        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, gProactive, hMemorySummary, diaryContext,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -294,6 +305,9 @@ export function apply(ctx) {
     const diaryTools = createSoulheartFDiaryTools({ ctx, fDiary: fDiaryService, moodWorkspaces: cMoodWorkspaces });
     const disposeDiaryTools = diaryTools.register(tools);
     scope.effect(() => () => disposeDiaryTools(), 'soulheart.diary-tools');
+    const hTools = createSoulheartHMemoryTools({ hMemory: hMemoryService, moodWorkspaces: cMoodWorkspaces });
+    const disposeHTools = hTools.register(tools);
+    scope.effect(() => () => disposeHTools(), 'soulheart.h-memory-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {

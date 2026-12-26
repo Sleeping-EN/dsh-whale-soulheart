@@ -21,7 +21,7 @@ test('today\'s module status is consistent across Dashboard manifest, README (zh
   assert.equal(result.ok, true, result.issues.join('\n'));
   assert.equal(Object.keys(result.expected).length, 9);
   assert.equal(result.expected.C, 'implemented');
-  assert.equal(result.expected.H, 'research');
+  assert.equal(result.expected.H, 'partial');
   assert.equal(result.expected.I, 'implemented');
 });
 

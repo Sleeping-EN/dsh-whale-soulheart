@@ -354,6 +354,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'tab.diary': 'F 日记',
         'tab.autonomy': '自主',
         'tab.g': 'G 主动沟通',
+        'tab.h': 'H 记忆',
     'mood.title': 'C 心情与变化',
     'mood.subtitle': '用户自述账本与 Agent 自身模拟状态相互独立，按工作区绑定。预览不写盘；应用前会再核对版本。',
     'mood.loading': '正在读取 C 心情账本…',
@@ -1184,6 +1185,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'tab.diary': 'F diary',
         'tab.autonomy': 'Autonomy',
         'tab.g': 'G proactive',
+        'tab.h': 'H memory',
     'mood.title': 'C — mood and change',
     'mood.subtitle': 'The user self-report ledger and the Agent’s own simulated state are separate and workspace-bound. Previews do not write; apply rechecks the revision.',
     'mood.loading': 'Reading the C mood ledgers…',
@@ -5188,6 +5190,290 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           view?.summary ? h('p', { className: 'soulheart-source-footnote' }, view.summary) : null));
     }
 
+    function HMemoryPanel({ t, lang, call, data, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const hctx = data?.diaryContext ?? null;
+      const fields = () => hctx?.workspaceId && hctx?.sessionId
+        ? { workspaceId: hctx.workspaceId, sessionId: hctx.sessionId, contextAudience: 'owner' } : null;
+      const noScope = L('当前没有可信的 Host 工作区作用域。', 'No trusted Host workspace scope is available.');
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [content, setContent] = React.useState('');
+      const [kind, setKind] = React.useState('event');
+      const [subjectKind, setSubjectKind] = React.useState('user');
+      const [originKind, setOriginKind] = React.useState('live');
+      const [epistemic, setEpistemic] = React.useState('user_stated');
+      const [subject, setSubject] = React.useState('');
+      const [audience, setAudience] = React.useState('owner');
+      const [query, setQuery] = React.useState('');
+      const [results, setResults] = React.useState(null);
+      const [detail, setDetail] = React.useState(null);
+      const [correction, setCorrection] = React.useState('');
+      const [delPreview, setDelPreview] = React.useState(null);
+      const [purgeCopies, setPurgeCopies] = React.useState(false);
+      const [restorePackage, setRestorePackage] = React.useState(null);
+      const [restorePreview, setRestorePreview] = React.useState(null);
+      const [legacyRaw, setLegacyRaw] = React.useState('');
+      const [legacySourceId, setLegacySourceId] = React.useState('dsh-memory-engine');
+      const [legacyPreview, setLegacyPreview] = React.useState(null);
+      const [legacySelected, setLegacySelected] = React.useState([]);
+      const [legacyBatches, setLegacyBatches] = React.useState([]);
+      const [legacyUndo, setLegacyUndo] = React.useState(null);
+      async function load() {
+        setLoading(true); setError('');
+        try {
+          const scope = fields(); if (!scope) { setView(null); setError(noScope); return; }
+          const result = await call('h.view', scope);
+          setView(result ?? null);
+          if (!result?.ok) setError(result?.code || 'h-view-failed');
+          const batches = await call('h.legacyBatches', scope);
+          if (batches?.ok) setLegacyBatches(batches.items ?? []);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setLoading(false); }
+      }
+      React.useEffect(() => { void load(); }, [hctx?.workspaceId, hctx?.sessionId]);
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function addCandidate() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const payload = { ...scope, content, kind, subjectKind, originKind, epistemic, subject: subject || undefined,
+            audience: audience.split(',').map((x) => x.trim()).filter(Boolean) };
+          const result = await call('h.add', payload);
+          if (!result?.ok) { setError(result?.code || 'h-add-failed'); return; }
+          setContent(''); setNotice(L('已保存为待确认候选；尚未进入当前检索，也未修改 I 或 C。', 'Saved as a candidate; not searchable yet and I/C were not changed.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function runAction(method, payload, done, reload = true) {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call(method, { ...scope, ...payload });
+          if (!result?.ok) { setError(result?.code || `${method}-failed`); return; }
+          if (done) setNotice(done);
+          if (reload) { await load(); if (typeof onRefresh === 'function') onRefresh(); }
+          return result;
+        });
+      }
+      async function showDetail(memoryId) {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.detail', { ...scope, memoryId });
+          if (!result?.ok) { setError(result?.code || 'h-detail-failed'); return; }
+          setDetail(result); setCorrection(result.memory.content); setDelPreview(null);
+        });
+      }
+      async function saveCorrection() {
+        if (!detail) return;
+        await runAction('h.correct', { memoryId: detail.memory.id, content: correction, reason: 'user-corrected' },
+          L('已保存新版本，旧版本仍保留。', 'New version saved; the old version remains.'), false);
+        const refreshed = await call('h.detail', { ...fields(), memoryId: detail.memory.id });
+        if (refreshed?.ok) { setDetail(refreshed); setCorrection(refreshed.memory.content); }
+        await load();
+      }
+      async function search() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.search', { ...scope, query, limit: 20 });
+          if (!result?.ok) { setError(result?.code || 'h-search-failed'); return; }
+          setResults(result);
+        });
+      }
+      async function exportData() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.export', scope);
+          if (!result?.ok) { setError(result?.code || 'h-export-failed'); return; }
+          if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof Blob !== 'undefined') {
+            const blob = new Blob([JSON.stringify(result.package, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a');
+            a.href = url; a.download = 'soulheart-h-memory-export.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          setNotice(L(`已导出当前工作区 ${result.counts.memories} 条原始记录与历史；不含其他工作区。`, `Exported ${result.counts.memories} records and history for this workspace only.`));
+        });
+      }
+      async function pickRestore(event) {
+        const file = event?.target?.files?.[0]; if (!file) return;
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          let pkg; try { pkg = JSON.parse(await file.text()); } catch { setError('invalid-export-json'); return; }
+          const result = await call('h.importPreview', { ...scope, package: pkg });
+          if (!result?.ok) { setError(result?.code || 'h-import-preview-failed'); return; }
+          setRestorePackage(pkg); setRestorePreview(result);
+          setNotice(L('隔离恢复仅预览；目标必须为空库，授权不会恢复。', 'Isolated restore preview only; destination must be empty and grants are never restored.'));
+        });
+        if (event?.target) { try { event.target.value = ''; } catch {} }
+      }
+      async function confirmRestore() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.importApply', { ...scope, package: restorePackage, confirm: true, acknowledgeSnapshotRisk: true });
+          if (!result?.ok) { setError(result?.code || 'h-import-apply-failed'); return; }
+          setRestorePreview(null); setRestorePackage(null);
+          setNotice(L('隔离恢复完成；导入授权保持 inactive。', 'Isolated restore complete; imported grants remain inactive.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function pickLegacyCopy(event) {
+        const file = event?.target?.files?.[0]; if (!file) return;
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const text = await file.text();
+          const result = await call('h.legacyPreview', { ...scope, rawText: text, sourceLibraryId: legacySourceId });
+          if (!result?.ok) { setError(result?.code || 'h-legacy-preview-failed'); return; }
+          setLegacyRaw(text); setLegacyPreview(result);
+          setLegacySelected(result.items.filter((x) => x.status === 'new' && x.selectable).map((x) => x.externalId));
+          setLegacyUndo(null);
+          setNotice(L('副本仅预览，未写入。选择要交给 H 的记录后再次确认。', 'Copy is only previewed, nothing written. Select records for H, then confirm.'));
+        });
+        if (event?.target) { try { event.target.value = ''; } catch {} }
+      }
+      function toggleLegacyItem(externalId, checked) {
+        setLegacySelected((current) => checked ? [...new Set([...current, externalId])] : current.filter((x) => x !== externalId));
+      }
+      async function applyLegacySelection() {
+        await run(async () => {
+          const scope = fields(); if (!scope || !legacyRaw) return;
+          if (legacySelected.length === 0) { setError('legacy-selection-empty'); return; }
+          const fresh = await call('h.legacyPreview', { ...scope, rawText: legacyRaw, sourceLibraryId: legacySourceId, selectedExternalIds: legacySelected });
+          if (!fresh?.ok) { setError(fresh?.code || 'h-legacy-repreview-failed'); return; }
+          const result = await call('h.legacyApply', { ...scope, previewId: fresh.previewId, confirmationToken: fresh.confirmationToken, rawText: legacyRaw, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'h-legacy-apply-failed'); return; }
+          setNotice(L(`已导入 ${result.imported} 条到 H；批次 ${result.batchId}。旧插件与源文件未改。`, `Imported ${result.imported} records into H; batch ${result.batchId}. The old plugin and source file were not changed.`));
+          setLegacyPreview(null); setLegacyRaw(''); setLegacySelected([]);
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewUndo(batchId) {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.legacyUndoPreview', { ...scope, batchId });
+          if (!result?.ok) { setError(result?.code || 'h-legacy-undo-preview-failed'); return; }
+          setLegacyUndo(result);
+        });
+      }
+      async function confirmUndo(batchId) {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.legacyUndoApply', { ...scope, batchId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'h-legacy-undo-failed'); return; }
+          setLegacyUndo(null);
+          setNotice(L(`已撤销该批 ${result.removedCount} 条；${result.blockedCount} 条因已编辑/被依赖/已归档而保留。`, `Undid ${result.removedCount} records in this batch; ${result.blockedCount} kept because edited/depended/archived.`));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      const items = Array.isArray(view?.items) ? view.items : [];
+      const counts = view?.summary?.counts ?? null;
+      if (!hctx) return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-h', 'aria-labelledby': 'soulheart-tab-button-h' },
+        h('h2', { className: 'soulheart-section-title' }, t('tab.h')), h('p', { className: 'soulheart-source-copy' }, noScope));
+      const scopeReady = Boolean(fields());
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-h', 'aria-labelledby': 'soulheart-tab-button-h' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('H 记忆 · 原生离线管理', 'H memory · native offline manager')),
+          h('p', { className: 'soulheart-section-sub' }, L('本地 SQLite；插件版核心。默认不注入、不调用模型、不主动投递；保存候选不会自动修改 I 或 C。', 'Local SQLite; native plugin core. No automatic injection, model call or proactive delivery; a candidate does not change I or C.'))),
+        error ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('p', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !scopeReady ? h('p', { className: 'soulheart-source-copy' }, noScope) : null,
+        view?.ok ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('当前工作区状态', 'Current workspace status')),
+          counts ? h('p', { className: 'soulheart-source-copy' }, `${L('活跃', 'Active')} ${counts.active} · ${L('待确认', 'Candidates')} ${counts.candidate} · ${L('归档', 'Archived')} ${counts.archived} · ${L('锁定', 'Locked')} ${counts.locked}`) : null,
+          h('p', { className: 'soulheart-source-footnote' }, `${L('最后变更', 'Last changed')}: ${view.summary?.lastChangedAt || '—'} · ${L('自动注入', 'Auto inject')}: ${L('关闭', 'off')}`),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: () => runAction('h.grantSession', { actions: ['read', 'context'] }, L('已授权本 DSH 会话显式查询 read/context；不会授予写权限，也不会自动注入。', 'This DSH session may now explicitly query read/context only; no write grant and no automatic injection.'), false) }, L('允许本会话显式查询（read/context）', 'Allow this session to query explicitly (read/context)')))) : null,
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('手动添加（候选）', 'Add manually (candidate)')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-content' }, L('内容', 'Content')),
+          h('textarea', { id: 'soulheart-h-content', className: 'soulheart-input', rows: 2, value: content, onChange: (e) => setContent(e.target.value) }),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label' }, L('类别', 'Kind'), h('select', { className: 'soulheart-input', 'aria-label': 'H kind', value: kind, onChange: (e) => setKind(e.target.value) }, ...['event', 'fact', 'preference', 'state', 'goal', 'rule', 'summary'].map((x) => h('option', { value: x }, x)))),
+            h('label', { className: 'soulheart-field-label' }, L('主体类型', 'Subject kind'), h('select', { className: 'soulheart-input', 'aria-label': 'H subject kind', value: subjectKind, onChange: (e) => setSubjectKind(e.target.value) }, ...['user', 'agent', 'shared', 'other'].map((x) => h('option', { value: x }, x)))),
+            h('label', { className: 'soulheart-field-label' }, L('来源', 'Origin'), h('select', { className: 'soulheart-input', 'aria-label': 'H origin', value: originKind, onChange: (e) => setOriginKind(e.target.value) }, ...['live', 'simulation', 'dream'].map((x) => h('option', { value: x }, x)))),
+            h('label', { className: 'soulheart-field-label' }, L('认知性质', 'Epistemic'), h('select', { className: 'soulheart-input', 'aria-label': 'H epistemic', value: epistemic, onChange: (e) => setEpistemic(e.target.value) }, ...['user_stated', 'observed', 'inferred'].map((x) => h('option', { value: x }, x))))),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label' }, L('主体 ID（可空）', 'Subject ID (optional)'), h('input', { id: 'soulheart-h-subject', className: 'soulheart-input', value: subject, onChange: (e) => setSubject(e.target.value) })),
+            h('label', { className: 'soulheart-field-label' }, L('受众（逗号分隔）', 'Audience (comma separated)'), h('input', { id: 'soulheart-h-audience', className: 'soulheart-input', value: audience, onChange: (e) => setAudience(e.target.value) }))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !scopeReady || !content.trim(), onClick: addCandidate }, L('保存为待确认候选', 'Save as candidate')))),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('显式搜索', 'Explicit search')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-query' }, L('关键词', 'Query')),
+          h('div', { className: 'soulheart-actions' }, h('input', { id: 'soulheart-h-query', className: 'soulheart-input', value: query, onChange: (e) => setQuery(e.target.value) }), h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !scopeReady || !query.trim(), onClick: search }, L('搜索当前工作区', 'Search this workspace'))),
+          results?.ok ? h('p', { className: 'soulheart-source-footnote' }, `${L('命中', 'Matches')}: ${results.total ?? results.items?.length ?? 0}`) : null,
+          ...(results?.items ?? []).slice(0, 12).map((hit) => h('article', { key: hit.memory?.id, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, (hit.memory?.content ?? '').slice(0, 800)),
+            h('p', { className: 'soulheart-source-footnote' }, `${hit.memory?.id} · ${hit.memory?.kind} · ${hit.memory?.epistemic} · ${hit.memory?.origin_kind}`)))),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L(`当前工作区条目（${items.length}）· 默认只显示元数据`, `Workspace entries (${items.length}) · metadata only by default`)),
+          items.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无 H 记忆。可以先手动添加一条候选。', 'No H memory yet. Add a candidate manually.')) : null,
+          ...items.map((item) => h('article', { key: item.id, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, `${item.kind} · ${item.status} · ${item.epistemic} · ${item.subjectKind}/${item.originKind} · ${L('权重', 'weight')} ${item.recallWeight}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${item.id}${item.locked ? ' · ' + L('已锁定', 'locked') : ''}`),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => showDetail(item.id) }, L('查看来源/详情', 'View sources/details')),
+              item.status === 'candidate' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => runAction('h.confirm', { memoryId: item.id }, L('已确认并进入当前离线检索。', 'Confirmed and now current-searchable.')) }, L('确认', 'Confirm')) : null,
+              item.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runAction('h.archive', { memoryId: item.id, archive: true }, L('已归档；正文与历史仍在。', 'Archived; body and history remain.')) }, L('归档', 'Archive')) : null,
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => run(async () => { const scope = fields(); if (!scope) return; const r = await call('h.deletePreview', { ...scope, memoryId: item.id }); if (!r?.ok) setError(r?.code || 'h-delete-preview-failed'); else { setDelPreview(r); setDetail(null); } }) }, L('删除预览', 'Delete preview'))))),
+        detail ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('详情与来源', 'Details and sources')),
+          h('p', { className: 'soulheart-source-copy' }, detail.memory?.content ?? ''),
+          h('p', { className: 'soulheart-source-footnote' }, `${detail.memory?.id} · ${detail.memory?.status} · ${detail.memory?.epistemic} · ${detail.memory?.origin_kind} · ${L('权重', 'weight')} ${detail.memory?.recall_weight}`),
+          ...(detail.evidence ?? []).map((src) => h('p', { key: src.sourceId, className: 'soulheart-source-footnote' }, `${L('来源', 'Source')} ${src.sourceId} · ${src.sourceKind} · ${src.available ? L('可用', 'available') : L('已撤权/清除', 'revoked/purged')}${src.available ? ' · ' + String(src.content ?? '').slice(0, 300) : ''}`)),
+          ...(detail.history ?? []).map((v) => h('p', { key: v.versionId, className: 'soulheart-source-footnote' }, `v${v.versionNo} · ${v.reason} · ${v.createdAt} · ${String(v.snapshot?.status ?? '')}`)),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction' }, L('纠正内容', 'Correct content')),
+          h('textarea', { id: 'soulheart-h-correction', className: 'soulheart-input', rows: 2, value: correction, onChange: (e) => setCorrection(e.target.value) }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !correction.trim() || correction === detail.memory?.content, onClick: saveCorrection }, L('保存纠正（保留旧版本）', 'Save correction (keep old version)')),
+            detail.memory?.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runAction('h.lock', { memoryId: detail.memory.id, locked: !detail.memory.locked }, detail.memory.locked ? L('已解锁。', 'Unlocked.') : L('已锁定；读取无变化。', 'Locked; reads unchanged.')) }, detail.memory.locked ? L('解除锁定', 'Unlock') : L('锁定保护', 'Lock protection')) : null,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setDetail(null) }, L('关闭详情', 'Close details')))) : null,
+        delPreview ? h('section', { className: 'soulheart-source-card', role: 'alertdialog', 'aria-label': L('删除预览', 'Delete preview') },
+          h('h3', { className: 'soulheart-source-title' }, L('删除预览（尚未删除）', 'Delete preview (not deleted)')),
+          h('p', { className: 'soulheart-source-copy' }, `${L('独占 H 来源', 'Exclusive H sources')} ${delPreview.exclusiveSources?.length ?? 0} · ${L('共享来源', 'Shared sources')} ${delPreview.sharedSources?.length ?? 0} · ${L('原来源不由 H 管理', 'module-owned originals are outside H')}`),
+          h('p', { className: 'soulheart-source-footnote' }, delPreview.hint ?? ''),
+          h('label', null, h('input', { type: 'checkbox', checked: purgeCopies, onChange: (e) => setPurgeCopies(e.target.checked) }), L('同时清理仅属于 H 的独占来源副本（共享来源保留）', 'Also purge exclusive H source copies (shared sources retained)')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => run(async () => { const scope = fields(); if (!scope) return; const r = await call('h.delete', { ...scope, memoryId: delPreview.memoryId, confirm: true, purgeSourceCopies: purgeCopies }); if (!r?.ok) { setError(r?.code || 'h-delete-failed'); return; } setDelPreview(null); setDetail(null); setNotice(L('已按确认范围删除；墓碑保留，原来源不动。', 'Deleted within the confirmed scope; tombstone kept and module originals untouched.')); await load(); if (typeof onRefresh === 'function') onRefresh(); }) }, L('明确确认删除 H 记录', 'Explicitly confirm H deletion')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setDelPreview(null) }, L('取消', 'Cancel')))) : null,
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('旧记忆副本导入（dsh-memory-engine）', 'Legacy memory copy import (dsh-memory-engine)')),
+          h('p', { className: 'soulheart-source-copy' }, L('只读你选择的 JSON 副本，不扫描聊天文件、不写回旧插件、不停止旧插件。外部 heat/boosts/emotion 只作元数据，不变成 H 权重；原授权不继承。部分副本只称部分导入。', 'Reads only the JSON copy you select; never scans chat files, writes back, or stops the old plugin. External heat/boosts/emotion stay metadata and do not become H weight; old grants are not inherited. A partial copy is called partial import only.')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-legacy-source' }, L('来源库标识（区分不同旧库）', 'Source library ID (separates different old libraries)')),
+          h('input', { id: 'soulheart-h-legacy-source', className: 'soulheart-input', value: legacySourceId, onChange: (e) => setLegacySourceId(e.target.value) }),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-legacy-file' }, L('选择 store.read() 数组或 /api/list 的 JSON 副本', 'Choose a store.read() array or /api/list JSON copy')),
+          h('input', { id: 'soulheart-h-legacy-file', type: 'file', accept: 'application/json', onChange: pickLegacyCopy }),
+          legacyPreview?.ok ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `${L('格式', 'Format')}: ${legacyPreview.format} · ${L('条目', 'Items')} ${legacyPreview.counts.total} · ${L('可导入新条目', 'New importable')} ${legacyPreview.counts.new} · ${L('原样重复', 'Duplicate')} ${legacyPreview.counts.duplicate} · ${L('同 ID 改文', 'Changed')} ${legacyPreview.counts.changed} · ${L('无效', 'Invalid')} ${legacyPreview.counts.invalid}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('摘要', 'Digest')} ${legacyPreview.fileDigest.slice(0, 16)}… · ${L('外部注入未知：无法观察旧插件自身注入', 'external injection unknown: cannot observe the old plugin’s own injection')}`),
+            ...(legacyPreview.items ?? []).filter((x) => x.selectable).slice(0, 40).map((x) => h('label', { key: x.externalId, className: 'soulheart-source-copy' },
+              h('input', { type: 'checkbox', checked: legacySelected.includes(x.externalId), onChange: (e) => toggleLegacyItem(x.externalId, e.target.checked) }),
+              ` ${x.externalId} · ${x.kind} · ${String(x.text ?? '').slice(0, 80)}${x.suggestions?.length ? ' · ' + L('相似建议（不自动合并）', 'similarity suggestion only') : ''}`)),
+            ...(legacyPreview.issues ?? []).filter((x) => x.blocking).slice(0, 8).map((x, i) => h('p', { key: `legacy-issue-${i}`, className: 'soulheart-source-footnote' }, `${x.index ?? 'batch'} · ${x.code} · ${x.externalId ?? ''}`)),
+            h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || legacySelected.length === 0, onClick: applyLegacySelection }, L(`确认导入已选 ${legacySelected.length} 条（文件变化将要求重预览）`, `Confirm import of ${legacySelected.length} selected (file change requires re-preview)`)))) : null,
+          legacyBatches.length ? h('div', null,
+            h('h4', { className: 'soulheart-source-title' }, L('导入批次与撤销预览', 'Import batches and undo preview')),
+            ...legacyBatches.slice(0, 6).map((batch) => h('article', { key: batch.id, className: 'soulheart-source-card' },
+              h('p', { className: 'soulheart-source-copy' }, `${batch.id} · ${batch.sourceLibraryId} · ${batch.status} · ${L('导入', 'imported')} ${batch.importedCount} · ${L('跳过', 'skipped')} ${batch.skippedCount}`),
+              batch.status === 'applied' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewUndo(batch.id) }, L('预览撤销此批', 'Preview undo for this batch')) : null,
+              legacyUndo?.batchId === batch.id ? h('div', null,
+                h('p', { className: 'soulheart-source-copy' }, `${L('可撤销', 'Removable')} ${legacyUndo.counts.deletable} · ${L('保留需复核', 'Kept for review')} ${legacyUndo.counts.blocked}`),
+                ...(legacyUndo.blocked ?? []).slice(0, 5).map((b, i) => h('p', { key: `undo-blocked-${i}`, className: 'soulheart-source-footnote' }, `${b.externalId} · ${b.reason}`)),
+                h('button', { type: 'button', className: 'soulheart-button', disabled: busy || legacyUndo.counts.deletable === 0, onClick: () => confirmUndo(batch.id) }, L('确认撤销可逆的部分（保留被修改/被依赖项）', 'Confirm undo of removable part (keep edited/depended items)'))) : null))) : null),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('导出与隔离恢复', 'Export and isolated restore')),
+          h('p', { className: 'soulheart-source-copy' }, L('导出只含当前工作区，含版本、来源、加强事件与墓碑。恢复只预览、目标须为空库、导入授权永不激活。', 'Export contains this workspace only, including versions, sources, reinforcement events and tombstones. Restore is preview-only, requires an empty destination and never activates imported grants.')),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: exportData }, L('导出当前工作区 JSON', 'Export workspace JSON'))),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-restore' }, L('选择之前导出的 JSON 进行隔离恢复预览', 'Choose a previous JSON for isolated restore preview')),
+          h('input', { id: 'soulheart-h-restore', type: 'file', accept: 'application/json', onChange: pickRestore }),
+          restorePreview?.ok ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, L(`恢复预览：可导入 ${restorePreview.counts.memories} 条、${restorePreview.counts.sources} 个来源；墓碑 ${restorePreview.counts.tombstonedMemories} 条；授权恢复=${restorePreview.authorizationRestored}`, `Restore preview: ${restorePreview.counts.memories} memories, ${restorePreview.counts.sources} sources; ${restorePreview.counts.tombstonedMemories} tombstoned memories; authorization restored=${restorePreview.authorizationRestored}`)),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmRestore }, L('确认隔离恢复（仅空库；授权不恢复）', 'Confirm isolated restore (empty DB only; grants inactive)'))) : null)));
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -5199,6 +5485,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const isDiary = activeTab === 'diary';
       const isAutonomy = activeTab === 'autonomy';
       const isG = activeTab === 'g';
+      const isH = activeTab === 'h';
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
@@ -5248,6 +5535,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               onClick: () => setTab('g'),
             }, t('tab.g')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-h', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isH, 'aria-controls': 'soulheart-tab-h',
+              onClick: () => setTab('h'),
+            }, t('tab.h')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
               onClick: () => setTab('persona'),
@@ -5276,6 +5568,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                       ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
                     : isG
                       ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
+                    : isH
+                      ? h(HMemoryPanel, { t, lang, data, call, onRefresh })
                   : isPersona
                     ? h(PersonaPanel, { t, lang, call })
                   : isSource

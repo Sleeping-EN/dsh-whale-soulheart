@@ -129,7 +129,27 @@ function gStatuses(gProactive) {
   };
 }
 
-export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null, gProactive = null } = {}) {
+function hStatuses(hMemory) {
+  if (!hMemory || typeof hMemory !== 'object') {
+    return { enablement: 'unknown', authorization: 'per-action', runtime: 'unknown', autoInject: false };
+  }
+  if (hMemory.ok !== true) {
+    return { enablement: 'disabled', authorization: 'per-action', runtime: 'attention',
+      failureCode: hMemory.code ?? 'h-memory-unavailable', autoInject: false };
+  }
+  const counts = hMemory.summary?.counts ?? {};
+  return {
+    enablement: 'local-manual', authorization: 'per-action', runtime: 'local-ready',
+    activeCount: Number.isInteger(counts.active) ? counts.active : null,
+    candidateCount: Number.isInteger(counts.candidate) ? counts.candidate : null,
+    archivedCount: Number.isInteger(counts.archived) ? counts.archived : null,
+    lastChangedAt: hMemory.summary?.lastChangedAt ?? null,
+    autoInject: hMemory.autoInject === true,
+    modelCall: hMemory.modelCall === true,
+  };
+}
+
+export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null, gProactive = null, hMemory = null } = {}) {
   const out = {};
   for (const module of MODULES) {
     const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
@@ -137,6 +157,7 @@ export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = nul
     else if (module.id === 'C') out.C = { id: 'C', capabilityStage: stage, ...cStatuses(cMood) };
     else if (module.id === 'F') out.F = { id: 'F', capabilityStage: stage, ...fStatuses(fDiary, autonomy) };
     else if (module.id === 'G') out.G = { id: 'G', capabilityStage: stage, ...gStatuses(gProactive) };
+    else if (module.id === 'H') out.H = { id: 'H', capabilityStage: stage, ...hStatuses(hMemory) };
     else if (module.id === 'I') out.I = { id: 'I', capabilityStage: stage, ...iStatuses(persona) };
     else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
   }

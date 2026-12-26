@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -292,6 +292,42 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 const scope = await resolveGScope(payload); if (!scope.ok) return scope;
                 return await gProactive.syntheticPreview(scope.scope, payload ?? {});
               };
+            }
+            if (hMemory) {
+              const resolveHScope = async (payload) => {
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'h-scope-unavailable' };
+                return await diaryScope(payload ?? {});
+              };
+              handlers['h.view'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.view(scope.scope) : scope; };
+              handlers['h.search'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.search(scope.scope, payload ?? {}) : scope; };
+              handlers['h.detail'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.detail(scope.scope, payload?.memoryId) : scope; };
+              handlers['h.add'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.addCandidate(scope.scope, payload ?? {}) : scope; };
+              handlers['h.confirm'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.confirm(scope.scope, payload?.memoryId) : scope; };
+              handlers['h.correct'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.correct(scope.scope, payload?.memoryId, payload ?? {}) : scope; };
+              handlers['h.archive'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.archive(scope.scope, payload?.memoryId, payload?.archive !== false) : scope; };
+              handlers['h.lock'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.setLocked(scope.scope, payload?.memoryId, payload?.locked === true) : scope; };
+              handlers['h.reinforce'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.reinforce(scope.scope, payload?.memoryId, payload ?? {}) : scope; };
+              handlers['h.reinforceRevoke'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.revokeReinforcement(scope.scope, payload?.eventId) : scope; };
+              handlers['h.deletePreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.deletePreview(scope.scope, payload?.memoryId) : scope; };
+              handlers['h.delete'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.deleteMemory(scope.scope, payload?.memoryId, payload ?? {}) : scope; };
+              handlers['h.export'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.exportScope(scope.scope) : scope; };
+              handlers['h.importPreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.importPreview(scope.scope, payload?.package) : scope; };
+              handlers['h.importApply'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.importApply(scope.scope, payload?.package, { confirm: payload?.confirm === true, acknowledgeSnapshotRisk: payload?.acknowledgeSnapshotRisk === true }) : scope; };
+              handlers['h.rebuildIndex'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.rebuildIndex(scope.scope) : scope; };
+              handlers['h.grant'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.grant(scope.scope, payload ?? {}) : scope; };
+              handlers['h.revokeGrant'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.revokeGrant(scope.scope, payload?.grantId) : scope; };
+              handlers['h.grants'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.grants(scope.scope) : scope; };
+              handlers['h.grantSession'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const actions = Array.isArray(payload?.actions) ? payload.actions.filter((a) => ['read', 'context'].includes(a)) : ['read', 'context'];
+                if (actions.length === 0) return { ok: false, code: 'invalid-grant-actions' };
+                return hMemory.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions, purposes: ['*'], expiresAt: payload?.expiresAt ?? null, note: 'explicit H query grant for the current session' });
+              };
+              handlers['h.legacyPreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.previewLegacy(scope.scope, payload ?? {}) : scope; };
+              handlers['h.legacyApply'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.applyLegacy(scope.scope, payload ?? {}) : scope; };
+              handlers['h.legacyUndoPreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyUndoPreview(scope.scope, payload?.batchId) : scope; };
+              handlers['h.legacyUndoApply'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyUndoApply(scope.scope, payload ?? {}) : scope; };
+              handlers['h.legacyBatches'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyBatches(scope.scope) : scope; };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

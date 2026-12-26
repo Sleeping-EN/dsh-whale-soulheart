@@ -2,11 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前开发候选 **4.6.0**（尚未正式发布）、当前正式版 **4.5.0**、上一正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.6.0**、上一正式版 **4.5.0**、前正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
 ## [4.6.0] - 2026-12-26
 
-> **候选，尚未正式发布。** 基于正式版 4.5.0；按 4.6.0 任务书的 PA1 范围新增统一自主唤醒、意图边界、本地 F 日记、受众隐私与控制台。详见 [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md)、[4.6.0 用户指南](docs/4.6/4.6.0-user-guide.md) 与 [4.6.0 验证记录](docs/4.6/4.6.0-verification.md)。
+> **已正式发布（2026-12-26）。** 基于正式版 4.5.0；按 4.6.0 任务书的 PA1 与 PA2 范围新增统一自主唤醒、意图边界、本地 F 日记、受众隐私、控制台、定时回顾、备份恢复与 F 日记 Agent 工具。详见 [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md)、[4.6.0 用户指南](docs/4.6/4.6.0-user-guide.md) 与 [4.6.0 验证记录](docs/4.6/4.6.0-verification.md)。
 
 ### Added
 
@@ -18,7 +18,7 @@
 
 ### Changed
 
-- 版本文档、README 中英、Wiki 当前快照、模块状态与 package 白名单迁移到 4.6.0 候选；F 模块阶段转为已实现；4.5 及更早发布记录保持不变。
+- 版本文档、README 中英、Wiki 当前快照、模块状态与 package 白名单迁移到 4.6.0；F 模块阶段转为已实现；4.5 及更早发布记录保持不变。
 - 保留 4.5 固定/动态心跳、一次性调整、C 双账本、I 人设和总览布局；新状态位于独立文件，4.5 不读取。
 
 ### Verification

@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**当前开发候选：4.6.0 自主行为与 F 日记（2026-12-26，尚未正式发布）；当前正式版：4.5.0（2026-12-26 已正式发布）；上一正式版：4.4.1（2026-12-26 已正式发布）。** 本页只保留五个入口；旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。
+**当前正式版：4.6.0 自主行为与 F 日记（2026-12-26 已正式发布）；上一正式版：4.5.0（2026-12-26 已正式发布）；前正式版：4.4.1（2026-12-26 已正式发布）。** 本页只保留五个入口；旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。
 
 ## 快速开始
 
@@ -13,7 +13,7 @@
 
 ## 使用指南
 
-- [4.6.0 用户指南（中文）](4.6/4.6.0-user-guide.md) / [English](4.6/4.6.0-user-guide.en.md) — 当前候选的安装、F 日记、自主授权与停止、固定/动态心跳、C/I 与回退流程。
+- [4.6.0 用户指南（中文）](4.6/4.6.0-user-guide.md) / [English](4.6/4.6.0-user-guide.en.md) — 当前版本的安装、F 日记、自主授权与停止、固定/动态心跳、C/I 与回退流程。
 - [4.6.0 Release Notes（中文）](4.6/4.6.0-release-notes.md) / [English](4.6/4.6.0-release-notes.en.md) — 本版范围、兼容性与回退说明。
 - [4.5.0 用户指南（上一正式版）](4.5/4.5.0-user-guide.md) · [English](4.5/4.5.0-user-guide.en.md) · [4.5.0 Release Notes](4.5/4.5.0-release-notes.md)。
 - [Credits / 作者与致谢](credits.md) / [English](credits.en.md) — 贡献与署名。

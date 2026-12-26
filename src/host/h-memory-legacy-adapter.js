@@ -245,7 +245,7 @@ function insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImp
     const metadata = JSON.stringify(item.metadata ?? {});
     const memory = {
       id: memoryId, kind: item.mappedKind ?? 'event', content: item.text, subject: item.who ?? null,
-      subject_kind: 'other', origin_kind: 'imported', audience, recall_weight: 0.5, locked: item.pinned === true ? 1 : 0,
+      subject_kind: 'other', origin_kind: 'imported', audience, recall_weight: 0.5, locked: 0,
       archived_at: null, epistemic: 'observed', confidence: 'low', verification: 'imported-legacy',
       importance: 'normal', status: 'active', valid_from: null, valid_to: null, scope_id: workspaceId,
       current_source_id: sourceId, supersedes_id: null, superseded_by_id: null, created_at: at, updated_at: at,

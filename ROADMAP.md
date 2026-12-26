@@ -2,13 +2,11 @@
 
 ## Current status
 
-The current stable release is **4.7.2** (released 2026-12-27; dual-mode definition correction and Document Mode task-ownership/undo-protection rules; runtime functionality inherited from 4.7.1). See [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md), [4.7.2 User Guide](docs/4.7/4.7.2-user-guide.md) and the fixed [release workflow](docs/publishing.md).
+The current stable release is **4.8.0** (released 2026-12-27; H memory management and long-term understanding, phase 1). H adds a native local SQLite memory store, manual management and explicit queries, separate authorization, controlled reinforcement, guarded deletion/recovery and a user-selected `dsh-memory-engine` JSON copy import with batch undo. H is partially implemented; automatic injection, model calls, proactive delivery, live sync and a complete knowledge base are not connected. See [4.8.0 Release Notes](docs/4.8/4.8.0-release-notes.md), [4.8.0 User Guide](docs/4.8/4.8.0-user-guide.md) and the fixed [release workflow](docs/publishing.md).
 
-The previous stable release is **4.7.1** (released 2026-12-26; a lightweight release-process and documentation-status revision, with G functionality inherited from 4.7.0). See [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md) and [4.7.1 User Guide](docs/4.7/4.7.1-user-guide.md).
+The previous stable release is **4.7.2** (released 2026-12-27; dual-mode definition correction and Document Mode task-ownership/undo-protection rules). See [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md) and [4.7.2 User Guide](docs/4.7/4.7.2-user-guide.md).
 
-Earlier stable releases include **4.7.0** (G proactive communication phase 1: local reminders, an independent decision interface and synthetic preview), **4.6.0** (unified autonomous decisions, F diary and audience privacy), **4.5.0** (dynamic A internal heartbeat) and **4.4.1** (documentation governance and package-slimming, with functionality inherited from 4.4.0). Their scopes, compatibility notes and user steps remain in their own [Release Notes and User Guides](docs/README.md) and the [CHANGELOG](CHANGELOG.md).
-
-The older **4.4.0** release (Console card phase 1, per-card fault isolation and I persona management) and earlier history remain in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and archived CHANGELOG.
+Earlier stable releases include **4.7.1** (release-process/documentation-status revision), **4.7.0** (G proactive communication phase 1), **4.6.0** (autonomous decisions, F diary and audience privacy), **4.5.0** (dynamic A internal heartbeat) and **4.4.1** (documentation governance and package slimming). Their scopes and user steps remain in their own [Release Notes and User Guides](docs/README.md) and the [CHANGELOG](CHANGELOG.md). Earlier history remains in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md).
 
 ## What we are working toward
 
@@ -18,11 +16,10 @@ The older **4.4.0** release (Console card phase 1, per-card fault isolation and 
 
 ## Current scope limits
 
-- A is implemented with its standalone routine configuration, optional separately authorized fixed internal heartbeat, and the 4.5.0 dynamic heartbeat. B, D and E are partially implemented. F is planned; G and H are research.
-- I persona and expression is implemented and independent of A/H. C uses two separate, workspace-bound ledgers. Implementation stage is not enablement, authorization or runtime status.
-- The 4.5.0 release follows its supplied development brief and the historical Q166 summary supplied in review. Its minimal one-shot adjustment covers modify, accept once, reject and close, with no free-text pressure payload. The complete original Q166 text is still unconfirmed; no additional unwritten terms are claimed. No feature scope after 4.5.0 is confirmed yet.
-- Q271–Q300 are design-reviewed topics, not work scheduled by 4.5.0. A possible 5.0 rename is a separate proposal and is not part of this roadmap commitment.
-- Real H memory, F diary runtime and G proactive messaging are not current features. Research prototypes (including H-0/H-1) stay outside the package and are not shipped promises.
+- A, C, F and I are implemented; B, D, E, G and H are partially implemented. H phase 1 is local and manual/explicit only; a complete knowledge base, reference retrieval and model-driven long-term memory are not shipped. Implementation stage is not enablement, authorization or runtime status.
+- H does not automatically inject prompts, call a model, deliver externally or send proactive messages. Its legacy copy import reads only a user-selected JSON file; old plugin state is untouched.
+- V09 organize/compaction is not implemented; V11 remains minimal-interface scope. External ARCH-01–10 decision text was not available and is not used to expand this release.
+- Research prototypes (including H-0/H-1) stay outside the package and are not shipped promises. Q271–Q300 remain design-reviewed topics, not commitments for this release.
 
 ## How to read progress
 

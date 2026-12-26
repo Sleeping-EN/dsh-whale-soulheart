@@ -30,7 +30,7 @@ test('the plugin module list comes from the shared protocol manifest', () => {
   assert.equal(MODULES.filter((module) => module.requiresMemory).map((module) => module.id).join(','), 'F,H');
   const byId = Object.fromEntries(MODULES.map((module) => [module.id, module]));
   assert.equal(byId.H.name.zh, '记忆管理与长期理解');
-  assert.match(byId.H.summary.zh, /4\.8\.0 候选/);
+  assert.match(byId.H.summary.zh, /4\.8\.0 H 第一阶段/);
   assert.equal(byId.H.capabilityStage, 'partial');
   assert.equal(byId.C.capabilityStage, 'implemented');
   assert.deepEqual(byId.H.dependencies, []);

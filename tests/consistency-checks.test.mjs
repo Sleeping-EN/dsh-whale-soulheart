@@ -11,7 +11,7 @@ import { checkReleaseMetadata } from '../scripts/check-release-metadata.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FILES = [
   'protocol/modules.json', 'README.md', 'README.en.md', 'docs/a-h-module-status.md',
-  'docs/4.7/wiki-scope-and-status.md', 'src/client/index.js', 'package.json',
+  'docs/4.8/wiki-scope-and-status.md', 'src/client/index.js', 'package.json',
   'locale/en.json', 'locale/zh.json', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.png', 'icon.png',
   'src/client/index.js', 'scripts/document-mode-mood-ui.mjs',
 ];

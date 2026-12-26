@@ -61,8 +61,8 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
   const en = JSON.parse(read('locale/en.json')).meta;
   if (pkg.description !== zh.description) issues.push('package.json description must equal locale/zh.json meta.description');
   for (const [name, meta, required] of [
-    ['zh', zh, ['本地优先', 'DSH 长提示词文档模式', 'DSH 原生插件模式', 'C 心情', '双主体', '独立账本', 'A 模块', '内部心跳', '不接入真实 H 记忆', '不发送主动消息']],
-    ['en', en, ['local-first', 'Document Mode', 'native plugin', 'C mood', 'dual-subject', 'separate ledgers', 'internal heartbeat', 'No real H memory', 'proactive messages']],
+    ['zh', zh, ['本地优先', 'DSH 长提示词文档模式', 'DSH 原生插件模式', 'C 心情', '双主体', '独立账本', 'A 模块', '内部心跳', 'H 记忆第一阶段', '完整知识库未接入', '不发送主动消息']],
+    ['en', en, ['local-first', 'Document Mode', 'native plugin', 'C mood', 'dual-subject', 'separate ledgers', 'internal heartbeat', 'H memory phase 1', 'complete knowledge base', 'proactive messages']],
   ]) {
     if (meta?.title !== 'Soulheart') issues.push(`locale/${name}.json meta.title must be Soulheart`);
     if (typeof meta?.description !== 'string') issues.push(`locale/${name}.json meta.description missing`);

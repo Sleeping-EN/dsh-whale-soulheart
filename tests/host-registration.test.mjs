@@ -232,6 +232,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
 test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one local reminder, cancellation invalidates it and stop works', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    try {
     const fetchRpc = run.rpcRegistrations[0].fetch;
     let requestNumber = 0;
     async function call(method, payload = {}) {
@@ -260,7 +261,7 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
       paceMode: 'fixed', defer: 'delay', dueWindowMinutes: 1440,
       includeExistingTimedReviews: false, mergeSameBatch: true,
     };
-    const preview = await call('g.policyPreview', { ...scope, policy: draft, text: '只在白天提醒我回顾日记，每天最多一次。' });
+const preview = await call('g.policyPreview', { ...scope, policy: draft });
     assert.equal(preview.ok, true, JSON.stringify(preview));
     assert.equal(preview.preview.grants[0], 'local-reminder-center');
     assert.equal((await call('g.view', scope)).phase, 'off', 'preview must not authorize');
@@ -303,6 +304,6 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
     assert.equal((await call('g.view', scope)).phase, 'stopped');
     const stoppedResume = await call('g.resume', { ...scope, confirm: true, authorizationVersion: stopped.authorization.version });
     assert.equal(stoppedResume.ok, false); assert.equal(stoppedResume.code, 'g-preview-required');
-    await run.disposeAll();
+    } finally { await run.disposeAll(); }
   });
 });

@@ -2,8 +2,26 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.7.2**、上一正式版 **4.7.1**、更早的正式版 **4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.8.0**、上一正式版 **4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
+## [4.8.0] - 2026-12-27
+
+> **已正式发布。** 新增 H 记忆管理与长期理解第一阶段：原生本地 SQLite 记忆库、手动管理/显式查询、独立授权、受控加强、保护性删除与恢复，以及用户选定 `dsh-memory-engine` JSON 副本导入和批次撤销。H 为**部分实现**，自动注入、模型调用、主动投递、实时同步与完整知识库未接入。详见 [4.8.0 Release Notes](docs/4.8/4.8.0-release-notes.md)、[4.8.0 用户指南](docs/4.8/4.8.0-user-guide.md) 与 [4.8.0 验证记录](docs/4.8/4.8.0-verification.md)。
+
+### Added
+
+- **原生 H 记忆库**：独立本地 SQLite 库（WAL、schema version 1），按工作区隔离；手动添加待确认候选、确认、纠正并保留版本历史、搜索、来源/详情、归档、锁定保护、删除预览/显式确认、当前工作区导出与空库隔离恢复。
+- **权限与显式查询**：受众、工作区、purpose、动作授权与过期；Agent 工具 `soulheart_h_memory_search/context/get` 只读且要求 purpose 与对应 grant。默认不自动注入提示词、不调用模型、不主动投递。
+- **受控加强**：显式/证据事件、去重、冷却、每日/最大值限制、撤回重算；读取/检索/重建不加强，confidence 不变。
+- **保护性删除**：容量、时间、重建、升级、卸载不自动删除；锁定保护；共享来源/原模块不动；独立 `tombstone-guard.json` 防止旧快照复活已删除记忆/来源/授权；guard 中断恢复与故障注入通过。
+- **旧副本适配**：只读用户选定 JSON 副本，不扫描聊天文件、不写回旧插件、不继承旧权限；字段/数量/无效项预览、文件摘要与目标 token 绑定、整批事务回滚、批次撤销与同批依赖保护。
+- **撤销绑定与竞态修复**：预览绑定 memory ID 集合；确认在 `BEGIN IMMEDIATE` 写事务内重查范围/锁定/版本/元数据/依赖，范围变化返回 `undo-preview-stale`；双连接并发与反向加锁测试通过。
+- **REF 边界**：按影响核实（高影响低可信只标记、不自动升 confidence）；知识/参考记录默认不进入经验检索与成长建议；知识库完全可选。
+
+### Verification
+
+- 最终功能线 H 专项 52/52、全量 `npm run check` 495/495，详见 [4.8.0 验证记录](docs/4.8/4.8.0-verification.md)。
+- V09 整理/压缩事务未实现、保持部分通过；V11 维持最小接口口径；ARCH-01–10 外部原文缺失，未据此扩张实现。无生产模型、真实外部通道或真实用户数据。
 ## [4.7.2] - 2026-12-27
 
 > **已正式发布。** 双模式定义纠偏：**插件版为核心维护路径，文档版为可选使用形式，不承诺永久维护**；补充文档版任务归属与撤销保护规则。无新增运行时功能，功能与数据结构继承 4.7.1。详见 [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md)、[4.7.2 用户指南](docs/4.7/4.7.2-user-guide.md) 与 [4.7.2 验证记录](docs/4.7/4.7.2-verification.md)。

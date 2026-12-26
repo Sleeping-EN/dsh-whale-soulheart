@@ -1,6 +1,6 @@
 # Soulheart A–I 模块状态
 
-此表描述 **4.7.2 当前正式版**（2026-12-27；双模式定义与文档版任务归属/撤销保护规则修订，运行时功能继承 4.7.1。G 为部分实现：第一阶段本地提醒与决策接口；其余阶段沿用先前状态）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+此表描述 **4.8.0 当前正式版**（2026-12-27；H 记忆管理与长期理解第一阶段，H 为部分实现；A/C/F/I 已实现，B/D/E/G/H 部分实现）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -25,7 +25,7 @@ I=implemented
 
 “实现阶段”只看实现；**启用、授权、运行** 是另外三个独立事实。Dashboard 从 Host 当前快照读取它们，读不到显示“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-## 模块状态（4.7.2）
+## 模块状态（4.8.0）
 
 | 模块 | 实现阶段 | 当前范围与边界 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ I=implemented
 | **E. 纪念日** | **部分实现** | `dates` 字段经共享 Schema 校验和展示；没有自动提醒或调度。 |
 | **F. 日记** | **已实现** | 本地 `f-diary.json`：预览确认新增/修订/追加理解/回顾/删除/导出，手动路径不依赖模型或外网；按显式受众过滤、未知来源隔离、多来源取交集、撤权立即隔离派生内容。不自动写入 H，不复制全文到 C；旧的 `diary_last` 不再是当前运行时。 |
 | **G. 主动沟通** | **部分实现** | 4.7 第一阶段：默认关闭；用户委托只读 F 已确认 `timedReviews` 的稳定 ID、到期时间与作用域元数据，不复制正文、不建第二份预约、不重复调度。唯一真实通道为插件内提醒中心，仅打开/刷新可见；无外部送达、后台唤醒或生产模型。另有合成候选决策接口、静默/上限/最短间隔、持久去重/预留、暂停/停止与 stop-pending/stop-intent、来源撤权/取消后的失效；A/C/I/H 不是必需依赖。 |
-| **H. 记忆与长期理解** | **部分实现** | **4.8.0 候选，未发布。** 原生 H SQLite 本地库：手动候选/确认/纠正/历史/搜索/归档/锁定/删除预览/导出/隔离恢复；按工作区/主体/受众/purpose 授权，默认不自动注入；dsh-memory-engine JSON 副本导入/批次撤销只处理用户选定文件；无实时同步，无自动删除既有记忆；H-0/H-1 仍为包外研究原型。 |
+| **H. 记忆与长期理解** | **部分实现** | 4.8.0 H 第一阶段：原生 H SQLite 本地库，手动候选/确认/纠正/历史/搜索/归档/锁定/删除预览/导出/隔离恢复；按工作区/主体/受众/purpose 授权，默认不自动注入；受控加强、独立墓碑 guard、dsh-memory-engine JSON 副本导入/批次撤销及并发绑定；无实时同步、无自动删除既有记忆；完整知识库未接入；H-0/H-1 仍为包外研究原型。 |
 | **I. 人设与表达** | **已实现** | 独立于 A/H 的本地人设来源、已确认长期偏好、锁定段落与版本历史；经预览/确认后才写入，支持回滚、脱敏导出与导入预览。真实运行提示经 Host `systemPrompt.section` 挂接并验证 assemble；不写系统提示为权限，不删除真实经历，不扫描无关文档。 |
 
 ## 状态读取与边界
@@ -47,6 +47,6 @@ I=implemented
 - **运行状态**：A 从 Host `heartbeatRuntime.phase` 映射（running / paused / off / attention / unknown）；C 从 C 当前账本视图映射（本地账本可读 / unknown）；其余显示不适用。读取失败是 unknown，不显示“未启用”。
 - **C 账本异常**：Agent 心情账本若为 `invalid-json`、`unreadable`、`incompatible-version`、`invalid-ledger` 或 `workspace-mismatch`，C 的启用状态显示“未知（无法读取）”、运行状态显示“需要处理”；C 页面明确提示账本无法读取并隐藏派生/启用/设置控件，不回退为“未启用”或基线 50。用户账本仍独立可读。
 - 本页/总览/Dashboard 只读；不自动启用、不授予权限。
-- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；当前 Wiki 源快照见 [wiki-scope-and-status.md](4.7/wiki-scope-and-status.md)。
+- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；当前 Wiki 源快照见 [wiki-scope-and-status.md](4.8/wiki-scope-and-status.md)。
 
 相关：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（稳定版；4.4.1 不改变模块阶段）

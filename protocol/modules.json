@@ -201,8 +201,8 @@
         "en": "Memory management & long-term understanding"
       },
       "summary": {
-        "zh": "4.8.0 候选（未发布）：原生 H 离线管理、显式查询、独立授权与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步未接入。",
-        "en": "Unpublished 4.8.0 candidate: native H offline management, explicit query, separate authorization and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync is not connected."
+        "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。",
+        "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected."
       },
       "state": "documented",
       "capabilityStage": "partial",

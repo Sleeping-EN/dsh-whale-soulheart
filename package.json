@@ -1,7 +1,7 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "4.7.2",
-  "description": "Soulheart（鲸心）是面向 DeepSeek Harness（DSH）的本地优先陪伴连续性插件，以 DSH 原生插件模式为核心，另提供可选的 DSH 长提示词文档模式。A 模块提供默认关闭、需单独授权的内部心跳；C 心情是双主体基础系统：用户自述与 Agent 自身模拟状态使用独立账本，可经确认修正、查看解释与重置；I 人设与表达经 Host systemPrompt 挂接已确认的人设来源、长期偏好与可回滚版本；总览只显示你按需添加的卡片。4.6 新增默认关闭、需单独预算授权的自主行为与本地 F 日记；F 日记与支持读取路径按受众隔离，自主模型适配器默认未接入。4.7 新增默认关闭的 G 主动沟通第一阶段：只读 F 定时回顾元数据，在插件内本地提醒中心显示，不发送主动消息、不外部投递、不接生产模型；当前不接入真实 H 记忆。",
+  "version": "4.8.0",
+  "description": "Soulheart（鲸心）是面向 DeepSeek Harness（DSH）的本地优先陪伴连续性插件，以 DSH 原生插件模式为核心，另提供可选的 DSH 长提示词文档模式。A 模块提供默认关闭、需单独授权的内部心跳；C 心情是双主体基础系统：用户自述与 Agent 自身模拟状态使用独立账本，可经确认修正、查看解释与重置；I 人设与表达经 Host systemPrompt 挂接已确认的人设来源、长期偏好与可回滚版本；总览只显示你按需添加的卡片。4.6 新增默认关闭、需单独预算授权的自主行为与本地 F 日记；F 日记与支持读取路径按受众隔离，自主模型适配器默认未接入。4.7 新增默认关闭的 G 主动沟通第一阶段：只读 F 定时回顾元数据，在插件内本地提醒中心显示，不发送主动消息、不外部投递、不接生产模型；4.8 新增 H 记忆第一阶段（部分实现）：原生本地 SQLite 离线管理、显式查询、独立授权与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，完整知识库未接入。",
   "license": "MIT",
   "author": "晟恩 — Project Planner; 大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer; Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor",
   "type": "module",
@@ -125,7 +125,14 @@
     "docs/4.7/4.7.2-release-notes.en.md",
     "docs/4.7/4.7.2-release-notes.md",
     "docs/4.7/4.7.2-user-guide.en.md",
-    "docs/4.7/4.7.2-user-guide.md"
+    "docs/4.7/4.7.2-user-guide.md",
+    "docs/4.8/4.8.0-user-guide.md",
+    "docs/4.8/4.8.0-user-guide.en.md",
+    "docs/4.8/4.8.0-release-notes.md",
+    "docs/4.8/4.8.0-release-notes.en.md",
+    "docs/4.8/4.8.0-verification.md",
+    "docs/4.8/4.8.0-verification.en.md",
+    "docs/4.8/wiki-scope-and-status.md"
   ],
   "scripts": {
     "build": "node scripts/build-client.mjs",

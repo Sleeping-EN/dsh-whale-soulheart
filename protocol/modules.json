@@ -175,20 +175,18 @@
       "id": "G",
       "slug": "style",
       "name": {
-        "zh": "主动沟通风格",
-        "en": "Proactive style"
+        "zh": "主动沟通",
+        "en": "Proactive communication"
       },
       "summary": {
-        "zh": "主动沟通的研究方向；当前没有主动消息，也不由 A 心跳或 C 触发。",
-        "en": "Research direction for proactive communication; no proactive messages now, and neither A heartbeat nor C triggers them."
+        "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。",
+        "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call."
       },
       "state": "documented",
-      "capabilityStage": "research",
+      "capabilityStage": "partial",
       "requiresMemory": false,
       "fields": [],
-      "dependencies": [
-        "A"
-      ],
+      "dependencies": [],
       "permissions": {
         "readFields": [],
         "writeFields": [],

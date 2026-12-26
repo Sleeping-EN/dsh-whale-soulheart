@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -231,11 +231,15 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               };
               handlers['diary.cancelTimedReview'] = async (payload) => {
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;
-                return await fDiary.cancelTimedReview({ ...scope.scope, confirm: payload?.confirm === true });
+                const value = await fDiary.cancelTimedReview({ ...scope.scope, confirm: payload?.confirm === true });
+                if (value?.ok && gProactive) { try { await gProactive.view(scope.scope); } catch { /* next read will revalidate */ } }
+                return value;
               };
               handlers['diary.revokeAudience'] = async (payload) => {
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;
-                return await fDiary.revokeAudience({ ...scope.scope, audience: payload?.audience, confirm: payload?.confirm === true });
+                const value = await fDiary.revokeAudience({ ...scope.scope, audience: payload?.audience, confirm: payload?.confirm === true });
+                if (value?.ok && gProactive) { try { await gProactive.view(scope.scope); } catch { /* next read will revalidate */ } }
+                return value;
               };
             }
             if (autonomy) {
@@ -251,6 +255,43 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 minutes: payload?.minutes, confirm: payload?.confirm === true,
               });
               handlers['autonomy.endRest'] = async (payload) => autonomy.endRest({ confirm: payload?.confirm === true });
+            }
+            if (gProactive) {
+              const resolveGScope = async (payload) => {
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'g-scope-unavailable' };
+                return await diaryScope(payload ?? {});
+              };
+              handlers['g.view'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.view(scope.scope);
+              };
+              handlers['g.policyPreview'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.previewPolicy(scope.scope, { ...(payload ?? {}), ...scope.scope });
+              };
+              handlers['g.policyApply'] = async (payload) => await gProactive.applyPolicyPreview({
+                previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+              });
+              handlers['g.pause'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.pause(scope.scope, { confirm: payload?.confirm === true });
+              };
+              handlers['g.resume'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.resume(scope.scope, { confirm: payload?.confirm === true });
+              };
+              handlers['g.stop'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.stop(scope.scope, { confirm: payload?.confirm === true });
+              };
+              handlers['g.dismissReminder'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.dismissReminder(scope.scope, { reminderId: payload?.reminderId, confirm: payload?.confirm === true });
+              };
+              handlers['g.syntheticPreview'] = async (payload) => {
+                const scope = await resolveGScope(payload); if (!scope.ok) return scope;
+                return await gProactive.syntheticPreview(scope.scope, payload ?? {});
+              };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

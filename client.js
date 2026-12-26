@@ -179,20 +179,18 @@ window.__ModuleLoader__.load({
     "id": "G",
     "slug": "style",
     "name": {
-      "zh": "主动沟通风格",
-      "en": "Proactive style"
+      "zh": "主动沟通",
+      "en": "Proactive communication"
     },
     "summary": {
-      "zh": "主动沟通的研究方向；当前没有主动消息，也不由 A 心跳或 C 触发。",
-      "en": "Research direction for proactive communication; no proactive messages now, and neither A heartbeat nor C triggers them."
+      "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。",
+      "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call."
     },
     "state": "documented",
-    "capabilityStage": "research",
+    "capabilityStage": "partial",
     "requiresMemory": false,
     "fields": [],
-    "dependencies": [
-      "A"
-    ],
+    "dependencies": [],
     "permissions": {
       "readFields": [],
       "writeFields": [],
@@ -244,8 +242,8 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.6.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.7.0";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -265,7 +263,7 @@ const RELEASE_STAGE = "released";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.6 系列',
+        'header.kicker': 'DSH 原生插件 · 4.7 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -586,6 +584,7 @@ const RELEASE_STAGE = "released";
         'tab.mood': '心情',
         'tab.diary': 'F 日记',
         'tab.autonomy': '自主',
+        'tab.g': 'G 主动沟通',
     'mood.title': 'C 心情与变化',
     'mood.subtitle': '用户自述账本与 Agent 自身模拟状态相互独立，按工作区绑定。预览不写盘；应用前会再核对版本。',
     'mood.loading': '正在读取 C 心情账本…',
@@ -969,13 +968,17 @@ const RELEASE_STAGE = "released";
         'console.card.mood-summary.desc': 'C 用户自述数量与 Agent 派生状态摘要，不显示原文。',
         'card.fDiary': 'F 日记摘要',
         'card.autonomy': '自主行为状态',
+        'card.gProactive': 'G 本地提醒',
         'console.card.f-diary-summary.desc': '本地 F 日记数量、最近记录与隔离计数；不显示正文。',
         'console.card.autonomy-status.desc': '自主授权的阶段、预算、最近结果与下一次；不显示内部推理。',
+        'console.card.g-proactive.desc': 'G 本地提醒中心、授权阶段与最近结果；不显示日记正文，不宣称后台或外部送达。',
         'console.fDiarySummary': '{count} 条可见日记 · {quarantined} 条隔离',
         'console.fDiaryLatest': '最近：{time}',
         'console.autonomySummary': '状态：{phase} · 今日模型调用 {used}/{limit}',
         'console.autonomyNext': '下次：{time}',
         'console.autonomyLast': '最近结果：{outcome}',
+        'console.gSummary': '本地提醒 {count} 条 · 待核对 {pending}',
+        'console.gNext': '下次可提醒：{time}',
         'autonomy.title': '自主行为',
         'autonomy.subtitle': '统一自主唤醒与模型调用默认关闭；只有单独确认后才会按预算运行。',
         'autonomy.phase.off': '未授权',
@@ -1086,7 +1089,7 @@ const RELEASE_STAGE = "released";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.6 series',
+        'header.kicker': 'Native DSH plugin · 4.7 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1407,6 +1410,7 @@ const RELEASE_STAGE = "released";
         'tab.mood': 'Mood',
         'tab.diary': 'F diary',
         'tab.autonomy': 'Autonomy',
+        'tab.g': 'G proactive',
     'mood.title': 'C — mood and change',
     'mood.subtitle': 'The user self-report ledger and the Agent’s own simulated state are separate and workspace-bound. Previews do not write; apply rechecks the revision.',
     'mood.loading': 'Reading the C mood ledgers…',
@@ -1790,13 +1794,17 @@ const RELEASE_STAGE = "released";
         'console.card.mood-summary.desc': 'C user-report count and Agent derived-state summary without source text.',
         'card.fDiary': 'F diary summary',
         'card.autonomy': 'Autonomy status',
+        'card.gProactive': 'G local reminders',
         'console.card.f-diary-summary.desc': 'Local F diary counts, latest record and quarantine count; no body text.',
         'console.card.autonomy-status.desc': 'Autonomous authorization phase, budget, latest outcome and next time; no internal reasoning.',
+        'console.card.g-proactive.desc': 'G local reminder centre, authorization phase and latest results; no diary body, no claim of background or external delivery.',
         'console.fDiarySummary': '{count} visible entries · {quarantined} quarantined',
         'console.fDiaryLatest': 'Latest: {time}',
         'console.autonomySummary': 'Phase: {phase} · model calls today {used}/{limit}',
         'console.autonomyNext': 'Next: {time}',
         'console.autonomyLast': 'Latest outcome: {outcome}',
+        'console.gSummary': '{count} local reminders · {pending} pending checks',
+        'console.gNext': 'Next eligible reminder: {time}',
         'autonomy.title': 'Autonomy',
         'autonomy.subtitle': 'Unified autonomous wake and model calls are off by default; they run only after separate confirmation and within budget.',
         'autonomy.phase.off': 'Not authorized',
@@ -2365,6 +2373,26 @@ const RELEASE_STAGE = "released";
       return { id: 'autonomy-status', label: t('card.autonomy'), value, help: parts.length ? parts.join(' · ') : null };
     }
 
+    function readGProactiveCard({ t, lang, data, loading, error }) {
+      const g = data?.gProactive;
+      if (g !== undefined && g !== null && !isConsoleRecord(g)) throw new Error('console G proactive data invalid');
+      if (loading) return { id: 'g-proactive', label: t('card.gProactive'), value: t('value.loading') };
+      if (error) return { id: 'g-proactive', label: t('card.gProactive'), value: t('value.disconnected') };
+      if (!g?.ok) return { id: 'g-proactive', label: t('card.gProactive'), value: t('value.unavailable') };
+      const phaseLabels = lang === 'zh'
+        ? { off: '未启用', active: '已启用', paused: '已暂停', stopped: '已停止', 'stop-pending': '停止待写入' }
+        : { off: 'off', active: 'active', paused: 'paused', stopped: 'stopped', 'stop-pending': 'stop-pending' };
+      const phase = phaseLabels[g.phase] || g.phase || 'unknown';
+      const value = `${phase} · ${t('console.gSummary', { count: g.reminders?.length ?? 0, pending: g.pendingCount ?? 0 })}`;
+      const parts = [];
+      if (g.nextEvaluationAtUtcMs) parts.push(t('console.gNext', { time: formatDateTime(g.nextEvaluationAtUtcMs, lang) }));
+      if (g.source?.blocked) parts.push(lang === 'zh' ? '来源已撤权，旧提醒已失效' : 'source revoked; old reminders invalidated');
+      if (g.source?.available === false) parts.push(lang === 'zh' ? '来源暂不可读，不投递' : 'source unavailable; no delivery');
+      if (g.deliveryError) parts.push(lang === 'zh' ? '投递状态需核对' : 'delivery needs checking');
+      if (g.phase === 'stop-pending') parts.push(lang === 'zh' ? '停止未持久化，重启后仍受保护' : 'stop not persisted; restart guard is active');
+      return { id: 'g-proactive', label: t('card.gProactive'), value, help: parts.length ? parts.join(' · ') : null };
+    }
+
     function readPersonaStatusCard({ t, data, loading, error }) {
       const persona = data?.personaSummary;
       if (persona !== undefined && persona !== null && !isConsoleRecord(persona)) throw new Error('console persona summary data invalid');
@@ -2403,6 +2431,7 @@ const RELEASE_STAGE = "released";
       'heartbeat-details': readHeartbeatDetailsCard, dream: readDreamCard, 'legacy-mood': readLegacyMoodCard,
       dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
       'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard,
+      'g-proactive': readGProactiveCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
     };
     function HeartbeatDetails({ t, lang, model }) {
@@ -2488,6 +2517,7 @@ const RELEASE_STAGE = "released";
       { id: 'mood-summary', moduleId: 'C', titleKey: 'card.moodSummary', descriptionKey: 'console.card.mood-summary.desc', dataNeeds: ['cMoodSummary'], available: () => true, read: CONSOLE_CARD_READERS['mood-summary'], render: ConsoleModelCard },
       { id: 'f-diary-summary', moduleId: 'F', titleKey: 'card.fDiary', descriptionKey: 'console.card.f-diary-summary.desc', dataNeeds: ['fDiarySummary'], available: () => true, read: CONSOLE_CARD_READERS['f-diary-summary'], render: ConsoleModelCard },
       { id: 'autonomy-status', moduleId: 'core', titleKey: 'card.autonomy', descriptionKey: 'console.card.autonomy-status.desc', dataNeeds: ['autonomy'], available: () => true, read: CONSOLE_CARD_READERS['autonomy-status'], render: ConsoleModelCard },
+      { id: 'g-proactive', moduleId: 'G', titleKey: 'card.gProactive', descriptionKey: 'console.card.g-proactive.desc', dataNeeds: ['gProactive'], available: () => true, read: CONSOLE_CARD_READERS['g-proactive'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
       { id: 'modules', moduleId: 'core', titleKey: 'card.modules', descriptionKey: 'console.card.modules.desc', dataNeeds: ['moduleStatus'], available: () => true, read: CONSOLE_CARD_READERS.modules, render: ConsoleModelCard },
       { id: 'overview-notes', moduleId: 'core', titleKey: 'scope.title', descriptionKey: 'console.card.overview-notes.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['overview-notes'], render: ConsoleOverviewNotes },
@@ -5074,6 +5104,265 @@ const RELEASE_STAGE = "released";
     }
     function summary(preview) { return typeof preview?.preview?.summary === 'string' ? preview.preview.summary : ''; }
 
+    function gDraftFromPolicy(policy) {
+      const windows = Array.isArray(policy?.quiet?.windows) ? policy.quiet.windows : [];
+      return {
+        timeZone: policy?.timeZone || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || 'UTC',
+        sourceTimedReview: policy?.sources?.timedReview !== false,
+        quietMode: policy?.quiet?.mode || 'none',
+        quietWindows: windows.map((item) => `${item.start}-${item.end}`).join(', '),
+        quietExceptions: Array.isArray(policy?.quiet?.exceptions) ? policy.quiet.exceptions.join(', ') : '',
+        daily: policy?.limits?.daily === null || policy?.limits?.daily === undefined ? '' : String(policy.limits.daily),
+        weekly: policy?.limits?.weekly === null || policy?.limits?.weekly === undefined ? '' : String(policy.limits.weekly),
+        minIntervalMinutes: String((policy?.limits?.minIntervalMs ?? 0) / 60000),
+        paceMode: policy?.paceMode || 'fixed', defer: policy?.defer || 'delay',
+        dueWindowMinutes: String(policy?.dueWindowMinutes ?? 1440),
+        includeExisting: policy?.includeExistingTimedReviews === true,
+        text: '',
+      };
+    }
+    function gClockText(value) {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(String(value).trim());
+      return match && Number(match[1]) <= 23 && Number(match[2]) <= 59 ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
+    }
+
+    function GProactivePanel({ t, lang, data, call, onRefresh, onGo }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const [audience, setAudience] = React.useState('owner');
+      const [view, setView] = React.useState(data?.gProactive ?? null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [stopArm, setStopArm] = React.useState(false);
+      const [synthetic, setSynthetic] = React.useState(null);
+      const [draft, setDraft] = React.useState(() => gDraftFromPolicy(data?.gProactive?.policy ?? null));
+      const scopeFields = (nextAudience = audience) => diaryContext?.workspaceId && diaryContext?.sessionId
+        ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: nextAudience } : null;
+      const noScope = L('当前没有可信的 Host 作用域；请从已注册的工作区和会话打开。', 'No trusted Host scope is available.');
+      async function load() {
+        setLoading(true); setError('');
+        try {
+          const fields = scopeFields(); if (!fields) { setView(null); setError(noScope); return; }
+          const result = await call('g.view', fields);
+          if (!result?.ok) { setView(null); setError(result?.code || 'g-view-failed'); return; }
+          setView(result); setDraft(gDraftFromPolicy(result.policy));
+        } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
+        finally { setLoading(false); }
+      }
+      React.useEffect(() => { void load(); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
+      React.useEffect(() => { if (data?.gProactive) setView(data.gProactive); }, [data?.gProactive]);
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      function parseCap(value) { const textValue = String(value).trim(); return textValue === '' ? null : Number(textValue); }
+      function parsedWindows() {
+        return String(draft.quietWindows).split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean).map((token) => {
+          const match = /^([0-9]{1,2}:[0-9]{2})\s*(?:-|–|—|~|到)\s*([0-9]{1,2}:[0-9]{2})$/.exec(token);
+          if (!match) return null; const start = gClockText(match[1]); const end = gClockText(match[2]);
+          return start && end ? { start, end } : null;
+        }).filter(Boolean);
+      }
+      function buildPolicy() {
+        const fields = scopeFields(); if (!fields) return null;
+        return {
+          ...fields, sources: { timedReview: Boolean(draft.sourceTimedReview) }, channel: 'local-reminder-center',
+          timeZone: String(draft.timeZone || '').trim(),
+          quiet: { mode: draft.quietMode, windows: parsedWindows(),
+            exceptions: String(draft.quietExceptions).split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean) },
+          limits: { daily: parseCap(draft.daily), weekly: parseCap(draft.weekly), minIntervalMs: Math.max(0, Number(draft.minIntervalMinutes) || 0) * 60000 },
+          paceMode: draft.paceMode, defer: draft.defer, dueWindowMinutes: Number(draft.dueWindowMinutes),
+          includeExistingTimedReviews: Boolean(draft.includeExisting), mergeSameBatch: true,
+        };
+      }
+      async function previewPolicy() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const policy = buildPolicy(); if (!policy) { setError(noScope); return; }
+          const result = await call('g.policyPreview', { ...fields, policy, text: draft.text });
+          if (!result?.ok) {
+            setError(result?.code === 'g-rule-clarification-required'
+              ? `${L('这句话还无法确定，请改写或只用手动表单：', 'Cannot determine this sentence; rewrite it or use the manual form:')} ${(result.unknownClauses || []).join(' / ')}`
+              : (result?.code || 'g-policy-preview-failed'));
+            return;
+          }
+          setPreview(result);
+          setNotice(L('已生成 G 设置预览；尚未启用，也未授予任何发送权限。', 'G policy preview created; nothing is enabled and no sending permission was granted.'));
+        });
+      }
+      async function applyPolicy() {
+        if (!preview) return;
+        await run(async () => {
+          const result = await call('g.policyApply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'g-policy-apply-failed'); return; }
+          setPreview(null); setNotice(L('G 授权已保存。真实来源仍只会在本插件提醒中心显示，仅打开/刷新后可见。', 'G authorization saved. The real source appears only in this plugin reminder centre, only after opening/refreshing.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function statusAction(name) {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call(`g.${name}`, { ...fields, confirm: true });
+          if (!result?.ok) { setError(result?.code || `g-${name}-failed`); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
+          setNotice(name === 'pause' ? L('G 已暂停。', 'G paused.') : L('G 已恢复。', 'G resumed.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function stopG() {
+        if (!stopArm) { setStopArm(true); return; }
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('g.stop', { ...fields, confirm: true });
+          if (!result?.ok) {
+            setError(`${result?.code || 'g-stop-failed'}${result?.persisted === false ? L('（仅本进程阻止；请重试停止并确认重启保护）', ' (blocked in this process only; retry and check restart protection)') : ''}`);
+            await load(); if (typeof onRefresh === 'function') onRefresh(); return;
+          }
+          setStopArm(false); setNotice(L('G 已立即停止。排队提醒不会补发。', 'G stopped immediately. Queued reminders will not be backfilled.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function dismiss(reminderId) {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('g.dismissReminder', { ...fields, reminderId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'g-dismiss-failed'); return; }
+          setNotice(L('已关闭这条本地提醒；F 的预约不受影响。', 'Local reminder dismissed; the F appointment is unchanged.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function openDiary() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const check = await call('diary.view', fields);
+          if (!check?.ok) { setError(check?.code || 'diary-scope-denied'); return; }
+          if (typeof onGo === 'function') onGo('diary');
+        });
+      }
+      async function syntheticPreview() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('g.syntheticPreview', { ...fields, candidate: {
+            eventId: 'ui-synthetic', category: 'synthetic-share', kind: 'new-message', evidence: true, source: 'autonomous-synthetic',
+          } });
+          if (!result?.ok) { setError(result?.code || 'g-synthetic-preview-failed'); return; }
+          setSynthetic(result); setNotice(L('合成事件仅作预览，不写入、不发送、不冒充真实意愿。', 'Synthetic candidate preview only: nothing written, sent, or presented as real volition.'));
+        });
+      }
+      const field = (id, label, value, setter, type = 'text') => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('input', { id, type, className: 'soulheart-input', value, onChange: (e) => setter(e.target.value) }));
+      const selectField = (id, label, value, setter, options) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('select', { id, className: 'soulheart-input', value, onChange: (e) => setter(e.target.value) },
+          ...options.map((option) => h('option', { key: option.value, value: option.value }, option.label))));
+      const phaseLabels = lang === 'zh'
+        ? { off: '未启用', active: '已启用', paused: '已暂停', stopped: '已停止', 'stop-pending': '停止待写入' }
+        : { off: 'off', active: 'active', paused: 'paused', stopped: 'stopped', 'stop-pending': 'stop-pending' };
+      const outcomeLabels = lang === 'zh'
+        ? { 'stored-local': '已存入本地', 'channel-accepted': '通道受理', delivered: '确认送达', unknown: '结果未知', failed: '失败', deferred: '延后', merged: '已合并', quiet: '安静', expired: '已过期', cancelled: '已取消', unauthorized: '未授权' }
+        : { 'stored-local': 'stored locally', 'channel-accepted': 'channel accepted', delivered: 'delivered', unknown: 'unknown', failed: 'failed', deferred: 'deferred', merged: 'merged', quiet: 'quiet', expired: 'expired', cancelled: 'cancelled', unauthorized: 'unauthorized' };
+      const phase = view?.phase || 'off';
+      const reminders = Array.isArray(view?.reminders) ? view.reminders : [];
+      const events = Array.isArray(view?.events) ? view.events.slice(-6).reverse() : [];
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-g', 'aria-labelledby': 'soulheart-tab-button-g' },
+        h('h2', { className: 'soulheart-section-title' }, L('G 主动沟通', 'G proactive communication')),
+        h('p', { className: 'soulheart-section-sub' }, L('默认关闭；只读 F 的已确认定时回顾元数据，不复制正文。唯一通道是插件内提醒中心，只在打开或刷新后可见，不宣称后台唤醒、外部送达或送达确认。', 'Off by default. Reads only the metadata of confirmed F timed reviews, never their body. The only channel is this in-plugin reminder centre; visible only after opening/refreshing, with no background wakeup, external delivery or delivery confirmation claim.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-g-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
+        h('input', { id: 'soulheart-g-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); } }),
+        h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
+          ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`) : noScope),
+        loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取 G 状态…', 'Loading G state…')) : null,
+        view ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('授权与通道', 'Authorization and channel')),
+          h('p', { className: 'soulheart-source-copy' }, `${L('阶段', 'Phase')}: ${phaseLabels[phase] || phase} · ${L('授权版本', 'auth version')} ${view.authorization?.version ?? 0}`),
+          h('p', { className: 'soulheart-source-copy' }, view.source?.available
+            ? (view.source?.blocked ? L('F 来源上下文已撤权：提醒已失效，不投递。', 'F source context is revoked: reminders invalidated, no delivery.') : L(`F 定时回顾可用：${view.source.timedReviewCount} 个，当前可纳入 ${view.source.eligibleCount} 个。`, `F timed reviews available: ${view.source.timedReviewCount}; eligible now: ${view.source.eligibleCount}.`))
+            : L('真实 F 来源当前不可读，因而不会投递；可仍查看状态或用合成事件预览。', 'The real F source is unreadable, so nothing will be delivered; state and synthetic preview remain available.')),
+          view.source?.available ? h('p', { className: 'soulheart-source-footnote' }, L('通道：本地提醒中心；后台推送 不可用 · 外部送达 不可用 · 送达确认 不可用', 'Channel: local reminder centre; background push unavailable · external delivery unavailable · delivery confirmation unavailable')) : null,
+          h('p', { className: 'soulheart-source-footnote' }, `${L('今日', 'Today')}: ${view.usage?.dailyCount ?? 0}/${view.usage?.limits?.daily === null ? '∞' : view.usage?.limits?.daily ?? '—'} · ${L('本周', 'This week')}: ${view.usage?.weeklyCount ?? 0}/${view.usage?.limits?.weekly === null ? '∞' : view.usage?.limits?.weekly ?? '—'}`),
+          view.nextEvaluationAtUtcMs ? h('p', { className: 'soulheart-source-footnote' }, L(`下次可提醒：${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`, `Next eligible reminder: ${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`)) : null,
+          view.pendingCount > 0 ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L(`${view.pendingCount} 条投递结果待核对；不会自动重发。`, `${view.pendingCount} delivery result(s) await checking; no automatic resend.`)) : null,
+          view.deliveryError ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, L(`最近一次写入/投递需要注意：${view.deliveryError.code || ''} ${view.deliveryError.reason || ''}`, `Latest write/delivery needs attention: ${view.deliveryError.code || ''} ${view.deliveryError.reason || ''}`)) : null,
+          phase === 'stop-pending' ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, L('已立即阻止新投递，但停止尚未写入磁盘；已写 stop-intent，重启后仍应为 stop-pending。请重试停止。', 'New delivery is blocked immediately, but the stop is not on disk yet. A stop-intent guard should keep it pending after restart. Retry stop.')) : null,
+          h('div', { className: 'soulheart-actions' },
+            phase === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => statusAction('pause') }, L('暂停 G', 'Pause G')) : null,
+            phase === 'paused' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => statusAction('resume') }, L('恢复 G', 'Resume G')) : null,
+            ['active', 'paused', 'stop-pending'].includes(phase) ? (stopArm
+              ? h('span', null,
+                h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: stopG }, L('确认立即停止 G', 'Confirm stop G')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setStopArm(false) }, L('取消停止', 'Cancel stop')))
+              : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setStopArm(true) }, L('立即停止 G…', 'Stop G now…'))) : null),
+          stopArm ? h('p', { className: 'soulheart-source-copy' }, L('停止会撤销 G 的授权、隐藏旧提醒并让排队项作废；不会取消你在 F 里的预约。', 'Stopping revokes G authorization, hides old reminders and invalidates queued items; it does not cancel F appointments.')) : null) : null,
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('本地提醒中心', 'Local reminder centre')),
+          h('p', { className: 'soulheart-source-copy' }, L('只显示“日记回顾到期”的最小提醒，不复制日记正文。打开或刷新才会出现；当前没有后台或系统通知通道。', 'Shows only a minimal “diary review is due” reminder, never the diary body. It appears only after opening/refreshing; there is no background or desktop notification channel.')),
+          reminders.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无本地提醒。', 'No local reminders right now.')) : null,
+          ...reminders.map((reminder) => {
+            const count = Array.isArray(reminder.sourceRefs) ? reminder.sourceRefs.length : 1;
+            return h('article', { className: 'soulheart-source-card', key: reminder.id },
+              h('p', { className: 'soulheart-source-copy' }, count > 1
+                ? L(`有 ${count} 条日记回顾到期`, `${count} diary reviews are due`)
+                : L('有一条日记回顾到期', 'A diary review is due')),
+              h('p', { className: 'soulheart-source-footnote' }, `${formatDateTime(reminder.storedAtUtcMs || reminder.dueAtUtcMs, lang)} · ${outcomeLabels[reminder.status] || reminder.status}`),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: openDiary }, L('打开 F 日记（重新核验）', 'Open F diary (revalidate)')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => dismiss(reminder.id) }, L('关闭这条提醒', 'Dismiss this reminder'))));
+          })),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('主动沟通设置（预览后确认）', 'Proactive settings (preview then confirm)')),
+          h('p', { className: 'soulheart-source-copy' }, L('使用一句自然语言或下方表单生成同一份预览；不会调用模型。未确认前不写盘、不授权。', 'A sentence or the form below produces the same preview; no model is involved. Nothing is written or authorized until you confirm.')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-g-text' }, L('一句话规则（可选；不懂时请改用表单）', 'One-sentence rule (optional; use the form when unclear)')),
+          h('textarea', { id: 'soulheart-g-text', className: 'soulheart-input', rows: 2, value: draft.text, placeholder: L('例如：只在白天提醒我回顾日记，每天最多一次。', 'e.g. Only during the day remind me of diary reviews, at most once a day.'), onChange: (e) => setDraft({ ...draft, text: e.target.value }) }),
+          h('div', { className: 'soulheart-diary-grid' },
+            field('soulheart-g-tz', L('时区', 'Time zone'), draft.timeZone, (value) => setDraft({ ...draft, timeZone: value })),
+            selectField('soulheart-g-quiet-mode', L('静默模式', 'Quiet mode'), draft.quietMode, (value) => setDraft({ ...draft, quietMode: value }), [
+              { value: 'none', label: L('不设静默', 'None') }, { value: 'absolute', label: L('绝对静默', 'Absolute') },
+              { value: 'conditional', label: L('条件静默', 'Conditional') }, { value: 'flexible', label: L('柔性静默', 'Flexible') },
+            ]),
+            field('soulheart-g-quiet-windows', L('静默时段（逗号分隔，如 20:00-08:00）', 'Quiet windows (comma-separated, e.g. 20:00-08:00)'), draft.quietWindows, (value) => setDraft({ ...draft, quietWindows: value })),
+            field('soulheart-g-quiet-exceptions', L('条件/柔性例外类别', 'Conditional/flexible exceptions'), draft.quietExceptions, (value) => setDraft({ ...draft, quietExceptions: value })),
+            field('soulheart-g-daily', L('每日上限（留空=不限；0=禁止）', 'Daily cap (blank=unlimited; 0=block)'), draft.daily, (value) => setDraft({ ...draft, daily: value }), 'text'),
+            field('soulheart-g-weekly', L('每周上限（留空=不限）', 'Weekly cap (blank=unlimited)'), draft.weekly, (value) => setDraft({ ...draft, weekly: value }), 'text'),
+            field('soulheart-g-min-interval', L('最短间隔（分钟）', 'Minimum interval (minutes)'), draft.minIntervalMinutes, (value) => setDraft({ ...draft, minIntervalMinutes: value }), 'number'),
+            selectField('soulheart-g-pace', L('沟通节奏', 'Pace mode'), draft.paceMode, (value) => setDraft({ ...draft, paceMode: value }), [
+              { value: 'fixed', label: L('固定', 'Fixed') }, { value: 'dynamic', label: L('动态', 'Dynamic') },
+              { value: 'delegated', label: L('委托判断（无模型时不可用）', 'Delegated (unavailable without model)') }, { value: 'unlimited', label: L('不设日常上限', 'Unlimited') },
+            ]),
+            selectField('soulheart-g-defer', L('静默/限额命中时', 'When quiet/limit applies'), draft.defer, (value) => setDraft({ ...draft, defer: value }), [
+              { value: 'delay', label: L('延后', 'Delay') }, { value: 'drop', label: L('丢弃', 'Drop') },
+            ]),
+            field('soulheart-g-due-window', L('到期窗口（分钟）', 'Due window (minutes)'), draft.dueWindowMinutes, (value) => setDraft({ ...draft, dueWindowMinutes: value }), 'number')),
+          h('label', null, h('input', { type: 'checkbox', checked: draft.sourceTimedReview, onChange: (e) => setDraft({ ...draft, sourceTimedReview: e.target.checked }) }), L('读取 F 已确认的定时回顾元数据（不读正文）', 'Use F confirmed timed-review metadata (no body)')),
+          h('label', null, h('input', { type: 'checkbox', checked: draft.includeExisting, onChange: (e) => setDraft({ ...draft, includeExisting: e.target.checked }) }), L('包含启用前已存在的预约（默认不补发旧预约）', 'Include appointments that existed before enabling (default: no backfill)')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewPolicy }, L('预览 G 设置（不启用）', 'Preview G settings (does not enable)'))),
+          preview ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, preview.preview.summary),
+            h('p', { className: 'soulheart-source-footnote' }, `${preview.preview.scope.workspaceId} / ${preview.preview.scope.sessionId} · ${preview.preview.scope.contextAudience} · ${preview.preview.externalDelivery === false ? L('不外部投递', 'no external delivery') : ''} · ${preview.preview.includesExistingTimedReviews ? L('包含旧预约', 'includes existing') : L('不包含旧预约', 'excludes existing')}`),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyPolicy }, L('确认启用 / 更新 G', 'Confirm enable / update G')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); } }, L('拒绝（丢弃预览）', 'Reject (discard preview)')))) : null),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('合成事件预览（仅测试/预览）', 'Synthetic candidate preview (test/preview only)')),
+          h('p', { className: 'soulheart-source-copy' }, L('使用一条合成候选验证授权、静默、上限与决策结果；不记录真实意愿，不写入提醒，不发送。无模型时委托判断显示不可用，不记作主动安静。', 'Uses a synthetic candidate to check authorization, quiet, limits and decision outcomes. It is not real volition, writes no reminder and sends nothing. Without a model, delegated decisions show unavailable rather than voluntary quiet.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: syntheticPreview }, L('预览一条合成事件', 'Preview a synthetic candidate'))),
+          synthetic ? h('p', { className: 'soulheart-source-copy', role: 'status' }, `${L('合成结果', 'Synthetic result')}: ${(synthetic.decisions || []).map((item) => `${item.outcome} · ${item.reason}`).join(' / ') || '—'} · ${L('未写入/未发送', 'not written / not sent')}`) : null),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('最近结果与原因', 'Recent results and reasons')),
+          events.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无结果记录。', 'No results recorded yet.')) : null,
+          ...events.map((item, index) => h('p', { key: `${item.atUtcMs}-${index}`, className: 'soulheart-source-footnote' },
+            `${formatDateTime(item.atUtcMs, lang)} · ${outcomeLabels[item.outcome] || item.outcome || '—'} · ${item.reason || '—'}${Number.isFinite(item.retryAtUtcMs) ? ' · ' + L('下次可重试 ', 'next retry ') + formatDateTime(item.retryAtUtcMs, lang) : ''}`)),
+          view?.summary ? h('p', { className: 'soulheart-source-footnote' }, view.summary) : null));
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -5084,6 +5373,7 @@ const RELEASE_STAGE = "released";
       const isMood = activeTab === 'mood';
       const isDiary = activeTab === 'diary';
       const isAutonomy = activeTab === 'autonomy';
+      const isG = activeTab === 'g';
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
@@ -5128,6 +5418,11 @@ const RELEASE_STAGE = "released";
               onClick: () => setTab('autonomy'),
             }, t('tab.autonomy')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-g', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isG, 'aria-controls': 'soulheart-tab-g',
+              onClick: () => setTab('g'),
+            }, t('tab.g')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
               onClick: () => setTab('persona'),
@@ -5154,6 +5449,8 @@ const RELEASE_STAGE = "released";
                     ? h(DiaryPanel, { t, lang, call, data, onRefresh })
                     : isAutonomy
                       ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
+                    : isG
+                      ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
                   : isPersona
                     ? h(PersonaPanel, { t, lang, call })
                   : isSource

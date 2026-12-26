@@ -109,14 +109,34 @@ function fStatuses(fDiary, autonomy) {
   };
 }
 
+function gStatuses(gProactive) {
+  if (!gProactive || gProactive.ok !== true) {
+    return { enablement: 'unknown', authorization: 'unknown', runtime: 'unknown' };
+  }
+  const status = gProactive.authorization?.status ?? 'unknown';
+  let runtime = 'unknown';
+  if (gProactive.phase === 'stop-pending') runtime = 'attention';
+  else if (gProactive.source?.blocked === true) runtime = 'attention';
+  else if (gProactive.source?.available === false) runtime = 'source-unavailable';
+  else if (gProactive.phase === 'active') runtime = 'local-reminder-center';
+  else if (gProactive.phase === 'paused') runtime = 'paused';
+  else if (gProactive.phase === 'stopped') runtime = 'off';
+  else if (gProactive.phase === 'off') runtime = 'off';
+  return {
+    enablement: 'local-reminder-center', authorization: status, runtime,
+    reminderCount: Array.isArray(gProactive.reminders) ? gProactive.reminders.length : null,
+    pendingCount: Number.isInteger(gProactive.pendingCount) ? gProactive.pendingCount : null,
+  };
+}
 
-export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null } = {}) {
+export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null, gProactive = null } = {}) {
   const out = {};
   for (const module of MODULES) {
     const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
     if (module.id === 'A') out.A = { id: 'A', capabilityStage: stage, ...aStatuses(heartbeatRuntime) };
     else if (module.id === 'C') out.C = { id: 'C', capabilityStage: stage, ...cStatuses(cMood) };
     else if (module.id === 'F') out.F = { id: 'F', capabilityStage: stage, ...fStatuses(fDiary, autonomy) };
+    else if (module.id === 'G') out.G = { id: 'G', capabilityStage: stage, ...gStatuses(gProactive) };
     else if (module.id === 'I') out.I = { id: 'I', capabilityStage: stage, ...iStatuses(persona) };
     else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
   }

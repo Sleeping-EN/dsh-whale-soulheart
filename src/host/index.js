@@ -31,6 +31,7 @@ import { createConsoleLayoutService } from './console-layout-service.js';
 import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js';
 import { createSoulheartFDiaryTools } from './f-diary-tools.js';
 import { createAutonomyService } from './autonomy-service.js';
+import { createGProactiveService } from './g-proactive-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
@@ -223,9 +224,16 @@ export function apply(ctx) {
       return { audience, candidates, diary };
     },
   });
+  const gProactiveService = createGProactiveService({
+    statePath: path.join(changeHistoryDir, 'g-proactive.json'),
+    now: () => Date.now(),
+    listTimedReviewEvents: (scope) => fDiaryService.timedReviewEvents(scope),
+    getAutonomyView: async () => autonomyService.viewState(),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
+  ctx.effect(() => () => gProactiveService.dispose(), 'soulheart.g-proactive-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -251,17 +259,18 @@ export function apply(ctx) {
       const diaryContext = await defaultDiaryScope();
       const fDiarySummary = diaryContext ? fDiaryService.summary({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
       const autonomy = autonomyService.viewState();
-      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy });
+      let gProactive = diaryContext ? await gProactiveService.view({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive });
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, diaryContext,
+        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, gProactive, diaryContext,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;

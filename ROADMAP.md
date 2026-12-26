@@ -2,6 +2,8 @@
 
 ## Current status
 
+The current development candidate is **4.7.0** (not yet published; G proactive communication phase 1: local reminders, an independent decision interface and synthetic preview). Its scope is in the [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.md) and [4.7.0 User Guide](docs/4.7/4.7.0-user-guide.md).
+
 The current stable release is **4.6.0** (released 2026-12-26; unified autonomous decisions, F diary and audience privacy). Its scope is in the [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md) and [4.6.0 User Guide](docs/4.6/4.6.0-user-guide.md).
 
 The previous stable release is **4.5.0** (released 2026-12-26; dynamic A internal heartbeat with preview, separate authorization, a bounded next due from the routine and authorized C Agent state, explanations, restart reconciliation and a downgrade barrier). Its scope, compatibility notes and user steps are in the [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md), [4.5.0 User Guide](docs/4.5/4.5.0-user-guide.md) and [CHANGELOG](CHANGELOG.md).

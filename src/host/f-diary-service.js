@@ -518,5 +518,16 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, removedCount };
   }
 
-  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, exportBackup, cancelTimedReview, statePath: absolute };
+  function timedReviewEvents(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const scope = ctx.scope;
+    const blocked = effectiveRevoked(scope).includes(scope.contextAudience);
+    const reviews = blocked ? [] : state.timedReviews.filter((review) => review.workspaceId === scope.workspaceId
+      && review.sessionId === scope.sessionId && review.contextAudience === scope.contextAudience)
+      .map((review) => ({ id: review.id, dueAtUtcMs: review.dueAtUtcMs, createdAtUtcMs: review.createdAtUtcMs }));
+    return { ok: true, blocked, reason: blocked ? 'audience-revoked' : null, reviews };
+  }
+
+  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, exportBackup, cancelTimedReview, timedReviewEvents, statePath: absolute };
 }

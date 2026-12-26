@@ -25,7 +25,7 @@ test('A–I have one shared four-stage vocabulary and the manifest is its canoni
     assert.ok(moduleCapabilityStage(module), module.id);
     assert.ok(module.summary.zh.length > 0 && module.summary.en.length > 0, module.id);
   }
-  assert.deepEqual(summarizeModuleStages(), { planned: 0, research: 2, partial: 3, implemented: 4 });
+  assert.deepEqual(summarizeModuleStages(), { planned: 0, research: 1, partial: 4, implemented: 4 });
   assert.equal(MODULE_CAPABILITY_STAGES.implemented.label.zh, '已实现');
   assert.equal(MODULE_CAPABILITY_STAGES.planned.label.en, 'Planned');
 });
@@ -70,12 +70,14 @@ test('C reads its current state: Agent self-state defaults to disabled, user sel
   status = buildModuleStatusSnapshot({ cMood: { ok: true, user: { status: 'ok' }, agent: { status: 'ok', enabled: true } } });
   assert.equal(status.C.enablement, 'c-agent-enabled');
   assert.equal(status.C.runtime, 'local-ready');
-  for (const id of ['B', 'D', 'E', 'G', 'H']) {
+  for (const id of ['B', 'D', 'E', 'H']) {
     assert.equal(status[id].enablement, 'not-exposed');
     assert.equal(status[id].authorization, 'not-applicable');
     assert.equal(status[id].runtime, 'not-applicable');
     assert.notEqual(status[id].runtime, 'disabled');
   }
+  assert.equal(status.G.capabilityStage, 'partial');
+  assert.equal(status.G.enablement, 'unknown');
   assert.equal(status.F.capabilityStage, 'implemented');
   assert.equal(status.F.enablement, 'unknown');
   assert.equal(status.F.runtime, 'unknown');

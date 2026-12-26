@@ -1,0 +1,608 @@
+/**
+ * G proactive communication, phase 1 (4.7.0).
+ *
+ * The only real source is the user's F timed review (same stable review id and
+ * due instant). The only real channel is the in-plugin local reminder centre:
+ * it becomes visible when the page is opened or refreshed, never by a claimed
+ * desktop push or external delivery. No model is called here.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {
+  describeGPolicy, evaluateGProactive, gAllowedWindowText, gPeriodKeys, nextGPeriodBoundary,
+  parseGPolicyText, validateGPolicy,
+} from '../core/g-proactive.js';
+
+export const G_PREVIEW_TTL_MS = 10 * 60 * 1000;
+export const G_PROACTIVE_STATE_SCHEMA_VERSION = 1;
+const MAX_EVENTS = 200;
+
+function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function newId(prefix) { return `${prefix}_${crypto.randomBytes(9).toString('hex')}`; }
+function token() { return crypto.randomBytes(24).toString('base64url'); }
+function isText(value) { return typeof value === 'string' && value.trim().length > 0; }
+function scopeOf(input) {
+  if (!input || typeof input !== 'object') return null;
+  const { workspaceId, sessionId, contextAudience } = input;
+  if (!isText(workspaceId) || !isText(sessionId) || !isText(contextAudience)) return null;
+  return { workspaceId, sessionId, contextAudience };
+}
+export function gScopeKey(scope) {
+  return `gsc_${crypto.createHash('sha256').update(JSON.stringify([scope.workspaceId, scope.sessionId, scope.contextAudience])).digest('hex').slice(0, 24)}`;
+}
+function emptyState() {
+  return { schemaVersion: G_PROACTIVE_STATE_SCHEMA_VERSION, revision: 0, policies: {}, reminders: [], reservations: [], events: [], usage: {} };
+}
+function validState(raw) {
+  if (!raw || raw.schemaVersion !== G_PROACTIVE_STATE_SCHEMA_VERSION) return false;
+  if (!Number.isInteger(raw.revision) || !raw.policies || typeof raw.policies !== 'object' || Array.isArray(raw.policies)) return false;
+  if (!Array.isArray(raw.reminders) || !Array.isArray(raw.reservations) || !Array.isArray(raw.events)) return false;
+  if (!raw.usage || typeof raw.usage !== 'object' || Array.isArray(raw.usage)) return false;
+  return true;
+}
+function sourceIdsOf(reminder) {
+  return (Array.isArray(reminder.sourceRefs) ? reminder.sourceRefs : [])
+    .filter((ref) => ref && ref.kind === 'f-timed-review' && typeof ref.id === 'string').map((ref) => ref.id);
+}
+function appendEvent(state, event) {
+  const fingerprint = [event.scopeKey, event.eventId ?? '', event.candidateId ?? '', event.decision ?? '', event.outcome ?? '', event.reason ?? ''].join('|');
+  const exists = state.events.slice(-40).some((old) => old.fingerprint === fingerprint);
+  if (exists) return false;
+  state.events.push({ ...event, fingerprint });
+  if (state.events.length > MAX_EVENTS) state.events = state.events.slice(-MAX_EVENTS);
+  return true;
+}
+function eventOutcome(decision) {
+  if (decision.outcome === 'wait') return 'deferred';
+  if (decision.outcome === 'drop') return decision.reason === 'expired' ? 'expired' : 'failed';
+  if (decision.outcome === 'block') {
+    if (decision.reason === 'unauthorized') return 'unauthorized';
+    if (['paused', 'stopped', 'stop-pending', 'source-cancelled', 'source-invalid'].includes(decision.reason)) return 'cancelled';
+    return 'failed';
+  }
+  if (decision.outcome === 'capability-unavailable') return 'failed';
+  if (decision.outcome === 'merge') return 'merged';
+  if (decision.outcome === 'quiet') return 'quiet';
+  return decision.outcome;
+}
+
+export function createGProactiveService({
+  statePath, now = () => Date.now(), listTimedReviewEvents = null,
+  getAutonomyView = null, deliverLocal = null,
+} = {}) {
+  if (typeof statePath !== 'string' || !statePath) throw new Error('createGProactiveService requires statePath');
+  const absolute = path.resolve(statePath);
+  const stopGuardPath = `${absolute}.stop-intent.json`;
+  const previews = new Map();
+  const stopBarriers = new Map();
+  let state = emptyState(); let loadError = null;
+  let recovered = false;
+  try {
+    if (fs.existsSync(absolute)) {
+      const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
+      if (!validState(raw)) throw new Error('invalid state');
+      state = { ...emptyState(), ...raw };
+      // A reservation survived a crash before its commit record. It is NOT a
+      // stored reminder and must never be resent automatically.
+      for (const reservation of state.reservations) {
+        if (reservation.status === 'reserved') {
+          reservation.status = 'unknown';
+          reservation.recoveredAtUtcMs = Number(now());
+          reservation.reason = 'process-restarted-after-reservation';
+          recovered = true;
+          appendEvent(state, { scopeKey: reservation.scopeKey, eventId: reservation.eventId, candidateId: reservation.candidateId, decision: 'communicate', outcome: 'unknown', reason: reservation.reason, atUtcMs: Number(now()), groupId: reservation.groupId });
+        }
+      }
+    }
+  } catch { loadError = 'g-state-invalid'; }
+  try {
+    if (fs.existsSync(stopGuardPath)) {
+      const guard = JSON.parse(fs.readFileSync(stopGuardPath, 'utf8'));
+      for (const item of Array.isArray(guard?.guards) ? guard.guards : []) {
+        if (typeof item?.scopeKey !== 'string') continue;
+        const policy = state.policies[item.scopeKey];
+        if (policy?.authorization?.status === 'active') stopBarriers.set(item.scopeKey, {
+          atUtcMs: Number.isFinite(item.atUtcMs) ? item.atUtcMs : Number(now()),
+          authorizationVersion: item.authorizationVersion ?? policy.authorization.version,
+        });
+      }
+    }
+  } catch { /* a malformed guard never grants permission; it may only leave the previous state */ }
+  const clock = () => Number(now());
+  const runtime = { disposed: false };
+  const deliveryErrors = new Map();
+  let tail = Promise.resolve();
+  function exclusive(fn) { const run = tail.then(fn, fn); tail = run.catch(() => {}); return run; }
+  function persist(next) {
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    try { fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute); }
+    catch (error) { try { fs.rmSync(temp, { force: true }); } catch { /* original error is the useful one */ } throw error; }
+    state = next;
+  }
+  function writeStopGuard() {
+    try {
+      if (stopBarriers.size === 0) { fs.rmSync(stopGuardPath, { force: true }); return true; }
+      fs.mkdirSync(path.dirname(stopGuardPath), { recursive: true });
+      const guards = [...stopBarriers.entries()].map(([scopeKey, item]) => ({ scopeKey, ...item }));
+      fs.writeFileSync(stopGuardPath, `${JSON.stringify({ schemaVersion: 1, guards }, null, 2)}\n`, 'utf8');
+      return true;
+    } catch { return false; }
+  }
+  function invalid() { return loadError ? fail(loadError) : null; }
+  function policyFor(scope, key = gScopeKey(scope)) { return state.policies[key] ?? null; }
+  function phaseFor(policy, key) {
+    if (!policy) return 'off';
+    if (stopBarriers.has(key) && policy.authorization?.status !== 'stopped') return 'stop-pending';
+    return policy.authorization?.status ?? 'off';
+  }
+  function sameCandidateScope(candidate, scope) {
+    return candidate?.workspaceId === scope.workspaceId && candidate?.sessionId === scope.sessionId
+      && candidate?.contextAudience === scope.contextAudience;
+  }
+  async function readSource(scope) {
+    if (typeof listTimedReviewEvents !== 'function') return { ok: false, available: false, code: 'g-source-unavailable', reviews: [], blocked: false, reason: 'g-source-unavailable' };
+    try {
+      const raw = await listTimedReviewEvents(scope);
+      if (Array.isArray(raw)) {
+        // Test doubles may return a bare metadata array. The production F
+        // adapter returns the structured object below.
+        const reviews = raw.filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.dueAtUtcMs) && Number.isFinite(item.createdAtUtcMs)).map((item) => ({
+          id: item.id, dueAtUtcMs: item.dueAtUtcMs, createdAtUtcMs: item.createdAtUtcMs,
+        }));
+        return { ok: true, available: true, blocked: false, reason: null, reviews };
+      }
+      if (!raw || raw.ok !== true) return { ok: false, available: false, code: raw?.code ?? 'g-source-unavailable', reviews: [], blocked: false, reason: raw?.code ?? 'g-source-unavailable' };
+      if (raw.blocked === true) return { ok: true, available: true, blocked: true, reason: raw.reason ?? 'source-revoked', reviews: [] };
+      const reviews = [];
+      for (const item of Array.isArray(raw.reviews) ? raw.reviews : []) {
+        if (!item || typeof item.id !== 'string' || !item.id || !Number.isFinite(item.dueAtUtcMs) || !Number.isFinite(item.createdAtUtcMs)) continue;
+        if (item.workspaceId !== undefined && (item.workspaceId !== scope.workspaceId || item.sessionId !== scope.sessionId || item.contextAudience !== scope.contextAudience)) continue;
+        reviews.push({ id: item.id, dueAtUtcMs: item.dueAtUtcMs, createdAtUtcMs: item.createdAtUtcMs });
+      }
+      return { ok: true, available: true, blocked: false, reason: null, reviews };
+    } catch { return { ok: false, available: false, code: 'g-source-failed', reviews: [], blocked: false, reason: 'g-source-failed' }; }
+  }
+  function usageFor(scopeKey, policy, nowMs) {
+    const empty = { dailyCount: 0, weeklyCount: 0, lastDeliveredAtUtcMs: null };
+    if (!policy) return empty;
+    const keys = gPeriodKeys(nowMs, policy.timeZone);
+    const history = Array.isArray(state.usage[scopeKey]) ? state.usage[scopeKey] : [];
+    let dailyCount = 0; let weeklyCount = 0; let last = null;
+    for (const item of history) {
+      if (!Number.isFinite(item?.atUtcMs) || item.atUtcMs > nowMs) continue;
+      const itemKeys = gPeriodKeys(item.atUtcMs, policy.timeZone);
+      if (itemKeys.dayKey === keys.dayKey) dailyCount += 1;
+      if (itemKeys.weekKey === keys.weekKey) weeklyCount += 1;
+      if (last === null || item.atUtcMs > last) last = item.atUtcMs;
+    }
+    return { dailyCount, weeklyCount, lastDeliveredAtUtcMs: last };
+  }
+  function buildContext(scopeKey, policy, nowMs, options = {}) {
+    const reservations = state.reservations.filter((item) => item.scopeKey === scopeKey);
+    const delivered = reservations.filter((item) => ['stored-local', 'channel-accepted', 'delivered'].includes(item.status)).map((item) => item.eventId);
+    const reserved = reservations.filter((item) => ['reserved', 'unknown'].includes(item.status)).map((item) => item.eventId);
+    const cancelled = reservations.filter((item) => ['cancelled'].includes(item.status)).map((item) => item.eventId);
+    return {
+      nowUtcMs: nowMs,
+      authorization: { status: phaseFor(policy, scopeKey) === 'stop-pending' ? 'active' : policy.authorization.status, version: policy.authorization.version },
+      stopBarrier: stopBarriers.has(scopeKey),
+      deliveredEventIds: delivered, reservedEventIds: reserved, cancelledEventIds: cancelled,
+      usage: usageFor(scopeKey, policy, nowMs),
+      autonomyResting: options.autonomyResting === true,
+      capabilities: { delegatedDecision: false, quietJudgment: false },
+      ...options.context,
+    };
+  }
+  function candidateForReview(review, policy, scope) {
+    return {
+      id: `gcand_${review.id}`, source: 'delegated-timed-review', eventId: review.id,
+      workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      channel: policy.channel, category: 'timed-review', mergeGroup: 'timed-review',
+      dueAtUtcMs: review.dueAtUtcMs, expiresAtUtcMs: review.dueAtUtcMs + policy.dueWindowMinutes * 60 * 1000,
+      createdAtUtcMs: review.createdAtUtcMs, authorizationVersion: policy.authorization.version,
+      sourceRef: { kind: 'f-timed-review', id: review.id },
+    };
+  }
+  function eligibleReview(review, policy) {
+    if (!policy.sources.timedReview) return false;
+    if (policy.includeExistingTimedReviews) return true;
+    return Number.isFinite(review.createdAtUtcMs) && review.createdAtUtcMs >= (policy.authorization.appliedAtUtcMs ?? 0);
+  }
+  function invalidateFromSource(next, scope, key, source, nowMs) {
+    if (!source.ok) return false; // unreadable is not proof of deletion; fail closed by not delivering, keep records
+    const present = new Set(source.reviews.map((review) => review.id));
+    let changed = false;
+    for (const reminder of next.reminders) {
+      if (reminder.scopeKey !== key || reminder.status === 'cancelled' || reminder.status === 'dismissed') continue;
+      const ids = sourceIdsOf(reminder);
+      if (source.blocked || ids.some((id) => !present.has(id))) {
+        reminder.status = 'cancelled';
+        reminder.invalidatedAtUtcMs = nowMs;
+        reminder.invalidatedReason = source.blocked ? source.reason : 'source-missing';
+        changed = true;
+        appendEvent(next, { scopeKey: key, eventId: ids[0] ?? null, decision: 'communicate', outcome: 'cancelled', reason: reminder.invalidatedReason, atUtcMs: nowMs, reminderId: reminder.id });
+      }
+    }
+    for (const reservation of next.reservations) {
+      if (reservation.scopeKey !== key || reservation.status !== 'reserved') continue;
+      if (source.blocked || !present.has(reservation.eventId)) {
+        reservation.status = 'cancelled';
+        reservation.reason = source.blocked ? source.reason : 'source-missing';
+        reservation.cancelledAtUtcMs = nowMs;
+        changed = true;
+        appendEvent(next, { scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId, decision: 'communicate', outcome: 'cancelled', reason: reservation.reason, atUtcMs: nowMs, groupId: reservation.groupId });
+      }
+    }
+    return changed;
+  }
+  async function autonomyResting() {
+    if (typeof getAutonomyView !== 'function') return false;
+    try { const view = await getAutonomyView(); return view?.phase === 'resting'; } catch { return false; }
+  }
+  async function revalidateDelivery(scope, key, group, policyVersion, nowMs) {
+    const policy = state.policies[key];
+    if (!policy || policy.authorization.status !== 'active' || policy.authorization.version !== policyVersion) return { ok: false, reason: 'authorization-changed' };
+    if (stopBarriers.has(key)) return { ok: false, reason: 'stop-pending' };
+    const source = await readSource(scope);
+    if (!source.ok) return { ok: false, reason: source.reason ?? 'source-unavailable' };
+    if (source.blocked) return { ok: false, reason: source.reason };
+    const byId = new Map(source.reviews.map((review) => [review.id, review]));
+    for (const candidate of group.candidates) {
+      const review = byId.get(candidate.eventId);
+      if (!review || review.dueAtUtcMs !== candidate.dueAtUtcMs || review.createdAtUtcMs !== candidate.createdAtUtcMs) return { ok: false, reason: 'source-changed' };
+      if (nowMs > candidate.expiresAtUtcMs) return { ok: false, reason: 'expired-after-reservation' };
+    }
+    return { ok: true };
+  }
+  async function deliverGroup(scope, key, policy, decisions, candidatesById, primary, nowMs) {
+    const groupCandidates = [primary, ...decisions.filter((item) => item.outcome === 'merge' && item.mergeWith === primary.candidateId)].map((item) => candidatesById.get(item.candidateId)).filter(Boolean);
+    if (groupCandidates.length === 0 || groupCandidates.some((item) => !sameCandidateScope(item, scope))) return { ok: false, code: 'invalid-merge-group' };
+    if (groupCandidates.length > 1 && (new Set(groupCandidates.map((item) => item.channel)).size !== 1
+      || new Set(groupCandidates.map((item) => `${item.workspaceId}\u0000${item.sessionId}\u0000${item.contextAudience}`)).size !== 1)) return { ok: false, code: 'merge-scope-mismatch' };
+    const groupId = newId('ggrp'); const reminderId = newId('grem');
+    const reserved = clone(state);
+    for (const candidate of groupCandidates) {
+      if (reserved.reservations.some((item) => item.scopeKey === key && item.eventId === candidate.eventId)) return { ok: false, code: 'duplicate-reservation' };
+      reserved.reservations.push({
+        dedupeKey: `${key}:${candidate.eventId}`, scopeKey: key, groupId, reminderId,
+        eventId: candidate.eventId, candidateId: candidate.id, sourceType: candidate.source,
+        sourceRef: candidate.sourceRef ?? null, status: 'reserved', atUtcMs: nowMs,
+        authorizationVersion: policy.authorization.version,
+      });
+    }
+    if (!Array.isArray(reserved.usage[key])) reserved.usage[key] = [];
+    reserved.usage[key].push({ atUtcMs: nowMs, groupId });
+    reserved.revision += 1;
+    try { persist(reserved); } catch (error) { return { ok: false, code: 'g-persist-failed', detail: String(error?.message ?? error), delivery: 'not-attempted', persisted: false }; }
+    const recheck = await revalidateDelivery(scope, key, { candidates: groupCandidates }, policy.authorization.version, clock());
+    if (!recheck.ok) {
+      const cancelled = clone(state);
+      for (const reservation of cancelled.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
+        reservation.status = 'cancelled'; reservation.reason = recheck.reason; reservation.cancelledAtUtcMs = clock();
+      }
+      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: recheck.reason, atUtcMs: clock(), groupId, reminderId });
+      cancelled.revision += 1;
+      try { persist(cancelled); } catch { /* the reservation is already on disk and must not be resent */ }
+      return { ok: false, code: 'g-delivery-cancelled', reason: recheck.reason };
+    }
+    const baseReminder = {
+      id: reminderId, scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
+      contextAudience: scope.contextAudience, channel: policy.channel, kind: 'timed-review-due',
+      sourceRefs: groupCandidates.map((item) => item.sourceRef ?? { kind: 'f-timed-review', id: item.eventId }),
+      dueAtUtcMs: Math.min(...groupCandidates.map((item) => item.dueAtUtcMs)), storedAtUtcMs: clock(),
+      authorizationVersion: policy.authorization.version, groupId,
+    };
+    let delivery = { status: 'stored-local' };
+    if (typeof deliverLocal === 'function') {
+      try { delivery = await deliverLocal(baseReminder); } catch { delivery = { status: 'unknown', reason: 'channel-timeout-or-error' }; }
+    }
+    const allowed = ['stored-local', 'channel-accepted', 'delivered', 'unknown', 'failed'];
+    const status = allowed.includes(delivery?.status) ? delivery.status : 'unknown';
+    const success = ['stored-local', 'channel-accepted', 'delivered'].includes(status);
+    const next = clone(state);
+    for (const reservation of next.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
+      reservation.status = status; reservation.completedAtUtcMs = clock(); if (!success) reservation.reason = delivery?.reason ?? status;
+    }
+    if (success) next.reminders.push({ ...baseReminder, status, storedAtUtcMs: status === 'stored-local' ? clock() : null, acceptedAtUtcMs: status === 'channel-accepted' ? clock() : null, deliveredAtUtcMs: status === 'delivered' ? clock() : null });
+    for (let index = 0; index < groupCandidates.length; index += 1) {
+      const candidate = groupCandidates[index];
+      appendEvent(next, {
+        scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate',
+        outcome: success ? (index === 0 ? status : 'merged') : status,
+        reason: success ? (index === 0 ? 'allowed' : 'merged-same-authorization-scope') : (delivery?.reason ?? status),
+        atUtcMs: clock(), groupId, reminderId: success ? reminderId : null,
+      });
+    }
+    next.revision += 1;
+    try { persist(next); } catch (error) {
+      // The on-disk reservation remains. A restart converts it to unknown and
+      // never resends it. We do not claim a stored reminder was saved.
+      return { ok: false, code: 'g-persist-failed', detail: String(error?.message ?? error), delivery: status === 'stored-local' ? 'unknown' : status, persisted: false, pending: true, reminderId: success ? reminderId : null };
+    }
+    return { ok: success, delivery: status, reminderId: success ? reminderId : null, groupId, mergedCount: groupCandidates.length };
+  }
+  function logNoDelivery(next, key, decisions, candidatesById, nowMs) {
+    let changed = false;
+    for (const decision of decisions) {
+      if (decision.outcome === 'communicate' || decision.outcome === 'merge' || decision.reason === 'not-due') continue;
+      const candidate = candidatesById.get(decision.candidateId);
+      if (!candidate) continue;
+      const added = appendEvent(next, {
+        scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id,
+        decision: decision.outcome, outcome: eventOutcome(decision), reason: decision.reason,
+        atUtcMs: nowMs, ...(Number.isFinite(decision.retryAtUtcMs) ? { retryAtUtcMs: decision.retryAtUtcMs } : {}),
+      });
+      changed = changed || added;
+    }
+    return changed;
+  }
+  async function evaluateScope(scope) {
+    const key = gScopeKey(scope); const nowMs = clock();
+    const source = await readSource(scope);
+    let changedState = false;
+    if (source.ok) {
+      const next = clone(state);
+      if (invalidateFromSource(next, scope, key, source, nowMs)) {
+        next.revision += 1;
+        try { persist(next); changedState = true; } catch (error) {
+          deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'source-invalidation-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
+          return { key, source, nowMs, error: 'g-persist-failed' };
+        }
+      }
+    }
+    const policy = state.policies[key] ?? null;
+    const phase = phaseFor(policy, key);
+    if (!policy || phase !== 'active' || !policy.sources.timedReview) return { key, source, nowMs };
+    const candidates = [];
+    const reviewsById = new Map();
+    for (const review of source.reviews) {
+      reviewsById.set(review.id, review);
+      if (!eligibleReview(review, policy)) continue;
+      candidates.push(candidateForReview(review, policy, scope));
+    }
+    if (candidates.length === 0) return { key, source, nowMs };
+    const candidatesById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+    const resting = await autonomyResting();
+    let remaining = candidates.slice();
+    let lastDelivery = null;
+    while (remaining.length > 0) {
+      const livePolicy = state.policies[key] ?? null;
+      if (!livePolicy || phaseFor(livePolicy, key) !== 'active') break;
+      const context = buildContext(key, livePolicy, nowMs, { autonomyResting: resting });
+      const evaluation = evaluateGProactive({ candidates: remaining, policy: livePolicy, context });
+      const decisions = evaluation.ok ? evaluation.decisions : [];
+      const primary = decisions.find((item) => item.outcome === 'communicate');
+      if (!primary) {
+        const next = clone(state);
+        if (logNoDelivery(next, key, decisions, candidatesById, nowMs)) {
+          next.revision += 1;
+          try { persist(next); } catch (error) {
+            deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
+            return { key, source, nowMs, error: 'g-persist-failed' };
+          }
+        }
+        break;
+      }
+      const groupIds = new Set([primary.candidateId, ...decisions.filter((item) => item.outcome === 'merge' && item.mergeWith === primary.candidateId).map((item) => item.candidateId)]);
+      const noAction = decisions.filter((item) => !groupIds.has(item.candidateId) && !['communicate', 'merge'].includes(item.outcome));
+      const noActionIds = new Set(noAction.map((item) => item.candidateId));
+      if (noAction.length > 0) {
+        const next = clone(state);
+        if (logNoDelivery(next, key, noAction, candidatesById, nowMs)) {
+          next.revision += 1;
+          try { persist(next); } catch (error) {
+            deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
+            return { key, source, nowMs, error: 'g-persist-failed' };
+          }
+        }
+      }
+      const result = await deliverGroup(scope, key, state.policies[key] ?? livePolicy, decisions, candidatesById, primary, nowMs);
+      lastDelivery = result;
+      if (!result.ok) {
+        deliveryErrors.set(key, { code: result.code ?? 'g-delivery-failed', reason: result.reason ?? result.delivery ?? 'delivery-failed', detail: result.detail ?? null, delivery: result.delivery ?? null, pending: result.pending === true, persisted: result.persisted !== false, atUtcMs: clock() });
+        break;
+      }
+      deliveryErrors.delete(key);
+      remaining = remaining.filter((candidate) => !groupIds.has(candidate.id) && !noActionIds.has(candidate.id));
+    }
+    return { key, source, nowMs, delivery: lastDelivery };
+  }
+  function buildView(scope, source, evaluatedAtMs = clock()) {
+    const key = gScopeKey(scope); const policy = state.policies[key] ?? null;
+    const phase = phaseFor(policy, key); const nowMs = clock();
+    const usage = usageFor(key, policy, nowMs);
+    const sourceReviews = source.ok && !source.blocked ? source.reviews : [];
+    const eligible = policy ? sourceReviews.filter((review) => eligibleReview(review, policy)) : [];
+    let nextReviewAt = null;
+    for (const review of eligible) {
+      if (review.dueAtUtcMs > nowMs && (nextReviewAt === null || review.dueAtUtcMs < nextReviewAt)) nextReviewAt = review.dueAtUtcMs;
+    }
+    const visibleReminders = phase === 'off' || phase === 'stopped' ? [] : state.reminders.filter((item) => item.scopeKey === key
+      && (item.status === 'stored-local' || item.status === 'channel-accepted' || item.status === 'delivered'));
+    const events = state.events.filter((item) => item.scopeKey === key).slice(-30).map(clone);
+    const pending = state.reservations.filter((item) => item.scopeKey === key && ['reserved', 'unknown'].includes(item.status))
+      .map((item) => ({ eventId: item.eventId, status: item.status, atUtcMs: item.atUtcMs, reason: item.reason ?? null }));
+    const retries = events.filter((item) => Number.isFinite(item.retryAtUtcMs) && item.retryAtUtcMs > nowMs).map((item) => item.retryAtUtcMs);
+    const nextEvaluationAtUtcMs = [nextReviewAt, ...retries].filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null;
+    return {
+      ok: true, evaluatedAtUtcMs: evaluatedAtMs, revision: state.revision, scope,
+      phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : null,
+      authorization: policy ? clone(policy.authorization) : { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null },
+      policy: policy ? clone(policy) : null,
+      source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null,
+        timedReviewCount: sourceReviews.length, eligibleCount: eligible.length, nextDueAtUtcMs: Number.isFinite(nextReviewAt) ? nextReviewAt : null },
+      capabilities: { localReminderCenter: true, backgroundDelivery: false, externalDelivery: false, deliveredConfirmation: false, autonomousDecision: false },
+      deliveryError: deliveryErrors.get(key) ?? null,
+      reminders: visibleReminders.map(clone), events, pendingDelivery: pending, pendingCount: pending.length,
+      usage: { ...usage, limits: policy ? clone(policy.limits) : null, dayKey: policy ? gPeriodKeys(nowMs, policy.timeZone).dayKey : null, weekKey: policy ? gPeriodKeys(nowMs, policy.timeZone).weekKey : null },
+      nextEvaluationAtUtcMs, summary: policy ? describeGPolicy(policy) : null,
+    };
+  }
+  function normalizeDraft(scope, input) {
+    const policyInput = input?.policy && typeof input.policy === 'object' ? input.policy : input;
+    for (const field of ['workspaceId', 'sessionId', 'contextAudience']) {
+      if (policyInput?.[field] !== undefined && policyInput[field] !== scope[field]) return fail('target-scope-mismatch');
+    }
+    return { ok: true, base: { ...policyInput, workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience } };
+  }
+  function previewPolicy(scopeInput, input = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const normalized = normalizeDraft(scope, input); if (!normalized.ok) return normalized;
+      let draft = normalized.base;
+      let parsed = null;
+      if (typeof input?.text === 'string' && input.text.trim()) {
+        parsed = parseGPolicyText(input.text);
+        if (!parsed.ok) return parsed;
+        const patch = parsed.patch;
+        draft = { ...draft, ...patch,
+          quiet: patch.quiet ?? draft.quiet,
+          limits: { ...(draft.limits ?? {}), ...(patch.limits ?? {}) } };
+        delete draft.daytime;
+      }
+      const checked = validateGPolicy(draft, scope); if (!checked.ok) return checked;
+      const source = await readSource(scope);
+      const nowMs = clock(); const key = gScopeKey(scope);
+      const previous = state.policies[key] ?? null;
+      const version = (previous?.authorization?.version ?? 0) + 1;
+      const previewId = newId('gprev'); const confirmationToken = token();
+      const expiresAtUtcMs = nowMs + G_PREVIEW_TTL_MS;
+      previews.set(previewId, { previewId, confirmationToken, expiresAtUtcMs, scope, key, policy: checked.policy, baseRevision: state.revision, version, createdAtUtcMs: nowMs });
+      const preview = {
+        policy: clone(checked.policy), summary: describeGPolicy(checked.policy), allowedWindowText: gAllowedWindowText(checked.policy),
+        scope, source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null, timedReviewCount: source.ok ? source.reviews.length : 0 },
+        nextAuthorizationVersion: version, includesExistingTimedReviews: checked.policy.includeExistingTimedReviews,
+        grants: ['local-reminder-center'], externalDelivery: false, backgroundDelivery: false,
+        realtime: false, appliesTo: 'future confirmed timed reviews unless includeExisting is true',
+        parsedText: parsed ? { daytime: parsed.patch.daytime === true } : null,
+        previous: previous ? { phase: previous.authorization.status, version: previous.authorization.version } : null,
+      };
+      return { ok: true, previewId, confirmationToken, expiresAtUtcMs, preview, summary: preview.summary };
+    });
+  }
+  function applyPolicyPreview({ previewId, confirmationToken, confirm } = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      if (confirm !== true) return fail('confirm-required');
+      const pending = previews.get(previewId);
+      if (!pending) return fail('preview-not-found');
+      if (pending.confirmationToken !== confirmationToken) return fail('preview-token-mismatch');
+      if (clock() > pending.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
+      if (pending.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
+      if (stopBarriers.has(pending.key)) return fail('g-stop-pending');
+      const next = clone(state);
+      const previous = next.policies[pending.key] ?? null;
+      const nowMs = clock();
+      next.policies[pending.key] = { ...clone(pending.policy), authorization: {
+        status: 'active', version: pending.version, appliedAtUtcMs: nowMs, updatedAtUtcMs: nowMs,
+      } };
+      next.revision += 1;
+      try { persist(next); } catch (error) { return fail('g-persist-failed', String(error?.message ?? error)); }
+      previews.delete(previewId);
+      return { ok: true, scope: pending.scope, authorization: clone(next.policies[pending.key].authorization), previous: previous ? { phase: previous.authorization.status, version: previous.authorization.version } : null, policy: clone(next.policies[pending.key]) };
+    });
+  }
+  function statusAction(scopeInput, action, confirm) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      if (confirm !== true) return fail('confirm-required');
+      const key = gScopeKey(scope); const policy = state.policies[key];
+      if (!policy) return fail('g-not-enabled');
+      if (action === 'resume' && stopBarriers.has(key)) return fail('g-stop-pending');
+      if (action === 'pause' && ['stopped'].includes(policy.authorization.status)) return fail('g-stopped');
+      const next = clone(state); const target = next.policies[key];
+      if (action === 'pause' && target.authorization.status === 'paused') return { ok: true, phase: 'paused', authorization: clone(target.authorization) };
+      if (action === 'resume' && target.authorization.status === 'active') return { ok: true, phase: 'active', authorization: clone(target.authorization) };
+      target.authorization.status = action === 'pause' ? 'paused' : 'active';
+      target.authorization.version += 1; target.authorization.updatedAtUtcMs = clock();
+      next.revision += 1;
+      try { persist(next); } catch (error) { return fail('g-persist-failed', String(error?.message ?? error)); }
+      return { ok: true, phase: target.authorization.status, authorization: clone(target.authorization) };
+    });
+  }
+  function stop(scopeInput, { confirm } = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      if (confirm !== true) return fail('confirm-required');
+      const key = gScopeKey(scope); const policy = state.policies[key];
+      if (!policy) return fail('g-not-enabled');
+      stopBarriers.set(key, { atUtcMs: clock(), authorizationVersion: policy.authorization.version });
+      writeStopGuard();
+      const next = clone(state); const target = next.policies[key]; const nowMs = clock();
+      target.authorization.status = 'stopped'; target.authorization.version += 1; target.authorization.updatedAtUtcMs = nowMs;
+      for (const reminder of next.reminders) if (reminder.scopeKey === key && !['cancelled', 'dismissed'].includes(reminder.status)) {
+        reminder.status = 'cancelled'; reminder.invalidatedAtUtcMs = nowMs; reminder.invalidatedReason = 'g-stopped';
+        appendEvent(next, { scopeKey: key, eventId: sourceIdsOf(reminder)[0] ?? null, decision: 'communicate', outcome: 'cancelled', reason: 'g-stopped', atUtcMs: nowMs, reminderId: reminder.id });
+      }
+      for (const reservation of next.reservations) if (reservation.scopeKey === key && reservation.status === 'reserved') {
+        reservation.status = 'cancelled'; reservation.reason = 'g-stopped'; reservation.cancelledAtUtcMs = nowMs;
+      }
+      next.revision += 1;
+      try {
+        persist(next); stopBarriers.delete(key); writeStopGuard();
+        return { ok: true, phase: 'stopped', persisted: true, authorization: clone(target.authorization), restartProtected: true };
+      } catch (error) {
+        const protectedRestart = writeStopGuard();
+        return { ...fail('g-persist-failed', String(error?.message ?? error)), persisted: false, protectedInMemory: true, restartProtected: protectedRestart, retryable: true, phase: 'stop-pending' };
+      }
+    });
+  }
+  function dismissReminder(scopeInput, { reminderId, confirm } = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      if (confirm !== true) return fail('confirm-required');
+      const key = gScopeKey(scope); const next = clone(state);
+      const reminder = next.reminders.find((item) => item.scopeKey === key && item.id === reminderId && ['stored-local', 'channel-accepted', 'delivered'].includes(item.status));
+      if (!reminder) return fail('reminder-not-found');
+      reminder.status = 'dismissed'; reminder.dismissedAtUtcMs = clock();
+      next.revision += 1;
+      try { persist(next); } catch (error) { return fail('g-persist-failed', String(error?.message ?? error)); }
+      return { ok: true, dismissedId: reminderId };
+    });
+  }
+  function syntheticPreview(scopeInput, input = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const key = gScopeKey(scope); const policy = state.policies[key];
+      if (!policy) return fail('g-not-enabled');
+      const nowMs = clock();
+      const rawList = Array.isArray(input?.candidates) ? input.candidates : [input?.candidate ?? input];
+      const candidates = rawList.filter((item) => item && typeof item === 'object').map((raw, index) => ({
+        ...raw,
+        id: raw.id ?? `synthetic_${index + 1}`,
+        workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+        channel: policy.channel, source: raw.source ?? 'autonomous-synthetic',
+        authorizationVersion: policy.authorization.version,
+        dueAtUtcMs: Number.isFinite(raw.dueAtUtcMs) ? raw.dueAtUtcMs : nowMs,
+        expiresAtUtcMs: Number.isFinite(raw.expiresAtUtcMs) ? raw.expiresAtUtcMs : nowMs + policy.dueWindowMinutes * 60 * 1000,
+        eventId: typeof raw.eventId === 'string' && raw.eventId ? raw.eventId : `synthetic_${index + 1}`,
+      }));
+      const context = buildContext(key, policy, nowMs, {
+        autonomyResting: input?.context?.autonomyResting === true,
+        context: { ...(input?.context && typeof input.context === 'object' ? input.context : {}),
+          capabilities: { delegatedDecision: input?.capabilities?.delegatedDecision === true, quietJudgment: input?.capabilities?.quietJudgment === true } },
+      });
+      const evaluation = evaluateGProactive({ candidates, policy, context });
+      return { ok: evaluation.ok, decisions: evaluation.decisions, nowUtcMs: nowMs, policyVersion: policy.authorization.version,
+        previewOnly: true, written: false, sent: false, source: 'synthetic', channel: policy.channel };
+    });
+  }
+  function view(scopeInput) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const evaluated = await evaluateScope(scope);
+      return buildView(scope, evaluated.source, clock());
+    });
+  }
+  function dispose() { runtime.disposed = true; previews.clear(); }
+  return { view, previewPolicy, applyPolicyPreview, syntheticPreview, pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm), resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm), stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey };
+}

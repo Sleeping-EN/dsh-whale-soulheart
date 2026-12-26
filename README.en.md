@@ -5,13 +5,13 @@
 
 **Give every fish a soul and a heart of its own.**
 
-English · [简体中文](README.md)　｜　[Installation guide](docs/4.6/4.6.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
+English · [简体中文](README.md)　｜　[Installation guide](docs/4.7/4.7.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
 
 ![Soulheart banner: a cyan heartbeat line on a deep blue sea, with a whale holding a heart and the Soulheart wordmark](.github/assets/readme/soulheart-banner.png)
 
 Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
 
-[Current release **4.6.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.6.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.6.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.en.md)
+[Current candidate **4.7.0** (not yet published)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.7.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.7.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -30,16 +30,16 @@ With quiet 23:00–07:00 and a 60-minute cadence from 22:30, a 23:15 preview pre
 Replace `<profile>` with your DSH profile name:
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.6.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.7.0
 ```
 
-After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.6/4.6.0-user-guide.en.md) for other versions and platforms.
+After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.7/4.7.0-user-guide.en.md) for other versions and platforms.
 
-**From this page to the key operations**: upgrade and safety, F diary, autonomous authorization and stopping, permission boundaries, data and rollback are covered in the guide above and the [4.6.0 verification record](docs/4.6/4.6.0-verification.md). **Permanent deletion does not clear existing automatic backups or exported copies.**
+**From this page to the key operations**: upgrade and safety, F diary, autonomous authorization and stopping, permission boundaries, data and rollback are covered in the guide above and the [4.7.0 verification record](docs/4.7/4.7.0-verification.md). **Permanent deletion does not clear existing automatic backups or exported copies.**
 
 ### Try it locally first
 
-Use Node.js 22 or newer, download and unpack the [v4.6.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.6.0.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Use Node.js 22 or newer, download and unpack the [v4.7.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.7.0.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -51,9 +51,9 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## What works today, and what comes next
 
-**Current progress**: A, C, F and I are implemented; B, D and E are partially implemented; G and H are research. Implementation stage is not enablement, authorization or runtime.
+**Current progress**: A, C, F and I are implemented; B, D, E and G are partially implemented; H is research. Implementation stage is not enablement, authorization or runtime.
 
-**The 4.6.0 release adds the local F diary and autonomous behaviour**: the local F diary supports preview-confirm add, revise, append-understanding, search/delete/export, Host-issued workspace/session plus audience isolation, separately authorized timed reminders, backup restore that cannot resurrect deleted or revoked content, and F diary Agent tools limited to the current session scope with Host approval; autonomous behaviour is off by default and needs separate confirmation of sources, audience, model calls, budget and actions, merges candidates into one wake per cycle, makes no model call while resting and can be stopped, with timeout/invalid/unknown intent/budget exhaustion kept distinct from quiet; a failed pause/stop write blocks first and shows a retryable pending state; diary revocation is confined to the current Host scope and covers the full derived closure, and restore validates source chains across local and backup state. **The dynamic A internal heartbeat has been available since 4.5.0**: preview and save a plan, then authorize it separately. It computes the next due from a base, routine offset, confirmed I integer, authorized C Agent energy and bounded random, and can defer out of a quiet window to wake time. It also includes a one-time adjustment implemented from the development brief and the historical Q166 summary quoted in review: the Agent can propose; the user can modify and re-preview, accept once, reject, or close an accepted but unused adjustment; it expires after use or at its deadline and never changes the saved plan. The heartbeat only opens the C Agent-state ledger, never the user-mood ledger. The complete original Q166 text is still unconfirmed, so no unwritten terms are claimed. The fixed heartbeat remains the default path; upgrading never switches automatically. While a dynamic authorization is live, old 4.4.1 fails closed; cancel on 4.5 before downgrading. With external network unavailable but the local Host healthy, manual configuration/preview/save/undo still work; an unreachable local Host (request failure or 5-second timeout) is reported as not confirmed successful with a Refresh readback retry; a damaged user C ledger is shown as unreadable, never as zero records.
+**The 4.7.0 candidate adds G proactive communication phase 1**: off by default; reads only confirmed F timed-review metadata and shows “a diary review is due” in this plugin reminder centre, without copying a body, creating a second appointment, calling a model or delivering externally. Supports separate authorization, form/limited natural-language preview, quiet modes, daily/weekly caps, minimum interval, durable dedupe reservation, pause/stop, source invalidation and a synthetic-candidate decision interface; visible only after opening/refreshing, with no background or desktop notification. See the [4.7.0 User Guide](docs/4.7/4.7.0-user-guide.en.md). **The 4.6.0 release adds the local F diary and autonomous behaviour**: the local F diary supports preview-confirm add, revise, append-understanding, search/delete/export, Host-issued workspace/session plus audience isolation, separately authorized timed reminders, backup restore that cannot resurrect deleted or revoked content, and F diary Agent tools limited to the current session scope with Host approval; autonomous behaviour is off by default and needs separate confirmation of sources, audience, model calls, budget and actions, merges candidates into one wake per cycle, makes no model call while resting and can be stopped, with timeout/invalid/unknown intent/budget exhaustion kept distinct from quiet; a failed pause/stop write blocks first and shows a retryable pending state; diary revocation is confined to the current Host scope and covers the full derived closure, and restore validates source chains across local and backup state. **The dynamic A internal heartbeat has been available since 4.5.0**: preview and save a plan, then authorize it separately. It computes the next due from a base, routine offset, confirmed I integer, authorized C Agent energy and bounded random, and can defer out of a quiet window to wake time. It also includes a one-time adjustment implemented from the development brief and the historical Q166 summary quoted in review: the Agent can propose; the user can modify and re-preview, accept once, reject, or close an accepted but unused adjustment; it expires after use or at its deadline and never changes the saved plan. The heartbeat only opens the C Agent-state ledger, never the user-mood ledger. The complete original Q166 text is still unconfirmed, so no unwritten terms are claimed. The fixed heartbeat remains the default path; upgrading never switches automatically. While a dynamic authorization is live, old 4.4.1 fails closed; cancel on 4.5 before downgrading. With external network unavailable but the local Host healthy, manual configuration/preview/save/undo still work; an unreachable local Host (request failure or 5-second timeout) is reported as not confirmed successful with a Refresh readback retry; a damaged user C ledger is shown as unreadable, never as zero records.
 
 ### C mood: two separate ledgers
 
@@ -70,7 +70,7 @@ C=implemented
 D=partial
 E=partial
 F=implemented
-G=research
+G=partial
 H=research
 I=implemented
 -->

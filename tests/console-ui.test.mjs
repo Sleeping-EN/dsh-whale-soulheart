@@ -37,8 +37,9 @@ test('T04/T07: card registry has required fields, unique ids, bilingual keys, A/
   assert.ok(modulesOf('A').includes('heartbeat') && modulesOf('A').includes('routine-summary'));
   assert.ok(modulesOf('C').includes('mood-summary'));
   assert.ok(modulesOf('F').includes('f-diary-summary'));
+  assert.ok(modulesOf('G').includes('g-proactive'));
   assert.ok(modulesOf('I').includes('persona-status'));
-  for (const notDelivered of ['G', 'H']) assert.equal(modulesOf(notDelivered).length, 0, `${notDelivered} must not have a placeholder card`);
+  for (const notDelivered of ['H']) assert.equal(modulesOf(notDelivered).length, 0, `${notDelivered} must not have a placeholder card`);
   assert.ok(cards.some((card) => card.id === 'heartbeat-details'));
   assert.ok(cards.some((card) => card.id === 'overview-notes'));
 });

@@ -2,7 +2,29 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.6.0**、上一正式版 **4.5.0**、前正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前开发候选 **4.7.0**（尚未正式发布）、当前正式版 **4.6.0**、上一正式版 **4.5.0** 与更早的 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.7.0] - 2026-12-26
+
+> **候选，尚未正式发布。** 基于正式版 4.6.0；按 4.7.0 开发任务书实现 G 主动沟通第一阶段：用户委托的 F 本地提醒、独立决策接口、静默/上限/去重与停止保护。详见 [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.md)、[4.7.0 用户指南](docs/4.7/4.7.0-user-guide.md) 与 [4.7.0 验证记录](docs/4.7/4.7.0-verification.md)。
+
+### Added
+
+- **G 主动沟通第一阶段**：默认关闭；只读取 F 已确认定时回顾的元数据，在本插件提醒中心显示最小提醒，不复制正文、不建第二份预约、不重复调度；唯一真实通道仅在打开/刷新后可见，无后台唤醒、外部送达或生产模型。
+- **授权与设置**：明确的用户委托、有限自然语言/表单预览与确认、时区/静默/每日每周上限/最短间隔/延后或丢弃、包含旧预约开关、合成候选决策接口（communicate / wait / merge / drop / block / capability-unavailable / quiet）。
+- **持久与停止保护**：频次与去重先持久预留，提交前复核授权版本、来源与过期；未知回执待核对不重发；暂停、恢复、单条关闭、立即停止、stop-pending 与 stop-intent；F 预约取消/撤权/删除后提醒失效，其他作用域不受影响。
+- **控制台与入口**：可选 G 本地提醒卡与 G 面板，添加/移除卡片不改授权，中英同步；打开 F 日记重新验权。
+
+### Changed
+
+- 版本入口、README 中英、Wiki 当前快照、模块状态与 package 白名单迁移到 4.7.0；G 从研究转为部分实现；4.6 及更早发布记录保持不变。
+- 4.6 F 日记/自主、4.5 动态心跳与旧数据路径保留；G 状态位于独立 `g-proactive.json`；没有生产模型或外部通道。
+
+### Verification
+
+- 全量 `npm run check`：436 / 436 tests pass（4.6 的 426 + G 核心/服务 9 + Host G RPC 1）；`tests/g-proactive.test.mjs` 与 `tests/host-registration.test.mjs` 覆盖 G01–G06 的隔离语义与 G RPC。
+- 4.7 隔离 UI：G01 升级默认关闭/卡片添加移除不改授权/有限自然语言预览确认；G02 真实 F 定时回顾→1 条无正文本地提醒→刷新/重启仍 1 条无重复；G07 中英 390px、键盘合成预览、4.7→4.6→4.7 往返保留 F 预约且不重放。证据见候选回执与 `docs/4.7/4.7.0-verification.md`。
+- 未验证：真实模型自然触发（保持 `model-unavailable`）、生产模型费用/延时、真实外部通道、真实 H、Linux/macOS 桌面流程。本候选未 push/tag/发布 npm 或 GitHub Release。
 
 ## [4.6.0] - 2026-12-26
 

@@ -227,3 +227,73 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     await run.disposeAll();
   });
 });
+
+test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one local reminder, cancellation invalidates it and stop works', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-4.7-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    const snapshot0 = await call('snapshot');
+    assert.equal(snapshot0.gProactive.ok, true);
+    assert.equal(snapshot0.gProactive.phase, 'off');
+    assert.equal(snapshot0.moduleStatus.G.capabilityStage, 'partial');
+    assert.equal(snapshot0.moduleStatus.G.authorization, 'off');
+    assert.equal(snapshot0.gProactive.reminders.length, 0);
+    const diaryContext = snapshot0.diaryContext;
+    const scope = { ...diaryContext, contextAudience: 'owner' };
+    assert.equal((await call('g.view', { contextAudience: 'owner' })).code, 'diary-scope-required');
+    assert.equal((await call('g.view', { ...scope, workspaceId: 'not-a-host-workspace' })).code, 'diary-scope-denied');
+    const draft = {
+      ...scope, sources: { timedReview: true }, channel: 'local-reminder-center', timeZone: 'UTC',
+      quiet: { mode: 'none', windows: [], exceptions: [] },
+      limits: { daily: 1, weekly: null, minIntervalMs: 0 },
+      paceMode: 'fixed', defer: 'delay', dueWindowMinutes: 1440,
+      includeExistingTimedReviews: false, mergeSameBatch: true,
+    };
+    const preview = await call('g.policyPreview', { ...scope, policy: draft, text: '只在白天提醒我回顾日记，每天最多一次。' });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.equal(preview.preview.grants[0], 'local-reminder-center');
+    assert.equal((await call('g.view', scope)).phase, 'off', 'preview must not authorize');
+    const applied = await call('g.policyApply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+    assert.equal(applied.ok, true, JSON.stringify(applied));
+    const active = await call('g.view', scope);
+    assert.equal(active.phase, 'active');
+    assert.equal(active.authorization.version, 1);
+    const synthetic = await call('g.syntheticPreview', { ...scope, candidate: { eventId: 'rpc-synthetic', category: 'synthetic-share' } });
+    assert.equal(synthetic.previewOnly, true); assert.equal(synthetic.written, false);
+    const dueAt = Date.now() + 120;
+    const diaryPreview = await call('diary.preview', { ...scope, action: 'schedule-review', input: { ...scope, dueAtUtcMs: dueAt } });
+    assert.equal(diaryPreview.ok, true, JSON.stringify(diaryPreview));
+    assert.equal((await call('diary.apply', { previewId: diaryPreview.previewId, confirmationToken: diaryPreview.confirmationToken, confirm: true })).ok, true);
+    let due;
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      due = await call('g.view', scope);
+      if (due.reminders?.length) break;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    assert.equal(due.reminders.length, 1);
+    assert.equal(due.reminders[0].kind, 'timed-review-due');
+    assert.equal(JSON.stringify(due.reminders).includes('body'), false);
+    const snapshot = await call('snapshot');
+    assert.equal(snapshot.gProactive.reminders.length, 1);
+    assert.equal(snapshot.moduleStatus.G.capabilityStage, 'partial');
+    assert.equal(snapshot.moduleStatus.G.reminderCount, 1);
+    assert.equal((await call('diary.cancelTimedReview', { ...scope, confirm: true })).ok, true);
+    const afterCancel = await call('g.view', scope);
+    assert.equal(afterCancel.reminders.length, 0);
+    assert.ok(afterCancel.events.some((event) => event.outcome === 'cancelled'));
+    const stopped = await call('g.stop', { ...scope, confirm: true });
+    assert.equal(stopped.ok, true); assert.equal(stopped.phase, 'stopped');
+    assert.equal((await call('g.view', scope)).phase, 'stopped');
+    await run.disposeAll();
+  });
+});

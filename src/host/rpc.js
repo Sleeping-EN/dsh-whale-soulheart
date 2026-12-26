@@ -328,6 +328,9 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['h.legacyUndoPreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyUndoPreview(scope.scope, payload?.batchId) : scope; };
               handlers['h.legacyUndoApply'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyUndoApply(scope.scope, payload ?? {}) : scope; };
               handlers['h.legacyBatches'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.legacyBatches(scope.scope) : scope; };
+              handlers['h.authorityList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authorityList(scope.scope) : scope; };
+              handlers['h.authorityResolve'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authorityResolve(scope.scope, payload ?? {}) : scope; };
+              handlers['h.authoritySelect'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authoritySelect(scope.scope, payload ?? {}) : scope; };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

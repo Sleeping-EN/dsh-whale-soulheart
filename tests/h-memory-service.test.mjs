@@ -122,3 +122,26 @@ test('H data portability: export/import preserves IDs, sources, subject, history
     assert.equal(after.recall_weight, 0.6);
   } finally { src.close(); dst.close(); cleanup(srcRoot); cleanup(dstRoot); }
 });
+
+test('H authority binding: unselected stops auto-authority, conflict keeps old source until explicit replace', () => {
+  const root = mkroot('authority'); const service = createHMemoryService({ dataDir: root, now: () => Date.parse('2026-12-27T02:00:00+08:00') });
+  try {
+    const key = { subjectKind: 'user', subjectId: '小鱼', category: 'preference' };
+    assert.equal(service.authorityResolve(scopeA, key).code, 'authority-unselected');
+    const chosen = service.authoritySelect(scopeA, { ...key, source: 'h-native' });
+    assert.equal(chosen.ok, true);
+    assert.equal(chosen.binding.source, 'h-native');
+    assert.equal(service.authorityResolve(scopeA, key).binding.source, 'h-native');
+    const conflict = service.authoritySelect(scopeA, { ...key, source: 'dsh-memory-engine-copy' });
+    assert.equal(conflict.code, 'authority-conflict');
+    assert.equal(conflict.existing.source, 'h-native');
+    assert.equal(service.authorityResolve(scopeA, key).binding.source, 'h-native', 'conflict cannot silently overwrite');
+    assert.equal(service.authorityList(scopeA).items.length, 1);
+    const replaced = service.authoritySelect(scopeA, { ...key, source: 'dsh-memory-engine-copy', replace: true });
+    assert.equal(replaced.ok, true);
+    assert.equal(replaced.replaced, true);
+    assert.equal(service.authorityResolve(scopeA, key).binding.source, 'dsh-memory-engine-copy');
+    assert.equal(service.authorityResolve(scopeB, key).code, 'authority-unselected', 'binding is workspace-scoped');
+    assert.equal(service.authoritySelect(scopeA, { ...key, category: 'not-a-kind', source: 'x' }).code, 'invalid-kind');
+  } finally { service.close(); cleanup(root); }
+});

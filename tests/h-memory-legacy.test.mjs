@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHMemoryService } from '../src/host/h-memory-service.js';
 import { parseLegacyCopy, planLegacyImport, commitLegacyImport } from '../src/host/h-memory-legacy-adapter.js';
+import { openHMemoryStore } from '../src/host/h-memory-store.js';
 
 const NOW0 = Date.parse('2026-12-27T02:00:00+08:00');
 const scope = { workspaceId: 'ws-a', sessionId: 's-a', contextAudience: 'owner' };
@@ -121,4 +124,52 @@ test('PA2 atomic import rolls back on injected fault and can be retried; undo ke
     assert.equal(batches.ok, true);
     assert.equal(batches.items.find((b) => b.id === applied.batchId).status, 'partially-undone');
   } finally { service.close(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('PA2 preview token binds workspace and expires; expiry requires a new preview', () => {
+  const root = mkroot('expiry'); const clock = { t: NOW0 }; const service = createHMemoryService({ dataDir: root, now: () => clock.t });
+  try {
+    const raw = api([item('exp-1', '过期测试 竹叶')]);
+    const preview = service.previewLegacy(scope, { rawText: raw, sourceLibraryId: 'lib-exp' });
+    assert.equal(preview.ok, true);
+    const wrongScope = service.applyLegacy({ ...scope, workspaceId: 'ws-b' }, { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true, rawText: raw });
+    assert.equal(wrongScope.code, 'preview-scope-mismatch');
+    assert.equal(service.view(scope).summary.counts.all, 0);
+    clock.t += 10 * 60 * 1000 + 1;
+    const expired = service.applyLegacy(scope, { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true, rawText: raw });
+    assert.equal(expired.code, 'preview-expired');
+    assert.equal(service.applyLegacy(scope, { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true, rawText: raw }).code, 'preview-not-found');
+    assert.equal(service.view(scope).summary.counts.all, 0);
+  } finally { service.close(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('PA2 hard process exit inside the import transaction leaves zero rows and the copy can be retried', () => {
+  const root = mkroot('crash'); const raw = api([item('crash-1', '原子崩溃测试 雪松'), item('crash-2', '原子崩溃测试 苔藓')]);
+  const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+  const storeUrl = pathToFileURL(path.join(repoRoot, 'src', 'host', 'h-memory-store.js')).href;
+  const adapterUrl = pathToFileURL(path.join(repoRoot, 'src', 'host', 'h-memory-legacy-adapter.js')).href;
+  const childFile = path.join(root, 'crash-child.mjs');
+  const child = `import { openHMemoryStore } from ${JSON.stringify(storeUrl)};
+import { parseLegacyCopy, planLegacyImport, commitLegacyImport } from ${JSON.stringify(adapterUrl)};
+const root = process.argv[2]; const raw = ${JSON.stringify(raw)}; const now = ${NOW0};
+const store = openHMemoryStore({ rootDir: root, now: () => now });
+const parsed = parseLegacyCopy(raw, { now }); const plan = planLegacyImport(store, parsed, { workspaceId: 'ws-a', sourceLibraryId: 'lib-crash', targetAudience: ['owner'], now });
+commitLegacyImport(store, plan, { actor: 'ws-a', now, afterRowInserted: () => process.exit(77) });
+process.exit(99);`;
+  fs.writeFileSync(childFile, child, 'utf8');
+  let service;
+  try {
+    const childRun = spawnSync(process.execPath, [childFile, root], { encoding: 'utf8', timeout: 30000 });
+    assert.equal(childRun.status, 77, `child should hard-exit inside insert: ${childRun.stderr}`);
+    service = openHMemoryStore({ rootDir: root, now: () => NOW0 });
+    assert.equal(service.db.prepare('SELECT COUNT(*) AS n FROM memories').get().n, 0, 'no partial memories after process exit');
+    assert.equal(service.db.prepare('SELECT COUNT(*) AS n FROM legacy_batches').get().n, 0, 'no partial batch after process exit');
+    assert.equal(service.db.prepare('SELECT COUNT(*) AS n FROM legacy_items').get().n, 0);
+    const parsed = parseLegacyCopy(raw, { now: NOW0 });
+    const plan = planLegacyImport(service, parsed, { workspaceId: 'ws-a', sourceLibraryId: 'lib-crash', targetAudience: ['owner'], now: NOW0 });
+    const retried = commitLegacyImport(service, plan, { actor: 'ws-a', now: NOW0 });
+    assert.equal(retried.ok, true, JSON.stringify(retried));
+    assert.equal(retried.imported, 2);
+    assert.equal(service.searchMemory({ actor: 'ws-a', query: '雪松' }).items.length, 1);
+  } finally { try { service?.close(); } catch {} fs.rmSync(root, { recursive: true, force: true }); }
 });

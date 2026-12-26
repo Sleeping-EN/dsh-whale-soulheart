@@ -1204,6 +1204,47 @@ class HMemoryStore {
     this.saveTombstoneGuard();
     return { ok: true, imported, authorizationRestored: false, grantsInactive: true, snapshotRiskAcknowledged: true };
   }
+
+  listAuthorityBindings(workspaceId) {
+    return this.db.prepare('SELECT * FROM authority_bindings WHERE workspace_id=? ORDER BY subject_kind,subject_id,category').all(workspaceId).map((row) => ({
+      workspaceId: row.workspace_id, subjectKind: row.subject_kind, subjectId: row.subject_id, category: row.category,
+      source: row.source, status: row.status, selectedBy: row.selected_by, selectedAt: row.selected_at, updatedAt: row.updated_at,
+    }));
+  }
+
+  getAuthorityBinding({ workspaceId, subjectKind, subjectId, category }) {
+    const row = this.db.prepare('SELECT * FROM authority_bindings WHERE workspace_id=? AND subject_kind=? AND subject_id=? AND category=?')
+      .get(workspaceId, subjectKind, subjectId, category);
+    if (!row) return { ok: false, code: 'authority-unselected' };
+    const binding = { workspaceId: row.workspace_id, subjectKind: row.subject_kind, subjectId: row.subject_id, category: row.category,
+      source: row.source, status: row.status, selectedBy: row.selected_by, selectedAt: row.selected_at, updatedAt: row.updated_at };
+    if (row.status !== 'active') return { ok: false, code: 'authority-inactive', binding };
+    return { ok: true, binding };
+  }
+
+  selectAuthorityBinding({ workspaceId, subjectKind, subjectId, category, source, actor, replace = false } = {}) {
+    if (!workspaceId) return { ok: false, code: 'scope-required' };
+    if (!SUBJECT_KINDS.includes(subjectKind)) return { ok: false, code: 'invalid-subject-kind' };
+    if (typeof subjectId !== 'string' || !subjectId.trim()) return { ok: false, code: 'authority-subject-required' };
+    if (!KINDS.includes(category)) return { ok: false, code: 'invalid-kind' };
+    if (typeof source !== 'string' || !source.trim()) return { ok: false, code: 'authority-source-required' };
+    if (typeof actor !== 'string' || !actor.trim()) return { ok: false, code: 'actor-required' };
+    const old = this.db.prepare('SELECT * FROM authority_bindings WHERE workspace_id=? AND subject_kind=? AND subject_id=? AND category=?')
+      .get(workspaceId, subjectKind, subjectId, category);
+    if (old && old.source !== source && replace !== true) {
+      return { ok: false, code: 'authority-conflict', existing: { source: old.source, status: old.status },
+        hint: 'authority not changed; pass replace:true for an explicit manual override' };
+    }
+    const at = this.nowIso();
+    this.db.prepare(`INSERT INTO authority_bindings(workspace_id,subject_kind,subject_id,category,source,status,selected_by,selected_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,subject_kind,subject_id,category) DO UPDATE SET
+      source=excluded.source,status='active',selected_by=excluded.selected_by,selected_at=excluded.selected_at,updated_at=excluded.updated_at`)
+      .run(workspaceId, subjectKind, subjectId, category, source, 'active', actor, at, at);
+    this.audit({ actor, action: old ? 'authority.replaced' : 'authority.selected', objectId: `${workspaceId}:${subjectKind}:${subjectId}:${category}`,
+      scopeId: workspaceId, before: old ? { source: old.source } : null, after: { source } });
+    const binding = { workspaceId, subjectKind, subjectId, category, source, status: 'active', selectedBy: actor, selectedAt: at, updatedAt: at };
+    return { ok: true, binding, replaced: Boolean(old), previousSource: old?.source ?? null };
+  }
 }
 
 export { scoreText, queryTerms, KINDS as H_MEMORY_KINDS, EPISTEMICS as H_MEMORY_EPISTEMICS, CONFIDENCES as H_MEMORY_CONFIDENCES, IMPORTANCE as H_MEMORY_IMPORTANCE, SUBJECT_KINDS as H_MEMORY_SUBJECT_KINDS, ORIGIN_KINDS as H_MEMORY_ORIGIN_KINDS, MARKS as H_MEMORY_MARKS, GRANT_ACTIONS as H_MEMORY_GRANT_ACTIONS };

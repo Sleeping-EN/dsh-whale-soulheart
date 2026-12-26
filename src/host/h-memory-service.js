@@ -198,6 +198,24 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       epoch: g.epoch, revokedAt: g.revoked_at })) };
   }
 
+  function authorityList(scope) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return { ok: true, items: store.listAuthorityBindings(workspaceId) };
+  }
+  function authorityResolve(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (!input.subjectKind || !input.subjectId || !input.category) return fail('authority-key-required');
+    return store.getAuthorityBinding({ workspaceId, subjectKind: input.subjectKind, subjectId: input.subjectId, category: input.category });
+  }
+  function authoritySelect(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.selectAuthorityBinding({ workspaceId, subjectKind: input.subjectKind, subjectId: input.subjectId,
+      category: input.category, source: input.source, actor: workspaceId, replace: input.replace === true });
+  }
+
   function exportScope(scope) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
@@ -305,5 +323,6 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     view, search, detail, addCandidate, confirm, correct, archive, setLocked, reinforce, revokeReinforcement,
     deletePreview, deleteMemory, grant, revokeGrant, grants, exportScope, importPreview, importApply, rebuildIndex,
     previewLegacy, applyLegacy, legacyUndoPreview, legacyUndoApply, legacyBatches,
+    authorityList, authorityResolve, authoritySelect,
   };
 }

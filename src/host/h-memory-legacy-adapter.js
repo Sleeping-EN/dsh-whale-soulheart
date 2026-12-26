@@ -226,7 +226,7 @@ export function normalizeLegacyConfirmationIds(value) {
   return { ok: true, ids };
 }
 
-function insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImportRows = null } = {}) {
+function insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImportRows = null, afterRowInserted = null } = {}) {
   const at = new Date(now).toISOString();
   const selected = plan.items.filter((item) => item.status === 'new' && item.selectable);
   if (selected.length === 0) return { ok: false, code: 'nothing-to-import' };
@@ -270,19 +270,20 @@ function insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImp
       after: { batchId, externalId: item.externalId, sourceLibraryId: plan.sourceLibraryId, contentHash: item.contentHash } });
     store.queueIndexTx(memoryId, 'upsert', 'legacy-import');
     imported += 1;
+    if (typeof afterRowInserted === 'function') afterRowInserted({ imported, memoryId });
     if (faultAfterImportRows !== null && imported >= faultAfterImportRows) throw new Error('injected-legacy-import-failure');
   }
   db.prepare("UPDATE legacy_batches SET status='applied', imported_count=?, applied_at=? WHERE id=?").run(imported, at, batchId);
   return { ok: true, batchId, imported, skipped, counts: plan.counts };
 }
 
-export function commitLegacyImport(store, plan, { actor, now = store.now(), faultAfterImportRows = null } = {}) {
+export function commitLegacyImport(store, plan, { actor, now = store.now(), faultAfterImportRows = null, afterRowInserted = null } = {}) {
   if (!plan?.ok || plan.previewOnly !== true) return { ok: false, code: 'preview-required' };
   if (plan.items.filter((item) => item.status === 'new' && item.selectable).length === 0) return { ok: false, code: 'nothing-to-import' };
   const batchId = `lb_${crypto.randomUUID()}`;
   let result;
   try {
-    store.tx(() => { result = insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImportRows }); });
+    store.tx(() => { result = insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImportRows, afterRowInserted }); });
   } catch (error) {
     if (String(error?.message || error).includes('injected-legacy-import-failure')) return { ok: false, code: 'import-failed-rolled-back', rolledBack: true };
     throw error;

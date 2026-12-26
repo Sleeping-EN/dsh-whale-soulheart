@@ -11,7 +11,7 @@
 
 开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；没有 DSH 时可用独立文档模式。
 
-[当前候选 **4.5.0**（尚未正式发布）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md)
+[当前正式版 **4.5.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -39,7 +39,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.5.0
 
 ### 想先在本地试试
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.5.0 候选源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本，下载并解压 [v4.5.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -53,7 +53,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 **当前进展**：A、C、I 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段不等于启用、授权或正在运行。
 
-**4.5.0 候选新增动态 A 内部心跳**：先预览、保存方案，再单独授权启用；按基准、作息偏移、确认的 I 整数、已授权的 C Agent 能量与有界随机计算下一次到期，静默窗可顺延到醒来。另含按项目书及 Q166 复审转述的历史摘要实现的一次性调整：Agent 可提议，用户可修改后重新预览、只接受一次、拒绝，或关闭已接受但未使用的调整；用后或到期失效，不改长期方案。心跳只会读取 C 的 Agent 状态账本，不会打开用户心情账本。Q166 完整原文仍未确认，不声称覆盖未写明的条款。固定心跳仍是默认路径，升级不自动切换；动态授权期间旧 4.4.1 会 fail-closed，须先在 4.5 取消再降级。外网断开而本地 Host 正常时手动配置/预览/保存/撤销照常；本地 Host 不可达（请求失败或 5 秒超时）会明确显示未确认成功并可“刷新读回”重试；损坏的用户 C 账本显示不可读，不误报 0 条。
+**4.5.0 新增动态 A 内部心跳**：先预览、保存方案，再单独授权启用；按基准、作息偏移、确认的 I 整数、已授权的 C Agent 能量与有界随机计算下一次到期，静默窗可顺延到醒来。另含按项目书及 Q166 复审转述的历史摘要实现的一次性调整：Agent 可提议，用户可修改后重新预览、只接受一次、拒绝，或关闭已接受但未使用的调整；用后或到期失效，不改长期方案。心跳只会读取 C 的 Agent 状态账本，不会打开用户心情账本。Q166 完整原文仍未确认，不声称覆盖未写明的条款。固定心跳仍是默认路径，升级不自动切换；动态授权期间旧 4.4.1 会 fail-closed，须先在 4.5 取消再降级。外网断开而本地 Host 正常时手动配置/预览/保存/撤销照常；本地 Host 不可达（请求失败或 5 秒超时）会明确显示未确认成功并可“刷新读回”重试；损坏的用户 C 账本显示不可读，不误报 0 条。
 
 ### C 双主体：两本独立账本
 

@@ -11,7 +11,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.5/4.5.0
 
 Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
 
-[Current candidate **4.5.0** — not yet published](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.en.md)
+[Current release **4.5.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -39,7 +39,7 @@ After enabling, open **Soulheart** in the sidebar. Choose or create a file in **
 
 ### Try it locally first
 
-Use Node.js 22 or newer, download and unpack the [v4.5.0 candidate source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Use Node.js 22 or newer, download and unpack the [v4.5.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -53,7 +53,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 **Current progress**: A, C and I are implemented; B, D and E are partially implemented; F is planned; G and H are research. Implementation stage is not enablement, authorization or runtime.
 
-**The 4.5.0 candidate adds a dynamic A internal heartbeat**: preview and save a plan, then authorize it separately. It computes the next due from a base, routine offset, confirmed I integer, authorized C Agent energy and bounded random, and can defer out of a quiet window to wake time. It also includes a one-time adjustment implemented from the development brief and the historical Q166 summary quoted in review: the Agent can propose; the user can modify and re-preview, accept once, reject, or close an accepted but unused adjustment; it expires after use or at its deadline and never changes the saved plan. The heartbeat only opens the C Agent-state ledger, never the user-mood ledger. The complete original Q166 text is still unconfirmed, so no unwritten terms are claimed. The fixed heartbeat remains the default path; upgrading never switches automatically. While a dynamic authorization is live, old 4.4.1 fails closed; cancel on 4.5 before downgrading. With external network unavailable but the local Host healthy, manual configuration/preview/save/undo still work; an unreachable local Host (request failure or 5-second timeout) is reported as not confirmed successful with a Refresh readback retry; a damaged user C ledger is shown as unreadable, never as zero records.
+**The 4.5.0 release adds a dynamic A internal heartbeat**: preview and save a plan, then authorize it separately. It computes the next due from a base, routine offset, confirmed I integer, authorized C Agent energy and bounded random, and can defer out of a quiet window to wake time. It also includes a one-time adjustment implemented from the development brief and the historical Q166 summary quoted in review: the Agent can propose; the user can modify and re-preview, accept once, reject, or close an accepted but unused adjustment; it expires after use or at its deadline and never changes the saved plan. The heartbeat only opens the C Agent-state ledger, never the user-mood ledger. The complete original Q166 text is still unconfirmed, so no unwritten terms are claimed. The fixed heartbeat remains the default path; upgrading never switches automatically. While a dynamic authorization is live, old 4.4.1 fails closed; cancel on 4.5 before downgrading. With external network unavailable but the local Host healthy, manual configuration/preview/save/undo still work; an unreachable local Host (request failure or 5-second timeout) is reported as not confirmed successful with a Refresh readback retry; a damaged user C ledger is shown as unreadable, never as zero records.
 
 ### C mood: two separate ledgers
 

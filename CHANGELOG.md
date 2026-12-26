@@ -2,11 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前开发候选 **4.5.0**、最近正式版 **4.4.1** 与上一正式版 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.5.0**、上一正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
 ## [4.5.0] - 2026-12-26
 
-> **候选，尚未正式发布。** 本候选在 4.4.1 上增加动态 A 内部心跳。说明见 [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md) 与 [4.5.0 用户指南](docs/4.5/4.5.0-user-guide.md)；验证与已知缺口见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。没有推 tag、发布 npm 或 GitHub Release。
+> **2026-12-26 已正式发布。** 本版在 4.4.1 上增加动态 A 内部心跳。说明见 [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md) 与 [4.5.0 用户指南](docs/4.5/4.5.0-user-guide.md)；验证与已知缺口见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。正式发布：GitHub [v4.5.0](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0)、npm dsh-whale-soulheart@4.5.0。
 
 ### Added
 
@@ -20,7 +20,7 @@
 ### Changed
 
 - A 的固定心跳默认、旧锚点算法、暂停/恢复/取消、配置修订/会话绑定与失效保持不变；C 双主体账本、I 人设、卡片布局与 D/E 语义不变。升级不自动启用动态；新增不增加总览卡。
-- 当前文档入口、README 中英、Wiki 源快照、模块状态与版本号到 4.5.0 候选；4.4.1 及更早文档保留。
+- 当前文档入口、README 中英、Wiki 源快照、模块状态与版本号到 4.5.0 正式版；4.4.1 及更早文档保留。
 - UI 顶部系列标签中英文由“4.4 系列 / 4.4 series”修正为“4.5 系列 / 4.5 series”。
 
 ### Fixed
@@ -30,7 +30,7 @@
 
 ### Verification
 
-- 动态策略/服务/RPC/工具/UI 与 4.4.1 全量回归、构建、候选实包、隔离升级回退、C 来源撤回、静默窗、重启不重抽与包检查见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。本候选未重采样 T09 模型回复或上下文压缩。
+- 动态策略/服务/RPC/工具/UI 与 4.4.1 全量回归、构建、最终实包、隔离升级回退、C 来源撤回、静默窗、重启不重抽与包检查见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。本版未重采样 T09 模型回复或上下文压缩。
 
 ### Known gaps
 

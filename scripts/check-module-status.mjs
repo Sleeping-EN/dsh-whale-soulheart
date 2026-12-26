@@ -6,7 +6,7 @@
  * Wiki source snapshot each carry a machine-readable block. A future change
  * to any one module must update all four or this check fails.
  *
- * The repository copy of the Wiki page is docs/4.4/wiki-scope-and-status.md.
+ * The repository copy of the Wiki page is docs/4.5/wiki-scope-and-status.md.
  * An actual local Wiki checkout can additionally be verified by passing
  * --wiki <dir> (or SOULHEART_WIKI_DIR); the script compares that file with the
  * repository snapshot byte-for-normalized-newline.
@@ -26,7 +26,7 @@ const SOURCES = [
   'README.md',
   'README.en.md',
   'docs/a-h-module-status.md',
-  'docs/4.4/wiki-scope-and-status.md',
+  'docs/4.5/wiki-scope-and-status.md',
 ];
 const STALE = [
   '文档协议 · 未接入',
@@ -110,7 +110,7 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
   }
 
   let wikiChecked = null;
-  const snapshotPath = path.join(root, 'docs/4.4/wiki-scope-and-status.md');
+  const snapshotPath = path.join(root, 'docs/4.5/wiki-scope-and-status.md');
   if (wikiDir) {
     const pagePath = path.join(path.resolve(wikiDir), 'Scope-and-Status.md');
     if (!exists(pagePath)) issues.push(`Wiki checkout has no Scope-and-Status.md: ${pagePath}`);
@@ -118,7 +118,7 @@ export function checkModuleStatus({ root = ROOT, wikiDir = null, readFile = (fil
       const page = normalize(readFile(pagePath));
       const snapshot = exists(snapshotPath) ? normalize(readFile(snapshotPath)) : '';
       wikiChecked = pagePath;
-    if (page !== snapshot) issues.push('actual Wiki Scope-and-Status.md differs from docs/4.4/wiki-scope-and-status.md snapshot');
+    if (page !== snapshot) issues.push('actual Wiki Scope-and-Status.md differs from docs/4.5/wiki-scope-and-status.md snapshot');
       const got = extractModuleStatus(page);
       if (!got.ok) issues.push(`Wiki page: ${got.issues.join('; ')}`);
     }

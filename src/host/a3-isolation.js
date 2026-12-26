@@ -21,6 +21,7 @@ import { resolveAt } from '../core/rhythm-window.js';
 import { evaluateA3DeliveryGate } from '../core/a3-delivery-gate.js';
 
 const LEDGER_VERSION = 1;
+const COMPATIBLE_LEDGER_VERSIONS = new Set([1, 2]);
 const REAL_HOST_TASK_MUTATIONS = 0;
 
 function emptyState(label) {
@@ -67,7 +68,7 @@ export function createA3Isolation({
       throw error;
     }
     const parsed = JSON.parse(text);
-    if (parsed?.version !== LEDGER_VERSION) throw new Error('A3 isolation ledger version unsupported');
+    if (!COMPATIBLE_LEDGER_VERSIONS.has(parsed?.version)) throw new Error('A3 isolation ledger version unsupported');
     if (!parsed.periods) parsed.periods = {};
     if (!parsed.counters) parsed.counters = { simulatedSinkCalls: 0, sinkClaims: 0, blocked: 0, missed: 0 };
     return parsed;
@@ -98,6 +99,8 @@ export function createA3Isolation({
       && record.configRevision === activation.configRevision
       && record.anchorUtcMs === activation.anchorUtcMs
       && record.intervalMinutes === activation.intervalMinutes
+      && (record.mode ?? 'fixed') === (activation.mode ?? 'fixed')
+      && JSON.stringify(record.policy ?? null) === JSON.stringify(activation.policy ?? null)
       && record.authorizationVersion === activation.authorizationVersion;
   }
 
@@ -140,6 +143,7 @@ export function createA3Isolation({
       ledgerIdentity: activation.ledgerIdentity,
       createdAt: activation.createdAt,
       updatedAt: activation.updatedAt,
+      ...(activation.mode === 'dynamic' ? { mode: activation.mode, policy: activation.policy ?? null } : {}),
       ...(activation.pausedAt !== undefined ? { pausedAt: activation.pausedAt } : {}),
       ...(activation.resumedAt !== undefined ? { resumedAt: activation.resumedAt } : {}),
       ...(activation.revokedAt !== undefined ? { revokedAt: activation.revokedAt } : {}),
@@ -155,7 +159,7 @@ export function createA3Isolation({
     return activation.anchorUtcMs + n * step;
   }
 
-  async function authorize({ sessionId, intervalMinutes = 60, nowUtcMs = nowMs() } = {}) {
+  async function authorize({ sessionId, intervalMinutes = 60, nowUtcMs = nowMs(), mode = 'fixed', policy = null } = {}) {
     if (typeof sessionId !== 'string' || sessionId.trim().length === 0) return { ok: false, code: 'session-id-required' };
     if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 1440) {
       return { ok: false, code: 'invalid-interval-minutes' };
@@ -184,6 +188,7 @@ export function createA3Isolation({
         anchorUtcMs: nowUtcMs,
         intervalMinutes,
         createdAt: nowUtcMs,
+        ...(mode === 'dynamic' ? { mode, policy } : {}),
       });
       const activation = { ...issued };
       const activationId = activation.activationId;
@@ -199,7 +204,7 @@ export function createA3Isolation({
       persist();
       return {
         ok: true, activation: publicActivation(activation), task: { ...state.tasks[taskId] },
-        nextDueAtUtcMs: nextDueFor(activation, nowUtcMs),
+        nextDueAtUtcMs: mode === 'dynamic' ? null : nextDueFor(activation, nowUtcMs),
         simulatedOnly: true, realScheduling: false, realHostTaskMutations: REAL_HOST_TASK_MUTATIONS,
       };
     });
@@ -571,8 +576,19 @@ async function processDueUnlocked(nowUtcMs, { restartReconciliation = false, ses
     });
   }
 
+  async function setCompatibilityVersion(version) {
+    if (!COMPATIBLE_LEDGER_VERSIONS.has(version)) return { ok: false, code: 'unsupported-ledger-version' };
+    return await withLedger(async () => {
+      state.version = version;
+      audit('ledger-compatibility-version', nowMs(), { version });
+      persist();
+      return { ok: true, version };
+    });
+  }
+
   return {
     authorize, pause, resume, revoke, simulateTaskDeletion, simulateTaskPause, simulateTaskResume,
     enqueueTrigger, nextDueAt, scheduleNextPeriod, processDue, reconcileAfterRestart, status,
+    setCompatibilityVersion,
   };
 }

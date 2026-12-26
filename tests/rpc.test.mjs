@@ -311,3 +311,73 @@ test('heartbeat RPC methods delegate to the shared service and only pass a dashb
     assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
   }
 });
+
+test('dynamic heartbeat RPC routes preview, save, authorize and undo through the shared service with explicit confirmation', async () => {
+  const calls = [];
+  const withConfirmation = (name) => async (input) => {
+    calls.push([name, input]);
+    return input?.confirmation ? { ok: true } : { ok: false, code: 'confirmation-required' };
+  };
+  const heartbeatService = {
+    viewState: async () => ({ ok: true, phase: 'off' }),
+    previewDynamic: async (input) => { calls.push(['previewDynamic', input]); return { ok: true, previewId: 'preview-1' }; },
+    saveDynamicPlan: withConfirmation('saveDynamicPlan'),
+    authorizeDynamic: withConfirmation('authorizeDynamic'),
+    undoDynamicPlan: withConfirmation('undoDynamicPlan'),
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, null, null, heartbeatService);
+  const preview = await (await call(endpoint, {
+    method: 'heartbeat.dynamicPreview', payload: { plan: { baseMinutes: 60, minMinutes: 40, maxMinutes: 90 } },
+  })).json();
+  assert.equal(preview.result.value.previewId, 'preview-1');
+  assert.equal(calls.at(-1)[0], 'previewDynamic');
+  assert.equal(calls.at(-1)[1].baseMinutes, 60);
+
+  for (const [method, serviceName, payload] of [
+    ['heartbeat.dynamicSave', 'saveDynamicPlan', { previewId: 'preview-1', confirmationToken: 'tok' }],
+    ['heartbeat.dynamicAuthorize', 'authorizeDynamic', { sessionId: 'session-a', planRevision: 3 }],
+    ['heartbeat.dynamicUndo', 'undoDynamicPlan', {}],
+  ]) {
+    const denied = await (await call(endpoint, { method, payload })).json();
+    assert.equal(denied.result.value.code, 'confirmation-required');
+    assert.equal(calls.at(-1)[1].confirmation, null);
+    const allowed = await (await call(endpoint, { method, payload: { ...payload, confirm: true } })).json();
+    assert.equal(allowed.result.value.ok, true);
+    assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
+    assert.equal(calls.at(-1)[0], serviceName);
+  }
+  assert.equal(calls.find(([name]) => name === 'authorizeDynamic')[1].sessionId, 'session-a');
+  assert.equal(calls.find(([name]) => name === 'authorizeDynamic')[1].planRevision, 3);
+});
+
+test('one-shot heartbeat RPC routes preview and reject without confirm, but accept requires confirm:true', async () => {
+  const calls = [];
+  const heartbeatService = {
+    viewState: async () => ({ ok: true, phase: 'off' }),
+    previewDynamicOneShot: async (input) => { calls.push(['previewDynamicOneShot', input]); return { ok: true, proposalId: 'proposal-1' }; },
+    acceptDynamicOneShot: async (input) => { calls.push(['acceptDynamicOneShot', input]); return input.confirmation ? { ok: true } : { ok: false, code: 'confirmation-required' }; },
+    rejectDynamicOneShot: async (input) => { calls.push(['rejectDynamicOneShot', input]); return { ok: true, rejected: true }; },
+    closeDynamicOneShot: async (input) => { calls.push(['closeDynamicOneShot', input]); return input.confirmation ? { ok: true, closed: true, outcome: 'closed' } : { ok: false, code: 'confirmation-required' }; },
+  };
+  const { endpoint } = mount({ snapshot: async () => ({}) }, null, null, heartbeatService);
+  const preview = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotPreview', payload: { deltaMinutes: 15, expiresInMinutes: 180 } })).json();
+  assert.equal(preview.result.value.proposalId, 'proposal-1');
+  assert.equal(calls.at(-1)[1].deltaMinutes, 15);
+  assert.equal(calls.at(-1)[1].proposedBy, 'dashboard');
+  const rejected = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotReject', payload: { proposalId: 'proposal-1' } })).json();
+  assert.equal(rejected.result.value.rejected, true);
+  assert.equal(calls.at(-1)[0], 'rejectDynamicOneShot');
+  const denied = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotAccept', payload: { proposalId: 'proposal-1', confirmationToken: 'tok' } })).json();
+  assert.equal(denied.result.value.code, 'confirmation-required');
+  assert.equal(calls.at(-1)[1].confirmation, null);
+  const allowed = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotAccept', payload: { proposalId: 'proposal-1', confirmationToken: 'tok', confirm: true } })).json();
+  assert.equal(allowed.result.value.ok, true);
+  assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
+  assert.equal(calls.at(-1)[1].proposalId, 'proposal-1');
+  const closeDenied = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotClose', payload: {} })).json();
+  assert.equal(closeDenied.result.value.code, 'confirmation-required');
+  const closed = await (await call(endpoint, { method: 'heartbeat.dynamicOneShotClose', payload: { confirm: true } })).json();
+  assert.equal(closed.result.value.closed, true);
+  assert.equal(calls.at(-1)[0], 'closeDynamicOneShot');
+  assert.deepEqual(calls.at(-1)[1].confirmation, { kind: 'dashboard', confirm: true });
+});

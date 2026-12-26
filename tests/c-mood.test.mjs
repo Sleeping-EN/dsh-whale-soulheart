@@ -323,3 +323,35 @@ test('C11 revision conflict from a second preview is refused without partial wri
   assert.equal(invalidPreview.code, 'invalid-json');
   assert.equal(await fsp.readFile(h.paths.user, 'utf8'), broken);
 });
+
+test('C agent-only read: agentStateView opens only the agent ledger while the user ledger exists; the full view still opens both', async (t) => {
+  const h = await harness(t);
+  await addUser(h);
+  const enable = await h.service.previewAction(h.workspace, 'agent-enable', {}, { entry: 'dashboard' });
+  const enabled = await h.service.applyPlanFromDashboard(enable.planId, { workspace: h.workspace, confirmationToken: enable.confirmationToken });
+  assert.equal(enabled.ok, true);
+  const originalReadFile = fsp.readFile;
+  const reads = [];
+  fsp.readFile = async function spyReadFile(filePath, ...args) {
+    reads.push(path.resolve(String(filePath)));
+    return originalReadFile.call(this, filePath, ...args);
+  };
+  try {
+    reads.length = 0;
+    const onlyAgent = await h.service.agentStateView(h.workspace);
+    assert.equal(onlyAgent.ok, true, JSON.stringify(onlyAgent));
+    assert.equal(onlyAgent.agent.enabled, true);
+    assert.equal(onlyAgent.agent.status, 'ok');
+    assert.equal('user' in onlyAgent, false, 'the narrow response must not expose/read user state');
+    assert.deepEqual(reads, [path.resolve(h.paths.agent)], 'heartbeat/Agent-only path must read only c-agent-state.json');
+    assert.equal(reads.includes(path.resolve(h.paths.user)), false, 'the user self-report ledger is never opened');
+
+    reads.length = 0;
+    const full = await h.service.view(h.workspace);
+    assert.equal(full.ok, true);
+    assert.ok(reads.includes(path.resolve(h.paths.user)), 'the Dashboard full view remains the explicit dual-ledger reader');
+    assert.ok(reads.includes(path.resolve(h.paths.agent)));
+  } finally {
+    fsp.readFile = originalReadFile;
+  }
+});

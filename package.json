@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-soulheart",
-  "version": "4.4.1",
+  "version": "4.5.0",
   "description": "Soulheart（鲸心）是面向 DeepSeek Harness（DSH）的本地优先陪伴连续性插件，提供独立文档模式与 DSH 原生插件模式。A 模块提供默认关闭、需单独授权的内部心跳；C 心情是双主体基础系统：用户自述与 Agent 自身模拟状态使用独立账本，可经确认修正、查看解释与重置；I 人设与表达经 Host systemPrompt 挂接已确认的人设来源、长期偏好与可回滚版本；总览只显示你按需添加的卡片。当前不接入真实 H 记忆，也不发送主动消息。",
   "license": "MIT",
   "author": "晟恩 — Project Planner; 大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer; Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor",
@@ -84,7 +84,14 @@
     "cordis.patch.yml",
     "locale",
     "icon.png",
-    "Start-Document-Mode.cmd"
+    "Start-Document-Mode.cmd",
+    "docs/4.5/4.5.0-user-guide.md",
+    "docs/4.5/4.5.0-user-guide.en.md",
+    "docs/4.5/4.5.0-release-notes.md",
+    "docs/4.5/4.5.0-release-notes.en.md",
+    "docs/4.5/4.5.0-verification.md",
+    "docs/4.5/4.5.0-verification.en.md",
+    "docs/4.5/wiki-scope-and-status.md"
   ],
   "scripts": {
     "build": "node scripts/build-client.mjs",

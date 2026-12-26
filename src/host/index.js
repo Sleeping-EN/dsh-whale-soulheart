@@ -94,20 +94,46 @@ export function apply(ctx) {
     }
     return timer.timeout(callback, delay);
   }
+  let readCMoodStateForHeartbeat = async () => ({ ok: false, code: 'state-source-unavailable' });
   const heartbeatService = createAHeartbeatService({
     configPath: routineConfigPath,
     ledgerPath: path.join(changeHistoryDir, 'a-heartbeat-ledger.json'),
     hostContextPath: path.join(changeHistoryDir, 'a-heartbeat-host-context.json'),
+    dynamicStatePath: path.join(changeHistoryDir, 'a-heartbeat-dynamic.json'),
     now: () => Date.now(),
     timerTimeout,
     isSessionValid: hostSessions.isSessionValid,
     listSessions: hostSessions.listSessions,
+    readCMoodState: () => readCMoodStateForHeartbeat(),
   });
   const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx);
   const cMoodService = createCMoodService({
     dataRoot: path.join(changeHistoryDir, 'c-mood'),
     now: () => Date.now(),
   });
+  readCMoodStateForHeartbeat = async () => {
+    try {
+      const workspace = await cMoodWorkspaces.defaultWorkspace();
+      if (!workspace) return { ok: false, code: 'workspace-unavailable' };
+      const view = await cMoodService.agentStateView(workspace);
+      if (!view?.ok) return { ok: false, code: view?.code ?? 'state-source-unavailable' };
+      const agent = view.agent;
+      if (!agent || agent.status === 'missing') return { ok: false, code: 'c-agent-disabled' };
+      if (agent.status !== 'ok') return { ok: false, code: `c-agent-${agent.status}` };
+      if (agent.enabled !== true) return { ok: false, code: 'c-agent-disabled' };
+      if (!Number.isFinite(agent.derived?.state?.energy) || !Number.isFinite(agent.derived?.baseline?.energy)) {
+        return { ok: false, code: 'state-source-invalid' };
+      }
+      return {
+        ok: true, enabled: true,
+        state: { energy: agent.derived.state.energy },
+        baseline: { energy: agent.derived.baseline.energy },
+        evaluatedAt: agent.derived.evaluatedAt ?? null,
+      };
+    } catch {
+      return { ok: false, code: 'state-source-failed' };
+    }
+  };
   const personaService = createPersonaService({
     statePath: path.join(changeHistoryDir, 'persona', 'persona-state.json'),
     now: () => Date.now(),

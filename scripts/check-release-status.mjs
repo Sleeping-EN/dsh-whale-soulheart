@@ -18,7 +18,7 @@ import {
 } from './lib/release-info.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const globalDocs = ['README.md', 'README.en.md', 'docs/README.md', 'docs/versioning.md', 'ROADMAP.md', 'docs/a-h-module-status.md', 'docs/4.4/wiki-scope-and-status.md'];
+  const globalDocs = ['README.md', 'README.en.md', 'docs/README.md', 'docs/versioning.md', 'ROADMAP.md', 'docs/a-h-module-status.md', 'docs/4.5/wiki-scope-and-status.md'];
 
 export function checkReleaseStatus({ root = ROOT, readFile = (file) => fs.readFileSync(file, 'utf8'), exists = (file) => fs.existsSync(file) } = {}) {
   const issues = [];

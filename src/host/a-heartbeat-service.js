@@ -11,12 +11,39 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createA3HostContext } from './a3-host-context.js';
 import { createA3Isolation } from './a3-isolation.js';
 import { readRoutineConfig } from './routine-service.js';
 import { APPROVAL_GRANT } from './setup-plan-service.js';
+import {
+  validateDynamicPlan, nextDynamicDue, dynamicPlanPreview,
+  DYNAMIC_HEARTBEAT_STRATEGY, DYNAMIC_HEARTBEAT_PREVIEW_TTL_MS,
+} from '../core/heartbeat-dynamic.js';
 
 const RESULT_AUDIT = new Set(['simulated-sink-called', 'delivery-blocked']);
+const DYNAMIC_STATE_VERSION = 1;
+
+function emptyDynamicState() {
+  return { version: DYNAMIC_STATE_VERSION, revision: 0, plan: null, previous: null, lastSchedule: null, oneShot: null, lastOneShot: null, history: [] };
+}
+
+function loadDynamicStateFile(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (error) {
+    if (error?.code === 'ENOENT') return emptyDynamicState();
+    throw error;
+  }
+  const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+  if (!parsed || typeof parsed !== 'object' || parsed.version !== DYNAMIC_STATE_VERSION
+    || !Number.isInteger(parsed.revision) || parsed.revision < 0
+    || !Array.isArray(parsed.history)) throw new Error('dynamic-state-invalid');
+  if (parsed.plan !== null && parsed.plan !== undefined) {
+    const checked = validateDynamicPlan(parsed.plan);
+    if (!checked.ok) throw new Error('dynamic-state-invalid');
+  }
+  return parsed;
+}
 
 function safeCode(error, fallback) {
   return typeof error?.code === 'string' ? error.code : fallback;
@@ -49,12 +76,21 @@ export function createAHeartbeatService({
   configPath, ledgerPath, hostContextPath,
   now = () => Date.now(), timerTimeout,
   isSessionValid = null, listSessions = async () => [],
+  dynamicStatePath, readCMoodState = null, random = Math.random,
 } = {}) {
   if (typeof configPath !== 'string' || !configPath) throw new Error('createAHeartbeatService requires configPath');
   if (typeof ledgerPath !== 'string' || !ledgerPath) throw new Error('createAHeartbeatService requires ledgerPath');
   if (typeof hostContextPath !== 'string' || !hostContextPath) throw new Error('createAHeartbeatService requires hostContextPath');
   const absoluteConfig = path.resolve(configPath);
   const absoluteLedger = path.resolve(ledgerPath);
+  const absoluteDynamic = path.resolve(dynamicStatePath || path.join(path.dirname(absoluteLedger), 'a-heartbeat-dynamic.json'));
+  let dynamicState = null;
+  let dynamicStateError = null;
+  try { dynamicState = loadDynamicStateFile(absoluteDynamic); } catch (error) {
+    dynamicStateError = safeCode(error, 'dynamic-state-invalid');
+  }
+  const dynamicPreviews = new Map();
+  const oneShotPreviews = new Map();
 
   let hostContext = null;
   let harness = null;
@@ -107,6 +143,45 @@ export function createAHeartbeatService({
     }
   }
 
+  function cloneJson(value) {
+    return value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
+  }
+
+  function persistDynamicState(next) {
+    fs.mkdirSync(path.dirname(absoluteDynamic), { recursive: true });
+    const temp = `${absoluteDynamic}.tmp-${process.pid}`;
+    fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    fs.renameSync(temp, absoluteDynamic);
+    dynamicState = next;
+    dynamicStateError = null;
+  }
+
+  function queuedCallbackFor(activationId) {
+    const raw = readRawLedger();
+    if (!raw?.callbacks || typeof raw.callbacks !== 'object') return null;
+    return Object.values(raw.callbacks).find((callback) => callback?.activationId === activationId && callback.status === 'queued') ?? null;
+  }
+
+  function currentDynamicSchedule(activation) {
+    const schedule = dynamicState?.lastSchedule ?? null;
+    if (!activation || !schedule || schedule.activationId !== activation.activationId
+      || schedule.authorizationVersion !== activation.authorizationVersion) return null;
+    return schedule;
+  }
+
+  function clearDynamicOneShot(outcome) {
+    if (!dynamicState?.oneShot) return true;
+    try {
+      persistDynamicState({
+        ...dynamicState, oneShot: null,
+        lastOneShot: { id: dynamicState.oneShot.id, deltaMinutes: dynamicState.oneShot.deltaMinutes, outcome, atUtcMs: now() },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function resultAuditFromLedger(raw, activationId) {
     if (!raw || !Array.isArray(raw.audit)) return [];
     const callbacks = raw.callbacks && typeof raw.callbacks === 'object' ? raw.callbacks : {};
@@ -145,6 +220,8 @@ export function createAHeartbeatService({
       && record.configRevision === activation.configRevision
       && record.anchorUtcMs === activation.anchorUtcMs
       && record.intervalMinutes === activation.intervalMinutes
+      && (record.mode ?? 'fixed') === (activation.mode ?? 'fixed')
+      && JSON.stringify(record.policy ?? null) === JSON.stringify(activation.policy ?? null)
       && record.authorizationVersion === activation.authorizationVersion;
   }
 
@@ -197,6 +274,13 @@ export function createAHeartbeatService({
   async function healthOf(status, read) {
     const activation = status?.activation ?? null;
     if (!activation) return { ok: true };
+    if (activation.mode === 'dynamic') {
+      const checked = validateDynamicPlan(activation.policy?.plan);
+      if (!checked.ok || activation.policy?.strategyVersion !== DYNAMIC_HEARTBEAT_STRATEGY
+        || activation.intervalMinutes !== checked.plan.baseMinutes) {
+        return { ok: false, code: 'dynamic-policy-invalid' };
+      }
+    }
     const hostRecord = hostRecordFor(activation);
     if (!hostRecord) return { ok: false, code: 'activation-not-registered' };
     if (hostContext.isRevoked(activation.activationId) || hostRecord.status === 'revoked') {
@@ -233,6 +317,111 @@ export function createAHeartbeatService({
     return { status, read, health };
   }
 
+  async function readDynamicSource(plan) {
+    if (!plan?.stateRule?.enabled) return null;
+    if (typeof readCMoodState !== 'function') return { ok: false, code: 'state-source-unavailable' };
+    try {
+      const snapshot = await readCMoodState();
+      return snapshot && typeof snapshot === 'object' ? snapshot : { ok: false, code: 'state-source-invalid' };
+    } catch {
+      return { ok: false, code: 'state-source-failed' };
+    }
+  }
+
+  async function scheduleDynamicNext(activation) {
+    const checked = validateDynamicPlan(activation.policy?.plan);
+    if (!activation.policy || activation.policy.strategyVersion !== DYNAMIC_HEARTBEAT_STRATEGY || !checked.ok) {
+      return { ok: false, code: 'dynamic-policy-missing' };
+    }
+    const queued = queuedCallbackFor(activation.activationId);
+    if (queued) {
+      return { ok: true, dueAtUtcMs: queued.dueAtUtcMs, callbackId: queued.callbackId, duplicate: true, dynamic: true, reused: true };
+    }
+    const read = await readConfig();
+    if (read.status !== 'valid') return { ok: false, code: 'routine-config-unavailable' };
+    const oneShot = dynamicState?.oneShot ?? null;
+    let oneShotOffsetMinutes = 0;
+    let oneShotOutcome = null;
+    if (oneShot) {
+      const matches = oneShot.activationId === activation.activationId
+        && oneShot.authorizationVersion === activation.authorizationVersion
+        && oneShot.planRevision === activation.policy.planRevision;
+      if (!matches) oneShotOutcome = 'superseded';
+      else if (now() >= oneShot.expiresAtUtcMs) oneShotOutcome = 'expired';
+      else { oneShotOffsetMinutes = oneShot.deltaMinutes; oneShotOutcome = 'used'; }
+    }
+    const source = await readDynamicSource(checked.plan);
+    const next = nextDynamicDue({
+      plan: checked.plan, afterUtcMs: now(), routineConfig: read.config,
+      stateSnapshot: source, rng: random, oneShotMinutes: oneShotOffsetMinutes,
+    });
+    if (!next.ok) return { ok: false, code: next.code };
+    // Reserve/consume a one-shot before enqueueing. If the later schedule write fails
+    // (or the process restarts), the durable state already has oneShot=null, so the
+    // still-queued callback can fire once but the offset can never be redeemed twice.
+    const previousDynamicState = dynamicState ? cloneJson(dynamicState) : emptyDynamicState();
+    let consumedDynamicState = null;
+    if (oneShotOutcome) {
+      consumedDynamicState = {
+        ...cloneJson(previousDynamicState),
+        oneShot: null,
+        lastOneShot: {
+          id: oneShot.id, deltaMinutes: oneShot.deltaMinutes, outcome: oneShotOutcome, atUtcMs: now(),
+        },
+      };
+      try {
+        persistDynamicState(consumedDynamicState);
+      } catch (error) {
+        return { ok: false, code: 'dynamic-schedule-state-failed', detail: safeCode(error, 'UNKNOWN') };
+      }
+    }
+    const restoreAfterEnqueueFailure = () => {
+      if (!consumedDynamicState) return;
+      try { persistDynamicState(previousDynamicState); } catch { /* fail closed: one-shot stays consumed */ }
+    };
+    let enqueued;
+    try {
+      enqueued = await harness.enqueueTrigger({
+        dueAtUtcMs: next.dueAtUtcMs, activationId: activation.activationId, taskId: activation.taskId,
+        sessionId: activation.sessionId, authorizationVersion: activation.authorizationVersion,
+        configRevision: activation.configRevision,
+      });
+    } catch (error) {
+      restoreAfterEnqueueFailure();
+      return { ok: false, code: safeCode(error, 'dynamic-enqueue-failed') };
+    }
+    if (!enqueued.ok) {
+      restoreAfterEnqueueFailure();
+      return { ok: false, code: enqueued.code ?? 'dynamic-enqueue-failed' };
+    }
+    const schedule = {
+      activationId: activation.activationId, authorizationVersion: activation.authorizationVersion,
+      planRevision: activation.policy.planRevision, strategyVersion: activation.policy.strategyVersion,
+      computedAtUtcMs: now(), dueAtUtcMs: next.dueAtUtcMs, firstDueAtUtcMs: next.firstDueAtUtcMs,
+      delayMinutes: next.delayMinutes, breakdown: next.breakdown, reasons: next.reasons,
+      sleepDeferredMs: next.sleepDeferredMs, sleepDeferral: next.sleepDeferral,
+    };
+    try {
+      const nextDynamicState = { ...(consumedDynamicState ?? cloneJson(previousDynamicState)), lastSchedule: schedule };
+      persistDynamicState(nextDynamicState);
+    } catch (error) {
+      if (consumedDynamicState) {
+        // The enqueued period and the durable consumed marker are both already safe.
+        // Keep this timer armed; pausing here would invalidate the queued callback on
+        // the next authorizationVersion bump. The full lastSchedule can be rewritten
+        // by the following schedule computation.
+        dynamicState = { ...consumedDynamicState, lastSchedule: schedule };
+        return {
+          ok: true, dueAtUtcMs: next.dueAtUtcMs,
+          callbackId: enqueued.callbackId ?? enqueued.existingCallbackId ?? null,
+          duplicate: enqueued.duplicate === true, dynamic: true, recoveredScheduleStateWriteFailure: true,
+        };
+      }
+      return { ok: false, code: 'dynamic-schedule-state-failed', detail: safeCode(error, 'UNKNOWN') };
+    }
+    return { ok: true, dueAtUtcMs: next.dueAtUtcMs, callbackId: enqueued.callbackId ?? enqueued.existingCallbackId ?? null, duplicate: enqueued.duplicate === true, dynamic: true };
+  }
+
   async function armNextUnlocked() {
     if (runtime.disposed) return { ok: false, code: 'disposed' };
     const cleared = clearTimer();
@@ -251,9 +440,16 @@ export function createAHeartbeatService({
       return { ok: false, code: 'not-active', status: status.activation?.status ?? null };
     }
     let scheduled;
-    try { scheduled = await harness.scheduleNextPeriod({ afterUtcMs: now() }); } catch (error) {
-      runtime.timerError = safeCode(error, 'timer-schedule-failed');
-      return { ok: false, code: runtime.timerError };
+    if (status.activation.mode === 'dynamic') {
+      try { scheduled = await scheduleDynamicNext(status.activation); } catch (error) {
+        runtime.timerError = safeCode(error, 'timer-schedule-failed');
+        return { ok: false, code: runtime.timerError };
+      }
+    } else {
+      try { scheduled = await harness.scheduleNextPeriod({ afterUtcMs: now() }); } catch (error) {
+        runtime.timerError = safeCode(error, 'timer-schedule-failed');
+        return { ok: false, code: runtime.timerError };
+      }
     }
     if (!scheduled.ok) {
       runtime.timerError = scheduled.code;
@@ -363,8 +559,34 @@ export function createAHeartbeatService({
     const acceptedTotal = Number.isInteger(raw?.counters?.simulatedSinkCalls)
       ? raw.counters.simulatedSinkCalls : 0;
     const canResume = phase === 'paused' && health.ok && activation?.status === 'paused' && !hostMismatch;
+    const dynamicActivePolicy = activation?.mode === 'dynamic' ? (activation.policy ?? null) : null;
+    const dynamicSchedule = activation?.mode === 'dynamic' ? currentDynamicSchedule(activation) : null;
+    const savedDynamicPlan = dynamicStateError ? null : (dynamicState?.plan ?? null);
+    const activeMatchesSaved = Boolean(dynamicActivePolicy && savedDynamicPlan
+      && JSON.stringify(dynamicActivePolicy.plan ?? null) === JSON.stringify(savedDynamicPlan));
+    const dynamicInfo = {
+      status: dynamicStateError ? 'invalid' : (savedDynamicPlan ? 'saved' : 'none'),
+      error: dynamicStateError,
+      revision: dynamicState?.revision ?? null,
+      plan: cloneJson(savedDynamicPlan),
+      previousPlan: cloneJson(dynamicState?.previous ?? null),
+      canUndo: Boolean(dynamicState?.previous),
+      activePlan: cloneJson(dynamicActivePolicy?.plan ?? null),
+      activePlanRevision: dynamicActivePolicy?.planRevision ?? null,
+      authorizedPlanMatchesSaved: activeMatchesSaved,
+      savedButNotRunning: Boolean(savedDynamicPlan && !activeMatchesSaved),
+      lastSchedule: cloneJson(dynamicSchedule),
+      oneShot: dynamicState?.oneShot
+        ? { ...cloneJson(dynamicState.oneShot), expired: now() >= dynamicState.oneShot.expiresAtUtcMs }
+        : null,
+      lastOneShot: cloneJson(dynamicState?.lastOneShot ?? null),
+      sourceBehavior: 'C energy is read only while stateRule.enabled and an active dynamic plan computes its next period; missing C becomes a zero state offset.',
+      readAtSchedule: Boolean(dynamicActivePolicy?.plan?.stateRule?.enabled),
+    };
     return {
       phase, reason, observedAtUtcMs: now(),
+      mode: activation?.mode === 'dynamic' ? 'dynamic' : 'fixed',
+      dynamic: dynamicInfo,
       config: {
         status: read.status, revision: read.revision ?? null, code: read.code ?? null,
         ...(read.status === 'valid' ? {
@@ -380,6 +602,7 @@ export function createAHeartbeatService({
         status: activation.status, createdAt: activation.createdAt ?? null,
         pausedAt: activation.pausedAt ?? null, resumedAt: activation.resumedAt ?? null,
         revokedAt: activation.revokedAt ?? null,
+        ...(activation.mode === 'dynamic' ? { mode: 'dynamic', policy: cloneJson(activation.policy ?? null) } : {}),
       } : null,
       health: { ok: health.ok, code: health.code ?? null },
       timer: {
@@ -387,9 +610,10 @@ export function createAHeartbeatService({
         dueAtUtcMs: runtime.timerDueAtMs, error: runtime.timerError, cleanupError: runtime.cleanupError,
       },
       nextDueAtUtcMs: phase === 'active' ? runtime.timerDueAtMs : null,
-      nextCandidateDueAtUtcMs: activation ? nextDueFromActivation(
-        activation.status === 'paused' && canResume ? { ...activation, status: 'active' } : activation, now(),
-      ) : null,
+      nextCandidateDueAtUtcMs: activation
+        ? (activation.mode === 'dynamic' ? (dynamicSchedule?.dueAtUtcMs ?? null) : nextDueFromActivation(
+          activation.status === 'paused' && canResume ? { ...activation, status: 'active' } : activation, now(),
+        )) : null,
       recentResults, lastResult: recentResults[0] ?? null,
       sessions, sessionsError, sessionId: activation?.sessionId ?? null,
       hostAuthorizationsWithoutLedger: orphanCheck?.ok ? orphanCheck.items.length : null,
@@ -397,6 +621,8 @@ export function createAHeartbeatService({
         canAuthorize: Boolean(harness) && !initFailure && read.status === 'valid' && (phase === 'off' || phase === 'paused'),
         canPause: phase === 'active' || (phase === 'needs-attention' && activation?.status === 'active'),
         canResume, canCancel: activation ? phase !== 'off' : Boolean(orphanCheck?.ok && orphanCheck.items.length > 0),
+        canAuthorizeDynamic: Boolean(harness) && !initFailure && read.status === 'valid' && Boolean(savedDynamicPlan) && !dynamicStateError,
+        canSaveDynamicPlan: Boolean(harness) && !initFailure && read.status === 'valid' && !dynamicStateError,
       },
       lastReconcile: runtime.lastReconcile,
       // The A4 isolation backend is deliberately not exposed as a production
@@ -443,6 +669,339 @@ export function createAHeartbeatService({
     return exclusive(viewUnlocked);
   }
 
+  function previewDynamic(input = {}) {
+    return exclusive(async () => {
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      const candidate = input && typeof input === 'object' && input.plan && typeof input.plan === 'object'
+        ? input.plan : input;
+      const checked = validateDynamicPlan(candidate);
+      if (!checked.ok) return { ok: false, code: checked.code };
+      const read = await readConfig();
+      if (read.status !== 'valid') return { ok: false, code: 'routine-config-required', status: read.status };
+      const current = now();
+      for (const [id, pending] of dynamicPreviews) if (pending.expiresAtUtcMs <= current) dynamicPreviews.delete(id);
+      const previewed = dynamicPlanPreview(checked.plan, { nowUtcMs: current, routineConfig: read.config, stateSnapshot: null });
+      if (!previewed.ok) return { ok: false, code: previewed.code };
+      const previewId = `dyn-preview-${crypto.randomUUID()}`;
+      const confirmationToken = crypto.randomUUID();
+      const expiresAtUtcMs = current + DYNAMIC_HEARTBEAT_PREVIEW_TTL_MS;
+      dynamicPreviews.set(previewId, {
+        plan: cloneJson(checked.plan), confirmationToken, expiresAtUtcMs,
+        dynamicRevision: dynamicState.revision, routineRevision: read.revision, createdAtUtcMs: current,
+      });
+      return {
+        ...previewed,
+        previewId, confirmationToken, expiresAtUtcMs,
+        originalPlan: cloneJson(dynamicState.plan),
+        proposedPlan: cloneJson(checked.plan),
+        originalRevision: dynamicState.revision,
+        routineRevision: read.revision,
+        sourceSummary: [
+          { id: 'c-agent-energy', read: checked.plan.stateRule.enabled, availability: 'read only at schedule computation; same workspace; missing -> offset 0' },
+          { id: 'confirmed-numeric-rule', read: false, value: checked.plan.personaOffsetMinutes, availability: 'explicit confirmed integer only; no persona prose parsing' },
+          { id: 'routine-offset', read: false, value: checked.plan.routineOffsetMinutes, availability: 'explicit confirmed integer only' },
+        ],
+      };
+    });
+  }
+
+  function saveDynamicPlan({ previewId, confirmationToken, confirmation } = {}) {
+    return exclusive(async () => {
+      if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      const pending = dynamicPreviews.get(previewId);
+      if (!pending) return { ok: false, code: 'preview-not-found' };
+      if (pending.expiresAtUtcMs <= now()) {
+        dynamicPreviews.delete(previewId);
+        return { ok: false, code: 'preview-expired' };
+      }
+      if (pending.confirmationToken !== confirmationToken) return { ok: false, code: 'preview-token-mismatch' };
+      if (pending.dynamicRevision !== dynamicState.revision) return { ok: false, code: 'stale-preview' };
+      const read = await readConfig();
+      if (read.status !== 'valid') return { ok: false, code: 'routine-config-required', status: read.status };
+      if (read.revision !== pending.routineRevision) return { ok: false, code: 'stale-preview' };
+      const checked = validateDynamicPlan(pending.plan);
+      if (!checked.ok) return { ok: false, code: checked.code };
+      const revision = dynamicState.revision + 1;
+      const previous = cloneJson(dynamicState.plan);
+      const nextState = {
+        ...dynamicState, revision, plan: cloneJson(checked.plan), previous,
+        history: [...dynamicState.history, {
+          revision, action: 'save', atUtcMs: now(),
+          summary: { baseMinutes: checked.plan.baseMinutes, minMinutes: checked.plan.minMinutes, maxMinutes: checked.plan.maxMinutes },
+        }].slice(-20),
+      };
+      try { persistDynamicState(nextState); } catch (error) { return { ok: false, code: 'dynamic-state-write-failed', detail: safeCode(error, 'UNKNOWN') }; }
+      dynamicPreviews.delete(previewId);
+      return {
+        ok: true, revision, plan: cloneJson(nextState.plan), previousPlan: cloneJson(previous),
+        authorized: false, startsTimer: false,
+        notice: 'Plan saved only. The saved plan is not running until a separate dynamic authorization.',
+      };
+    });
+  }
+
+  function previewDynamicOneShot(input = {}) {
+    return exclusive(async () => {
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      if (!validateDynamicPlan(dynamicState.plan).ok) return { ok: false, code: 'dynamic-plan-required' };
+      const allowedInputKeys = new Set(['deltaMinutes', 'expiresInMinutes', 'expiresAtUtcMs', 'proposedBy']);
+      if (Object.keys(input ?? {}).some((key) => !allowedInputKeys.has(key))) {
+        return { ok: false, code: 'invalid-one-shot-input' };
+      }
+      const deltaMinutes = Number(input?.deltaMinutes);
+      if (!Number.isInteger(deltaMinutes) || deltaMinutes === 0 || Math.abs(deltaMinutes) > 720) {
+        return { ok: false, code: 'invalid-one-shot-offset' };
+      }
+      const current = now();
+      let expiresAtUtcMs = Number.isFinite(input?.expiresAtUtcMs)
+        ? input.expiresAtUtcMs
+        : (Number.isInteger(input?.expiresInMinutes) ? current + input.expiresInMinutes * 60_000 : NaN);
+      if (!Number.isFinite(expiresAtUtcMs) || expiresAtUtcMs <= current
+        || expiresAtUtcMs > current + 7 * 24 * 60 * 60 * 1000) {
+        return { ok: false, code: 'invalid-one-shot-expiry' };
+      }
+      if (dynamicState.oneShot && dynamicState.oneShot.expiresAtUtcMs > current) {
+        return { ok: false, code: 'one-shot-pending' };
+      }
+      const inspected = await inspect();
+      if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
+      const activation = inspected.status.activation;
+      if (!activation || activation.mode !== 'dynamic' || activation.status !== 'active' || !inspected.health.ok) {
+        return { ok: false, code: 'dynamic-authorization-required' };
+      }
+      for (const [id, pending] of oneShotPreviews) {
+        if (pending.activationId === activation.activationId) oneShotPreviews.delete(id);
+      }
+      const proposalId = `one-shot-proposal-${crypto.randomUUID()}`;
+      const confirmationToken = crypto.randomUUID();
+      const acceptBeforeUtcMs = Math.min(expiresAtUtcMs, current + DYNAMIC_HEARTBEAT_PREVIEW_TTL_MS);
+      oneShotPreviews.set(proposalId, {
+        confirmationToken, deltaMinutes, expiresAtUtcMs, acceptBeforeUtcMs,
+        activationId: activation.activationId, authorizationVersion: activation.authorizationVersion,
+        planRevision: activation.policy?.planRevision ?? null,
+      });
+      return {
+        ok: true, proposalId, confirmationToken,
+        proposed: { deltaMinutes, expiresAtUtcMs },
+        acceptBeforeUtcMs, proposedBy: typeof input?.proposedBy === 'string' ? input.proposedBy.slice(0, 40) : 'agent',
+        previewExpiresAtUtcMs: acceptBeforeUtcMs,
+        writes: false, grantsAuthorization: false, planUnchanged: true,
+        notice: 'One-shot proposal only. The user must separately accept it; acceptance applies at most once to the next newly computed dynamic period and expires unused.',
+      };
+    });
+  }
+
+  function acceptDynamicOneShot({ proposalId, previewId, confirmationToken, confirmation } = {}) {
+    return exclusive(async () => {
+      if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      const id = proposalId ?? previewId;
+      const pending = oneShotPreviews.get(id);
+      if (!pending) return { ok: false, code: 'proposal-not-found' };
+      if (pending.confirmationToken !== confirmationToken) return { ok: false, code: 'proposal-token-mismatch' };
+      const current = now();
+      if (pending.acceptBeforeUtcMs <= current) {
+        oneShotPreviews.delete(id);
+        return { ok: false, code: 'proposal-expired' };
+      }
+      if (dynamicState.oneShot && dynamicState.oneShot.expiresAtUtcMs > current) return { ok: false, code: 'one-shot-pending' };
+      const inspected = await inspect();
+      if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
+      const activation = inspected.status.activation;
+      if (!activation || activation.mode !== 'dynamic' || activation.status !== 'active' || !inspected.health.ok) {
+        return { ok: false, code: 'dynamic-authorization-required' };
+      }
+      if (activation.activationId !== pending.activationId
+        || activation.authorizationVersion !== pending.authorizationVersion
+        || (activation.policy?.planRevision ?? null) !== pending.planRevision) {
+        oneShotPreviews.delete(id);
+        return { ok: false, code: 'stale-one-shot-proposal' };
+      }
+      const record = {
+        id, deltaMinutes: pending.deltaMinutes, expiresAtUtcMs: pending.expiresAtUtcMs,
+        acceptedAtUtcMs: current, activationId: pending.activationId,
+        authorizationVersion: pending.authorizationVersion, planRevision: pending.planRevision,
+      };
+      try { persistDynamicState({ ...dynamicState, oneShot: record }); } catch (error) {
+        return { ok: false, code: 'dynamic-state-write-failed', detail: safeCode(error, 'UNKNOWN') };
+      }
+      oneShotPreviews.delete(id);
+      return {
+        ok: true, accepted: true, oneShot: cloneJson(record), planUnchanged: true,
+        planRevision: dynamicState.revision,
+        notice: 'Accepted for one use. It applies only when the next dynamic period is newly computed; no long-term plan field changes.',
+      };
+    });
+  }
+
+  function rejectDynamicOneShot(input = {}) {
+    const id = input?.proposalId ?? input?.previewId;
+    const proposalFound = oneShotPreviews.delete(id);
+    return { ok: true, rejected: true, proposalFound };
+  }
+
+  function closeDynamicOneShot({ confirmation } = {}) {
+    return exclusive(async () => {
+      if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      const pending = dynamicState?.oneShot;
+      if (!pending) return { ok: false, code: 'one-shot-none' };
+      const current = now();
+      const outcome = pending.expiresAtUtcMs <= current ? 'expired' : 'closed';
+      try {
+        persistDynamicState({
+          ...dynamicState,
+          oneShot: null,
+          lastOneShot: { id: pending.id, deltaMinutes: pending.deltaMinutes, outcome, atUtcMs: current },
+        });
+      } catch (error) {
+        return { ok: false, code: 'dynamic-state-write-failed', detail: safeCode(error, 'UNKNOWN') };
+      }
+      return {
+        ok: true, closed: true, outcome, planUnchanged: true, planRevision: dynamicState.revision,
+        notice: 'The accepted unused one-shot adjustment is closed. The saved dynamic plan and preferences are unchanged.',
+      };
+    });
+  }
+
+  function undoDynamicPlan({ confirmation } = {}) {
+    return exclusive(async () => {
+      if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      if (!dynamicState.previous) return { ok: false, code: 'no-previous-plan' };
+      const current = cloneJson(dynamicState.plan);
+      const restored = cloneJson(dynamicState.previous);
+      const revision = dynamicState.revision + 1;
+      const nextState = {
+        ...dynamicState, revision, plan: restored, previous: current,
+        history: [...dynamicState.history, { revision, action: 'undo-save', atUtcMs: now() }].slice(-20),
+      };
+      try { persistDynamicState(nextState); } catch (error) { return { ok: false, code: 'dynamic-state-write-failed', detail: safeCode(error, 'UNKNOWN') }; }
+      return {
+        ok: true, revision, plan: cloneJson(restored), previousPlan: current,
+        authorizationUnchanged: true,
+        notice: 'Previous saved plan restored. This never revives a revoked or paused authorization.',
+      };
+    });
+  }
+
+  function authorizeDynamic({ sessionId, planRevision, confirmation } = {}) {
+    return exclusive(async () => {
+      if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
+      if (initFailure) return { ok: false, code: initFailure };
+      if (dynamicStateError) return { ok: false, code: dynamicStateError };
+      const checked = validateDynamicPlan(dynamicState.plan);
+      if (!checked.ok) return { ok: false, code: 'dynamic-plan-required' };
+      if (planRevision !== dynamicState.revision) {
+        return { ok: false, code: 'stale-plan', currentRevision: dynamicState.revision };
+      }
+      if (typeof sessionId !== 'string' || !sessionId.trim()) return { ok: false, code: 'session-id-required' };
+      const read = await readConfig();
+      if (read.status !== 'valid') return { ok: false, code: 'routine-config-required', status: read.status };
+      const session = await checkSession(sessionId.trim());
+      if (!session.valid) return { ok: false, code: session.code };
+      const inspected = await inspect();
+      if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
+      const policy = {
+        strategyVersion: DYNAMIC_HEARTBEAT_STRATEGY, planRevision: dynamicState.revision,
+        plan: cloneJson(dynamicState.plan),
+      };
+      const activation = inspected.status.activation;
+      if (!activation) {
+        const orphanCheck = hostLiveWithoutLedger();
+        if (!orphanCheck.ok) return { ok: false, code: orphanCheck.code };
+        if (orphanCheck.items.length > 0) return { ok: false, code: 'host-authorization-without-ledger' };
+      }
+      const hostRecord = hostRecordFor(activation);
+      const liveExisting = Boolean(activation) && ['active', 'paused'].includes(activation.status)
+        && Boolean(hostRecord) && ['active', 'paused'].includes(hostRecord.status);
+      const sameDynamic = Boolean(activation) && activation.mode === 'dynamic'
+        && activation.sessionId === sessionId.trim()
+        && JSON.stringify(activation.policy ?? null) === JSON.stringify(policy);
+      if (activation && activation.status === 'active' && liveExisting && sameDynamic && inspected.health.ok) {
+        const armed = await armNextUnlocked();
+        return armed.ok
+          ? { ok: true, alreadyActive: true, activation, nextDueAtUtcMs: armed.dueAtUtcMs }
+          : { ok: false, code: 'timer-arm-failed', detail: armed.code, activation };
+      }
+      if (activation && activation.status === 'paused' && liveExisting && sameDynamic) {
+        return { ok: false, code: 'authorization-paused', activation };
+      }
+      const previousLive = liveExisting ? activation : null;
+      if (previousLive) {
+        const revoked = await harness.revoke({ nowUtcMs: now() });
+        if (!revoked.ok) return { ok: false, code: revoked.code ?? 'authorization-revoke-failed' };
+        clearTimer();
+      }
+      let issued;
+      try {
+        issued = await harness.authorize({
+          sessionId: sessionId.trim(), intervalMinutes: checked.plan.baseMinutes,
+          nowUtcMs: now(), mode: 'dynamic', policy,
+        });
+      } catch (error) {
+        issued = { ok: false, code: safeCode(error, 'dynamic-authorization-failed') };
+      }
+      if (!issued.ok) {
+        let rollback = { ok: false, code: 'no-previous-authorization' };
+        if (previousLive) {
+          try {
+            const previousAuthorize = {
+              sessionId: previousLive.sessionId, intervalMinutes: previousLive.intervalMinutes, nowUtcMs: now(),
+              ...(previousLive.mode === 'dynamic' ? { mode: 'dynamic', policy: previousLive.policy } : {}),
+            };
+            const restored = await harness.authorize(previousAuthorize);
+            if (restored.ok) {
+              const rearmed = await armNextUnlocked();
+              if (rearmed.ok) rollback = { ok: true };
+              else {
+                try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the failed rollback below */ }
+                rollback = { ok: false, code: 'rollback-timer-failed', detail: rearmed.code };
+              }
+            } else rollback = { ok: false, code: restored.code ?? 'rollback-failed' };
+          } catch (error) { rollback = { ok: false, code: safeCode(error, 'rollback-failed') }; }
+          if (!rollback.ok) {
+            try {
+              const current = await harness.status();
+              if (current.activation?.status === 'active') await harness.pause({ nowUtcMs: now() });
+            } catch { /* at worst view exposes the handoff failure as needs-attention */ }
+          }
+        }
+        return { ok: false, code: 'dynamic-authorization-failed', detail: issued.code, rollback };
+      }
+      clearDynamicOneShot('superseded-on-authorization');
+      try {
+        const barrier = await harness.setCompatibilityVersion(2);
+        if (!barrier.ok) throw new Error(barrier.code ?? 'downgrade-barrier-failed');
+      } catch (error) {
+        try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the barrier failure below */ }
+        return {
+          ok: false, code: 'downgrade-barrier-failed', detail: safeCode(error, 'downgrade-barrier-failed'),
+          activation: (await harness.status()).activation,
+        };
+      }
+      const armed = await armNextUnlocked();
+      if (!armed.ok) {
+        try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the arm failure below */ }
+        runtime.timerError = `timer-arm-failed:${armed.code}`;
+        return { ok: false, code: 'timer-arm-failed', detail: armed.code, activation: (await harness.status()).activation };
+      }
+      return {
+        ok: true, activation: issued.activation, nextDueAtUtcMs: armed.dueAtUtcMs,
+        authorizationVersion: issued.activation.authorizationVersion, configRevision: issued.activation.configRevision,
+        dynamic: { planRevision: policy.planRevision, strategyVersion: policy.strategyVersion },
+        switchedFrom: previousLive ? previousLive.mode ?? 'fixed' : null,
+      };
+    });
+  }
+
   function authorize({ sessionId, intervalMinutes, confirmation } = {}) {
     return exclusive(async () => {
       if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
@@ -481,6 +1040,8 @@ export function createAHeartbeatService({
       }
       const issued = await harness.authorize({ sessionId: sessionId.trim(), intervalMinutes, nowUtcMs: now() });
       if (!issued.ok) return { ok: false, code: issued.code ?? 'authorization-failed', activation: issued.activation ?? null };
+      clearDynamicOneShot('superseded-by-fixed');
+      try { await harness.setCompatibilityVersion(1); } catch { /* the fixed runtime still works; old downgrade stays fail-closed */ }
       const armed = await armNextUnlocked();
       if (!armed.ok) {
         try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the arm failure below */ }
@@ -581,8 +1142,17 @@ export function createAHeartbeatService({
       const revoked = await harness.revoke({ nowUtcMs: now() });
       if (!revoked.ok) return { ok: false, code: revoked.code ?? 'cancel-failed' };
       const cleared = clearTimer();
+      clearDynamicOneShot('cancelled');
+      let compatibilityBarrierCleared = null;
+      if (revoked.activation?.mode === 'dynamic') {
+        compatibilityBarrierCleared = false;
+        try {
+          const lowered = await harness.setCompatibilityVersion(1);
+          compatibilityBarrierCleared = lowered.ok === true;
+        } catch { /* keep false: old plugin remains fail-closed on the v2 ledger */ }
+      }
       return cleared.ok
-        ? { ok: true, status: 'revoked', activation: revoked.activation }
+        ? { ok: true, status: 'revoked', activation: revoked.activation, ...(compatibilityBarrierCleared === null ? {} : { compatibilityBarrierCleared }) }
         : { ok: false, code: cleared.code, authorizationRevoked: true, detail: cleared.detail ?? null };
     });
   }
@@ -598,5 +1168,9 @@ export function createAHeartbeatService({
     return tail;
   }
 
-  return { start, viewState, authorize, pause, resume, cancel, dispose };
+  return {
+    start, viewState, authorize, pause, resume, cancel, dispose,
+    previewDynamic, saveDynamicPlan, authorizeDynamic, undoDynamicPlan,
+    previewDynamicOneShot, acceptDynamicOneShot, rejectDynamicOneShot, closeDynamicOneShot,
+  };
 }

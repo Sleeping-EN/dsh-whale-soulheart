@@ -62,7 +62,9 @@ export function evaluateA3DeliveryGate({
     || hostActivation.taskId !== activation.taskId
     || hostActivation.configRevision !== activation.configRevision
     || hostActivation.anchorUtcMs !== activation.anchorUtcMs
-    || hostActivation.intervalMinutes !== activation.intervalMinutes) return deny('activation-registration-mismatch');
+    || hostActivation.intervalMinutes !== activation.intervalMinutes
+    || (hostActivation.mode ?? 'fixed') !== (activation.mode ?? 'fixed')
+    || JSON.stringify(hostActivation.policy ?? null) !== JSON.stringify(activation.policy ?? null)) return deny('activation-registration-mismatch');
   if (hostActivation.authorizationVersion !== activation.authorizationVersion) return deny('authorization-version-mismatch');
   if (hostActivation.status === 'revoked') return deny('authorization-revoked');
   if (hostActivation.status === 'paused') return deny('authorization-paused');

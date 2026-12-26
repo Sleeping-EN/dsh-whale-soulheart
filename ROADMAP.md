@@ -4,7 +4,9 @@
 
 The current stable release is **4.4.1** (released 2026-12-26; documentation governance, navigation and package-slimming patch, with functionality inherited from 4.4.0). Its scope, compatibility notes and user steps are in the [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md), [4.4.1 User Guide](docs/4.4/4.4.1-user-guide.md) and [CHANGELOG](CHANGELOG.md).
 
-The previous stable release is **4.4.0** (released 2026-12-25; Console card phase 1, per-card fault isolation and I persona management). Its scope and compatibility notes are in the [4.4.0 Release Notes](docs/4.4/4.4.0-release-notes.md), [4.4.0 User Guide](docs/4.4/4.4.0-user-guide.md) and [CHANGELOG](CHANGELOG.md). The full history of earlier releases is in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and the archived CHANGELOG.
+The current development candidate is **4.5.0** (2026-12-26, **not yet published**): dynamic A internal heartbeat with preview, separate authorization, a bounded next due from the routine and authorized C Agent state, explanations, restart reconciliation and a downgrade barrier. Its scope and limits are in the [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md) and [4.5.0 User Guide](docs/4.5/4.5.0-user-guide.md). It is not a published npm package or GitHub Release yet.
+
+The previous stable release is **4.4.0** (released 2026-12-25; Console card phase 1, per-card fault isolation and I persona management); **4.4.1** remains the latest published patch. Their scope and compatibility notes are in the [4.4.0 Release Notes](docs/4.4/4.4.0-release-notes.md), [4.4.0 User Guide](docs/4.4/4.4.0-user-guide.md) and [CHANGELOG](CHANGELOG.md). The full history of earlier releases is in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and the archived CHANGELOG.
 
 ## What we are working toward
 
@@ -14,10 +16,10 @@ The previous stable release is **4.4.0** (released 2026-12-25; Console card phas
 
 ## Current scope limits
 
-- A is implemented with its standalone routine configuration and optional, separately authorized internal heartbeat. B, D and E are partially implemented. F is planned; G and H are research.
+- A is implemented with its standalone routine configuration, optional separately authorized fixed internal heartbeat, and the 4.5.0 candidate dynamic heartbeat. B, D and E are partially implemented. F is planned; G and H are research.
 - I persona and expression is implemented and independent of A/H. C uses two separate, workspace-bound ledgers. Implementation stage is not enablement, authorization or runtime status.
-- There is no confirmed feature scope for a version after 4.4.1. Any later version needs its own approved brief.
-- Q271–Q300 are design-reviewed topics, not work scheduled by 4.4.1. A possible 5.0 rename is a separate proposal and is not part of this roadmap commitment.
+- The 4.5.0 candidate follows its supplied development brief and the historical Q166 summary supplied in review. Its minimal one-shot adjustment covers modify, accept once, reject and close, with no free-text pressure payload. The complete original Q166 text is still unconfirmed; no additional unwritten terms are claimed. No feature scope after 4.5.0 is confirmed yet.
+- Q271–Q300 are design-reviewed topics, not work scheduled by 4.5.0. A possible 5.0 rename is a separate proposal and is not part of this roadmap commitment.
 - Real H memory, F diary runtime and G proactive messaging are not current features. Research prototypes (including H-0/H-1) stay outside the package and are not shipped promises.
 
 ## How to read progress

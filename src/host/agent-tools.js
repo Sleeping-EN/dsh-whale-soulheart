@@ -501,6 +501,169 @@ export function createSoulheartAgentTools({
         execute: safe(async () => ({ ok: true, ...(await heartbeatService.viewState()) })),
       },
       {
+        name: 'soulheart_heartbeat_dynamic_preview',
+        description: 'Preview a structured dynamic A internal-heartbeat plan from a rhythm-only wish, for example base 60, minimum 40, maximum 90, bounded random 10, energy earlier 10. The Agent proposes fields; local validation is authoritative. Never reads C state, writes a file, starts a timer or grants authorization. Use soulheart_heartbeat_dynamic_save with the returned previewId/confirmationToken after the user explicitly approves saving; enabling is a separate confirmation. No model is called by the heartbeat and no message is sent.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: {
+            baseMinutes: { type: 'integer', minimum: 1, maximum: 1440 },
+            minMinutes: { type: 'integer', minimum: 1, maximum: 1440 },
+            maxMinutes: { type: 'integer', minimum: 1, maximum: 1440 },
+            randomMaxMinutes: { type: 'integer', minimum: 0, maximum: 720 },
+            routineOffsetMinutes: { type: 'integer', minimum: -720, maximum: 720, description: 'Explicit confirmed constant; not inferred from routine prose.' },
+            personaOffsetMinutes: { type: 'integer', minimum: -720, maximum: 720, description: 'Explicit confirmed structured numeric rule only; never guess from persona prose.' },
+            stateRule: {
+              type: 'object', additionalProperties: false,
+              properties: {
+                enabled: { type: 'boolean' }, direction: { type: 'string', enum: ['earlier', 'later', 'none'] },
+                maxMinutes: { type: 'integer', minimum: 0, maximum: 720 }, dimension: { type: 'string', enum: ['energy'] },
+              },
+              required: ['enabled', 'direction', 'maxMinutes'],
+            },
+            pauseDuringSleep: { type: 'boolean' },
+            label: { type: 'string', maxLength: 160 },
+          },
+          required: ['baseMinutes', 'minMinutes', 'maxMinutes'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => await heartbeatService.previewDynamic(args)),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_save',
+        description: 'Save – but do not enable – a dynamic A heartbeat preview after the user explicitly agrees to save that proposal. Requires a fresh Host approval prompt. It preserves any running fixed or dynamic task and does not grant scheduling authority. The saved plan is bound to the current revisions; another authorization is required to run it.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: { previewId: { type: 'string' }, confirmationToken: { type: 'string' } },
+          required: ['previewId', 'confirmationToken'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_dynamic_save',
+            'Allow Soulheart to save this dynamic A heartbeat proposal? It saves only the plan snapshot; it does not switch, start, replace or revoke any running heartbeat and grants no scheduling authority.',
+            {
+              en: 'Allow Soulheart to save this dynamic A heartbeat proposal? It saves only the plan snapshot; it does not switch, start, replace or revoke any running heartbeat and grants no scheduling authority.',
+              zh: '允许 Soulheart 保存这份动态 A 心跳方案吗？只保存方案快照，不切换、不启动、不替换、不撤销任何正在运行的心跳，也不授予调度权限。',
+            });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await heartbeatService.saveDynamicPlan({
+            previewId: args?.previewId, confirmationToken: args?.confirmationToken,
+            confirmation: { kind: 'host-approval', outcome: approval.outcome },
+          });
+        }),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_authorize',
+        description: 'Authorize the saved dynamic A internal-heartbeat plan for the current conversation after the user explicitly confirms enabling it. The Host shows a separate approval prompt; saving consent is not enough. The session is taken from trusted Host context. This replaces any live fixed or dynamic authorization with exactly one new dynamic activation. It only creates internal rhythm events: no message, no Agent wakeup, no model call, no DSH schedule task.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: { planRevision: { type: 'integer', minimum: 0 } },
+          required: ['planRevision'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const sessionId = exec?.agent?.session?.id;
+          if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
+          const view = await heartbeatService.viewState();
+          const plan = view?.dynamic?.plan;
+          if (!plan) return result('dynamic-plan-required');
+          const scope = `${view.config?.timeZone ?? '—'} ${view.config?.sleepAt ?? '—'}→${view.config?.wakeAt ?? '—'}`;
+          const reason = `Allow Soulheart to switch this session (${sessionId}) to the saved dynamic A internal heartbeat? Scope: routine ${scope}, base ${plan.baseMinutes} min, range ${plan.minMinutes}–${plan.maxMinutes} min, random ±${plan.randomMaxMinutes} min, state rule ${plan.stateRule?.enabled ? `${plan.stateRule.direction} up to ${plan.stateRule.maxMinutes} min` : 'off'}, plan revision ${args?.planRevision}. Any currently live fixed or dynamic authorization will be revoked first; if handoff fails the service rolls back or pauses safely. Internal rhythm events only: no message, Agent wakeup, model call or DSH schedule task.`;
+          const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_dynamic_authorize', reason, {
+            en: reason,
+            zh: `允许 Soulheart 把当前会话 ${sessionId} 切换为已保存的动态 A 内部心跳吗？范围：作息 ${scope}，基准 ${plan.baseMinutes} 分钟，区间 ${plan.minMinutes}–${plan.maxMinutes} 分钟，随机 ±${plan.randomMaxMinutes} 分钟，状态规则 ${plan.stateRule?.enabled ? `${plan.stateRule.direction} 最多 ${plan.stateRule.maxMinutes} 分钟` : '关闭'}，方案修订 ${args?.planRevision}。现有固定或动态授权会先被撤销；交接失败会回滚或安全暂停。只产生内部节律事件，不发送消息、不唤醒 Agent、不调用模型、不创建 DSH 调度任务。`,
+          });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await heartbeatService.authorizeDynamic({
+            sessionId, planRevision: args?.planRevision,
+            confirmation: { kind: 'host-approval', outcome: approval.outcome },
+          });
+        }),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_undo',
+        description: 'Restore the previous saved dynamic-heartbeat plan after the user explicitly asks to undo the last plan save. Requires a fresh Host approval prompt. It changes only the saved plan and never revives a revoked or paused scheduling authorization.',
+        parameters: EMPTY_PARAMETERS,
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (_args, exec) => {
+          const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_dynamic_undo',
+            'Allow Soulheart to restore the previous saved dynamic-heartbeat plan? This does not grant, resume or restore any heartbeat authorization and does not start a timer.',
+            {
+              en: 'Allow Soulheart to restore the previous saved dynamic-heartbeat plan? This does not grant, resume or restore any heartbeat authorization and does not start a timer.',
+              zh: '允许 Soulheart 恢复上一份已保存的动态心跳方案吗？不会授予、恢复或复活任何心跳授权，也不会启动计时器。',
+            });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await heartbeatService.undoDynamicPlan({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
+        }),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_one_shot_preview',
+        description: 'Propose an optional one-time bounded adjustment only after the user themselves expresses a rhythm-only wish such as “slow down tonight”. Never pressure, guilt-trip, threaten, use urgency, or tie the wish to spending, authorization, affection, or any change of decision; accept once, modify, reject and close are all equally valid, and refusal must be respected without retrying. Reads and writes nothing; returns proposalId/confirmationToken. The user can reject, modify the numeric fields by re-previewing, accept once via soulheart_heartbeat_dynamic_one_shot_accept, or close an accepted unused adjustment via soulheart_heartbeat_dynamic_one_shot_close. It applies at most once when the next dynamic period is newly computed, expires unused, and never changes the saved long-term plan or any preference.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: {
+            deltaMinutes: { type: 'integer', minimum: -720, maximum: 720, description: 'Signed minutes added once to the next computed dynamic delay. Positive = slower/longer interval; negative = earlier/shorter; zero is invalid.' },
+            expiresInMinutes: { type: 'integer', minimum: 1, maximum: 10080, description: 'How many minutes the user has to accept/use this proposal; unused proposals expire.' },
+          },
+          required: ['deltaMinutes', 'expiresInMinutes'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => await heartbeatService.previewDynamicOneShot({ ...args, proposedBy: 'agent' })),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_one_shot_accept',
+        description: 'Accept a one-time dynamic-heartbeat proposal ONLY after the user explicitly says to accept it once. Requires a separate Host approval prompt; the model cannot approve itself. It applies at most once to the next newly computed dynamic period, never changes the saved plan, and expires unused. Reject by simply not calling this or by using the reject tool.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: { proposalId: { type: 'string' }, confirmationToken: { type: 'string' } },
+          required: ['proposalId', 'confirmationToken'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args, exec) => {
+          const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_dynamic_one_shot_accept',
+            'Allow Soulheart to accept the pending one-shot dynamic heartbeat proposal? It applies at most once to the next newly computed dynamic period, expires unused, and never changes the saved plan or long-term preferences.',
+            {
+              en: 'Allow Soulheart to accept the pending one-shot dynamic heartbeat proposal? It applies at most once to the next newly computed dynamic period, expires unused, and never changes the saved plan or long-term preferences.',
+              zh: '允许 Soulheart 接受这份一次性动态心跳调整吗？它最多只在下一次新排定的动态周期生效一次，未使用会到期失效，绝不改写已保存方案或长期偏好。',
+            });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await heartbeatService.acceptDynamicOneShot({
+            proposalId: args?.proposalId, confirmationToken: args?.confirmationToken,
+            confirmation: { kind: 'host-approval', outcome: approval.outcome },
+          });
+        }),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_one_shot_reject',
+        description: 'Reject and discard a pending one-time dynamic-heartbeat proposal after the user declines it. Writes nothing, changes no authorization and never consumes a one-shot adjustment.',
+        parameters: {
+          type: 'object', additionalProperties: false,
+          properties: { proposalId: { type: 'string' } }, required: ['proposalId'],
+        },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (args) => await heartbeatService.rejectDynamicOneShot({ proposalId: args?.proposalId })),
+      },
+      {
+        name: 'soulheart_heartbeat_dynamic_one_shot_close',
+        description: 'Close the user’s already accepted but still unused one-time dynamic-heartbeat adjustment ONLY after the user explicitly asks to close or cancel it. Requires a separate Host approval prompt; the model cannot approve itself. It changes no saved plan or preference, and does not refund a one-shot that was already redeemed. To discard an unaccepted proposal use the reject tool instead.',
+        parameters: { type: 'object', additionalProperties: false, properties: {} },
+        output: { schema: RESULT_SCHEMA, render: renderResult },
+        execute: safe(async (_args, exec) => {
+          const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_dynamic_one_shot_close',
+            'Allow Soulheart to close the accepted but unused one-shot heartbeat adjustment? This leaves the saved plan unchanged and does not refund an adjustment already used.',
+            {
+              en: 'Allow Soulheart to close the accepted but unused one-shot heartbeat adjustment? This leaves the saved plan unchanged and does not refund an adjustment already used.',
+              zh: '允许 Soulheart 关闭这份已接受但尚未使用的一次性心跳调整吗？已保存的长期方案不变，已经用掉的一次性调整不会退回。',
+            });
+          if (approval.code) return result(approval.code);
+          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          return await heartbeatService.closeDynamicOneShot({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
+        }),
+      },
+      {
         name: 'soulheart_heartbeat_authorize',
         description: 'Enable the formal A internal heartbeat for the current conversation after the user explicitly asks to enable it. The Host shows an approval prompt; this tool cannot supply approval itself. The session is taken from the trusted Host execution context. This only creates internal rhythm events; it never sends a user/other-channel message, wakes an Agent, calls a model or creates a DSH schedule task.',
         parameters: {

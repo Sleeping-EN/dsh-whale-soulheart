@@ -104,6 +104,32 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['heartbeat.pause'] = (payload) => heartbeatService.pause({ confirmation: userConfirmation(payload) });
               handlers['heartbeat.resume'] = (payload) => heartbeatService.resume({ confirmation: userConfirmation(payload) });
               handlers['heartbeat.cancel'] = (payload) => heartbeatService.cancel({ confirmation: userConfirmation(payload) });
+              handlers['heartbeat.dynamicPreview'] = (payload) => heartbeatService.previewDynamic(payload?.plan ?? payload);
+              handlers['heartbeat.dynamicSave'] = (payload) => heartbeatService.saveDynamicPlan({
+                previewId: payload?.previewId, confirmationToken: payload?.confirmationToken,
+                confirmation: userConfirmation(payload),
+              });
+              handlers['heartbeat.dynamicAuthorize'] = (payload) => heartbeatService.authorizeDynamic({
+                sessionId: payload?.sessionId, planRevision: payload?.planRevision,
+                confirmation: userConfirmation(payload),
+              });
+              handlers['heartbeat.dynamicUndo'] = (payload) => heartbeatService.undoDynamicPlan({
+                confirmation: userConfirmation(payload),
+              });
+              handlers['heartbeat.dynamicOneShotPreview'] = (payload) => heartbeatService.previewDynamicOneShot({
+                deltaMinutes: payload?.deltaMinutes, expiresAtUtcMs: payload?.expiresAtUtcMs,
+                expiresInMinutes: payload?.expiresInMinutes, proposedBy: 'dashboard',
+              });
+              handlers['heartbeat.dynamicOneShotAccept'] = (payload) => heartbeatService.acceptDynamicOneShot({
+                proposalId: payload?.proposalId, confirmationToken: payload?.confirmationToken,
+                confirmation: userConfirmation(payload),
+              });
+              handlers['heartbeat.dynamicOneShotReject'] = (payload) => heartbeatService.rejectDynamicOneShot({
+                proposalId: payload?.proposalId,
+              });
+              handlers['heartbeat.dynamicOneShotClose'] = (payload) => heartbeatService.closeDynamicOneShot({
+                confirmation: userConfirmation(payload),
+              });
             }
             if (mood) {
               const moodWorkspace = async (payload) => {

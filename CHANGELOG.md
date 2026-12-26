@@ -2,7 +2,34 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.4.1** 与上一正式版 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前开发候选 **4.5.0**、最近正式版 **4.4.1** 与上一正式版 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.5.0] - 2026-12-26
+
+> **候选，尚未正式发布。** 本候选在 4.4.1 上增加动态 A 内部心跳。说明见 [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md) 与 [4.5.0 用户指南](docs/4.5/4.5.0-user-guide.md)；验证与已知缺口见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。没有推 tag、发布 npm 或 GitHub Release。
+
+### Added
+
+- **动态 A 内部心跳**：Dashboard 手动表单与 Agent 结构化工具共用同一 plan；预览不写盘、不读 C、不启动计时，保存（`a-heartbeat-dynamic.json`，含修订/上一份/最近排定）与独立授权分离。
+- **下一次到期**：每次有效触发后只算一次 `基准 + 作息偏移 + 已授权 C Agent 能量偏移 + 明确确认的 I 整数 + 有界随机`，夹到最短/最长；静默窗候选顺延到下次醒来。计划含时区、原因码、breakdown、due 与失败降级说明。
+- **唯一任务交接与降级闸**：授权动态前撤销旧固定/动态授权；失败尝试回滚或安全暂停。动态授权期间 ledger version=2，旧 4.4.1 fail-closed；取消后回 version=1。
+- **一次性调整（按项目书及 Q166 复审转述的历史摘要）**：Agent/Dashboard 可预览一次性有界偏移；用户可修改数值后重新预览（旧提议失效）、拒绝、确认“只接受一次”，或关闭已接受未用的调整。下一次新排程才加一次并受最短/最长夹取，用后或到期失效，不改 plan/长期偏好；重新授权或取消会作废 pending。提案仅接受数值字段，额外自由文本（含施压文案）被拒；工具描述禁止情绪施压、消费/授权绑定。Q166 完整原文仍未确认，不声称覆盖未写明的条款。
+- **撤销保存**恢复上一份方案但不复活许可、不启动计时；新增 8 个 RPC 与 8 个 Agent 工具（含一次性调整 close），保存/授权/撤销/接受/关闭等都需显式确认，Agent 操作需逐次 Host 批准。
+- **C 双账本隔离（复审 P0 修复）**：新增 `cMoodService.agentStateView(workspace)`，心跳规则只在计算周期时读取 `c-agent-state.json`，经 `fs.readFile` 监测验证 `c-user-mood.json` 零读取；Dashboard/console 的完整 `view()` 仍是唯一双账本读取路径。V04/V05 同时补了真实 UI 卡隐藏/恢复与真实 cMood 用户自述对照证据。
+
+### Changed
+
+- A 的固定心跳默认、旧锚点算法、暂停/恢复/取消、配置修订/会话绑定与失效保持不变；C 双主体账本、I 人设、卡片布局与 D/E 语义不变。升级不自动启用动态；新增不增加总览卡。
+- 当前文档入口、README 中英、Wiki 源快照、模块状态与版本号到 4.5.0 候选；4.4.1 及更早文档保留。
+- UI 顶部系列标签中英文由“4.4 系列 / 4.4 series”修正为“4.5 系列 / 4.5 series”。
+
+### Verification
+
+- 动态策略/服务/RPC/工具/UI 与 4.4.1 全量回归、构建、候选实包、隔离升级回退、C 来源撤回、静默窗、重启不重抽与包检查见 [4.5.0 验证记录](docs/4.5/4.5.0-verification.md)。本候选未重采样 T09 模型回复或上下文压缩。
+
+### Known gaps
+
+- **Q166 完整原文仍未确认**：复审提供了历史摘要（鱼可提议，用户可同意、修改、拒绝或关闭；禁止情绪施压诱导消费、授权或改变决定）；本地已按此补最小边界（重预览即修改、已接受未用可关闭、数值-only 提案与禁止施压说明），但不能对照完整原文的其他条款。自然语言对话中的施压无法仅靠本地校验完全阻止，结构化工具路径已强制。没有内置自由语句解析器：Agent 生成结构化字段，本地预览/确认与手动表单始终可用。
 
 ## [4.4.1] - 2026-12-26
 

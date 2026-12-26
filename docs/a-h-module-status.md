@@ -1,6 +1,6 @@
 # Soulheart A–I 模块状态
 
-此表描述 **4.4.1 正式版**（2026-12-26 已发布；latest 为 4.4.1；模块阶段继承 4.4.0，文档与安装包精简不改变本页阶段或权限语义）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
+此表描述 **4.5.0 候选**（2026-12-26，尚未正式发布；上一正式版为 4.4.1；模块阶段继承 4.4.1，动态心跳不改变 B–I 阶段）。它同步自 `protocol/modules.json` 的 `capabilityStage`；不把协议字段、UI 卡片或研究原型算作实现。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -29,7 +29,7 @@ I=implemented
 
 | 模块 | 实现阶段 | 当前范围与边界 |
 | --- | --- | --- |
-| **A. 作息与心跳** | **已实现** | A1 作息计算/只读预览；A2 独立 `a-routine.json` 的预览/确认保存/撤销；可选 A 内部心跳默认关闭、用户单独确认并绑定宿主会话，支持暂停/恢复/取消与重启对账。实际运行/授权显示读取 Host `heartbeatRuntime`；不调用 DSH 原生 schedule，不发消息、不唤醒 Agent、不调模型。 |
+| **A. 作息与心跳** | **已实现** | A1 作息计算/只读预览；A2 独立 `a-routine.json` 的预览/确认保存/撤销；可选固定内部心跳默认关闭、单独确认并绑定宿主会话；4.5 候选增加动态方案预览/保存与独立授权、按作息/已授权 C Agent 能量/有界随机计算下一次到期、原因解释、撤销与重启对账。动态授权期间 ledger version=2，旧 4.4.1 fail-closed。不调用 DSH 原生 schedule，不发消息、不唤醒 Agent、不调模型。 |
 | **B. 梦与睡眠** | **部分实现** | 共享状态字段 `dream` / `sleep_quality` 可记录和显示；没有睡眠监测、自动做梦或后台生成。 |
 | **C. 心情** | **已实现** | 4.3 系列：用户自述与 Agent 自身模拟状态各用独立账本 `c-user-mood.json` / `c-agent-state.json`；用户记录可新增、纠正、撤销、删除、对比/恢复；Agent 状态由自己的事件、基线与时间确定性派生，默认关闭、可解释/重置/客制化。旧 `rhythm.json.mood` 只读标“主体未确认”。无深度联动，无自动情绪推断，不接 H/G/F。 |
 | **D. 小日子与日常计划** | **部分实现** | `today_plan` / `next_question` / `pending` 为共享状态字段；既有受控计划/撤销能力可用；没有自动计划或提醒。 |
@@ -47,6 +47,6 @@ I=implemented
 - **运行状态**：A 从 Host `heartbeatRuntime.phase` 映射（running / paused / off / attention / unknown）；C 从 C 当前账本视图映射（本地账本可读 / unknown）；其余显示不适用。读取失败是 unknown，不显示“未启用”。
 - **C 账本异常**：Agent 心情账本若为 `invalid-json`、`unreadable`、`incompatible-version`、`invalid-ledger` 或 `workspace-mismatch`，C 的启用状态显示“未知（无法读取）”、运行状态显示“需要处理”；C 页面明确提示账本无法读取并隐藏派生/启用/设置控件，不回退为“未启用”或基线 50。用户账本仍独立可读。
 - 本页/总览/Dashboard 只读；不自动启用、不授予权限。
-- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；Wiki 源快照见 [wiki-scope-and-status.md](4.4/wiki-scope-and-status.md)。
+- 每次模块交付须同步 `protocol/modules.json`（Dashboard 来源）、README.md、README.en.md、Wiki 的 `Scope-and-Status` 页面与本文件。`scripts/check-module-status.mjs` 检查这几个来源的 marker 与 manifest 一致；当前 Wiki 源快照见 [wiki-scope-and-status.md](4.5/wiki-scope-and-status.md)。
 
 相关：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（稳定版；4.4.1 不改变模块阶段）

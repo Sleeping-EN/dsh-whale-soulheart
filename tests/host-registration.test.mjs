@@ -76,7 +76,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false }) {
   }
 }
 
-test('Host apply registers the thirty-six mood, setup, schedule, daily-plan, routine, heartbeat and persona tools and disposes them', async () => {
+test('Host apply registers the forty-four mood, setup, schedule, daily-plan, routine, heartbeat and persona tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -88,7 +88,12 @@ test('Host apply registers the thirty-six mood, setup, schedule, daily-plan, rou
       'soulheart_daily_verify', 'soulheart_daily_undo',
       'soulheart_routine_preview', 'soulheart_routine_migration_preview',
       'soulheart_routine_apply', 'soulheart_routine_verify', 'soulheart_routine_undo',
-      'soulheart_heartbeat_status', 'soulheart_heartbeat_authorize',
+      'soulheart_heartbeat_status', 'soulheart_heartbeat_dynamic_preview',
+      'soulheart_heartbeat_dynamic_save', 'soulheart_heartbeat_dynamic_authorize',
+      'soulheart_heartbeat_dynamic_undo', 'soulheart_heartbeat_dynamic_one_shot_preview',
+      'soulheart_heartbeat_dynamic_one_shot_accept', 'soulheart_heartbeat_dynamic_one_shot_reject',
+      'soulheart_heartbeat_dynamic_one_shot_close',
+      'soulheart_heartbeat_authorize',
       'soulheart_heartbeat_pause', 'soulheart_heartbeat_resume', 'soulheart_heartbeat_cancel',
       'soulheart_mood_view', 'soulheart_mood_user_preview', 'soulheart_mood_agent_preview',
       'soulheart_mood_apply', 'soulheart_mood_purge_apply', 'soulheart_mood_cancel',
@@ -122,7 +127,7 @@ test('Host apply registers the thirty-six mood, setup, schedule, daily-plan, rou
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 36);
+    assert.equal(run.stats.toolDisposals, 44);
   });
 });
 

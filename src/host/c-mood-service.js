@@ -266,6 +266,19 @@ export function createCMoodService({
     };
   }
 
+  // Narrow read for callers whose only input is the Agent's derived C state.
+  // It must not open the independent user self-report ledger.
+  async function agentStateView(workspace) {
+    const ws = normalizeForCall(workspace);
+    if (!ws) return fail('workspace-unavailable');
+    const agentRead = await readAgent(ws);
+    return {
+      ok: true,
+      workspace: { id: ws.id, root: ws.root, ...(ws.title ? { title: ws.title } : {}) },
+      agent: viewAgent(agentRead, ws),
+    };
+  }
+
   async function listBackups(workspace) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
@@ -700,6 +713,7 @@ export function createCMoodService({
 
   return {
     view,
+    agentStateView,
     listBackups,
     previewAction,
     describePlan,

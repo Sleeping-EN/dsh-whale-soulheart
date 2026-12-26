@@ -5,13 +5,13 @@
 
 **Give every fish a soul and a heart of its own.**
 
-English · [简体中文](README.md)　｜　[Installation guide](docs/4.4/4.4.1-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
+English · [简体中文](README.md)　｜　[Installation guide](docs/4.5/4.5.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
 
 ![Soulheart banner: a cyan heartbeat line on a deep blue sea, with a whale holding a heart and the Soulheart wordmark](.github/assets/readme/soulheart-banner.png)
 
 Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
 
-[Current release **4.4.1**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.4.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.4.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.en.md)
+[Current candidate **4.5.0** — not yet published](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -30,16 +30,16 @@ With quiet 23:00–07:00 and a 60-minute cadence from 22:30, a 23:15 preview pre
 Replace `<profile>` with your DSH profile name:
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.4.1
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.5.0
 ```
 
-After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.4/4.4.1-user-guide.en.md) for other versions and platforms.
+After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.5/4.5.0-user-guide.en.md) for other versions and platforms.
 
 **From this page to the key operations**: install §2, upgrade §3, authorization §5, backup, restore and deletion §9, rollback §10 of the guide. See the guide above for full steps, permission boundaries and data locations. **Permanent deletion does not clear existing automatic backups or exported copies.**
 
 ### Try it locally first
 
-Use Node.js 22 or newer, download and unpack the [v4.4.1 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.4.1.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Use Node.js 22 or newer, download and unpack the [v4.5.0 candidate source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -52,6 +52,8 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 ## What works today, and what comes next
 
 **Current progress**: A, C and I are implemented; B, D and E are partially implemented; F is planned; G and H are research. Implementation stage is not enablement, authorization or runtime.
+
+**The 4.5.0 candidate adds a dynamic A internal heartbeat**: preview and save a plan, then authorize it separately. It computes the next due from a base, routine offset, confirmed I integer, authorized C Agent energy and bounded random, and can defer out of a quiet window to wake time. It also includes a one-time adjustment implemented from the development brief and the historical Q166 summary quoted in review: the Agent can propose; the user can modify and re-preview, accept once, reject, or close an accepted but unused adjustment; it expires after use or at its deadline and never changes the saved plan. The heartbeat only opens the C Agent-state ledger, never the user-mood ledger. The complete original Q166 text is still unconfirmed, so no unwritten terms are claimed. The fixed heartbeat remains the default path; upgrading never switches automatically. While a dynamic authorization is live, old 4.4.1 fails closed; cancel on 4.5 before downgrading.
 
 ### C mood: two separate ledgers
 

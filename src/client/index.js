@@ -14,7 +14,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.4 系列',
+        'header.kicker': 'DSH 原生插件 · 4.5 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -583,6 +583,82 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'routine.aheart.cancelledMsg': 'A 心跳授权已取消；作息配置保留。',
     'routine.aheart.intervalInvalid': '心跳周期必须是 1–1440 的整数分钟。',
     'routine.aheart.previewImpact': '保存这份预览或撤销历史修改会改变配置修订；现有 A 心跳授权将暂停，需要重新确认，不会自动启用新计划。',
+    'routine.aheart.dynamic.title': '动态心跳（许愿方案）',
+    'routine.aheart.dynamic.subtitle': '预览→保存→单独授权是三步。预览不读取 C 状态、不写盘、不启动计时；保存也不等于启用。手动表单与 Agent 对话共用同一份方案。',
+    'routine.aheart.dynamic.formTitle': '手动填写节奏',
+    'routine.aheart.dynamic.baseLabel': '基准周期（分钟，1–1440）',
+    'routine.aheart.dynamic.minLabel': '最短间隔（分钟）',
+    'routine.aheart.dynamic.maxLabel': '最长间隔（分钟）',
+    'routine.aheart.dynamic.randomLabel': '有界随机 ±（分钟）',
+    'routine.aheart.dynamic.routineLabel': '作息偏移（分钟，可负）',
+    'routine.aheart.dynamic.personaLabel': 'I 结构化规则偏移（分钟，可负）',
+    'routine.aheart.dynamic.stateEnable': '允许按 C Agent 能量调整（只读本工作区已启用的 agent 状态）',
+    'routine.aheart.dynamic.stateDirection': '能量高于基线时',
+    'routine.aheart.dynamic.stateEarlier': '提前（间隔变短）',
+    'routine.aheart.dynamic.stateLater': '推后（间隔变长）',
+    'routine.aheart.dynamic.stateMaxLabel': '状态最大偏移（分钟）',
+    'routine.aheart.dynamic.sleepPauseLabel': '静默窗内不触发，顺延到醒来',
+    'routine.aheart.dynamic.preview': '预览动态方案（不保存）',
+    'routine.aheart.dynamic.previewTitle': '动态方案预览',
+    'routine.aheart.dynamic.previewMeta': '时区 {zone} · 最快 {fastest} 分钟 · 最慢 {slowest} 分钟；预览有效至 {expires}。',
+    'routine.aheart.dynamic.previewBound': '实际等待范围：{min}–{max} 分钟 · 允许时段 {sleep}–{wake} · {sleepText}',
+    'routine.aheart.dynamic.sleepOn': '静默窗顺延已开启',
+    'routine.aheart.dynamic.sleepOff': '静默窗顺延关闭',
+    'routine.aheart.dynamic.original': '原已保存方案：{summary}',
+    'routine.aheart.dynamic.proposed': '拟保存方案：{summary}',
+    'routine.aheart.dynamic.noOriginal': '当前没有已保存的动态方案。',
+    'routine.aheart.dynamic.previewAt': '中性随机值模拟：下一次 {time}，延时 {delay} 分钟（基准 {base} + 作息 {routine} + 状态 {state} + I {persona} + 随机 {random}）。',
+    'routine.aheart.dynamic.previewDeferred': '原候选 {from} 落入静默窗，已顺延至 {to}。',
+    'routine.aheart.dynamic.sourceCOn': 'C Agent 能量：启用后仅在排程时读取；预览不读取。',
+    'routine.aheart.dynamic.sourceCOff': 'C Agent 能量：当前关闭，不读取。',
+    'routine.aheart.dynamic.sourceI': 'I 结构化数值：{value} 分钟（仅显式确认的整数，不从人设散文推断）。',
+    'routine.aheart.dynamic.sourceRoutine': '作息偏移：{value} 分钟（显式确认的常量）。',
+    'routine.aheart.dynamic.sourceMissing': '缺失或无权读取 C 时：状态偏移按 0 处理，其余规则仍生效。',
+    'routine.aheart.dynamic.oneShotTitle': '一次性调整（只接受一次）',
+    'routine.aheart.dynamic.oneShotSubtitle': '仅在动态心跳已授权运行时可用。提议一次有界偏移；可以修改偏移/有效分钟后重新预览、拒绝，或关闭已接受但未使用的调整；只接受一次。它只在下次新排定的动态周期生效一次；使用后或到期即失效，不改长期方案或偏好。',
+    'routine.aheart.dynamic.oneShotDeltaLabel': '一次性偏移（分钟；正数=慢一点，负数=早一点）',
+    'routine.aheart.dynamic.oneShotExpiryLabel': '有效时间（从现在起的分钟）',
+    'routine.aheart.dynamic.oneShotPreview': '预览一次性调整（不写盘）',
+    'routine.aheart.dynamic.oneShotPreviewTitle': '一次性调整提议',
+    'routine.aheart.dynamic.oneShotProposal': '偏移 {delta} 分钟；接受后至 {expires} 前未使用即失效；最多只在下一次新排定的动态周期生效一次。',
+    'routine.aheart.dynamic.oneShotAccept': '只接受一次',
+    'routine.aheart.dynamic.oneShotReject': '拒绝',
+    'routine.aheart.dynamic.oneShotAccepted': '已接受一次性调整；只在下次新排定的动态周期生效一次，不改长期方案。',
+    'routine.aheart.dynamic.oneShotRejected': '已拒绝一次性调整提议。',
+    'routine.aheart.dynamic.oneShotClose': '关闭这次调整',
+    'routine.aheart.dynamic.oneShotClosed': '已关闭这次一次性调整；长期方案未变，已经用掉的一次性调整不会退回。',
+    'routine.aheart.dynamic.oneShotPending': '已接受的一次性调整：偏移 {delta} 分钟；至 {expires} 前未使用即失效。',
+    'routine.aheart.dynamic.oneShotLast': '上次一次性调整：{outcome}（{delta} 分钟）',
+    'routine.aheart.dynamic.oneShotOutcome.used': '已使用一次',
+    'routine.aheart.dynamic.oneShotOutcome.expired': '未使用已到期',
+    'routine.aheart.dynamic.oneShotOutcome.superseded': '因授权/方案变化已作废',
+    'routine.aheart.dynamic.oneShotOutcome.superseded-on-authorization': '因重新授权已作废',
+    'routine.aheart.dynamic.oneShotOutcome.superseded-by-fixed': '因切回固定心跳已作废',
+    'routine.aheart.dynamic.oneShotOutcome.cancelled': '因取消授权已作废',
+    'routine.aheart.dynamic.oneShotOutcome.closed': '用户已关闭',
+    'routine.aheart.dynamic.save': '保存方案（不启用）',
+    'routine.aheart.dynamic.saved': '动态方案已保存；尚未授权启用，原有心跳保持不变。',
+    'routine.aheart.dynamic.noPlan': '还没有已保存的动态方案。',
+    'routine.aheart.dynamic.savedStatus': '已保存方案（修订 {revision}）：基准 {base} 分钟，范围 {min}–{max}；随机 ±{random}；作息偏移 {routine}；I 偏移 {persona}；{state}。',
+    'routine.aheart.dynamic.proposedStatus': '拟保存方案（修订 {revision}）：基准 {base} 分钟，范围 {min}–{max}；随机 ±{random}；作息偏移 {routine}；I 偏移 {persona}；{state}。',
+    'routine.aheart.dynamic.stateOff': 'C 状态规则关闭',
+    'routine.aheart.dynamic.stateOn': 'C 状态规则：{direction}，最多 {max} 分钟',
+    'routine.aheart.dynamic.authorizedPlan': '当前授权运行快照（方案修订 {revision}）：{summary}',
+    'routine.aheart.dynamic.savedNotRunning': '已保存但尚未授权的方案不会运行；旧授权任务按自己的快照继续。',
+    'routine.aheart.dynamic.runningMatches': '当前授权快照与已保存方案一致。',
+    'routine.aheart.dynamic.authorize': '授权启用已保存方案',
+    'routine.aheart.dynamic.authorizeExplain': '将撤销当前正在运行的固定或动态心跳授权，并为会话 {session} 启用这份动态方案（修订 {revision}）。只保留一个任务；交接失败会回滚或安全暂停。不会发送消息、唤醒 Agent、调用模型或创建 DSH 调度任务。',
+    'routine.aheart.dynamic.confirmAuthorize': '确认单独授权启用',
+    'routine.aheart.dynamic.authorizedMsg': '动态心跳已授权启用；下一次计划和原因已刷新。',
+    'routine.aheart.dynamic.authorization': '动态授权：会话 {session} · 方案修订 {revision} · 策略 {strategy}',
+    'routine.aheart.dynamic.lastSchedule': '已持久化本次排定：{time} · {delay} 分钟',
+    'routine.aheart.dynamic.breakdown': '计算：基准 {base} + 作息 {routine} + 状态 {state} + I {persona} + 随机 {random} → {delay} 分钟（夹取区间 {min}–{max}）',
+    'routine.aheart.dynamic.reasonLine': '原因码：状态 {state} · 随机 {random} · 夹取 {clamp} · 静默 {sleep}',
+    'routine.aheart.dynamic.deferredLine': '静默顺延：原候选 {from} → {to}',
+    'routine.aheart.dynamic.undo': '恢复上一份保存方案（不授权）',
+    'routine.aheart.dynamic.undone': '已恢复上一份保存方案；不会恢复已撤销的授权，也不会启动计时。',
+    'routine.aheart.dynamic.switchFixedHint': '要切回固定心跳：先暂停并取消当前动态授权，再用旧固定授权入口重新确认；旧授权不会自动复活。',
+    'routine.aheart.dynamic.error': '动态心跳操作未成功：{reason}',
         'request.error': '状态读取失败',
         'tab.persona': '人设',
         'console.manage': '管理卡片',
@@ -714,7 +790,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.4 series',
+        'header.kicker': 'Native DSH plugin · 4.5 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1283,6 +1359,82 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'routine.aheart.cancelledMsg': 'The A heartbeat authorization was cancelled; the saved routine remains.',
     'routine.aheart.intervalInvalid': 'The heartbeat interval must be an integer from 1 to 1440 minutes.',
     'routine.aheart.previewImpact': 'Saving this preview or undoing a routine change alters the config revision; the existing A heartbeat authorization will pause and need fresh confirmation. A new plan is never enabled automatically.',
+    'routine.aheart.dynamic.title': 'Dynamic heartbeat (wish plan)',
+    'routine.aheart.dynamic.subtitle': 'Preview → save → separate authorization are three steps. Preview never reads C state, writes a file or starts a timer; saving is not enabling. The manual form and Agent conversation share this same plan.',
+    'routine.aheart.dynamic.formTitle': 'Enter the rhythm manually',
+    'routine.aheart.dynamic.baseLabel': 'Base cadence (minutes, 1–1440)',
+    'routine.aheart.dynamic.minLabel': 'Minimum interval (minutes)',
+    'routine.aheart.dynamic.maxLabel': 'Maximum interval (minutes)',
+    'routine.aheart.dynamic.randomLabel': 'Bounded random ± (minutes)',
+    'routine.aheart.dynamic.routineLabel': 'Routine offset (minutes, may be negative)',
+    'routine.aheart.dynamic.personaLabel': 'I structured-rule offset (minutes, may be negative)',
+    'routine.aheart.dynamic.stateEnable': 'Allow adjustment from this workspace’s enabled C Agent energy',
+    'routine.aheart.dynamic.stateDirection': 'When energy is above baseline',
+    'routine.aheart.dynamic.stateEarlier': 'Earlier (shorter interval)',
+    'routine.aheart.dynamic.stateLater': 'Later (longer interval)',
+    'routine.aheart.dynamic.stateMaxLabel': 'Maximum state offset (minutes)',
+    'routine.aheart.dynamic.sleepPauseLabel': 'Do not trigger during the quiet window; defer until awake',
+    'routine.aheart.dynamic.preview': 'Preview dynamic plan (does not save)',
+    'routine.aheart.dynamic.previewTitle': 'Dynamic plan preview',
+    'routine.aheart.dynamic.previewMeta': 'Time zone {zone} · fastest {fastest} min · slowest {slowest} min; preview valid until {expires}.',
+    'routine.aheart.dynamic.previewBound': 'Attainable wait: {min}–{max} min · allowed window {sleep}–{wake} · {sleepText}',
+    'routine.aheart.dynamic.sleepOn': 'quiet-window deferral on',
+    'routine.aheart.dynamic.sleepOff': 'quiet-window deferral off',
+    'routine.aheart.dynamic.original': 'Previously saved plan: {summary}',
+    'routine.aheart.dynamic.proposed': 'Proposed plan: {summary}',
+    'routine.aheart.dynamic.noOriginal': 'There is no saved dynamic plan yet.',
+    'routine.aheart.dynamic.previewAt': 'Neutral-random simulation: next {time}, {delay} min (base {base} + routine {routine} + state {state} + I {persona} + random {random}).',
+    'routine.aheart.dynamic.previewDeferred': 'The candidate {from} fell in the quiet window and moved to {to}.',
+    'routine.aheart.dynamic.sourceCOn': 'C Agent energy: read only at schedule computation after enabling; never read in preview.',
+    'routine.aheart.dynamic.sourceCOff': 'C Agent energy: currently off, not read.',
+    'routine.aheart.dynamic.sourceI': 'I structured number: {value} min (explicit confirmed integer only; never guessed from persona prose).',
+    'routine.aheart.dynamic.sourceRoutine': 'Routine offset: {value} min (explicit confirmed constant).',
+    'routine.aheart.dynamic.sourceMissing': 'When C is missing or unreadable: state offset becomes 0; all other rules still apply.',
+    'routine.aheart.dynamic.oneShotTitle': 'One-time adjustment (accept once)',
+    'routine.aheart.dynamic.oneShotSubtitle': 'Available only while a dynamic heartbeat is authorized and active. Propose one bounded offset; you can change the offset/validity and preview again, reject, or close an accepted unused adjustment; accept once. It applies once when the next dynamic period is newly computed, then expires after use or at its deadline. It never changes the saved plan or preferences.',
+    'routine.aheart.dynamic.oneShotDeltaLabel': 'One-time offset (minutes; positive = slower, negative = earlier)',
+    'routine.aheart.dynamic.oneShotExpiryLabel': 'Valid for (minutes from now)',
+    'routine.aheart.dynamic.oneShotPreview': 'Preview one-time adjustment (does not write)',
+    'routine.aheart.dynamic.oneShotPreviewTitle': 'One-time adjustment proposal',
+    'routine.aheart.dynamic.oneShotProposal': 'Offset {delta} min; if accepted, it expires unused after {expires}; it applies at most once when the next dynamic period is newly computed.',
+    'routine.aheart.dynamic.oneShotAccept': 'Accept once',
+    'routine.aheart.dynamic.oneShotReject': 'Reject',
+    'routine.aheart.dynamic.oneShotAccepted': 'One-time adjustment accepted; it applies once on the next newly computed dynamic period and does not change the saved plan.',
+    'routine.aheart.dynamic.oneShotRejected': 'One-time adjustment proposal rejected.',
+    'routine.aheart.dynamic.oneShotClose': 'Close this adjustment',
+    'routine.aheart.dynamic.oneShotClosed': 'Closed this unused one-time adjustment; the saved plan is unchanged, and a used adjustment is not refunded.',
+    'routine.aheart.dynamic.oneShotPending': 'Accepted one-time adjustment: offset {delta} min; expires unused after {expires}.',
+    'routine.aheart.dynamic.oneShotLast': 'Last one-time adjustment: {outcome} ({delta} min)',
+    'routine.aheart.dynamic.oneShotOutcome.used': 'used once',
+    'routine.aheart.dynamic.oneShotOutcome.expired': 'expired unused',
+    'routine.aheart.dynamic.oneShotOutcome.superseded': 'discarded by an authorization/plan change',
+    'routine.aheart.dynamic.oneShotOutcome.superseded-on-authorization': 'discarded by reauthorization',
+    'routine.aheart.dynamic.oneShotOutcome.superseded-by-fixed': 'discarded when fixed mode replaced it',
+    'routine.aheart.dynamic.oneShotOutcome.cancelled': 'discarded on cancellation',
+    'routine.aheart.dynamic.oneShotOutcome.closed': 'closed by user',
+    'routine.aheart.dynamic.save': 'Save plan (not enabled)',
+    'routine.aheart.dynamic.saved': 'Dynamic plan saved; it is not authorized yet and any running heartbeat is unchanged.',
+    'routine.aheart.dynamic.noPlan': 'There is no saved dynamic plan yet.',
+    'routine.aheart.dynamic.savedStatus': 'Saved plan (revision {revision}): base {base} min, range {min}–{max}; random ±{random}; routine offset {routine}; I offset {persona}; {state}.',
+    'routine.aheart.dynamic.proposedStatus': 'Proposed plan (revision {revision}): base {base} min, range {min}–{max}; random ±{random}; routine offset {routine}; I offset {persona}; {state}.',
+    'routine.aheart.dynamic.stateOff': 'C state rule off',
+    'routine.aheart.dynamic.stateOn': 'C state rule: {direction}, up to {max} min',
+    'routine.aheart.dynamic.authorizedPlan': 'Authorized running snapshot (plan revision {revision}): {summary}',
+    'routine.aheart.dynamic.savedNotRunning': 'A saved plan that is not authorized does not run; an older authorized task continues on its own snapshot.',
+    'routine.aheart.dynamic.runningMatches': 'The authorized snapshot matches the saved plan.',
+    'routine.aheart.dynamic.authorize': 'Authorize the saved plan',
+    'routine.aheart.dynamic.authorizeExplain': 'This revokes any live fixed or dynamic heartbeat authorization and enables the saved dynamic plan (revision {revision}) for session {session}. Exactly one task remains; a failed handoff rolls back or pauses safely. It never sends a message, wakes an Agent, calls a model or creates a DSH schedule task.',
+    'routine.aheart.dynamic.confirmAuthorize': 'Confirm separate authorization',
+    'routine.aheart.dynamic.authorizedMsg': 'Dynamic heartbeat authorized; the next due time and reasons were refreshed.',
+    'routine.aheart.dynamic.authorization': 'Dynamic authorization: session {session} · plan revision {revision} · strategy {strategy}',
+    'routine.aheart.dynamic.lastSchedule': 'Persisted period: {time} · {delay} min',
+    'routine.aheart.dynamic.breakdown': 'Calculation: base {base} + routine {routine} + state {state} + I {persona} + random {random} → {delay} min (clamp {min}–{max})',
+    'routine.aheart.dynamic.reasonLine': 'Reason codes: state {state} · random {random} · clamp {clamp} · sleep {sleep}',
+    'routine.aheart.dynamic.deferredLine': 'Quiet deferral: candidate {from} → {to}',
+    'routine.aheart.dynamic.undo': 'Restore previous saved plan (no authorization)',
+    'routine.aheart.dynamic.undone': 'The previous saved plan was restored; no revoked authorization was revived and no timer was started.',
+    'routine.aheart.dynamic.switchFixedHint': 'To return to a fixed heartbeat: pause and cancel this dynamic authorization first, then authorize fixed again below. An old revoked authorization never revives automatically.',
+    'routine.aheart.dynamic.error': 'Dynamic heartbeat operation failed: {reason}',
         'request.error': 'State read failed',
         'tab.persona': 'Persona',
         'console.manage': 'Manage cards',
@@ -2582,6 +2734,34 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       try { return new Date(value).toLocaleString(); } catch { return String(value); }
     }
 
+    function dynamicDraftFromPlan(plan) {
+      return {
+        baseMinutes: String(plan?.baseMinutes ?? 60), minMinutes: String(plan?.minMinutes ?? 40),
+        maxMinutes: String(plan?.maxMinutes ?? 90), randomMaxMinutes: String(plan?.randomMaxMinutes ?? 10),
+        routineOffsetMinutes: String(plan?.routineOffsetMinutes ?? 0),
+        personaOffsetMinutes: String(plan?.personaOffsetMinutes ?? 0),
+        stateEnabled: plan?.stateRule?.enabled === true,
+        stateDirection: plan?.stateRule?.direction === 'later' ? 'later' : 'earlier',
+        stateMaxMinutes: String(plan?.stateRule?.maxMinutes ?? 10),
+        pauseDuringSleep: plan?.pauseDuringSleep !== false,
+        label: String(plan?.label ?? ''),
+      };
+    }
+
+    function dynamicPlanFromDraft(draft) {
+      const numberOrNaN = (value) => (String(value).trim() === '' ? NaN : Number(value));
+      return {
+        baseMinutes: numberOrNaN(draft.baseMinutes), minMinutes: numberOrNaN(draft.minMinutes),
+        maxMinutes: numberOrNaN(draft.maxMinutes), randomMaxMinutes: numberOrNaN(draft.randomMaxMinutes),
+        routineOffsetMinutes: numberOrNaN(draft.routineOffsetMinutes),
+        personaOffsetMinutes: numberOrNaN(draft.personaOffsetMinutes),
+        stateRule: draft.stateEnabled
+          ? { enabled: true, direction: draft.stateDirection === 'later' ? 'later' : 'earlier', maxMinutes: numberOrNaN(draft.stateMaxMinutes), dimension: 'energy' }
+          : { enabled: false, direction: 'none', maxMinutes: 0, dimension: 'energy' },
+        pauseDuringSleep: draft.pauseDuringSleep === true, label: draft.label ?? '',
+      };
+    }
+
     function RoutinePanel({ t, data, loading, error, call, onSnapshot }) {
       const routine = data?.routine;
       const heartbeat = data?.heartbeatRuntime;
@@ -2600,6 +2780,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [heartbeatSession, setHeartbeatSession] = React.useState('');
       const [heartbeatInterval, setHeartbeatInterval] = React.useState('');
       const [heartbeatConfirm, setHeartbeatConfirm] = React.useState(null);
+      const [dynamicDraft, setDynamicDraft] = React.useState(() => dynamicDraftFromPlan(heartbeat?.dynamic?.plan));
+      const [dynamicPreview, setDynamicPreview] = React.useState(null);
+      const [dynamicConfirm, setDynamicConfirm] = React.useState('');
+      const [oneShotDelta, setOneShotDelta] = React.useState('10');
+      const [oneShotValidFor, setOneShotValidFor] = React.useState('240');
+      const [oneShotProposal, setOneShotProposal] = React.useState(null);
       const busyNow = busy || loading;
       const exampleText = '以后 23 点睡，早上 7 点起，今晚临时改成凌晨 1 点到 9 点';
 
@@ -2613,7 +2799,17 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         setPlan(null);
         setUndoId(null);
         setHeartbeatConfirm(null);
+        setDynamicPreview(null);
+        setDynamicConfirm('');
+        setOneShotProposal(null);
       }, [config?.revision]);
+
+      React.useEffect(() => {
+        setDynamicDraft(dynamicDraftFromPlan(heartbeat?.dynamic?.plan));
+        setDynamicPreview(null);
+        setDynamicConfirm('');
+        setOneShotProposal(null);
+      }, [heartbeat?.dynamic?.revision]);
 
       function invalidatePreview(showNotice = false) {
         if (!plan) return;
@@ -2741,11 +2937,118 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           if (!value?.ok) {
             setActionError(t('routine.aheart.error', { reason: heartbeatReasonText(t, value?.code) }));
             setHeartbeatConfirm(null);
+            setDynamicConfirm('');
+            setOneShotProposal(null);
             await refreshAfterOperation();
             return;
           }
           setHeartbeatConfirm(null);
+          setDynamicConfirm('');
+          setOneShotProposal(null);
           setMessage(t(successKey));
+          await refreshAfterOperation();
+        });
+      }
+
+      function editDynamicField(key) {
+        return (event) => {
+          setDynamicDraft((previous) => ({
+            ...previous, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
+          }));
+          setDynamicPreview(null);
+          setDynamicConfirm('');
+          setActionError('');
+          setMessage('');
+        };
+      }
+
+      async function previewDynamicPlan() {
+        await run(async () => {
+          const value = await call('heartbeat.dynamicPreview', { plan: dynamicPlanFromDraft(dynamicDraft) });
+          if (!value?.ok) {
+            setDynamicPreview(null);
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            return;
+          }
+          setDynamicPreview(value);
+          setActionError(''); setMessage('');
+        });
+      }
+
+      async function saveDynamicPreview() {
+        if (!dynamicPreview) return;
+        await run(async () => {
+          const value = await call('heartbeat.dynamicSave', {
+            previewId: dynamicPreview.previewId, confirmationToken: dynamicPreview.confirmationToken, confirm: true,
+          });
+          if (!value?.ok) {
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            if (['preview-expired', 'preview-not-found', 'stale-preview', 'preview-token-mismatch'].includes(value?.code)) setDynamicPreview(null);
+            await refreshAfterOperation();
+            return;
+          }
+          setDynamicPreview(null);
+          setDynamicConfirm('');
+          setMessage(t('routine.aheart.dynamic.saved'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function previewOneShot() {
+        await run(async () => {
+          const value = await call('heartbeat.dynamicOneShotPreview', {
+            deltaMinutes: Number(oneShotDelta), expiresInMinutes: Number(oneShotValidFor),
+          });
+          if (!value?.ok) {
+            setOneShotProposal(null);
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            return;
+          }
+          setOneShotProposal(value);
+          setActionError(''); setMessage('');
+        });
+      }
+
+      async function acceptOneShot() {
+        if (!oneShotProposal) return;
+        await run(async () => {
+          const value = await call('heartbeat.dynamicOneShotAccept', {
+            proposalId: oneShotProposal.proposalId, confirmationToken: oneShotProposal.confirmationToken, confirm: true,
+          });
+          if (!value?.ok) {
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            await refreshAfterOperation();
+            return;
+          }
+          setOneShotProposal(null);
+          setMessage(t('routine.aheart.dynamic.oneShotAccepted'));
+          await refreshAfterOperation();
+        });
+      }
+
+      async function rejectOneShot() {
+        if (!oneShotProposal) return;
+        await run(async () => {
+          const value = await call('heartbeat.dynamicOneShotReject', { proposalId: oneShotProposal.proposalId });
+          if (!value?.ok) {
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            return;
+          }
+          setOneShotProposal(null);
+          setMessage(t('routine.aheart.dynamic.oneShotRejected'));
+        });
+      }
+
+      async function closeOneShot() {
+        await run(async () => {
+          const value = await call('heartbeat.dynamicOneShotClose', { confirm: true });
+          if (!value?.ok) {
+            setActionError(t('routine.aheart.dynamic.error', { reason: heartbeatReasonText(t, value?.code) }));
+            await refreshAfterOperation();
+            return;
+          }
+          setOneShotProposal(null);
+          setMessage(t('routine.aheart.dynamic.oneShotClosed'));
           await refreshAfterOperation();
         });
       }
@@ -2952,6 +3255,296 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                   type: 'button', className: 'soulheart-button', disabled: busyNow || heartbeatSessions.length === 0,
                   onClick: reviewHeartbeatAuthorize,
                 }, t('routine.aheart.authorize'))));
+          }
+        }
+        if (hb.dynamic) {
+          const dyn = hb.dynamic;
+          const dynStateText = (p) => (p?.stateRule?.enabled
+            ? t('routine.aheart.dynamic.stateOn', {
+                direction: t(p.stateRule.direction === 'later' ? 'routine.aheart.dynamic.stateLater' : 'routine.aheart.dynamic.stateEarlier'),
+                max: p.stateRule.maxMinutes,
+              })
+            : t('routine.aheart.dynamic.stateOff'));
+          const dynSummary = (p, revision, proposed = false) => t(proposed ? 'routine.aheart.dynamic.proposedStatus' : 'routine.aheart.dynamic.savedStatus', {
+            revision, base: p.baseMinutes, min: p.minMinutes, max: p.maxMinutes,
+            random: p.randomMaxMinutes, routine: p.routineOffsetMinutes, persona: p.personaOffsetMinutes,
+            state: dynStateText(p),
+          });
+          const signedMinutes = (value) => (Number(value) > 0 ? `+${value}` : String(value));
+          const dv = dynamicPreview;
+          hbLines.push(
+            h('h4', { key: 'dynamic-title', className: 'soulheart-source-title' }, t('routine.aheart.dynamic.title')),
+            h('p', { key: 'dynamic-subtitle', className: 'soulheart-source-copy' }, t('routine.aheart.dynamic.subtitle')),
+            dyn.error
+              ? h('p', { key: 'dynamic-error', className: 'soulheart-message soulheart-message-error', role: 'alert' },
+                  t('routine.aheart.dynamic.error', { reason: dyn.error }))
+              : null,
+          );
+          if (dyn.plan) {
+            hbLines.push(h('p', { key: 'dynamic-saved', className: 'soulheart-source-copy' },
+              dynSummary(dyn.plan, dyn.revision)));
+          } else {
+            hbLines.push(h('p', { key: 'dynamic-no-plan', className: 'soulheart-source-copy' }, t('routine.aheart.dynamic.noPlan')));
+          }
+          if (dyn.activePlan) {
+            hbLines.push(h('p', { key: 'dynamic-active', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.authorizedPlan', { revision: dyn.activePlanRevision, summary: dynSummary(dyn.activePlan, dyn.activePlanRevision) })));
+          }
+          if (dyn.savedButNotRunning) {
+            hbLines.push(h('p', { key: 'dynamic-not-running', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.savedNotRunning')));
+          } else if (dyn.authorizedPlanMatchesSaved && dyn.plan && hb.mode === 'dynamic') {
+            hbLines.push(h('p', { key: 'dynamic-running', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.runningMatches')));
+          }
+          if (hb.mode === 'dynamic' && hb.authorization) {
+            hbLines.push(h('p', { key: 'dynamic-auth', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.authorization', {
+                session: hb.authorization.sessionId,
+                revision: hb.authorization.policy?.planRevision ?? '—',
+                strategy: hb.authorization.policy?.strategyVersion ?? '—',
+              })));
+          }
+          if (dyn.lastSchedule) {
+            const schedule = dyn.lastSchedule;
+            const b = schedule.breakdown ?? {};
+            const reasons = schedule.reasons ?? {};
+            hbLines.push(
+              h('p', { key: 'dynamic-last-schedule', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.lastSchedule', { time: heartbeatTimeText(schedule.dueAtUtcMs), delay: schedule.delayMinutes })),
+              h('p', { key: 'dynamic-breakdown', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.breakdown', {
+                  base: b.baseMinutes, routine: b.routineOffsetMinutes, state: b.stateOffsetMinutes,
+                  persona: b.personaOffsetMinutes, random: b.randomOffsetMinutes, delay: b.delayMinutes,
+                  min: b.minMinutes, max: b.maxMinutes,
+                })),
+              h('p', { key: 'dynamic-reasons', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.reasonLine', {
+                  state: reasons.state ?? '—', random: reasons.random ?? '—',
+                  clamp: reasons.clamp ?? '—', sleep: reasons.sleep ?? '—',
+                })),
+            );
+            if (schedule.sleepDeferredMs > 0) {
+              hbLines.push(h('p', { key: 'dynamic-deferred', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.deferredLine', {
+                  from: heartbeatTimeText(schedule.firstDueAtUtcMs),
+                  to: heartbeatTimeText(schedule.dueAtUtcMs),
+                })));
+            }
+          }
+          if (dyn.oneShot && !dyn.oneShot.expired) {
+            hbLines.push(h('p', { key: 'dynamic-oneshot-pending', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.oneShotPending', {
+                delta: signedMinutes(dyn.oneShot.deltaMinutes), expires: heartbeatTimeText(dyn.oneShot.expiresAtUtcMs),
+              })),
+              h('div', { key: 'dynamic-oneshot-close-row', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                  onClick: closeOneShot,
+                }, t('routine.aheart.dynamic.oneShotClose'))));
+          }
+          if (dyn.lastOneShot) {
+            hbLines.push(h('p', { key: 'dynamic-oneshot-last', className: 'soulheart-source-copy' },
+              t('routine.aheart.dynamic.oneShotLast', {
+                delta: signedMinutes(dyn.lastOneShot.deltaMinutes),
+                outcome: t(`routine.aheart.dynamic.oneShotOutcome.${dyn.lastOneShot.outcome}`),
+              })));
+          }
+          if (dyn.canUndo) {
+            hbLines.push(h('div', { key: 'dynamic-undo', className: 'soulheart-actions' },
+              h('button', {
+                type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                onClick: () => heartbeatAction('dynamicUndo', {}, 'routine.aheart.dynamic.undone'),
+              }, t('routine.aheart.dynamic.undo'))));
+          }
+          if (dynamicConfirm === 'authorize' && dyn.plan) {
+            const dynamicSessionOptions = heartbeatSessions.length > 0
+              ? heartbeatSessions.map((entry) => h('option', { key: entry.id, value: entry.id }, entry.id))
+              : [h('option', { key: 'none', value: '' }, t('routine.aheart.noSessions'))];
+            hbLines.push(
+              h('p', { key: 'dynamic-auth-explain', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.authorizeExplain', { session: heartbeatSessionChoice || '—', revision: dyn.revision })),
+              h('label', { key: 'dynamic-session-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-session' },
+                t('routine.aheart.sessionLabel')),
+              h('select', {
+                key: 'dynamic-session', id: 'soulheart-aheart-dynamic-session', className: 'soulheart-input',
+                value: heartbeatSessionChoice, disabled: busyNow || heartbeatSessions.length === 0,
+                onChange: (event) => { setHeartbeatSession(event.target.value); setHeartbeatConfirm(null); },
+              }, ...dynamicSessionOptions),
+              h('div', { key: 'dynamic-auth-actions', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', className: 'soulheart-button', disabled: busyNow || !heartbeatSessionChoice,
+                  onClick: () => heartbeatAction('dynamicAuthorize', {
+                    sessionId: heartbeatSessionChoice, planRevision: dyn.revision,
+                  }, 'routine.aheart.dynamic.authorizedMsg'),
+                }, t('routine.aheart.dynamic.confirmAuthorize')),
+                h('button', {
+                  type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                  onClick: () => setDynamicConfirm(''),
+                }, t('routine.aheart.back'))),
+            );
+          } else if (dyn.plan && !dyn.authorizedPlanMatchesSaved) {
+            hbLines.push(h('div', { key: 'dynamic-auth-start', className: 'soulheart-actions' },
+              h('button', {
+                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                onClick: () => setDynamicConfirm('authorize'),
+              }, t('routine.aheart.dynamic.authorize'))));
+          }
+          hbLines.push(h('p', { key: 'dynamic-fixed-hint', className: 'soulheart-source-copy' },
+            t('routine.aheart.dynamic.switchFixedHint')));
+          hbLines.push(h('h4', { key: 'dynamic-form-title', className: 'soulheart-source-title' },
+            t('routine.aheart.dynamic.formTitle')));
+          const dynamicNumberFields = [
+            ['baseMinutes', 'routine.aheart.dynamic.baseLabel', 1, 1440],
+            ['minMinutes', 'routine.aheart.dynamic.minLabel', 1, 1440],
+            ['maxMinutes', 'routine.aheart.dynamic.maxLabel', 1, 1440],
+            ['randomMaxMinutes', 'routine.aheart.dynamic.randomLabel', 0, 720],
+            ['routineOffsetMinutes', 'routine.aheart.dynamic.routineLabel', -720, 720],
+            ['personaOffsetMinutes', 'routine.aheart.dynamic.personaLabel', -720, 720],
+          ];
+          hbLines.push(h('div', { key: 'dynamic-number-fields', className: 'soulheart-two-col' },
+            ...dynamicNumberFields.map(([key, labelKey, min, max]) => h('div', { key },
+              h('label', { className: 'soulheart-field-label', htmlFor: `soulheart-aheart-dynamic-${key}` }, t(labelKey)),
+              h('input', {
+                id: `soulheart-aheart-dynamic-${key}`, type: 'number', step: 1, min, max,
+                className: 'soulheart-input', value: dynamicDraft[key], disabled: busyNow,
+                onChange: editDynamicField(key),
+              })))));
+          hbLines.push(
+            h('div', { key: 'dynamic-state-fields' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-stateEnabled' },
+                h('input', {
+                  id: 'soulheart-aheart-dynamic-stateEnabled', type: 'checkbox',
+                  checked: dynamicDraft.stateEnabled, disabled: busyNow,
+                  onChange: editDynamicField('stateEnabled'),
+                }), ' ', t('routine.aheart.dynamic.stateEnable')),
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-stateDirection' },
+                t('routine.aheart.dynamic.stateDirection')),
+              h('select', {
+                id: 'soulheart-aheart-dynamic-stateDirection', className: 'soulheart-input',
+                value: dynamicDraft.stateDirection, disabled: busyNow || !dynamicDraft.stateEnabled,
+                onChange: editDynamicField('stateDirection'),
+              },
+                h('option', { value: 'earlier' }, t('routine.aheart.dynamic.stateEarlier')),
+                h('option', { value: 'later' }, t('routine.aheart.dynamic.stateLater'))),
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-stateMaxMinutes' },
+                t('routine.aheart.dynamic.stateMaxLabel')),
+              h('input', {
+                id: 'soulheart-aheart-dynamic-stateMaxMinutes', type: 'number', step: 1, min: 0, max: 720,
+                className: 'soulheart-input', value: dynamicDraft.stateMaxMinutes,
+                disabled: busyNow || !dynamicDraft.stateEnabled, onChange: editDynamicField('stateMaxMinutes'),
+              }),
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-pauseDuringSleep' },
+                h('input', {
+                  id: 'soulheart-aheart-dynamic-pauseDuringSleep', type: 'checkbox',
+                  checked: dynamicDraft.pauseDuringSleep, disabled: busyNow,
+                  onChange: editDynamicField('pauseDuringSleep'),
+                }), ' ', t('routine.aheart.dynamic.sleepPauseLabel'))),
+            h('div', { key: 'dynamic-preview-start', className: 'soulheart-actions' },
+              h('button', {
+                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                onClick: previewDynamicPlan,
+              }, t('routine.aheart.dynamic.preview'))),
+          );
+          if (dv) {
+            const ex = dv.simulatedExample;
+            const allowed = dv.allowedWindow ?? {};
+            hbLines.push(
+              h('h4', { key: 'dynamic-preview-title', className: 'soulheart-source-title' }, t('routine.aheart.dynamic.previewTitle')),
+              h('p', { key: 'dynamic-preview-meta', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.previewMeta', {
+                  zone: dv.timeZone, fastest: dv.fastestMinutes, slowest: dv.slowestMinutes,
+                  expires: heartbeatTimeText(dv.expiresAtUtcMs),
+                })),
+              h('p', { key: 'dynamic-preview-bound', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.previewBound', {
+                  min: dv.attainableDelayMinutes?.min, max: dv.attainableDelayMinutes?.max,
+                  sleep: allowed.sleepAt ?? '—', wake: allowed.wakeAt ?? '—',
+                  sleepText: t(allowed.pauseDuringSleep === false ? 'routine.aheart.dynamic.sleepOff' : 'routine.aheart.dynamic.sleepOn'),
+                })),
+              h('p', { key: 'dynamic-preview-original', className: 'soulheart-source-copy' },
+                dv.originalPlan ? t('routine.aheart.dynamic.original', { summary: dynSummary(dv.originalPlan, dv.originalRevision) }) : t('routine.aheart.dynamic.noOriginal')),
+              h('p', { key: 'dynamic-preview-proposed', className: 'soulheart-source-copy' },
+                dynSummary(dv.plan, (dv.originalRevision ?? 0) + 1, true)),
+              h('p', { key: 'dynamic-preview-source-c', className: 'soulheart-source-copy' },
+                t(dv.plan.stateRule?.enabled ? 'routine.aheart.dynamic.sourceCOn' : 'routine.aheart.dynamic.sourceCOff')),
+              h('p', { key: 'dynamic-preview-source-i', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.sourceI', { value: dv.plan.personaOffsetMinutes })),
+              h('p', { key: 'dynamic-preview-source-r', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.sourceRoutine', { value: dv.plan.routineOffsetMinutes })),
+              h('p', { key: 'dynamic-preview-source-missing', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.sourceMissing')),
+              ex
+                ? h('p', { key: 'dynamic-preview-example', className: 'soulheart-source-copy' },
+                    t('routine.aheart.dynamic.previewAt', {
+                      time: heartbeatTimeText(ex.dueAtUtcMs), delay: ex.delayMinutes,
+                      base: ex.breakdown.baseMinutes, routine: ex.breakdown.routineOffsetMinutes,
+                      state: ex.breakdown.stateOffsetMinutes, persona: ex.breakdown.personaOffsetMinutes,
+                      random: ex.breakdown.randomOffsetMinutes,
+                    }))
+                : null,
+              ex && ex.sleepDeferredMs > 0
+                ? h('p', { key: 'dynamic-preview-deferred', className: 'soulheart-source-copy' },
+                    t('routine.aheart.dynamic.previewDeferred', {
+                      from: heartbeatTimeText(ex.sleepDeferral?.fromUtcMs), to: heartbeatTimeText(ex.sleepDeferral?.toUtcMs),
+                    }))
+                : null,
+              h('div', { key: 'dynamic-preview-save-row', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', className: 'soulheart-button', disabled: busyNow,
+                  onClick: saveDynamicPreview,
+                }, t('routine.aheart.dynamic.save'))),
+            );
+          }
+          if (hb.mode === 'dynamic' && hb.phase === 'active') {
+            hbLines.push(
+              h('h4', { key: 'dynamic-oneshot-title', className: 'soulheart-source-title' },
+                t('routine.aheart.dynamic.oneShotTitle')),
+              h('p', { key: 'dynamic-oneshot-subtitle', className: 'soulheart-source-copy' },
+                t('routine.aheart.dynamic.oneShotSubtitle')),
+              h('div', { key: 'dynamic-oneshot-fields', className: 'soulheart-two-col' },
+                h('div', null,
+                  h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-oneshot-delta' },
+                    t('routine.aheart.dynamic.oneShotDeltaLabel')),
+                  h('input', {
+                    id: 'soulheart-aheart-oneshot-delta', type: 'number', step: 1, min: -720, max: 720,
+                    className: 'soulheart-input', value: oneShotDelta, disabled: busyNow,
+                    onChange: (event) => { setOneShotDelta(event.target.value); setOneShotProposal(null); setActionError(''); },
+                  })),
+                h('div', null,
+                  h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-oneshot-valid' },
+                    t('routine.aheart.dynamic.oneShotExpiryLabel')),
+                  h('input', {
+                    id: 'soulheart-aheart-oneshot-valid', type: 'number', step: 1, min: 1, max: 10080,
+                    className: 'soulheart-input', value: oneShotValidFor, disabled: busyNow,
+                    onChange: (event) => { setOneShotValidFor(event.target.value); setOneShotProposal(null); setActionError(''); },
+                  }))),
+              h('div', { key: 'dynamic-oneshot-start', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', className: 'soulheart-button', disabled: busyNow,
+                  onClick: previewOneShot,
+                }, t('routine.aheart.dynamic.oneShotPreview'))),
+            );
+            if (oneShotProposal) {
+              hbLines.push(
+                h('h4', { key: 'dynamic-oneshot-preview-title', className: 'soulheart-source-title' },
+                  t('routine.aheart.dynamic.oneShotPreviewTitle')),
+                h('p', { key: 'dynamic-oneshot-proposal', className: 'soulheart-source-copy' },
+                  t('routine.aheart.dynamic.oneShotProposal', {
+                    delta: signedMinutes(oneShotProposal.proposed?.deltaMinutes),
+                    expires: heartbeatTimeText(oneShotProposal.proposed?.expiresAtUtcMs),
+                  })),
+                h('div', { key: 'dynamic-oneshot-actions', className: 'soulheart-actions' },
+                  h('button', {
+                    type: 'button', className: 'soulheart-button', disabled: busyNow,
+                    onClick: acceptOneShot,
+                  }, t('routine.aheart.dynamic.oneShotAccept')),
+                  h('button', {
+                    type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+                    onClick: rejectOneShot,
+                  }, t('routine.aheart.dynamic.oneShotReject'))),
+              );
+            }
           }
         }
         heartbeatCard = h('section', { className: 'soulheart-source-card', id: 'soulheart-a-heartbeat' }, ...hbLines);

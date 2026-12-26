@@ -192,3 +192,24 @@ test('T04-D: availability exceptions are contained and logged with cardId/catego
   assert.equal(probe({ id: 'yes', available: () => true }, {}).available, true);
   assert.equal(probe({ id: 'no', available: () => false }, {}).available, false);
 });
+
+test('V05: an unreadable user C ledger is never summarized as zero user records; the Agent state remains visible', () => {
+  const plugin = loadPlugin();
+  const cards = Object.fromEntries(plugin.__consoleRegistry.cards.map((card) => [card.id, card]));
+  const t = (key, vars) => vars ? `${key}:${JSON.stringify(vars)}` : key;
+  const base = {
+    cMoodSummary: {
+      ok: true, userStatus: 'invalid-json', userActiveCount: 0,
+      agentStatus: 'ok', agentEnabled: true, agentDerived: { valence: 50, energy: 50, tension: 50 },
+    },
+  };
+  const bad = plugin.__consoleRegistry.readCard(cards['mood-summary'], { t, lang: 'zh', data: base, loading: false, error: null });
+  assert.equal(bad.ok, true);
+  assert.equal(bad.model.value, 'console.moodUserUnavailable · console.moodAgentOn');
+  assert.equal(JSON.stringify(bad.model).includes('console.moodUserCount'), false);
+  const good = plugin.__consoleRegistry.readCard(cards['mood-summary'], {
+    t, lang: 'zh', data: { cMoodSummary: { ...base.cMoodSummary, userStatus: 'ok', userActiveCount: 1 } }, loading: false, error: null,
+  });
+  assert.equal(good.ok, true);
+  assert.equal(good.model.value, 'console.moodUserCount:{"count":1} · console.moodAgentOn');
+});

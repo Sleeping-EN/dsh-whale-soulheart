@@ -330,11 +330,33 @@ test('C agent-only read: agentStateView opens only the agent ledger while the us
   const enable = await h.service.previewAction(h.workspace, 'agent-enable', {}, { entry: 'dashboard' });
   const enabled = await h.service.applyPlanFromDashboard(enable.planId, { workspace: h.workspace, confirmationToken: enable.confirmationToken });
   assert.equal(enabled.ok, true);
+  const userBefore = await fsp.readFile(h.paths.user, 'utf8');
   const originalReadFile = fsp.readFile;
+  const originalWriteFile = fsp.writeFile;
+  const originalAppendFile = fsp.appendFile;
+  const originalRename = fsp.rename;
+  const originalCopyFile = fsp.copyFile;
   const reads = [];
+  const writes = [];
   fsp.readFile = async function spyReadFile(filePath, ...args) {
     reads.push(path.resolve(String(filePath)));
     return originalReadFile.call(this, filePath, ...args);
+  };
+  fsp.writeFile = async function spyWriteFile(filePath, ...args) {
+    writes.push(path.resolve(String(filePath)));
+    return originalWriteFile.call(this, filePath, ...args);
+  };
+  fsp.appendFile = async function spyAppendFile(filePath, ...args) {
+    writes.push(path.resolve(String(filePath)));
+    return originalAppendFile.call(this, filePath, ...args);
+  };
+  fsp.rename = async function spyRename(oldPath, newPath) {
+    writes.push(path.resolve(String(oldPath)), path.resolve(String(newPath)));
+    return originalRename.call(this, oldPath, newPath);
+  };
+  fsp.copyFile = async function spyCopyFile(sourcePath, destinationPath) {
+    writes.push(path.resolve(String(sourcePath)), path.resolve(String(destinationPath)));
+    return originalCopyFile.call(this, sourcePath, destinationPath);
   };
   try {
     reads.length = 0;
@@ -345,6 +367,7 @@ test('C agent-only read: agentStateView opens only the agent ledger while the us
     assert.equal('user' in onlyAgent, false, 'the narrow response must not expose/read user state');
     assert.deepEqual(reads, [path.resolve(h.paths.agent)], 'heartbeat/Agent-only path must read only c-agent-state.json');
     assert.equal(reads.includes(path.resolve(h.paths.user)), false, 'the user self-report ledger is never opened');
+    assert.equal(writes.some((p) => p.includes('c-user-mood')), false, 'the user self-report ledger is never written by the Agent-only read path');
 
     reads.length = 0;
     const full = await h.service.view(h.workspace);
@@ -353,5 +376,11 @@ test('C agent-only read: agentStateView opens only the agent ledger while the us
     assert.ok(reads.includes(path.resolve(h.paths.agent)));
   } finally {
     fsp.readFile = originalReadFile;
+    fsp.writeFile = originalWriteFile;
+    fsp.appendFile = originalAppendFile;
+    fsp.rename = originalRename;
+    fsp.copyFile = originalCopyFile;
   }
+  assert.equal(writes.some((p) => p.includes('c-user-mood')), false, 'agentStateView and full read leave the user ledger untouched');
+  assert.equal(await fsp.readFile(h.paths.user, 'utf8'), userBefore, 'the user ledger bytes are unchanged');
 });

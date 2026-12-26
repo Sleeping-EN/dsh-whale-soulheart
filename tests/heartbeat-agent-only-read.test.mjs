@@ -82,17 +82,43 @@ test('Host heartbeat dynamic authorization reads only the C agent ledger while a
       const saved = await rpc('heartbeat.dynamicSave', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
       assert.equal(saved.ok, true, JSON.stringify(saved));
 
+      const userBefore = await fsp.readFile(userLedger, 'utf8');
       const originalReadFile = fsp.readFile;
+      const originalWriteFile = fsp.writeFile;
+      const originalAppendFile = fsp.appendFile;
+      const originalRename = fsp.rename;
+      const originalCopyFile = fsp.copyFile;
       const reads = [];
+      const writes = [];
       fsp.readFile = async function spyReadFile(filePath, ...args) {
         reads.push(path.resolve(String(filePath)));
         return originalReadFile.call(this, filePath, ...args);
+      };
+      fsp.writeFile = async function spyWriteFile(filePath, ...args) {
+        writes.push(path.resolve(String(filePath)));
+        return originalWriteFile.call(this, filePath, ...args);
+      };
+      fsp.appendFile = async function spyAppendFile(filePath, ...args) {
+        writes.push(path.resolve(String(filePath)));
+        return originalAppendFile.call(this, filePath, ...args);
+      };
+      fsp.rename = async function spyRename(oldPath, newPath) {
+        writes.push(path.resolve(String(oldPath)), path.resolve(String(newPath)));
+        return originalRename.call(this, oldPath, newPath);
+      };
+      fsp.copyFile = async function spyCopyFile(sourcePath, destinationPath) {
+        writes.push(path.resolve(String(sourcePath)), path.resolve(String(destinationPath)));
+        return originalCopyFile.call(this, sourcePath, destinationPath);
       };
       let authorized;
       try {
         authorized = await rpc('heartbeat.dynamicAuthorize', { sessionId: 'session-a', planRevision: saved.revision, confirm: true });
       } finally {
         fsp.readFile = originalReadFile;
+        fsp.writeFile = originalWriteFile;
+        fsp.appendFile = originalAppendFile;
+        fsp.rename = originalRename;
+        fsp.copyFile = originalCopyFile;
       }
       assert.equal(authorized.ok, true, JSON.stringify(authorized));
       assert.equal(authorized.activation.mode, 'dynamic');
@@ -101,6 +127,8 @@ test('Host heartbeat dynamic authorization reads only the C agent ledger while a
       assert.ok(reads.includes(path.resolve(agentLedger)), 'heartbeat authorization must read the C agent ledger');
       assert.equal(reads.includes(path.resolve(userLedger)), false, 'heartbeat authorization must never read the C user mood ledger');
       assert.ok(reads.some((p) => p === path.resolve(agentLedger)));
+      assert.equal(writes.some((p) => p.includes('c-user-mood')), false, 'heartbeat authorization must never write the C user mood ledger');
+      assert.equal(await fsp.readFile(userLedger, 'utf8'), userBefore, 'the user ledger bytes are unchanged after authorization');
     } finally {
       for (const dispose of cleanups.reverse()) await dispose();
       if (previous === undefined) delete process.env.SOULHEART_CONFIG_FILE; else process.env.SOULHEART_CONFIG_FILE = previous;

@@ -10,6 +10,20 @@ window.__ModuleLoader__.load({
 const VERSION = /*__SOULHEART_VERSION__*/"";
 const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 
+    const SOULHEART_RPC_TIMEOUT_MS = 5000;
+    function newSoulheartHostError(lang) {
+      const error = new Error(lang === 'zh'
+        ? '本地 Soulheart Host 不可达或连接已断开（请求失败或超时）。本次操作未确认成功；请确认本地 DSH Host 仍在运行，然后刷新或重试。'
+        : 'The local Soulheart Host is unreachable or the connection was lost (request failed or timed out). This action is not confirmed successful; confirm the local DSH Host is running, then refresh and retry.');
+      error.code = 'host-unreachable';
+      return error;
+    }
+    function isSoulheartHostTransportError(error) {
+      const message = String(error?.message ?? error ?? '');
+      return error?.code === 'host-unreachable' || error?.code === 'rpc-timeout' || error?.name === 'AbortError'
+        || /Failed to fetch|NetworkError|Network request failed|Load failed|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|network error|connection (closed|lost)|socket (closed|hang|timeout)/i.test(message);
+    }
+
     const DICTIONARY = {
       zh: {
         nav: 'Soulheart',
@@ -373,7 +387,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'mood.agentTitle': 'Agent 自身模拟状态',
     'mood.agentSubtitle': '默认关闭；只由 Agent 自己的事件评估、设置与时间派生，不接受用户账本输入。',
     'mood.agentOff': '未启用',
-    'mood.agentUnreadable': 'Agent 心情账本无法读取（{status}）。',
+        'mood.agentUnreadable': 'Agent 心情账本无法读取（{status}）。',
+        'mood.userUnreadable': '用户心情账本无法读取（{status}）。',
+        'mood.userUnreadableHint': '在修复用户账本前不显示用户自述，也不提供新增、更正、删除或预览控件；Agent 自身账本不受影响。',
     'mood.agentEnableUnknown': '启用状态：未知（无法读取）。在修复账本前不显示派生状态，也不提供启用、停用、重置或设置按钮。',
     'mood.agentOn': '已启用',
     'mood.agentEnable': '启用（预览）',
@@ -689,6 +705,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.availabilityFailed': '有 {count} 张卡片的可用性检查失败，未列入目录。',
         'console.moodUserCount': '用户自述 {count} 条',
         'console.moodAgentOn': 'Agent 已启用',
+        'console.moodUserUnavailable': '用户账本不可用',
         'console.moodAgentOff': 'Agent 未启用',
         'console.moodAgentUnknown': 'Agent 读取状态未知',
         'console.moodDerived': 'Agent 派生：愉悦度 {valence} · 能量 {energy} · 紧绷度 {tension}',
@@ -1149,7 +1166,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'mood.agentTitle': 'Agent’s own simulated state',
     'mood.agentSubtitle': 'Off by default; derived only from the Agent’s own event appraisals, settings and time. It does not take input from the user ledger.',
     'mood.agentOff': 'Disabled',
-    'mood.agentUnreadable': 'The Agent mood ledger is unreadable ({status}).',
+        'mood.agentUnreadable': 'The Agent mood ledger is unreadable ({status}).',
+        'mood.userUnreadable': 'The user mood ledger is unreadable ({status}).',
+        'mood.userUnreadableHint': 'Until the user ledger is repaired, user self-reports and add, correct, delete or preview controls are not shown; the Agent ledger is unaffected.',
     'mood.agentEnableUnknown': 'Enablement: unknown (unreadable). Until the ledger is repaired, derived state and enable, disable, reset or settings controls are unavailable.',
     'mood.agentOn': 'Enabled',
     'mood.agentEnable': 'Enable (preview)',
@@ -1465,6 +1484,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.availabilityFailed': '{count} card(s) failed the availability check and were omitted from the directory.',
         'console.moodUserCount': '{count} user self-reports',
         'console.moodAgentOn': 'Agent enabled',
+        'console.moodUserUnavailable': 'user ledger unavailable',
         'console.moodAgentOff': 'Agent disabled',
         'console.moodAgentUnknown': 'Agent state unknown',
         'console.moodDerived': 'Agent derived: valence {valence} · energy {energy} · tension {tension}',
@@ -1974,7 +1994,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         if (mood?.ok) {
           const agentText = mood.agentEnabled === true ? t('console.moodAgentOn')
             : mood.agentEnabled === false ? t('console.moodAgentOff') : t('console.moodAgentUnknown');
-          moodValue = `${t('console.moodUserCount', { count: mood.userActiveCount ?? 0 })} · ${agentText}`;
+          const userKnown = mood.userStatus === 'ok' || mood.userStatus === 'missing';
+          moodValue = `${userKnown ? t('console.moodUserCount', { count: mood.userActiveCount ?? 0 }) : t('console.moodUserUnavailable')} · ${agentText}`;
           if (mood.agentDerived) moodHelp = t('console.moodDerived', mood.agentDerived);
         } else moodValue = t('value.unavailable');
       }
@@ -3915,6 +3936,13 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               actionButton('purge', t('mood.purge'), 'user-purge', null, true)));
         }));
 
+      const userReadable = view.user?.status === 'ok' || view.user?.status === 'missing';
+      const userSection = userReadable ? [selfForm, recordCards] : [
+        h('div', { key: 'user-unreadable', className: 'soulheart-message soulheart-message-error', role: 'alert' },
+          t('mood.userUnreadable', { status: view.user?.status || 'unknown' })),
+        h('p', { key: 'user-unreadable-hint', className: 'soulheart-source-copy' }, t('mood.userUnreadableHint')),
+      ];
+
       const agent = view.agent;
       const agentKnown = agent?.status === 'ok' || agent?.status === 'missing';
       const agentDerived = agent?.derived || { state: { valence: 50, energy: 50, tension: 50 }, baseline: { valence: 50, energy: 50, tension: 50 }, contributions: [] };
@@ -3962,7 +3990,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
         h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')),
-        ...lines, workspaceBar, previewCard, legacyCard, selfForm, recordCards, agentSection);
+        ...lines, workspaceBar, previewCard, legacyCard, ...userSection, agentSection);
     }
 
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
@@ -4418,11 +4446,21 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             setLoading(true);
             setError(null);
             (async () => {
+              let timeoutHandle = null;
               try {
                 if (!ctx.connection?.rpc?.call) throw new Error('Host connection is unavailable.');
-                const result = await ctx.connection.rpc.call('/api', 'soulheart', {
-                  method: 'snapshot', payload: {},
-                }, controller.signal);
+                const timeoutPromise = new Promise((_, reject) => {
+                  timeoutHandle = setTimeout(() => {
+                    controller.abort();
+                    reject(newSoulheartHostError(lang));
+                  }, SOULHEART_RPC_TIMEOUT_MS);
+                });
+                const result = await Promise.race([
+                  ctx.connection.rpc.call('/api', 'soulheart', {
+                    method: 'snapshot', payload: {},
+                  }, controller.signal),
+                  timeoutPromise,
+                ]);
                 if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart state request failed.');
                 if (!alive) return;
                 setData(result.value);
@@ -4430,8 +4468,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               } catch (err) {
                 if (!alive) return;
                 setData(null);
-                setError(err instanceof Error ? err.message : String(err));
+                setError(isSoulheartHostTransportError(err) ? newSoulheartHostError(lang).message : (err instanceof Error ? err.message : String(err)));
                 setLoading(false);
+              } finally {
+                if (timeoutHandle !== null) clearTimeout(timeoutHandle);
               }
             })();
             return () => { alive = false; controller.abort(); };
@@ -4442,10 +4482,28 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           };
 
           const call = React.useCallback(async (method, payload = {}) => {
-            const result = await ctx.connection.rpc.call('/api', 'soulheart', { method, payload });
-            if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart request failed.');
-            return result.value;
-          }, [ctx]);
+            const controller = new AbortController();
+            let timeoutHandle = null;
+            try {
+              const timeoutPromise = new Promise((_, reject) => {
+                timeoutHandle = setTimeout(() => {
+                  controller.abort();
+                  reject(newSoulheartHostError(lang));
+                }, SOULHEART_RPC_TIMEOUT_MS);
+              });
+              const result = await Promise.race([
+                ctx.connection.rpc.call('/api', 'soulheart', { method, payload }, controller.signal),
+                timeoutPromise,
+              ]);
+              if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart request failed.');
+              return result.value;
+            } catch (error) {
+              if (isSoulheartHostTransportError(error)) throw newSoulheartHostError(lang);
+              throw error;
+            } finally {
+              if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+            }
+          }, [ctx, lang]);
 
           const applySnapshot = React.useCallback((snapshot) => {
             if (!snapshot) return;

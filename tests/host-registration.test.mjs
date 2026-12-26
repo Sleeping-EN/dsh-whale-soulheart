@@ -218,6 +218,12 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     const revoked = await call('autonomy.view');
     assert.equal(revoked.phase, 'off');
     assert.equal(revoked.authorization.status, 'revoked');
+    const diaryRevoked = await call('diary.revokeAudience', { ...diaryScope, audience: 'owner', confirm: true });
+    assert.equal(diaryRevoked.ok, true, JSON.stringify(diaryRevoked));
+    assert.equal(diaryRevoked.workspaceId, diaryScope.workspaceId);
+    assert.equal(diaryRevoked.sessionId, diaryScope.sessionId);
+    assert.equal(diaryRevoked.affectedCount, 1);
+    assert.equal((await call('diary.view', diaryScope)).entries.length, 0);
     await run.disposeAll();
   });
 });

@@ -235,7 +235,7 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               };
               handlers['diary.revokeAudience'] = async (payload) => {
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;
-                return await fDiary.revokeAudience({ audience: payload?.audience, confirm: payload?.confirm === true });
+                return await fDiary.revokeAudience({ ...scope.scope, audience: payload?.audience, confirm: payload?.confirm === true });
               };
             }
             if (autonomy) {

@@ -52,6 +52,7 @@ export function createAutonomyService({
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createAutonomyService requires statePath');
   const absolute = path.resolve(statePath);
+  const stopIntentPath = `${absolute}.stop-intent.json`;
   const previews = new Map();
   let state = emptyState(); let loadError = null;
   try {
@@ -66,13 +67,50 @@ export function createAutonomyService({
       }
     }
   } catch { loadError = 'autonomy-state-invalid'; }
-  const runtime = { timerDispose: null, timerDueAtMs: null, timerError: null, timerGeneration: 0, disposed: false, activeControllers: new Set() };
+  const runtime = { timerDispose: null, timerDueAtMs: null, timerError: null, timerGeneration: 0, disposed: false, activeControllers: new Set(), stopBarrier: null };
   let tail = Promise.resolve();
+  if (!loadError && fs.existsSync(stopIntentPath)) {
+    try {
+      const intent = JSON.parse(fs.readFileSync(stopIntentPath, 'utf8'));
+      if (state.authorization.status === 'active' && (intent.kind === 'pause' || intent.kind === 'revoke')) {
+        runtime.stopBarrier = { kind: intent.kind, atUtcMs: Number.isFinite(intent.atUtcMs) ? intent.atUtcMs : now(), restartProtected: true };
+      } else if (state.authorization.status !== 'active') {
+        try { fs.rmSync(stopIntentPath, { force: true }); } catch { /* a stale guard is harmless while not active */ }
+      }
+    } catch { /* malformed stop intent cannot grant or remove authorization */ }
+  }
   function exclusive(fn) { const run = tail.then(fn, fn); tail = run.catch(() => {}); return run; }
   function persist(next) {
-    state = next; fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-    fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute);
+    try {
+      fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+      fs.renameSync(temp, absolute);
+    } catch (error) {
+      try { fs.rmSync(temp, { force: true }); } catch { /* original write error is the useful one */ }
+      throw error;
+    }
+    state = next;
+  }
+  function writeStopIntent(kind) {
+    try {
+      fs.mkdirSync(path.dirname(stopIntentPath), { recursive: true });
+      // Direct write on purpose: it must survive when the state-file rename is what failed.
+      fs.writeFileSync(stopIntentPath, `${JSON.stringify({ kind, atUtcMs: now(), authorizationVersion: state.authorization.version }, null, 2)}\n`, 'utf8');
+      return true;
+    } catch { return false; }
+  }
+  function removeStopIntent() { try { fs.rmSync(stopIntentPath, { force: true }); } catch { /* state itself now proves the stop */ } }
+  function beginStopBarrier(kind) {
+    const previous = runtime.stopBarrier;
+    runtime.stopBarrier = { kind, atUtcMs: previous?.atUtcMs ?? now(), restartProtected: previous?.restartProtected === true };
+    clearTimer(); abortActiveCalls();
+  }
+  function persistFailureResult(error, { kind = null } = {}) {
+    const restartProtected = runtime.stopBarrier?.restartProtected === true;
+    return { ...fail('autonomy-persist-failed', String(error?.message ?? error)), ...(kind ? { kind } : {}),
+      persisted: false, blocked: true, retryable: true, restartProtected,
+      restartGuarantee: restartProtected ? 'stop-intent-persisted' : 'unavailable-unpersisted-authorization-may-remain-active' };
   }
   function clearTimer() {
     if (runtime.timerDispose) { try { runtime.timerDispose(); } catch { /* view reports timer errors via state */ } }
@@ -126,24 +164,29 @@ export function createAutonomyService({
     const at = now(); const day = dayKey(at);
     const budgetView = state.budget.dayKey === day ? state.budget : { dayKey: day, calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
     const status = state.authorization.status;
+    const barrier = runtime.stopBarrier;
     let phase = status === 'active' ? 'active' : status === 'paused' ? 'paused' : 'off';
     let reason = status === 'active' ? 'authorized' : status === 'paused' ? 'paused' : status === 'revoked' ? 'authorization-revoked' : 'not-authorized';
-    if (phase === 'active' && state.restUntilUtcMs > at) { phase = 'resting'; reason = 'authorized-rest'; }
+    if (barrier) { phase = 'stop-pending'; reason = barrier.kind === 'pause' ? 'pause-not-persisted' : 'revocation-not-persisted'; }
+    else if (phase === 'active' && state.restUntilUtcMs > at) { phase = 'resting'; reason = 'authorized-rest'; }
     const limit = state.policy?.model ?? null;
     const remaining = limit ? { calls: Math.max(0, limit.maxCallsPerDay - budgetView.calls), tokens: Math.max(0, limit.maxTokensPerDay - budgetView.tokens), costMicros: Math.max(0, limit.maxCostMicrosPerDay - budgetView.costMicros), timeMs: Math.max(0, limit.maxTimeMsPerDay - budgetView.timeMs) } : { calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
-    const wishes = scope ? state.wishes.filter((wish) => wishInScope(wish, scope)) : [];
+    const policyScope = state.policy ? { workspaceId: state.policy.workspaceId, sessionId: state.policy.sessionId, contextAudience: state.policy.audience } : null;
+    const sameWishScope = policyScope && (!scope || (scope.workspaceId === policyScope.workspaceId && scope.sessionId === policyScope.sessionId && scope.contextAudience === policyScope.contextAudience));
+    const wishes = sameWishScope ? state.wishes.filter((wish) => wishInScope(wish, policyScope)) : [];
     return {
       ok: true, phase, reason, observedAtUtcMs: at, authorization: clone(state.authorization),
       policy: state.policy ? clone({ ...state.policy, model: state.policy.model }) : null,
       budget: { dayKey: day, calls: budgetView.calls, tokens: budgetView.tokens, costMicros: budgetView.costMicros, timeMs: budgetView.timeMs, accountingPending: budgetView.accountingPending === true, limits: limit, remaining },
       restUntilUtcMs: state.restUntilUtcMs > at ? state.restUntilUtcMs : 0,
-      nextDueAtUtcMs: state.authorization.status === 'active' ? (state.due?.dueAtUtcMs ?? null) : null,
+      nextDueAtUtcMs: !barrier && state.authorization.status === 'active' ? (state.due?.dueAtUtcMs ?? null) : null,
       due: state.due ? clone(state.due) : null,
       pending: state.pending ? { cycleId: state.pending.cycleId, startedAtUtcMs: state.pending.startedAtUtcMs } : null,
       timerArmed: runtime.timerDispose !== null, timerDueAtMs: runtime.timerDueAtMs, timerError: runtime.timerError,
       lastDecision: state.decisions.length ? clone(state.decisions[state.decisions.length - 1]) : null,
       recentDecisions: clone(state.decisions.slice(-10)), wishes: clone(wishes),
       defaultModelCalls: budgetView.calls, userSummary: userSummary(),
+      persistencePending: barrier ? { kind: barrier.kind, requestedAtUtcMs: barrier.atUtcMs ?? null, persisted: false, retryable: true, restartProtected: barrier.restartProtected === true } : null,
     };
   }
   function previewPolicy(input) {
@@ -155,6 +198,7 @@ export function createAutonomyService({
   }
   function applyPolicyPreview({ previewId, confirmationToken, confirm } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (runtime.stopBarrier) return fail('stop-pending');
     if (confirm !== true) return fail('confirm-required');
     const p = previews.get(previewId); if (!p) return fail('preview-not-found');
     if (p.confirmationToken !== confirmationToken) return fail('confirmation-token-invalid');
@@ -164,37 +208,49 @@ export function createAutonomyService({
     next.policy = clone(p.policy); ensureDay(at, next);
     next.authorization = { status: 'active', version: (state.authorization.version ?? 0) + 1, updatedAtUtcMs: at };
     next.restUntilUtcMs = 0; scheduleNext(next, at); next.revision += 1;
-    try { persist(next); } catch (error) { return fail('autonomy-persist-failed', String(error?.message ?? error)); }
-    previews.delete(previewId); clearTimer(); if (next.due) armTimer(next.due.dueAtUtcMs);
+    try { persist(next); } catch (error) { return { ...fail('autonomy-persist-failed', String(error?.message ?? error)), persisted: false, active: false, retryable: true }; }
+    previews.delete(previewId); runtime.stopBarrier = null; removeStopIntent(); clearTimer(); if (next.due) armTimer(next.due.dueAtUtcMs);
     return { ok: true, authorization: clone(next.authorization), nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null, policy: clone(next.policy) };
   }
   function pause({ confirm } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     if (confirm !== true) return fail('confirm-required');
+    if (runtime.stopBarrier?.kind === 'revoke') return fail('stop-pending');
     if (state.authorization.status !== 'active') return fail('not-active');
+    beginStopBarrier('pause');
+    const intentWritten = writeStopIntent('pause');
+    runtime.stopBarrier.restartProtected = runtime.stopBarrier.restartProtected || intentWritten;
     const next = clone(state); next.authorization = { status: 'paused', version: state.authorization.version + 1, updatedAtUtcMs: now() }; next.revision += 1;
-    try { persist(next); } catch (e) { return fail('autonomy-persist-failed'); } clearTimer(); abortActiveCalls(); return { ok: true, authorization: clone(next.authorization) };
+    try { persist(next); } catch (error) { return persistFailureResult(error, { kind: 'pause' }); }
+    runtime.stopBarrier = null; removeStopIntent(); clearTimer(); abortActiveCalls();
+    return { ok: true, authorization: clone(next.authorization), persisted: true };
   }
   function resume({ confirm } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     if (confirm !== true) return fail('confirm-required');
+    if (runtime.stopBarrier) return fail('stop-pending');
     if (state.authorization.status !== 'paused') return fail('not-paused');
     const next = clone(state); const at = now(); next.authorization = { status: 'active', version: state.authorization.version + 1, updatedAtUtcMs: at }; ensureDay(at, next);
     if (!next.due) scheduleNext(next, at); next.revision += 1; try { persist(next); } catch { return fail('autonomy-persist-failed'); }
-    armTimer(next.due.dueAtUtcMs); return { ok: true, authorization: clone(next.authorization), nextDueAtUtcMs: next.due.dueAtUtcMs };
+    removeStopIntent(); armTimer(next.due.dueAtUtcMs); return { ok: true, authorization: clone(next.authorization), nextDueAtUtcMs: next.due.dueAtUtcMs };
   }
   function cancel({ confirm, confirmation } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     if (!confirmed(confirm === undefined ? confirmation : confirm)) return fail('confirm-required');
     if (state.authorization.status === 'off') return { ok: true, alreadyOff: true };
+    beginStopBarrier('revoke');
+    const intentWritten = writeStopIntent('revoke');
+    runtime.stopBarrier.restartProtected = runtime.stopBarrier.restartProtected || intentWritten;
     const next = clone(state); next.authorization = { status: 'revoked', version: state.authorization.version + 1, updatedAtUtcMs: now() };
     next.due = null; next.restUntilUtcMs = 0; next.revision += 1;
-    try { persist(next); } catch { return fail('autonomy-persist-failed'); } clearTimer(); abortActiveCalls();
-    return { ok: true, authorization: clone(next.authorization), pendingDiscarded: Boolean(next.pending) };
+    try { persist(next); } catch (error) { return persistFailureResult(error, { kind: 'revoke' }); }
+    runtime.stopBarrier = null; removeStopIntent(); clearTimer(); abortActiveCalls();
+    return { ok: true, authorization: clone(next.authorization), pendingDiscarded: Boolean(next.pending), persisted: true };
   }
   function startRest({ minutes, confirm } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     if (confirm !== true) return fail('confirm-required');
+    if (runtime.stopBarrier) return fail('stop-pending');
     if (state.authorization.status !== 'active' || !state.policy?.allowedActions.includes('rest')) return fail('rest-not-authorized');
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return fail('invalid-rest-duration');
     const next = clone(state); const at = now(); next.restUntilUtcMs = at + minutes * 60_000; next.revision += 1;
@@ -204,6 +260,7 @@ export function createAutonomyService({
   function endRest({ confirm } = {}) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     if (confirm !== true) return fail('confirm-required');
+    if (runtime.stopBarrier) return fail('stop-pending');
     if (state.authorization.status !== 'active') return fail('not-active');
     const next = clone(state); next.restUntilUtcMs = 0; next.revision += 1;
     try { persist(next); } catch { return fail('autonomy-persist-failed'); }
@@ -221,6 +278,7 @@ export function createAutonomyService({
     const bad = loadError ? fail(loadError) : null; if (bad) return { direct: true, result: bad };
     const at = Number.isFinite(nowUtcMs) ? nowUtcMs : now();
     if (runtime.disposed) return { direct: true, result: { ok: true, ran: false, outcome: 'shutdown-before-call', modelCalls: 0, executed: false } };
+    if (runtime.stopBarrier) return { direct: true, result: { ok: true, ran: false, outcome: 'stop-pending', modelCalls: 0, executed: false } };
     if (state.authorization.status !== 'active') {
       return { direct: true, result: { ok: true, ran: false, outcome: 'unauthorized', modelCalls: 0, reason: state.authorization.status } };
     }
@@ -233,7 +291,7 @@ export function createAutonomyService({
       const next = clone(state); ensureDay(at, next);
       const decision = { atUtcMs: at, cycleId: cid, outcome: 'resting', modelCalls: 0, reason: 'authorized-rest' };
       addDecision(next, decision); scheduleNext(next, at); next.revision += 1; persist(next);
-      armTimer(next.due?.dueAtUtcMs ?? null);
+      if (!runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
       return { direct: true, result: { ok: true, ran: false, outcome: 'resting', modelCalls: 0, duplicate: false } };
     }
     let list = candidates === undefined ? (state.due?.candidates ?? []) : candidates;
@@ -285,9 +343,9 @@ export function createAutonomyService({
         const next = clone(state); const dayAt = Math.max(now(), at); ensureDay(dayAt, next);
         const decision = { atUtcMs: dayAt, cycleId: cid, outcome: 'context-failed', modelCalls: 0, candidates: cands };
         if (next.pending?.cycleId === cid) next.pending = null;
-        if (next.authorization.status === 'active' && !runtime.disposed) scheduleNext(next, dayAt);
+        if (next.authorization.status === 'active' && !runtime.disposed && !runtime.stopBarrier) scheduleNext(next, dayAt);
         addDecision(next, decision); next.revision += 1; try { persist(next); } catch {}
-        if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+        if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
         return { ok: true, ran: false, outcome: 'context-failed', modelCalls: 0, executed: false, error: String(error?.message ?? error) };
       });
     }
@@ -296,13 +354,14 @@ export function createAutonomyService({
       const next = clone(state); ensureDay(gateNow, next);
       const deny = (outcome, extra = {}) => {
         if (next.pending?.cycleId === cid) next.pending = null;
-        if (next.authorization.status === 'active' && !runtime.disposed) scheduleNext(next, gateNow);
+        if (next.authorization.status === 'active' && !runtime.disposed && !runtime.stopBarrier) scheduleNext(next, gateNow);
         addDecision(next, { atUtcMs: gateNow, cycleId: cid, outcome, modelCalls: 0, candidates: cands, ...extra });
         next.revision += 1; try { persist(next); } catch {}
-        if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+        if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
         return { direct: true, result: { ok: true, ran: false, outcome, modelCalls: 0, executed: false, ...extra } };
       };
       if (runtime.disposed) return deny('shutdown-before-call');
+      if (runtime.stopBarrier) return deny('stop-pending');
       if (next.authorization.status !== 'active' || next.authorization.version !== prep.authVersion) return deny('authorization-changed-before-call');
       if (next.restUntilUtcMs > gateNow) return deny('rest-before-call');
       if (next.budget.accountingPending === true) return deny('budget-accounting-pending');
@@ -347,7 +406,7 @@ export function createAutonomyService({
         next.budget.accountingPending = true;
       }
       if (next.pending?.cycleId === cid) next.pending = null;
-      const late = next.authorization.status !== 'active' || next.authorization.version !== gate.authVersion;
+      const late = next.authorization.status !== 'active' || next.authorization.version !== gate.authVersion || Boolean(runtime.stopBarrier);
       const discarded = runtime.disposed;
       const resting = !discarded && !late && next.restUntilUtcMs > settledAt;
       let normalized = null; let forced = null; let expired = false;
@@ -367,9 +426,9 @@ export function createAutonomyService({
         const decision = { atUtcMs: settledAt, cycleId: cid, outcome, modelCalls: 1, candidates: cands,
           ...(usage.known ? { tokens: usage.tokens, costMicros: usage.costMicros } : {}),
           ...(next.budget.accountingPending ? { accountingPending: true } : {}), ...extra };
-        if (next.authorization.status === 'active' && !runtime.disposed) scheduleNext(next, settledAt);
+        if (next.authorization.status === 'active' && !runtime.disposed && !runtime.stopBarrier) scheduleNext(next, settledAt);
         addDecision(next, decision); next.revision += 1; persist(next);
-        if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+        if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
         return { ok: true, ran: true, outcome, modelCalls: 1, executed: false, ...(usage.known ? { tokens: usage.tokens, costMicros: usage.costMicros } : {}), ...(next.budget.accountingPending ? { accountingPending: true } : {}) };
       };
       if (forced) return finishBlocked(forced, { ...(expired ? { reason: 'expired-at-response' } : {}) });
@@ -397,30 +456,32 @@ export function createAutonomyService({
         if (finalOutcome === 'idea') { const text = typeof raw?.text === 'string' ? raw.text.slice(0, 500) : ''; next.wishes.push({ kind: 'idea', atUtcMs: settledAt, text, workspaceId: next.policy.workspaceId, sessionId: next.policy.sessionId, audience: next.policy.audience }); wish = true; }
         addDecision(next, { atUtcMs: settledAt, cycleId: cid, outcome: finalOutcome, modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros, suggestionAccepted: accepted, wishRecorded: wish, ...(normalized.intent ? { intent: normalized.intent } : {}), ...(normalized.diaryWrite ? { diaryWrite: normalized.diaryWrite } : {}) });
         scheduleNext(next, settledAt, accepted ? suggestion : null); next.revision += 1; persist(next);
-        if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+        if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
         return { ok: true, ran: true, outcome: finalOutcome, modelCalls: 1, executed, suggestionAccepted: accepted, wishRecorded: wish, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
       }
       if (finalOutcome === 'rest') {
         next.restUntilUtcMs = settledAt + normalized.minutes * 60_000;
         addDecision(next, { atUtcMs: settledAt, cycleId: cid, outcome: 'rest', modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros });
         scheduleNext(next, settledAt); next.revision += 1; persist(next);
-        if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+        if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
         return { ok: true, ran: true, outcome: 'rest', modelCalls: 1, executed: true, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
       }
       addDecision(next, { atUtcMs: settledAt, cycleId: cid, outcome: finalOutcome, modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros });
       scheduleNext(next, settledAt); next.revision += 1; persist(next);
-      if (!runtime.disposed) armTimer(next.due?.dueAtUtcMs ?? null);
+      if (!runtime.disposed && !runtime.stopBarrier) armTimer(next.due?.dueAtUtcMs ?? null);
       return { ok: true, ran: true, outcome: finalOutcome, modelCalls: 1, executed: false, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
     });
   }
   async function onTimer(generation) {
     if (runtime.disposed) return;
+    if (runtime.stopBarrier) return;
     const due = state.due && state.due.dueAtUtcMs; if (!due) return;
     if (now() < due - 50) return;
     try { await triggerDue({ nowUtcMs: now(), cycleId: state.due.cycleId, candidates: state.due.candidates }); } catch { runtime.timerError = 'timer-decision-failed'; }
   }
   function start() {
     if (runtime.disposed) return Promise.resolve(fail('disposed'));
+    if (runtime.stopBarrier) return Promise.resolve(viewState());
     if (state.authorization.status === 'active') {
       if (!state.due) { const next = clone(state); scheduleNext(next, now()); next.revision += 1; try { persist(next); } catch { return Promise.resolve(fail('autonomy-persist-failed')); } }
       armTimer(state.due.dueAtUtcMs);

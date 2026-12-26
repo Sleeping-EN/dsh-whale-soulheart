@@ -129,7 +129,7 @@ test('F diary: explicit deletion removes the entry and its descendants; revoke h
   assert.equal(disk.includes(marker), false);
   assert.equal(disk.includes('派生记录'), false);
   await add(h.service, { ...FRIEND_SCOPE, body: 'friend secret after delete' });
-  const revoked = await h.service.revokeAudience({ audience: 'friend:alice', confirm: true });
+  const revoked = await h.service.revokeAudience({ ...FRIEND_SCOPE, audience: 'friend:alice', confirm: true });
   assert.equal(revoked.ok, true);
   assert.equal((await h.service.view(FRIEND_SCOPE)).entries.length, 0);
   const restarted = createFDiaryService({ statePath: h.statePath, now: () => Date.parse('2026-12-26T09:00:00.000Z') });

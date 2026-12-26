@@ -21,7 +21,7 @@ function nowMs(value) {
   return Number.isFinite(value) ? value : Date.now();
 }
 function emptyState() {
-  return { schemaVersion: F_DIARY_SCHEMA_VERSION, revision: 0, entries: [], revokedAudiences: [], timedReviews: [], deletedIds: [] };
+  return { schemaVersion: F_DIARY_SCHEMA_VERSION, revision: 0, entries: [], revokedAudiences: [], revocations: [], timedReviews: [], deletedIds: [] };
 }
 function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -46,11 +46,12 @@ function publicEntry(entry) {
     revision: entry.revision,
   });
 }
-function isVisible(entry, scope) {
+function isVisible(entry, scope, revoked = []) {
   return entry.audienceState === 'verified'
     && entry.workspaceId === scope.workspaceId
     && entry.sessionId === scope.sessionId
-    && audienceAllows(entry.audience, scope.contextAudience);
+    && audienceAllows(entry.audience, scope.contextAudience)
+    && !entry.audience.some((audience) => revoked.includes(audience));
 }
 function isQuarantined(entry) {
   return entry.audienceState !== 'verified'
@@ -75,6 +76,7 @@ function expandRemoved(entries, rootId) {
 export function createFDiaryService({ statePath, now = () => Date.now(), allowAutonomousWrite = null } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createFDiaryService requires statePath');
   const absolute = path.resolve(statePath);
+  const guardPath = `${absolute}.revocation-guard.json`;
   let state = emptyState();
   let loadError = null;
   try {
@@ -83,18 +85,53 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       if (!isRecord(raw) || raw.schemaVersion !== F_DIARY_SCHEMA_VERSION || !Array.isArray(raw.entries)
         || !Number.isInteger(raw.revision) || raw.revision < 0) throw new Error('invalid state');
       state = { ...emptyState(), ...raw, revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [],
+        revocations: Array.isArray(raw.revocations) ? raw.revocations : [],
         timedReviews: Array.isArray(raw.timedReviews) ? raw.timedReviews : [], deletedIds: Array.isArray(raw.deletedIds) ? raw.deletedIds : [] };
     }
   } catch { loadError = 'f-diary-state-invalid'; }
+  let protectedRevocations = [];
+  try {
+    if (fs.existsSync(guardPath)) {
+      const guard = JSON.parse(fs.readFileSync(guardPath, 'utf8'));
+      if (Array.isArray(guard?.revocations)) protectedRevocations = guard.revocations.filter((item) => item && typeof item.workspaceId === 'string'
+        && typeof item.sessionId === 'string' && typeof item.audience === 'string');
+    }
+  } catch { /* a malformed guard file is ignored; the persisted state still contains prior revocations */ }
   const previews = new Map();
   const clock = () => nowMs(now());
 
   function save(next) {
-    state = next;
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-    fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-    fs.renameSync(temp, absolute);
+    try {
+      fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+      fs.renameSync(temp, absolute);
+    } catch (error) {
+      try { fs.rmSync(temp, { force: true }); } catch { /* original error is more important */ }
+      throw error;
+    }
+    state = next;
+  }
+  function sameRevocation(left, right) {
+    return left.workspaceId === right.workspaceId && left.sessionId === right.sessionId && left.audience === right.audience;
+  }
+  function effectiveRevoked(scope) {
+    const revoked = new Set(Array.isArray(state.revokedAudiences) ? state.revokedAudiences : []);
+    for (const item of [...(state.revocations ?? []), ...protectedRevocations]) {
+      if (item.workspaceId === scope.workspaceId && item.sessionId === scope.sessionId) revoked.add(item.audience);
+    }
+    return [...revoked];
+  }
+  function quarantinedCountFor(scope) {
+    const revoked = effectiveRevoked(scope);
+    return state.entries.filter((entry) => isQuarantined(entry) || (entry.workspaceId === scope.workspaceId
+      && entry.sessionId === scope.sessionId && Array.isArray(entry.audience) && entry.audience.some((audience) => revoked.includes(audience)))).length;
+  }
+  function writeProtectionGuard() {
+    if (protectedRevocations.length === 0) { try { fs.rmSync(guardPath, { force: true }); } catch { /* best effort: no pending guard */ } return; }
+    fs.mkdirSync(path.dirname(guardPath), { recursive: true });
+    // Deliberately direct: the guard exists because the main state rename may be the failing operation.
+    fs.writeFileSync(guardPath, `${JSON.stringify({ schemaVersion: 1, revocations: protectedRevocations }, null, 2)}\n`, 'utf8');
   }
   function invalid() { return loadError ? fail(loadError) : null; }
   function audiencesFor(input, field = 'contextAudience') {
@@ -111,9 +148,10 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, scope: { workspaceId: workspace.text, sessionId: session.text, contextAudience: audience.audiences[0] } };
   }
   function visibleEntries(scope) {
-    return state.entries.filter((entry) => isVisible(entry, scope));
+    const revoked = effectiveRevoked(scope);
+    return state.entries.filter((entry) => isVisible(entry, scope, revoked));
   }
-  function canSeeEntry(entry, scope) { return entry && isVisible(entry, scope); }
+  function canSeeEntry(entry, scope) { return entry && isVisible(entry, scope, effectiveRevoked(scope)); }
 
   function validateDraft(input) {
     if (!isRecord(input)) return fail('invalid-draft');
@@ -233,7 +271,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       if (entry.workspaceId !== ctx.scope.workspaceId || entry.sessionId !== ctx.scope.sessionId) { reject('scope-mismatch'); continue; }
       if (!audienceAllows(entry.audience, ctx.scope.contextAudience)) { reject('audience-not-visible-here'); continue; }
       if (state.deletedIds.includes(entry.id)) { reject('deleted-tombstone'); continue; }
-      if (entry.audience.some((audience) => state.revokedAudiences.includes(audience))) { reject('audience-revoked'); continue; }
+      if (entry.audience.some((audience) => effectiveRevoked(ctx.scope).includes(audience))) { reject('audience-revoked'); continue; }
       if (state.entries.some((current) => current.id === entry.id) || acceptedIds.has(entry.id)) { reject('already-present'); continue; }
       accepted.push(clone(entry)); acceptedIds.add(entry.id);
     }
@@ -298,7 +336,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const bad = invalid(); if (bad) return bad;
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const entries = visibleEntries(ctx.scope).map(publicEntry);
-    const quarantinedCount = state.entries.filter(isQuarantined).length;
+    const quarantinedCount = quarantinedCountFor(ctx.scope);
     const mine = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
       && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience);
     const dueReviewCount = mine.filter((review) => review.dueAtUtcMs <= clock()).length;
@@ -324,7 +362,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
     const dueReviewCount = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
       && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience && review.dueAtUtcMs <= clock()).length;
-    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter(isQuarantined).length, dueReviewCount };
+    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: quarantinedCountFor(ctx.scope), dueReviewCount };
   }
   function exportDiary(input = {}) {
     const v = view(input); if (!v.ok) return v;
@@ -337,20 +375,31 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     }
     return fail('invalid-export-format');
   }
-  function revokeAudience({ audience, confirm } = {}) {
+  function revokeAudience(input = {}) {
     const bad = invalid(); if (bad) return bad;
-    if (confirm !== true) return fail('confirm-required');
-    const normalized = normalizeAudience([audience]); if (!normalized.ok) return normalized;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    if (input.confirm !== true) return fail('confirm-required');
+    const normalized = normalizeAudience([input.audience]); if (!normalized.ok) return normalized;
     const target = normalized.audiences[0];
-    const next = clone(state); if (!next.revokedAudiences.includes(target)) next.revokedAudiences.push(target);
+    const scope = ctx.scope;
+    const record = { workspaceId: scope.workspaceId, sessionId: scope.sessionId, audience: target, atUtcMs: clock() };
+    const next = clone(state);
+    if (!next.revocations.some((item) => sameRevocation(item, record))) next.revocations.push(record);
     const affected = new Set();
-    for (const entry of next.entries) if (entry.audience.includes(target)) affected.add(entry.id);
+    for (const entry of next.entries) if (entry.workspaceId === scope.workspaceId && entry.sessionId === scope.sessionId && entry.audience.includes(target)) affected.add(entry.id);
     let changed = true;
-    while (changed) { changed = false; for (const entry of next.entries) { if (affected.has(entry.id) || entry.audienceState !== 'verified') continue; if ([entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean).some((ref) => affected.has(ref))) { affected.add(entry.id); changed = true; } } }
+    while (changed) { changed = false; for (const entry of next.entries) { if (affected.has(entry.id) || entry.audienceState !== 'verified' || entry.workspaceId !== scope.workspaceId || entry.sessionId !== scope.sessionId) continue; if ([entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean).some((ref) => affected.has(ref))) { affected.add(entry.id); changed = true; } } }
     for (const entry of next.entries) if (affected.has(entry.id)) entry.audienceState = 'quarantined';
     next.revision += 1;
-    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
-    return { ok: true, audience: target, affectedCount: affected.size, cleanup: 'quarantined' };
+    try { save(next); } catch (error) {
+      if (!protectedRevocations.some((item) => sameRevocation(item, record))) protectedRevocations.push(record);
+      let guardWritten = false;
+      try { writeProtectionGuard(); guardWritten = true; } catch { guardWritten = false; }
+      return { ...fail('diary-persist-failed', String(error?.message ?? error)), audience: target, affectedCount: affected.size, persisted: false, protectedInMemory: true, restartProtected: guardWritten, retryable: true };
+    }
+    protectedRevocations = protectedRevocations.filter((item) => !sameRevocation(item, record));
+    try { writeProtectionGuard(); } catch { /* the main state already carries the durable revocation */ }
+    return { ok: true, audience: target, affectedCount: affected.size, cleanup: 'quarantined', persisted: true, workspaceId: scope.workspaceId, sessionId: scope.sessionId };
   }
 
   function exportBackup(input = {}) {

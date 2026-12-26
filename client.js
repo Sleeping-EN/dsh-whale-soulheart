@@ -981,8 +981,9 @@ const RELEASE_STAGE = "candidate";
         'autonomy.phase.off': '未授权',
         'autonomy.phase.active': '已授权',
         'autonomy.phase.paused': '已暂停',
-        'autonomy.phase.resting': '休息中',
-        'autonomy.phase.needs-attention': '需要处理',
+  'autonomy.phase.resting': '休息中',
+  'autonomy.phase.needs-attention': '需要处理',
+  'autonomy.phase.stop-pending': '停止待写入',
         'autonomy.outcome.quiet': '安静',
         'autonomy.outcome.rest': '休息',
         'autonomy.outcome.resting': '休息中',
@@ -1801,8 +1802,9 @@ const RELEASE_STAGE = "candidate";
         'autonomy.phase.off': 'Not authorized',
         'autonomy.phase.active': 'Authorized',
         'autonomy.phase.paused': 'Paused',
-        'autonomy.phase.resting': 'Resting',
-        'autonomy.phase.needs-attention': 'Needs attention',
+  'autonomy.phase.resting': 'Resting',
+  'autonomy.phase.needs-attention': 'Needs attention',
+  'autonomy.phase.stop-pending': 'Stop pending (not saved)',
         'autonomy.outcome.quiet': 'quiet',
         'autonomy.outcome.rest': 'rest',
         'autonomy.outcome.resting': 'resting',
@@ -4999,7 +5001,7 @@ const RELEASE_STAGE = "candidate";
       async function action(name, payload = {}) {
         await run(async () => {
           const result = await call(`autonomy.${name}`, { ...payload, confirm: true });
-          if (!result?.ok) { setError(result?.code || `autonomy-${name}-failed`); return; }
+          if (!result?.ok) { setError(result?.code || `autonomy-${name}-failed`); await refresh(); if (typeof onRefresh === 'function') onRefresh(); return; }
           setNotice(L('已更新。', 'Updated.')); await refresh(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
@@ -5032,6 +5034,17 @@ const RELEASE_STAGE = "candidate";
             confirmStop ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setConfirmStop(false) }, L('取消停止', 'Cancel stop')) : null),
           confirmStop ? h('p', { className: 'soulheart-source-copy' }, L('停止会撤销授权并取消重试；不会删除日记。', 'Stopping revokes authorization and cancels retries; diary entries are not deleted.')) : null,
           preview ? null : null) : null,
+        view && phase === 'stop-pending' ? h('section', { className: 'soulheart-source-card', role: 'alert' },
+          h('h3', { className: 'soulheart-source-title' }, L('停止尚未写入磁盘', 'Stop not persisted yet')),
+          h('p', { className: 'soulheart-source-copy' }, L('调度与在途调用已先阻止；本机写入失败，重启保护可能不可用。请重试写入确认。', 'Scheduling and in-flight calls are already blocked, but the local write failed; restart protection may be unavailable. Retry the write.')),
+          h('p', { className: 'soulheart-source-footnote' }, `kind=${view.persistencePending?.kind || ''} · persisted=${view.persistencePending?.persisted === true} · restartProtected=${view.persistencePending?.restartProtected === true}`),
+          h('div', { className: 'soulheart-actions' },
+            view.persistencePending?.kind === 'pause' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => action('pause') }, L('重试暂停', 'Retry pause')) : null,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('cancel') }, view.persistencePending?.kind === 'revoke' ? L('重试停止自主', 'Retry stop autonomy') : L('改为停止自主', 'Stop instead')))) : null,
+        view && Array.isArray(view.wishes) && view.wishes.length > 0 ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('许愿（仅记录，不执行，仅当前策略范围）', 'Wishes (recorded, not executed, current policy scope only)')),
+          ...view.wishes.slice(-5).map((wish, index) => h('p', { key: `wish-${index}`, className: 'soulheart-source-copy' },
+            wish.kind === 'idea' ? (wish.text || L('（空想法）', '(empty idea)')) : L(`建议时间越界：${formatDateTime(wish.suggestedDueAtUtcMs, lang)}`, `Out-of-range suggested time: ${formatDateTime(wish.suggestedDueAtUtcMs, lang)}`)))) : null,
         view && ['off', 'needs-attention'].includes(phase) ? h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('授权方案（默认关闭）', 'Authorization policy (off by default)')),
           textField('soulheart-autonomy-workspace', L('工作区', 'Workspace'), workspaceId, setWorkspaceId),

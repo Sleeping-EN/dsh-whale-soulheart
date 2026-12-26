@@ -95,7 +95,7 @@ test('F diary backup restore: revoked audiences and unverified entries never com
   const h = await fixture(t);
   await add(h.service, A, 'REVOKE_ME');
   const backup = await h.service.exportBackup(A);
-  const revoked = await h.service.revokeAudience({ audience: 'owner', confirm: true });
+  const revoked = await h.service.revokeAudience({ ...A, audience: 'owner', confirm: true });
   assert.equal(revoked.ok, true);
   const blocked = await h.service.previewAction('restore', { ...A, backup: backup.backup });
   assert.equal(blocked.ok, true, JSON.stringify(blocked));

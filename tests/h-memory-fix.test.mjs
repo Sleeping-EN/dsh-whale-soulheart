@@ -302,5 +302,13 @@ test('REF-08: reference source metadata can be reserved without becoming a memor
     assert.equal(list.ok, true); assert.equal(list.items.length, 1);
     assert.equal(list.items[0].title, 'REF08 合成参考资料');
     assert.equal(service.view(scope).summary.counts.all, 0, 'reference metadata must not appear as an experience memory');
+    const pkg = service.exportScope(scope).package;
+    assert.equal(pkg.tables.referenceSources.length, 1);
+    const dstRoot = mkroot('ref08dst'); const dst = createHMemoryService({ dataDir: dstRoot, now: () => NOW0 });
+    try {
+      assert.equal(dst.importApply(scope, pkg, { confirm: true, acknowledgeSnapshotRisk: true }).ok, true);
+      assert.equal(dst.listReferences(scope).items[0].title, 'REF08 合成参考资料');
+      assert.equal(dst.view(scope).summary.counts.all, 0);
+    } finally { cleanup(dst, dstRoot); }
   } finally { cleanup(service, root); }
 });

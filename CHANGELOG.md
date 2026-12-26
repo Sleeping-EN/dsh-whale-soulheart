@@ -2,11 +2,25 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前开发候选 **4.7.0**（尚未正式发布）、当前正式版 **4.6.0**、上一正式版 **4.5.0** 与更早的 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.7.1**、上一正式版 **4.7.0**、更早的正式版 **4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.7.1] - 2026-12-26
+
+> **已正式发布。** 轻量发布规范修订；功能继承 4.7.0。固定发布流程为 **功能验收 → 正式化文案 → 最终打包 → 差异专项复审 → 发布**：功能验收通过后才正式化文案，最终打包后只做差异专项复审，复审通过并取得发布许可后发布同一提交与同一 tar，不再重建。同步 4.7.1 版本入口与当前正式状态文案；无运行时功能变化，4.7.0 已发布包与 tag 不变。详见 [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md)、[4.7.1 用户指南](docs/4.7/4.7.1-user-guide.md) 与 [4.7.1 验证记录](docs/4.7/4.7.1-verification.md)。
+
+### Changed
+
+- 发布规范：在 [docs/publishing.md](docs/publishing.md)、[AGENTS.md](AGENTS.md)、[README 维护规范](docs/maintenance/readme-style.md) 与 [版本规则](docs/versioning.md) 中固定五步发布顺序与每步的输入/输出；修正 4.7.0 发布时直接使用原制品留下的当前入口候选措辞。
+- 正式化：当前版本入口、README 中英、用户指南、Release Notes、验证记录、模块状态、Wiki 快照、Locale 描述与 package 白名单更新到 4.7.1；重建 client 的版本与 RELEASE_STAGE。
+- 文档状态与运行时行为分离：4.7.1 只修改发布规范、版本入口、状态文案与由它们触发的客户端构建；`src/core`、`src/host`、F/G 状态结构与既有 G 行为未改。
+
+### Verification
+
+- 功能验收继承 4.7.0（提交 7d31d1e；全量 442 项、R1–R5、公开 npm 隔离安装 20/20），本版不重审功能；4.7.1 的 released 模式 `npm run check` 与最终打包/差异专项复审见 [4.7.1 验证记录](docs/4.7/4.7.1-verification.md) 与外部发布回执。
 
 ## [4.7.0] - 2026-12-26
 
-> **候选，尚未正式发布。** 基于正式版 4.6.0；按 4.7.0 开发任务书实现 G 主动沟通第一阶段：用户委托的 F 本地提醒、独立决策接口、静默/上限/去重与停止保护。详见 [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.md)、[4.7.0 用户指南](docs/4.7/4.7.0-user-guide.md) 与 [4.7.0 验证记录](docs/4.7/4.7.0-verification.md)。
+> **已正式发布（2026-12-26，提交 7d31d1e，按负责人许可直接使用原制品；当时未做正式化提交，4.7.1 起固定正式化流程）。** 基于正式版 4.6.0；按 4.7.0 开发任务书实现 G 主动沟通第一阶段：用户委托的 F 本地提醒、独立决策接口、静默/上限/去重与停止保护。详见 [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.md)、[4.7.0 用户指南](docs/4.7/4.7.0-user-guide.md) 与 [4.7.0 验证记录](docs/4.7/4.7.0-verification.md)。
 
 ### Added
 

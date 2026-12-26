@@ -6,11 +6,27 @@
 
 主页（`README.md` / `README.en.md`）的结构、双语同步、图片和版本入口，统一遵循 [README / GitHub 主页维护规范](maintenance/readme-style.md)。发布说明与候选版本也要遵循其中的版本与图片规则。
 
+## 固定发布流程（自 4.7.1 起）
+
+发布顺序固定为：
+
+**功能验收 → 正式化文案 → 最终打包 → 差异专项复审 → 发布**
+
+不得跳步、换序，也不得在差异专项复审通过后修改文件、重建或替换同一版本的 tar。
+
+1. **功能验收**：对候选实现与修复做功能、行为、可靠性和隔离验证，记录被验收的提交、差异与证据。未通过不得进入正式化文案。通过之后只在功能范围内修复，不再夹带新的状态/文案改动。
+2. **正式化文案**：功能验收通过后，将 README、Release Notes、用户指南、验证记录、docs 导航、ROADMAP、模块状态、CHANGELOG、Locale 描述与 Wiki 源快照切换为当前正式状态并清除当前入口的候选措辞；按 `package.json` 重建 client（`RELEASE_STAGE` 由 Release Notes 状态判定），运行 released 模式的 `npm run check`。这一步只允许发布状态、版本入口、说明及其触发的构建变化，不改变运行时行为。
+3. **最终打包**：只在正式化提交上执行 `npm pack` 与 `npm publish --dry-run`，记录提交、文件数、字节数和 SHA-256，并生成「已验收候选 → 正式化提交」的差异清单。这份 tgz 是唯一被复审、也是下一步被发布的制品。
+4. **差异专项复审**：复审对象是第 2 步相对第 1 步的差异、以及第 3 步最终 tar 的身份（提交、文件数、SHA-256、白名单与测试）。只确认没有隐藏运行时变化、正式化文案/状态/版本入口一致、最终包对应正式化提交；已通过的功能验收不重审。未通过则回到对应步骤修复并重新打包。复审通过后锁定提交和 tar，之后不得再改或重建。
+5. **发布**：取得明确的发布许可且差异专项复审通过后，才执行 push、tag、npm publish 与 GitHub Release。发布必须使用第 3 步锁定的同一提交与同一 tar（不重打包）；随后按「发布后核对」验证 registry、资产摘要、CI 与全新隔离安装。
+
+下面的操作步骤是实现这五步的细节；如与本节的顺序冲突，以本节为准。
+
 ### 当前版本入口检查（4.3.1 发布的教训）
 
 - 当前版本的指南、Release Notes、安装命令、源码链接和 Release/npm 链接必须由 `package.json.version` 经 `scripts/lib/release-info.mjs` 派生；不要把旧版用户指南（如 `docs/4.2/4.2.0-user-guide.md`）写进 README 或当前入口检查器。旧指南仍保留原名，但明确标为历史资料。
 - 历史记录与当前入口分开维护：不要全局替换旧版本号、旧 Release Notes、已发布 tag 或旧用户指南；只改当前版本入口，同时新增当前版双语文档。
-- 候选与正式状态使用同一版 Release Notes 的中英状态，并由 `scripts/check-release-status.mjs` / `npm run check` 校验。**准备发布时，先把当前 README、用户指南、Release Notes、docs 导航、ROADMAP、模块状态和 Wiki 源快照切换成正式发布文案并清除当前入口的候选措辞，再跑一次全量检查**；候选期的通过不代表 released 模式通过。
+- 候选与正式状态使用同一版 Release Notes 的中英状态，并由 `scripts/check-release-status.mjs` / `npm run check` 校验。**正式化文案必须是功能验收后的独立一步（见上面的固定流程第 2 步），而且必须在最终打包之前完成**：把当前 README、用户指南、Release Notes、docs 导航、ROADMAP、模块状态和 Wiki 源快照切换成正式发布文案并清除当前入口的候选措辞，再跑 released 模式的全量检查；候选期的通过不代表 released 模式通过。
 - 每次改版本入口检查，都新增反向测试：旧安装命令、旧源码 zip、错误的当前指南链接、版本号变化后的动态期望、正式发布后仍残留候选措辞。测试用临时 fixture，不修改真实发布记录。
 - 发布候选用独立的 `DSH_HOME`、全新 profile 和空 workspace 从 README 当前入口 → 当前用户指南 → 候选 tar 走一遍新用户流程：安装、初始化、C 用户自述新增/预览/确认、Agent 动态开关；只使用合成数据并核对磁盘回读。
 - 正式发布后先用 GitHub API/publish 结果和 npm registry 复核 main、annotated tag、Release（非草稿）、附件 SHA-256、npm latest 与 tarball SHA-256，并等待 main CI 的 Linux/Windows 全部成功；再用全新隔离 profile 从公开 npm 版本安装并核对文件/功能。Wiki 导航和 Scope 快照也要在发布后同步公开版本。

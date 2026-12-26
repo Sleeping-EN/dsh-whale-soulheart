@@ -10,6 +10,8 @@
 4. 提交前运行 `npm run check`。其中包含 [README 结构检查](../../scripts/check-readme.mjs)、文档链接检查、构建检查与测试。
 5. 不要每发一版就在 README 顶部追加一段旧版介绍。完整版本历史放 [CHANGELOG](../../CHANGELOG.md) 与 Releases，技术细节放 `docs/`，教程放 Wiki。
 
+发布流程固定为 **功能验收 → 正式化文案 → 最终打包 → 差异专项复审 → 发布**（见 [发布清单](../publishing.md)）。正式化文案只能在功能验收通过后、最终打包前进行；最终打包之后只做差异专项复审，不再改文案或重打包。
+
 DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读取本规范。没有 DSH 自动读取机制的环境仍须靠本规范和 `npm run check` 持续执行；检查通过与“内容正确”不是一回事。
 
 ## 固定主结构
@@ -75,7 +77,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 
 - 唯一版本来源是 `package.json` 的 `version`；`CHANGELOG.md` 的最新标题必须与它一致（现有 `scripts/check-docs.mjs` 已保护这一点）。
 - README 的中英文顶部都包含当前版本 GitHub Release 链接、对应的版本化 npm 链接、同一版本号的安装示例，以及同版本源码 zip 链接。顶部身份区只放当前版本，不能出现第二个 Release 链接。
-- 发布前把 `docs/<major.minor>/<version>-release-notes.md`、`docs/<major.minor>/<version>-user-guide.md` 与对应 `.en.md` 准备成当前候选；正式发布后再核对 GitHub Release、npm 与 tag 的公开链接。候选期间的链接可以尚未生效，但不能把候选写成已发布事实。
+- 功能验收通过后、最终打包前，把 `docs/<major.minor>/<version>-release-notes.md`、`docs/<major.minor>/<version>-user-guide.md` 与对应 `.en.md` 正式化成当前正式发布文案并运行 released 模式检查；最终打包后只做差异专项复审，不再修改文案或重建 tar。GitHub Release、npm 与 tag 的公开链接在发布实际完成后核对。
 - 当前用户指南、Release Notes、Release/npm/源码链接和安装命令统一由 `scripts/lib/release-info.mjs` 从 `package.json.version` 派生；`check-readme.mjs` 与 `check-release-status.mjs` 使用这些派生值。不得把 `docs/4.2/4.2.0-user-guide.md` 这类历史指南写成当前入口，旧版本手册保留原文件名仅作历史。
 - 更新版本时同步 `package.json` / lock / 构建产物（按项目既有构建方式），并确认 `CHANGELOG`、README、版本说明与 `docs/README.md` 的表述不矛盾。历史发布的 tag、Release Notes 与 `v4.2.0` 旧指南文件名不要改写。
 - 不要为了版本数字整齐改历史指南文件名（例如 `docs/4.2/4.2.0-user-guide.md` 保留原名）。正式发布前不得擅自推送、打标签、发布 npm/Release 或改 Wiki。

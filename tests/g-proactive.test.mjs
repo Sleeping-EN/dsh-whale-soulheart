@@ -579,6 +579,22 @@ test('G review R3: a drop is a durable per-event terminal decision across refres
   view = await q.reopen().view(A);
   assert.equal(view.reminders.length, 0, 'a dropped quiet event must not be delivered after quiet ends');
 
+  for (const [name, limits, blockedId, afterReset] of [
+    ['daily', { daily: 1 }, 'drop-daily', T0 + 24 * 3600000],
+    ['weekly', { weekly: 1 }, 'drop-weekly', T0 + 8 * 24 * 3600000],
+  ]) {
+    const cap = await fakeFixture(t);
+    await enable(cap.service, A, makePolicy(A, { limits, defer: 'drop' }));
+    cap.addReview(A, `${name}-first`, T0);
+    view = await cap.service.view(A); assert.equal(view.reminders.length, 1);
+    cap.addReview(A, blockedId, T0 + 1000); cap.setNow(T0 + 1000);
+    view = await cap.service.view(A); assert.equal(view.reminders.length, 1);
+    assert.ok(view.events.some((event) => event.decision === 'drop' && event.reason === `${name}-limit`));
+    cap.setNow(afterReset);
+    view = await cap.reopen().view(A);
+    assert.equal(view.reminders.length, 1, `a dropped ${name}-limit event must not revive after the period resets`);
+  }
+
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-g-r3-f-'));
   t.after(() => fsp.rm(dir, { recursive: true, force: true }));
   let fclock = T0;

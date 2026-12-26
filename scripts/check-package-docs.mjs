@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ALLOWED_DOCS = new Set([
   'docs/README.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.png',
-  'docs/a-h-module-status.md', 'docs/document-mode.md', 'docs/credits.md', 'docs/credits.en.md',
+  'docs/a-h-module-status.md', 'docs/document-mode.md', 'docs/local-tools.md', 'docs/dual-modes.md', 'docs/credits.md', 'docs/credits.en.md',
   'docs/versioning.md', 'docs/publishing.md', 'docs/maintenance/readme-style.md',
   'docs/4.4/4.4.1-user-guide.md', 'docs/4.4/4.4.1-user-guide.en.md',
   'docs/4.4/4.4.1-release-notes.md', 'docs/4.4/4.4.1-release-notes.en.md',
@@ -40,7 +40,7 @@ export const ALLOWED_DOCS = new Set([
 export const REQUIRED_PACKAGE_FILES = [
   'README.md', 'README.en.md', 'CHANGELOG.md', 'ROADMAP.md', 'CONTRIBUTING.md', 'LICENSE', 'AGENTS.md',
   'docs/README.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.png',
-  'docs/a-h-module-status.md', 'docs/document-mode.md', 'docs/credits.md', 'docs/credits.en.md',
+  'docs/a-h-module-status.md', 'docs/document-mode.md', 'docs/local-tools.md', 'docs/dual-modes.md', 'docs/credits.md', 'docs/credits.en.md',
   'docs/versioning.md', 'docs/publishing.md', 'docs/maintenance/readme-style.md',
   'docs/4.4/4.4.1-user-guide.md', 'docs/4.4/4.4.1-user-guide.en.md',
   'docs/4.4/4.4.1-release-notes.md', 'docs/4.4/4.4.1-release-notes.en.md',

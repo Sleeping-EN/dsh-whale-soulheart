@@ -1,6 +1,6 @@
 /**
  * Plugin-side view of the shared module manifest. The canonical definitions
- * live in protocol/modules.json so Document Mode does not depend on this file.
+ * live in protocol/modules.json so local file tooling does not depend on this file.
  */
 import { readFileSync } from 'node:fs';
 import { validateModulesManifest } from '../../protocol/validate-modules.mjs';

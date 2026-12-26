@@ -7,7 +7,8 @@
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、最快安装路径与能力概览。
 - [4.7.1 用户指南](4.7/4.7.1-user-guide.md) · [English](4.7/4.7.1-user-guide.en.md) — 当前安装、G 本地提醒、授权预览、停止与回退。
 - [4.7.1 Release Notes](4.7/4.7.1-release-notes.md) · [English](4.7/4.7.1-release-notes.en.md) — 发布流程规范修订、兼容性与边界。
-- [Document Mode](document-mode.md) — 不安装 DSH，独立管理本地状态文件。
+- [Document Mode](document-mode.md) — 用完整提示词配置 DSH，无需安装 Soulheart 插件。
+- [双模式：能力差异与验收标准](dual-modes.md) — 文档版与插件版的定位、能力边界与各自独立验收。
 
 **新读者阅读顺序**：先看 [README](../README.md)，再按当前用户指南了解 G 本地提醒、升级、F 日记、自主授权与停止、数据位置和回退。永久删除不会自动清除已有备份或已导出的副本；所有写入仍须预览和确认。旧版 3.x 指南不在本页列出，已在历史档案中保留。
 
@@ -24,7 +25,7 @@
 ## 数据与安全
 
 - [4.7.1 用户指南](4.7/4.7.1-user-guide.md) 的“升级与安全”“G 本地提醒”“停止、失效与数据”说明 G 的本地数据、关联 F 授权、限额与停止/回退后果；4.6 的“F 日记”“自主行为”仍见 [4.6.0 用户指南](4.6/4.6.0-user-guide.md)。
-- [Document Mode](document-mode.md) — 无 DSH 的独立文件管理和备份边界。
+- [Document Mode](document-mode.md) — 按愿望生成运行规则。另见[本地文件管理和备份](local-tools.md)。
 - [A–I 模块状态](a-h-module-status.md) — 读取失败时保留未知，不推断为未启用。
 - 本包不包含凭据、真实用户状态或 QA 私有材料；请勿把私人 `rhythm.json`、任务 id、会话或密钥提交到公开位置。
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Soulheart Document Mode local UI.
+ * Soulheart Local Tools local UI.
  *
  * A Node-only, loopback HTTP server plus one self-contained page. It never
  * imports DSH host/plugin code. Writes go through the same state validator,
  * state-file lock/backup/atomic-write primitive and content revision checks as
- * the Document Mode CLI.
+ * the Local Tools CLI.
  */
 import http from 'node:http';
 import path from 'node:path';
@@ -332,7 +332,7 @@ const HTML = String.raw`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Soulheart · Document Mode</title>
+<title>Soulheart · Local Tools</title>
 <style>
 :root{color-scheme:light;--ink:#18232e;--muted:#596674;--line:#d6dee7;--bg:#f5f7fa;--card:#ffffff;--brand:#315eac;--brand-soft:#e8efff;--ok:#1e6b4b;--okbg:#e9f6ee;--warn:#805217;--warnbg:#fff4dd;--err:#8c2f2f;--errbg:#fdeeee;--radius:14px}
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
@@ -354,7 +354,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="eyebrow">SOULHEART · DOCUMENT MODE</div><h1>本地数据面板</h1><p>不需要 DSH。只读写你指定的本地文件；不会自动迁移、覆盖或启用未实现的功能。</p></div></header>
+<header><div class="wrap"><div class="eyebrow">SOULHEART · LOCAL TOOLS</div><h1>本地数据面板</h1><p>不需要 DSH。只读写你指定的本地文件；不会自动迁移、覆盖或启用未实现的功能。</p></div></header>
 <main class="wrap">
     <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
     <div class="row"><a class="linkButton" href="mood">打开 C 心情页面（独立账本）</a></div>
@@ -425,7 +425,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
       <div class="row"><button id="restoreBtn" class="primary">确认恢复这个备份</button><button id="restoreCancelBtn">取消</button></div>
     </div>
   </section>
-  <footer>本机运行 · 仅监听 127.0.0.1 · 每次启动随机访问地址。关闭运行此页面的终端窗口即停止服务。Document Mode 的 import/export 等高级操作仍可用命令行。</footer>
+  <footer>本机运行 · 仅监听 127.0.0.1 · 每次启动随机访问地址。关闭运行此页面的终端窗口即停止服务。Local Tools 的 import/export 等高级操作仍可用命令行。</footer>
 </main>
 <script>
 (function(){
@@ -516,7 +516,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
     var st = snap.state.status, pill = $('statePill');
     pill.textContent = STATE_LABEL[st] || st; pill.className = 'pill ' + (st === 'ok' ? 'ok' : (st === 'missing' ? 'warn' : 'err'));
     var rt = snap.readiness.runtime || {};
-    $('envLine').textContent = '环境：Node ' + ((rt.node && rt.node.version) || '未知') + ' · ' + ((rt.platform && rt.platform.name) || '未知') + ' · 本地就绪判断：' + snap.readiness.overall + ' · Document Mode 不需要 DSH';
+    $('envLine').textContent = '环境：Node ' + ((rt.node && rt.node.version) || '未知') + ' · ' + ((rt.platform && rt.platform.name) || '未知') + ' · 本地就绪判断：' + snap.readiness.overall + ' · Local Tools 不需要 DSH';
     $('missingCard').classList.add('hidden'); $('invalidCard').classList.add('hidden'); $('readyCard').classList.add('hidden');
     $('backupsCard').classList.remove('hidden'); drawBackups(); drawRestore();
     if(st === 'missing'){
@@ -607,7 +607,7 @@ function sendMoodHtml(res) {
 }
 
 /**
- * Create a loopback Document Mode UI server.
+ * Create a loopback Local Tools UI server.
  * @param {{ filePath: string, token?: string, host?: string, port?: number, workspaceRoot?: string, moodDataRoot?: string }} options
  */
 export async function createDocumentUiServer(options = {}) {
@@ -615,7 +615,7 @@ export async function createDocumentUiServer(options = {}) {
     throw new Error('filePath is required');
   }
   const host = options.host ?? '127.0.0.1';
-  if (!['127.0.0.1', '::1'].includes(host)) throw new Error('Document Mode UI only binds to loopback');
+  if (!['127.0.0.1', '::1'].includes(host)) throw new Error('Local Tools UI only binds to loopback');
   let activeFile = path.resolve(options.filePath);
   const token = typeof options.token === 'string' && options.token.length > 0 ? options.token : randomBytes(24).toString('hex');
   const base = `/t/${token}`;
@@ -772,7 +772,7 @@ async function main() {
   try { options = parseCli(process.argv.slice(2)); }
   catch (error) { console.error(error.message); console.error('Usage: node scripts/document-mode-ui.mjs [file] [--port N] [--open] [--workspace-root DIR]'); process.exitCode = 2; return; }
   const ui = await createDocumentUiServer({ filePath: options.filePath, port: options.port, workspaceRoot: options.workspaceRoot ?? undefined });
-  console.log('Soulheart Document Mode UI — 本机运行，不需要 DSH');
+  console.log('Soulheart Local Tools UI — 本机运行，不需要 DSH');
   console.log(`数据文件: ${ui.filePath}`);
   console.log('请打开下面的地址（保持此窗口开启；关闭窗口即停止服务）:');
   console.log(ui.url);

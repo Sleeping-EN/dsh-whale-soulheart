@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Soulheart Document Mode needs Node.js 22 or newer.
+  echo Soulheart Local Tools needs Node.js 22 or newer.
   echo Install Node.js from https://nodejs.org/ then double-click this file again.
   pause
   exit /b 1
@@ -21,6 +21,6 @@ if defined SOULHEART_NO_OPEN (
 )
 if errorlevel 1 (
   echo.
-  echo The local Document Mode UI stopped with an error.
+  echo The Local Tools UI stopped with an error.
   pause
 )

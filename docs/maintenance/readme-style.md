@@ -22,7 +22,7 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 | --- | --- | --- | --- | --- |
 | 1 | `readme:section identity` | `# Soulheart` | `# Soulheart` | 项目标识、短标语、语言切换、安装指南与 Wiki 导航、一段产品说明、当前版本、npm、许可证 |
 | 2 | `readme:section experience` | `## 从一次心跳开始` | `## Starting with one heartbeat` | 一个真实场景、一张可读的实机图、默认行为与授权边界 |
-| 3 | `readme:section quickstart` | `## 选一种方式开始` | `## Choose how to begin` | DSH 插件与独立文档两条路径的前提、第一步、成功表现和完整指南 |
+| 3 | `readme:section quickstart` | `## 选一种方式开始` | `## Choose how to begin` | DSH 原生插件与 DSH 长提示词文档两条路径的前提、第一步、成功表现和完整指南 |
 | 4 | `readme:section capabilities` | `## 今天能做什么，接下来想做什么` | `## What works today, and what comes next` | 已可用、部分可用、研究/实验、规划分开写；链接模块状态、路线、协议与文档目录 |
 | 5 | `readme:section origin` | `## 最初的 600 字` | `## The first 600 characters` | 起源故事、Ethostella 与他的 Ethos、海星与小汐、完整 Credits 入口 |
 | 6 | `readme:section community` | `## 一起参与` | `## Get involved` | Issues、Discussions、贡献指南、作者社区链接、MIT 与署名 |
@@ -46,7 +46,8 @@ DSH 项目会话由仓库根 [AGENTS.md](../../AGENTS.md) 提示在编辑前读�
 ### 3 快速开始
 
 - DSH 路径：写明 Windows 已验证的 DSH 版本；安装示例必须使用当前版本；说明启用后侧栏会出现 Soulheart、在“数据源”选择或创建文件，并链接完整指南。
-- 独立路径：写明 Node.js 版本、当前版本的源码下载、`init` / `read` 示例、成功时的读回表现，并链接 Document Mode 文档。
+- 文档路径：交给 DSH 阅读 → 按需预览 → 确认 → 验证。无需安装插件，支持长期独立使用。
+- 可选本地工具：写明 Node.js 版本、当前版本的源码下载、`init` / `read` 示例、成功时的读回表现，并链接 Document Mode 文档。
 - 不要把用户状态文件示例写成真实数据；提醒不要提交私人状态文件。
 
 ### 4 能力与路线

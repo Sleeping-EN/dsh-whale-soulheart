@@ -1,5 +1,5 @@
 /**
- * Shared, read-only readiness assessment for both Document Mode and the
+ * Shared, read-only readiness assessment for both local file tooling and the
  * Plugin Mode Host. It never writes or creates a state file. Callers supply
  * real runtime/state observations; this module only classifies them.
  */
@@ -27,7 +27,7 @@ function plainRecord(value) {
  * Classify the DSH requirement using the same rules as DSH's own
  * evaluatePluginCompatibility: engines.dsh decides alone when present,
  * otherwise all @deepseek-ai/dsh* peer ranges apply. Prereleases participate
- * (includePrerelease: true). Document Mode never requires DSH, so this is
+ * (includePrerelease: true). local file tooling never requires DSH, so this is
  * informational there; Plugin Mode uses it for warnings.
  */
 export function evaluateDshCompatibility({ engines = {}, peerDependencies, runtimeVersion = null } = {}) {
@@ -77,7 +77,7 @@ export function evaluateDshCompatibility({ engines = {}, peerDependencies, runti
 }
 
 /**
- * Collect runtime facts without throwing. DSH is optional (Document Mode is
+ * Collect runtime facts without throwing. DSH is optional (local file tooling is
  * independent); its version is read from the installed CLI manifest only when
  * that manifest is readable. npm is not required at runtime; its version is
  * reported only when npm itself supplied it in npm_config_user_agent.

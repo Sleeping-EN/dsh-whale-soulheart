@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Soulheart Document Mode CLI. It runs on Node alone (no DSH plugin or host),
+ * Soulheart Local Tools CLI. It runs on Node alone (no DSH plugin or host),
  * uses the shared protocol validator, and writes through the same canonical
  * path/lock/atomic-write primitive as the plugin. Unknown fields are retained.
  */
@@ -15,7 +15,7 @@ import { defaultSettingsPath } from '../src/host/settings-store.js';
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const packageMetadata = JSON.parse(await fsp.readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const USAGE = `Soulheart Document Mode — no DSH plugin required
+const USAGE = `Soulheart Local Tools — no DSH plugin required
 
 Usage:
   node scripts/document-mode.mjs status [file] [--json]
@@ -36,7 +36,7 @@ Notes:
   - set/init/import/export use a backup + atomic write + readback for existing data.
   - import never overwrites; export only overwrites with the explicit --overwrite flag.
   - backups lists matching state backups; restore writes a validated backup back with a revision check and makes a new backup.
-  - mood reads the C user/Agent mood ledgers for the workspace rooted at the data file directory (or --workspace-root). mood-action previews without writing; rerun the same command with --confirm to apply, or --confirm-permanent-delete for user-purge only. Use the Document Mode UI for the full guided mood workflow.
+  - mood reads the C user/Agent mood ledgers for the workspace rooted at the data file directory (or --workspace-root). mood-action previews without writing; rerun the same command with --confirm to apply, or --confirm-permanent-delete for user-purge only. Use the Local Tools UI for the full guided mood workflow.
   - user extensions are validated separately: node scripts/check-extension.mjs <file>`;
 
 function fail(message, code = 1) {
@@ -159,13 +159,13 @@ async function statusCommand(args) {
     return;
   }
 
-  console.log('Soulheart Document Mode — readiness');
+  console.log('Soulheart Local Tools — readiness');
   console.log(`Overall: ${readiness.overall}`);
   console.log(`Data: ${readiness.data.status}${target ? ` — ${target}` : ' (no file supplied)'}`);
   if (stateIssues.length > 0) console.log(`Issues: ${shortIssues(stateIssues)}`);
   console.log(`Node: ${readiness.runtime.node.version ?? 'unknown'} (${readiness.runtime.node.supported ? 'supported' : 'needs Node 22 or newer'})`);
   console.log(`Platform: ${readiness.runtime.platform.name ?? 'unknown'} ${readiness.runtime.platform.arch ?? ''} (${readiness.runtime.platform.tested ? 'tested' : 'not yet verified'})`);
-  console.log(`DSH: ${readiness.runtime.dsh?.detected ?? 'not detected'} (Document Mode does not require DSH)`);
+  console.log(`DSH: ${readiness.runtime.dsh?.detected ?? 'not detected'} (Local tools do not require DSH)`);
   console.log(`Next: ${readiness.nextStep.kind}`);
   if (readiness.initialize.available) {
     console.log(`Suggested command: node scripts/document-mode.mjs init "${readiness.initialize.suggestedPath}"`);

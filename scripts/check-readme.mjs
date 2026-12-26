@@ -275,6 +275,13 @@ for (const lang of languageDocs) {
   }
 
   const quickstartSource = doc.raw;
+  const modePath = path.join(root, 'docs/document-mode.md');
+  const prompt = fs.existsSync(modePath) ? fs.readFileSync(modePath, 'utf8') : '';
+  if (!prompt.includes('给正在读这份文档的 DSH 助手') || !prompt.includes('个人运行提示词') ||
+      !prompt.includes('无需安装 Soulheart 插件') || !prompt.includes('新会话') ||
+      /无需 DSH 的独立使用方式|不连接 DSH、不需要安装插件/.test(prompt)) {
+    fail(doc.file, 'Document Mode 需要直接交给 DSH 的配置提示词、预览和新会话验证说明');
+  }
   if (!quickstartSource.includes(`dsh plugin --profile <profile> add dsh-whale-soulheart@${version}`)) {
     fail(doc.file, `快速开始的 DSH 安装示例没有使用当前版本 dsh-whale-soulheart@${version}`);
   }
@@ -289,11 +296,21 @@ for (const lang of languageDocs) {
   if (wrongZipVersions.length > 0) {
     fail(doc.file, `包含非当前版本的源码 zip 链接：${JSON.stringify(wrongZipVersions)}`);
   }
+  const startBlock = quickstartSource.split('<!-- readme:section quickstart -->')[1]?.split('<!-- readme:section')[0] ?? '';
+  if (!/\]\(docs\/document-mode\.md\)/.test(startBlock) || !/提示词|configuration prompt/i.test(startBlock) || !/预览|preview/i.test(startBlock) || !/DSH/.test(startBlock)) {
+    fail(doc.file, '缺少 DSH 长提示词文档入口或配置预览');
+  }
+  if (!/\]\(docs\/dual-modes\.md\)/.test(startBlock)) {
+    fail(doc.file, '缺少双模式能力差异与验收标准入口');
+  }
+  if (/没有 DSH 时可用独立文档模式|独立文档模式不连接 DSH|Without DSH, you can still use Document Mode|Document Mode does not connect to DSH/i.test(quickstartSource)) {
+    fail(doc.file, '本地文件工具不能代替 DSH 文档模式');
+  }
   if (!quickstartSource.includes('Node.js 22')) {
     fail(doc.file, '快速开始缺少 Node.js 22 前提');
   }
   if (!quickstartSource.includes('document-mode.mjs init') || !quickstartSource.includes('document-mode.mjs read')) {
-    fail(doc.file, '快速开始时缺少 Document Mode 的 init/read 示例');
+    fail(doc.file, '快速开始时缺少 本地文件工具的 init/read 示例');
   }
   if (!quickstartSource.includes('0.3.0-rc.4') || !quickstartSource.includes('0.3.0-rc.5')) {
     fail(doc.file, '快速开始缺少已验证的 DSH 版本（0.3.0-rc.4 / rc.5）');

@@ -10,7 +10,7 @@ export const MOOD_HTML = String.raw`<!doctype html>
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="small">SOULHEART · DOCUMENT MODE · C</div><h1>C 心情与变化</h1><p>用户自述与 Agent 模拟状态各用独立账本，默认只访问当前数据文件所在的工作区。本页完全本地运行；写入只在预览后确认。</p></div></header>
+<header><div class="wrap"><div class="small">SOULHEART · LOCAL TOOLS · C</div><h1>C 心情与变化</h1><p>用户自述与 Agent 模拟状态各用独立账本，默认只访问当前数据文件所在的工作区。本页完全本地运行；写入只在预览后确认。</p></div></header>
 <main class="wrap">
   <div class="row"><a class="linkButton" href=".">返回本地数据面板</a><button id="refreshBtn" type="button">重新读取</button></div>
   <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>

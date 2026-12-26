@@ -9,7 +9,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.7/4.7.1
 
 ![Soulheart banner: a cyan heartbeat line on a deep blue sea, with a whale holding a heart and the Soulheart wordmark](.github/assets/readme/soulheart-banner.png)
 
-Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Without DSH, you can still use Document Mode.
+Open-source companion plugin for DeepSeek Harness (DSH): routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. Configure DSH with a long prompt in Document Mode or use the native plugin dashboard.
 
 [Current stable **4.7.1** (released 2026-12-26)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.7.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.7.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.en.md)
 
@@ -25,7 +25,7 @@ With quiet 23:00–07:00 and a 60-minute cadence from 22:30, a 23:15 preview pre
 <!-- readme:section quickstart -->
 ## Choose how to begin
 
-### Already using DSH
+### Native plugin in DSH
 
 Replace `<profile>` with your DSH profile name:
 
@@ -37,16 +37,22 @@ After enabling, open **Soulheart** in the sidebar. Choose or create a file in **
 
 **From this page to the key operations**: upgrade and safety, F diary, autonomous authorization and stopping, permission boundaries, data and rollback are covered in the guide above and the [4.7.1 verification record](docs/4.7/4.7.1-verification.md). **Permanent deletion does not clear existing automatic backups or exported copies.**
 
-### Try it locally first
+### Document Mode in DSH
 
-Use Node.js 22 or newer, download and unpack the [v4.7.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.7.1.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Give your DSH assistant the [full configuration prompt](docs/document-mode.md) in the language you prefer. The supplied text is in Chinese. Paste it and ask “Use these instructions, respond in English, keep my current settings and preview the changes first.” Expect a tailored prompt and a plan. No Soulheart installation or separate Node.js command is needed. Verify persistent loading and timers separately.
+
+See the [dual-mode comparison and acceptance criteria](docs/dual-modes.md) for the differences and independent acceptance of each mode.
+
+### Optional local file tools
+
+Use Node.js 22 or newer, download and unpack the [v4.7.1 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.7.1.zip), install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
 node scripts/document-mode.mjs read .\soulheart-demo.json
 ```
 
-`read` reads back and validates what was just written. Document Mode does not connect to DSH or provide a Host timer; see [Document Mode](docs/document-mode.md). Do not commit private state files.
+`read` reads back and validates what was just written. These [local tools](docs/local-tools.md) manage files only and do not start a DSH heartbeat. Do not commit private state files.
 
 <!-- readme:section capabilities -->
 ## What works today, and what comes next

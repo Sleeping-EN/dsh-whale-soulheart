@@ -9,7 +9,7 @@
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
-开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；没有 DSH 时可用独立文档模式。
+开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；文档版通过长提示词配置 DSH，插件版提供原生控制台。
 
 [当前正式版 **4.7.1**（2026-12-26）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.7.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.7.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md)
 
@@ -25,7 +25,7 @@
 <!-- readme:section quickstart -->
 ## 选一种方式开始
 
-### 已经在用 DSH
+### 在 DSH 里使用插件版
 
 把 `<profile>` 换成你的 DSH 配置名称：
 
@@ -37,16 +37,22 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.7.1
 
 **从首页到关键操作**：升级与安全、F 日记、自主授权与停止、权限边界、数据与回退见该指南与 [4.7.1 验证记录](docs/4.7/4.7.1-verification.md)。**永久删除不会自动清除已有自动备份或已导出的副本。**
 
-### 想先在本地试试
+### 在 DSH 里使用文档版
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.7.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.7.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+把[完整配置提示词](docs/document-mode.md)交给 DSH，告诉它「保留已有设置，先给我看方案」。你会得到一份个人运行提示词与配置预览。无需安装 Soulheart 插件或另跑 Node 命令。长期加载和定时任务分别核实。可以一直用文档版。
+
+两种模式的能力差异与各自验收标准见[双模式说明](docs/dual-modes.md)。
+
+### 可选的本地文件工具
+
+准备 Node.js 22 或更高版本，下载并解压 [v4.7.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.7.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
 node scripts/document-mode.mjs read .\soulheart-demo.json
 ```
 
-`read` 会读回并校验刚写入的状态。独立文档模式不连接 DSH、不提供宿主计时器；详见 [Document Mode](docs/document-mode.md)。不要提交私人状态文件。
+`read` 会读回并校验刚写入的状态。这些工具只管理本地文件，不启动 DSH 心跳。详见[本地工具](docs/local-tools.md)。不要提交私人状态文件。
 
 <!-- readme:section capabilities -->
 ## 今天能做什么，接下来想做什么

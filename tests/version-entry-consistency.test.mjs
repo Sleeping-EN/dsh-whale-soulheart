@@ -17,7 +17,7 @@ async function makeFixture(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-readme-fixture-'));
   t.after(() => fsp.rm(dir, { recursive: true, force: true }));
   const files = [
-    'package.json', 'README.md', 'README.en.md', 'CHANGELOG.md',
+    'package.json', 'README.md', 'README.en.md', 'CHANGELOG.md', 'docs/document-mode.md',
     info.releaseNotes, info.releaseNotesEn, info.userGuide, info.userGuideEn,
     '.github/assets/readme/soulheart-banner.png', '.github/assets/readme/soulheart-routine-preview.png', '.github/assets/readme/soulheart-mood-preview.png',
   ];
@@ -106,4 +106,12 @@ test('released status rejects candidate wording left in README/user guide', () =
   for (const file of ['README.md', 'README.en.md', info.userGuide, info.userGuideEn]) {
     assert.ok(released.issues.some((issue) => issue.includes(file) && issue.includes('candidate wording')), `missing candidate-wording failure for ${file}: ${released.issues.join('\n')}`);
   }
+});
+
+test('Document Mode must keep a DSH prompt even when standalone file tooling works', async (t) => {
+  const dir = await makeFixture(t);
+  await fsp.writeFile(path.join(dir, 'docs/document-mode.md'), '# Local CLI only');
+  const result = checkReadme(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Document Mode 需要直接交给 DSH/);
 });

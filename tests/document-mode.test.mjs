@@ -177,7 +177,7 @@ test('Document Mode status reports readiness without writing and guides safe ini
     const human = run(dir, ['status', file]);
     assert.equal(human.code, 0, human.stderr);
     assert.match(human.stdout, /Overall: ready/);
-    assert.match(human.stdout, /Document Mode does not require DSH/);
+    assert.match(human.stdout, /Local tools do not require DSH/);
   });
 });
 

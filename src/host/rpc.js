@@ -331,6 +331,10 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['h.authorityList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authorityList(scope.scope) : scope; };
               handlers['h.authorityResolve'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authorityResolve(scope.scope, payload ?? {}) : scope; };
               handlers['h.authoritySelect'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.authoritySelect(scope.scope, payload ?? {}) : scope; };
+              handlers['h.setMark'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.setMark(scope.scope, payload?.memoryId, payload?.mark) : scope; };
+              handlers['h.clearMark'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.clearMark(scope.scope, payload?.memoryId, payload?.mark) : scope; };
+              handlers['h.referenceRegister'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.registerReference(scope.scope, payload ?? {}) : scope; };
+              handlers['h.referenceList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.listReferences(scope.scope) : scope; };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

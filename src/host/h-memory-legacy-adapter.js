@@ -196,6 +196,7 @@ export function planLegacyImport(store, parsed, { workspaceId, sourceLibraryId =
     const suggestions = [];
     if (status === 'new' || status === 'changed') {
       for (const prior of existingActive) {
+        if (store.activeMarks(prior.id).some((mark) => mark === 'do_not_infer' || mark === 'reference_only')) continue;
         const sim = legacyTextSimilarity(item.text, prior.content);
         if (sim >= 0.55) suggestions.push({ memoryId: prior.id, similarity: Number(sim.toFixed(3)), status: prior.status, hint: 'fuzzy-suggestion-only' });
       }
@@ -296,43 +297,72 @@ export function previewLegacyUndo(store, { batchId, workspaceId }) {
   const batch = store.db.prepare('SELECT * FROM legacy_batches WHERE id=?').get(batchId);
   if (!batch) return { ok: false, code: 'not-found' };
   if (batch.workspace_id !== workspaceId) return { ok: false, code: 'not-found' };
-  if (batch.status !== 'applied') return { ok: false, code: 'batch-not-applied', status: batch.status };
+  if (!['applied', 'partially-undone', 'undo-blocked', 'undone'].includes(batch.status)) return { ok: false, code: 'batch-not-applied', status: batch.status };
   const items = store.db.prepare('SELECT * FROM legacy_items WHERE batch_id=? AND action=? ORDER BY id').all(batchId, 'imported');
   const ids = new Set(items.map((item) => item.memory_id).filter(Boolean));
   const relationRows = store.db.prepare('SELECT from_memory_id,to_memory_id FROM relations').all();
   const sourceRefRows = store.db.prepare('SELECT source_id,memory_id FROM memory_sources').all();
-  const deletable = []; const blocked = [];
+  const deletable = []; const blocked = []; const alreadyRemoved = [];
+  const comparedFields = ['kind', 'subject', 'subject_kind', 'origin_kind', 'audience', 'recall_weight', 'locked', 'archived_at',
+    'epistemic', 'confidence', 'verification', 'importance', 'status', 'valid_from', 'valid_to', 'scope_id', 'current_source_id',
+    'supersedes_id', 'superseded_by_id', 'created_by', 'extraction_actor', 'sensitivity', 'idempotency_key'];
   for (const item of items) {
     const memory = item.memory_id ? store.memoryRow(item.memory_id) : null;
-    if (!memory) { blocked.push({ externalId: item.external_id, memoryId: item.memory_id ?? null, reason: 'already-removed' }); continue; }
-    const edited = sha256(memory.content) !== item.content_hash;
+    if (!memory) { alreadyRemoved.push({ externalId: item.external_id, memoryId: item.memory_id ?? null }); continue; }
+    const reasons = [];
+    if (sha256(memory.content) !== item.content_hash) reasons.push('edited-after-import');
+    if (memory.locked === 1) reasons.push('locked-after-import');
+    const activeReinforcements = store.db.prepare('SELECT COUNT(*) AS n FROM reinforcement_events WHERE memory_id=? AND revoked_at IS NULL').get(item.memory_id).n;
+    if (activeReinforcements > 0) reasons.push('reinforced-after-import');
+    if (memory.status === 'archived') reasons.push('archived-after-import');
+    const versions = store.db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(version_no),0) AS max_no FROM memory_versions WHERE memory_id=?').get(item.memory_id);
+    if (versions.n > 1 || versions.max_no > 1) reasons.push('versions-changed-after-import');
+    const markCount = store.db.prepare('SELECT COUNT(*) AS n FROM memory_marks WHERE memory_id=?').get(item.memory_id).n;
+    if (markCount > 0) reasons.push('marks-changed-after-import');
+    const baseRow = store.db.prepare("SELECT snapshot_json FROM memory_versions WHERE memory_id=? AND reason='legacy-import' ORDER BY version_no LIMIT 1").get(item.memory_id);
+    let baseline = null;
+    try { baseline = baseRow ? JSON.parse(baseRow.snapshot_json) : null; } catch { baseline = null; }
+    if (!baseline) reasons.push('import-baseline-missing');
+    else if (comparedFields.some((field) => JSON.stringify(memory[field] ?? null) !== JSON.stringify(baseline[field] ?? null))) reasons.push('metadata-changed-after-import');
     const externalDep = sourceRefRows.some((row) => row.source_id === item.source_id && row.memory_id !== item.memory_id)
       || relationRows.some((row) => (row.from_memory_id === item.memory_id || row.to_memory_id === item.memory_id)
         && !ids.has(row.from_memory_id === item.memory_id ? row.to_memory_id : row.from_memory_id));
-    if (edited) blocked.push({ externalId: item.external_id, memoryId: item.memory_id, reason: 'edited-after-import' });
-    else if (externalDep) blocked.push({ externalId: item.external_id, memoryId: item.memory_id, reason: 'depended-by-other-memory' });
-    else if (memory.status === 'archived') blocked.push({ externalId: item.external_id, memoryId: item.memory_id, reason: 'archived-after-import' });
+    if (externalDep) reasons.push('depended-by-other-memory');
+    if (reasons.length > 0) blocked.push({ externalId: item.external_id, memoryId: item.memory_id, reason: reasons[0], reasons });
     else deletable.push({ externalId: item.external_id, memoryId: item.memory_id, sourceId: item.source_id });
   }
-  return { ok: true, previewOnly: true, batchId, workspaceId, deletable, blocked,
-    counts: { imported: items.length, deletable: deletable.length, blocked: blocked.length },
-    warning: '撤销只删除该批独占、未改且未被其他记录依赖的 H 记忆；blocked 项保留，原模块与原始对话永不删除。' };
+  return { ok: true, previewOnly: true, batchId, workspaceId, status: batch.status, deletable, blocked, alreadyRemoved,
+    counts: { imported: items.length, deletable: deletable.length, blocked: blocked.length, alreadyRemoved: alreadyRemoved.length },
+    warning: '撤销只删除该批独占、未锁定、无有效加强、版本/元数据/标签未变且未被其他记录依赖的 H 记忆；blocked 项保留，原模块与原始对话永不删除。' };
 }
 
 export function applyLegacyUndo(store, { batchId, workspaceId, actor, confirm = false, now = store.now() } = {}) {
   if (confirm !== true) return { ok: false, code: 'confirmation-required' };
   const preview = previewLegacyUndo(store, { batchId, workspaceId });
   if (!preview.ok) return preview;
-  const removed = []; const at = new Date(now).toISOString();
+  const removed = []; const alreadyRemoved = []; const at = new Date(now).toISOString();
+  const markUndone = store.db.prepare("UPDATE legacy_items SET action='undone', undone_at=? WHERE batch_id=? AND external_id=?");
+  for (const item of preview.alreadyRemoved) {
+    markUndone.run(at, batchId, item.externalId);
+    alreadyRemoved.push(item.externalId);
+  }
   for (const item of preview.deletable) {
-    const result = store.deleteMemory({ memoryId: item.memoryId, actor, confirm: true, purgeSourceCopies: true, reason: 'legacy-batch-undo' });
-    if (!result.ok) { preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: result.code ?? 'delete-failed' }); continue; }
-    store.db.prepare('UPDATE legacy_items SET action=?, undone_at=? WHERE batch_id=? AND external_id=?').run('undone', at, batchId, item.externalId);
+    let result;
+    try { result = store.deleteMemory({ memoryId: item.memoryId, actor, confirm: true, purgeSourceCopies: true, reason: 'legacy-batch-undo' }); }
+    catch (error) { preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: 'delete-failed', detail: String(error?.message || error).slice(0, 200) }); continue; }
+    if (!result.ok) {
+      if (!store.memoryRow(item.memoryId)) { markUndone.run(at, batchId, item.externalId); alreadyRemoved.push(item.externalId); continue; }
+      preview.blocked.push({ externalId: item.externalId, memoryId: item.memoryId, reason: result.code ?? 'delete-failed' }); continue;
+    }
+    markUndone.run(at, batchId, item.externalId);
     removed.push(item.externalId);
   }
-  const status = removed.length === preview.counts.imported ? 'undone' : removed.length > 0 ? 'partially-undone' : 'undo-blocked';
+  const remaining = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='imported'").get(batchId).n;
+  const resolved = store.db.prepare("SELECT COUNT(*) AS n FROM legacy_items WHERE batch_id=? AND action='undone'").get(batchId).n;
+  const status = remaining === 0 ? 'undone' : resolved > 0 ? 'partially-undone' : 'undo-blocked';
   store.db.prepare('UPDATE legacy_batches SET status=?, undone_at=? WHERE id=?').run(status, at, batchId);
-  return { ok: true, batchId, status, removed, blocked: preview.blocked, removedCount: removed.length, blockedCount: preview.blocked.length };
+  return { ok: true, batchId, status, removed, alreadyRemoved, blocked: preview.blocked, removedCount: removed.length,
+    alreadyRemovedCount: alreadyRemoved.length, blockedCount: preview.blocked.length };
 }
 
 export function listLegacyBatches(store, { workspaceId }) {

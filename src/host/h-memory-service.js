@@ -58,7 +58,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const query = typeof input.query === 'string' ? input.query.trim() : '';
     if (!query) return { ok: true, items: [], total: 0 };
-    return store.searchMemory({ actor: workspaceId, query, scopeId: workspaceId, limit: input.limit ?? 20 });
+    return store.searchMemory({ actor: workspaceId, query, scopeId: workspaceId, limit: input.limit ?? 20, includeReferences: input.includeReferences === true });
   }
 
   function detail(scope, memoryId) {
@@ -215,6 +215,27 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return store.selectAuthorityBinding({ workspaceId, subjectKind: input.subjectKind, subjectId: input.subjectId,
       category: input.category, source: input.source, actor: workspaceId, replace: input.replace === true });
   }
+  function setMark(scope, memoryId, mark) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.setMemoryMark({ memoryId, actor: workspaceId, mark });
+  }
+  function clearMark(scope, memoryId, mark) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.clearMemoryMark({ memoryId, actor: workspaceId, mark });
+  }
+  function registerReference(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.registerReferenceSource({ scopeId: workspaceId, actor: workspaceId, title: input.title, locator: input.locator ?? null,
+      digest: input.digest ?? null, note: input.note ?? null });
+  }
+  function listReferences(scope) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return { ok: true, items: store.listReferenceSources(workspaceId) };
+  }
 
   function exportScope(scope) {
     const missing = requireStore(); if (missing) return missing;
@@ -235,6 +256,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       confirmations: (t.confirmations ?? []).filter((c) => c.scope_id === workspaceId),
       reinforcementEvents: (t.reinforcementEvents ?? []).filter((ev) => ids.has(ev.memory_id)),
       tombstones: (t.tombstones ?? []).filter(filterTomb),
+      referenceSources: (t.referenceSources ?? []).filter((r) => r.scope_id === workspaceId),
     } };
     return { ok: true, package: out, counts: store.exportCounts(out) };
   }
@@ -324,5 +346,6 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     deletePreview, deleteMemory, grant, revokeGrant, grants, exportScope, importPreview, importApply, rebuildIndex,
     previewLegacy, applyLegacy, legacyUndoPreview, legacyUndoApply, legacyBatches,
     authorityList, authorityResolve, authoritySelect,
+    setMark, clearMark, registerReference, listReferences,
   };
 }

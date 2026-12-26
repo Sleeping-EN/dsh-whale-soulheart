@@ -15,12 +15,24 @@ const SUBJECT_KINDS = ['user', 'agent', 'shared', 'other'];
 const ORIGIN_KINDS = ['live', 'simulation', 'dream', 'imported'];
 const DEFAULT_AUDIENCE = Object.freeze(['*']);
 const MARKS = ['important', 'temporary', 'do_not_infer', 'no_proactive', 'reference_only'];
-const GRANT_ACTIONS = ['read', 'write', 'confirm', 'delete', 'share', 'mark', 'export', 'context', 'archive', 'reinforce'];
+const GRANT_ACTIONS = ['read', 'write', 'confirm', 'delete', 'share', 'mark', 'export', 'context', 'archive', 'reinforce', 'persist'];
 export const H_MEMORY_REINFORCEMENT_DEFAULT = Object.freeze({ enabled: true, maxWeight: 1, perEvent: 0.1, dailyLimit: 3, cooldownMs: 60 * 60 * 1000 });
 const H_MEMORY_BASE_WEIGHT = 0.5;
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS guard_transactions (tx_id TEXT PRIMARY KEY, committed_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reference_sources (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  locator TEXT,
+  digest TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'reserved',
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY,
   source_kind TEXT NOT NULL,
@@ -319,6 +331,7 @@ export function openHMemoryStore({ rootDir, dbFile = 'h-memory.sqlite', now = ()
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('db_id', crypto.randomUUID());
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('created_at', iso(now()));
     }
+    db.exec(DDL);
     version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
     if (version !== String(H_MEMORY_SCHEMA_VERSION)) throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
     db.exec('PRAGMA journal_mode=WAL;');
@@ -343,6 +356,8 @@ class HMemoryStore {
     this.guardPath = path.join(path.dirname(this.dbPath), 'tombstone-guard.json');
     this.tombstoneGuard = { memory: new Set(), source: new Set(), grant: new Set() };
     this.guardError = null;
+    this.guardFinalizePending = false;
+    this._guardTx = null;
     this.loadTombstoneGuard();
   }
 
@@ -353,15 +368,28 @@ class HMemoryStore {
   meta(key) { return this.db.prepare('SELECT value FROM meta WHERE key=?').get(key)?.value ?? null; }
 
   loadTombstoneGuard() {
+    let pending = null;
     if (fs.existsSync(this.guardPath)) {
       try {
         const data = JSON.parse(fs.readFileSync(this.guardPath, 'utf8'));
-        if (!data || data.version !== 1) throw new Error('unsupported tombstone guard');
+        if (!data || ![1, 2].includes(data.version)) throw new Error('unsupported tombstone guard');
         for (const kind of ['memory', 'source', 'grant']) {
           if (!Array.isArray(data[kind])) throw new Error('invalid tombstone guard');
           for (const id of data[kind]) if (typeof id === 'string') this.tombstoneGuard[kind].add(id);
         }
+        if (data.version === 2 && data.pending) {
+          if (typeof data.pending.txId !== 'string' || !data.pending.entries) throw new Error('invalid pending tombstone guard');
+          pending = data.pending;
+        }
       } catch { this.guardError = 'tombstone-guard-unreadable'; }
+    }
+    if (pending && !this.guardError) {
+      let committed = false;
+      try { committed = Boolean(this.db.prepare('SELECT 1 AS ok FROM guard_transactions WHERE tx_id=?').get(pending.txId)); } catch { committed = false; }
+      if (committed) {
+        for (const kind of ['memory', 'source', 'grant']) for (const id of (pending.entries[kind] ?? [])) this.tombstoneGuard[kind].add(id);
+      }
+      try { this.saveTombstoneGuard(); } catch { this.guardError = 'tombstone-guard-write-failed'; }
     }
     try {
       for (const row of this.db.prepare('SELECT kind,object_id FROM tombstones').all()) {
@@ -375,22 +403,66 @@ class HMemoryStore {
 
   saveTombstoneGuard() {
     if (this.guardError) return;
-    const data = { version: 1, memory: [...this.tombstoneGuard.memory].sort(), source: [...this.tombstoneGuard.source].sort(), grant: [...this.tombstoneGuard.grant].sort() };
+    this.writeTombstoneGuard();
+  }
+
+  writeTombstoneGuard(pending = null) {
+    const data = { version: 2, memory: [...this.tombstoneGuard.memory].sort(), source: [...this.tombstoneGuard.source].sort(), grant: [...this.tombstoneGuard.grant].sort() };
+    if (pending) {
+      data.pending = { txId: pending.txId, at: this.nowIso(), entries: {
+        memory: [...pending.entries.memory].sort(), source: [...pending.entries.source].sort(), grant: [...pending.entries.grant].sort(),
+      } };
+    }
     const tmp = `${this.guardPath}.${process.pid}.tmp`;
-    try { fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8'); fs.renameSync(tmp, this.guardPath); }
-    catch (error) { try { fs.rmSync(tmp, { force: true }); } catch {} throw error; }
+    let fd = null;
+    try {
+      fd = fs.openSync(tmp, 'w'); fs.writeFileSync(fd, JSON.stringify(data, null, 2) + '\n', 'utf8'); fs.fsyncSync(fd); fs.closeSync(fd); fd = null;
+      fs.renameSync(tmp, this.guardPath);
+      try { const dir = fs.openSync(path.dirname(this.guardPath), 'r'); fs.fsyncSync(dir); fs.closeSync(dir); } catch { /* directory fsync is not available on every Windows volume */ }
+    } catch (error) { if (fd !== null) try { fs.closeSync(fd); } catch {} try { fs.rmSync(tmp, { force: true }); } catch {} throw error; }
   }
 
   rememberDeletion(kind, id) {
     if (!this.tombstoneGuard[kind]) return;
-    this.tombstoneGuard[kind].add(id);
-    this.saveTombstoneGuard();
+    if (this.guardError) throw new Error('tombstone-guard-unavailable');
+    if (!this._guardTx) throw new Error('tombstone-guard-outside-transaction');
+    this._guardTx.entries[kind].add(id);
   }
 
   tx(fn) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try { const result = fn(); this.db.exec('COMMIT'); return result; }
-    catch (error) { try { this.db.exec('ROLLBACK'); } catch { /* ignore */ } throw error; }
+    if (this._guardTx) throw new Error('nested-transaction-not-supported');
+    const txId = `gtx_${crypto.randomUUID()}`;
+    const entries = { memory: new Set(), source: new Set(), grant: new Set() };
+    this._guardTx = { txId, entries };
+    let pendingWritten = false;
+    try {
+      this.db.exec('BEGIN IMMEDIATE');
+      const result = fn();
+      const hasPending = entries.memory.size > 0 || entries.source.size > 0 || entries.grant.size > 0;
+      if (hasPending) {
+        if (this.faults.failNextGuardWrite) { this.faults.failNextGuardWrite = false; throw new Error('injected-guard-write-failure'); }
+        this.writeTombstoneGuard({ txId, entries });
+        pendingWritten = true;
+        this.db.prepare('INSERT OR REPLACE INTO guard_transactions(tx_id, committed_at) VALUES (?,?)').run(txId, this.nowIso());
+        if (this.faults.failNextDbCommit) { this.faults.failNextDbCommit = false; throw new Error('injected-db-commit-failure'); }
+      }
+      this.db.exec('COMMIT');
+      if (hasPending) {
+        for (const kind of ['memory', 'source', 'grant']) for (const id of entries[kind]) this.tombstoneGuard[kind].add(id);
+        if (this.faults.failNextGuardFinalizeWrite) { this.faults.failNextGuardFinalizeWrite = false; this.guardFinalizePending = true; }
+        else {
+          try { this.saveTombstoneGuard(); this.guardFinalizePending = false; }
+          catch { this.guardFinalizePending = true; }
+        }
+      }
+      return result;
+    } catch (error) {
+      try { this.db.exec('ROLLBACK'); } catch { /* ignore */ }
+      if (pendingWritten) {
+        try { this.saveTombstoneGuard(); } catch { this.guardError = 'tombstone-guard-cleanup-failed'; }
+      }
+      throw error;
+    } finally { this._guardTx = null; }
   }
 
   audit({ actor, action, objectId = null, grantId = null, scopeId = null, reason = null, before = null, after = null }) {
@@ -656,7 +728,7 @@ class HMemoryStore {
     return { ok: true, memory: clone(memory), evidence: this.evidenceFor(memoryId) };
   }
 
-  searchMemory({ actor, query, scopeId = null, purpose = null, contextAudience = null, includeHistory = false, limit = 20, action = 'read' }) {
+  searchMemory({ actor, query, scopeId = null, purpose = null, contextAudience = null, includeHistory = false, includeReferences = false, limit = 20, action = 'read' }) {
     if (typeof query !== 'string' || !query.trim()) return { ok: true, items: [], total: 0 };
     if (scopeId && !this.hasPermission(actor, scopeId, action, purpose)) return { ok: true, items: [], total: 0 };
     const parsed = queryTerms(query);
@@ -682,6 +754,7 @@ class HMemoryStore {
 
     let rows = this.db.prepare("SELECT * FROM memories WHERE status='active'" + (scopeId ? ' AND scope_id=?' : '')).all(...(scopeId ? [scopeId] : []));
     rows = rows.filter((row) => this.canAccessMemory(actor, row, { action, purpose, contextAudience }));
+    if (includeReferences !== true) rows = rows.filter((row) => !this.activeMarks(row.id).includes('reference_only'));
     let usedFts = false;
     let ftsNote = null;
     if (!parsed.hasCjk) {
@@ -706,7 +779,7 @@ class HMemoryStore {
       const ageDays = Math.max(0, (this.now() - Date.parse(row.created_at)) / 86400000);
       const decay = row.locked ? 1 : Math.max(0.5, 1 / (1 + ageDays / 365));
       const score = baseScore * (0.75 + weight * 0.5) * decay;
-      items.push({ memory: clone(row), score, evidence: this.evidenceFor(row.id) });
+      items.push({ memory: { ...clone(row), marks: this.activeMarks(row.id) }, score, evidence: this.evidenceFor(row.id) });
     }
     items.sort((a, b) => b.score - a.score || String(b.memory.updated_at).localeCompare(String(a.memory.updated_at)));
     return { ok: true, items: items.slice(0, limitN), total: items.length, usedFts, fallback: ftsNote };
@@ -743,7 +816,7 @@ class HMemoryStore {
     return this.db.prepare('SELECT mark FROM memory_marks WHERE memory_id=? AND revoked_at IS NULL').all(memoryId).map((r) => r.mark);
   }
 
-  canInfer(memoryId) { return !this.activeMarks(memoryId).includes('do_not_infer'); }
+  canInfer(memoryId) { return !this.activeMarks(memoryId).some((mark) => mark === 'do_not_infer' || mark === 'reference_only'); }
 
   policy() { return { ...this.reinforcementPolicy, capacity: this.capacity }; }
 
@@ -875,7 +948,8 @@ class HMemoryStore {
 
   listReviewCandidates({ actor, scopeId = null, purpose = null, contextAudience = null }) {
     let rows = this.db.prepare("SELECT * FROM memories WHERE status='active'" + (scopeId ? ' AND scope_id=?' : '')).all(...(scopeId ? [scopeId] : []));
-    rows = rows.filter((row) => this.canAccessMemory(actor, row, { purpose, contextAudience }) && !this.activeMarks(row.id).includes('no_proactive'));
+    rows = rows.filter((row) => this.canAccessMemory(actor, row, { purpose, contextAudience })
+      && !this.activeMarks(row.id).some((mark) => mark === 'no_proactive' || mark === 'reference_only'));
     return { ok: true, items: rows.map((row) => clone(row)) };
   }
 
@@ -1020,7 +1094,7 @@ class HMemoryStore {
       sources: read('sources'), memories: read('memories'), memoryVersions: read('memory_versions'),
       memorySources: read('memory_sources'), relations: read('relations'), grants: read('grants'),
       memoryMarks: read('memory_marks'), confirmations: read('confirmations'), tombstones: read('tombstones'),
-      reinforcementEvents: read('reinforcement_events'),
+      reinforcementEvents: read('reinforcement_events'), referenceSources: read('reference_sources'),
     };
   }
 
@@ -1079,6 +1153,7 @@ class HMemoryStore {
       sources: t.sources?.length ?? 0, memories: t.memories?.length ?? 0,
       memoryVersions: t.memoryVersions?.length ?? 0, grants: t.grants?.length ?? 0,
       tombstones: t.tombstones?.length ?? 0, reinforcementEvents: t.reinforcementEvents?.length ?? 0,
+      referenceSources: t.referenceSources?.length ?? 0,
     };
   }
 
@@ -1089,6 +1164,7 @@ class HMemoryStore {
     for (const name of ['sources', 'memories', 'memoryVersions', 'memorySources', 'relations', 'grants', 'memoryMarks', 'confirmations', 'tombstones', 'reinforcementEvents']) {
       if (!Array.isArray(pkg.tables[name])) return { ok: false, code: 'invalid-export-tables' };
     }
+    if (pkg.tables.referenceSources !== undefined && !Array.isArray(pkg.tables.referenceSources)) return { ok: false, code: 'invalid-export-tables' };
     return { ok: true };
   }
 
@@ -1122,7 +1198,7 @@ class HMemoryStore {
     const tomb = { memory: new Set(), source: new Set(), grant: new Set() };
     for (const row of t.tombstones) if (tomb[row.kind]) tomb[row.kind].add(row.object_id);
     for (const kind of ['memory', 'source', 'grant']) for (const id of this.tombstoneGuard[kind]) tomb[kind].add(id);
-    let imported = { sources: 0, memories: 0, versions: 0, memorySources: 0, relations: 0, grants: 0, tombstones: 0, reinforcementEvents: 0 };
+    let imported = { sources: 0, memories: 0, versions: 0, memorySources: 0, relations: 0, grants: 0, tombstones: 0, reinforcementEvents: 0, referenceSources: 0 };
     this.tx(() => {
       const insert = (sql, values) => this.db.prepare(sql).run(...values);
       for (const s of t.sources) {
@@ -1174,6 +1250,11 @@ class HMemoryStore {
             g.issued_at, g.expires_at ?? null, g.revoked_at ?? null, g.issued_by ?? 'import', 'imported inactive; re-grant explicitly']);
         imported.grants += 1;
       }
+      for (const r of (t.referenceSources ?? [])) {
+        insert('INSERT INTO reference_sources(id,scope_id,title,locator,digest,note,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+          [r.id, r.scope_id, r.title, r.locator ?? null, r.digest ?? null, r.note ?? null, r.status ?? 'reserved', r.created_by ?? 'import', r.created_at]);
+        imported.referenceSources += 1;
+      }
       for (const ev of (t.reinforcementEvents ?? [])) {
         if (tomb.memory.has(ev.memory_id)) continue;
         insert(`INSERT OR IGNORE INTO reinforcement_events(id,memory_id,evidence_event_id,source,reason,actor,kind,before_weight,after_weight,created_at,revoked_at,revoked_by,revoke_reason)
@@ -1198,11 +1279,38 @@ class HMemoryStore {
       }
       this.audit({ actor: 'import', action: 'snapshot.imported', objectId: pkg.packageId,
         after: { imported, grantsInactive: true } });
+      for (const kind of ['memory', 'source', 'grant']) for (const id of tomb[kind]) {
+        if (!this.tombstoneGuard[kind].has(id)) this.rememberDeletion(kind, id);
+      }
     });
     this.rebuildIndex();
-    for (const kind of ['memory', 'source', 'grant']) for (const id of tomb[kind]) this.tombstoneGuard[kind].add(id);
-    this.saveTombstoneGuard();
     return { ok: true, imported, authorizationRestored: false, grantsInactive: true, snapshotRiskAcknowledged: true };
+  }
+
+  registerReferenceSource({ scopeId, actor, title, locator = null, digest = null, note = null } = {}) {
+    if (!scopeId) return { ok: false, code: 'scope-required' };
+    if (actor !== scopeId) return this.deny();
+    if (typeof title !== 'string' || !title.trim()) return { ok: false, code: 'reference-title-required' };
+    if (locator !== null && locator !== undefined && typeof locator !== 'string') return { ok: false, code: 'invalid-reference-locator' };
+    if (digest !== null && digest !== undefined && typeof digest !== 'string') return { ok: false, code: 'invalid-reference-digest' };
+    if (note !== null && note !== undefined && typeof note !== 'string') return { ok: false, code: 'invalid-reference-note' };
+    const titleText = title.trim().slice(0, 300); const locatorText = locator?.trim()?.slice(0, 1000) || null;
+    const noteText = note?.trim()?.slice(0, 1000) || null; const digestText = digest?.trim()?.slice(0, 300) || sha256(`${titleText}\n${locatorText ?? ''}\n${noteText ?? ''}`);
+    const id = this.newId('ref'); const at = this.nowIso();
+    this.tx(() => {
+      this.db.prepare('INSERT INTO reference_sources(id,scope_id,title,locator,digest,note,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(id, scopeId, titleText, locatorText, digestText, noteText, 'reserved', actor, at);
+      this.audit({ actor, action: 'reference.reserved', objectId: id, scopeId, after: { title: titleText, locator: locatorText, digest: digestText } });
+    });
+    return { ok: true, referenceId: id, scopeId, title: titleText, locator: locatorText, digest: digestText, note: noteText,
+      status: 'reserved', createdAt: at, contentStored: false };
+  }
+
+  listReferenceSources(workspaceId) {
+    return this.db.prepare('SELECT * FROM reference_sources WHERE scope_id=? ORDER BY created_at, id').all(workspaceId).map((row) => ({
+      id: row.id, referenceId: row.id, scopeId: row.scope_id, title: row.title, locator: row.locator,
+      digest: row.digest, note: row.note, status: row.status, createdBy: row.created_by, createdAt: row.created_at,
+    }));
   }
 
   listAuthorityBindings(workspaceId) {

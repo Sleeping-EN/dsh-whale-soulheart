@@ -5458,7 +5458,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('h4', { className: 'soulheart-source-title' }, L('导入批次与撤销预览', 'Import batches and undo preview')),
             ...legacyBatches.slice(0, 6).map((batch) => h('article', { key: batch.id, className: 'soulheart-source-card' },
               h('p', { className: 'soulheart-source-copy' }, `${batch.id} · ${batch.sourceLibraryId} · ${batch.status} · ${L('导入', 'imported')} ${batch.importedCount} · ${L('跳过', 'skipped')} ${batch.skippedCount}`),
-              batch.status === 'applied' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewUndo(batch.id) }, L('预览撤销此批', 'Preview undo for this batch')) : null,
+              ['applied', 'partially-undone', 'undo-blocked'].includes(batch.status) ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewUndo(batch.id) }, L('预览撤销此批', 'Preview undo for this batch')) : null,
               legacyUndo?.batchId === batch.id ? h('div', null,
                 h('p', { className: 'soulheart-source-copy' }, `${L('可撤销', 'Removable')} ${legacyUndo.counts.deletable} · ${L('保留需复核', 'Kept for review')} ${legacyUndo.counts.blocked}`),
                 ...(legacyUndo.blocked ?? []).slice(0, 5).map((b, i) => h('p', { key: `undo-blocked-${i}`, className: 'soulheart-source-footnote' }, `${b.externalId} · ${b.reason}`)),

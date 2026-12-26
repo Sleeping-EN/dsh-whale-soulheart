@@ -24,6 +24,7 @@ export function growthSuggestionCandidates(memories = []) {
   const items = [];
   for (const memory of Array.isArray(memories) ? memories : []) {
     if (!memory || memory.status !== 'active') continue;
+    if ((memory.marks ?? []).some((mark) => mark === 'reference_only' || mark === 'do_not_infer')) continue;
     if (!['rule', 'goal', 'fact', 'preference'].includes(memory.kind)) continue;
     items.push({ target: 'I', memoryId: memory.id ?? null, suggestion: `可考虑把这条已确认内容交给 I 核对：${String(memory.content ?? '').slice(0, 120)}`,
       writesPersona: false, requiresExistingUserRule: true });
@@ -33,6 +34,6 @@ export function growthSuggestionCandidates(memories = []) {
 
 export function explicitReviewCandidates(authorizedMemories = []) {
   return (Array.isArray(authorizedMemories) ? authorizedMemories : [])
-    .filter((memory) => memory && memory.status === 'active' && !(memory.marks ?? []).includes('no_proactive'))
+    .filter((memory) => memory && memory.status === 'active' && !(memory.marks ?? []).some((mark) => mark === 'no_proactive' || mark === 'reference_only'))
     .map((memory) => ({ memoryId: memory.id, status: memory.status }));
 }

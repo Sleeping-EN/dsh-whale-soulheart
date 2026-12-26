@@ -242,7 +242,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.7.1";
+const VERSION = "4.7.2";
 const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;

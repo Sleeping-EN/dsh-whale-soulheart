@@ -2,7 +2,19 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.7.1**、上一正式版 **4.7.0**、更早的正式版 **4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.7.2**、上一正式版 **4.7.1**、更早的正式版 **4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.7.2] - 2026-12-27
+
+> **已正式发布。** 双模式定义纠偏：**插件版为核心维护路径，文档版为可选使用形式，不承诺永久维护**；补充文档版任务归属与撤销保护规则。无新增运行时功能，功能与数据结构继承 4.7.1。详见 [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md)、[4.7.2 用户指南](docs/4.7/4.7.2-user-guide.md) 与 [4.7.2 验证记录](docs/4.7/4.7.2-verification.md)。
+
+### Changed
+
+- **双模式定义纠偏**：插件版是核心，文档版改为交给现有 DSH 的完整长提示词配置（`docs/document-mode.md`），无需安装插件或另开聊天程序；不再把无 DSH 的本地工具当成文档模式。旧 Node CLI/本地 UI 独立为可选的[本地状态工具](docs/local-tools.md)，旧命令名、路径与 `Start-Document-Mode.cmd` 兼容保留；`readiness.modes.document` 仍是旧本地工具可用性字段，不代表文档版已配置或成熟。
+- **任务归属与撤销保护**：同一 DSH 内同一职责只有一个执行方；插件版已承担 A 心跳等职责时，文档版不另建第二份心跳/DSH 定时任务、不擅停或修改插件授权。文档版创建/修改任务后回读真实任务 ID 并保留用户可读归属清单；撤销只删除本轮明确创建且可核归属的任务，或只恢复本轮修改前值，保留后来新增内容；归属不明或修订冲突时暂停说明。
+- **能力差异与验收标准**：新增 [双模式说明](docs/dual-modes.md)，区分插件版核心与可选文档版、A–I 当前阶段、文档版独立实机验收标准与插件版自有验收；明确旧本地工具与文档版不是同一件事。
+- **入口与界面**：README 中英、docs 导航、插件开始面板与本地工具说明同步新战略，并提供完整配置提示词和双模式说明入口。
+- **验证**：首轮 P000 双模式纠偏与最终定向补验通过（包括同一 DSH 实例内插件 A 心跳与文档版心跳共存、完整任务撤销与既有任务保护）；正式化全量 `npm run check` 通过，详见 [4.7.2 验证记录](docs/4.7/4.7.2-verification.md)。
 
 ## [4.7.1] - 2026-12-26
 

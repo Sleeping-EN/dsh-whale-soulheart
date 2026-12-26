@@ -2,11 +2,11 @@
 
 ## Current status
 
-The current stable release is **4.7.1** (released 2026-12-26; a lightweight release-process and documentation-status revision, with G functionality inherited from 4.7.0). See the [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md), [4.7.1 User Guide](docs/4.7/4.7.1-user-guide.md) and the fixed [release workflow](docs/publishing.md).
+The current stable release is **4.7.2** (released 2026-12-27; dual-mode definition correction and Document Mode task-ownership/undo-protection rules; runtime functionality inherited from 4.7.1). See [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md), [4.7.2 User Guide](docs/4.7/4.7.2-user-guide.md) and the fixed [release workflow](docs/publishing.md).
 
-The previous stable release is **4.7.0** (released 2026-12-26; G proactive communication phase 1: local reminders, an independent decision interface and synthetic preview). See the [4.7.0 Release Notes](docs/4.7/4.7.0-release-notes.md) and [4.7.0 User Guide](docs/4.7/4.7.0-user-guide.md).
+The previous stable release is **4.7.1** (released 2026-12-26; a lightweight release-process and documentation-status revision, with G functionality inherited from 4.7.0). See [4.7.1 Release Notes](docs/4.7/4.7.1-release-notes.md) and [4.7.1 User Guide](docs/4.7/4.7.1-user-guide.md).
 
-Earlier stable releases include **4.6.0** (unified autonomous decisions, F diary and audience privacy), **4.5.0** (dynamic A internal heartbeat) and **4.4.1** (documentation governance and package-slimming, with functionality inherited from 4.4.0). Their scopes, compatibility notes and user steps remain in their own [Release Notes and User Guides](docs/README.md) and the [CHANGELOG](CHANGELOG.md).
+Earlier stable releases include **4.7.0** (G proactive communication phase 1: local reminders, an independent decision interface and synthetic preview), **4.6.0** (unified autonomous decisions, F diary and audience privacy), **4.5.0** (dynamic A internal heartbeat) and **4.4.1** (documentation governance and package-slimming, with functionality inherited from 4.4.0). Their scopes, compatibility notes and user steps remain in their own [Release Notes and User Guides](docs/README.md) and the [CHANGELOG](CHANGELOG.md).
 
 The older **4.4.0** release (Console card phase 1, per-card fault isolation and I persona management) and earlier history remain in the [History archive](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md) and archived CHANGELOG.
 

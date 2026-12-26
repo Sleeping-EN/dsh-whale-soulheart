@@ -302,6 +302,7 @@ export function evaluateGProactive({ candidates = [], policy = null, context = {
   const delivered = new Set(Array.isArray(context.deliveredEventIds) ? context.deliveredEventIds : []);
   const reserved = new Set(Array.isArray(context.reservedEventIds) ? context.reservedEventIds : []);
   const cancelled = new Set(Array.isArray(context.cancelledEventIds) ? context.cancelledEventIds : []);
+  const terminal = new Set(Array.isArray(context.terminalEventIds) ? context.terminalEventIds : []);
   const usage = context.usage ?? {};
   const capabilities = context.capabilities ?? {};
   const results = [];
@@ -322,6 +323,7 @@ export function evaluateGProactive({ candidates = [], policy = null, context = {
     if (candidate.sourceValid === false) { emit('block', 'source-invalid'); continue; }
     if (context.sourceValid === false) { emit('block', 'source-invalid'); continue; }
     if (cancelled.has(candidate.eventId)) { emit('block', 'source-cancelled'); continue; }
+    if (terminal.has(candidate.eventId)) { emit('drop', 'previously-dropped'); continue; }
     if (autonomyResting && candidate.source === 'autonomous-synthetic') { emit('wait', 'autonomy-resting', { retryAtUtcMs: context.autonomyRestUntilUtcMs ?? null }); continue; }
     if (nowUtcMs < candidate.dueAtUtcMs) { emit('wait', 'not-due', { retryAtUtcMs: candidate.dueAtUtcMs }); continue; }
     if (nowUtcMs > candidate.expiresAtUtcMs) { emit('drop', 'expired'); continue; }
@@ -329,12 +331,24 @@ export function evaluateGProactive({ candidates = [], policy = null, context = {
     if (candidate.preferQuiet === true) { emit('quiet', 'candidate-chose-quiet'); continue; }
     const quietNow = quietStateAt(nowUtcMs, policy.quiet, policy.timeZone);
     if (quietNow.active) {
-      if (policy.quiet.mode === 'absolute') { emit('wait', 'quiet-absolute', { retryAtUtcMs: quietNow.nextEndAtUtcMs }); continue; }
+      if (policy.quiet.mode === 'absolute') {
+        if (policy.defer === 'drop') emit('drop', 'quiet-absolute');
+        else emit('wait', 'quiet-absolute', { retryAtUtcMs: quietNow.nextEndAtUtcMs });
+        continue;
+      }
       if (policy.quiet.mode === 'conditional') {
-        if (!policy.quiet.exceptions.includes(candidate.category)) { emit('wait', 'quiet-conditional', { retryAtUtcMs: quietNow.nextEndAtUtcMs }); continue; }
+        if (!policy.quiet.exceptions.includes(candidate.category)) {
+          if (policy.defer === 'drop') emit('drop', 'quiet-conditional');
+          else emit('wait', 'quiet-conditional', { retryAtUtcMs: quietNow.nextEndAtUtcMs });
+          continue;
+        }
       } else if (policy.quiet.mode === 'flexible') {
         if (capabilities.quietJudgment !== true) { emit('wait', 'quiet-flexible-uncertain', { retryAtUtcMs: quietNow.nextEndAtUtcMs }); continue; }
-        if (!policy.quiet.exceptions.includes(candidate.category)) { emit('wait', 'quiet-flexible', { retryAtUtcMs: quietNow.nextEndAtUtcMs }); continue; }
+        if (!policy.quiet.exceptions.includes(candidate.category)) {
+          if (policy.defer === 'drop') emit('drop', 'quiet-flexible');
+          else emit('wait', 'quiet-flexible', { retryAtUtcMs: quietNow.nextEndAtUtcMs });
+          continue;
+        }
       }
     }
     if (policy.paceMode === 'delegated') {

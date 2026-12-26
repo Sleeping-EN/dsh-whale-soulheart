@@ -457,3 +457,213 @@ test('G service: concurrent views deliver once; unknown/timeout receipts stay pe
   assert.equal(firstFail.reminders.length, 0); assert.equal(firstFail.deliveryError?.code, 'g-persist-failed'); assert.equal(s.deliverCalls, 0);
   const retry = await s.service.view(A); assert.equal(retry.reminders.length, 1); assert.equal(s.deliverCalls, 1);
 });
+
+test('G review R1: only paused may resume; stopped needs fresh preview; a disposed queued view cannot overwrite a new stop', async (t) => {
+  const h = await fakeFixture(t);
+  await enable(h.service, A, makePolicy(A, { mergeSameBatch: false }));
+  h.addReview(A, 'r-review-r1', T0);
+  assert.equal((await h.service.view(A)).reminders.length, 1);
+  await h.service.pause(A, { confirm: true });
+  await h.service.stop(A, { confirm: true });
+  const stoppedView = await h.reopen().view(A);
+  assert.equal(stoppedView.phase, 'stopped');
+  assert.equal(stoppedView.reminders.length, 0);
+  const staleResume = await h.service.resume(A, { confirm: true });
+  assert.equal(staleResume.ok, false);
+  assert.equal(staleResume.code, 'g-preview-required');
+  assert.equal((await h.service.view(A)).phase, 'stopped');
+
+  h.setNow(T0 + 1000);
+  await enable(h.service, A, makePolicy(A, { mergeSameBatch: false, includeExistingTimedReviews: false }));
+  const reauthorized = await h.service.view(A);
+  assert.equal(reauthorized.phase, 'active');
+  const pausedAgain = await h.service.pause(A, { confirm: true, expectedVersion: reauthorized.authorization.version });
+  assert.equal(pausedAgain.ok, true);
+  const active = await h.service.resume(A, { confirm: true, expectedVersion: pausedAgain.authorization.version });
+  assert.equal(active.ok, true);
+  const stale = await h.service.resume(A, { confirm: true, expectedVersion: pausedAgain.authorization.version });
+  assert.equal(stale.ok, false);
+  assert.equal(stale.code, 'g-authorization-changed');
+  assert.equal((await h.service.view(A)).authorization.version, active.authorization.version);
+
+  const l = await fakeFixture(t);
+  await enable(l.service, A, makePolicy(A, { mergeSameBatch: false }));
+  l.addReview(A, 'r-disposed-race', T0);
+  const old = l.service;
+  const pending = old.view(A);
+  old.dispose();
+  const fresh = l.reopen();
+  const stopped = await fresh.stop(A, { confirm: true });
+  assert.equal(stopped.ok, true);
+  assert.equal(stopped.phase, 'stopped');
+  const oldResult = await pending;
+  assert.equal(oldResult.ok, false);
+  assert.equal(oldResult.code, 'g-instance-disposed');
+  const final = await l.reopen().view(A);
+  assert.equal(final.phase, 'stopped');
+  assert.equal(final.reminders.length, 0, 'a disposed instance must not recreate a reminder');
+});
+
+test('G review R2: time is re-read after the async source check; quiet and expiry crossings do not write, and a delayed event retries once', async (t) => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-g-r2-'));
+  t.after(() => fsp.rm(dir, { recursive: true, force: true }));
+  let time = T0;
+  let calls = 0;
+  let arm = false;
+  const reviews = [{ id: 'r-quiet-cross', dueAtUtcMs: T0, createdAtUtcMs: T0 - 1000 }];
+  const options = {
+    statePath: path.join(dir, 'quiet.json'), now: () => time,
+    listTimedReviewEvents: () => { if (arm) calls += 1; if (arm && calls === 2) time = T0 + 60000; return { ok: true, reviews }; },
+  };
+  const quiet = createGProactiveService(options);
+  await enable(quiet, A, makePolicy(A, { quiet: { mode: 'absolute', windows: [{ start: '12:01', end: '15:00' }] } }));
+  arm = true; calls = 0;
+  let view = await quiet.view(A);
+  assert.equal(view.reminders.length, 0, 'quiet crossing after the second source read must not write');
+  assert.equal(view.usage.dailyCount, 0, 'a released reservation must not consume the quota');
+  assert.ok(view.events.some((event) => event.decision === 'wait' && event.reason === 'quiet-absolute'));
+  assert.equal(calls, 2);
+  arm = false;
+  time = T0 + 3 * 3600000 + 60000;
+  view = await quiet.view(A);
+  assert.equal(view.reminders.length, 1, 'the same event must still be deliverable after quiet ends');
+  assert.equal(view.usage.dailyCount, 1);
+  view = await createGProactiveService(options).view(A);
+  assert.equal(view.reminders.length, 1, 'the delayed retry must deliver exactly once');
+
+  let expiryTime = T0; let expiryCalls = 0; let expiryArm = false;
+  const expiryOptions = {
+    statePath: path.join(dir, 'expiry.json'), now: () => expiryTime,
+    listTimedReviewEvents: () => {
+      if (expiryArm) expiryCalls += 1;
+      if (expiryArm && expiryCalls === 2) expiryTime = T0 + 86400000 + 1;
+      return { ok: true, reviews: [{ id: 'r-expire-cross', dueAtUtcMs: T0, createdAtUtcMs: T0 - 1000 }] };
+    },
+  };
+  const expiry = createGProactiveService(expiryOptions);
+  await enable(expiry, A, makePolicy(A, { dueWindowMinutes: 1440 }));
+  expiryArm = true; expiryCalls = 0;
+  view = await expiry.view(A);
+  assert.equal(view.reminders.length, 0, 'expiry crossing after the second source read must not write');
+  assert.ok(view.events.some((event) => event.reason === 'expired' && event.outcome === 'expired'));
+  assert.equal(view.usage.dailyCount, 0);
+});
+
+test('G review R3: a drop is a durable per-event terminal decision across refresh/restart; delay remains retryable; F keeps its appointment', async (t) => {
+  const h = await fakeFixture(t);
+  await enable(h.service, A, makePolicy(A, { limits: { minIntervalMs: 60000 }, defer: 'drop' }));
+  h.addReview(A, 'drop-a', T0); h.addReview(A, 'drop-b', T0);
+  let view = await h.service.view(A);
+  assert.equal(view.reminders.length, 1);
+  assert.ok(view.events.some((event) => event.decision === 'drop' && event.reason === 'min-interval'));
+  const raw = JSON.parse(fs.readFileSync(h.statePath, 'utf8'));
+  assert.ok(raw.terminalDecisions.some((item) => item.eventId === 'drop-b' && item.reason === 'min-interval'));
+  h.setNow(T0 + 61000);
+  view = await h.reopen().view(A);
+  assert.equal(view.reminders.length, 1, 'a dropped min-interval event must not be delivered after restart');
+
+  const d = await fakeFixture(t);
+  await enable(d.service, A, makePolicy(A, { limits: { minIntervalMs: 60000 }, defer: 'delay' }));
+  d.addReview(A, 'delay-a', T0); d.addReview(A, 'delay-b', T0);
+  view = await d.service.view(A); assert.equal(view.reminders.length, 1);
+  d.setNow(T0 + 61000);
+  view = await d.reopen().view(A); assert.equal(view.reminders.length, 2, 'delay must still retry after the interval');
+
+  const q = await fakeFixture(t);
+  await enable(q.service, A, makePolicy(A, { defer: 'drop', quiet: { mode: 'absolute', windows: [{ start: '11:00', end: '12:01' }] } }));
+  q.addReview(A, 'drop-quiet', T0);
+  view = await q.service.view(A);
+  assert.equal(view.reminders.length, 0);
+  assert.ok(view.events.some((event) => event.decision === 'drop' && event.reason === 'quiet-absolute'));
+  q.setNow(T0 + 61000);
+  view = await q.reopen().view(A);
+  assert.equal(view.reminders.length, 0, 'a dropped quiet event must not be delivered after quiet ends');
+
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-g-r3-f-'));
+  t.after(() => fsp.rm(dir, { recursive: true, force: true }));
+  let fclock = T0;
+  const f = createFDiaryService({ statePath: path.join(dir, 'f.json'), now: () => fclock });
+  const g = createGProactiveService({ statePath: path.join(dir, 'g.json'), now: () => fclock, listTimedReviewEvents: (scope) => f.timedReviewEvents(scope) });
+  await enable(g, A, makePolicy(A, { defer: 'drop', limits: { minIntervalMs: 60000 } }));
+  for (const due of [T0 + 3600000, T0 + 3600000]) {
+    const p = await f.previewAction('schedule-review', { ...A, dueAtUtcMs: due }); assert.equal(p.ok, true, JSON.stringify(p));
+    const a = await f.applyPreview({ previewId: p.previewId, confirmationToken: p.confirmationToken, confirm: true }); assert.equal(a.ok, true);
+  }
+  fclock = T0 + 3600000;
+  await g.view(A);
+  fclock = T0 + 3600000 + 61000;
+  await g.view(A);
+  assert.equal((await f.view(A)).timedReviews.length, 2, 'G drop must not cancel the user F appointments');
+});
+
+test('G review R4: stop-pending view carries restart protection true/false; double write failure is not described as guarded', async (t) => {
+  const h = await fakeFixture(t);
+  await enable(h.service, A, makePolicy(A, { mergeSameBatch: false }));
+  h.addReview(A, 'protect-only-state', T0);
+  await h.service.view(A);
+  const restoreState = failRenameTarget(targetStatePath(h), () => true);
+  let once;
+  try { once = await h.service.stop(A, { confirm: true }); } finally { restoreState(); }
+  assert.equal(once.ok, false); assert.equal(once.restartProtected, true);
+  let view = await h.service.view(A);
+  assert.equal(view.phase, 'stop-pending');
+  assert.equal(view.stopProtection?.restartProtected, true);
+  assert.equal(view.restartProtected, true);
+  view = await h.reopen().view(A);
+  assert.equal(view.stopProtection?.restartProtected, true);
+
+  const d = await fakeFixture(t);
+  await enable(d.service, A, makePolicy(A, { mergeSameBatch: false }));
+  d.addReview(A, 'protect-both-fail', T0);
+  await d.service.view(A);
+  const origRename = fs.renameSync; const origWrite = fs.writeFileSync;
+  fs.renameSync = function (from, to) { if (path.resolve(String(to)) === targetStatePath(d)) throw new Error('state write fail'); return origRename.apply(this, arguments); };
+  fs.writeFileSync = function (file, ...args) { if (String(file).endsWith('g-proactive.json.stop-intent.json')) throw new Error('guard write fail'); return origWrite.call(this, file, ...args); };
+  let twice;
+  try { twice = await d.service.stop(A, { confirm: true }); } finally { fs.renameSync = origRename; fs.writeFileSync = origWrite; }
+  assert.equal(twice.ok, false); assert.equal(twice.restartProtected, false);
+  view = await d.service.view(A);
+  assert.equal(view.phase, 'stop-pending');
+  assert.equal(view.stopProtection?.restartProtected, false);
+  assert.equal(view.restartProtected, false);
+  view = await d.reopen().view(A);
+  assert.equal(view.phase, 'active');
+  assert.equal(view.reminders.length, 1, 'without either write the in-memory block is lost after restart');
+});
+
+test('G review R1b: disposing an instance while awaiting the F source or the channel cannot overwrite a new stop', async (t) => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-g-r1-pending-'));
+  t.after(() => fsp.rm(dir, { recursive: true, force: true }));
+  for (const phase of ['source', 'channel']) {
+    const statePath = path.join(dir, `${phase}.json`);
+    let waitMode = false; let startedResolve; let release;
+    const started = new Promise((resolve) => { startedResolve = resolve; });
+    const gate = new Promise((resolve) => { release = resolve; });
+    const options = {
+      statePath, now: () => T0,
+      listTimedReviewEvents: async () => {
+        if (waitMode && phase === 'source') { startedResolve(); await gate; }
+        return { ok: true, reviews: [{ id: `r-inflight-${phase}`, dueAtUtcMs: T0, createdAtUtcMs: T0 - 1000 }] };
+      },
+      deliverLocal: async () => {
+        if (waitMode && phase === 'channel') { startedResolve(); await gate; }
+        return { status: 'stored-local' };
+      },
+    };
+    const old = createGProactiveService(options);
+    await enable(old, A, makePolicy(A, { mergeSameBatch: false }));
+    waitMode = true;
+    const pending = old.view(A);
+    await started;
+    old.dispose();
+    const fresh = createGProactiveService(options);
+    const stopped = await fresh.stop(A, { confirm: true });
+    assert.equal(stopped.ok, true, JSON.stringify(stopped));
+    release();
+    const oldResult = await pending;
+    assert.equal(oldResult.ok, false);
+    const final = await createGProactiveService(options).view(A);
+    assert.equal(final.phase, 'stopped', `${phase}: new stop must survive`);
+    assert.equal(final.reminders.length, 0, `${phase}: disposed instance must not write a reminder`);
+  }
+});

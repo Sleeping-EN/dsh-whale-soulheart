@@ -19,10 +19,11 @@
 
 - 版本入口、README 中英、Wiki 当前快照、模块状态与 package 白名单迁移到 4.7.0；G 从研究转为部分实现；4.6 及更早发布记录保持不变。
 - 4.6 F 日记/自主、4.5 动态心跳与旧数据路径保留；G 状态位于独立 `g-proactive.json`；没有生产模型或外部通道。
+- **首轮专项复审修复**：恢复只允许从 paused 进行、stopped 必须重新预览确认；旧授权版本与已销毁实例的排队操作不落盘。异步读取来源/自主状态后按当前时间复核静默、有效期和当前周期限额（排除本组自身预留），跨界的延后释放预留并可重试一次。静默/限额 `drop` 在作用域+稳定事件 ID 上持久终止，刷新与重启不复活。stop-pending 的 `restartProtected` 三态进入 view 与中英文 UI，停止失败不再一律声称重启受保护。G 面板的受众快照、异步 g.view/操作返回与停止二次确认按当前完整作用域校验，迟到响应不覆盖新受众。
 
 ### Verification
 
-- 全量 `npm run check`：436 / 436 tests pass（4.6 的 426 + G 核心/服务 9 + Host G RPC 1）；`tests/g-proactive.test.mjs` 与 `tests/host-registration.test.mjs` 覆盖 G01–G06 的隔离语义与 G RPC。
+- 全量 `npm run check`：441 / 441 tests pass（4.6 的 426 + G 核心/服务 14 + Host G RPC 1）；`tests/g-proactive.test.mjs` 与 `tests/host-registration.test.mjs` 覆盖 G01–G06 的隔离语义与 G RPC。
 - 4.7 隔离 UI：G01 升级默认关闭/卡片添加移除不改授权/有限自然语言预览确认；G02 真实 F 定时回顾→1 条无正文本地提醒→刷新/重启仍 1 条无重复；G07 中英 390px、键盘合成预览、4.7→4.6→4.7 往返保留 F 预约且不重放。证据见候选回执与 `docs/4.7/4.7.0-verification.md`。
 - 未验证：真实模型自然触发（保持 `model-unavailable`）、生产模型费用/延时、真实外部通道、真实 H、Linux/macOS 桌面流程。本候选未 push/tag/发布 npm 或 GitHub Release。
 

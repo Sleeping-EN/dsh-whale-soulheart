@@ -268,6 +268,12 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
     const active = await call('g.view', scope);
     assert.equal(active.phase, 'active');
     assert.equal(active.authorization.version, 1);
+    const paused = await call('g.pause', { ...scope, confirm: true, authorizationVersion: active.authorization.version });
+    assert.equal(paused.ok, true); assert.equal(paused.phase, 'paused');
+    const staleResume = await call('g.resume', { ...scope, confirm: true, authorizationVersion: active.authorization.version });
+    assert.equal(staleResume.ok, false); assert.equal(staleResume.code, 'g-authorization-changed');
+    const resumed = await call('g.resume', { ...scope, confirm: true, authorizationVersion: paused.authorization.version });
+    assert.equal(resumed.ok, true); assert.equal(resumed.phase, 'active');
     const synthetic = await call('g.syntheticPreview', { ...scope, candidate: { eventId: 'rpc-synthetic', category: 'synthetic-share' } });
     assert.equal(synthetic.previewOnly, true); assert.equal(synthetic.written, false);
     const dueAt = Date.now() + 120;
@@ -294,6 +300,8 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
     const stopped = await call('g.stop', { ...scope, confirm: true });
     assert.equal(stopped.ok, true); assert.equal(stopped.phase, 'stopped');
     assert.equal((await call('g.view', scope)).phase, 'stopped');
+    const stoppedResume = await call('g.resume', { ...scope, confirm: true, authorizationVersion: stopped.authorization.version });
+    assert.equal(stoppedResume.ok, false); assert.equal(stoppedResume.code, 'g-preview-required');
     await run.disposeAll();
   });
 });

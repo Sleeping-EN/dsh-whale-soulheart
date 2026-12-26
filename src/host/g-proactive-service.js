@@ -33,13 +33,14 @@ export function gScopeKey(scope) {
   return `gsc_${crypto.createHash('sha256').update(JSON.stringify([scope.workspaceId, scope.sessionId, scope.contextAudience])).digest('hex').slice(0, 24)}`;
 }
 function emptyState() {
-  return { schemaVersion: G_PROACTIVE_STATE_SCHEMA_VERSION, revision: 0, policies: {}, reminders: [], reservations: [], events: [], usage: {} };
+  return { schemaVersion: G_PROACTIVE_STATE_SCHEMA_VERSION, revision: 0, policies: {}, reminders: [], reservations: [], events: [], usage: {}, terminalDecisions: [] };
 }
 function validState(raw) {
   if (!raw || raw.schemaVersion !== G_PROACTIVE_STATE_SCHEMA_VERSION) return false;
   if (!Number.isInteger(raw.revision) || !raw.policies || typeof raw.policies !== 'object' || Array.isArray(raw.policies)) return false;
   if (!Array.isArray(raw.reminders) || !Array.isArray(raw.reservations) || !Array.isArray(raw.events)) return false;
   if (!raw.usage || typeof raw.usage !== 'object' || Array.isArray(raw.usage)) return false;
+  if (raw.terminalDecisions !== undefined && !Array.isArray(raw.terminalDecisions)) return false;
   return true;
 }
 function sourceIdsOf(reminder) {
@@ -106,16 +107,52 @@ export function createGProactiveService({
         if (policy?.authorization?.status === 'active') stopBarriers.set(item.scopeKey, {
           atUtcMs: Number.isFinite(item.atUtcMs) ? item.atUtcMs : Number(now()),
           authorizationVersion: item.authorizationVersion ?? policy.authorization.version,
+          restartProtected: true,
         });
       }
     }
   } catch { /* a malformed guard never grants permission; it may only leave the previous state */ }
   const clock = () => Number(now());
   const runtime = { disposed: false };
+  let stateStale = false;
   const deliveryErrors = new Map();
   let tail = Promise.resolve();
-  function exclusive(fn) { const run = tail.then(fn, fn); tail = run.catch(() => {}); return run; }
+  function exclusive(fn) {
+    const run = tail.then(() => {
+      const bad = invalid(); if (bad) return bad;
+      return fn();
+    }, () => {
+      const bad = invalid(); if (bad) return bad;
+      return fn();
+    });
+    tail = run.catch(() => {});
+    return run;
+  }
+  function stateError(code, detail = code) { const error = new Error(detail); error.gCode = code; return error; }
+  function diskState() {
+    if (!fs.existsSync(absolute)) return { exists: false, revision: null };
+    try {
+      const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
+      return { exists: true, revision: Number.isInteger(raw?.revision) ? raw.revision : null };
+    } catch { return { exists: true, revision: null }; }
+  }
+  function stateGuard() {
+    if (runtime.disposed) return fail('g-instance-disposed');
+    if (stateStale) return fail('g-state-changed');
+    const disk = diskState();
+    const changed = disk.exists ? disk.revision !== state.revision : state.revision !== 0;
+    if (changed) { stateStale = true; return fail('g-state-changed'); }
+    return null;
+  }
+  function persistCode(error, fallback = 'g-persist-failed') {
+    return ['g-instance-disposed', 'g-state-changed'].includes(error?.gCode) ? error.gCode : fallback;
+  }
   function persist(next) {
+    if (runtime.disposed) throw stateError('g-instance-disposed');
+    if (stateStale) throw stateError('g-state-changed');
+    const disk = diskState();
+    const changed = disk.exists ? disk.revision !== state.revision : state.revision !== 0;
+    if (changed) { stateStale = true; throw stateError('g-state-changed'); }
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     try { fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute); }
@@ -126,12 +163,23 @@ export function createGProactiveService({
     try {
       if (stopBarriers.size === 0) { fs.rmSync(stopGuardPath, { force: true }); return true; }
       fs.mkdirSync(path.dirname(stopGuardPath), { recursive: true });
-      const guards = [...stopBarriers.entries()].map(([scopeKey, item]) => ({ scopeKey, ...item }));
+      const guards = [...stopBarriers.entries()].map(([scopeKey, item]) => ({ scopeKey, atUtcMs: item.atUtcMs, authorizationVersion: item.authorizationVersion }));
       fs.writeFileSync(stopGuardPath, `${JSON.stringify({ schemaVersion: 1, guards }, null, 2)}\n`, 'utf8');
       return true;
     } catch { return false; }
   }
-  function invalid() { return loadError ? fail(loadError) : null; }
+  function guardProtectsScope(key) {
+    if (!fs.existsSync(stopGuardPath)) return false;
+    try {
+      const guard = JSON.parse(fs.readFileSync(stopGuardPath, 'utf8'));
+      return Array.isArray(guard?.guards) && guard.guards.some((item) => item?.scopeKey === key);
+    } catch { return null; }
+  }
+  function invalid() {
+    if (runtime.disposed) return fail('g-instance-disposed');
+    if (stateStale) return fail('g-state-changed');
+    return loadError ? fail(loadError) : null;
+  }
   function policyFor(scope, key = gScopeKey(scope)) { return state.policies[key] ?? null; }
   function phaseFor(policy, key) {
     if (!policy) return 'off';
@@ -165,13 +213,14 @@ export function createGProactiveService({
       return { ok: true, available: true, blocked: false, reason: null, reviews };
     } catch { return { ok: false, available: false, code: 'g-source-failed', reviews: [], blocked: false, reason: 'g-source-failed' }; }
   }
-  function usageFor(scopeKey, policy, nowMs) {
+  function usageFor(scopeKey, policy, nowMs, excludeGroupId = null) {
     const empty = { dailyCount: 0, weeklyCount: 0, lastDeliveredAtUtcMs: null };
     if (!policy) return empty;
     const keys = gPeriodKeys(nowMs, policy.timeZone);
     const history = Array.isArray(state.usage[scopeKey]) ? state.usage[scopeKey] : [];
     let dailyCount = 0; let weeklyCount = 0; let last = null;
     for (const item of history) {
+      if (excludeGroupId && item?.groupId === excludeGroupId) continue;
       if (!Number.isFinite(item?.atUtcMs) || item.atUtcMs > nowMs) continue;
       const itemKeys = gPeriodKeys(item.atUtcMs, policy.timeZone);
       if (itemKeys.dayKey === keys.dayKey) dailyCount += 1;
@@ -181,7 +230,8 @@ export function createGProactiveService({
     return { dailyCount, weeklyCount, lastDeliveredAtUtcMs: last };
   }
   function buildContext(scopeKey, policy, nowMs, options = {}) {
-    const reservations = state.reservations.filter((item) => item.scopeKey === scopeKey);
+    const excludeGroupId = options.excludeGroupId ?? null;
+    const reservations = state.reservations.filter((item) => item.scopeKey === scopeKey && item.groupId !== excludeGroupId);
     const delivered = reservations.filter((item) => ['stored-local', 'channel-accepted', 'delivered'].includes(item.status)).map((item) => item.eventId);
     const reserved = reservations.filter((item) => ['reserved', 'unknown'].includes(item.status)).map((item) => item.eventId);
     const cancelled = reservations.filter((item) => ['cancelled'].includes(item.status)).map((item) => item.eventId);
@@ -190,7 +240,8 @@ export function createGProactiveService({
       authorization: { status: phaseFor(policy, scopeKey) === 'stop-pending' ? 'active' : policy.authorization.status, version: policy.authorization.version },
       stopBarrier: stopBarriers.has(scopeKey),
       deliveredEventIds: delivered, reservedEventIds: reserved, cancelledEventIds: cancelled,
-      usage: usageFor(scopeKey, policy, nowMs),
+      terminalEventIds: (Array.isArray(state.terminalDecisions) ? state.terminalDecisions : []).filter((item) => item.scopeKey === scopeKey).map((item) => item.eventId),
+      usage: usageFor(scopeKey, policy, nowMs, excludeGroupId),
       autonomyResting: options.autonomyResting === true,
       capabilities: { delegatedDecision: false, quietJudgment: false },
       ...options.context,
@@ -242,7 +293,7 @@ export function createGProactiveService({
     if (typeof getAutonomyView !== 'function') return false;
     try { const view = await getAutonomyView(); return view?.phase === 'resting'; } catch { return false; }
   }
-  async function revalidateDelivery(scope, key, group, policyVersion, nowMs) {
+  async function revalidateDelivery(scope, key, group, policyVersion) {
     const policy = state.policies[key];
     if (!policy || policy.authorization.status !== 'active' || policy.authorization.version !== policyVersion) return { ok: false, reason: 'authorization-changed' };
     if (stopBarriers.has(key)) return { ok: false, reason: 'stop-pending' };
@@ -253,41 +304,87 @@ export function createGProactiveService({
     for (const candidate of group.candidates) {
       const review = byId.get(candidate.eventId);
       if (!review || review.dueAtUtcMs !== candidate.dueAtUtcMs || review.createdAtUtcMs !== candidate.createdAtUtcMs) return { ok: false, reason: 'source-changed' };
-      if (nowMs > candidate.expiresAtUtcMs) return { ok: false, reason: 'expired-after-reservation' };
     }
     return { ok: true };
   }
-  async function deliverGroup(scope, key, policy, decisions, candidatesById, primary, nowMs) {
+  function removeGroupUsage(next, key, groupId) {
+    if (!Array.isArray(next.usage[key])) return false;
+    const before = next.usage[key].length;
+    next.usage[key] = next.usage[key].filter((item) => item?.groupId !== groupId);
+    return next.usage[key].length !== before;
+  }
+  function releaseReservedGroup(next, key, groupId, decisions, candidatesById, nowMs, reason) {
+    let changed = false;
+    for (const reservation of next.reservations) if (reservation.scopeKey === key && reservation.groupId === groupId && reservation.status === 'reserved') {
+      reservation.status = 'released'; reservation.reason = reason; reservation.releasedAtUtcMs = nowMs; changed = true;
+    }
+    changed = removeGroupUsage(next, key, groupId) || changed;
+    return logNoDelivery(next, key, decisions, candidatesById, nowMs) || changed;
+  }
+  async function deliverGroup(scope, key, policy, decisions, candidatesById, primary) {
     const groupCandidates = [primary, ...decisions.filter((item) => item.outcome === 'merge' && item.mergeWith === primary.candidateId)].map((item) => candidatesById.get(item.candidateId)).filter(Boolean);
     if (groupCandidates.length === 0 || groupCandidates.some((item) => !sameCandidateScope(item, scope))) return { ok: false, code: 'invalid-merge-group' };
     if (groupCandidates.length > 1 && (new Set(groupCandidates.map((item) => item.channel)).size !== 1
       || new Set(groupCandidates.map((item) => `${item.workspaceId}\u0000${item.sessionId}\u0000${item.contextAudience}`)).size !== 1)) return { ok: false, code: 'merge-scope-mismatch' };
     const groupId = newId('ggrp'); const reminderId = newId('grem');
+    const reservedAtMs = clock();
     const reserved = clone(state);
     for (const candidate of groupCandidates) {
-      if (reserved.reservations.some((item) => item.scopeKey === key && item.eventId === candidate.eventId)) return { ok: false, code: 'duplicate-reservation' };
+      if (reserved.reservations.some((item) => item.scopeKey === key && item.eventId === candidate.eventId && item.status !== 'released')) return { ok: false, code: 'duplicate-reservation' };
       reserved.reservations.push({
         dedupeKey: `${key}:${candidate.eventId}`, scopeKey: key, groupId, reminderId,
         eventId: candidate.eventId, candidateId: candidate.id, sourceType: candidate.source,
-        sourceRef: candidate.sourceRef ?? null, status: 'reserved', atUtcMs: nowMs,
+        sourceRef: candidate.sourceRef ?? null, status: 'reserved', atUtcMs: reservedAtMs,
         authorizationVersion: policy.authorization.version,
       });
     }
     if (!Array.isArray(reserved.usage[key])) reserved.usage[key] = [];
-    reserved.usage[key].push({ atUtcMs: nowMs, groupId });
+    reserved.usage[key].push({ atUtcMs: reservedAtMs, groupId });
     reserved.revision += 1;
-    try { persist(reserved); } catch (error) { return { ok: false, code: 'g-persist-failed', detail: String(error?.message ?? error), delivery: 'not-attempted', persisted: false }; }
-    const recheck = await revalidateDelivery(scope, key, { candidates: groupCandidates }, policy.authorization.version, clock());
+    try { persist(reserved); } catch (error) { return { ok: false, code: persistCode(error), detail: String(error?.message ?? error), delivery: 'not-attempted', persisted: false }; }
+    const recheck = await revalidateDelivery(scope, key, { candidates: groupCandidates }, policy.authorization.version);
     if (!recheck.ok) {
       const cancelled = clone(state);
+      const cancelNow = clock();
       for (const reservation of cancelled.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
-        reservation.status = 'cancelled'; reservation.reason = recheck.reason; reservation.cancelledAtUtcMs = clock();
+        reservation.status = 'cancelled'; reservation.reason = recheck.reason; reservation.cancelledAtUtcMs = cancelNow;
       }
-      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: recheck.reason, atUtcMs: clock(), groupId, reminderId });
+      removeGroupUsage(cancelled, key, groupId);
+      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: recheck.reason, atUtcMs: cancelNow, groupId, reminderId });
       cancelled.revision += 1;
       try { persist(cancelled); } catch { /* the reservation is already on disk and must not be resent */ }
       return { ok: false, code: 'g-delivery-cancelled', reason: recheck.reason };
     }
+    const restingAfter = await autonomyResting();
+    const afterAwaits = stateGuard(); if (afterAwaits) return { ok: false, code: afterAwaits.code, pending: true, persisted: true };
+    const atMs = clock();
+    const livePolicy = state.policies[key] ?? null;
+    let redecided;
+    if (!livePolicy || livePolicy.authorization.status !== 'active' || livePolicy.authorization.version !== policy.authorization.version) {
+      redecided = { ok: false, decisions: groupCandidates.map((candidate) => ({ candidateId: candidate.id, outcome: 'wait', reason: 'authorization-changed' })) };
+    } else {
+      const context = buildContext(key, livePolicy, atMs, { autonomyResting: restingAfter, excludeGroupId: groupId });
+      redecided = evaluateGProactive({ candidates: groupCandidates, policy: livePolicy, context });
+    }
+    const decisionById = new Map((redecided.decisions ?? []).map((item) => [item.candidateId, item]));
+    const primaryAfter = decisionById.get(groupCandidates[0].id);
+    const extraOkay = groupCandidates.slice(1).every((candidate) => {
+      const item = decisionById.get(candidate.id);
+      return item?.outcome === 'merge' && item.mergeWith === groupCandidates[0].id;
+    });
+    if (!redecided.ok || primaryAfter?.outcome !== 'communicate' || !extraOkay) {
+      const fallback = primaryAfter ?? { outcome: 'wait', reason: 'recheck-failed' };
+      const noDelivery = groupCandidates.map((candidate) => {
+        const item = decisionById.get(candidate.id);
+        return item && !['communicate', 'merge'].includes(item.outcome) ? item : { ...fallback, candidateId: candidate.id };
+      });
+      const next = clone(state);
+      releaseReservedGroup(next, key, groupId, noDelivery, candidatesById, atMs, fallback.reason);
+      next.revision += 1;
+      try { persist(next); } catch (error) { return { ok: false, code: persistCode(error), detail: String(error?.message ?? error), pending: true, persisted: false }; }
+      return { ok: false, code: fallback.outcome === 'drop' ? 'g-delivery-dropped' : 'g-delivery-deferred', reason: fallback.reason, retryAtUtcMs: fallback.retryAtUtcMs ?? null, persisted: true, pending: false };
+    }
+    const preDelivery = stateGuard(); if (preDelivery) return { ok: false, code: preDelivery.code, pending: true, persisted: true };
     const baseReminder = {
       id: reminderId, scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
       contextAudience: scope.contextAudience, channel: policy.channel, kind: 'timed-review-due',
@@ -324,12 +421,23 @@ export function createGProactiveService({
     }
     return { ok: success, delivery: status, reminderId: success ? reminderId : null, groupId, mergedCount: groupCandidates.length };
   }
+  function appendTerminal(next, key, candidate, reason, atUtcMs) {
+    if (!Array.isArray(next.terminalDecisions)) next.terminalDecisions = [];
+    if (next.terminalDecisions.some((item) => item.scopeKey === key && item.eventId === candidate.eventId)) return false;
+    next.terminalDecisions.push({
+      scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, reason,
+      atUtcMs, authorizationVersion: candidate.authorizationVersion ?? null,
+    });
+    return true;
+  }
   function logNoDelivery(next, key, decisions, candidatesById, nowMs) {
     let changed = false;
     for (const decision of decisions) {
       if (decision.outcome === 'communicate' || decision.outcome === 'merge' || decision.reason === 'not-due') continue;
       const candidate = candidatesById.get(decision.candidateId);
       if (!candidate) continue;
+      if (decision.reason === 'previously-dropped') continue;
+      if (decision.outcome === 'drop') changed = appendTerminal(next, key, candidate, decision.reason, nowMs) || changed;
       const added = appendEvent(next, {
         scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id,
         decision: decision.outcome, outcome: eventOutcome(decision), reason: decision.reason,
@@ -340,16 +448,19 @@ export function createGProactiveService({
     return changed;
   }
   async function evaluateScope(scope) {
-    const key = gScopeKey(scope); const nowMs = clock();
+    const key = gScopeKey(scope); let nowMs = clock();
     const source = await readSource(scope);
-    let changedState = false;
+    nowMs = clock();
+    const interruptedAfterRead = invalid();
+    if (interruptedAfterRead) return { key, source, nowMs, error: interruptedAfterRead.code };
     if (source.ok) {
       const next = clone(state);
       if (invalidateFromSource(next, scope, key, source, nowMs)) {
         next.revision += 1;
-        try { persist(next); changedState = true; } catch (error) {
-          deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'source-invalidation-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
-          return { key, source, nowMs, error: 'g-persist-failed' };
+        try { persist(next); } catch (error) {
+          const code = persistCode(error);
+          deliveryErrors.set(key, { code, reason: 'source-invalidation-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
+          return { key, source, nowMs, error: code };
         }
       }
     }
@@ -366,22 +477,27 @@ export function createGProactiveService({
     if (candidates.length === 0) return { key, source, nowMs };
     const candidatesById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
     const resting = await autonomyResting();
+    nowMs = clock();
+    const interruptedAfterRest = invalid();
+    if (interruptedAfterRest) return { key, source, nowMs, error: interruptedAfterRest.code };
     let remaining = candidates.slice();
     let lastDelivery = null;
     while (remaining.length > 0) {
       const livePolicy = state.policies[key] ?? null;
       if (!livePolicy || phaseFor(livePolicy, key) !== 'active') break;
-      const context = buildContext(key, livePolicy, nowMs, { autonomyResting: resting });
+      const loopNow = clock();
+      const context = buildContext(key, livePolicy, loopNow, { autonomyResting: resting });
       const evaluation = evaluateGProactive({ candidates: remaining, policy: livePolicy, context });
       const decisions = evaluation.ok ? evaluation.decisions : [];
       const primary = decisions.find((item) => item.outcome === 'communicate');
       if (!primary) {
         const next = clone(state);
-        if (logNoDelivery(next, key, decisions, candidatesById, nowMs)) {
+        if (logNoDelivery(next, key, decisions, candidatesById, loopNow)) {
           next.revision += 1;
           try { persist(next); } catch (error) {
-            deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
-            return { key, source, nowMs, error: 'g-persist-failed' };
+            const code = persistCode(error);
+            deliveryErrors.set(key, { code, reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: clock() });
+            return { key, source, nowMs: clock(), error: code };
           }
         }
         break;
@@ -391,18 +507,21 @@ export function createGProactiveService({
       const noActionIds = new Set(noAction.map((item) => item.candidateId));
       if (noAction.length > 0) {
         const next = clone(state);
-        if (logNoDelivery(next, key, noAction, candidatesById, nowMs)) {
+        if (logNoDelivery(next, key, noAction, candidatesById, loopNow)) {
           next.revision += 1;
           try { persist(next); } catch (error) {
-            deliveryErrors.set(key, { code: 'g-persist-failed', reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
-            return { key, source, nowMs, error: 'g-persist-failed' };
+            const code = persistCode(error);
+            deliveryErrors.set(key, { code, reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: clock() });
+            return { key, source, nowMs: clock(), error: code };
           }
         }
       }
-      const result = await deliverGroup(scope, key, state.policies[key] ?? livePolicy, decisions, candidatesById, primary, nowMs);
+      const result = await deliverGroup(scope, key, state.policies[key] ?? livePolicy, decisions, candidatesById, primary);
       lastDelivery = result;
+      nowMs = clock();
       if (!result.ok) {
-        deliveryErrors.set(key, { code: result.code ?? 'g-delivery-failed', reason: result.reason ?? result.delivery ?? 'delivery-failed', detail: result.detail ?? null, delivery: result.delivery ?? null, pending: result.pending === true, persisted: result.persisted !== false, atUtcMs: clock() });
+        deliveryErrors.set(key, { code: result.code ?? 'g-delivery-failed', reason: result.reason ?? result.delivery ?? 'delivery-failed', detail: result.detail ?? null, delivery: result.delivery ?? null, pending: result.pending === true, persisted: result.persisted !== false, atUtcMs: nowMs });
+        if (['g-instance-disposed', 'g-state-changed'].includes(result.code)) return { key, source, nowMs, error: result.code, delivery: lastDelivery };
         break;
       }
       deliveryErrors.delete(key);
@@ -413,6 +532,13 @@ export function createGProactiveService({
   function buildView(scope, source, evaluatedAtMs = clock()) {
     const key = gScopeKey(scope); const policy = state.policies[key] ?? null;
     const phase = phaseFor(policy, key); const nowMs = clock();
+    const barrier = stopBarriers.get(key) ?? null;
+    const stopProtection = phase === 'stop-pending' && barrier ? {
+      pending: true,
+      restartProtected: barrier.restartProtected === true ? true : barrier.restartProtected === false ? false : null,
+      recordedAtUtcMs: Number.isFinite(barrier.atUtcMs) ? barrier.atUtcMs : null,
+      authorizationVersion: barrier.authorizationVersion ?? null,
+    } : null;
     const usage = usageFor(key, policy, nowMs);
     const sourceReviews = source.ok && !source.blocked ? source.reviews : [];
     const eligible = policy ? sourceReviews.filter((review) => eligibleReview(review, policy)) : [];
@@ -430,6 +556,7 @@ export function createGProactiveService({
     return {
       ok: true, evaluatedAtUtcMs: evaluatedAtMs, revision: state.revision, scope,
       phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : null,
+      stopProtection, restartProtected: stopProtection ? stopProtection.restartProtected : null,
       authorization: policy ? clone(policy.authorization) : { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null },
       policy: policy ? clone(policy) : null,
       source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null,
@@ -506,18 +633,23 @@ export function createGProactiveService({
       return { ok: true, scope: pending.scope, authorization: clone(next.policies[pending.key].authorization), previous: previous ? { phase: previous.authorization.status, version: previous.authorization.version } : null, policy: clone(next.policies[pending.key]) };
     });
   }
-  function statusAction(scopeInput, action, confirm) {
+  function statusAction(scopeInput, action, confirm, expectedVersion = undefined) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       if (confirm !== true) return fail('confirm-required');
       const key = gScopeKey(scope); const policy = state.policies[key];
       if (!policy) return fail('g-not-enabled');
-      if (action === 'resume' && stopBarriers.has(key)) return fail('g-stop-pending');
-      if (action === 'pause' && ['stopped'].includes(policy.authorization.status)) return fail('g-stopped');
+      if (expectedVersion !== undefined && expectedVersion !== null && policy.authorization.version !== expectedVersion) return fail('g-authorization-changed');
+      if (stopBarriers.has(key)) return fail('g-stop-pending');
+      if (action === 'resume') {
+        if (policy.authorization.status === 'stopped') return fail('g-preview-required');
+        if (policy.authorization.status !== 'paused') return fail('g-not-paused');
+      }
+      if (action === 'pause' && policy.authorization.status === 'stopped') return fail('g-stopped');
+      if (action === 'pause' && !['active', 'paused'].includes(policy.authorization.status)) return fail('g-not-active');
       const next = clone(state); const target = next.policies[key];
       if (action === 'pause' && target.authorization.status === 'paused') return { ok: true, phase: 'paused', authorization: clone(target.authorization) };
-      if (action === 'resume' && target.authorization.status === 'active') return { ok: true, phase: 'active', authorization: clone(target.authorization) };
       target.authorization.status = action === 'pause' ? 'paused' : 'active';
       target.authorization.version += 1; target.authorization.updatedAtUtcMs = clock();
       next.revision += 1;
@@ -525,14 +657,15 @@ export function createGProactiveService({
       return { ok: true, phase: target.authorization.status, authorization: clone(target.authorization) };
     });
   }
-  function stop(scopeInput, { confirm } = {}) {
+  function stop(scopeInput, { confirm, expectedVersion } = {}) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       if (confirm !== true) return fail('confirm-required');
       const key = gScopeKey(scope); const policy = state.policies[key];
       if (!policy) return fail('g-not-enabled');
-      stopBarriers.set(key, { atUtcMs: clock(), authorizationVersion: policy.authorization.version });
+      if (expectedVersion !== undefined && expectedVersion !== null && policy.authorization.version !== expectedVersion) return fail('g-authorization-changed');
+      stopBarriers.set(key, { atUtcMs: clock(), authorizationVersion: policy.authorization.version, restartProtected: null });
       writeStopGuard();
       const next = clone(state); const target = next.policies[key]; const nowMs = clock();
       target.authorization.status = 'stopped'; target.authorization.version += 1; target.authorization.updatedAtUtcMs = nowMs;
@@ -549,7 +682,10 @@ export function createGProactiveService({
         return { ok: true, phase: 'stopped', persisted: true, authorization: clone(target.authorization), restartProtected: true };
       } catch (error) {
         const protectedRestart = writeStopGuard();
-        return { ...fail('g-persist-failed', String(error?.message ?? error)), persisted: false, protectedInMemory: true, restartProtected: protectedRestart, retryable: true, phase: 'stop-pending' };
+        const restartState = protectedRestart === true ? true : guardProtectsScope(key);
+        const barrier = stopBarriers.get(key);
+        if (barrier) barrier.restartProtected = restartState;
+        return { ...fail(persistCode(error), String(error?.message ?? error)), persisted: false, protectedInMemory: true, restartProtected: restartState, retryable: true, phase: 'stop-pending', stopProtection: { pending: true, restartProtected: restartState } };
       }
     });
   }
@@ -600,9 +736,16 @@ export function createGProactiveService({
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       const evaluated = await evaluateScope(scope);
+      if (evaluated.error === 'g-instance-disposed' || evaluated.error === 'g-state-changed') return fail(evaluated.error);
+      const late = invalid(); if (late) return late;
       return buildView(scope, evaluated.source, clock());
     });
   }
   function dispose() { runtime.disposed = true; previews.clear(); }
-  return { view, previewPolicy, applyPolicyPreview, syntheticPreview, pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm), resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm), stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey };
+  return {
+    view, previewPolicy, applyPolicyPreview, syntheticPreview,
+    pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
+    resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
+    stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey,
+  };
 }

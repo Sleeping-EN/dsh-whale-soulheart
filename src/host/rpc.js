@@ -274,15 +274,15 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               });
               handlers['g.pause'] = async (payload) => {
                 const scope = await resolveGScope(payload); if (!scope.ok) return scope;
-                return await gProactive.pause(scope.scope, { confirm: payload?.confirm === true });
+                return await gProactive.pause(scope.scope, { confirm: payload?.confirm === true, expectedVersion: payload?.authorizationVersion ?? payload?.expectedVersion });
               };
               handlers['g.resume'] = async (payload) => {
                 const scope = await resolveGScope(payload); if (!scope.ok) return scope;
-                return await gProactive.resume(scope.scope, { confirm: payload?.confirm === true });
+                return await gProactive.resume(scope.scope, { confirm: payload?.confirm === true, expectedVersion: payload?.authorizationVersion ?? payload?.expectedVersion });
               };
               handlers['g.stop'] = async (payload) => {
                 const scope = await resolveGScope(payload); if (!scope.ok) return scope;
-                return await gProactive.stop(scope.scope, { confirm: payload?.confirm === true });
+                return await gProactive.stop(scope.scope, { confirm: payload?.confirm === true, expectedVersion: payload?.authorizationVersion ?? payload?.expectedVersion });
               };
               handlers['g.dismissReminder'] = async (payload) => {
                 const scope = await resolveGScope(payload); if (!scope.ok) return scope;

@@ -5141,19 +5141,39 @@ const RELEASE_STAGE = "candidate";
       const [draft, setDraft] = React.useState(() => gDraftFromPolicy(data?.gProactive?.policy ?? null));
       const scopeFields = (nextAudience = audience) => diaryContext?.workspaceId && diaryContext?.sessionId
         ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: nextAudience } : null;
+      const loadSeq = React.useRef(0);
+      const scopeKeyRef = React.useRef('');
+      const scopeKeyNow = (fields) => fields ? `${fields.workspaceId}\u0000${fields.sessionId}\u0000${fields.contextAudience}` : '';
+      scopeKeyRef.current = diaryContext?.workspaceId && diaryContext?.sessionId
+        ? scopeKeyNow({ workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: audience }) : '';
       const noScope = L('当前没有可信的 Host 作用域；请从已注册的工作区和会话打开。', 'No trusted Host scope is available.');
-      async function load() {
+      async function load(nextAudience = audience) {
+        const fields = scopeFields(nextAudience); const seq = ++loadSeq.current;
         setLoading(true); setError('');
+        if (!fields) { setView(null); setError(noScope); setLoading(false); return; }
+        const requestedScope = scopeKeyNow(fields);
         try {
-          const fields = scopeFields(); if (!fields) { setView(null); setError(noScope); return; }
           const result = await call('g.view', fields);
+          if (seq !== loadSeq.current || scopeKeyRef.current !== requestedScope) return;
           if (!result?.ok) { setView(null); setError(result?.code || 'g-view-failed'); return; }
+          if (result.scope?.workspaceId !== fields.workspaceId || result.scope?.sessionId !== fields.sessionId || result.scope?.contextAudience !== fields.contextAudience) {
+            setView(null); setError('g-scope-mismatch'); return;
+          }
           setView(result); setDraft(gDraftFromPolicy(result.policy));
-        } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
-        finally { setLoading(false); }
+        } catch (err) { if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) { setView(null); setError(err instanceof Error ? err.message : String(err)); } }
+        finally { if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) setLoading(false); }
       }
-      React.useEffect(() => { void load(); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
-      React.useEffect(() => { if (data?.gProactive) setView(data.gProactive); }, [data?.gProactive]);
+      React.useEffect(() => {
+        loadSeq.current += 1;
+        setView(null); setDraft(gDraftFromPolicy(null)); setPreview(null); setStopArm(false); setSynthetic(null); setNotice(''); setError('');
+        void load(audience);
+      }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
+      React.useEffect(() => {
+        const candidate = data?.gProactive; const fields = scopeFields();
+        if (!candidate?.ok || !fields || !candidate.scope) return;
+        if (candidate.scope.workspaceId !== fields.workspaceId || candidate.scope.sessionId !== fields.sessionId || candidate.scope.contextAudience !== fields.contextAudience) return;
+        setView(candidate); setDraft(gDraftFromPolicy(candidate.policy));
+      }, [data?.gProactive, audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
       async function run(task) {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -5183,8 +5203,10 @@ const RELEASE_STAGE = "candidate";
       async function previewPolicy() {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const startedScope = scopeKeyNow(fields);
           const policy = buildPolicy(); if (!policy) { setError(noScope); return; }
           const result = await call('g.policyPreview', { ...fields, policy, text: draft.text });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) {
             setError(result?.code === 'g-rule-clarification-required'
               ? `${L('这句话还无法确定，请改写或只用手动表单：', 'Cannot determine this sentence; rewrite it or use the manual form:')} ${(result.unknownClauses || []).join(' / ')}`
@@ -5198,7 +5220,9 @@ const RELEASE_STAGE = "candidate";
       async function applyPolicy() {
         if (!preview) return;
         await run(async () => {
+          const startedScope = scopeKeyRef.current;
           const result = await call('g.policyApply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) { setError(result?.code || 'g-policy-apply-failed'); return; }
           setPreview(null); setNotice(L('G 授权已保存。真实来源仍只会在本插件提醒中心显示，仅打开/刷新后可见。', 'G authorization saved. The real source appears only in this plugin reminder centre, only after opening/refreshing.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
@@ -5207,7 +5231,9 @@ const RELEASE_STAGE = "candidate";
       async function statusAction(name) {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
-          const result = await call(`g.${name}`, { ...fields, confirm: true });
+          const startedScope = scopeKeyNow(fields);
+          const result = await call(`g.${name}`, { ...fields, confirm: true, authorizationVersion: view?.authorization?.version });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) { setError(result?.code || `g-${name}-failed`); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
           setNotice(name === 'pause' ? L('G 已暂停。', 'G paused.') : L('G 已恢复。', 'G resumed.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
@@ -5217,9 +5243,16 @@ const RELEASE_STAGE = "candidate";
         if (!stopArm) { setStopArm(true); return; }
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
-          const result = await call('g.stop', { ...fields, confirm: true });
+          const startedScope = scopeKeyNow(fields);
+          const result = await call('g.stop', { ...fields, confirm: true, authorizationVersion: view?.authorization?.version });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) {
-            setError(`${result?.code || 'g-stop-failed'}${result?.persisted === false ? L('（仅本进程阻止；请重试停止并确认重启保护）', ' (blocked in this process only; retry and check restart protection)') : ''}`);
+            const protection = result?.restartProtected === true
+              ? L('（停止未写入，但 stop-intent 已记录，重启后仍受保护；请重试停止）', ' (stop was not written, but a stop-intent is recorded and should remain protected after restart; retry stop)')
+              : result?.restartProtected === false
+                ? L('（停止与 stop-intent 都未写入；当前仅本进程阻止，重启后可能恢复并投递。请立即重试停止）', ' (neither stop nor stop-intent was written; only this process blocks delivery and a restart may resume it. Retry stop now)')
+                : L('（停止未写入，重启保护状态未知；当前仅本进程阻止。请重试停止并核对状态）', ' (stop was not written and restart protection is unknown; only this process blocks delivery. Retry stop and check the state)');
+            setError(`${result?.code || 'g-stop-failed'}${result?.persisted === false ? protection : ''}`);
             await load(); if (typeof onRefresh === 'function') onRefresh(); return;
           }
           setStopArm(false); setNotice(L('G 已立即停止。排队提醒不会补发。', 'G stopped immediately. Queued reminders will not be backfilled.'));
@@ -5229,7 +5262,9 @@ const RELEASE_STAGE = "candidate";
       async function dismiss(reminderId) {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const startedScope = scopeKeyNow(fields);
           const result = await call('g.dismissReminder', { ...fields, reminderId, confirm: true });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) { setError(result?.code || 'g-dismiss-failed'); return; }
           setNotice(L('已关闭这条本地提醒；F 的预约不受影响。', 'Local reminder dismissed; the F appointment is unchanged.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
@@ -5238,7 +5273,9 @@ const RELEASE_STAGE = "candidate";
       async function openDiary() {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const startedScope = scopeKeyNow(fields);
           const check = await call('diary.view', fields);
+          if (scopeKeyRef.current !== startedScope) return;
           if (!check?.ok) { setError(check?.code || 'diary-scope-denied'); return; }
           if (typeof onGo === 'function') onGo('diary');
         });
@@ -5246,9 +5283,11 @@ const RELEASE_STAGE = "candidate";
       async function syntheticPreview() {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const startedScope = scopeKeyNow(fields);
           const result = await call('g.syntheticPreview', { ...fields, candidate: {
             eventId: 'ui-synthetic', category: 'synthetic-share', kind: 'new-message', evidence: true, source: 'autonomous-synthetic',
           } });
+          if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) { setError(result?.code || 'g-synthetic-preview-failed'); return; }
           setSynthetic(result); setNotice(L('合成事件仅作预览，不写入、不发送、不冒充真实意愿。', 'Synthetic candidate preview only: nothing written, sent, or presented as real volition.'));
         });
@@ -5267,6 +5306,7 @@ const RELEASE_STAGE = "candidate";
         ? { 'stored-local': '已存入本地', 'channel-accepted': '通道受理', delivered: '确认送达', unknown: '结果未知', failed: '失败', deferred: '延后', merged: '已合并', quiet: '安静', expired: '已过期', cancelled: '已取消', unauthorized: '未授权' }
         : { 'stored-local': 'stored locally', 'channel-accepted': 'channel accepted', delivered: 'delivered', unknown: 'unknown', failed: 'failed', deferred: 'deferred', merged: 'merged', quiet: 'quiet', expired: 'expired', cancelled: 'cancelled', unauthorized: 'unauthorized' };
       const phase = view?.phase || 'off';
+      const restartProtected = view?.stopProtection?.restartProtected ?? null;
       const reminders = Array.isArray(view?.reminders) ? view.reminders : [];
       const events = Array.isArray(view?.events) ? view.events.slice(-6).reverse() : [];
       return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-g', 'aria-labelledby': 'soulheart-tab-button-g' },
@@ -5275,7 +5315,7 @@ const RELEASE_STAGE = "candidate";
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-g-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
-        h('input', { id: 'soulheart-g-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); } }),
+        h('input', { id: 'soulheart-g-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setStopArm(false); setSynthetic(null); setNotice(''); setError(''); setView(null); } }),
         h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
           ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`) : noScope),
         loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取 G 状态…', 'Loading G state…')) : null,
@@ -5290,7 +5330,12 @@ const RELEASE_STAGE = "candidate";
           view.nextEvaluationAtUtcMs ? h('p', { className: 'soulheart-source-footnote' }, L(`下次可提醒：${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`, `Next eligible reminder: ${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`)) : null,
           view.pendingCount > 0 ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L(`${view.pendingCount} 条投递结果待核对；不会自动重发。`, `${view.pendingCount} delivery result(s) await checking; no automatic resend.`)) : null,
           view.deliveryError ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, L(`最近一次写入/投递需要注意：${view.deliveryError.code || ''} ${view.deliveryError.reason || ''}`, `Latest write/delivery needs attention: ${view.deliveryError.code || ''} ${view.deliveryError.reason || ''}`)) : null,
-          phase === 'stop-pending' ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, L('已立即阻止新投递，但停止尚未写入磁盘；已写 stop-intent，重启后仍应为 stop-pending。请重试停止。', 'New delivery is blocked immediately, but the stop is not on disk yet. A stop-intent guard should keep it pending after restart. Retry stop.')) : null,
+          phase === 'stop-pending' ? h('p', { className: 'soulheart-source-copy', role: 'alert' },
+            restartProtected === true
+              ? L('已立即阻止新投递，但停止尚未写入磁盘；stop-intent 已记录，重启后仍应为 stop-pending。请重试停止。', 'New delivery is blocked immediately, but the stop is not on disk yet. A stop-intent guard is recorded and should keep it pending after restart. Retry stop.')
+              : restartProtected === false
+                ? L('已立即阻止新投递，但停止与 stop-intent 都未写入磁盘；当前阻止仅在本进程有效，重启后可能回到已启用并继续投递。请立即重试停止。', 'New delivery is blocked only in this process: neither the stop nor the stop-intent was written. A restart may return to active and deliver again. Retry stop now.')
+                : L('已立即阻止新投递，但暂时无法确认 stop-intent 是否写入；重启后可能回到已启用并继续投递。请重试停止并核对状态。', 'New delivery is blocked immediately, but it is not confirmed whether the stop-intent was written. A restart may return to active and deliver again. Retry stop and check the state.')) : null,
           h('div', { className: 'soulheart-actions' },
             phase === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => statusAction('pause') }, L('暂停 G', 'Pause G')) : null,
             phase === 'paused' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => statusAction('resume') }, L('恢复 G', 'Resume G')) : null,

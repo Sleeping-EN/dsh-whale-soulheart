@@ -214,3 +214,48 @@ test('V05: an unreadable user C ledger is never summarized as zero user records;
   assert.equal(good.ok, true);
   assert.equal(good.model.value, 'console.moodUserCount:{"count":1} · console.moodAgentOn');
 });
+
+test('4.6 V07: F diary and autonomy cards isolate malformed reads and never present an unknown state as success', () => {
+  const warnings = [];
+  const plugin = loadPlugin({ console: { warn: (...args) => warnings.push(args) } });
+  const cards = Object.fromEntries(plugin.__consoleRegistry.cards.map((card) => [card.id, card]));
+  const diary = cards['f-diary-summary'];
+  const autonomy = cards['autonomy-status'];
+  assert.ok(diary && autonomy, '4.6 cards must be registered');
+  const t = (key) => key;
+  const context = (data) => ({ t, lang: 'zh', data, loading: false, error: null });
+  const readCard = plugin.__consoleRegistry.readCard;
+
+  const badDiary = readCard(diary, context({ fDiarySummary: 'BAD_SECRET_VALUE' }));
+  assert.equal(badDiary.ok, false);
+  assert.equal(badDiary.model, null);
+  const badAutonomy = readCard(autonomy, context({ autonomy: 42 }));
+  assert.equal(badAutonomy.ok, false);
+  assert.equal(badAutonomy.model, null);
+  assert.deepEqual(warnings.map(([event, meta]) => [event, meta.cardId, meta.kind]), [
+    ['soulheart.console.card_error', 'f-diary-summary', 'read'],
+    ['soulheart.console.card_error', 'autonomy-status', 'read'],
+  ]);
+  assert.equal(JSON.stringify(warnings).includes('BAD_SECRET_VALUE'), false);
+
+  const unknownDiary = readCard(diary, context({ fDiarySummary: { ok: false, code: 'secret-code', count: 5 } }));
+  assert.equal(unknownDiary.ok, true);
+  assert.equal(unknownDiary.model.value, 'value.unavailable');
+  assert.equal(JSON.stringify(unknownDiary.model).includes('secret-code'), false);
+  const unknownAutonomy = readCard(autonomy, context({ autonomy: { ok: false, code: 'secret-code' } }));
+  assert.equal(unknownAutonomy.ok, true);
+  assert.equal(unknownAutonomy.model.value, 'value.unavailable');
+  assert.equal(JSON.stringify(unknownAutonomy.model).includes('secret-code'), false);
+
+  const goodDiary = readCard(diary, context({ fDiarySummary: { ok: true, count: 2, quarantinedCount: 0, latestOccurredAt: null } }));
+  assert.equal(goodDiary.ok, true);
+  assert.equal(goodDiary.model.label, 'card.fDiary');
+  assert.equal(goodDiary.model.value, 'console.fDiarySummary');
+  const goodAutonomy = readCard(autonomy, context({
+    autonomy: { ok: true, phase: 'active', budget: { calls: 1, limits: { maxCallsPerDay: 3 }, tokens: 10, limits2: null },
+      userSummary: { sources: ['diary-review'] }, lastDecision: { outcome: 'quiet', candidates: ['diary-review'] }, nextDueAtUtcMs: null },
+  }));
+  assert.equal(goodAutonomy.ok, true);
+  assert.equal(goodAutonomy.model.value, 'console.autonomySummary');
+  assert.match(goodAutonomy.model.help, /console\.autonomyLast/);
+});

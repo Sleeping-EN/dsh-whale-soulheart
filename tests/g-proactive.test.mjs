@@ -683,3 +683,52 @@ test('G review R1b: disposing an instance while awaiting the F source or the cha
     assert.equal(final.reminders.length, 0, `${phase}: disposed instance must not write a reminder`);
   }
 });
+
+test('G review R5: successful commits re-time the usage ledger across day/week and the minimum interval, with and without restart', async (t) => {
+  const beforeDay = Date.parse('2026-12-26T15:59:59.900Z'); // 23:59:59.900 Asia/Shanghai
+  const afterDay = beforeDay + 200; // next local day
+  const day = await fakeFixture(t);
+  day.setNow(beforeDay);
+  await enable(day.service, A, makePolicy(A, { limits: { daily: 1 }, defer: 'delay' }));
+  day.addReview(A, 'r5-day-a', beforeDay); day.addReview(A, 'r5-day-b', beforeDay);
+  let firstDelivery = true;
+  day.setDeliver(() => { if (firstDelivery) { firstDelivery = false; day.setNow(afterDay); } return { status: 'stored-local' }; });
+  let view = await day.service.view(A);
+  assert.equal(view.reminders.length, 1, 'a daily-cap commit after midnight belongs to the new day');
+  assert.equal(view.usage.dailyCount, 1);
+  view = await day.reopen().view(A);
+  assert.equal(view.reminders.length, 1, 'the re-timed daily ledger survives restart');
+
+  const beforeWeek = Date.parse('2026-12-27T15:59:59.900Z'); // Sunday 23:59:59.900 Asia/Shanghai
+  const afterWeek = beforeWeek + 200; // Monday 00:00:00.100, new ISO week
+  const week = await fakeFixture(t);
+  week.setNow(beforeWeek);
+  await enable(week.service, A, makePolicy(A, { limits: { weekly: 1 }, defer: 'delay' }));
+  week.addReview(A, 'r5-week-a', beforeWeek); week.addReview(A, 'r5-week-b', beforeWeek);
+  firstDelivery = true;
+  week.setDeliver(() => { if (firstDelivery) { firstDelivery = false; week.setNow(afterWeek); } return { status: 'stored-local' }; });
+  view = await week.service.view(A);
+  assert.equal(view.reminders.length, 1, 'a weekly-cap commit after the week boundary belongs to the new week');
+  assert.equal(view.usage.weeklyCount, 1);
+  view = await week.reopen().view(A);
+  assert.equal(view.reminders.length, 1, 'the re-timed weekly ledger survives restart');
+
+  const interval = await fakeFixture(t);
+  interval.setNow(T0);
+  await enable(interval.service, A, makePolicy(A, { limits: { minIntervalMs: 60000 }, defer: 'delay' }));
+  interval.addReview(A, 'r5-min-a', T0);
+  let setCommitTime = true;
+  interval.setDeliver(() => { if (setCommitTime) { setCommitTime = false; interval.setNow(T0 + 2); } return { status: 'stored-local' }; });
+  view = await interval.service.view(A);
+  assert.equal(view.reminders.length, 1);
+  assert.equal(view.usage.lastDeliveredAtUtcMs, T0 + 2, 'the usage ledger records the commit time, not the reservation time');
+  interval.addReview(A, 'r5-min-b', T0);
+  interval.setNow(T0 + 2 + 59998); // 59.998s after the actual commit, 60.000s after reservation
+  view = await interval.service.view(A);
+  assert.equal(view.reminders.length, 1, 'do not deliver 59.998s after the actual commit');
+  view = await interval.reopen().view(A);
+  assert.equal(view.reminders.length, 1, 'the corrected minimum-interval guard survives restart');
+  interval.setNow(T0 + 2 + 60000);
+  view = await interval.reopen().view(A);
+  assert.equal(view.reminders.length, 2, 'at 60s after the actual commit the next event may deliver');
+});

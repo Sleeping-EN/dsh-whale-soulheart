@@ -399,18 +399,25 @@ export function createGProactiveService({
     const allowed = ['stored-local', 'channel-accepted', 'delivered', 'unknown', 'failed'];
     const status = allowed.includes(delivery?.status) ? delivery.status : 'unknown';
     const success = ['stored-local', 'channel-accepted', 'delivered'].includes(status);
+    const commitAtMs = clock();
     const next = clone(state);
     for (const reservation of next.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
-      reservation.status = status; reservation.completedAtUtcMs = clock(); if (!success) reservation.reason = delivery?.reason ?? status;
+      reservation.status = status; reservation.completedAtUtcMs = commitAtMs; if (!success) reservation.reason = delivery?.reason ?? status;
     }
-    if (success) next.reminders.push({ ...baseReminder, status, storedAtUtcMs: status === 'stored-local' ? clock() : null, acceptedAtUtcMs: status === 'channel-accepted' ? clock() : null, deliveredAtUtcMs: status === 'delivered' ? clock() : null });
+    if (success) {
+      if (!Array.isArray(next.usage[key])) next.usage[key] = [];
+      let usageCorrected = false;
+      for (const entry of next.usage[key]) if (entry?.groupId === groupId) { entry.atUtcMs = commitAtMs; usageCorrected = true; }
+      if (!usageCorrected) next.usage[key].push({ atUtcMs: commitAtMs, groupId });
+      next.reminders.push({ ...baseReminder, status, storedAtUtcMs: status === 'stored-local' ? commitAtMs : null, acceptedAtUtcMs: status === 'channel-accepted' ? commitAtMs : null, deliveredAtUtcMs: status === 'delivered' ? commitAtMs : null });
+    }
     for (let index = 0; index < groupCandidates.length; index += 1) {
       const candidate = groupCandidates[index];
       appendEvent(next, {
         scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate',
         outcome: success ? (index === 0 ? status : 'merged') : status,
         reason: success ? (index === 0 ? 'allowed' : 'merged-same-authorization-scope') : (delivery?.reason ?? status),
-        atUtcMs: clock(), groupId, reminderId: success ? reminderId : null,
+        atUtcMs: commitAtMs, groupId, reminderId: success ? reminderId : null,
       });
     }
     next.revision += 1;

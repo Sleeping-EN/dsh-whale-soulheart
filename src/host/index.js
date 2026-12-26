@@ -29,6 +29,7 @@ import { attachPersonaPrompt } from './persona-prompt.js';
 import { createSoulheartPersonaTools } from './persona-tools.js';
 import { createConsoleLayoutService } from './console-layout-service.js';
 import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js';
+import { createSoulheartFDiaryTools } from './f-diary-tools.js';
 import { createAutonomyService } from './autonomy-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
@@ -281,6 +282,9 @@ export function apply(ctx) {
     const personaTools = createSoulheartPersonaTools({ ctx, personaService });
     const disposePersonaTools = personaTools.register(tools);
     scope.effect(() => () => disposePersonaTools(), 'soulheart.persona-tools');
+    const diaryTools = createSoulheartFDiaryTools({ ctx, fDiary: fDiaryService, moodWorkspaces: cMoodWorkspaces });
+    const disposeDiaryTools = diaryTools.register(tools);
+    scope.effect(() => () => disposeDiaryTools(), 'soulheart.diary-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {

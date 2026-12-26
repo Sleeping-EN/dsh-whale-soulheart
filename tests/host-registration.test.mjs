@@ -81,7 +81,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
   }
 }
 
-test('Host apply registers the forty-four mood, setup, schedule, daily-plan, routine, heartbeat and persona tools and disposes them', async () => {
+test('Host apply registers the forty-eight mood, setup, schedule, daily-plan, routine, heartbeat, persona and F diary tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -105,6 +105,7 @@ test('Host apply registers the forty-four mood, setup, schedule, daily-plan, rou
       'soulheart_mood_record_agent_event', 'soulheart_mood_restore_preview',
       'soulheart_persona_view', 'soulheart_persona_wish_suggest', 'soulheart_persona_preview',
       'soulheart_persona_apply', 'soulheart_persona_cancel',
+      'soulheart_diary_view', 'soulheart_diary_preview', 'soulheart_diary_apply', 'soulheart_diary_cancel',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -132,7 +133,7 @@ test('Host apply registers the forty-four mood, setup, schedule, daily-plan, rou
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 44);
+    assert.equal(run.stats.toolDisposals, 48);
   });
 });
 

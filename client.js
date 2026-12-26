@@ -4734,6 +4734,7 @@ const RELEASE_STAGE = "candidate";
       const [busy, setBusy] = React.useState(false);
       const [editingId, setEditingId] = React.useState('');
       const [reflectId, setReflectId] = React.useState('');
+      const [timedMinutes, setTimedMinutes] = React.useState(30);
       async function load(next = audience) {
         setLoading(true); setError('');
         try {
@@ -4783,9 +4784,10 @@ const RELEASE_STAGE = "candidate";
             previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
           });
           if (!result?.ok) { setError(result?.code || 'diary-apply-failed'); return; }
-          const wasDelete = preview.action === 'delete'; setPreview(null); setReview(null);
-          if (!wasDelete) { setBody(''); if (preview.action === 'revise' || preview.action === 'reflect') { setEditingId(''); setReflectId(''); } }
-          setNotice(wasDelete ? L('已删除。', 'Deleted.') : L('已保存并回读。', 'Saved and read back.'));
+          const action = preview.action;
+          const wasDelete = action === 'delete'; setPreview(null); setReview(null);
+          if (!wasDelete && action !== 'schedule-review' && action !== 'restore') { setBody(''); if (action === 'revise' || action === 'reflect') { setEditingId(''); setReflectId(''); } }
+          setNotice(action === 'delete' ? L('已删除。', 'Deleted.') : action === 'restore' ? L('已从备份恢复；仅当前作用域。', 'Backup restored for this scope only.') : action === 'schedule-review' ? L('已保存定时回顾；只提醒，不写正文，不调用模型。', 'Timed review saved; reminder only, no writing, no model call.') : L('已保存并回读。', 'Saved and read back.'));
           await load(audience); if (typeof onRefresh === 'function') onRefresh();
         });
       }
@@ -4810,6 +4812,51 @@ const RELEASE_STAGE = "candidate";
             a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
           }
           setNotice(L(`已导出 ${result.count} 条，仅当前受众。`, `Exported ${result.count} entries for this audience only.`));
+        });
+      }
+      async function exportBackup() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('diary.backup', fields);
+          if (!result?.ok) { setError(result?.code || 'diary-backup-failed'); return; }
+          if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof Blob !== 'undefined') {
+            const blob = new Blob([JSON.stringify(result.backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a');
+            a.href = url; a.download = `soulheart-f-diary-backup-${audience}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          setNotice(L(`已导出备份 ${result.count} 条；只含当前作用域。`, `Backup exported for ${result.count} entries in this scope only.`));
+        });
+      }
+      async function previewBackupRestore(event) {
+        const file = event?.target?.files?.[0]; if (!file) return;
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const text = await file.text();
+          const result = await call('diary.preview', { action: 'restore', input: { ...fields, backup: text }, ...fields });
+          if (!result?.ok) { setError(result?.code || 'diary-restore-preview-failed'); return; }
+          setPreview({ ...result, action: 'restore' });
+          setNotice(L(`备份预览：将恢复 ${result.preview?.acceptedCount ?? 0} 条，跳过 ${result.preview?.rejected?.length ?? 0} 条。确认前不写盘。`, `Backup preview: ${result.preview?.acceptedCount ?? 0} to restore, ${result.preview?.rejected?.length ?? 0} skipped. Nothing is written until confirm.`));
+        });
+        if (event?.target) { try { event.target.value = ''; } catch {} }
+      }
+      async function previewTimedReview() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const minutes = Number(timedMinutes);
+          if (!Number.isFinite(minutes) || minutes <= 0) { setError(L('请输入正数的分钟数。', 'Enter a positive number of minutes.')); return; }
+          const result = await call('diary.preview', { action: 'schedule-review', input: { ...fields, dueAtUtcMs: Date.now() + minutes * 60000 }, ...fields });
+          if (!result?.ok) { setError(result?.code || 'diary-timed-review-failed'); return; }
+          setPreview({ ...result, action: 'schedule-review' });
+          setNotice(L('定时回顾预览：到点只提醒，不写正文，不调用模型。', 'Timed review preview: reminder only at due time; no writing and no model call.'));
+        });
+      }
+      async function cancelTimedReviews() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('diary.cancelTimedReview', { ...fields, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'diary-timed-cancel-failed'); return; }
+          setNotice(L(`已取消本作用域 ${result.removedCount ?? 0} 个定时回顾。`, `Cancelled ${result.removedCount ?? 0} timed reviews in this scope.`));
+          await load(audience);
         });
       }
       const entries = view?.entries ?? [];
@@ -4841,16 +4888,33 @@ const RELEASE_STAGE = "candidate";
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewCompose }, editingId ? L('预览修订日记', 'Preview diary revision') : reflectId ? L('预览追加理解', 'Preview appended understanding') : L('预览新增日记', 'Preview new diary entry')))),
         preview ? h('section', { className: 'soulheart-source-card', 'aria-live': 'polite' },
-          h('h3', { className: 'soulheart-source-title' }, preview.action === 'delete' ? L('待确认：删除', 'Pending: delete') : preview.action === 'revise' ? L('待确认：修订', 'Pending: revise') : preview.action === 'reflect' ? L('待确认：追加理解', 'Pending: append understanding') : L('待确认：保存日记', 'Pending: save diary')),
+          h('h3', { className: 'soulheart-source-title' }, preview.action === 'delete' ? L('待确认：删除', 'Pending: delete') : preview.action === 'revise' ? L('待确认：修订', 'Pending: revise') : preview.action === 'reflect' ? L('待确认：追加理解', 'Pending: append understanding') : preview.action === 'restore' ? L('待确认：从备份恢复', 'Pending: restore backup') : preview.action === 'schedule-review' ? L('待确认：定时回顾', 'Pending: timed review') : L('待确认：保存日记', 'Pending: save diary')),
           h('p', { className: 'soulheart-source-copy' }, preview.summary),
           h('p', { className: 'soulheart-source-copy' }, L('尚未写盘；确认前可取消。', 'Nothing is written yet; you can still reject this preview.')),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmPreview }, preview.action === 'delete' ? L('确认删除日记', 'Confirm diary delete') : preview.action === 'revise' ? L('确认保存修订', 'Confirm diary revision') : preview.action === 'reflect' ? L('确认追加理解', 'Confirm appended understanding') : L('确认保存日记', 'Confirm diary save')),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmPreview }, preview.action === 'delete' ? L('确认删除日记', 'Confirm diary delete') : preview.action === 'revise' ? L('确认保存修订', 'Confirm diary revision') : preview.action === 'reflect' ? L('确认追加理解', 'Confirm appended understanding') : preview.action === 'restore' ? L('确认恢复备份', 'Confirm backup restore') : preview.action === 'schedule-review' ? L('确认预约定时回顾', 'Confirm timed review') : L('确认保存日记', 'Confirm diary save')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); } }, L('拒绝（丢弃预览）', 'Reject (discard preview)')))) : null,
         review ? h('section', { className: 'soulheart-source-card', role: 'status' },
           h('h3', { className: 'soulheart-source-title' }, L('只回顾（未写入）', 'Review only (not written)')),
           h('p', { className: 'soulheart-source-copy' }, review.body),
           h('p', { className: 'soulheart-source-footnote' }, `${review.perspective} · ${review.author} · rev ${review.revision}`)) : null,
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('定时回顾（单列授权）', 'Timed review (separate authorization)')),
+          h('p', { className: 'soulheart-source-copy' }, L('只保存到点提醒；不会自动写正文，也不会唤醒模型。到期提醒只在本 Host 作用域可见。', 'Only a due-time reminder is saved; nothing is written automatically and no model is woken. The reminder is visible only in this Host scope.')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-timed-minutes' }, L('多少分钟后提醒', 'Remind after how many minutes')),
+          h('input', { id: 'soulheart-diary-timed-minutes', type: 'number', min: 1, max: 43200, className: 'soulheart-input', value: timedMinutes, onChange: (e) => setTimedMinutes(e.target.value) }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewTimedReview }, L('预约定时回顾', 'Schedule timed review')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: cancelTimedReviews }, L('取消本作用域定时回顾', 'Cancel timed reviews in this scope'))),
+          view?.dueReviewCount > 0 ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L('定时回顾已到：只提醒，不自动写，也不调用模型。', 'Timed review is due: reminder only; nothing is written and no model is called.')) : null,
+          view?.nextTimedReviewAtUtcMs ? h('p', { className: 'soulheart-source-footnote' }, L(`下次提醒：${formatDateTime(view.nextTimedReviewAtUtcMs, lang)}`, `Next reminder: ${formatDateTime(view.nextTimedReviewAtUtcMs, lang)}`)) : null),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('备份恢复（仅当前 Host 作用域）', 'Backup and restore (this Host scope only)')),
+          h('p', { className: 'soulheart-source-copy' }, L('备份只含当前作用域内可见的记录。恢复要求作用域完全一致；已删除的墓碑和已撤权内容不会因旧备份复活。', 'A backup contains only records visible in this scope. Restore requires an exact scope match; deleted tombstones and revoked content never come back from an old backup.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: exportBackup }, L('导出备份', 'Export backup')),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-backup-file' }, L('选择备份文件恢复…', 'Choose backup file to restore…'))),
+          h('input', { id: 'soulheart-diary-backup-file', type: 'file', accept: '.json,application/json', className: 'soulheart-input', onChange: previewBackupRestore })),
         h('h3', { className: 'soulheart-source-title' }, L('当前受众可读的日记', 'Diary entries visible to this audience')),
         loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取…', 'Loading…')) : null,
         !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,

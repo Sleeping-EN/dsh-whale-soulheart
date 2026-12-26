@@ -21,7 +21,7 @@ function nowMs(value) {
   return Number.isFinite(value) ? value : Date.now();
 }
 function emptyState() {
-  return { schemaVersion: F_DIARY_SCHEMA_VERSION, revision: 0, entries: [], revokedAudiences: [] };
+  return { schemaVersion: F_DIARY_SCHEMA_VERSION, revision: 0, entries: [], revokedAudiences: [], timedReviews: [], deletedIds: [] };
 }
 function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -82,7 +82,8 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
       if (!isRecord(raw) || raw.schemaVersion !== F_DIARY_SCHEMA_VERSION || !Array.isArray(raw.entries)
         || !Number.isInteger(raw.revision) || raw.revision < 0) throw new Error('invalid state');
-      state = { ...emptyState(), ...raw, revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [] };
+      state = { ...emptyState(), ...raw, revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [],
+        timedReviews: Array.isArray(raw.timedReviews) ? raw.timedReviews : [], deletedIds: Array.isArray(raw.deletedIds) ? raw.deletedIds : [] };
     }
   } catch { loadError = 'f-diary-state-invalid'; }
   const previews = new Map();
@@ -204,6 +205,41 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, target, removedIds: [...removed], summary: `删除日记 ${target.id} 及其 ${removed.size - 1} 条派生记录（显式确认后清理）` };
   }
 
+  function buildScheduleReview(input) {
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const dueAtUtcMs = Number(input.dueAtUtcMs);
+    if (!Number.isFinite(dueAtUtcMs) || dueAtUtcMs <= clock()) return fail('invalid-review-time');
+    if (dueAtUtcMs > clock() + 30 * 24 * 60 * 60 * 1000) return fail('review-time-too-far');
+    const plan = {
+      id: id('fdrv'), kind: 'timed-review', dueAtUtcMs, createdAtUtcMs: clock(),
+      workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience,
+    };
+    return { ok: true, plan, summary: '预约定时回顾（单列授权；到点只提醒，不自动写，不调用模型）' };
+  }
+
+  function buildRestore(input) {
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    let backup = input.backup;
+    if (typeof backup === 'string') { try { backup = JSON.parse(backup); } catch { return fail('invalid-backup'); } }
+    if (!isRecord(backup) || backup.format !== 'soulheart-f-diary-backup' || backup.version !== 1 || !Array.isArray(backup.entries)) return fail('invalid-backup');
+    if (backup.workspaceId !== ctx.scope.workspaceId || backup.sessionId !== ctx.scope.sessionId || backup.contextAudience !== ctx.scope.contextAudience) {
+      return fail('backup-scope-mismatch');
+    }
+    const accepted = []; const rejected = []; const acceptedIds = new Set();
+    for (const entry of backup.entries) {
+      const reject = (reason) => rejected.push({ id: typeof entry?.id === 'string' ? entry.id : null, reason });
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.body !== 'string' || !Array.isArray(entry.audience)) { reject('invalid-entry'); continue; }
+      if (entry.audienceState !== 'verified') { reject('not-verified'); continue; }
+      if (entry.workspaceId !== ctx.scope.workspaceId || entry.sessionId !== ctx.scope.sessionId) { reject('scope-mismatch'); continue; }
+      if (!audienceAllows(entry.audience, ctx.scope.contextAudience)) { reject('audience-not-visible-here'); continue; }
+      if (state.deletedIds.includes(entry.id)) { reject('deleted-tombstone'); continue; }
+      if (entry.audience.some((audience) => state.revokedAudiences.includes(audience))) { reject('audience-revoked'); continue; }
+      if (state.entries.some((current) => current.id === entry.id) || acceptedIds.has(entry.id)) { reject('already-present'); continue; }
+      accepted.push(clone(entry)); acceptedIds.add(entry.id);
+    }
+    return { ok: true, accepted, rejected, summary: `从备份预览恢复 ${accepted.length} 条，跳过 ${rejected.length} 条（删除/撤权不可复活）` };
+  }
+
   function previewAction(action, input = {}) {
     const bad = invalid(); if (bad) return bad;
     let built;
@@ -211,11 +247,16 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     else if (action === 'revise') built = buildRevise(input);
     else if (action === 'reflect') built = buildReflect(input);
     else if (action === 'delete') built = buildDelete(input);
+    else if (action === 'schedule-review') built = buildScheduleReview(input);
+    else if (action === 'restore') built = buildRestore(input);
     else return fail('unknown-action');
     if (!built.ok) return built;
     const previewId = id('fdp'); const confirmationToken = token(); const expiresAtUtcMs = clock() + F_DIARY_PREVIEW_TTL_MS;
     previews.set(previewId, { action, input: clone(input), built, baseRevision: state.revision, confirmationToken, expiresAtUtcMs });
-    const preview = built.entry ? clone(built.entry) : built.next ? clone(built.next) : { removedIds: clone(built.removedIds) };
+    const preview = built.entry ? clone(built.entry) : built.next ? clone(built.next)
+      : built.plan ? clone(built.plan)
+      : built.accepted ? { acceptedCount: built.accepted.length, rejected: clone(built.rejected) }
+      : { removedIds: clone(built.removedIds) };
     return { ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false, action, summary: built.summary, preview };
   }
 
@@ -239,7 +280,13 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     } else if (pending.action === 'delete') {
       const removed = new Set(pending.built.removedIds);
       next.entries = next.entries.filter((e) => !removed.has(e.id));
+      for (const removedId of removed) if (!next.deletedIds.includes(removedId)) next.deletedIds.push(removedId);
       result = { removedIds: pending.built.removedIds };
+    } else if (pending.action === 'schedule-review') {
+      next.timedReviews.push(clone(pending.built.plan)); result = { timedReview: clone(pending.built.plan) };
+    } else if (pending.action === 'restore') {
+      for (const entry of pending.built.accepted) { next.entries.push(clone(entry)); }
+      result = { restoredCount: pending.built.accepted.length, rejected: clone(pending.built.rejected) };
     }
     next.revision += 1;
     try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
@@ -252,7 +299,12 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const entries = visibleEntries(ctx.scope).map(publicEntry);
     const quarantinedCount = state.entries.filter(isQuarantined).length;
-    return { ok: true, revision: state.revision, contextAudience: ctx.scope.contextAudience, workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, entries, quarantinedCount };
+    const mine = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
+      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience);
+    const dueReviewCount = mine.filter((review) => review.dueAtUtcMs <= clock()).length;
+    const nextTimedReviewAtUtcMs = mine.reduce((best, review) => !Number.isFinite(best) || review.dueAtUtcMs < best ? review.dueAtUtcMs : best, NaN);
+    return { ok: true, revision: state.revision, contextAudience: ctx.scope.contextAudience, workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, entries, quarantinedCount,
+      timedReviews: clone(mine), dueReviewCount, nextTimedReviewAtUtcMs: Number.isFinite(nextTimedReviewAtUtcMs) ? nextTimedReviewAtUtcMs : null };
   }
   function search(input = {}) {
     const v = view(input); if (!v.ok) return v;
@@ -270,7 +322,9 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const entries = visibleEntries(ctx.scope);
     const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
-    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter(isQuarantined).length };
+    const dueReviewCount = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
+      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience && review.dueAtUtcMs <= clock()).length;
+    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter(isQuarantined).length, dueReviewCount };
   }
   function exportDiary(input = {}) {
     const v = view(input); if (!v.ok) return v;
@@ -299,5 +353,29 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, audience: target, affectedCount: affected.size, cleanup: 'quarantined' };
   }
 
-  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, statePath: absolute };
+  function exportBackup(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const entries = visibleEntries(ctx.scope).map(clone);
+    return { ok: true, format: 'soulheart-f-diary-backup', version: 1, generatedAtUtcMs: clock(),
+      workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience,
+      count: entries.length, backup: { format: 'soulheart-f-diary-backup', version: 1, generatedAtUtcMs: clock(),
+        workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience, entries } };
+  }
+
+  function cancelTimedReview(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    if (input.confirm !== true) return fail('confirm-required');
+    const next = clone(state);
+    const before = next.timedReviews.length;
+    next.timedReviews = next.timedReviews.filter((review) => !(review.workspaceId === ctx.scope.workspaceId
+      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience));
+    const removedCount = before - next.timedReviews.length;
+    next.revision += 1;
+    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
+    return { ok: true, removedCount };
+  }
+
+  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, exportBackup, cancelTimedReview, statePath: absolute };
 }

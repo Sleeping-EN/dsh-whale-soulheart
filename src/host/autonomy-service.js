@@ -232,7 +232,8 @@ export function createAutonomyService({
     if (state.policy && state.restUntilUtcMs > at) {
       const next = clone(state); ensureDay(at, next);
       const decision = { atUtcMs: at, cycleId: cid, outcome: 'resting', modelCalls: 0, reason: 'authorized-rest' };
-      addDecision(next, decision); next.revision += 1; persist(next);
+      addDecision(next, decision); scheduleNext(next, at); next.revision += 1; persist(next);
+      armTimer(next.due?.dueAtUtcMs ?? null);
       return { direct: true, result: { ok: true, ran: false, outcome: 'resting', modelCalls: 0, duplicate: false } };
     }
     let list = candidates === undefined ? (state.due?.candidates ?? []) : candidates;

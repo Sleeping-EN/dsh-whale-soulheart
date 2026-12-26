@@ -225,6 +225,14 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;
                 return await fDiary.exportDiary({ ...scope.scope, format: payload?.format ?? 'json' });
               };
+              handlers['diary.backup'] = async (payload) => {
+                const scope = await resolveScope(payload); if (!scope.ok) return scope;
+                return await fDiary.exportBackup(scope.scope);
+              };
+              handlers['diary.cancelTimedReview'] = async (payload) => {
+                const scope = await resolveScope(payload); if (!scope.ok) return scope;
+                return await fDiary.cancelTimedReview({ ...scope.scope, confirm: payload?.confirm === true });
+              };
               handlers['diary.revokeAudience'] = async (payload) => {
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;
                 return await fDiary.revokeAudience({ audience: payload?.audience, confirm: payload?.confirm === true });

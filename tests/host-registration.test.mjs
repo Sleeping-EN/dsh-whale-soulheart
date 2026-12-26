@@ -149,3 +149,60 @@ test('a duplicate Host apply sees the existing heartbeat provider and registers 
     assert.equal(run.cleanups.length, 0);
   });
 });
+
+test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/cancel work through the page channel', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-4.6-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    const preview = await call('diary.preview', { action: 'add', input: {
+      contextAudience: 'owner', workspaceId: 'host-ws', sessionId: 'host-session', author: 'user',
+      perspective: 'observation', body: 'Host 4.6 日记读回', occurredAt: '2026-12-26T08:00:00.000Z', sourceKind: 'manual',
+    } });
+    assert.equal(preview.ok, true);
+    assert.equal(preview.wrote, false);
+    assert.equal((await call('diary.view', { contextAudience: 'owner' })).entries.length, 0);
+    const applied = await call('diary.apply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+    assert.equal(applied.ok, true);
+    assert.equal((await call('diary.view', { contextAudience: 'owner' })).entries.length, 1);
+    const snapshot = await call('snapshot');
+    assert.equal(snapshot.fDiarySummary.count, 1);
+    assert.equal(snapshot.moduleStatus.F.capabilityStage, 'implemented');
+    assert.equal(snapshot.moduleStatus.F.runtime, 'local-ready');
+    assert.equal(snapshot.autonomy.phase, 'off');
+    assert.equal(snapshot.autonomy.budget.calls, 0);
+    const policy = {
+      workspaceId: 'host-ws', sessionId: 'host-session', audience: 'owner',
+      sources: { diaryReview: true, planCheck: true },
+      allowedActions: ['quiet', 'rest', 'review', 'idea'],
+      model: { enabled: true, maxCallsPerDay: 1, maxTokensPerDay: 100, maxCostMicrosPerDay: 100, maxTimeMsPerDay: 1000, timeoutMs: 100 },
+      suggestionBounds: { minMinutes: 5, maxMinutes: 120 },
+      schedule: { baseMinutes: 60, minMinutes: 30, maxMinutes: 120, randomMaxMinutes: 0, routineOffsetMinutes: 0, personaOffsetMinutes: 0, stateRule: { enabled: false, direction: 'none', maxMinutes: 0, dimension: 'energy' }, pauseDuringSleep: false },
+      routine: { timeZone: 'UTC', sleepAt: '23:00', wakeAt: '07:00', overrides: [] },
+    };
+    const policyPreview = await call('autonomy.policyPreview', { policy });
+    assert.equal(policyPreview.ok, true);
+    assert.equal(policyPreview.wrote, false);
+    assert.equal((await call('autonomy.view')).phase, 'off');
+    const enabled = await call('autonomy.policyApply', {
+      previewId: policyPreview.previewId, confirmationToken: policyPreview.confirmationToken, confirm: true,
+    });
+    assert.equal(enabled.authorization.status, 'active');
+    assert.equal((await call('autonomy.view')).phase, 'active');
+    const cancelled = await call('autonomy.cancel', { confirm: true });
+    assert.equal(cancelled.ok, true);
+    const revoked = await call('autonomy.view');
+    assert.equal(revoked.phase, 'off');
+    assert.equal(revoked.authorization.status, 'revoked');
+    await run.disposeAll();
+  });
+});

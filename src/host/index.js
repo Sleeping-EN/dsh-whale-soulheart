@@ -28,6 +28,8 @@ import { createPersonaService } from './persona-service.js';
 import { attachPersonaPrompt } from './persona-prompt.js';
 import { createSoulheartPersonaTools } from './persona-tools.js';
 import { createConsoleLayoutService } from './console-layout-service.js';
+import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js';
+import { createAutonomyService } from './autonomy-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
@@ -142,8 +144,53 @@ export function apply(ctx) {
     layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
     now: () => Date.now(),
   });
+  let autonomyService = null;
+  const fDiaryService = createFDiaryService({
+    statePath: path.join(changeHistoryDir, 'f-diary.json'),
+    now: () => Date.now(),
+    allowAutonomousWrite: () => {
+      try {
+        const view = autonomyService?.viewState();
+        return Boolean(view?.ok && view.phase === 'active' && view.policy?.allowedActions?.includes('diary-write'));
+      } catch { return false; }
+    },
+  });
+  let autonomyModelInvoke = null;
+  try {
+    const provider = ctx.get?.('soulheartAutonomyModel');
+    if (typeof provider === 'function') autonomyModelInvoke = provider;
+    else if (typeof provider?.invoke === 'function') autonomyModelInvoke = (request) => provider.invoke(request);
+  } catch { autonomyModelInvoke = null; }
+  autonomyService = createAutonomyService({
+    statePath: path.join(changeHistoryDir, 'f-autonomy.json'),
+    now: () => Date.now(),
+    timerTimeout,
+    invokeModel: autonomyModelInvoke,
+    writeDiaryEntry: async ({ policy, decision, atUtcMs }) => {
+      const diary = decision?.diary;
+      if (!diary || typeof diary !== 'object' || typeof diary.body !== 'string' || !diary.body.trim()) return { ok: false, code: 'invalid-diary-write' };
+      const perspective = F_DIARY_PERSPECTIVES.includes(diary.perspective) ? diary.perspective : 'observation';
+      const preview = fDiaryService.previewAction('add', {
+        contextAudience: policy.audience, workspaceId: policy.workspaceId, sessionId: policy.sessionId,
+        author: 'agent', perspective, body: diary.body, occurredAt: new Date(atUtcMs).toISOString(), sourceKind: 'autonomous',
+      });
+      if (!preview.ok) return preview;
+      const applied = fDiaryService.applyPreview({
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+      return applied.ok ? { ok: true, entry: applied.entry } : applied;
+    },
+    buildContext: async ({ audience, candidates }) => {
+      const view = fDiaryService.view({ contextAudience: audience });
+      const diary = view.ok && candidates.includes('diary-review')
+        ? view.entries.map((entry) => ({ id: entry.id, perspective: entry.perspective, body: entry.body, audience: entry.audience }))
+        : [];
+      return { audience, candidates, diary };
+    },
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
+  ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -166,17 +213,19 @@ export function apply(ctx) {
         }
       } catch {}
       const personaSummary = await personaService.summary();
-      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary });
+      const fDiarySummary = fDiaryService.summary('owner');
+      const autonomy = autonomyService.viewState();
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy });
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-        cMoodSummary: moodSummary, console: consoleView, personaSummary,
+        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -210,5 +259,6 @@ export function apply(ctx) {
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The formal heartbeat timer is disposed by the effect above.
   void heartbeatService.start().catch(() => {});
+  void autonomyService.start().catch(() => {});
   ctx.effect(() => () => {}, 'soulheart.state.read-only');
 }

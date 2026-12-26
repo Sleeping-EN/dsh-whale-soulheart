@@ -5,13 +5,13 @@
 
 **让每一条鱼，都拥有属于自己的灵魂与心。**
 
-简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.5/4.5.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
+简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.6/4.6.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
 开源 DSH 陪伴插件：作息与心跳、两本独立账本、由你确认的人设与表达；没有 DSH 时可用独立文档模式。
 
-[当前正式版 **4.5.0**](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.5.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.5.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md)
+[当前候选 **4.6.0**（尚未正式发布）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.6.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.6.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -30,16 +30,16 @@
 把 `<profile>` 换成你的 DSH 配置名称：
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.5.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.6.0
 ```
 
-启用后侧栏出现 **Soulheart**。在 **数据源** 选择或创建文件，先预览再确认。Windows 已验证 DSH 0.3.0-rc.4 / 0.3.0-rc.5；其他版本与平台见[用户指南](docs/4.5/4.5.0-user-guide.md)。
+启用后侧栏出现 **Soulheart**。在 **数据源** 选择或创建文件，先预览再确认。Windows 已验证 DSH 0.3.0-rc.4 / 0.3.0-rc.5；其他版本与平台见[用户指南](docs/4.6/4.6.0-user-guide.md)。
 
-**从首页到关键操作**：安装见指南 §2，升级见 §3，授权见 §5，备份、恢复与删除见 §9，回退见 §10。完整步骤、权限边界与数据位置见该指南。**永久删除不会自动清除已有自动备份或已导出的副本。**
+**从首页到关键操作**：升级与安全、F 日记、自主授权与停止、权限边界、数据与回退见该指南与 [4.6.0 验证记录](docs/4.6/4.6.0-verification.md)。**永久删除不会自动清除已有自动备份或已导出的副本。**
 
 ### 想先在本地试试
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.5.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.5.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本，下载并解压 [v4.6.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.6.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -51,9 +51,9 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## 今天能做什么，接下来想做什么
 
-**当前进展**：A、C、I 已实现；B、D、E 部分实现；F 规划；G、H 研究。实现阶段不等于启用、授权或正在运行。
+**当前进展**：A、C、F、I 已实现；B、D、E 部分实现；G、H 研究。实现阶段不等于启用、授权或正在运行。
 
-**4.5.0 新增动态 A 内部心跳**：先预览、保存方案，再单独授权启用；按基准、作息偏移、确认的 I 整数、已授权的 C Agent 能量与有界随机计算下一次到期，静默窗可顺延到醒来。另含按项目书及 Q166 复审转述的历史摘要实现的一次性调整：Agent 可提议，用户可修改后重新预览、只接受一次、拒绝，或关闭已接受但未使用的调整；用后或到期失效，不改长期方案。心跳只会读取 C 的 Agent 状态账本，不会打开用户心情账本。Q166 完整原文仍未确认，不声称覆盖未写明的条款。固定心跳仍是默认路径，升级不自动切换；动态授权期间旧 4.4.1 会 fail-closed，须先在 4.5 取消再降级。外网断开而本地 Host 正常时手动配置/预览/保存/撤销照常；本地 Host 不可达（请求失败或 5 秒超时）会明确显示未确认成功并可“刷新读回”重试；损坏的用户 C 账本显示不可读，不误报 0 条。
+**4.6.0 候选新增 F 日记与自主行为**：本地 F 日记支持预览后确认、修订、追加理解、搜索/删除/导出与受众隔离；自主行为默认关闭，须单独确认来源、受众、模型调用、预算与动作，同一周期合并为一次唤醒，休息期不调用模型，停止可撤销，超时/无效/未知意图/预算耗尽与安静分别记录。**4.5.0 起新增的动态 A 内部心跳**：先预览、保存方案，再单独授权启用；按基准、作息偏移、确认的 I 整数、已授权的 C Agent 能量与有界随机计算下一次到期，静默窗可顺延到醒来。另含按项目书及 Q166 复审转述的历史摘要实现的一次性调整：Agent 可提议，用户可修改后重新预览、只接受一次、拒绝，或关闭已接受但未使用的调整；用后或到期失效，不改长期方案。心跳只会读取 C 的 Agent 状态账本，不会打开用户心情账本。Q166 完整原文仍未确认，不声称覆盖未写明的条款。固定心跳仍是默认路径，升级不自动切换；动态授权期间旧 4.4.1 会 fail-closed，须先在 4.5 取消再降级。外网断开而本地 Host 正常时手动配置/预览/保存/撤销照常；本地 Host 不可达（请求失败或 5 秒超时）会明确显示未确认成功并可“刷新读回”重试；损坏的用户 C 账本显示不可读，不误报 0 条。
 
 ### C 双主体：两本独立账本
 
@@ -69,7 +69,7 @@ B=partial
 C=implemented
 D=partial
 E=partial
-F=planned
+F=implemented
 G=research
 H=research
 I=implemented

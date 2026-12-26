@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -195,6 +195,44 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               });
               handlers['persona.cancel'] = async (payload) => persona.cancel(payload?.planId);
               handlers['persona.export'] = async () => persona.exportRedacted();
+            }
+            if (fDiary) {
+              const diaryAudience = (payload) => typeof payload?.contextAudience === 'string' && payload.contextAudience
+                ? payload.contextAudience : 'owner';
+              handlers['diary.view'] = async (payload) => await fDiary.view({ contextAudience: diaryAudience(payload) });
+              handlers['diary.search'] = async (payload) => await fDiary.search({
+                contextAudience: diaryAudience(payload), query: payload?.query,
+              });
+              handlers['diary.review'] = async (payload) => await fDiary.review({
+                contextAudience: diaryAudience(payload), id: payload?.id,
+              });
+              handlers['diary.preview'] = async (payload) => {
+                const input = payload && typeof payload.input === 'object' && payload.input !== null ? payload.input : payload;
+                return await fDiary.previewAction(payload?.action, input);
+              };
+              handlers['diary.apply'] = async (payload) => await fDiary.applyPreview({
+                previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+              });
+              handlers['diary.export'] = async (payload) => await fDiary.exportDiary({
+                contextAudience: diaryAudience(payload), format: payload?.format ?? 'json',
+              });
+              handlers['diary.revokeAudience'] = async (payload) => await fDiary.revokeAudience({
+                audience: payload?.audience, confirm: payload?.confirm === true,
+              });
+            }
+            if (autonomy) {
+              handlers['autonomy.view'] = async () => autonomy.viewState();
+              handlers['autonomy.policyPreview'] = async (payload) => autonomy.previewPolicy(payload?.policy ?? payload);
+              handlers['autonomy.policyApply'] = async (payload) => autonomy.applyPolicyPreview({
+                previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+              });
+              handlers['autonomy.pause'] = async (payload) => autonomy.pause({ confirm: payload?.confirm === true });
+              handlers['autonomy.resume'] = async (payload) => autonomy.resume({ confirm: payload?.confirm === true });
+              handlers['autonomy.cancel'] = async (payload) => autonomy.cancel({ confirm: payload?.confirm === true });
+              handlers['autonomy.rest'] = async (payload) => autonomy.startRest({
+                minutes: payload?.minutes, confirm: payload?.confirm === true,
+              });
+              handlers['autonomy.endRest'] = async (payload) => autonomy.endRest({ confirm: payload?.confirm === true });
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

@@ -2,7 +2,28 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.5.0**、上一正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前开发候选 **4.6.0**（尚未正式发布）、当前正式版 **4.5.0**、上一正式版 **4.4.1** 与更早的 **4.4.0**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.6.0] - 2026-12-26
+
+> **候选，尚未正式发布。** 基于正式版 4.5.0；按 4.6.0 任务书的 PA1 范围新增统一自主唤醒、意图边界、本地 F 日记、受众隐私与控制台。详见 [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md)、[4.6.0 用户指南](docs/4.6/4.6.0-user-guide.md) 与 [4.6.0 验证记录](docs/4.6/4.6.0-verification.md)。
+
+### Added
+
+- **统一自主行为**：默认关闭的独立策略，需确认工作区、会话、受众、来源、预算和动作；每周期合并候选、至多一次决策；安静不追加调用；超时/无效响应/未知意图/未授权动作/预算耗尽/休息/故障分别记录。
+- **停止、休息与预算**：休息期禁止模型轮询，可提前结束；每日调用/Token/费用/时间硬上限与单次超时；并发 due 只保留一个 in-flight；撤权丢弃迟到结果；重启复用计划且不重置额度。
+- **F 日记**：本地手动 CRUD、修订/追加理解、回顾只读、删除派生清理、JSON/Markdown 导出；所有读/搜索/导出按显式受众过滤，多来源取交集，未知来源隔离，撤权后重启仍隐藏。
+- **控制台与 UI**：F 日记和自主行为两个 tab、两张可选总览卡；预览/确认/拒绝、暂停/恢复、休息/结束、二次确认停止，中英双语。
+- **受众隐私核心**：显式 audience allowlist、交集、未知来源拒绝；模型上下文构建只读取允许受众的可见日记。
+
+### Changed
+
+- 版本文档、README 中英、Wiki 当前快照、模块状态与 package 白名单迁移到 4.6.0 候选；F 模块阶段转为已实现；4.5 及更早发布记录保持不变。
+- 保留 4.5 固定/动态心跳、一次性调整、C 双账本、I 人设和总览布局；新状态位于独立文件，4.5 不读取。
+
+### Verification
+
+- 4.6 新增 21 项测试（含 Host RPC 端到端）后全量 392 项通过；控制台 UI 双语 390px 与真实候选包 V07 已执行；V01、真实模型自然触发与独立复审仍未完成。
 
 ## [4.5.0] - 2026-12-26
 

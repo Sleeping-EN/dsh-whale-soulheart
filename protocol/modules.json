@@ -6,7 +6,10 @@
     {
       "id": "A",
       "slug": "rhythm",
-      "name": { "zh": "作息与心跳", "en": "Routines & heartbeat" },
+      "name": {
+        "zh": "作息与心跳",
+        "en": "Routines & heartbeat"
+      },
       "summary": {
         "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。",
         "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session."
@@ -14,14 +17,31 @@
       "state": "documented",
       "capabilityStage": "implemented",
       "requiresMemory": false,
-      "fields": ["date", "sleep_at", "wake_at", "last_speak"],
+      "fields": [
+        "date",
+        "sleep_at",
+        "wake_at",
+        "last_speak"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["date", "sleep_at", "wake_at", "last_speak"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "date",
+          "sleep_at",
+          "wake_at",
+          "last_speak"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "B",
       "slug": "dreams",
-      "name": { "zh": "梦与睡眠", "en": "Dreams & sleep" },
+      "name": {
+        "zh": "梦与睡眠",
+        "en": "Dreams & sleep"
+      },
       "summary": {
         "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。",
         "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming."
@@ -29,14 +49,27 @@
       "state": "documented",
       "capabilityStage": "partial",
       "requiresMemory": false,
-      "fields": ["dream", "sleep_quality"],
+      "fields": [
+        "dream",
+        "sleep_quality"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["dream", "sleep_quality"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "dream",
+          "sleep_quality"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "C",
       "slug": "mood",
-      "name": { "zh": "心情", "en": "Mood" },
+      "name": {
+        "zh": "心情",
+        "en": "Mood"
+      },
       "summary": {
         "zh": "双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。",
         "en": "Dual-subject basic mood: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet."
@@ -44,14 +77,25 @@
       "state": "documented",
       "capabilityStage": "implemented",
       "requiresMemory": false,
-      "fields": ["mood"],
+      "fields": [
+        "mood"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["mood"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "mood"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "D",
       "slug": "small-days",
-      "name": { "zh": "小日子", "en": "Small days" },
+      "name": {
+        "zh": "小日子",
+        "en": "Small days"
+      },
       "summary": {
         "zh": "小日子与日常计划的共享状态字段；有既有受控编辑/撤销，不提供自动计划或提醒。",
         "en": "Shared state fields for small days and daily plans; existing confirmed editing/undo, without automatic planning or reminders."
@@ -59,14 +103,29 @@
       "state": "documented",
       "capabilityStage": "partial",
       "requiresMemory": false,
-      "fields": ["today_plan", "next_question", "pending"],
+      "fields": [
+        "today_plan",
+        "next_question",
+        "pending"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["today_plan", "next_question", "pending"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "today_plan",
+          "next_question",
+          "pending"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "E",
       "slug": "dates",
-      "name": { "zh": "纪念日", "en": "Dates" },
+      "name": {
+        "zh": "纪念日",
+        "en": "Dates"
+      },
       "summary": {
         "zh": "用 dates 共享状态字段记录重要日子；没有自动提醒或调度。",
         "en": "Important days in the shared dates state field; no automatic reminders or scheduling."
@@ -74,29 +133,51 @@
       "state": "documented",
       "capabilityStage": "partial",
       "requiresMemory": false,
-      "fields": ["dates"],
+      "fields": [
+        "dates"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["dates"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "dates"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "F",
       "slug": "diary",
-      "name": { "zh": "日记", "en": "Diary" },
+      "name": {
+        "zh": "日记",
+        "en": "Diary"
+      },
       "summary": {
-        "zh": "日记原文与历史的规划方向；当前没有日记运行时，只有兼容字段 diary_last。",
-        "en": "Planned direction for diary text and history; no diary runtime yet, only the compatibility field diary_last."
+        "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。",
+        "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized."
       },
       "state": "documented",
-      "capabilityStage": "planned",
+      "capabilityStage": "implemented",
       "requiresMemory": true,
-      "fields": ["diary_last"],
+      "fields": [
+        "diary_last"
+      ],
       "dependencies": [],
-      "permissions": { "readFields": ["diary_last"], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [
+          "diary_last"
+        ],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "G",
       "slug": "style",
-      "name": { "zh": "主动沟通风格", "en": "Proactive style" },
+      "name": {
+        "zh": "主动沟通风格",
+        "en": "Proactive style"
+      },
       "summary": {
         "zh": "主动沟通的研究方向；当前没有主动消息，也不由 A 心跳或 C 触发。",
         "en": "Research direction for proactive communication; no proactive messages now, and neither A heartbeat nor C triggers them."
@@ -105,13 +186,22 @@
       "capabilityStage": "research",
       "requiresMemory": false,
       "fields": [],
-      "dependencies": ["A"],
-      "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
+      "dependencies": [
+        "A"
+      ],
+      "permissions": {
+        "readFields": [],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "H",
       "slug": "memory",
-      "name": { "zh": "记忆管理与长期理解", "en": "Memory management & long-term understanding" },
+      "name": {
+        "zh": "记忆管理与长期理解",
+        "en": "Memory management & long-term understanding"
+      },
       "summary": {
         "zh": "记忆管理与长期理解的长期方向；当前只做研究，不接入真实记忆，也不自动注入。",
         "en": "Long-term direction for memory management and understanding; research only now, with no real memory or automatic injection connected."
@@ -121,12 +211,19 @@
       "requiresMemory": true,
       "fields": [],
       "dependencies": [],
-      "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     },
     {
       "id": "I",
       "slug": "persona",
-      "name": { "zh": "人设与表达", "en": "Persona & expression" },
+      "name": {
+        "zh": "人设与表达",
+        "en": "Persona & expression"
+      },
       "summary": {
         "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。",
         "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt."
@@ -136,7 +233,11 @@
       "requiresMemory": false,
       "fields": [],
       "dependencies": [],
-      "permissions": { "readFields": [], "writeFields": [], "hostCapabilities": [] }
+      "permissions": {
+        "readFields": [],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     }
   ]
 }

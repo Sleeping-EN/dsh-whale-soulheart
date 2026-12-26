@@ -1,0 +1,289 @@
+/**
+ * F diary — local-first minimal runtime (4.6.0).
+ *
+ * This service never calls a model and never opens a network socket. A write
+ * is always previewed first and applied only after an explicit confirmation.
+ * Every read/search/export path takes an explicit audience context; unknown
+ * audiences and revoked sources stay invisible.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { normalizeAudience, intersectAudiences, audienceAllows } from '../core/audience.js';
+
+export const F_DIARY_SCHEMA_VERSION = 1;
+export const F_DIARY_PREVIEW_TTL_MS = 10 * 60 * 1000;
+export const F_DIARY_PERSPECTIVES = Object.freeze(['fact', 'observation', 'inference', 'feeling']);
+export const F_DIARY_SOURCE_KINDS = Object.freeze(['manual', 'timed', 'autonomous', 'review', 'import', 'migration']);
+export const F_DIARY_LIMITS = Object.freeze({ bodyMax: 20000, workspaceMax: 200, sessionMax: 200 });
+
+function nowMs(value) {
+  return Number.isFinite(value) ? value : Date.now();
+}
+function emptyState() {
+  return { schemaVersion: F_DIARY_SCHEMA_VERSION, revision: 0, entries: [], revokedAudiences: [] };
+}
+function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function id(prefix) { return `${prefix}_${crypto.randomBytes(9).toString('hex')}`; }
+function token() { return crypto.randomBytes(24).toString('base64url'); }
+function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
+function checkedText(value, max, code) {
+  if (typeof value !== 'string') return { ok: false, code };
+  const text = value.trim();
+  if (!text || text.length > max) return { ok: false, code };
+  return { ok: true, text };
+}
+function validTime(value) { return typeof value === 'string' && Number.isFinite(Date.parse(value)); }
+function publicEntry(entry) {
+  return clone({
+    id: entry.id, kind: entry.kind, author: entry.author,
+    createdAt: entry.createdAt, updatedAt: entry.updatedAt, occurredAt: entry.occurredAt,
+    workspaceId: entry.workspaceId, sessionId: entry.sessionId,
+    source: entry.source, perspective: entry.perspective, body: entry.body,
+    audience: entry.audience, audienceState: entry.audienceState,
+    parentId: entry.parentId ?? null, derivedFrom: entry.derivedFrom ?? [],
+    revision: entry.revision,
+  });
+}
+function isVisible(entry, contextAudience) {
+  return entry.audienceState === 'verified' && audienceAllows(entry.audience, contextAudience);
+}
+function expandRemoved(entries, rootId) {
+  const removed = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const entry of entries) {
+      if (removed.has(entry.id)) continue;
+      const referenced = [entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean);
+      if (referenced.some((ref) => removed.has(ref))) { removed.add(entry.id); changed = true; }
+    }
+  }
+  return removed;
+}
+
+export function createFDiaryService({ statePath, now = () => Date.now(), allowAutonomousWrite = null } = {}) {
+  if (typeof statePath !== 'string' || !statePath) throw new Error('createFDiaryService requires statePath');
+  const absolute = path.resolve(statePath);
+  let state = emptyState();
+  let loadError = null;
+  try {
+    if (fs.existsSync(absolute)) {
+      const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
+      if (!isRecord(raw) || raw.schemaVersion !== F_DIARY_SCHEMA_VERSION || !Array.isArray(raw.entries)
+        || !Number.isInteger(raw.revision) || raw.revision < 0) throw new Error('invalid state');
+      state = { ...emptyState(), ...raw, revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [] };
+    }
+  } catch { loadError = 'f-diary-state-invalid'; }
+  const previews = new Map();
+  const clock = () => nowMs(now());
+
+  function save(next) {
+    state = next;
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+    fs.renameSync(temp, absolute);
+  }
+  function invalid() { return loadError ? fail(loadError) : null; }
+  function audiencesFor(input, field = 'contextAudience') {
+    const single = input?.[field];
+    if (typeof single !== 'string' || !single.trim()) return fail('audience-required');
+    const check = normalizeAudience([single]);
+    return check.ok ? check : fail('invalid-audience');
+  }
+  function visibleEntries(contextAudience) {
+    return state.entries.filter((entry) => isVisible(entry, contextAudience));
+  }
+  function canSeeEntry(entry, contextAudience) { return entry && isVisible(entry, contextAudience); }
+
+  function validateDraft(input) {
+    if (!isRecord(input)) return fail('invalid-draft');
+    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const workspace = checkedText(input.workspaceId, F_DIARY_LIMITS.workspaceMax, 'workspace-required'); if (!workspace.ok) return workspace;
+    const session = typeof input.sessionId === 'string' && input.sessionId.trim()
+      ? { ok: true, text: input.sessionId.trim() } : { ok: false, code: 'session-required' };
+    if (!session.ok) return session;
+    if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
+    if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
+    const author = input.author === 'agent' ? 'agent' : input.author === 'user' ? 'user' : null;
+    if (!author) return fail('invalid-author');
+    const sourceKind = input.sourceKind ?? 'manual';
+    if (!F_DIARY_SOURCE_KINDS.includes(sourceKind)) return fail('invalid-source-kind');
+    if (sourceKind === 'autonomous' && (typeof allowAutonomousWrite !== 'function' || allowAutonomousWrite() !== true)) {
+      return fail('autonomous-write-unauthorized');
+    }
+    const occurredAt = input.occurredAt === undefined ? new Date(clock()).toISOString() : input.occurredAt;
+    if (!validTime(occurredAt)) return fail('invalid-occurred-at');
+    let allowed = [ctx.audiences[0]];
+    if (input.audience !== undefined) {
+      const explicit = normalizeAudience(input.audience);
+      if (!explicit.ok) return explicit;
+      if (!explicit.audiences.includes(ctx.audiences[0])) return fail('audience-denied');
+      allowed = explicit.audiences;
+    }
+    return { ok: true, draft: { contextAudience: ctx.audiences[0], workspaceId: workspace.text, sessionId: session.text, author, perspective: input.perspective, body: input.body, occurredAt, sourceKind, audience: allowed } };
+  }
+
+  function buildAdd(input) {
+    const v = validateDraft(input); if (!v.ok) return v;
+    const d = v.draft; const at = clock();
+    return { ok: true, nextState: null, entry: {
+      id: id('fd'), kind: 'diary', author: d.author, createdAt: new Date(at).toISOString(), updatedAt: new Date(at).toISOString(),
+      occurredAt: d.occurredAt, workspaceId: d.workspaceId, sessionId: d.sessionId, source: { kind: d.sourceKind },
+      perspective: d.perspective, body: d.body, audience: d.audience, audienceState: 'verified',
+      parentId: null, derivedFrom: [], revision: 1,
+      revisions: [{ revision: 1, at: new Date(at).toISOString(), body: d.body, perspective: d.perspective, author: d.author, source: { kind: d.sourceKind }, audience: d.audience }],
+    }, summary: `新增日记（${d.perspective}），保存前不会写盘` };
+  }
+
+  function buildRevise(input) {
+    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const target = state.entries.find((e) => e.id === input?.id);
+    if (!target) return fail('entry-not-found');
+    if (!canSeeEntry(target, ctx.audiences[0])) return fail('audience-denied');
+    if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
+    if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
+    const at = new Date(clock()).toISOString();
+    const next = clone(target);
+    next.body = input.body; next.perspective = input.perspective; next.updatedAt = at; next.revision += 1;
+    next.revisions.push({ revision: next.revision, at, body: next.body, perspective: next.perspective, author: next.author, source: clone(next.source), audience: [...next.audience] });
+    return { ok: true, target, next, summary: `修订日记 ${target.id}（保留旧版本）` };
+  }
+
+  function buildReflect(input) {
+    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const parent = state.entries.find((e) => e.id === input?.parentId);
+    if (!parent) return fail('entry-not-found');
+    if (!canSeeEntry(parent, ctx.audiences[0])) return fail('audience-denied');
+    if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
+    if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
+    let allowed = [...parent.audience];
+    if (input.audience !== undefined) {
+      const merged = intersectAudiences([parent.audience, input.audience]);
+      if (!merged.ok) return fail('audience-denied');
+      allowed = merged.audiences;
+    }
+    if (!allowed.includes(ctx.audiences[0])) return fail('audience-denied');
+    const at = clock(); const iso = new Date(at).toISOString();
+    const entry = {
+      id: id('fd'), kind: 'reflection', author: input.author === 'agent' ? 'agent' : 'user', createdAt: iso, updatedAt: iso,
+      occurredAt: validTime(input.occurredAt) ? input.occurredAt : iso, workspaceId: validText(input.workspaceId) ?? parent.workspaceId,
+      sessionId: validText(input.sessionId) ?? parent.sessionId, source: { kind: F_DIARY_SOURCE_KINDS.includes(input.sourceKind) ? input.sourceKind : 'manual' },
+      perspective: input.perspective, body: input.body, audience: allowed, audienceState: 'verified',
+      parentId: parent.id, derivedFrom: [parent.id], revision: 1,
+      revisions: [{ revision: 1, at: iso, body: input.body, perspective: input.perspective, author: input.author === 'agent' ? 'agent' : 'user', source: { kind: 'manual' }, audience: allowed }],
+    };
+    if (entry.source.kind === 'autonomous' && (typeof allowAutonomousWrite !== 'function' || allowAutonomousWrite() !== true)) return fail('autonomous-write-unauthorized');
+    return { ok: true, entry, summary: `为 ${parent.id} 追加理解（原记录保留）` };
+  }
+
+  function validText(value) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
+
+  function buildDelete(input) {
+    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const target = state.entries.find((e) => e.id === input?.id);
+    if (!target) return fail('entry-not-found');
+    if (!canSeeEntry(target, ctx.audiences[0])) return fail('audience-denied');
+    const removed = expandRemoved(state.entries, target.id);
+    return { ok: true, target, removedIds: [...removed], summary: `删除日记 ${target.id} 及其 ${removed.size - 1} 条派生记录（显式确认后清理）` };
+  }
+
+  function previewAction(action, input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    let built;
+    if (action === 'add') built = buildAdd(input);
+    else if (action === 'revise') built = buildRevise(input);
+    else if (action === 'reflect') built = buildReflect(input);
+    else if (action === 'delete') built = buildDelete(input);
+    else return fail('unknown-action');
+    if (!built.ok) return built;
+    const previewId = id('fdp'); const confirmationToken = token(); const expiresAtUtcMs = clock() + F_DIARY_PREVIEW_TTL_MS;
+    previews.set(previewId, { action, input: clone(input), built, baseRevision: state.revision, confirmationToken, expiresAtUtcMs });
+    const preview = built.entry ? clone(built.entry) : built.next ? clone(built.next) : { removedIds: clone(built.removedIds) };
+    return { ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false, action, summary: built.summary, preview };
+  }
+
+  function applyPreview({ previewId, confirmationToken, confirm } = {}) {
+    const bad = invalid(); if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    const pending = previews.get(previewId);
+    if (!pending) return fail('preview-not-found');
+    if (pending.confirmationToken !== confirmationToken) return fail('confirmation-token-invalid');
+    if (clock() > pending.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
+    if (pending.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
+    let next = clone(state); let result = {};
+    if (pending.action === 'add') {
+      next.entries.push(clone(pending.built.entry)); result = { entry: clone(pending.built.entry) };
+    } else if (pending.action === 'reflect') {
+      next.entries.push(clone(pending.built.entry)); result = { entry: clone(pending.built.entry) };
+    } else if (pending.action === 'revise') {
+      const index = next.entries.findIndex((e) => e.id === pending.built.target.id);
+      if (index < 0) { previews.delete(previewId); return fail('entry-not-found'); }
+      next.entries[index] = clone(pending.built.next); result = { entry: clone(pending.built.next) };
+    } else if (pending.action === 'delete') {
+      const removed = new Set(pending.built.removedIds);
+      next.entries = next.entries.filter((e) => !removed.has(e.id));
+      result = { removedIds: pending.built.removedIds };
+    }
+    next.revision += 1;
+    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
+    previews.delete(previewId);
+    return { ok: true, action: pending.action, revision: next.revision, ...result };
+  }
+
+  function view({ contextAudience } = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const ctx = audiencesFor({ contextAudience }); if (!ctx.ok) return ctx;
+    const audience = ctx.audiences[0];
+    const entries = visibleEntries(audience).map(publicEntry);
+    const quarantinedCount = state.entries.filter((e) => e.audienceState !== 'verified').length;
+    return { ok: true, revision: state.revision, contextAudience: audience, entries, quarantinedCount };
+  }
+  function search({ contextAudience, query } = {}) {
+    const v = view({ contextAudience }); if (!v.ok) return v;
+    if (typeof query !== 'string' || !query.trim()) return { ok: true, matches: [] };
+    return { ok: true, matches: v.entries.filter((e) => e.body.includes(query)) };
+  }
+  function review({ contextAudience, id: entryId } = {}) {
+    const v = view({ contextAudience }); if (!v.ok) return v;
+    const entry = v.entries.find((e) => e.id === entryId);
+    if (!entry) return fail('entry-not-found');
+    return { ok: true, wrote: false, ...clone(entry) };
+  }
+  function summary(contextAudienceInput) {
+    const ctx = audiencesFor(typeof contextAudienceInput === 'string' ? { contextAudience: contextAudienceInput } : contextAudienceInput);
+    if (!ctx.ok) return ctx;
+    const entries = visibleEntries(ctx.audiences[0]);
+    const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
+    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter((e) => e.audienceState !== 'verified').length };
+  }
+  function exportDiary({ contextAudience, format = 'json' } = {}) {
+    const v = view({ contextAudience }); if (!v.ok) return v;
+    if (format === 'json') return { ok: true, format, count: v.entries.length, content: JSON.stringify({ contextAudience: v.contextAudience, entries: v.entries }, null, 2) };
+    if (format === 'markdown') {
+      const lines = [`# F diary export (${v.contextAudience})`, ''];
+      for (const e of v.entries) lines.push(`## ${e.occurredAt} · ${e.perspective} · ${e.author}`, '', e.body, '', `Audience: ${e.audience.join(', ')} · revision ${e.revision}`, '');
+      return { ok: true, format, count: v.entries.length, content: lines.join('\n') };
+    }
+    return fail('invalid-export-format');
+  }
+  function revokeAudience({ audience, confirm } = {}) {
+    const bad = invalid(); if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    const normalized = normalizeAudience([audience]); if (!normalized.ok) return normalized;
+    const target = normalized.audiences[0];
+    const next = clone(state); if (!next.revokedAudiences.includes(target)) next.revokedAudiences.push(target);
+    const affected = new Set();
+    for (const entry of next.entries) if (entry.audience.includes(target)) affected.add(entry.id);
+    let changed = true;
+    while (changed) { changed = false; for (const entry of next.entries) { if (affected.has(entry.id) || entry.audienceState !== 'verified') continue; if ([entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean).some((ref) => affected.has(ref))) { affected.add(entry.id); changed = true; } } }
+    for (const entry of next.entries) if (affected.has(entry.id)) entry.audienceState = 'quarantined';
+    next.revision += 1;
+    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
+    return { ok: true, audience: target, affectedCount: affected.size, cleanup: 'quarantined' };
+  }
+
+  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, statePath: absolute };
+}

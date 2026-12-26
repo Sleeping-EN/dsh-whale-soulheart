@@ -89,12 +89,34 @@ function iStatuses(persona) {
   };
 }
 
-export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null } = {}) {
+function fStatuses(fDiary, autonomy) {
+  if (!fDiary || fDiary.ok !== true) {
+    return { enablement: 'unknown', authorization: 'per-action', runtime: 'unknown' };
+  }
+  const autonomyKnown = autonomy && autonomy.ok === true;
+  const active = autonomyKnown && autonomy.phase === 'active';
+  let runtime = 'local-ready';
+  if (active) runtime = 'autonomy-authorized';
+  else if (autonomyKnown && autonomy.phase === 'needs-attention') runtime = 'attention';
+  return {
+    enablement: 'local-manual',
+    authorization: active ? 'autonomous-authorized' : 'per-action',
+    runtime,
+    entryCount: Number.isInteger(fDiary.count) ? fDiary.count : null,
+    quarantinedCount: Number.isInteger(fDiary.quarantinedCount) ? fDiary.quarantinedCount : null,
+    autonomyPhase: autonomyKnown ? autonomy.phase : 'unknown',
+    modelCallsToday: autonomyKnown && Number.isInteger(autonomy.budget?.calls) ? autonomy.budget.calls : null,
+  };
+}
+
+
+export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null } = {}) {
   const out = {};
   for (const module of MODULES) {
     const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
     if (module.id === 'A') out.A = { id: 'A', capabilityStage: stage, ...aStatuses(heartbeatRuntime) };
     else if (module.id === 'C') out.C = { id: 'C', capabilityStage: stage, ...cStatuses(cMood) };
+    else if (module.id === 'F') out.F = { id: 'F', capabilityStage: stage, ...fStatuses(fDiary, autonomy) };
     else if (module.id === 'I') out.I = { id: 'I', capabilityStage: stage, ...iStatuses(persona) };
     else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
   }

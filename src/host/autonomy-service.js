@@ -1,0 +1,363 @@
+/**
+ * Unified autonomous decision service (4.6.0).
+ *
+ * Default off. One policy authorizes at most one coalesced decision per cycle;
+ * it never mutates 4.5 heartbeats or user-delegated schedules. Model invocation
+ * is behind a separate, fully-bounded budget. Timeout, invalid response and
+ * budget exhaustion are distinct results and never collapse to "quiet".
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { nextDynamicDue } from '../core/heartbeat-dynamic.js';
+import { validateAutonomyPolicy, decisionIntent, AUTONOMY_SCHEMA_VERSION } from '../core/autonomy.js';
+
+export const AUTONOMY_PREVIEW_TTL_MS = 10 * 60 * 1000;
+const PREVIEW_TTL = AUTONOMY_PREVIEW_TTL_MS;
+const CANDIDATE_LABELS = Object.freeze({ 'diary-review': 'diaryReview', 'plan-check': 'planCheck' });
+
+function iso(ms) { return new Date(ms).toISOString(); }
+function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function uniqueCandidates(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.filter((x) => Object.prototype.hasOwnProperty.call(CANDIDATE_LABELS, x)))].sort();
+}
+function enabledCandidates(policy) {
+  const out = [];
+  if (policy.sources.diaryReview) out.push('diary-review');
+  if (policy.sources.planCheck) out.push('plan-check');
+  return out;
+}
+function dayKey(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function emptyState() {
+  return {
+    schemaVersion: AUTONOMY_SCHEMA_VERSION, revision: 0, policy: null,
+    authorization: { status: 'off', version: 0, updatedAtUtcMs: null },
+    budget: { dayKey: null, calls: 0, tokens: 0, costMicros: 0, timeMs: 0 },
+    due: null, pending: null, restUntilUtcMs: 0, decisions: [], wishes: [],
+  };
+}
+function validState(raw) {
+  return raw && raw.schemaVersion === AUTONOMY_SCHEMA_VERSION && raw.policy && typeof raw.authorization?.status === 'string'
+    && Number.isFinite(raw.authorization.version) && raw.budget && Array.isArray(raw.decisions) && Array.isArray(raw.wishes);
+}
+function newId(prefix) { return `${prefix}_${crypto.randomBytes(9).toString('hex')}`; }
+function token() { return crypto.randomBytes(24).toString('base64url'); }
+function confirmed(value) { return value === true || (value && typeof value === 'object' && value.confirm === true); }
+
+export function createAutonomyService({
+  statePath, now = () => Date.now(), random = Math.random, timerTimeout = null,
+  invokeModel = null, buildContext = null, writeDiaryEntry = null,
+} = {}) {
+  if (typeof statePath !== 'string' || !statePath) throw new Error('createAutonomyService requires statePath');
+  const absolute = path.resolve(statePath);
+  const previews = new Map();
+  let state = emptyState(); let loadError = null;
+  try {
+    if (fs.existsSync(absolute)) {
+      const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
+      if (!validState(raw)) throw new Error('invalid state');
+      state = { ...emptyState(), ...raw, authorization: { ...emptyState().authorization, ...raw.authorization }, budget: { ...emptyState().budget, ...raw.budget } };
+      if (state.pending) {
+        state.decisions.push({ cycleId: state.pending.cycleId, outcome: 'fault-interrupted', reason: 'process-restarted-during-model-call', atUtcMs: now(), modelCalls: 1 });
+        state.pending = null; state.due = null; state.revision += 1;
+      }
+    }
+  } catch { loadError = 'autonomy-state-invalid'; }
+  const runtime = { timerDispose: null, timerDueAtMs: null, timerError: null, timerGeneration: 0, disposed: false };
+  let tail = Promise.resolve();
+  function exclusive(fn) { const run = tail.then(fn, fn); tail = run.catch(() => {}); return run; }
+  function persist(next) {
+    state = next; fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute);
+  }
+  function clearTimer() {
+    if (runtime.timerDispose) { try { runtime.timerDispose(); } catch { /* view reports timer errors via state */ } }
+    runtime.timerDispose = null; runtime.timerDueAtMs = null; runtime.timerGeneration += 1;
+  }
+  function armTimer(dueAtUtcMs) {
+    clearTimer(); if (runtime.disposed || typeof timerTimeout !== 'function' || !Number.isFinite(dueAtUtcMs)) return;
+    const generation = runtime.timerGeneration + 1; runtime.timerGeneration = generation;
+    const wait = Math.max(0, dueAtUtcMs - now());
+    try {
+      const dispose = timerTimeout(() => { if (!runtime.disposed && generation === runtime.timerGeneration) void onTimer(generation); }, wait);
+      runtime.timerDispose = typeof dispose === 'function' ? dispose : null;
+      runtime.timerDueAtMs = dueAtUtcMs;
+    } catch { runtime.timerError = 'timer-schedule-failed'; }
+  }
+  function ensureDay(ms, next) {
+    const key = dayKey(ms);
+    if (next.budget.dayKey !== key) next.budget = { dayKey: key, calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
+  }
+  function computeNextDue(next, afterUtcMs) {
+    try {
+      const result = nextDynamicDue({ plan: next.policy.schedule, afterUtcMs, routineConfig: next.policy.routine, rng: random });
+      if (result.ok) return result.dueAtUtcMs;
+    } catch { /* deterministic fallback below */ }
+    return afterUtcMs + next.policy.schedule.baseMinutes * 60_000;
+  }
+  function addDecision(next, entry) {
+    if (entry.dedupeKey === undefined && next.policy) entry.dedupeKey = cycleDedupeKey(next.policy, next.authorization.version, entry.cycleId);
+    next.decisions.push(entry); if (next.decisions.length > 100) next.decisions = next.decisions.slice(-100);
+  }
+  function cycleDedupeKey(policy, version, cycleId) {
+    return JSON.stringify([policy?.workspaceId ?? null, policy?.sessionId ?? null, version ?? null, cycleId ?? null]);
+  }
+  function scheduleNext(next, afterUtcMs, chosenDue = null) {
+    if (next.authorization.status !== 'active' || !next.policy) { next.due = null; return; }
+    let due = chosenDue;
+    if (!Number.isFinite(due)) due = computeNextDue(next, afterUtcMs);
+    if (next.restUntilUtcMs > afterUtcMs) due = Math.max(due, next.restUntilUtcMs);
+    next.due = { cycleId: newId('cyc'), dueAtUtcMs: due, candidates: enabledCandidates(next.policy) };
+  }
+  function userSummary() { return { workspaceId: state.policy?.workspaceId ?? null, sessionId: state.policy?.sessionId ?? null, sources: enabledCandidates(state.policy ?? { sources: {} }) }; }
+
+  function viewState() {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    const at = now(); const day = dayKey(at);
+    const budgetView = state.budget.dayKey === day ? state.budget : { dayKey: day, calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
+    const status = state.authorization.status;
+    let phase = status === 'active' ? 'active' : status === 'paused' ? 'paused' : 'off';
+    let reason = status === 'active' ? 'authorized' : status === 'paused' ? 'paused' : status === 'revoked' ? 'authorization-revoked' : 'not-authorized';
+    if (phase === 'active' && state.restUntilUtcMs > at) { phase = 'resting'; reason = 'authorized-rest'; }
+    const limit = state.policy?.model ?? null;
+    const remaining = limit ? { calls: Math.max(0, limit.maxCallsPerDay - budgetView.calls), tokens: Math.max(0, limit.maxTokensPerDay - budgetView.tokens), costMicros: Math.max(0, limit.maxCostMicrosPerDay - budgetView.costMicros), timeMs: Math.max(0, limit.maxTimeMsPerDay - budgetView.timeMs) } : { calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
+    return {
+      ok: true, phase, reason, observedAtUtcMs: at, authorization: clone(state.authorization),
+      policy: state.policy ? clone({ ...state.policy, model: state.policy.model }) : null,
+      budget: { dayKey: day, calls: budgetView.calls, tokens: budgetView.tokens, costMicros: budgetView.costMicros, timeMs: budgetView.timeMs, limits: limit, remaining },
+      restUntilUtcMs: state.restUntilUtcMs > at ? state.restUntilUtcMs : 0,
+      nextDueAtUtcMs: state.authorization.status === 'active' ? (state.due?.dueAtUtcMs ?? null) : null,
+      due: state.due ? clone(state.due) : null,
+      pending: state.pending ? { cycleId: state.pending.cycleId, startedAtUtcMs: state.pending.startedAtUtcMs } : null,
+      timerArmed: runtime.timerDispose !== null, timerDueAtMs: runtime.timerDueAtMs, timerError: runtime.timerError,
+      lastDecision: state.decisions.length ? clone(state.decisions[state.decisions.length - 1]) : null,
+      recentDecisions: clone(state.decisions.slice(-10)), wishes: clone(state.wishes),
+      defaultModelCalls: budgetView.calls, userSummary: userSummary(),
+    };
+  }
+  function previewPolicy(input) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    const checked = validateAutonomyPolicy(input); if (!checked.ok) return checked;
+    const previewId = newId('ap'); const confirmationToken = token(); const expiresAtUtcMs = now() + PREVIEW_TTL;
+    previews.set(previewId, { policy: checked.policy, confirmationToken, expiresAtUtcMs, baseRevision: state.revision });
+    return { ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false, preview: { policy: clone(checked.policy), summary: '自主授权预览；不写盘、不调用模型、不启用计时' } };
+  }
+  function applyPolicyPreview({ previewId, confirmationToken, confirm } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    const p = previews.get(previewId); if (!p) return fail('preview-not-found');
+    if (p.confirmationToken !== confirmationToken) return fail('confirmation-token-invalid');
+    if (now() > p.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
+    if (p.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
+    const next = clone(state); const at = now();
+    next.policy = clone(p.policy); ensureDay(at, next);
+    next.authorization = { status: 'active', version: (state.authorization.version ?? 0) + 1, updatedAtUtcMs: at };
+    next.restUntilUtcMs = 0; scheduleNext(next, at); next.revision += 1;
+    try { persist(next); } catch (error) { return fail('autonomy-persist-failed', String(error?.message ?? error)); }
+    previews.delete(previewId); clearTimer(); if (next.due) armTimer(next.due.dueAtUtcMs);
+    return { ok: true, authorization: clone(next.authorization), nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null, policy: clone(next.policy) };
+  }
+  function pause({ confirm } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    if (state.authorization.status !== 'active') return fail('not-active');
+    const next = clone(state); next.authorization = { status: 'paused', version: state.authorization.version + 1, updatedAtUtcMs: now() }; next.revision += 1;
+    try { persist(next); } catch (e) { return fail('autonomy-persist-failed'); } clearTimer(); return { ok: true, authorization: clone(next.authorization) };
+  }
+  function resume({ confirm } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    if (state.authorization.status !== 'paused') return fail('not-paused');
+    const next = clone(state); const at = now(); next.authorization = { status: 'active', version: state.authorization.version + 1, updatedAtUtcMs: at }; ensureDay(at, next);
+    if (!next.due) scheduleNext(next, at); next.revision += 1; try { persist(next); } catch { return fail('autonomy-persist-failed'); }
+    armTimer(next.due.dueAtUtcMs); return { ok: true, authorization: clone(next.authorization), nextDueAtUtcMs: next.due.dueAtUtcMs };
+  }
+  function cancel({ confirm, confirmation } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (!confirmed(confirm === undefined ? confirmation : confirm)) return fail('confirm-required');
+    if (state.authorization.status === 'off') return { ok: true, alreadyOff: true };
+    const next = clone(state); next.authorization = { status: 'revoked', version: state.authorization.version + 1, updatedAtUtcMs: now() };
+    next.due = null; next.restUntilUtcMs = 0; next.revision += 1;
+    try { persist(next); } catch { return fail('autonomy-persist-failed'); } clearTimer();
+    return { ok: true, authorization: clone(next.authorization), pendingDiscarded: Boolean(next.pending) };
+  }
+  function startRest({ minutes, confirm } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    if (state.authorization.status !== 'active' || !state.policy?.allowedActions.includes('rest')) return fail('rest-not-authorized');
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return fail('invalid-rest-duration');
+    const next = clone(state); const at = now(); next.restUntilUtcMs = at + minutes * 60_000; next.revision += 1;
+    try { persist(next); } catch { return fail('autonomy-persist-failed'); }
+    return { ok: true, restUntilUtcMs: next.restUntilUtcMs };
+  }
+  function endRest({ confirm } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return bad;
+    if (confirm !== true) return fail('confirm-required');
+    if (state.authorization.status !== 'active') return fail('not-active');
+    const next = clone(state); next.restUntilUtcMs = 0; next.revision += 1;
+    try { persist(next); } catch { return fail('autonomy-persist-failed'); }
+    return { ok: true, restEnded: true };
+  }
+
+  function recordDirect(outcome, nowUtcMs, cycleId, extra = {}) {
+    const next = clone(state); ensureDay(nowUtcMs, next);
+    const decision = { atUtcMs: nowUtcMs, cycleId, outcome, modelCalls: 0, ...extra };
+    addDecision(next, decision); next.revision += 1;
+    try { persist(next); } catch { return fail('autonomy-persist-failed'); }
+    return { ok: true, ran: false, outcome, duplicate: false, modelCalls: 0, ...extra };
+  }
+  async function prepareTrigger({ nowUtcMs, cycleId, candidates } = {}) {
+    const bad = loadError ? fail(loadError) : null; if (bad) return { direct: true, result: bad };
+    const at = Number.isFinite(nowUtcMs) ? nowUtcMs : now();
+    if (state.authorization.status !== 'active') {
+      return { direct: true, result: { ok: true, ran: false, outcome: 'unauthorized', modelCalls: 0, reason: state.authorization.status } };
+    }
+    const cid = typeof cycleId === 'string' && cycleId ? cycleId : state.due?.cycleId ?? newId('cycle');
+    if (state.pending) return { direct: true, result: { ok: true, ran: false, duplicate: true, inFlight: true, modelCalls: 0 } };
+    const thisKey = cycleDedupeKey(state.policy, state.authorization.version, cid);
+    const previous = state.decisions.find((d) => d.dedupeKey === thisKey || (d.dedupeKey === undefined && d.cycleId === cid));
+    if (previous) return { direct: true, result: { ok: true, ran: false, duplicate: true, outcome: previous.outcome, modelCalls: 0 } };
+    if (state.policy && state.restUntilUtcMs > at) {
+      const next = clone(state); ensureDay(at, next);
+      const decision = { atUtcMs: at, cycleId: cid, outcome: 'resting', modelCalls: 0, reason: 'authorized-rest' };
+      addDecision(next, decision); next.revision += 1; persist(next);
+      return { direct: true, result: { ok: true, ran: false, outcome: 'resting', modelCalls: 0, duplicate: false } };
+    }
+    let list = candidates === undefined ? (state.due?.candidates ?? []) : candidates;
+    list = uniqueCandidates(list).filter((c) => CANDIDATE_LABELS[c] === undefined ? false : state.policy.sources[CANDIDATE_LABELS[c]] === true);
+    if (list.length === 0) list = enabledCandidates(state.policy);
+    if (list.length === 0) return { direct: true, result: recordDirect('no-candidates', at, cid) };
+    if (!state.policy.model?.enabled) return { direct: true, result: recordDirect('model-disabled', at, cid, { reasons: ['model-disabled'], candidates: list }) };
+    const next = clone(state); ensureDay(at, next); const used = next.budget; const lim = next.policy.model;
+    if (used.calls + 1 > lim.maxCallsPerDay || used.tokens >= lim.maxTokensPerDay || used.costMicros >= lim.maxCostMicrosPerDay || used.timeMs >= lim.maxTimeMsPerDay) {
+      return { direct: true, result: recordDirect('budget-exhausted', at, cid, { candidates: list }) };
+    }
+    if (typeof invokeModel !== 'function') return { direct: true, result: recordDirect('model-unavailable', at, cid, { candidates: list }) };
+    used.calls += 1;
+    next.pending = { cycleId: cid, startedAtUtcMs: at, authVersion: next.authorization.version, candidates: list, reservedCall: true };
+    next.revision += 1; persist(next);
+    return { direct: false, at, cycleId: cid, candidates: list, policy: clone(next.policy), authVersion: next.authorization.version, startedAtUtcMs: at };
+  }
+  function usageFrom(raw) {
+    const u = raw && typeof raw === 'object' && raw.usage && typeof raw.usage === 'object' ? raw.usage : {};
+    const tokens = Number.isFinite(u.tokens) && u.tokens >= 0 ? Math.floor(u.tokens) : 0;
+    const costMicros = Number.isFinite(u.costMicros) && u.costMicros >= 0 ? Math.floor(u.costMicros) : 0;
+    return { tokens, costMicros };
+  }
+  function classifyIntent(raw, policy) {
+    const i = decisionIntent(raw); if (!i.ok) return { outcome: 'invalid-response', executed: false };
+    const intent = i.intent;
+    if (intent === 'quiet') return { outcome: 'quiet', executed: false, intent };
+    if (!['rest', 'review', 'idea', 'defer', 'diary-write'].includes(intent)) return { outcome: 'unknown-intent', executed: false, intent: null };
+    if (!policy.allowedActions.includes(intent)) return { outcome: 'unauthorized-action', executed: false, intent };
+    if (intent === 'rest') {
+      const minutes = raw.minutes;
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return { outcome: 'invalid-response', executed: false, intent };
+      return { outcome: 'rest', executed: true, intent, minutes };
+    }
+    if (intent === 'diary-write') {
+      if (typeof writeDiaryEntry !== 'function') return { outcome: 'diary-write-unavailable', executed: false, intent };
+      return { outcome: 'diary-write', executed: false, intent };
+    }
+    return { outcome: intent, executed: false, intent };
+  }
+  async function triggerDue({ nowUtcMs, cycleId, candidates } = {}) {
+    const prep = await exclusive(() => prepareTrigger({ nowUtcMs, cycleId, candidates }));
+    if (prep.direct) return prep.result;
+    const { at, cycleId: cid, candidates: cands, policy } = prep;
+    let built;
+    try {
+      built = typeof buildContext === 'function' ? await buildContext({ audience: policy.audience, candidates: cands, policy, nowUtcMs: at }) : { candidates: cands, audience: policy.audience, diary: [] };
+    } catch (error) {
+      return await exclusive(async () => {
+        const next = clone(state); ensureDay(at, next); const decision = { atUtcMs: at, cycleId: cid, outcome: 'context-failed', modelCalls: 1, candidates: cands };
+        if (next.pending?.cycleId === cid) next.pending = null; addDecision(next, decision); next.revision += 1; try { persist(next); } catch {}
+        return { ok: true, ran: false, outcome: 'context-failed', modelCalls: 1, error: String(error?.message ?? error) };
+      });
+    }
+    const startedReal = Date.now();
+    let raw = null; let errorCode = null; let timedOut = false; let controller = null;
+    try {
+      controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const call = Promise.resolve().then(() => invokeModel({ ...built, signal: controller?.signal, cycleId: cid, timeoutMs: policy.model.timeoutMs }));
+      let timer;
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => { timedOut = true; try { controller?.abort?.(); } catch {} reject(Object.assign(new Error('model timeout'), { code: 'model-timeout' })); }, policy.model.timeoutMs); });
+      try { raw = await Promise.race([call, timeout]); } finally { clearTimeout(timer); }
+    } catch (error) { errorCode = timedOut ? 'timeout' : (error?.code === 'model-timeout' ? 'timeout' : 'model-error'); }
+    const elapsed = Math.max(0, Date.now() - startedReal);
+    return await exclusive(async () => {
+      const next = clone(state); const usage = usageFrom(raw);
+      if (next.authorization.version !== prep.authVersion || next.authorization.status !== 'active') {
+        ensureDay(at, next); next.budget.tokens += usage.tokens; next.budget.costMicros += usage.costMicros; next.budget.timeMs += elapsed;
+        const decision = { atUtcMs: at, cycleId: cid, outcome: 'late-result-discarded', modelCalls: 1, candidates: cands, reason: 'authorization-changed-or-revoked' };
+        if (next.pending?.cycleId === cid) next.pending = null; addDecision(next, decision); next.revision += 1; persist(next);
+        return { ok: true, ran: true, outcome: 'late-result-discarded', modelCalls: 1, executed: false };
+      }
+      ensureDay(at, next); next.budget.tokens += usage.tokens; next.budget.costMicros += usage.costMicros; next.budget.timeMs += elapsed;
+      if (next.pending?.cycleId === cid) next.pending = null;
+      let normalized;
+      if (errorCode) normalized = { outcome: errorCode, executed: false };
+      else {
+        const intentCheck = decisionIntent(raw);
+        const expired = intentCheck.ok && Number.isFinite(raw?.expiresAtUtcMs) && raw.expiresAtUtcMs <= at;
+        normalized = expired ? { outcome: 'expired-intent', executed: false } : classifyIntent(raw, next.policy);
+      }
+      if (normalized.outcome === 'diary-write') {
+        let written = null;
+        try { written = await writeDiaryEntry({ policy: next.policy, decision: raw, atUtcMs: at, candidates: cands }); }
+        catch { written = null; }
+        if (written?.ok === true) {
+          normalized = { ...normalized, executed: true, diaryWrite: { entryId: written.entry?.id ?? null, revision: written.entry?.revision ?? null } };
+        } else {
+          normalized = { outcome: 'diary-write-failed', executed: false, intent: 'diary-write' };
+        }
+      }
+      if (normalized.outcome === 'quiet' || normalized.outcome === 'review' || normalized.outcome === 'idea' || normalized.outcome === 'defer' || normalized.outcome === 'diary-write') {
+        const suggestion = raw && Number.isFinite(raw.suggestedDueAtUtcMs) ? raw.suggestedDueAtUtcMs : null;
+        const bounds = next.policy.suggestionBounds; let accepted = false; let wish = false;
+        if (suggestion !== null) {
+          const delayMin = (suggestion - at) / 60_000;
+          accepted = delayMin >= bounds.minMinutes && delayMin <= bounds.maxMinutes;
+          if (!accepted) { wish = true; next.wishes.push({ kind: 'out-of-range-time', atUtcMs: at, suggestedDueAtUtcMs: suggestion, bounds: clone(bounds) }); }
+        }
+        if (normalized.outcome === 'idea') { const text = typeof raw?.text === 'string' ? raw.text.slice(0, 500) : ''; next.wishes.push({ kind: 'idea', atUtcMs: at, text }); wish = true; }
+        if (normalized.outcome === 'rest') next.restUntilUtcMs = at + normalized.minutes * 60_000;
+        const decision = { atUtcMs: at, cycleId: cid, outcome: normalized.outcome, modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros, suggestionAccepted: accepted, wishRecorded: wish, ...(normalized.intent ? { intent: normalized.intent } : {}), ...(normalized.diaryWrite ? { diaryWrite: normalized.diaryWrite } : {}) };
+        addDecision(next, decision);
+        scheduleNext(next, at, accepted ? suggestion : null); next.revision += 1; persist(next);
+        armTimer(next.due?.dueAtUtcMs ?? null);
+        return { ok: true, ran: true, outcome: normalized.outcome, modelCalls: 1, executed: normalized.executed === true, suggestionAccepted: accepted, wishRecorded: wish, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
+      }
+      const outcome = normalized.outcome === 'rest' ? 'rest' : normalized.outcome;
+      if (normalized.outcome === 'rest') {
+        next.restUntilUtcMs = at + normalized.minutes * 60_000;
+        addDecision(next, { atUtcMs: at, cycleId: cid, outcome: 'rest', modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros });
+        scheduleNext(next, at); next.revision += 1; persist(next); armTimer(next.due?.dueAtUtcMs ?? null);
+        return { ok: true, ran: true, outcome: 'rest', modelCalls: 1, executed: true, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
+      }
+      addDecision(next, { atUtcMs: at, cycleId: cid, outcome, modelCalls: 1, candidates: cands, tokens: usage.tokens, costMicros: usage.costMicros });
+      scheduleNext(next, at); next.revision += 1; persist(next); armTimer(next.due?.dueAtUtcMs ?? null);
+      return { ok: true, ran: true, outcome, modelCalls: 1, executed: false, nextDueAtUtcMs: next.due?.dueAtUtcMs ?? null };
+    });
+  }
+  async function onTimer(generation) {
+    if (runtime.disposed) return;
+    const due = state.due && state.due.dueAtUtcMs; if (!due) return;
+    if (now() < due - 50) return;
+    try { await triggerDue({ nowUtcMs: now(), cycleId: state.due.cycleId, candidates: state.due.candidates }); } catch { runtime.timerError = 'timer-decision-failed'; }
+  }
+  function start() {
+    if (runtime.disposed) return Promise.resolve(fail('disposed'));
+    if (state.authorization.status === 'active') {
+      if (!state.due) { const next = clone(state); scheduleNext(next, now()); next.revision += 1; try { persist(next); } catch { return Promise.resolve(fail('autonomy-persist-failed')); } }
+      armTimer(state.due.dueAtUtcMs);
+    }
+    return Promise.resolve(viewState());
+  }
+  function dispose() { runtime.disposed = true; clearTimer(); }
+
+  return { start, dispose, viewState, previewPolicy, applyPolicyPreview, pause, resume, cancel, startRest, endRest, triggerDue, statePath: absolute };
+}

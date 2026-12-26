@@ -2,6 +2,8 @@
 
 ## Current status
 
+The current development candidate is **4.6.0** (not yet published; unified autonomous decisions, F diary and audience privacy). Its scope is in the [4.6.0 Release Notes](docs/4.6/4.6.0-release-notes.md) and [4.6.0 User Guide](docs/4.6/4.6.0-user-guide.md).
+
 The current stable release is **4.5.0** (released 2026-12-26; dynamic A internal heartbeat with preview, separate authorization, a bounded next due from the routine and authorized C Agent state, explanations, restart reconciliation and a downgrade barrier). Its scope, compatibility notes and user steps are in the [4.5.0 Release Notes](docs/4.5/4.5.0-release-notes.md), [4.5.0 User Guide](docs/4.5/4.5.0-user-guide.md) and [CHANGELOG](CHANGELOG.md).
 
 The previous stable release is **4.4.1** (released 2026-12-26; documentation governance, navigation and package-slimming patch, with functionality inherited from 4.4.0). Its scope and compatibility notes are in the [4.4.1 Release Notes](docs/4.4/4.4.1-release-notes.md), [4.4.1 User Guide](docs/4.4/4.4.1-user-guide.md) and [CHANGELOG](CHANGELOG.md).

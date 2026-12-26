@@ -28,7 +28,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.5 系列',
+        'header.kicker': 'DSH 原生插件 · 4.6 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -346,7 +346,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
     'start.historyClearFailed': '清空历史失败：{reason}',
     'tab.routine': '作息',
-    'tab.mood': '心情',
+        'tab.mood': '心情',
+        'tab.diary': 'F 日记',
+        'tab.autonomy': '自主',
     'mood.title': 'C 心情与变化',
     'mood.subtitle': '用户自述账本与 Agent 自身模拟状态相互独立，按工作区绑定。预览不写盘；应用前会再核对版本。',
     'mood.loading': '正在读取 C 心情账本…',
@@ -728,6 +730,45 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.card.modules.desc': 'A–I 各模块的统一实现阶段汇总；详细状态在模块页。',
         'console.card.routine-summary.desc': 'A 独立作息的当前配置摘要；不授权心跳。',
         'console.card.mood-summary.desc': 'C 用户自述数量与 Agent 派生状态摘要，不显示原文。',
+        'card.fDiary': 'F 日记摘要',
+        'card.autonomy': '自主行为状态',
+        'console.card.f-diary-summary.desc': '本地 F 日记数量、最近记录与隔离计数；不显示正文。',
+        'console.card.autonomy-status.desc': '自主授权的阶段、预算、最近结果与下一次；不显示内部推理。',
+        'console.fDiarySummary': '{count} 条可见日记 · {quarantined} 条隔离',
+        'console.fDiaryLatest': '最近：{time}',
+        'console.autonomySummary': '状态：{phase} · 今日模型调用 {used}/{limit}',
+        'console.autonomyNext': '下次：{time}',
+        'console.autonomyLast': '最近结果：{outcome}',
+        'autonomy.title': '自主行为',
+        'autonomy.subtitle': '统一自主唤醒与模型调用默认关闭；只有单独确认后才会按预算运行。',
+        'autonomy.phase.off': '未授权',
+        'autonomy.phase.active': '已授权',
+        'autonomy.phase.paused': '已暂停',
+        'autonomy.phase.resting': '休息中',
+        'autonomy.phase.needs-attention': '需要处理',
+        'autonomy.outcome.quiet': '安静',
+        'autonomy.outcome.rest': '休息',
+        'autonomy.outcome.resting': '休息中',
+        'autonomy.outcome.review': '只回顾',
+        'autonomy.outcome.idea': '新想法',
+        'autonomy.outcome.unauthorized': '未授权',
+        'autonomy.outcome.unauthorized-action': '未授权动作',
+        'autonomy.outcome.budget-exhausted': '预算耗尽',
+        'autonomy.outcome.timeout': '模型超时',
+        'autonomy.outcome.invalid-response': '无效响应',
+        'autonomy.outcome.unknown-intent': '未知意图',
+        'autonomy.outcome.expired-intent': '意图已过期',
+        'autonomy.outcome.model-disabled': '模型未启用',
+        'autonomy.outcome.model-unavailable': '模型不可用',
+        'autonomy.outcome.model-error': '模型故障',
+        'autonomy.outcome.late-result-discarded': '迟到结果已丢弃',
+        'autonomy.outcome.fault': '故障',
+        'autonomy.outcome.fault-interrupted': '被中断',
+        'autonomy.outcome.context-failed': '上下文失败',
+        'autonomy.outcome.diary-write': '已写日记',
+        'autonomy.outcome.diary-write-unavailable': '写日记不可用',
+        'autonomy.outcome.no-candidates': '无候选',
+        'autonomy.outcome.unknown': '未知',
         'console.card.persona-status.desc': 'I 人设的已保存、已挂接、已验证状态；不显示人设原文。',
         'console.card.overview-notes.desc': '旧版总览里的能力与边界说明。',
         'persona.loading': '正在读取人设配置…',
@@ -807,7 +848,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.5 series',
+        'header.kicker': 'Native DSH plugin · 4.6 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1125,7 +1166,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
     'start.historyClearFailed': 'Could not clear history: {reason}',
     'tab.routine': 'Routine',
-    'tab.mood': 'Mood',
+        'tab.mood': 'Mood',
+        'tab.diary': 'F diary',
+        'tab.autonomy': 'Autonomy',
     'mood.title': 'C — mood and change',
     'mood.subtitle': 'The user self-report ledger and the Agent’s own simulated state are separate and workspace-bound. Previews do not write; apply rechecks the revision.',
     'mood.loading': 'Reading the C mood ledgers…',
@@ -1507,6 +1550,45 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.card.modules.desc': 'A–I implementation-stage summary; details live on the Modules page.',
         'console.card.routine-summary.desc': 'Current A routine summary; does not authorize the heartbeat.',
         'console.card.mood-summary.desc': 'C user-report count and Agent derived-state summary without source text.',
+        'card.fDiary': 'F diary summary',
+        'card.autonomy': 'Autonomy status',
+        'console.card.f-diary-summary.desc': 'Local F diary counts, latest record and quarantine count; no body text.',
+        'console.card.autonomy-status.desc': 'Autonomous authorization phase, budget, latest outcome and next time; no internal reasoning.',
+        'console.fDiarySummary': '{count} visible entries · {quarantined} quarantined',
+        'console.fDiaryLatest': 'Latest: {time}',
+        'console.autonomySummary': 'Phase: {phase} · model calls today {used}/{limit}',
+        'console.autonomyNext': 'Next: {time}',
+        'console.autonomyLast': 'Latest outcome: {outcome}',
+        'autonomy.title': 'Autonomy',
+        'autonomy.subtitle': 'Unified autonomous wake and model calls are off by default; they run only after separate confirmation and within budget.',
+        'autonomy.phase.off': 'Not authorized',
+        'autonomy.phase.active': 'Authorized',
+        'autonomy.phase.paused': 'Paused',
+        'autonomy.phase.resting': 'Resting',
+        'autonomy.phase.needs-attention': 'Needs attention',
+        'autonomy.outcome.quiet': 'quiet',
+        'autonomy.outcome.rest': 'rest',
+        'autonomy.outcome.resting': 'resting',
+        'autonomy.outcome.review': 'review only',
+        'autonomy.outcome.idea': 'new idea',
+        'autonomy.outcome.unauthorized': 'not authorized',
+        'autonomy.outcome.unauthorized-action': 'unauthorized action',
+        'autonomy.outcome.budget-exhausted': 'budget exhausted',
+        'autonomy.outcome.timeout': 'model timeout',
+        'autonomy.outcome.invalid-response': 'invalid response',
+        'autonomy.outcome.unknown-intent': 'unknown intent',
+        'autonomy.outcome.expired-intent': 'expired intent',
+        'autonomy.outcome.model-disabled': 'model disabled',
+        'autonomy.outcome.model-unavailable': 'model unavailable',
+        'autonomy.outcome.model-error': 'model error',
+        'autonomy.outcome.late-result-discarded': 'late result discarded',
+        'autonomy.outcome.fault': 'fault',
+        'autonomy.outcome.fault-interrupted': 'interrupted',
+        'autonomy.outcome.context-failed': 'context failed',
+        'autonomy.outcome.diary-write': 'diary written',
+        'autonomy.outcome.diary-write-unavailable': 'diary write unavailable',
+        'autonomy.outcome.no-candidates': 'no candidates',
+        'autonomy.outcome.unknown': 'unknown',
         'console.card.persona-status.desc': 'I persona saved, attached and verified status; no persona source text.',
         'console.card.overview-notes.desc': 'The capability and boundary notes from the old overview.',
         'persona.loading': 'Reading persona configuration…',
@@ -1701,6 +1783,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     }
 
     function formatDateTime(value, lang) {
+      if (typeof value === 'number' && Number.isFinite(value)) value = new Date(value).toISOString();
       if (typeof value !== 'string') return '';
       const date = new Date(value);
       if (Number.isNaN(date.getTime())) return value;
@@ -2002,6 +2085,47 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       return { id: 'mood-summary', label: t('card.moodSummary'), value: moodValue, help: moodHelp };
     }
 
+    function readFDiarySummaryCard({ t, lang, data, loading, error }) {
+      const summary = data?.fDiarySummary;
+      if (summary !== undefined && summary !== null && !isConsoleRecord(summary)) throw new Error('console F diary summary data invalid');
+      if (loading) return { id: 'f-diary-summary', label: t('card.fDiary'), value: t('value.loading') };
+      if (error) return { id: 'f-diary-summary', label: t('card.fDiary'), value: t('value.disconnected') };
+      if (!summary?.ok) return { id: 'f-diary-summary', label: t('card.fDiary'), value: t('value.unavailable') };
+      const value = t('console.fDiarySummary', { count: summary.count ?? 0, quarantined: summary.quarantinedCount ?? 0 });
+      const help = summary.latestOccurredAt ? t('console.fDiaryLatest', { time: formatDateTime(summary.latestOccurredAt, lang) }) : null;
+      return { id: 'f-diary-summary', label: t('card.fDiary'), value, help };
+    }
+
+    function autonomyOutcomeText(t, lang, outcome) {
+      const key = `autonomy.outcome.${outcome || 'unknown'}`;
+      return DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], key) ? t(key) : (outcome || t('autonomy.outcome.unknown'));
+    }
+
+    function readAutonomyStatusCard({ t, lang, data, loading, error }) {
+      const autonomy = data?.autonomy;
+      if (autonomy !== undefined && autonomy !== null && !isConsoleRecord(autonomy)) throw new Error('console autonomy data invalid');
+      if (loading) return { id: 'autonomy-status', label: t('card.autonomy'), value: t('value.loading') };
+      if (error) return { id: 'autonomy-status', label: t('card.autonomy'), value: t('value.disconnected') };
+      if (!autonomy?.ok) return { id: 'autonomy-status', label: t('card.autonomy'), value: t('value.unavailable') };
+      const phaseKey = `autonomy.phase.${autonomy.phase || 'off'}`;
+      const phase = DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], phaseKey) ? t(phaseKey) : (autonomy.phase || 'unknown');
+      const value = t('console.autonomySummary', {
+        phase, used: autonomy.budget?.calls ?? 0, limit: autonomy.budget?.limits?.maxCallsPerDay ?? 0,
+      });
+      const parts = [];
+      const sourceName = (source) => source === 'diary-review' ? (lang === 'zh' ? '日记回顾' : 'diary review')
+        : source === 'plan-check' ? (lang === 'zh' ? '计划检查' : 'plan check') : source;
+      const sources = Array.isArray(autonomy.userSummary?.sources) ? autonomy.userSummary.sources : [];
+      if (sources.length) parts.push(`${lang === 'zh' ? '来源类别' : 'Source categories'}: ${sources.map(sourceName).join(' / ')}`);
+      if (autonomy.nextDueAtUtcMs) parts.push(t('console.autonomyNext', { time: formatDateTime(autonomy.nextDueAtUtcMs, lang) }));
+      if (autonomy.lastDecision?.outcome) {
+        const categories = Array.isArray(autonomy.lastDecision.candidates) ? autonomy.lastDecision.candidates.map(sourceName) : [];
+        const outcome = autonomyOutcomeText(t, lang, autonomy.lastDecision.outcome) + (categories.length ? ` (${categories.join(' / ')})` : '');
+        parts.push(t('console.autonomyLast', { outcome }));
+      }
+      return { id: 'autonomy-status', label: t('card.autonomy'), value, help: parts.length ? parts.join(' · ') : null };
+    }
+
     function readPersonaStatusCard({ t, data, loading, error }) {
       const persona = data?.personaSummary;
       if (persona !== undefined && persona !== null && !isConsoleRecord(persona)) throw new Error('console persona summary data invalid');
@@ -2039,6 +2163,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       'routine-summary': readRoutineSummaryCard, heartbeat: readHeartbeatCard, delivery: readDeliveryCard,
       'heartbeat-details': readHeartbeatDetailsCard, dream: readDreamCard, 'legacy-mood': readLegacyMoodCard,
       dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
+      'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
     };
     function HeartbeatDetails({ t, lang, model }) {
@@ -2122,6 +2247,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       { id: 'legacy-mood', moduleId: 'C', titleKey: 'card.mood', descriptionKey: 'console.card.legacy-mood.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['legacy-mood'], render: ConsoleModelCard },
       { id: 'dates', moduleId: 'E', titleKey: 'card.dates', descriptionKey: 'console.card.dates.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.dates, render: ConsoleModelCard },
       { id: 'mood-summary', moduleId: 'C', titleKey: 'card.moodSummary', descriptionKey: 'console.card.mood-summary.desc', dataNeeds: ['cMoodSummary'], available: () => true, read: CONSOLE_CARD_READERS['mood-summary'], render: ConsoleModelCard },
+      { id: 'f-diary-summary', moduleId: 'F', titleKey: 'card.fDiary', descriptionKey: 'console.card.f-diary-summary.desc', dataNeeds: ['fDiarySummary'], available: () => true, read: CONSOLE_CARD_READERS['f-diary-summary'], render: ConsoleModelCard },
+      { id: 'autonomy-status', moduleId: 'core', titleKey: 'card.autonomy', descriptionKey: 'console.card.autonomy-status.desc', dataNeeds: ['autonomy'], available: () => true, read: CONSOLE_CARD_READERS['autonomy-status'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
       { id: 'modules', moduleId: 'core', titleKey: 'card.modules', descriptionKey: 'console.card.modules.desc', dataNeeds: ['moduleStatus'], available: () => true, read: CONSOLE_CARD_READERS.modules, render: ConsoleModelCard },
       { id: 'overview-notes', moduleId: 'core', titleKey: 'scope.title', descriptionKey: 'console.card.overview-notes.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['overview-notes'], render: ConsoleOverviewNotes },
@@ -4352,6 +4479,265 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         transferSection);
     }
 
+    function DiaryPanel({ t, lang, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [audience, setAudience] = React.useState('owner');
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [perspective, setPerspective] = React.useState('feeling');
+      const [body, setBody] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [review, setReview] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      async function load(next = audience) {
+        setLoading(true); setError('');
+        try {
+          const result = await call('diary.view', { contextAudience: next });
+          if (!result?.ok) { setView(null); setError(result?.code || 'diary-view-failed'); return; }
+          setView(result);
+        } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
+        finally { setLoading(false); }
+      }
+      React.useEffect(() => { void load(audience); }, [audience]);
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function previewAdd() {
+        await run(async () => {
+          const result = await call('diary.preview', { action: 'add', input: {
+            contextAudience: audience, workspaceId: 'ui-workspace', sessionId: 'ui-session', author: 'user',
+            perspective, body, occurredAt: new Date().toISOString(), sourceKind: 'manual',
+          } });
+          if (!result?.ok) { setError(result?.code || 'diary-preview-failed'); return; }
+          setPreview({ ...result, action: 'add' });
+          setNotice(L('已生成预览，尚未写盘。', 'Preview created; nothing has been written.'));
+        });
+      }
+      async function previewDelete(entry) {
+        await run(async () => {
+          const result = await call('diary.preview', { action: 'delete', input: { contextAudience: audience, id: entry.id } });
+          if (!result?.ok) { setError(result?.code || 'diary-preview-failed'); return; }
+          setPreview({ ...result, action: 'delete' });
+          setNotice(L('删除需要再次明确确认。', 'Deletion needs a second explicit confirmation.'));
+        });
+      }
+      async function confirmPreview() {
+        if (!preview) return;
+        await run(async () => {
+          const result = await call('diary.apply', {
+            previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          if (!result?.ok) { setError(result?.code || 'diary-apply-failed'); return; }
+          const wasDelete = preview.action === 'delete'; setPreview(null); setReview(null);
+          if (!wasDelete) setBody('');
+          setNotice(wasDelete ? L('已删除。', 'Deleted.') : L('已保存并回读。', 'Saved and read back.'));
+          await load(audience); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function reviewEntry(entry) {
+        await run(async () => {
+          const result = await call('diary.review', { contextAudience: audience, id: entry.id });
+          if (!result?.ok) { setError(result?.code || 'diary-review-failed'); return; }
+          setReview(result);
+          setNotice(L('只回顾，不写盘。', 'Review only; nothing was written.'));
+        });
+      }
+      async function exportDiary(format) {
+        await run(async () => {
+          const result = await call('diary.export', { contextAudience: audience, format });
+          if (!result?.ok) { setError(result?.code || 'diary-export-failed'); return; }
+          if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof Blob !== 'undefined') {
+            const blob = new Blob([result.content], { type: format === 'json' ? 'application/json' : 'text/markdown' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a');
+            a.href = url; a.download = `soulheart-f-diary-${audience}.${format === 'json' ? 'json' : 'md'}`;
+            a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          setNotice(L(`已导出 ${result.count} 条，仅当前受众。`, `Exported ${result.count} entries for this audience only.`));
+        });
+      }
+      const entries = view?.entries ?? [];
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-diary', 'aria-labelledby': 'soulheart-tab-button-diary' },
+        h('h2', { className: 'soulheart-section-title' }, L('F 日记', 'F diary')),
+        h('p', { className: 'soulheart-section-sub' }, L('本地手动日记可完全离线使用；每个出口都按当前受众过滤。预览不写盘。', 'The manual diary works fully offline; every read and export is filtered by the current audience. Preview writes nothing.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        h('section', { className: 'soulheart-source-card' },
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
+          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); } }),
+          view && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`${view.quarantinedCount} 条被隔离；不可读取。`, `${view.quarantinedCount} entries quarantined; not readable.`)) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(audience) }, L('刷新日记', 'Refresh diary')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('json') }, L('导出 JSON', 'Export JSON')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('markdown') }, L('导出 Markdown', 'Export Markdown')))),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('手动新增', 'Manual entry')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-perspective' }, L('区分：事实 / 观察 / 推断 / 感受', 'Perspective: fact / observation / inference / feeling')),
+          h('select', { id: 'soulheart-diary-perspective', className: 'soulheart-input', value: perspective, onChange: (e) => setPerspective(e.target.value) },
+            ...['fact', 'observation', 'inference', 'feeling'].map((item) => h('option', { key: item, value: item }, item))),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-body' }, L('正文', 'Text')),
+          h('textarea', { id: 'soulheart-diary-body', className: 'soulheart-input', rows: 4, value: body, onChange: (e) => { setBody(e.target.value); setPreview(null); } }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewAdd }, L('预览新增日记', 'Preview new diary entry')))),
+        preview ? h('section', { className: 'soulheart-source-card', 'aria-live': 'polite' },
+          h('h3', { className: 'soulheart-source-title' }, preview.action === 'delete' ? L('待确认：删除', 'Pending: delete') : L('待确认：保存日记', 'Pending: save diary')),
+          h('p', { className: 'soulheart-source-copy' }, preview.summary),
+          h('p', { className: 'soulheart-source-copy' }, L('尚未写盘；确认前可取消。', 'Nothing is written yet; you can still reject this preview.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmPreview }, preview.action === 'delete' ? L('确认删除日记', 'Confirm diary delete') : L('确认保存日记', 'Confirm diary save')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); } }, L('拒绝（丢弃预览）', 'Reject (discard preview)')))) : null,
+        review ? h('section', { className: 'soulheart-source-card', role: 'status' },
+          h('h3', { className: 'soulheart-source-title' }, L('只回顾（未写入）', 'Review only (not written)')),
+          h('p', { className: 'soulheart-source-copy' }, review.body),
+          h('p', { className: 'soulheart-source-footnote' }, `${review.perspective} · ${review.author} · rev ${review.revision}`)) : null,
+        h('h3', { className: 'soulheart-source-title' }, L('当前受众可读的日记', 'Diary entries visible to this audience')),
+        loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取…', 'Loading…')) : null,
+        !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,
+        ...entries.map((entry) => h('article', { className: 'soulheart-source-card', key: entry.id },
+          h('p', { className: 'soulheart-source-copy' }, entry.body),
+          h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${entry.audience.join(', ')}`),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => reviewEntry(entry) }, L('只回顾（不写）', 'Review only (no write)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewDelete(entry) }, L('删除…', 'Delete…'))))));
+    }
+
+    function AutonomyPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const current = data?.autonomy ?? null;
+      const policy = current?.policy ?? null;
+      const [view, setView] = React.useState(current);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [confirmStop, setConfirmStop] = React.useState(false);
+      const [workspaceId, setWorkspaceId] = React.useState(policy?.workspaceId || 'ui-workspace');
+      const [sessionId, setSessionId] = React.useState(policy?.sessionId || 'ui-session');
+      const [audience, setAudience] = React.useState(policy?.audience || 'owner');
+      const [sources, setSources] = React.useState({ diaryReview: policy?.sources?.diaryReview !== false, planCheck: policy?.sources?.planCheck !== false });
+      const [actions, setActions] = React.useState({
+        quiet: true, rest: policy?.allowedActions ? policy.allowedActions.includes('rest') : true,
+        review: policy?.allowedActions ? policy.allowedActions.includes('review') : true,
+        idea: policy?.allowedActions ? policy.allowedActions.includes('idea') : true,
+        diaryWrite: policy?.allowedActions ? policy.allowedActions.includes('diary-write') : false,
+      });
+      const [limits, setLimits] = React.useState({
+        modelEnabled: policy?.model?.enabled ?? true,
+        calls: String(policy?.model?.maxCallsPerDay ?? 3), tokens: String(policy?.model?.maxTokensPerDay ?? 2000),
+        cost: String(policy?.model?.maxCostMicrosPerDay ?? 1000), time: String(policy?.model?.maxTimeMsPerDay ?? 30000),
+        timeout: String(policy?.model?.timeoutMs ?? 5000),
+      });
+      React.useEffect(() => { if (data?.autonomy) setView(data.autonomy); }, [data?.autonomy]);
+      async function refresh() {
+        try { const result = await call('autonomy.view'); if (result?.ok) setView(result); else setError(result?.code || 'autonomy-view-failed'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const number = (value) => Number(value);
+      function buildPolicy() {
+        const allowed = ['quiet'];
+        if (actions.rest) allowed.push('rest'); if (actions.review) allowed.push('review'); if (actions.idea) allowed.push('idea'); if (actions.diaryWrite) allowed.push('diary-write');
+        const rc = data?.routine?.config || {};
+        return {
+          workspaceId, sessionId, audience,
+          sources: { diaryReview: Boolean(sources.diaryReview), planCheck: Boolean(sources.planCheck) },
+          allowedActions: allowed,
+          model: { enabled: Boolean(limits.modelEnabled), maxCallsPerDay: number(limits.calls), maxTokensPerDay: number(limits.tokens), maxCostMicrosPerDay: number(limits.cost), maxTimeMsPerDay: number(limits.time), timeoutMs: number(limits.timeout) },
+          suggestionBounds: { minMinutes: 10, maxMinutes: 240 },
+          schedule: { baseMinutes: 60, minMinutes: 30, maxMinutes: 120, randomMaxMinutes: 10, routineOffsetMinutes: 0, personaOffsetMinutes: 0, stateRule: { enabled: false, direction: 'none', maxMinutes: 0, dimension: 'energy' }, pauseDuringSleep: true },
+          routine: { timeZone: rc.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', sleepAt: rc.sleepAt || '23:00', wakeAt: rc.wakeAt || '07:00', overrides: Array.isArray(rc.overrides) ? rc.overrides : [] },
+        };
+      }
+      async function previewPolicy() {
+        await run(async () => {
+          const result = await call('autonomy.policyPreview', { policy: buildPolicy() });
+          if (!result?.ok) { setError(result?.code || 'autonomy-preview-failed'); return; }
+          setPreview(result);
+          setNotice(L('授权预览，不启用、不写盘、不调用模型。', 'Authorization preview: not enabled, nothing written, no model call.'));
+        });
+      }
+      async function applyPolicy() {
+        if (!preview) return;
+        await run(async () => {
+          const result = await call('autonomy.policyApply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'autonomy-apply-failed'); return; }
+          setPreview(null); setNotice(L('自主授权已启用。', 'Autonomous authorization enabled.')); await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function action(name, payload = {}) {
+        await run(async () => {
+          const result = await call(`autonomy.${name}`, { ...payload, confirm: true });
+          if (!result?.ok) { setError(result?.code || `autonomy-${name}-failed`); return; }
+          setNotice(L('已更新。', 'Updated.')); await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      const phase = view?.phase || 'off';
+      const phaseText = DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], `autonomy.phase.${phase}`) ? t(`autonomy.phase.${phase}`) : phase;
+      const last = view?.lastDecision?.outcome ? autonomyOutcomeText(t, lang, view.lastDecision.outcome) : L('暂无', 'none');
+      const sourceLabels = (view?.userSummary?.sources || []).map((item) => item === 'diary-review' ? L('日记回顾', 'diary review') : L('计划检查', 'plan check'));
+      const textField = (id, label, value, setter, type = 'text') => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('input', { id, type, className: 'soulheart-input', value, onChange: (e) => setter(e.target.value) }));
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-autonomy', 'aria-labelledby': 'soulheart-tab-button-autonomy' },
+        h('h2', { className: 'soulheart-section-title' }, t('autonomy.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('autonomy.subtitle')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取自主状态…', 'Loading autonomy state…')) : h('section', { className: 'soulheart-source-card' },
+          h('p', { className: 'soulheart-source-copy' }, `${L('阶段', 'Phase')}: ${phaseText} · ${view.reason || ''}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('来源', 'Sources')}: ${sourceLabels.length ? sourceLabels.join(' / ') : L('无', 'none')} · ${L('授权版本', 'auth version')} ${view.authorization?.version ?? 0}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('今日模型调用', 'Model calls today')}: ${view.budget?.calls ?? 0}/${view.budget?.limits?.maxCallsPerDay ?? 0} · ${L('Tokens', 'Tokens')} ${view.budget?.tokens ?? 0}/${view.budget?.limits?.maxTokensPerDay ?? 0}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('最近结果', 'Latest outcome')}: ${last}${view.nextDueAtUtcMs ? ' · ' + L('下次 ', 'next ') + formatDateTime(view.nextDueAtUtcMs, lang) : ''}`)),
+        view && ['active', 'paused', 'resting'].includes(phase) ? h('section', { className: 'soulheart-source-card' },
+          h('div', { className: 'soulheart-actions' },
+            phase === 'paused' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => action('resume') }, L('继续自主', 'Resume autonomy')) : null,
+            phase === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('pause') }, L('暂停自主', 'Pause autonomy')) : null,
+            phase === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('rest', { minutes: 30 }) }, L('休息 30 分钟', 'Rest 30 minutes')) : null,
+            phase === 'resting' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('endRest') }, L('提前结束休息', 'End rest early')) : null,
+            confirmStop
+              ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => action('cancel') }, L('确认停止自主', 'Confirm stop autonomy'))
+              : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setConfirmStop(true) }, L('停止自主…', 'Stop autonomy…')),
+            confirmStop ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setConfirmStop(false) }, L('取消停止', 'Cancel stop')) : null),
+          confirmStop ? h('p', { className: 'soulheart-source-copy' }, L('停止会撤销授权并取消重试；不会删除日记。', 'Stopping revokes authorization and cancels retries; diary entries are not deleted.')) : null,
+          preview ? null : null) : null,
+        view && ['off', 'needs-attention'].includes(phase) ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('授权方案（默认关闭）', 'Authorization policy (off by default)')),
+          textField('soulheart-autonomy-workspace', L('工作区', 'Workspace'), workspaceId, setWorkspaceId),
+          textField('soulheart-autonomy-session', L('会话', 'Session'), sessionId, setSessionId),
+          textField('soulheart-autonomy-audience', L('允许访问的受众', 'Allowed audience'), audience, setAudience),
+          h('label', { className: 'soulheart-field-label' }, L('可读来源', 'Allowed reading sources')),
+          h('label', null, h('input', { type: 'checkbox', checked: sources.diaryReview, onChange: (e) => setSources({ ...sources, diaryReview: e.target.checked }) }), L('日记回顾', 'diary review')),
+          h('label', null, h('input', { type: 'checkbox', checked: sources.planCheck, onChange: (e) => setSources({ ...sources, planCheck: e.target.checked }) }), L('计划检查', 'plan check')),
+          h('label', { className: 'soulheart-field-label' }, L('允许的动作（都可关闭）', 'Allowed actions (each can be off)')),
+          ...['quiet', 'rest', 'review', 'idea', 'diaryWrite'].map((name) => h('label', { key: name }, h('input', {
+            type: 'checkbox', checked: actions[name], disabled: name === 'quiet', onChange: (e) => setActions({ ...actions, [name]: e.target.checked }),
+          }), L({ quiet: '安静', rest: '休息', review: '回顾', idea: '新想法', diaryWrite: '写日记' }[name], { quiet: 'quiet', rest: 'rest', review: 'review', idea: 'idea', diaryWrite: 'write diary' }[name]))),
+          h('label', null, h('input', { type: 'checkbox', checked: limits.modelEnabled, onChange: (e) => setLimits({ ...limits, modelEnabled: e.target.checked }) }), L('允许调用模型（预算硬上限必填）', 'Allow model calls (hard limits required)')),
+          h('div', { className: 'soulheart-diary-grid' },
+            textField('soulheart-autonomy-calls', L('每日调用上限', 'Daily call cap'), limits.calls, (value) => setLimits({ ...limits, calls: value }), 'number'),
+            textField('soulheart-autonomy-tokens', L('每日 Token 上限', 'Daily token cap'), limits.tokens, (value) => setLimits({ ...limits, tokens: value }), 'number'),
+            textField('soulheart-autonomy-cost', L('每日费用上限（微单位）', 'Daily cost cap (micros)'), limits.cost, (value) => setLimits({ ...limits, cost: value }), 'number'),
+            textField('soulheart-autonomy-time', L('每日时间上限（毫秒）', 'Daily time cap (ms)'), limits.time, (value) => setLimits({ ...limits, time: value }), 'number'),
+            textField('soulheart-autonomy-timeout', L('单次超时（毫秒）', 'Per-call timeout (ms)'), limits.timeout, (value) => setLimits({ ...limits, timeout: value }), 'number')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewPolicy }, L('预览自主授权（不启用）', 'Preview autonomy policy (does not enable)'))),
+          preview ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, summary(preview)) ,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyPolicy }, L('确认启用自主', 'Confirm enable autonomy')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); setError(''); } }, L('拒绝（丢弃预览）', 'Reject (discard preview)')))) : null) : null);
+    }
+    function summary(preview) { return typeof preview?.preview?.summary === 'string' ? preview.preview.summary : ''; }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -4360,6 +4746,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const isSource = activeTab === 'source';
       const isRoutine = activeTab === 'routine';
       const isMood = activeTab === 'mood';
+      const isDiary = activeTab === 'diary';
+      const isAutonomy = activeTab === 'autonomy';
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
@@ -4394,6 +4782,16 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               onClick: () => setTab('mood'),
             }, t('tab.mood')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-diary', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isDiary, 'aria-controls': 'soulheart-tab-diary',
+              onClick: () => setTab('diary'),
+            }, t('tab.diary')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-autonomy', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isAutonomy, 'aria-controls': 'soulheart-tab-autonomy',
+              onClick: () => setTab('autonomy'),
+            }, t('tab.autonomy')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
               onClick: () => setTab('persona'),
@@ -4416,6 +4814,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                 ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
                 : isMood
                   ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })
+                  : isDiary
+                    ? h(DiaryPanel, { t, lang, call, data, onRefresh })
+                    : isAutonomy
+                      ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
                   : isPersona
                     ? h(PersonaPanel, { t, lang, call })
                   : isSource

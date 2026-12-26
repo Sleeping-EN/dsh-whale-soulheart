@@ -24,6 +24,10 @@ export const ALLOWED_DOCS = new Set([
   'docs/4.5/4.5.0-release-notes.md', 'docs/4.5/4.5.0-release-notes.en.md',
   'docs/4.5/4.5.0-verification.md', 'docs/4.5/4.5.0-verification.en.md',
   'docs/4.5/wiki-scope-and-status.md',
+  'docs/4.6/4.6.0-user-guide.md', 'docs/4.6/4.6.0-user-guide.en.md',
+  'docs/4.6/4.6.0-release-notes.md', 'docs/4.6/4.6.0-release-notes.en.md',
+  'docs/4.6/4.6.0-verification.md', 'docs/4.6/4.6.0-verification.en.md',
+  'docs/4.6/wiki-scope-and-status.md',
   'docs/4.4/wiki-scope-and-status.md', 'docs/4.2/4.2.0-a-product-user-guide.md',
 ]);
 export const REQUIRED_PACKAGE_FILES = [
@@ -41,6 +45,10 @@ export const REQUIRED_PACKAGE_FILES = [
   'docs/4.5/4.5.0-release-notes.md', 'docs/4.5/4.5.0-release-notes.en.md',
   'docs/4.5/4.5.0-verification.md', 'docs/4.5/4.5.0-verification.en.md',
   'docs/4.5/wiki-scope-and-status.md',
+  'docs/4.6/4.6.0-user-guide.md', 'docs/4.6/4.6.0-user-guide.en.md',
+  'docs/4.6/4.6.0-release-notes.md', 'docs/4.6/4.6.0-release-notes.en.md',
+  'docs/4.6/4.6.0-verification.md', 'docs/4.6/4.6.0-verification.en.md',
+  'docs/4.6/wiki-scope-and-status.md',
   'docs/4.4/wiki-scope-and-status.md', 'docs/4.2/4.2.0-a-product-user-guide.md',
   'protocol/README.md', 'protocol/modules.json', 'protocol/rhythm.schema.json',
   'locale/zh.json', 'locale/en.json', 'client.js', 'src/host/index.js', 'icon.png',

@@ -9,7 +9,7 @@ import { openHMemoryStore } from '../src/host/h-memory-store.js';
 const NOW0 = Date.parse('2026-12-24T00:00:00+08:00');
 
 function withService(fn, { faults = {} } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'soulheart-h-test-'));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'soulheart-h-test-')));
   const clock = { t: NOW0 };
   let service = openHMemoryStore({ rootDir: root, now: () => clock.t, faults });
   try { fn({ root, service, clock, reopen: (options = {}) => {

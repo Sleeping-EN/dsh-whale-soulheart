@@ -8,6 +8,7 @@
 import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION, H_MEMORY_KINDS, H_MEMORY_EPISTEMICS, H_MEMORY_SUBJECT_KINDS, H_MEMORY_ORIGIN_KINDS } from './h-memory-store.js';
 import crypto from 'node:crypto';
 import { normalizeAudience } from '../core/audience.js';
+import { verificationAssessment } from '../core/h-memory-extensions.js';
 import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
 
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
@@ -20,7 +21,9 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   let store = null;
   let unavailableCode = null;
   const legacyPreviews = new Map();
+  const legacyUndoPreviews = new Map();
   const LEGACY_PREVIEW_TTL_MS = 10 * 60 * 1000;
+  const LEGACY_UNDO_PREVIEW_TTL_MS = 10 * 60 * 1000;
   const nowMs = () => now();
   try {
     store = openStore({ rootDir: dataDir, now, capacity, reinforcementPolicy });
@@ -197,6 +200,13 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       actions: JSON.parse(g.actions || '[]'), purposes: JSON.parse(g.purposes || '[]'), expiresAt: g.expires_at,
       epoch: g.epoch, revokedAt: g.revoked_at })) };
   }
+  function verificationBrief(scope, memoryId) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    return { ok: true, ...verificationAssessment(memory) };
+  }
 
   function authorityList(scope) {
     const missing = requireStore(); if (missing) return missing;
@@ -324,12 +334,40 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   function legacyUndoPreview(scope, batchId) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
-    return previewLegacyUndo(store, { batchId, workspaceId });
+    const preview = previewLegacyUndo(store, { batchId, workspaceId });
+    if (!preview.ok) return preview;
+    const undoPreviewId = `hup_${crypto.randomUUID()}`;
+    const undoConfirmationToken = crypto.randomBytes(24).toString('base64url');
+    const undoExpiresAtUtcMs = nowMs() + LEGACY_UNDO_PREVIEW_TTL_MS;
+    const range = JSON.stringify({ status: preview.status,
+      deletable: preview.deletable.map((x) => x.externalId).sort(),
+      blocked: preview.blocked.map((x) => x.externalId).sort(),
+      alreadyRemoved: preview.alreadyRemoved.map((x) => x.externalId).sort() });
+    legacyUndoPreviews.set(undoPreviewId, { workspaceId, batchId, undoConfirmationToken, undoExpiresAtUtcMs, range, used: false });
+    return { ...preview, undoPreviewId, undoConfirmationToken, undoExpiresAtUtcMs };
   }
   function legacyUndoApply(scope, input = {}) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
-    return applyLegacyUndo(store, { batchId: input.batchId, workspaceId, actor: workspaceId, confirm: input.confirm === true, now: nowMs() });
+    if (input.confirm !== true) return fail('confirmation-required');
+    if (typeof input.undoPreviewId !== 'string' || !input.undoPreviewId) return fail('undo-preview-required');
+    const entry = legacyUndoPreviews.get(input.undoPreviewId);
+    if (!entry) return fail('undo-preview-required');
+    if (entry.used) return fail('undo-preview-used');
+    if (entry.workspaceId !== workspaceId) return fail('undo-preview-scope-mismatch');
+    if (entry.batchId !== input.batchId) return fail('undo-preview-batch-mismatch');
+    if (nowMs() > entry.undoExpiresAtUtcMs) { legacyUndoPreviews.delete(input.undoPreviewId); return fail('undo-preview-expired'); }
+    if (input.undoConfirmationToken !== entry.undoConfirmationToken) return fail('undo-confirmation-token-invalid');
+    const current = previewLegacyUndo(store, { batchId: entry.batchId, workspaceId });
+    if (!current.ok) return current;
+    const range = JSON.stringify({ status: current.status,
+      deletable: current.deletable.map((x) => x.externalId).sort(),
+      blocked: current.blocked.map((x) => x.externalId).sort(),
+      alreadyRemoved: current.alreadyRemoved.map((x) => x.externalId).sort() });
+    if (range !== entry.range) { entry.used = true; return fail('undo-preview-stale', { requiresRepreview: true, counts: current.counts }); }
+    const result = applyLegacyUndo(store, { batchId: entry.batchId, workspaceId, actor: workspaceId, confirm: true, now: nowMs() });
+    entry.used = true;
+    return result;
   }
   function legacyBatches(scope) {
     const missing = requireStore(); if (missing) return missing;
@@ -347,5 +385,6 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     previewLegacy, applyLegacy, legacyUndoPreview, legacyUndoApply, legacyBatches,
     authorityList, authorityResolve, authoritySelect,
     setMark, clearMark, registerReference, listReferences,
+    verificationBrief,
   };
 }

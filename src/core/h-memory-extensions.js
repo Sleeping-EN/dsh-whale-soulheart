@@ -37,3 +37,25 @@ export function explicitReviewCandidates(authorizedMemories = []) {
     .filter((memory) => memory && memory.status === 'active' && !(memory.marks ?? []).some((mark) => mark === 'no_proactive' || mark === 'reference_only'))
     .map((memory) => ({ memoryId: memory.id, status: memory.status }));
 }
+
+/**
+ * REF-06: verification effort is proportional to declared impact (importance).
+ * This is a read-only assessment: it never upgrades epistemic/confidence and
+ * never claims a claim is true merely because the user saved it.
+ */
+export function verificationAssessment(memory = {}) {
+  const importance = memory.importance ?? 'normal';
+  const highImpact = importance === 'core' || importance === 'important';
+  const confirmed = memory.confidence === 'confirmed' && memory.epistemic !== 'inferred';
+  return {
+    memoryId: memory.id ?? null,
+    impactLevel: highImpact ? 'high' : 'ordinary',
+    importance,
+    confidence: memory.confidence ?? null,
+    epistemic: memory.epistemic ?? null,
+    verified: confirmed,
+    needsExplicitVerification: highImpact && !confirmed,
+    confidenceChanged: false,
+    note: 'Impact raises the verification requirement; it does not change confidence or truth.',
+  };
+}

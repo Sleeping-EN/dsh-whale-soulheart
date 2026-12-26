@@ -5362,8 +5362,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       async function confirmUndo(batchId) {
         await run(async () => {
           const scope = fields(); if (!scope) return;
-          const result = await call('h.legacyUndoApply', { ...scope, batchId, confirm: true });
-          if (!result?.ok) { setError(result?.code || 'h-legacy-undo-failed'); return; }
+          if (!legacyUndo || legacyUndo.batchId !== batchId) { setError('undo-preview-required'); return; }
+          const result = await call('h.legacyUndoApply', { ...scope, batchId, confirm: true,
+            undoPreviewId: legacyUndo.undoPreviewId, undoConfirmationToken: legacyUndo.undoConfirmationToken });
+          if (!result?.ok) {
+            setError(result?.code || 'h-legacy-undo-failed');
+            if (['undo-preview-stale', 'undo-preview-expired', 'undo-preview-used', 'undo-preview-required'].includes(result?.code)) setLegacyUndo(null);
+            return;
+          }
           setLegacyUndo(null);
           setNotice(L(`已撤销该批 ${result.removedCount} 条；${result.blockedCount} 条因已编辑/被依赖/已归档而保留。`, `Undid ${result.removedCount} records in this batch; ${result.blockedCount} kept because edited/depended/archived.`));
           await load(); if (typeof onRefresh === 'function') onRefresh();

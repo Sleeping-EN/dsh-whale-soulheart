@@ -114,7 +114,8 @@ test('PA2 atomic import rolls back on injected fault and can be retried; undo ke
     assert.equal(undo.counts.imported, 2);
     assert.equal(undo.counts.blocked, 1, 'edited item is retained for review');
     assert.equal(undo.blocked[0].reason, 'edited-after-import');
-    const undone = service.legacyUndoApply(scope, { batchId: applied.batchId, confirm: true });
+    const undone = service.legacyUndoApply(scope, { batchId: applied.batchId, confirm: true,
+      undoPreviewId: undo.undoPreviewId, undoConfirmationToken: undo.undoConfirmationToken });
     assert.equal(undone.ok, true);
     assert.equal(undone.removedCount, 1);
     assert.equal(undone.status, 'partially-undone');

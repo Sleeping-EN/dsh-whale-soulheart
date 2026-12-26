@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHMemoryService } from '../src/host/h-memory-service.js';
 import { openHMemoryStore } from '../src/host/h-memory-store.js';
 import { createSoulheartHMemoryTools } from '../src/host/h-memory-tools.js';
-import { growthSuggestionCandidates } from '../src/core/h-memory-extensions.js';
+import { growthSuggestionCandidates, verificationAssessment } from '../src/core/h-memory-extensions.js';
 
 const NOW0 = Date.parse('2026-12-27T03:00:00+08:00');
 const scope = { workspaceId: 'ws-a', sessionId: 's-a', contextAudience: 'owner' };
@@ -23,6 +23,10 @@ function importItems(service, ids) {
   return { rawText, batchId: applied.batchId, ids: Object.fromEntries(rows.map((r) => [r.external_id, r.memory_id])), rows };
 }
 function guardFile(root) { const p = path.join(root, 'tombstone-guard.json'); return { path: p, read() { return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null; } }; }
+function undoWithPreview(service, batchId, preview) {
+  assert.equal(typeof preview?.undoPreviewId, 'string');
+  return service.legacyUndoApply(scope, { batchId, confirm: true, undoPreviewId: preview.undoPreviewId, undoConfirmationToken: preview.undoConfirmationToken });
+}
 
 test('undo hardening: lock blocks deletion and clearing the lock allows safe retry', () => {
   const root = mkroot('lock'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
@@ -33,7 +37,7 @@ test('undo hardening: lock blocks deletion and clearing the lock allows safe ret
     assert.equal(preview.ok, true);
     assert.equal(preview.counts.deletable, 0);
     assert.equal(preview.blocked[0].reason, 'locked-after-import');
-    let undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    let undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.status, 'undo-blocked');
     assert.equal(undo.removedCount, 0);
     assert.ok(service.store.memoryRow(memoryId), 'locked record must not be deleted');
@@ -43,7 +47,7 @@ test('undo hardening: lock blocks deletion and clearing the lock allows safe ret
     assert.equal(service.setLocked(scope, memoryId, false).ok, true);
     preview = service.legacyUndoPreview(scope, batch.batchId);
     assert.equal(preview.counts.deletable, 1, 'unlocking resolves the conflict and permits retry');
-    undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.ok, true); assert.equal(undo.status, 'undone');
     assert.equal(service.store.memoryRow(memoryId), null);
   } finally { cleanup(service, root); }
@@ -55,17 +59,18 @@ test('undo hardening: partial undo retries after one conflict is cleared', () =>
     const batch = importItems(service, ['partial-1', 'partial-2']);
     const lockedId = batch.ids['partial-1']; const cleanId = batch.ids['partial-2'];
     service.setLocked(scope, lockedId, true);
-    let undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    let preview = service.legacyUndoPreview(scope, batch.batchId);
+    let undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.status, 'partially-undone'); assert.equal(undo.removedCount, 1);
     assert.equal(service.store.memoryRow(cleanId), null);
     assert.ok(service.store.memoryRow(lockedId));
-    let preview = service.legacyUndoPreview(scope, batch.batchId);
+    preview = service.legacyUndoPreview(scope, batch.batchId);
     assert.equal(preview.ok, true, 'partially-undone batches must be safe to preview again');
     assert.equal(preview.counts.imported, 1); assert.equal(preview.blocked[0].reason, 'locked-after-import');
     service.setLocked(scope, lockedId, false);
     preview = service.legacyUndoPreview(scope, batch.batchId);
     assert.equal(preview.counts.deletable, 1);
-    undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.ok, true); assert.equal(undo.status, 'undone');
     assert.equal(service.store.memoryRow(lockedId), null);
   } finally { cleanup(service, root); }
@@ -80,12 +85,12 @@ test('undo hardening: reinforcement blocks until all active reinforcements are r
     let preview = service.legacyUndoPreview(scope, batch.batchId);
     assert.equal(preview.ok, true); assert.equal(preview.counts.deletable, 0);
     assert.equal(preview.blocked[0].reason, 'reinforced-after-import');
-    let undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    let undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.status, 'undo-blocked'); assert.ok(service.store.memoryRow(memoryId));
     assert.equal(service.revokeReinforcement(scope, boosted.eventId).ok, true);
     preview = service.legacyUndoPreview(scope, batch.batchId);
     assert.equal(preview.counts.deletable, 1, 'revoking active reinforcement resolves the conflict');
-    undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.ok, true); assert.equal(undo.status, 'undone');
   } finally { cleanup(service, root); }
 });
@@ -109,7 +114,7 @@ test('undo hardening: versions, metadata and marks after import are reported wit
     // vm-3: direct metadata edit plus a mark; both must be visible.
     assert.ok(byExt['vm-3'].reasons.includes('metadata-changed-after-import'));
     assert.ok(byExt['vm-3'].reasons.includes('marks-changed-after-import'));
-    let undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    let undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.ok, true); assert.equal(undo.removedCount, 1);
     assert.equal(undo.status, 'partially-undone');
     assert.ok(service.store.memoryRow(batch.ids['vm-2']));
@@ -132,7 +137,7 @@ test('undo hardening: recovering a crash after deletion before legacy_items upda
     assert.equal(preview.counts.alreadyRemoved, 1);
     assert.equal(preview.counts.deletable, 1);
     assert.equal(preview.counts.blocked, 0);
-    const undo = service.legacyUndoApply(scope, { batchId: batch.batchId, confirm: true });
+    const undo = undoWithPreview(service, batch.batchId, preview);
     assert.equal(undo.ok, true); assert.equal(undo.status, 'undone');
     assert.equal(undo.removedCount, 1); assert.equal(undo.alreadyRemovedCount, 1);
     assert.equal(service.store.memoryRow(second), null);
@@ -260,7 +265,25 @@ test('REF-03/05: imported low-confidence memory stays low-confidence through rea
   } finally { cleanup(service, root); }
 });
 
-test('REF-06: reference_only knowledge is separated from experience search, review and growth suggestions', () => {
+test('REF-06 impact-based verification: high-impact low-confidence is flagged without changing confidence, explicit confirmation clears it', () => {
+  const root = mkroot('ref06-impact'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
+  try {
+    const batch = importItems(service, ['ref06-1']); const id = batch.ids['ref06-1'];
+    let brief = service.verificationBrief(scope, id);
+    assert.equal(brief.ok, true); assert.equal(brief.impactLevel, 'ordinary'); assert.equal(brief.needsExplicitVerification, false);
+    assert.equal(brief.confidence, 'low'); assert.equal(brief.confidenceChanged, false);
+    service.correct(scope, id, { content: service.store.memoryRow(id).content, importance: 'important' });
+    brief = service.verificationBrief(scope, id);
+    assert.equal(brief.impactLevel, 'high'); assert.equal(brief.needsExplicitVerification, true);
+    assert.equal(brief.confidence, 'low', 'impact-only must not raise confidence');
+    service.correct(scope, id, { content: 'REF06 按影响核实 已由用户明确确认', confidence: 'confirmed' });
+    brief = service.verificationBrief(scope, id);
+    assert.equal(brief.verified, true); assert.equal(brief.needsExplicitVerification, false); assert.equal(brief.confidenceChanged, false);
+    assert.equal(verificationAssessment({ id: 'inferred-1', importance: 'core', confidence: 'confirmed', epistemic: 'inferred' }).needsExplicitVerification, true);
+  } finally { cleanup(service, root); }
+});
+
+test('REF-07 knowledge and growth boundary: reference_only knowledge is separated from experience search, review and growth suggestions', () => {
   const root = mkroot('ref06'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
   try {
     const ex = service.addCandidate(scope, { content: 'REF06 同行文 桂花树', kind: 'preference' }); service.confirm(scope, ex.memoryId);
@@ -276,7 +299,7 @@ test('REF-06: reference_only knowledge is separated from experience search, revi
   } finally { cleanup(service, root); }
 });
 
-test('REF-07: read/context grants do not grant persist or write; persist is a separate grant action', () => {
+test('permission separation (non-REF supporting boundary): read/context grants do not grant persist or write; persist is a separate grant action', () => {
   const root = mkroot('ref07'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
   try {
     const readGrant = service.grant(scope, { subjectId: 'agent:s-a', actions: ['read', 'context'], purposes: ['query'] });
@@ -293,22 +316,25 @@ test('REF-07: read/context grants do not grant persist or write; persist is a se
   } finally { cleanup(service, root); }
 });
 
-test('REF-08: reference source metadata can be reserved without becoming a memory or a knowledge base', () => {
+test('REF-08 knowledge base is fully optional: core works with none; reference metadata stays metadata and is portable', () => {
   const root = mkroot('ref08'); const service = createHMemoryService({ dataDir: root, now: () => NOW0 });
   try {
+    assert.equal(service.listReferences(scope).items.length, 0);
+    const core = service.addCandidate(scope, { content: 'REF08 无可选知识库时经验记忆仍可用 松风' }); service.confirm(scope, core.memoryId);
+    assert.equal(service.search(scope, { query: '松风' }).items.length, 1, 'no optional knowledge base required for core memory');
     const reserved = service.registerReference(scope, { title: 'REF08 合成参考资料', locator: 'synthetic://ref08', digest: 'sha256:synthetic', note: 'metadata only' });
     assert.equal(reserved.ok, true); assert.equal(reserved.contentStored, false);
     const list = service.listReferences(scope);
     assert.equal(list.ok, true); assert.equal(list.items.length, 1);
     assert.equal(list.items[0].title, 'REF08 合成参考资料');
-    assert.equal(service.view(scope).summary.counts.all, 0, 'reference metadata must not appear as an experience memory');
+    assert.equal(service.view(scope).summary.counts.all, 1, 'reference metadata must not appear as an extra experience memory');
     const pkg = service.exportScope(scope).package;
     assert.equal(pkg.tables.referenceSources.length, 1);
     const dstRoot = mkroot('ref08dst'); const dst = createHMemoryService({ dataDir: dstRoot, now: () => NOW0 });
     try {
       assert.equal(dst.importApply(scope, pkg, { confirm: true, acknowledgeSnapshotRisk: true }).ok, true);
       assert.equal(dst.listReferences(scope).items[0].title, 'REF08 合成参考资料');
-      assert.equal(dst.view(scope).summary.counts.all, 0);
+      assert.equal(dst.view(scope).summary.counts.all, 1);
     } finally { cleanup(dst, dstRoot); }
   } finally { cleanup(service, root); }
 });

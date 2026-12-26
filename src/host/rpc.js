@@ -335,6 +335,7 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['h.clearMark'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.clearMark(scope.scope, payload?.memoryId, payload?.mark) : scope; };
               handlers['h.referenceRegister'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.registerReference(scope.scope, payload ?? {}) : scope; };
               handlers['h.referenceList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.listReferences(scope.scope) : scope; };
+              handlers['h.verificationBrief'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.verificationBrief(scope.scope, payload?.memoryId) : scope; };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

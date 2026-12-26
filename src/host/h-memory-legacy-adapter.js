@@ -299,10 +299,10 @@ export function previewLegacyUndo(store, { batchId, workspaceId }) {
   if (batch.workspace_id !== workspaceId) return { ok: false, code: 'not-found' };
   if (!['applied', 'partially-undone', 'undo-blocked', 'undone'].includes(batch.status)) return { ok: false, code: 'batch-not-applied', status: batch.status };
   const items = store.db.prepare('SELECT * FROM legacy_items WHERE batch_id=? AND action=? ORDER BY id').all(batchId, 'imported');
-  const ids = new Set(items.map((item) => item.memory_id).filter(Boolean));
+  const currentIds = new Set(items.map((item) => item.memory_id).filter(Boolean));
   const relationRows = store.db.prepare('SELECT from_memory_id,to_memory_id FROM relations').all();
   const sourceRefRows = store.db.prepare('SELECT source_id,memory_id FROM memory_sources').all();
-  const deletable = []; const blocked = []; const alreadyRemoved = [];
+  const deletable = []; const blocked = []; const alreadyRemoved = []; const evaluated = [];
   const comparedFields = ['kind', 'subject', 'subject_kind', 'origin_kind', 'audience', 'recall_weight', 'locked', 'archived_at',
     'epistemic', 'confidence', 'verification', 'importance', 'status', 'valid_from', 'valid_to', 'scope_id', 'current_source_id',
     'supersedes_id', 'superseded_by_id', 'created_by', 'extraction_actor', 'sensitivity', 'idempotency_key'];
@@ -324,12 +324,34 @@ export function previewLegacyUndo(store, { batchId, workspaceId }) {
     try { baseline = baseRow ? JSON.parse(baseRow.snapshot_json) : null; } catch { baseline = null; }
     if (!baseline) reasons.push('import-baseline-missing');
     else if (comparedFields.some((field) => JSON.stringify(memory[field] ?? null) !== JSON.stringify(baseline[field] ?? null))) reasons.push('metadata-changed-after-import');
-    const externalDep = sourceRefRows.some((row) => row.source_id === item.source_id && row.memory_id !== item.memory_id)
-      || relationRows.some((row) => (row.from_memory_id === item.memory_id || row.to_memory_id === item.memory_id)
-        && !ids.has(row.from_memory_id === item.memory_id ? row.to_memory_id : row.from_memory_id));
-    if (externalDep) reasons.push('depended-by-other-memory');
+    evaluated.push({ item, memory, reasons });
+  }
+  const relationNeighbors = new Map();
+  const addNeighbor = (a, b) => { if (!relationNeighbors.has(a)) relationNeighbors.set(a, new Set()); relationNeighbors.get(a).add(b); };
+  for (const row of relationRows) { addNeighbor(row.from_memory_id, row.to_memory_id); addNeighbor(row.to_memory_id, row.from_memory_id); }
+  for (const entry of evaluated) {
+    const { item, memory, reasons } = entry;
+    const sourceDep = sourceRefRows.some((row) => row.source_id === item.source_id && row.memory_id !== item.memory_id && !currentIds.has(row.memory_id));
+    const relationDep = [...(relationNeighbors.get(memory.id) ?? [])].some((other) => other !== memory.id && !currentIds.has(other));
+    if (sourceDep || relationDep) reasons.push('depended-by-other-memory');
+  }
+  const protectedIds = new Set(evaluated.filter((entry) => entry.reasons.length > 0).map((entry) => entry.memory.id));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const entry of evaluated) {
+      if (entry.reasons.length > 0) continue;
+      const peers = relationNeighbors.get(entry.memory.id) ?? new Set();
+      if ([...peers].some((id) => currentIds.has(id) && protectedIds.has(id))) {
+        entry.reasons.push('depended-by-protected-batch-item');
+        protectedIds.add(entry.memory.id);
+        changed = true;
+      }
+    }
+  }
+  for (const { item, memory, reasons } of evaluated) {
     if (reasons.length > 0) blocked.push({ externalId: item.external_id, memoryId: item.memory_id, reason: reasons[0], reasons });
-    else deletable.push({ externalId: item.external_id, memoryId: item.memory_id, sourceId: item.source_id });
+    else deletable.push({ externalId: item.external_id, memoryId: memory.id, sourceId: item.source_id });
   }
   return { ok: true, previewOnly: true, batchId, workspaceId, status: batch.status, deletable, blocked, alreadyRemoved,
     counts: { imported: items.length, deletable: deletable.length, blocked: blocked.length, alreadyRemoved: alreadyRemoved.length },

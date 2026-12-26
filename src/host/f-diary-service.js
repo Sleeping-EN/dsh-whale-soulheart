@@ -72,6 +72,19 @@ function expandRemoved(entries, rootId) {
   }
   return removed;
 }
+function descendantClosure(entries, seedIds) {
+  const closed = new Set(seedIds);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const entry of entries) {
+      if (closed.has(entry.id)) continue;
+      const referenced = [entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean);
+      if (referenced.some((ref) => closed.has(ref))) { closed.add(entry.id); changed = true; }
+    }
+  }
+  return closed;
+}
 
 export function createFDiaryService({ statePath, now = () => Date.now(), allowAutonomousWrite = null } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createFDiaryService requires statePath');
@@ -122,10 +135,19 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     }
     return [...revoked];
   }
-  function quarantinedCountFor(scope) {
+  function inScope(entry, scope) {
+    return entry?.workspaceId === scope.workspaceId && entry?.sessionId === scope.sessionId;
+  }
+  function closureForScope(scope) {
     const revoked = effectiveRevoked(scope);
-    return state.entries.filter((entry) => isQuarantined(entry) || (entry.workspaceId === scope.workspaceId
-      && entry.sessionId === scope.sessionId && Array.isArray(entry.audience) && entry.audience.some((audience) => revoked.includes(audience)))).length;
+    const scoped = state.entries.filter((entry) => inScope(entry, scope));
+    const seeds = scoped.filter((entry) => entry.audienceState !== 'verified'
+      || !Array.isArray(entry.audience) || entry.audience.some((audience) => revoked.includes(audience))).map((entry) => entry.id);
+    return { revoked, scoped, hidden: descendantClosure(scoped, seeds) };
+  }
+  function quarantinedCountFor(scope) {
+    const { hidden } = closureForScope(scope);
+    return state.entries.filter((entry) => isQuarantined(entry) || (inScope(entry, scope) && hidden.has(entry.id))).length;
   }
   function writeProtectionGuard() {
     if (protectedRevocations.length === 0) { try { fs.rmSync(guardPath, { force: true }); } catch { /* best effort: no pending guard */ } return; }
@@ -148,10 +170,14 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, scope: { workspaceId: workspace.text, sessionId: session.text, contextAudience: audience.audiences[0] } };
   }
   function visibleEntries(scope) {
-    const revoked = effectiveRevoked(scope);
-    return state.entries.filter((entry) => isVisible(entry, scope, revoked));
+    const { revoked, hidden } = closureForScope(scope);
+    return state.entries.filter((entry) => inScope(entry, scope) && isVisible(entry, scope, revoked) && !hidden.has(entry.id));
   }
-  function canSeeEntry(entry, scope) { return entry && isVisible(entry, scope, effectiveRevoked(scope)); }
+  function canSeeEntry(entry, scope) {
+    if (!entry || !inScope(entry, scope)) return false;
+    const { revoked, hidden } = closureForScope(scope);
+    return isVisible(entry, scope, revoked) && !hidden.has(entry.id);
+  }
 
   function validateDraft(input) {
     if (!isRecord(input)) return fail('invalid-draft');
@@ -257,25 +283,92 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
 
   function buildRestore(input) {
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const scope = ctx.scope;
     let backup = input.backup;
     if (typeof backup === 'string') { try { backup = JSON.parse(backup); } catch { return fail('invalid-backup'); } }
     if (!isRecord(backup) || backup.format !== 'soulheart-f-diary-backup' || backup.version !== 1 || !Array.isArray(backup.entries)) return fail('invalid-backup');
-    if (backup.workspaceId !== ctx.scope.workspaceId || backup.sessionId !== ctx.scope.sessionId || backup.contextAudience !== ctx.scope.contextAudience) {
+    if (backup.workspaceId !== scope.workspaceId || backup.sessionId !== scope.sessionId || backup.contextAudience !== scope.contextAudience) {
       return fail('backup-scope-mismatch');
     }
-    const accepted = []; const rejected = []; const acceptedIds = new Set();
+    const revoked = effectiveRevoked(scope);
+    const localVisible = new Map(visibleEntries(scope).map((entry) => [entry.id, entry]));
+    const localById = new Map(state.entries.map((entry) => [entry.id, entry]));
+    const deleted = new Set(state.deletedIds);
+    const backupIds = new Map();
+    for (const entry of backup.entries) if (isRecord(entry) && typeof entry.id === 'string' && entry.id) backupIds.set(entry.id, (backupIds.get(entry.id) ?? 0) + 1);
+    const rejected = []; const rejectedById = new Map();
+    const reject = (entry, reason) => {
+      const entryId = typeof entry?.id === 'string' ? entry.id : null;
+      rejected.push({ id: entryId, reason });
+      if (entryId && !rejectedById.has(entryId)) rejectedById.set(entryId, reason);
+    };
+    const candidates = [];
     for (const entry of backup.entries) {
-      const reject = (reason) => rejected.push({ id: typeof entry?.id === 'string' ? entry.id : null, reason });
-      if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.body !== 'string' || !Array.isArray(entry.audience)) { reject('invalid-entry'); continue; }
-      if (entry.audienceState !== 'verified') { reject('not-verified'); continue; }
-      if (entry.workspaceId !== ctx.scope.workspaceId || entry.sessionId !== ctx.scope.sessionId) { reject('scope-mismatch'); continue; }
-      if (!audienceAllows(entry.audience, ctx.scope.contextAudience)) { reject('audience-not-visible-here'); continue; }
-      if (state.deletedIds.includes(entry.id)) { reject('deleted-tombstone'); continue; }
-      if (entry.audience.some((audience) => effectiveRevoked(ctx.scope).includes(audience))) { reject('audience-revoked'); continue; }
-      if (state.entries.some((current) => current.id === entry.id) || acceptedIds.has(entry.id)) { reject('already-present'); continue; }
-      accepted.push(clone(entry)); acceptedIds.add(entry.id);
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.body !== 'string' || !Array.isArray(entry.audience)) { reject(entry, 'invalid-entry'); continue; }
+      if ((backupIds.get(entry.id) ?? 0) > 1) { reject(entry, 'duplicate-backup-id'); continue; }
+      if (entry.audienceState !== 'verified') { reject(entry, 'not-verified'); continue; }
+      if (entry.workspaceId !== scope.workspaceId || entry.sessionId !== scope.sessionId) { reject(entry, 'scope-mismatch'); continue; }
+      if (!audienceAllows(entry.audience, scope.contextAudience)) { reject(entry, 'audience-not-visible-here'); continue; }
+      if (deleted.has(entry.id)) { reject(entry, 'deleted-tombstone'); continue; }
+      if (entry.audience.some((audience) => revoked.includes(audience))) { reject(entry, 'audience-revoked'); continue; }
+      if (state.entries.some((current) => current.id === entry.id)) { reject(entry, 'already-present'); continue; }
+      candidates.push(entry);
     }
-    return { ok: true, accepted, rejected, summary: `从备份预览恢复 ${accepted.length} 条，跳过 ${rejected.length} 条（删除/撤权不可复活）` };
+    const referencesOf = (entry) => [...new Set([entry.parentId, ...(Array.isArray(entry.derivedFrom) ? entry.derivedFrom : [])].filter((ref) => typeof ref === 'string' && ref))];
+    const candidateById = new Map(candidates.map((entry) => [entry.id, entry]));
+    const acceptedMap = new Map();
+    const resolved = (ref) => (localVisible.has(ref) && !deleted.has(ref)) || acceptedMap.has(ref);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const entry of candidates) {
+        if (acceptedMap.has(entry.id)) continue;
+        if (referencesOf(entry).every(resolved)) { acceptedMap.set(entry.id, entry); grew = true; }
+      }
+    }
+    const localReason = (ref) => {
+      if (deleted.has(ref)) return 'ancestor-deleted';
+      if (localById.has(ref)) {
+        const source = localById.get(ref);
+        if (Array.isArray(source.audience) && source.audience.some((audience) => revoked.includes(audience))) return 'ancestor-revoked';
+        if (source.audienceState !== 'verified') return 'ancestor-unverified';
+        return 'ancestor-invalid';
+      }
+      return null;
+    };
+    const backupReason = (ref, seen) => {
+      if (rejectedById.has(ref)) {
+        const reason = rejectedById.get(ref);
+        if (reason === 'audience-revoked') return 'ancestor-revoked';
+        if (reason === 'deleted-tombstone') return 'ancestor-deleted';
+        if (reason === 'not-verified' || reason === 'invalid-entry') return 'ancestor-unverified';
+        return 'ancestor-invalid';
+      }
+      if (candidateById.has(ref) && !acceptedMap.has(ref)) {
+        if (seen.has(ref)) return 'ancestor-invalid';
+        seen.add(ref);
+        for (const upstream of referencesOf(candidateById.get(ref))) {
+          if (localVisible.has(upstream) && !deleted.has(upstream)) continue;
+          if (acceptedMap.has(upstream)) continue;
+          const reason = localReason(upstream) ?? backupReason(upstream, seen);
+          if (reason) return reason;
+        }
+        return 'ancestor-invalid';
+      }
+      return 'ancestor-missing';
+    };
+    for (const entry of candidates) {
+      if (acceptedMap.has(entry.id)) continue;
+      let reason = null;
+      for (const ref of referencesOf(entry)) {
+        if (resolved(ref)) continue;
+        reason = localReason(ref) ?? backupReason(ref, new Set([entry.id])) ?? 'ancestor-missing';
+        break;
+      }
+      reject(entry, reason ?? 'ancestor-invalid');
+    }
+    const accepted = candidates.filter((entry) => acceptedMap.has(entry.id)).map((entry) => clone(entry));
+    return { ok: true, accepted, rejected, summary: `从备份预览恢复 ${accepted.length} 条，跳过 ${rejected.length} 条（删除/撤权/来源链检查）` };
   }
 
   function previewAction(action, input = {}) {
@@ -385,10 +478,9 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const record = { workspaceId: scope.workspaceId, sessionId: scope.sessionId, audience: target, atUtcMs: clock() };
     const next = clone(state);
     if (!next.revocations.some((item) => sameRevocation(item, record))) next.revocations.push(record);
-    const affected = new Set();
-    for (const entry of next.entries) if (entry.workspaceId === scope.workspaceId && entry.sessionId === scope.sessionId && entry.audience.includes(target)) affected.add(entry.id);
-    let changed = true;
-    while (changed) { changed = false; for (const entry of next.entries) { if (affected.has(entry.id) || entry.audienceState !== 'verified' || entry.workspaceId !== scope.workspaceId || entry.sessionId !== scope.sessionId) continue; if ([entry.parentId, ...(entry.derivedFrom ?? [])].filter(Boolean).some((ref) => affected.has(ref))) { affected.add(entry.id); changed = true; } } }
+    const scoped = next.entries.filter((entry) => inScope(entry, scope));
+    const seeds = scoped.filter((entry) => Array.isArray(entry.audience) && entry.audience.includes(target)).map((entry) => entry.id);
+    const affected = descendantClosure(scoped, seeds);
     for (const entry of next.entries) if (affected.has(entry.id)) entry.audienceState = 'quarantined';
     next.revision += 1;
     try { save(next); } catch (error) {

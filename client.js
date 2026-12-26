@@ -4716,8 +4716,12 @@ const RELEASE_STAGE = "candidate";
         transferSection);
     }
 
-    function DiaryPanel({ t, lang, call, onRefresh }) {
+    function DiaryPanel({ t, lang, call, data, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const scopeFields = (nextAudience = audience) => diaryContext?.workspaceId && diaryContext?.sessionId
+        ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: nextAudience } : null;
+      const noScope = L('当前没有可信的 Host 日记作用域；请从已注册的工作区和会话打开。', 'No trusted Host diary scope is available.');
       const [audience, setAudience] = React.useState('owner');
       const [view, setView] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
@@ -4733,13 +4737,15 @@ const RELEASE_STAGE = "candidate";
       async function load(next = audience) {
         setLoading(true); setError('');
         try {
-          const result = await call('diary.view', { contextAudience: next });
+          const fields = scopeFields(next);
+          if (!fields) { setView(null); setError(noScope); return; }
+          const result = await call('diary.view', fields);
           if (!result?.ok) { setView(null); setError(result?.code || 'diary-view-failed'); return; }
           setView(result);
         } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
         finally { setLoading(false); }
       }
-      React.useEffect(() => { void load(audience); }, [audience]);
+      React.useEffect(() => { void load(audience); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
       async function run(task) {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -4749,12 +4755,13 @@ const RELEASE_STAGE = "candidate";
       async function previewCompose() {
         await run(async () => {
           const action = editingId ? 'revise' : reflectId ? 'reflect' : 'add';
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
           const input = {
-            contextAudience: audience, workspaceId: 'ui-workspace', sessionId: 'ui-session', author: 'user',
+            ...fields, author: 'user',
             perspective, body, occurredAt: new Date().toISOString(), sourceKind: 'manual',
             ...(editingId ? { id: editingId } : {}), ...(reflectId ? { parentId: reflectId } : {}),
           };
-          const result = await call('diary.preview', { action, input });
+          const result = await call('diary.preview', { action, input, ...fields });
           if (!result?.ok) { setError(result?.code || 'diary-preview-failed'); return; }
           setPreview({ ...result, action });
           setNotice(L('已生成预览，尚未写盘。', 'Preview created; nothing has been written.'));
@@ -4762,7 +4769,8 @@ const RELEASE_STAGE = "candidate";
       }
       async function previewDelete(entry) {
         await run(async () => {
-          const result = await call('diary.preview', { action: 'delete', input: { contextAudience: audience, id: entry.id } });
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('diary.preview', { action: 'delete', input: { ...fields, id: entry.id }, ...fields });
           if (!result?.ok) { setError(result?.code || 'diary-preview-failed'); return; }
           setPreview({ ...result, action: 'delete' });
           setNotice(L('删除需要再次明确确认。', 'Deletion needs a second explicit confirmation.'));
@@ -4783,7 +4791,8 @@ const RELEASE_STAGE = "candidate";
       }
       async function reviewEntry(entry) {
         await run(async () => {
-          const result = await call('diary.review', { contextAudience: audience, id: entry.id });
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('diary.review', { ...fields, id: entry.id });
           if (!result?.ok) { setError(result?.code || 'diary-review-failed'); return; }
           setReview(result);
           setNotice(L('只回顾，不写盘。', 'Review only; nothing was written.'));
@@ -4791,7 +4800,8 @@ const RELEASE_STAGE = "candidate";
       }
       async function exportDiary(format) {
         await run(async () => {
-          const result = await call('diary.export', { contextAudience: audience, format });
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('diary.export', { ...fields, format });
           if (!result?.ok) { setError(result?.code || 'diary-export-failed'); return; }
           if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof Blob !== 'undefined') {
             const blob = new Blob([result.content], { type: format === 'json' ? 'application/json' : 'text/markdown' });
@@ -4811,6 +4821,9 @@ const RELEASE_STAGE = "candidate";
         h('section', { className: 'soulheart-source-card' },
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
           h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); } }),
+          h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
+            ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`)
+            : noScope),
           view && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`${view.quarantinedCount} 条被隔离；不可读取。`, `${view.quarantinedCount} entries quarantined; not readable.`)) : null,
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(audience) }, L('刷新日记', 'Refresh diary')),
@@ -4861,8 +4874,8 @@ const RELEASE_STAGE = "candidate";
       const [notice, setNotice] = React.useState('');
       const [preview, setPreview] = React.useState(null);
       const [confirmStop, setConfirmStop] = React.useState(false);
-      const [workspaceId, setWorkspaceId] = React.useState(policy?.workspaceId || 'ui-workspace');
-      const [sessionId, setSessionId] = React.useState(policy?.sessionId || 'ui-session');
+      const [workspaceId, setWorkspaceId] = React.useState(policy?.workspaceId || data?.diaryContext?.workspaceId || '');
+      const [sessionId, setSessionId] = React.useState(policy?.sessionId || data?.diaryContext?.sessionId || '');
       const [audience, setAudience] = React.useState(policy?.audience || 'owner');
       const [sources, setSources] = React.useState({ diaryReview: policy?.sources?.diaryReview !== false, planCheck: policy?.sources?.planCheck !== false });
       const [actions, setActions] = React.useState({

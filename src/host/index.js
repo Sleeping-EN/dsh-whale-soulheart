@@ -22,7 +22,7 @@ import { createRoutineService, defaultRoutineConfigPath } from './routine-servic
 import { createAHeartbeatService } from './a-heartbeat-service.js';
 import { createHostSessionAccess } from './a-session-context.js';
 import { createCMoodService } from './c-mood-service.js';
-import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
+import { createHostCMoodWorkspaceAccess, workspaceRootKey } from './c-mood-workspace.js';
 import { createSoulheartMoodTools } from './c-mood-tools.js';
 import { createPersonaService } from './persona-service.js';
 import { attachPersonaPrompt } from './persona-prompt.js';
@@ -144,6 +144,39 @@ export function apply(ctx) {
     layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
     now: () => Date.now(),
   });
+  function rawWorkspaceRows() {
+    try { const rows = ctx.get?.('workspaceRegistry')?.list?.(); return Array.isArray(rows) ? rows : []; } catch { return []; }
+  }
+  function workspaceRowId(row) {
+    try { return workspaceRootKey(row?.path); } catch { return null; }
+  }
+  function trustedDiaryScopes() {
+    const scopes = [];
+    for (const row of rawWorkspaceRows()) {
+      const workspaceId = workspaceRowId(row); if (!workspaceId) continue;
+      for (const sessionId of Array.isArray(row?.sessionIds) ? row.sessionIds : []) {
+        if (typeof sessionId === 'string' && sessionId) scopes.push({ workspaceId, sessionId });
+      }
+    }
+    return scopes;
+  }
+  async function defaultDiaryScope() {
+    try {
+      const workspace = await cMoodWorkspaces.defaultWorkspace();
+      if (!workspace) return null;
+      const row = rawWorkspaceRows().find((item) => workspaceRowId(item) === workspace.id);
+      const sessionId = Array.isArray(row?.sessionIds) ? row.sessionIds.find((item) => typeof item === 'string' && item) : null;
+      return sessionId ? { workspaceId: workspace.id, sessionId } : null;
+    } catch { return null; }
+  }
+  async function resolveDiaryScope(request) {
+    if (!request || typeof request !== 'object') return { ok: false, code: 'diary-scope-required' };
+    const { workspaceId, sessionId, contextAudience } = request;
+    if (typeof workspaceId !== 'string' || !workspaceId || typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'diary-scope-required' };
+    if (typeof contextAudience !== 'string' || !contextAudience.trim()) return { ok: false, code: 'audience-required' };
+    if (!trustedDiaryScopes().some((item) => item.workspaceId === workspaceId && item.sessionId === sessionId)) return { ok: false, code: 'diary-scope-denied' };
+    return { ok: true, scope: { workspaceId, sessionId, contextAudience: contextAudience.trim() } };
+  }
   let autonomyService = null;
   const fDiaryService = createFDiaryService({
     statePath: path.join(changeHistoryDir, 'f-diary.json'),
@@ -180,11 +213,12 @@ export function apply(ctx) {
       });
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
-    buildContext: async ({ audience, candidates }) => {
-      const view = fDiaryService.view({ contextAudience: audience });
-      const diary = view.ok && candidates.includes('diary-review')
-        ? view.entries.map((entry) => ({ id: entry.id, perspective: entry.perspective, body: entry.body, audience: entry.audience }))
-        : [];
+    buildContext: async ({ audience, candidates, policy }) => {
+      let diary = [];
+      if (candidates.includes('diary-review')) {
+        const view = fDiaryService.view({ workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: audience });
+        diary = view.ok ? view.entries.map((entry) => ({ id: entry.id, perspective: entry.perspective, body: entry.body, audience: entry.audience })) : [];
+      }
       return { audience, candidates, diary };
     },
   });
@@ -213,19 +247,20 @@ export function apply(ctx) {
         }
       } catch {}
       const personaSummary = await personaService.summary();
-      const fDiarySummary = fDiaryService.summary('owner');
+      const diaryContext = await defaultDiaryScope();
+      const fDiarySummary = diaryContext ? fDiaryService.summary({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
       const autonomy = autonomyService.viewState();
       const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy });
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy,
+        cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, diaryContext,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;

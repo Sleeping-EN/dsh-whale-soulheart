@@ -13,7 +13,7 @@ async function withTempDir(run) {
   }
 }
 
-async function callApply(dir, { withTools, existingHeartbeat = false }) {
+async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false }) {
   const { apply } = await import('../src/host/index.js');
   const previous = process.env.SOULHEART_CONFIG_FILE;
   process.env.SOULHEART_CONFIG_FILE = path.join(dir, 'settings.json');
@@ -34,10 +34,15 @@ async function callApply(dir, { withTools, existingHeartbeat = false }) {
       if (typeof dispose === 'function') cleanups.push(dispose);
     },
   };
+  const registryRow = { id: 'registry-host-ws', path: dir, title: 'host-workspace', sessionIds: ['host-session'] };
   const ctx = {
     get(name) {
       if (name === 'workingDirectory') return { defaultDirectory: dir };
       if (name === 'soulheartHeartbeat' && existingHeartbeat) return { viewState: async () => ({ phase: 'active' }) };
+      if (name === 'workspaceRegistry' && withWorkspaceContext) return {
+        list: () => [registryRow],
+        resolveByPath: async (target) => { try { return path.resolve(target) === path.resolve(dir) ? registryRow : undefined; } catch { return undefined; } },
+      };
       return undefined;
     },
     inject(names, callback) {
@@ -152,7 +157,7 @@ test('a duplicate Host apply sees the existing heartbeat provider and registers 
 
 test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/cancel work through the page channel', async () => {
   await withTempDir(async (dir) => {
-    const run = await callApply(dir, { withTools: true });
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
     const fetchRpc = run.rpcRegistrations[0].fetch;
     let requestNumber = 0;
     async function call(method, payload = {}) {
@@ -164,16 +169,25 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
       assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
       return envelope.result.value;
     }
-    const preview = await call('diary.preview', { action: 'add', input: {
-      contextAudience: 'owner', workspaceId: 'host-ws', sessionId: 'host-session', author: 'user',
+    const diaryContext = (await call('snapshot')).diaryContext;
+    assert.ok(diaryContext?.workspaceId && diaryContext?.sessionId, 'host must issue a workspace/session diary context');
+    const diaryScope = { ...diaryContext, contextAudience: 'owner' };
+    const missingScope = await call('diary.view', { contextAudience: 'owner' });
+    assert.equal(missingScope.ok, false);
+    assert.equal(missingScope.code, 'diary-scope-required');
+    const forgedScope = await call('diary.view', { ...diaryScope, workspaceId: 'not-a-host-workspace' });
+    assert.equal(forgedScope.ok, false);
+    assert.equal(forgedScope.code, 'diary-scope-denied');
+    const preview = await call('diary.preview', { ...diaryScope, action: 'add', input: {
+      ...diaryScope, author: 'user',
       perspective: 'observation', body: 'Host 4.6 日记读回', occurredAt: '2026-12-26T08:00:00.000Z', sourceKind: 'manual',
     } });
     assert.equal(preview.ok, true);
     assert.equal(preview.wrote, false);
-    assert.equal((await call('diary.view', { contextAudience: 'owner' })).entries.length, 0);
+    assert.equal((await call('diary.view', diaryScope)).entries.length, 0);
     const applied = await call('diary.apply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
     assert.equal(applied.ok, true);
-    assert.equal((await call('diary.view', { contextAudience: 'owner' })).entries.length, 1);
+    assert.equal((await call('diary.view', diaryScope)).entries.length, 1);
     const snapshot = await call('snapshot');
     assert.equal(snapshot.fDiarySummary.count, 1);
     assert.equal(snapshot.moduleStatus.F.capabilityStage, 'implemented');
@@ -181,7 +195,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     assert.equal(snapshot.autonomy.phase, 'off');
     assert.equal(snapshot.autonomy.budget.calls, 0);
     const policy = {
-      workspaceId: 'host-ws', sessionId: 'host-session', audience: 'owner',
+      workspaceId: diaryScope.workspaceId, sessionId: diaryScope.sessionId, audience: 'owner',
       sources: { diaryReview: true, planCheck: true },
       allowedActions: ['quiet', 'rest', 'review', 'idea'],
       model: { enabled: true, maxCallsPerDay: 1, maxTokensPerDay: 100, maxCostMicrosPerDay: 100, maxTimeMsPerDay: 1000, timeoutMs: 100 },

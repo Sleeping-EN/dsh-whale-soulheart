@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createAutonomyService } from '../src/host/autonomy-service.js';
 
 const T0 = Date.parse('2026-12-26T08:00:00.000Z');
+const SCOPE_A = { workspaceId: 'ws-a', sessionId: 'session-a', contextAudience: 'owner' };
 function basePolicy(over = {}) {
   return {
     workspaceId: 'ws-a', sessionId: 'session-a', audience: 'owner',
@@ -78,22 +79,33 @@ test('4.6 autonomy: duplicate and concurrent due callbacks merge candidates into
 });
 
 test('4.6 autonomy: a timeout, invalid response and exhausted budget are distinct outcomes, never quiet', async (t) => {
-  const h = await fixture(t);
-  await enable(h, basePolicy({ model: { enabled: true, maxCallsPerDay: 3, maxTokensPerDay: 1000, maxCostMicrosPerDay: 1000, maxTimeMsPerDay: 10000, timeoutMs: 30 } }));
-  h.setResponse(() => new Promise(() => {}));
-  const timeout = await h.service.triggerDue({ nowUtcMs: T0 + 60000, cycleId: 'timeout' });
+  const ht = await fixture(t);
+  await enable(ht, basePolicy({ model: { enabled: true, maxCallsPerDay: 3, maxTokensPerDay: 1000, maxCostMicrosPerDay: 1000, maxTimeMsPerDay: 10000, timeoutMs: 30 } }));
+  ht.setResponse(() => new Promise(() => {}));
+  const timeout = await ht.service.triggerDue({ nowUtcMs: T0 + 60000, cycleId: 'timeout' });
   assert.equal(timeout.outcome, 'timeout');
-  h.setResponse({ intent: 'unknown-command', usage: { tokens: 1, costMicros: 1 } });
-  const invalid = await h.service.triggerDue({ nowUtcMs: T0 + 120000, cycleId: 'unknown' });
-  assert.equal(invalid.outcome, 'unknown-intent');
+  assert.equal(ht.calls.length, 1);
+  assert.equal((await ht.service.viewState(SCOPE_A)).budget.accountingPending, true, 'timeout without usage must leave accounting pending');
+
+  const hi = await fixture(t);
+  await enable(hi);
+  hi.setResponse({ intent: 'unknown-command', usage: { tokens: 1, costMicros: 1 } });
+  const unknown = await hi.service.triggerDue({ nowUtcMs: T0 + 60000, cycleId: 'unknown-intent' });
+  assert.equal(unknown.outcome, 'unknown-intent');
+  hi.setResponse({ usage: { tokens: 1, costMicros: 1 } });
+  const invalid = await hi.service.triggerDue({ nowUtcMs: T0 + 120000, cycleId: 'invalid-response' });
+  assert.equal(invalid.outcome, 'invalid-response');
+  assert.equal(hi.calls.length, 2);
+
+  const h = await fixture(t);
+  await enable(h, basePolicy({ model: { enabled: true, maxCallsPerDay: 1, maxTokensPerDay: 1000, maxCostMicrosPerDay: 1000, maxTimeMsPerDay: 10000, timeoutMs: 250 } }));
   h.setResponse({ intent: 'quiet', usage: { tokens: 1, costMicros: 1 } });
   const last = await h.service.triggerDue({ nowUtcMs: T0 + 180000, cycleId: 'last' });
   assert.equal(last.outcome, 'quiet');
-  h.setResponse({ intent: 'quiet', usage: { tokens: 1, costMicros: 1 } });
   const exhausted = await h.service.triggerDue({ nowUtcMs: T0 + 240000, cycleId: 'exhausted' });
   assert.equal(exhausted.outcome, 'budget-exhausted');
-  assert.equal(h.calls.length, 3);
-  const restarted = createAutonomyService({ statePath: h.statePath, now: () => T0 + 300000, timerTimeout: h.service.timerTimeout, invokeModel: h.service.invokeModel });
+  assert.equal(h.calls.length, 1);
+  const restarted = createAutonomyService({ statePath: h.statePath, now: () => T0 + 300000, timerTimeout: () => () => {}, invokeModel: async () => { throw new Error('unexpected model call after restart'); } });
   const again = await restarted.triggerDue({ nowUtcMs: T0 + 300000, cycleId: 'after-restart' });
   assert.equal(again.outcome, 'budget-exhausted', 'restart must not reset the daily budget');
 });
@@ -142,14 +154,14 @@ test('4.6 autonomy: out-of-range suggested time becomes a wish and falls back; v
   assert.equal(wish.outcome, 'quiet');
   assert.equal(wish.suggestionAccepted, false);
   assert.equal(wish.wishRecorded, true);
-  const state = await h.service.viewState();
+  const state = await h.service.viewState(SCOPE_A);
   assert.ok(state.nextDueAtUtcMs > T0 + 60 * 60000);
   assert.equal(state.wishes.length, 1);
   h.setResponse({ intent: 'idea', text: '以后可以去看看海。', usage: { tokens: 5, costMicros: 1 } });
   const idea = await h.service.triggerDue({ nowUtcMs: T0 + 2 * 60 * 60000, cycleId: 'idea-cycle' });
   assert.equal(idea.outcome, 'idea');
   assert.equal(idea.executed, false);
-  const afterIdea = await h.service.viewState();
+  const afterIdea = await h.service.viewState(SCOPE_A);
   assert.equal(afterIdea.wishes.length, 2);
 });
 

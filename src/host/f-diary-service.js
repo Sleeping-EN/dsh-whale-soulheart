@@ -46,8 +46,17 @@ function publicEntry(entry) {
     revision: entry.revision,
   });
 }
-function isVisible(entry, contextAudience) {
-  return entry.audienceState === 'verified' && audienceAllows(entry.audience, contextAudience);
+function isVisible(entry, scope) {
+  return entry.audienceState === 'verified'
+    && entry.workspaceId === scope.workspaceId
+    && entry.sessionId === scope.sessionId
+    && audienceAllows(entry.audience, scope.contextAudience);
+}
+function isQuarantined(entry) {
+  return entry.audienceState !== 'verified'
+    || typeof entry.workspaceId !== 'string' || !entry.workspaceId.trim()
+    || typeof entry.sessionId !== 'string' || !entry.sessionId.trim()
+    || !normalizeAudience(entry.audience).ok;
 }
 function expandRemoved(entries, rootId) {
   const removed = new Set([rootId]);
@@ -93,10 +102,17 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     const check = normalizeAudience([single]);
     return check.ok ? check : fail('invalid-audience');
   }
-  function visibleEntries(contextAudience) {
-    return state.entries.filter((entry) => isVisible(entry, contextAudience));
+  function scopeFor(input = {}) {
+    if (!isRecord(input)) return fail('scope-required');
+    const audience = audiencesFor(input); if (!audience.ok) return audience;
+    const workspace = checkedText(input.workspaceId, F_DIARY_LIMITS.workspaceMax, 'workspace-required'); if (!workspace.ok) return workspace;
+    const session = checkedText(input.sessionId, F_DIARY_LIMITS.sessionMax, 'session-required'); if (!session.ok) return session;
+    return { ok: true, scope: { workspaceId: workspace.text, sessionId: session.text, contextAudience: audience.audiences[0] } };
   }
-  function canSeeEntry(entry, contextAudience) { return entry && isVisible(entry, contextAudience); }
+  function visibleEntries(scope) {
+    return state.entries.filter((entry) => isVisible(entry, scope));
+  }
+  function canSeeEntry(entry, scope) { return entry && isVisible(entry, scope); }
 
   function validateDraft(input) {
     if (!isRecord(input)) return fail('invalid-draft');
@@ -139,10 +155,10 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
   }
 
   function buildRevise(input) {
-    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const target = state.entries.find((e) => e.id === input?.id);
     if (!target) return fail('entry-not-found');
-    if (!canSeeEntry(target, ctx.audiences[0])) return fail('audience-denied');
+    if (!canSeeEntry(target, ctx.scope)) return fail('audience-denied');
     if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
     if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
     const at = new Date(clock()).toISOString();
@@ -153,10 +169,10 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
   }
 
   function buildReflect(input) {
-    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const parent = state.entries.find((e) => e.id === input?.parentId);
     if (!parent) return fail('entry-not-found');
-    if (!canSeeEntry(parent, ctx.audiences[0])) return fail('audience-denied');
+    if (!canSeeEntry(parent, ctx.scope)) return fail('audience-denied');
     if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
     if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
     let allowed = [...parent.audience];
@@ -165,12 +181,12 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       if (!merged.ok) return fail('audience-denied');
       allowed = merged.audiences;
     }
-    if (!allowed.includes(ctx.audiences[0])) return fail('audience-denied');
+    if (!allowed.includes(ctx.scope.contextAudience)) return fail('audience-denied');
     const at = clock(); const iso = new Date(at).toISOString();
     const entry = {
       id: id('fd'), kind: 'reflection', author: input.author === 'agent' ? 'agent' : 'user', createdAt: iso, updatedAt: iso,
-      occurredAt: validTime(input.occurredAt) ? input.occurredAt : iso, workspaceId: validText(input.workspaceId) ?? parent.workspaceId,
-      sessionId: validText(input.sessionId) ?? parent.sessionId, source: { kind: F_DIARY_SOURCE_KINDS.includes(input.sourceKind) ? input.sourceKind : 'manual' },
+      occurredAt: validTime(input.occurredAt) ? input.occurredAt : iso, workspaceId: parent.workspaceId,
+      sessionId: parent.sessionId, source: { kind: F_DIARY_SOURCE_KINDS.includes(input.sourceKind) ? input.sourceKind : 'manual' },
       perspective: input.perspective, body: input.body, audience: allowed, audienceState: 'verified',
       parentId: parent.id, derivedFrom: [parent.id], revision: 1,
       revisions: [{ revision: 1, at: iso, body: input.body, perspective: input.perspective, author: input.author === 'agent' ? 'agent' : 'user', source: { kind: 'manual' }, audience: allowed }],
@@ -179,13 +195,11 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, entry, summary: `为 ${parent.id} 追加理解（原记录保留）` };
   }
 
-  function validText(value) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
-
   function buildDelete(input) {
-    const ctx = audiencesFor(input); if (!ctx.ok) return ctx;
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const target = state.entries.find((e) => e.id === input?.id);
     if (!target) return fail('entry-not-found');
-    if (!canSeeEntry(target, ctx.audiences[0])) return fail('audience-denied');
+    if (!canSeeEntry(target, ctx.scope)) return fail('audience-denied');
     const removed = expandRemoved(state.entries, target.id);
     return { ok: true, target, removedIds: [...removed], summary: `删除日记 ${target.id} 及其 ${removed.size - 1} 条派生记录（显式确认后清理）` };
   }
@@ -233,34 +247,34 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     return { ok: true, action: pending.action, revision: next.revision, ...result };
   }
 
-  function view({ contextAudience } = {}) {
+  function view(input = {}) {
     const bad = invalid(); if (bad) return bad;
-    const ctx = audiencesFor({ contextAudience }); if (!ctx.ok) return ctx;
-    const audience = ctx.audiences[0];
-    const entries = visibleEntries(audience).map(publicEntry);
-    const quarantinedCount = state.entries.filter((e) => e.audienceState !== 'verified').length;
-    return { ok: true, revision: state.revision, contextAudience: audience, entries, quarantinedCount };
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const entries = visibleEntries(ctx.scope).map(publicEntry);
+    const quarantinedCount = state.entries.filter(isQuarantined).length;
+    return { ok: true, revision: state.revision, contextAudience: ctx.scope.contextAudience, workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, entries, quarantinedCount };
   }
-  function search({ contextAudience, query } = {}) {
-    const v = view({ contextAudience }); if (!v.ok) return v;
+  function search(input = {}) {
+    const v = view(input); if (!v.ok) return v;
+    const query = input.query;
     if (typeof query !== 'string' || !query.trim()) return { ok: true, matches: [] };
     return { ok: true, matches: v.entries.filter((e) => e.body.includes(query)) };
   }
-  function review({ contextAudience, id: entryId } = {}) {
-    const v = view({ contextAudience }); if (!v.ok) return v;
-    const entry = v.entries.find((e) => e.id === entryId);
+  function review(input = {}) {
+    const v = view(input); if (!v.ok) return v;
+    const entry = v.entries.find((e) => e.id === input.id);
     if (!entry) return fail('entry-not-found');
     return { ok: true, wrote: false, ...clone(entry) };
   }
-  function summary(contextAudienceInput) {
-    const ctx = audiencesFor(typeof contextAudienceInput === 'string' ? { contextAudience: contextAudienceInput } : contextAudienceInput);
-    if (!ctx.ok) return ctx;
-    const entries = visibleEntries(ctx.audiences[0]);
+  function summary(input = {}) {
+    const ctx = scopeFor(input); if (!ctx.ok) return ctx;
+    const entries = visibleEntries(ctx.scope);
     const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
-    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter((e) => e.audienceState !== 'verified').length };
+    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: state.entries.filter(isQuarantined).length };
   }
-  function exportDiary({ contextAudience, format = 'json' } = {}) {
-    const v = view({ contextAudience }); if (!v.ok) return v;
+  function exportDiary(input = {}) {
+    const v = view(input); if (!v.ok) return v;
+    const format = input.format ?? 'json';
     if (format === 'json') return { ok: true, format, count: v.entries.length, content: JSON.stringify({ contextAudience: v.contextAudience, entries: v.entries }, null, 2) };
     if (format === 'markdown') {
       const lines = [`# F diary export (${v.contextAudience})`, ''];

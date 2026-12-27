@@ -84,7 +84,7 @@ async function jig(t, quietMode = 'absolute') {
     getRoutine: async () => ({ status: 'valid', config: ROUTINE }),
     readAgentMood: async () => ({ ok: true, state: { energy: 60 } }),
     listLearningDirections: async () => j.learningList(JOWNER),
-    runLearning: async (_scope, { directionId, eventId }) => j.learningRun(JOWNER, { directionId, trigger: 'autonomous-life', eventId }),
+    runLearning: async (_scope, { directionId, eventId, canCommit }) => j.learningRun(JOWNER, { directionId, trigger: 'autonomous-life', eventId, canCommit }),
     readDiary: async () => ({ ok: true, entries: [] }),
     validateShare: async (_scope, item) => {
       const notes = j.learningNotes(JOWNER); const note = notes.items?.find((entry) => entry.id === item.noteId);
@@ -94,8 +94,8 @@ async function jig(t, quietMode = 'absolute') {
       id: `gcand_${share.id}`, eventId: share.eventId, kind: 'learning-share', title: `J 学习：${share.topic}`,
       summary: share.summary, sourceIds: share.sourceIds, createdAtUtcMs: share.createdAtUtcMs,
       expiresAtUtcMs: share.expiresAtUtcMs, dueAtUtcMs: opts?.atUtcMs ?? clock.t,
-    }),
-    withdrawShare: async (scope, share) => g.withdrawShare(scope, share),
+    }, { canCommit: opts?.canCommit }),
+    withdrawShare: async (scope, share, reason) => g.withdrawShare(scope, share, reason),
   });
   await enableLife(life, policy());
   return { root, clock, j, g, life, ids, get deliverCalls() { return deliverCalls; }, delivered };
@@ -239,4 +239,19 @@ test('real J model-enabled direction without an adapter records model-not-config
   assert.equal(local.outcome, 'completed', JSON.stringify(local));
   assert.equal(f.j.learningNotes(JOWNER).total, 1);
   assert.equal(f.life.viewState(SCOPE).budget.modelCalls, 0);
+});
+
+test('real J commit guard blocks a learning note before write, then the same direction completes when allowed', async (t) => {
+  const f = await jig(t, 'none');
+  const before = f.j.learningNotes(JOWNER).total;
+  const blocked = f.j.learningRun(JOWNER, { directionId: f.ids.directionId, trigger: 'autonomous-life', eventId: 'guard-false', canCommit: () => ({ ok: false, reason: 'life-permission-revoked' }) });
+  assert.equal(blocked.ok, true);
+  assert.equal(blocked.status, 'skipped');
+  assert.equal(blocked.noteId, null);
+  assert.equal(f.j.learningNotes(JOWNER).total, before, 'revocation before commit must not create a note');
+  const allowed = f.j.learningRun(JOWNER, { directionId: f.ids.directionId, trigger: 'autonomous-life', eventId: 'guard-true', canCommit: () => ({ ok: true }) });
+  assert.equal(allowed.ok, true);
+  assert.equal(allowed.status, 'completed');
+  assert.ok(allowed.noteId);
+  assert.equal(f.j.learningNotes(JOWNER).total, before + 1);
 });

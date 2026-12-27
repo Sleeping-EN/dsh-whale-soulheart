@@ -709,11 +709,25 @@ export class JKnowledgeStore {
     const start = `${dayKey}T00:00:00.000Z`; // callers pass UTC day key (now ISO slice)
     return this.db.prepare('SELECT * FROM j_learning_runs WHERE direction_id=? AND at>=?').all(directionId, start).filter((r) => r.status === 'completed' || r.status === 'model-unavailable').length;
   }
-  learningRun(scopeInput, { directionId, trigger = 'manual', eventId = null, modelAdapter = null } = {}) {
+  learningRun(scopeInput, { directionId, trigger = 'manual', eventId = null, modelAdapter = null, canCommit = null } = {}) {
     const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');
+    const commitGate = () => {
+      if (typeof canCommit !== 'function') return { ok: true };
+      try {
+        const result = canCommit();
+        if (result === true) return { ok: true };
+        if (result && typeof result === 'object') return result;
+        return { ok: false, reason: 'life-authorization-revoked' };
+      } catch { return { ok: false, reason: 'life-permission-check-failed' }; }
+    };
+    const blocked = () => {
+      const gate = commitGate();
+      return gate.ok ? null : { ok: true, status: 'skipped', reason: gate.reason ?? 'life-authorization-revoked', runId: null, noteId: null };
+    };
     const direction = this.db.prepare('SELECT * FROM j_learning_directions WHERE id=? AND workspace_id=?').get(directionId, scope.workspaceId);
     if (!direction) return fail('j-direction-not-found');
     if (direction.status !== 'active') return fail('j-learning-paused');
+    const initialBlocked = blocked(); if (initialBlocked) return initialBlocked;
     const nowMs = this.now(); const now = new Date(nowMs).toISOString();
     const recordSkip = (reason) => {
       const id = `jrun_${crypto.randomUUID()}`;
@@ -749,10 +763,12 @@ export class JKnowledgeStore {
       return { ok: true, status: 'skipped', reason: 'no-available-knowledge', runId: id };
     }
     items = items.slice(0, dir.maxSourcesPerRun);
+    const searchBlocked = blocked(); if (searchBlocked) return searchBlocked;
     const runId = `jrun_${crypto.randomUUID()}`; const evidence = items.map((item) => ({ sectionId: item.sectionId, sourceId: item.sourceId, sourceKey: item.sourceKey, provider: item.provider, title: item.title, version: item.version, locator: item.locator, quote: item.snippet }));
     let noteId = null; let status = 'completed'; let reason = 'local-steps-recorded'; let content = '';
     if (needModel) {
       try {
+        const beforeModel = blocked(); if (beforeModel) return beforeModel;
         const generated = modelAdapter.generate({ topic: dir.topic, query: direction.query, evidence, maxTokens: 800, costBound: true });
         content = typeof generated?.content === 'string' ? generated.content.slice(0, 20000) : '';
         if (!content) return { ok: true, status: 'model-unavailable', reason: 'empty-model-output', runId };
@@ -763,6 +779,7 @@ export class JKnowledgeStore {
         return { ok: true, status: 'skipped', reason: 'direction-changed-during-run', runId, noteId: null };
       }
     }
+    const commitBlocked = blocked(); if (commitBlocked) return commitBlocked;
     if (status === 'completed') {
       noteId = `jnote_${crypto.randomUUID()}`;
       const derivedVisibility = this._deriveVisibility(items.map((item) => this._source(item.sourceId)).filter(Boolean));

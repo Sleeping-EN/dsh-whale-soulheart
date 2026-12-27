@@ -732,3 +732,28 @@ test('G review R5: successful commits re-time the usage ledger across day/week a
   view = await interval.reopen().view(A);
   assert.equal(view.reminders.length, 2, 'at 60s after the actual commit the next event may deliver');
 });
+
+test('4.10 autonomous-share commit guard stops a late delivery after G awaits and leaves no reminder', async (t) => {
+  const h = await fakeFixture(t);
+  await enable(h.service, A, makePolicy(A, { includeExistingTimedReviews: false }));
+  const candidate = (eventId) => ({
+    id: `gcand_${eventId}`, eventId, kind: 'learning-share', title: 'J 学习：摄影', summary: '查阅了 1 处来源',
+    sourceIds: ['src-guard'], createdAtUtcMs: T0, expiresAtUtcMs: T0 + 3600000, dueAtUtcMs: T0,
+  });
+  let gateCalls = 0;
+  const blockedLate = await h.service.submitShareCandidate(A, candidate('late-guard'), {
+    canCommit: () => { gateCalls += 1; return gateCalls === 1 ? { ok: true } : { ok: false, reason: 'life-permission-revoked' }; },
+  });
+  assert.equal(blockedLate.ok, true);
+  assert.equal(blockedLate.delivered, false);
+  assert.equal(gateCalls >= 2, true, 'the guard is checked again after the awaited delivery context');
+  assert.equal(h.deliverCalls, 0, 'delivery is not attempted after revocation');
+  let view = await h.service.view(A);
+  assert.equal(view.reminders.length, 0);
+  const allowed = await h.service.submitShareCandidate(A, candidate('allowed-guard'), { canCommit: () => ({ ok: true }) });
+  assert.equal(allowed.ok, true);
+  assert.equal(allowed.delivered, true, JSON.stringify(allowed));
+  assert.equal(h.deliverCalls, 1);
+  view = await h.service.view(A);
+  assert.equal(view.reminders.length, 1);
+});

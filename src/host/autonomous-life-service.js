@@ -40,6 +40,7 @@ function emptyState() {
     wishes: [],
     lastLearning: null,
     lastChange: null,
+    permissionRevocations: {},
   };
 }
 
@@ -53,6 +54,7 @@ function validState(raw) {
   }
   if (raw.lastChange !== null && !isRecord(raw.lastChange)) return false;
   if (raw.lastLearning !== null && !isRecord(raw.lastLearning)) return false;
+  if (raw.permissionRevocations !== undefined && !isRecord(raw.permissionRevocations)) return false;
   return true;
 }
 
@@ -102,10 +104,60 @@ export function createAutonomousLifeService({
       ? { ...draft, status: 'needs-review', reason: 'process-restarted-during-diary-confirm' } : draft);
   }
   let tail = Promise.resolve();
+  let controlTail = Promise.resolve();
   function exclusive(fn) {
     const run = tail.then(async () => { if (disposed) return fail('life-disposed'); return fn(); }, async () => { if (disposed) return fail('life-disposed'); return fn(); });
     tail = run.catch(() => {});
     return run;
+  }
+  // User controls must not wait behind an activity that may be waiting on an
+  // adapter. State mutations are synchronous and always merge into the latest
+  // persisted state, so an in-flight activity cannot overwrite a pause/revoke.
+  function control(fn) {
+    const run = controlTail.then(async () => { if (disposed) return fail('life-disposed'); return fn(); }, async () => { if (disposed) return fail('life-disposed'); return fn(); });
+    controlTail = run.catch(() => {});
+    return run;
+  }
+  function mutateState(mutator) {
+    const next = clone(state);
+    const result = mutator(next);
+    next.revision += 1;
+    persist(trim(next));
+    return result;
+  }
+  function revokedPermissions(beforePolicy, afterPolicy) {
+    const before = new Set(lifePolicyPermissions(beforePolicy));
+    const after = new Set(lifePolicyPermissions(afterPolicy));
+    return [...before].filter((permission) => !after.has(permission));
+  }
+  function bumpRevocations(next, permissions) {
+    if (permissions.length === 0) return;
+    next.permissionRevocations = { ...(next.permissionRevocations ?? {}) };
+    for (const permission of permissions) {
+      next.permissionRevocations[permission] = (next.permissionRevocations[permission] ?? 0) + 1;
+    }
+  }
+  function actionGuard(permission, baselineRevocations) {
+    const baseline = baselineRevocations?.[permission] ?? 0;
+    return () => {
+      if (disposed) return { ok: false, code: 'life-disposed', reason: 'life-disposed' };
+      const current = state.permissionRevocations?.[permission] ?? 0;
+      if (current !== baseline || !state.policy
+        || !lifePolicyPermissions(state.policy).includes(permission)) {
+        return { ok: false, code: 'life-permission-revoked', reason: 'life-permission-revoked', permission };
+      }
+      if (state.authorization.status === 'off') {
+        return { ok: false, code: 'life-revoked', reason: 'life-revoked-during-activity', permission };
+      }
+      return { ok: true, permission };
+    };
+  }
+  function scopeForPolicy(scopeInput, policy) {
+    if (isRecord(scopeInput) && nonEmpty(scopeInput.workspaceId) && nonEmpty(scopeInput.sessionId)) {
+      return { workspaceId: scopeInput.workspaceId, sessionId: scopeInput.sessionId, contextAudience: 'owner' };
+    }
+    if (policy) return { workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: policy.contextAudience ?? 'owner' };
+    return null;
   }
   function persist(next) {
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
@@ -236,7 +288,7 @@ export function createAutonomousLifeService({
   }
   async function previewPolicy(scopeInput, input = {}) {
     prunePreviews();
-    return exclusive(async () => {
+    {
       const bad = requireState(); if (bad) return bad;
       if (disposed) return fail('life-disposed');
       const scope = readScope(scopeInput); if (!scope.ok) return scope;
@@ -246,7 +298,11 @@ export function createAutonomousLifeService({
       const expiresAtUtcMs = nowMs + LIFE_PREVIEW_TTL_MS;
       const preset = input?.preset ?? input?.policy?.preset ?? null;
       const policy = checked.policy;
-      previews.set(previewId, { previewId, confirmationToken, expiresAtUtcMs, scope: scope.scope, policy, baseRevision: state.revision, preset, createdAtUtcMs: nowMs });
+      previews.set(previewId, {
+        previewId, confirmationToken, expiresAtUtcMs, scope: scope.scope, policy,
+        baseAuthorizationVersion: state.authorization.version, basePolicy: clone(state.policy),
+        baseRevision: state.revision, preset, createdAtUtcMs: nowMs,
+      });
       const prerequisite = [];
       if (policy.activities.share) prerequisite.push('g-proactive-active-required');
       if (policy.activities.learning) prerequisite.push('confirmed-j-learning-direction-required');
@@ -261,7 +317,7 @@ export function createAutonomousLifeService({
           authorizationWillBe: 'active', written: false, grants: [], note: 'Preset is only a preview; applying requires this explicit confirmation.',
         },
       };
-    });
+    }
   }
   async function previewWishText(scopeInput, { text } = {}) {
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
@@ -275,7 +331,7 @@ export function createAutonomousLifeService({
     return preview.ok ? { ...preview, interpretation: { kind: parsed.interpretation, matched: parsed.matched } } : preview;
   }
   function cancelPreview(scopeInput, previewId) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad;
       if (!nonEmpty(previewId) || !previews.has(previewId)) return fail('life-preview-not-found');
       const preview = previews.get(previewId);
@@ -286,7 +342,7 @@ export function createAutonomousLifeService({
   }
   async function applyPolicyPreview(scopeInput, { previewId, confirmationToken, confirm } = {}) {
     prunePreviews();
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad;
       if (confirm !== true) return fail('life-confirm-required');
       const preview = previews.get(previewId);
@@ -295,11 +351,16 @@ export function createAutonomousLifeService({
       if (confirmationToken !== preview.confirmationToken) return fail('life-preview-token-invalid');
       if (scopeInput && (preview.scope.workspaceId !== scopeInput.workspaceId || preview.scope.sessionId !== scopeInput.sessionId
         || preview.scope.contextAudience !== (scopeInput.contextAudience ?? 'owner'))) return fail('target-scope-mismatch');
-      if (preview.baseRevision !== state.revision) return fail('life-preview-stale', { requiresRepreview: true });
+      if (preview.baseAuthorizationVersion !== state.authorization.version
+        || JSON.stringify(preview.basePolicy ?? null) !== JSON.stringify(state.policy ?? null)) {
+        return fail('life-preview-stale', { requiresRepreview: true });
+      }
       const nowMs = now();
       const next = trim(clone(state));
+      const beforePolicy = state.policy;
       const beforeShare = state.policy?.activities?.share === true;
       const afterShare = preview.policy.activities.share === true;
+      bumpRevocations(next, revokedPermissions(beforePolicy, preview.policy));
       recordChange(next, preview.policy, newAuthorization(state.authorization, 'active', nowMs), nowMs);
       next.revision += 1;
       persist(next);
@@ -309,22 +370,27 @@ export function createAutonomousLifeService({
     });
   }
   async function withdrawAllShares(scope, reason) {
-    const ids = [];
-    const targets = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status));
-    if (targets.length === 0) return ids;
-    const next = clone(state);
-    for (const item of targets) {
-      const target = next.pendingShares.find((share) => share.id === item.id); if (!target) continue;
-      target.status = 'withdrawn'; target.reason = reason; target.invalidatedAtUtcMs = now();
-      try { await withdrawShare(scope, target); } catch { /* G will still hide on its own policy; record attempt below */ }
-      ids.push(target.eventId);
+    const targets = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)).map(clone);
+    if (targets.length === 0) return [];
+    const marked = [];
+    const at = now();
+    try {
+      mutateState((next) => {
+        for (const item of targets) {
+          const target = next.pendingShares.find((share) => share.id === item.id);
+          if (!target || !['pending', 'delivered'].includes(target.status)) continue;
+          target.status = 'withdrawn'; target.reason = reason; target.invalidatedAtUtcMs = at;
+          marked.push(clone(target));
+        }
+      });
+    } catch { return []; }
+    for (const target of marked) {
+      try { await withdrawShare(scope, target, reason); } catch { /* G will still hide on its own policy; the local revocation is already durable. */ }
     }
-    next.revision += 1;
-    try { persist(trim(next)); } catch { return ids; }
-    return ids;
+    return marked.map((target) => target.eventId);
   }
   async function pause(scopeInput, { confirm } = {}) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
       if (state.authorization.status !== 'active') return fail('life-not-active');
       const next = clone(state); next.authorization = newAuthorization(state.authorization, 'paused', now()); next.revision += 1; persist(next);
@@ -332,7 +398,7 @@ export function createAutonomousLifeService({
     });
   }
   async function resume(scopeInput, { confirm } = {}) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
       if (state.authorization.status !== 'paused' || !state.policy) return fail('life-not-paused');
       const next = clone(state); next.authorization = newAuthorization(state.authorization, 'active', now()); next.revision += 1; persist(next);
@@ -340,30 +406,40 @@ export function createAutonomousLifeService({
     });
   }
   async function cancel(scopeInput, { confirm } = {}) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
       if (state.authorization.status === 'off' && !state.policy) return { ok: true, phase: 'off', noChange: true, view: viewState(scopeInput) };
       const nowMs = now();
       const next = clone(state);
       next.lastChange = { atUtcMs: nowMs, beforePolicy: clone(state.policy), beforeAuthorization: clone(state.authorization),
         beforeConfigured: state.configured, beforeRevision: state.revision };
+      bumpRevocations(next, lifePolicyPermissions(state.policy));
       next.policy = null; next.authorization = newAuthorization(state.authorization, 'off', nowMs); next.configured = true; next.revision += 1;
       persist(next);
-      const withdrawn = await withdrawAllShares(scopeInput ?? { workspaceId: state.lastChange.beforePolicy?.workspaceId, sessionId: state.lastChange.beforePolicy?.sessionId, contextAudience: 'owner' }, 'life-disabled');
+      const withdrawn = await withdrawAllShares(scopeForPolicy(scopeInput, state.lastChange.beforePolicy), 'life-disabled');
       return { ok: true, phase: 'off', withdrawnShareEventIds: withdrawn, view: viewState(scopeInput) };
     });
   }
   async function undoLastChange(scopeInput, { confirm } = {}) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
       const change = state.lastChange; if (!change) return fail('life-nothing-to-undo');
+      const beforePolicy = state.policy;
+      const beforeShare = beforePolicy?.activities?.share === true;
+      const restoredPolicy = change.beforePolicy ? clone(change.beforePolicy) : null;
+      const restoredStatus = change.beforeAuthorization?.status ?? 'off';
       const next = clone(state);
-      next.policy = change.beforePolicy ? clone(change.beforePolicy) : null;
-      next.authorization = newAuthorization(state.authorization, change.beforeAuthorization?.status ?? 'off', now());
+      bumpRevocations(next, revokedPermissions(beforePolicy, restoredPolicy));
+      next.policy = restoredPolicy;
+      next.authorization = newAuthorization(state.authorization, restoredStatus, now());
       next.configured = change.beforeConfigured;
       next.lastChange = null; next.revision += 1;
       persist(next);
-      return { ok: true, restored: true, phase: next.authorization.status, view: viewState(scopeInput) };
+      const shareRevoked = beforeShare && restoredPolicy?.activities?.share !== true;
+      const withdrawn = shareRevoked
+        ? await withdrawAllShares(scopeForPolicy(scopeInput, beforePolicy ?? restoredPolicy), restoredStatus === 'off' ? 'life-disabled' : 'share-permission-revoked')
+        : [];
+      return { ok: true, restored: true, phase: next.authorization.status, withdrawnShareEventIds: withdrawn, view: viewState(scopeInput) };
     });
   }
   async function proposeWish(scopeInput, input = {}) {
@@ -383,7 +459,7 @@ export function createAutonomousLifeService({
     });
   }
   async function wishDecide(scopeInput, { wishId, decision, modifications, confirm, deferUntilUtcMs } = {}) {
-    return exclusive(async () => {
+    return control(async () => {
       const bad = requireState(); if (bad) return bad;
       const next = clone(state); const wish = next.wishes.find((item) => item.id === wishId);
       if (!wish || wish.status !== 'pending') return fail('life-wish-not-pending');
@@ -412,6 +488,7 @@ export function createAutonomousLifeService({
         const checked = validateLifePolicy(base, wish.policy); if (!checked.ok) return checked;
         candidate = checked.policy;
       }
+      bumpRevocations(next, revokedPermissions(state.policy, candidate));
       recordChange(next, candidate, newAuthorization(state.authorization, 'active', nowMs), nowMs);
       wish.status = 'approved'; wish.policy = clone(candidate); wish.permissions = lifePolicyPermissions(candidate); wish.updatedAtUtcMs = nowMs;
       next.revision += 1; persist(trim(next));
@@ -433,34 +510,61 @@ export function createAutonomousLifeService({
     next.pendingShares.push(share);
     return share;
   }
-  async function attemptShare(scope, share, atUtcMs, trigger, eventId, { appendLedger = true } = {}) {
+  async function attemptShare(scope, share, atUtcMs, trigger, eventId, { appendLedger = true, canCommit = null } = {}) {
+    const check = () => {
+      if (typeof canCommit !== 'function') return { ok: true };
+      try {
+        const result = canCommit();
+        if (result === true) return { ok: true };
+        if (result && typeof result === 'object') return result;
+        return { ok: false, reason: 'life-authorization-revoked' };
+      } catch { return { ok: false, reason: 'life-permission-check-failed' }; }
+    };
+    const revoked = (gate, extra = {}) => ({
+      ok: true, delivered: false, revoked: true, reason: gate?.reason ?? 'life-authorization-revoked', code: gate?.code ?? 'life-permission-revoked', ...extra,
+    });
+    let gate = check();
+    if (!gate.ok) return revoked(gate);
     const checked = await validateShare(scope, share).catch(() => ({ ok: false, code: 'share-validation-failed' }));
+    gate = check();
+    if (!gate.ok) return revoked(gate);
     if (!checked.ok) {
       const reason = checked.code ?? 'share-source-invalid';
-      const next = clone(state); const target = next.pendingShares.find((item) => item.id === share.id);
-      if (target) { target.status = reason === 'source-revoked' ? 'withdrawn' : 'invalid'; target.reason = reason; target.invalidatedAtUtcMs = atUtcMs; }
-      if (appendLedger) next.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
-        eventId, trigger, kind: 'share', reason, outcome: 'skipped', status: 'complete', acted: false, details: { shareId: share.id, noteId: share.noteId } });
-      next.revision += 1;
-      try { persist(trim(next)); } catch { return fail('life-persist-failed'); }
+      try {
+        mutateState((next) => {
+          const target = next.pendingShares.find((item) => item.id === share.id);
+          if (target) { target.status = reason === 'source-revoked' ? 'withdrawn' : 'invalid'; target.reason = reason; target.invalidatedAtUtcMs = atUtcMs; }
+          if (appendLedger) next.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
+            eventId, trigger, kind: 'share', reason, outcome: 'skipped', status: 'complete', acted: false, details: { shareId: share.id, noteId: share.noteId } });
+        });
+      } catch { return fail('life-persist-failed'); }
       try { await withdrawShare(scope, share); } catch { /* keep the local revocation record even if G is unavailable */ }
       return { ok: true, delivered: false, reason, withdrawn: true };
     }
-    const result = await submitShare(scope, share, { atUtcMs, trigger }).catch((error) => fail('g-share-failed', { detail: String(error?.message ?? error) }));
-    const next = clone(state); const target = next.pendingShares.find((item) => item.id === share.id);
+    const result = await submitShare(scope, share, { atUtcMs, trigger, canCommit }).catch((error) => fail('g-share-failed', { detail: String(error?.message ?? error) }));
+    gate = check();
+    if (!gate.ok) {
+      return revoked(gate, {
+        decision: result?.decision ?? null,
+        externalDelivery: result?.delivered === true ? 'delivered-before-revocation' : (result?.delivered === false ? 'not-delivered' : 'unknown'),
+        reminderId: result?.reminderId ?? null,
+      });
+    }
+    const now = clone(state);
+    const target = now.pendingShares.find((item) => item.id === share.id);
     const outcome = result?.ok === true && result.delivered === true ? 'delivered' : (result?.decision?.outcome ?? null);
     const reason = result?.reason ?? result?.decision?.reason ?? result?.code ?? 'share-deferred';
-    if (target) {
+    if (target && target.status === 'pending') {
       target.lastAttempt = { atUtcMs, outcome: outcome ?? 'deferred', reason, delivered: outcome === 'delivered' };
       if (outcome === 'delivered') { target.status = 'delivered'; target.deliveredAtUtcMs = atUtcMs; target.reminderId = result.reminderId ?? null; }
       else if (outcome === 'drop' || outcome === 'block' || result?.terminal === true) { target.status = 'closed'; target.reason = reason; target.closedAtUtcMs = atUtcMs; }
     }
     const acted = outcome === 'delivered';
-    if (appendLedger) next.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
+    if (appendLedger) now.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
       eventId, trigger, kind: 'share', reason, outcome: acted ? 'completed' : 'skipped', status: 'complete', acted,
       details: { shareId: share.id, noteId: share.noteId, delivered: acted, decision: result?.decision ?? null } });
-    next.revision += 1;
-    try { persist(trim(next)); } catch { return fail('life-persist-failed', { sideEffect: 'share-attempted' }); }
+    now.revision += 1;
+    try { persist(trim(now)); } catch { return fail('life-persist-failed', { sideEffect: 'share-attempted' }); }
     return { ok: true, delivered: acted, outcome, reason, decision: result?.decision ?? null, reminderId: result?.reminderId ?? null };
   }
   async function reconcileShares(scopeInput, { atUtcMs = null } = {}) {
@@ -469,20 +573,41 @@ export function createAutonomousLifeService({
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
     return exclusive(async () => {
       const at = Number.isFinite(atUtcMs) ? atUtcMs : now();
-      const active = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status));
-      if (active.length === 0) return { ok: true, changed: 0, invalidated: [], expired: [] };
-      const next = clone(state); const invalidated = []; const expired = []; let changed = 0;
-      for (const item of active) {
-        const target = next.pendingShares.find((x) => x.id === item.id);
+      const activeIds = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)).map((item) => item.id);
+      if (activeIds.length === 0) return { ok: true, changed: 0, invalidated: [], expired: [] };
+      const invalidated = []; const expired = []; let changed = 0;
+      for (const id of activeIds) {
+        const item = state.pendingShares.find((x) => x.id === id);
+        if (!item || !['pending', 'delivered'].includes(item.status)) continue;
+        if (item.status === 'pending' && item.expiresAtUtcMs <= at) {
+          let eventId = null;
+          mutateState((next) => {
+            const target = next.pendingShares.find((x) => x.id === id);
+            if (!target || target.status !== 'pending' || target.expiresAtUtcMs > at) return;
+            target.status = 'expired'; target.reason = 'share-window-expired'; target.closedAtUtcMs = at;
+            eventId = target.eventId;
+          });
+          if (eventId) { changed += 1; expired.push(eventId); }
+          continue;
+        }
         const valid = await validateShare(scope.scope, item).catch(() => ({ ok: false, code: 'share-validation-failed' }));
+        const latest = state.pendingShares.find((x) => x.id === id);
+        if (!latest || !['pending', 'delivered'].includes(latest.status)) continue;
         if (!valid.ok) {
-          target.status = 'withdrawn'; target.reason = valid.code ?? 'share-source-invalid'; target.invalidatedAtUtcMs = at; changed += 1; invalidated.push(target.eventId);
-          try { await withdrawShare(scope.scope, target); } catch { /* local record still protects */ }
-        } else if (target.status === 'pending' && target.expiresAtUtcMs <= at) {
-          target.status = 'expired'; target.reason = 'share-window-expired'; target.closedAtUtcMs = at; changed += 1; expired.push(target.eventId);
+          let eventId = null;
+          mutateState((next) => {
+            const target = next.pendingShares.find((x) => x.id === id);
+            if (!target || !['pending', 'delivered'].includes(target.status)) return;
+            target.status = 'withdrawn'; target.reason = valid.code ?? 'share-source-invalid'; target.invalidatedAtUtcMs = at;
+            eventId = target.eventId;
+          });
+          if (eventId) {
+            changed += 1; invalidated.push(eventId);
+            const target = state.pendingShares.find((x) => x.id === id) ?? latest;
+            try { await withdrawShare(scope.scope, target); } catch { /* local record still protects */ }
+          }
         }
       }
-      if (changed > 0) { next.revision += 1; persist(trim(next)); }
       return { ok: true, changed, invalidated, expired };
     });
   }
@@ -491,15 +616,28 @@ export function createAutonomousLifeService({
       && item.workspaceId === scope.workspaceId && (!item.sessionId || item.sessionId === scope.sessionId));
   }
   async function runHeartbeat(scope, eventId, atUtcMs, planEntryId) {
-    const policy = state.policy; const scopeOwner = { ...scope, contextAudience: 'owner' };
+    const policy = clone(state.policy);
+    const scopeOwner = { ...scope, contextAudience: 'owner' };
+    const initialAuthorizationVersion = state.authorization.version;
+    const initialPolicyJson = JSON.stringify(state.policy);
+    const initialRevocations = clone(state.permissionRevocations ?? {});
+    const guardFor = (permission) => actionGuard(permission, initialRevocations);
     // Read only what the user explicitly allowed. No H/I content is copied to the ledger.
     let agentEnergy = null; let contextSummary = null;
     if (policy.context.agentMood) {
-      const mood = await readAgentMood(scopeOwner).catch(() => ({ ok: false }));
-      if (mood?.ok && Number.isFinite(mood.state?.energy)) agentEnergy = mood.state.energy;
+      const moodGuard = guardFor('c:agent-mood-read');
+      if (moodGuard().ok) {
+        const mood = await readAgentMood(scopeOwner).catch(() => ({ ok: false }));
+        if (moodGuard().ok && mood?.ok && Number.isFinite(mood.state?.energy)) agentEnergy = mood.state.energy;
+      }
     }
     if (policy.context.memorySummary || policy.context.personaSummary) {
-      contextSummary = await readContextSummary(scopeOwner, { memory: policy.context.memorySummary, persona: policy.context.personaSummary }).catch(() => null);
+      const memoryGuard = policy.context.memorySummary ? guardFor('h:summary-read') : null;
+      const personaGuard = policy.context.personaSummary ? guardFor('i:summary-read') : null;
+      if ((!memoryGuard || memoryGuard().ok) && (!personaGuard || personaGuard().ok)) {
+        const summary = await readContextSummary(scopeOwner, { memory: policy.context.memorySummary, persona: policy.context.personaSummary }).catch(() => null);
+        if ((!memoryGuard || memoryGuard().ok) && (!personaGuard || personaGuard().ok)) contextSummary = summary;
+      }
     }
     let sleep = { ok: false, code: 'sleep-state-unavailable' };
     try {
@@ -513,10 +651,22 @@ export function createAutonomousLifeService({
     const dailyBlocked = budget.activities >= policy.dailyActivityLimit;
     const sleepIntervalBlocked = asleep && policy.sleep.during === 'low-frequency' && Number.isFinite(lastActed)
       && atUtcMs - lastActed < policy.sleep.minIntervalMs;
-    const learningList = await listLearningDirections(scopeOwner).catch(() => ({ ok: false, items: [] }));
-    const directions = directionCandidates(learningList?.items ?? [], policy, scopeOwner);
-    const diary = await readDiary(scopeOwner).catch(() => ({ ok: false, entries: [] }));
-    const diaryEntries = diary?.ok && Array.isArray(diary.entries) ? diary.entries : [];
+    let directions = [];
+    if (policy.activities.learning) {
+      const learningGuard = guardFor('j:learning');
+      if (learningGuard().ok) {
+        const learningList = await listLearningDirections(scopeOwner).catch(() => ({ ok: false, items: [] }));
+        if (learningGuard().ok) directions = directionCandidates(learningList?.items ?? [], policy, scopeOwner);
+      }
+    }
+    let diaryEntries = [];
+    if (policy.activities.review) {
+      const diaryGuard = guardFor('f:review');
+      if (diaryGuard().ok) {
+        const diary = await readDiary(scopeOwner).catch(() => ({ ok: false, entries: [] }));
+        if (diaryGuard().ok) diaryEntries = diary?.ok && Array.isArray(diary.entries) ? diary.entries : [];
+      }
+    }
     const dayKey = localDayKey(atUtcMs, policy.timeZone);
     const draftToday = state.drafts.some((draft) => draft.status === 'draft' && localDayKey(draft.createdAtUtcMs, policy.timeZone) === dayKey);
     const pendingShare = state.pendingShares.find((share) => share.status === 'pending' && share.expiresAtUtcMs > atUtcMs);
@@ -541,91 +691,168 @@ export function createAutonomousLifeService({
       if (choice.kind === 'learning' && preferred) choice.direction = preferred;
       if (choice.kind === 'learning' && state.lastLearning?.directionId === preferred.id) choice.continueLast = true;
     }
-    // Mark the opportunity started before any side effect.
-    {
-      const next = clone(state); const entry = next.ledger.find((item) => item.id === planEntryId);
-      if (entry) { entry.status = 'started'; entry.outcome = 'in-progress'; entry.kind = choice.kind; entry.reason = choice.reason; }
-      next.revision += 1; persist(trim(next));
-    }
+    const preCheck = (() => {
+      if (disposed) return { ok: false, abort: 'revoked', reason: 'life-disposed' };
+      if (state.authorization.status === 'paused') return { ok: false, abort: 'paused', reason: 'life-paused-before-activity' };
+      if (state.authorization.status !== 'active' || !state.policy) return { ok: false, abort: 'revoked', reason: 'life-revoked-before-activity' };
+      if (state.authorization.version !== initialAuthorizationVersion
+        || JSON.stringify(state.policy) !== initialPolicyJson) {
+        return { ok: false, abort: 'changed', reason: 'life-authorization-changed-before-activity' };
+      }
+      for (const permission of lifePolicyPermissions(JSON.parse(initialPolicyJson))) {
+        if ((state.permissionRevocations?.[permission] ?? 0) !== (initialRevocations?.[permission] ?? 0)) {
+          return { ok: false, abort: 'revoked', reason: 'life-permission-revoked' };
+        }
+      }
+      return { ok: true };
+    })();
+    let preAborted = null; let revoked = false; let revocationReason = null; let committedWithRevoked = false;
     let result = { ok: true, status: 'completed' }; let acted = false; let details = {};
-    if (choice.kind === 'quiet' || choice.kind === 'rest') {
-      result = { ok: true, status: choice.kind }; acted = false;
-    } else if (choice.kind === 'learning') {
-      const direction = choice.direction; if (!direction) result = fail('j-direction-unavailable');
-      else {
-        result = await runLearning(scopeOwner, { directionId: direction.id, eventId: `life:${eventId}`, atUtcMs, trigger: 'autonomous-life' }).catch((e) => fail('j-learning-failed', { detail: String(e?.message ?? e) }));
-        if (result?.ok && result.status === 'completed' && result.noteId) {
-          acted = true;
-          const evidence = Array.isArray(result.evidence) ? result.evidence : [];
-          state.lastLearning = {
-            directionId: direction.id, topic: direction.topic, noteId: result.noteId,
-            sourceCount: Number.isFinite(result.sourceCount) ? result.sourceCount : evidence.length,
-            sourceIds: [...new Set(evidence.map((item) => item.sourceId).filter((id) => typeof id === 'string'))],
-            sources: evidence.slice(0, 8).map((item) => ({ sourceId: item.sourceId ?? null, title: item.title ?? null, version: item.version ?? null, locator: item.locator ?? null })),
-            title: `${direction.topic} 学习记录`, summary: evidence.length ? `查阅了 ${evidence.length} 处来源（${[...new Set(evidence.map((item) => item.title).filter(Boolean))].slice(0, 3).join('、')}）` : '记录了本地学习步骤',
-            atUtcMs,
-          };
-          details = { directionId: direction.id, noteId: result.noteId, runId: result.runId ?? null, sourceCount: state.lastLearning.sourceCount, sources: state.lastLearning.sources, continued: choice.continueLast === true };
-        } else details = { directionId: direction.id, status: result?.status ?? 'failed', code: result?.code ?? null, reason: result?.reason ?? null, runId: result?.runId ?? null };
-      }
-    } else if (choice.kind === 'review') {
-      result = { ok: true, status: 'completed' }; acted = true;
-      details = { readOnly: true, entryCount: diaryEntries.length, recentEntryIds: diaryEntries.slice(0, 5).map((entry) => entry.id) };
-    } else if (choice.kind === 'diary-draft') {
-      if (!state.lastLearning) result = fail('diary-draft-no-material');
-      else {
-        const learning = state.lastLearning;
-        const body = `今天沿着「${learning.topic}」做了一次本地学习。\n\n${learning.summary}\n\n这是一条自主生活生成的日记草稿，尚未写入正式日记；确认后才成为 F 日记。`;
-        const draft = { id: idOf('lifedraft'), status: 'draft', createdAtUtcMs: atUtcMs, atUtcMs, perspective: 'observation', author: 'agent',
-          body, title: `${learning.topic} · 学习草稿`, directionId: learning.directionId, noteId: learning.noteId,
-          sourceIds: [...(learning.sourceIds ?? [])], sourceKind: 'autonomous' };
-        { const next = clone(state); next.drafts.push(draft); next.revision += 1; persist(trim(next)); }
-        result = { ok: true, status: 'completed', draftId: draft.id }; acted = true;
-        details = { draftId: draft.id, noteId: draft.noteId, formalDiaryWritten: false };
-      }
-    } else if (choice.kind === 'dream') {
-      const learning = state.lastLearning;
-      const topic = learning?.topic ?? null;
-      const text = topic
-        ? `【模拟梦境】白天读到的「${topic}」和一点想象的画面在梦里拼在了一起。这不是实际发生的事，只是模拟的梦片段。`
-        : '【模拟梦境】几个没有连起来的印象变成了想象的画面。这不是实际发生的事，只是模拟的梦片段。';
-      const dream = { id: idOf('lifedream'), atUtcMs, createdAtUtcMs: atUtcMs, text, simulated: true, dream: true, fact: false,
-        sourceKind: 'synthetic-dream-generator', basedOnNoteId: learning?.noteId ?? null, basedOnTopic: topic, imagination: true };
-      { const next = clone(state); next.dreams.push(dream); next.revision += 1; persist(trim(next)); }
-      result = { ok: true, status: 'completed' }; acted = true;
-      details = { dreamId: dream.id, simulated: true, fact: false, basedOnNoteId: dream.basedOnNoteId };
-    } else if (choice.kind === 'share') {
-      const share = pendingShare;
-      if (!share) result = fail('share-candidate-unavailable');
-      else {
-        const attempted = await attemptShare(scopeOwner, share, atUtcMs, 'a-heartbeat', `life:${eventId}`, { appendLedger: false });
-        if (attempted.ok && attempted.delivered) acted = true;
-        result = attempted; details = { shareId: share.id, delivered: attempted.delivered === true, outcome: attempted.outcome ?? null, noteId: share.noteId };
+    let learningRecord = null; let shareCandidate = null;
+    if (preCheck.ok) {
+      // Mark the opportunity started before any side effect.
+      mutateState((next) => {
+        const entry = next.ledger.find((item) => item.id === planEntryId);
+        if (entry) { entry.status = 'started'; entry.outcome = 'in-progress'; entry.kind = choice.kind; entry.reason = choice.reason; }
+      });
+      if (choice.kind === 'quiet' || choice.kind === 'rest') {
+        result = { ok: true, status: choice.kind }; acted = false;
+      } else if (choice.kind === 'learning') {
+        const direction = choice.direction; const guard = guardFor('j:learning');
+        if (!direction) result = fail('j-direction-unavailable');
+        else {
+          const before = guard();
+          if (!before.ok) {
+            revoked = true; revocationReason = before.reason;
+            result = { ok: true, status: 'aborted', reason: before.reason };
+          } else {
+            result = await runLearning(scopeOwner, { directionId: direction.id, eventId: `life:${eventId}`, atUtcMs, trigger: 'autonomous-life', canCommit: guard })
+              .catch((e) => fail('j-learning-failed', { detail: String(e?.message ?? e) }));
+            const after = guard();
+            if (result?.ok && result.status === 'completed' && result.noteId) {
+              acted = true;
+              const evidence = Array.isArray(result.evidence) ? result.evidence : [];
+              learningRecord = {
+                directionId: direction.id, topic: direction.topic, noteId: result.noteId,
+                sourceCount: Number.isFinite(result.sourceCount) ? result.sourceCount : evidence.length,
+                sourceIds: [...new Set(evidence.map((item) => item.sourceId).filter((id) => typeof id === 'string'))],
+                sources: evidence.slice(0, 8).map((item) => ({ sourceId: item.sourceId ?? null, title: item.title ?? null, version: item.version ?? null, locator: item.locator ?? null })),
+                title: `${direction.topic} 学习记录`, summary: evidence.length ? `查阅了 ${evidence.length} 处来源（${[...new Set(evidence.map((item) => item.title).filter(Boolean))].slice(0, 3).join('、')}）` : '记录了本地学习步骤',
+                atUtcMs,
+              };
+              details = { directionId: direction.id, noteId: result.noteId, runId: result.runId ?? null, sourceCount: learningRecord.sourceCount, sources: learningRecord.sources, continued: choice.continueLast === true };
+              if (!after.ok) { committedWithRevoked = true; revoked = true; revocationReason = after.reason; details.revokedAfterCommit = true; }
+            } else {
+              details = { directionId: direction.id, status: result?.status ?? 'failed', code: result?.code ?? null, reason: result?.reason ?? null, runId: result?.runId ?? null };
+              if (!after.ok) {
+                revoked = true; revocationReason = after.reason;
+                result = { ok: true, status: 'aborted', reason: after.reason, adapterResult: { status: result?.status ?? null, reason: result?.reason ?? null } };
+              } else if (result?.reason === 'life-authorization-revoked' || result?.reason === 'life-permission-revoked') {
+                revoked = true; revocationReason = result.reason;
+                result = { ok: true, status: 'aborted', reason: result.reason, adapterResult: { status: result?.status ?? null, reason: result?.reason ?? null } };
+              }
+            }
+          }
+        }
+        if (learningRecord) {
+          const canQueue = !committedWithRevoked && guardFor('j:learning')().ok;
+          let queued = null;
+          mutateState((next) => {
+            next.lastLearning = clone(learningRecord);
+            if (canQueue) queued = queueShare(next, learningRecord, next.policy ?? policy, atUtcMs);
+          });
+          shareCandidate = queued ? clone(queued) : null;
+          details.sharePending = Boolean(shareCandidate);
+        }
+      } else if (choice.kind === 'review') {
+        const guard = guardFor('f:review');
+        if (!guard().ok) {
+          revoked = true; revocationReason = guard().reason;
+          result = { ok: true, status: 'aborted', reason: revocationReason };
+        } else {
+          result = { ok: true, status: 'completed' }; acted = true;
+          details = { readOnly: true, entryCount: diaryEntries.length, recentEntryIds: diaryEntries.slice(0, 5).map((entry) => entry.id) };
+        }
+      } else if (choice.kind === 'diary-draft') {
+        const guard = guardFor('f:draft-confirm');
+        if (!guard().ok) {
+          revoked = true; revocationReason = guard().reason;
+          result = { ok: true, status: 'aborted', reason: revocationReason };
+        } else if (!state.lastLearning) result = fail('diary-draft-no-material');
+        else {
+          const learning = clone(state.lastLearning);
+          const body = `今天沿着「${learning.topic}」做了一次本地学习。\n\n${learning.summary}\n\n这是一条自主生活生成的日记草稿，尚未写入正式日记；确认后才成为 F 日记。`;
+          const draft = { id: idOf('lifedraft'), status: 'draft', createdAtUtcMs: atUtcMs, atUtcMs, perspective: 'observation', author: 'agent',
+            body, title: `${learning.topic} · 学习草稿`, directionId: learning.directionId, noteId: learning.noteId,
+            sourceIds: [...(learning.sourceIds ?? [])], sourceKind: 'autonomous' };
+          mutateState((next) => { next.drafts.push(draft); });
+          result = { ok: true, status: 'completed', draftId: draft.id }; acted = true;
+          details = { draftId: draft.id, noteId: draft.noteId, formalDiaryWritten: false };
+        }
+      } else if (choice.kind === 'dream') {
+        const guard = guardFor('b:simulated-dream-record');
+        if (!guard().ok) {
+          revoked = true; revocationReason = guard().reason;
+          result = { ok: true, status: 'aborted', reason: revocationReason };
+        } else {
+          const learning = state.lastLearning;
+          const topic = learning?.topic ?? null;
+          const text = topic
+            ? `【模拟梦境】白天读到的「${topic}」和一点想象的画面在梦里拼在了一起。这不是实际发生的事，只是模拟的梦片段。`
+            : '【模拟梦境】几个没有连起来的印象变成了想象的画面。这不是实际发生的事，只是模拟的梦片段。';
+          const dream = { id: idOf('lifedream'), atUtcMs, createdAtUtcMs: atUtcMs, text, simulated: true, dream: true, fact: false,
+            sourceKind: 'synthetic-dream-generator', basedOnNoteId: learning?.noteId ?? null, basedOnTopic: topic, imagination: true };
+          mutateState((next) => { next.dreams.push(dream); });
+          result = { ok: true, status: 'completed' }; acted = true;
+          details = { dreamId: dream.id, simulated: true, fact: false, basedOnNoteId: dream.basedOnNoteId };
+        }
+      } else if (choice.kind === 'share') {
+        const share = pendingShare; const guard = guardFor('g:local-reminder-candidate');
+        if (!share) result = fail('share-candidate-unavailable');
+        else if (!guard().ok) {
+          revoked = true; revocationReason = guard().reason;
+          result = { ok: true, status: 'aborted', reason: revocationReason };
+        } else {
+          const attempted = await attemptShare(scopeOwner, share, atUtcMs, 'a-heartbeat', `life:${eventId}`, { appendLedger: false, canCommit: guard });
+          if (attempted?.revoked) { revoked = true; revocationReason = attempted.reason; result = attempted; }
+          else { if (attempted?.ok && attempted.delivered) acted = true; result = attempted; }
+          details = { shareId: share.id, delivered: attempted.delivered === true, outcome: attempted.outcome ?? null, noteId: share.noteId,
+            externalDelivery: attempted.externalDelivery ?? null };
+        }
+      } else {
+        result = fail('life-activity-unsupported'); choice = { kind: 'quiet', reason: 'unsupported-activity' };
       }
     } else {
-      result = fail('life-activity-unsupported'); choice = { kind: 'quiet', reason: 'unsupported-activity' };
+      preAborted = preCheck;
+      revoked = preCheck.abort === 'revoked';
+      revocationReason = revoked ? preCheck.reason : null;
+      result = { ok: true, status: 'aborted', reason: preCheck.reason };
+      details = { abortedBeforeStart: true, abort: preCheck.abort };
     }
-    let shareCandidate = null;
-    if (choice.kind === 'learning' && acted) {
-      const next = clone(state); shareCandidate = queueShare(next, state.lastLearning, state.policy, atUtcMs);
-      if (shareCandidate) { next.revision += 1; persist(trim(next)); }
-    }
-    const next = clone(state); const entry = next.ledger.find((item) => item.id === planEntryId);
     const ok = result?.ok !== false;
-    if (entry) {
-      let ledgerReason = choice.reason;
-      if (!ok) ledgerReason = result?.reason ?? result?.code ?? 'life-action-failed';
-      else if (choice.kind === 'share' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
-      else if (choice.kind === 'learning' && result?.status !== 'completed' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
+    let ledgerReason = choice.reason;
+    if (!ok) ledgerReason = result?.reason ?? result?.code ?? 'life-action-failed';
+    else if (committedWithRevoked) ledgerReason = 'life-revoked-after-commit';
+    else if (revoked) ledgerReason = revocationReason ?? 'life-permission-revoked';
+    else if (preAborted) ledgerReason = preAborted.reason;
+    else if (choice.kind === 'share' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
+    else if (choice.kind === 'learning' && result?.status !== 'completed' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
+    let finalEntry = null;
+    mutateState((next) => {
+      const entry = next.ledger.find((item) => item.id === planEntryId);
+      if (!entry) return;
       entry.status = 'complete'; entry.kind = choice.kind; entry.reason = ledgerReason;
-      entry.outcome = acted ? 'completed' : (ok ? (choice.kind === 'rest' ? 'rest' : 'skipped') : 'failed');
+      entry.outcome = acted ? 'completed'
+        : (revoked ? 'cancelled'
+          : (ok ? (preAborted ? 'skipped' : (choice.kind === 'rest' ? 'rest' : 'skipped')) : 'failed'));
       entry.acted = acted;
       entry.details = { ...details, resultCode: result?.code ?? null, resultStatus: result?.status ?? null, sharePending: Boolean(shareCandidate) };
       entry.context = { asleep, sleepKnown: sleep.ok === true, agentEnergy: policy.context.agentMood ? agentEnergy : null,
         agentMoodUsed: policy.context.agentMood === true && Number.isFinite(agentEnergy), contextSummary: contextSummary ? 'read' : null };
-    }
-    next.revision += 1; persist(trim(next));
-    return { ok: true, handled: true, eventId, outcome: entry?.outcome ?? 'unknown', kind: choice.kind, reason: entry?.reason ?? choice.reason, acted };
+      finalEntry = clone(entry);
+    });
+    return { ok: true, handled: true, eventId, outcome: finalEntry?.outcome ?? 'unknown', kind: choice.kind, reason: finalEntry?.reason ?? choice.reason, acted,
+      ...(revoked ? { revoked: true } : {}), ...(preAborted ? { abortedBeforeStart: true } : {}) };
   }
   async function onHeartbeatOpportunity(event = {}) {
     return exclusive(async () => {

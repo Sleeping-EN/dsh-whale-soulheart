@@ -279,9 +279,9 @@ export function apply(ctx) {
     listLearningDirections: async (scope) => jKnowledgeService.learningList({
       workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
     }),
-    runLearning: async (scope, { directionId, eventId }) => jKnowledgeService.learningRun({
+    runLearning: async (scope, { directionId, eventId, canCommit }) => jKnowledgeService.learningRun({
       workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
-    }, { directionId, trigger: 'autonomous-life', eventId }),
+    }, { directionId, trigger: 'autonomous-life', eventId, canCommit }),
     readDiary: async (scope) => fDiaryService.view({
       workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
     }),
@@ -300,7 +300,7 @@ export function apply(ctx) {
       summary: share.summary ?? null, sourceIds: Array.isArray(share.sourceIds) ? share.sourceIds : [],
       createdAtUtcMs: share.createdAtUtcMs, expiresAtUtcMs: share.expiresAtUtcMs,
       dueAtUtcMs: Number.isFinite(opts.atUtcMs) ? opts.atUtcMs : Date.now(),
-    }),
+    }, { canCommit: opts.canCommit }),
     withdrawShare: async (scope, share, reason = 'source-revoked') => gProactiveService.withdrawShare(scope, share, reason),
     commitDiaryDraft: async (scope, draft) => {
       const preview = fDiaryService.previewAction('add', {

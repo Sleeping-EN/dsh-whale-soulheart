@@ -23,6 +23,15 @@ function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function newId(prefix) { return `${prefix}_${crypto.randomBytes(9).toString('hex')}`; }
 function token() { return crypto.randomBytes(24).toString('base64url'); }
 function isText(value) { return typeof value === 'string' && value.trim().length > 0; }
+function lifeCommitGate(canCommit) {
+  if (typeof canCommit !== 'function') return { ok: true };
+  try {
+    const result = canCommit();
+    if (result === true) return { ok: true };
+    if (result && typeof result === 'object') return result;
+    return { ok: false, reason: 'life-authorization-revoked' };
+  } catch { return { ok: false, reason: 'life-permission-check-failed' }; }
+}
 function scopeOf(input) {
   if (!input || typeof input !== 'object') return null;
   const { workspaceId, sessionId, contextAudience } = input;
@@ -323,7 +332,7 @@ export function createGProactiveService({
     changed = removeGroupUsage(next, key, groupId) || changed;
     return logNoDelivery(next, key, decisions, candidatesById, nowMs) || changed;
   }
-  async function deliverGroup(scope, key, policy, decisions, candidatesById, primary) {
+  async function deliverGroup(scope, key, policy, decisions, candidatesById, primary, { canCommit = null } = {}) {
     const groupCandidates = [primary, ...decisions.filter((item) => item.outcome === 'merge' && item.mergeWith === primary.candidateId)].map((item) => candidatesById.get(item.candidateId)).filter(Boolean);
     if (groupCandidates.length === 0 || groupCandidates.some((item) => !sameCandidateScope(item, scope))) return { ok: false, code: 'invalid-merge-group' };
     if (groupCandidates.length > 1 && (new Set(groupCandidates.map((item) => item.channel)).size !== 1
@@ -387,6 +396,19 @@ export function createGProactiveService({
       return { ok: false, code: fallback.outcome === 'drop' ? 'g-delivery-dropped' : 'g-delivery-deferred', reason: fallback.reason, retryAtUtcMs: fallback.retryAtUtcMs ?? null, persisted: true, pending: false };
     }
     const preDelivery = stateGuard(); if (preDelivery) return { ok: false, code: preDelivery.code, pending: true, persisted: true };
+    const lifeGate = lifeCommitGate(canCommit);
+    if (!lifeGate.ok) {
+      const cancelled = clone(state);
+      const cancelNow = clock();
+      for (const reservation of cancelled.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
+        reservation.status = 'cancelled'; reservation.reason = lifeGate.reason ?? 'life-authorization-revoked'; reservation.cancelledAtUtcMs = cancelNow;
+      }
+      removeGroupUsage(cancelled, key, groupId);
+      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: lifeGate.reason ?? 'life-authorization-revoked', atUtcMs: cancelNow, groupId, reminderId });
+      cancelled.revision += 1;
+      try { persist(cancelled); } catch { /* the reservation is already on disk and must not be resent */ }
+      return { ok: false, code: 'g-delivery-cancelled', reason: lifeGate.reason ?? 'life-authorization-revoked', pending: false, persisted: true };
+    }
     const primaryCandidate = groupCandidates[0];
     const baseReminder = {
       id: reminderId, scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
@@ -750,7 +772,7 @@ export function createGProactiveService({
    * G still independently applies quiet windows, cadence, limits, dedupe and
    * the real local-reminder-center delivery path.
    */
-  function submitShareCandidate(scopeInput, input = {}) {
+  function submitShareCandidate(scopeInput, input = {}, { canCommit = null } = {}) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
@@ -771,7 +793,13 @@ export function createGProactiveService({
         authorizationVersion: policy.authorization.version,
         sourceRef: { kind: 'autonomous-share', id: input.eventId },
       };
-      const context = buildContext(key, policy, nowMs, { autonomyResting: await autonomyResting() });
+      const resting = await autonomyResting();
+      const initialGate = lifeCommitGate(canCommit);
+      if (!initialGate.ok) {
+        return { ok: true, delivered: false, decision: { candidateId: candidate.id, outcome: 'wait', reason: initialGate.reason ?? 'life-authorization-revoked' },
+          reason: initialGate.reason ?? 'life-authorization-revoked', retryAtUtcMs: null, terminal: false };
+      }
+      const context = buildContext(key, policy, nowMs, { autonomyResting: resting });
       const evaluation = evaluateGProactive({ candidates: [candidate], policy, context });
       if (!evaluation.ok) return fail('g-evaluate-failed');
       const decision = evaluation.decisions[0] ?? { candidateId: candidate.id, outcome: 'block', reason: 'no-decision' };
@@ -786,7 +814,7 @@ export function createGProactiveService({
           retryAtUtcMs: decision.retryAtUtcMs ?? null,
           terminal: decision.outcome === 'drop' || decision.outcome === 'block' };
       }
-      const delivered = await deliverGroup(scope, key, policy, [decision], new Map([[candidate.id, candidate]]), decision);
+      const delivered = await deliverGroup(scope, key, policy, [decision], new Map([[candidate.id, candidate]]), decision, { canCommit });
       if (delivered.ok) return { ok: true, delivered: true, reminderId: delivered.reminderId ?? null, decision: { ...decision, outcome: 'communicate' } };
       return { ok: true, delivered: false, decision: { ...decision, outcome: decision.outcome === 'communicate' ? 'wait' : decision.outcome },
         reason: delivered.reason ?? delivered.code ?? 'g-delivery-deferred', retryAtUtcMs: delivered.retryAtUtcMs ?? null,

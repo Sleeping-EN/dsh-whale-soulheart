@@ -24,6 +24,16 @@ const basePolicy = (changes = {}) => ({
   ...changes,
 });
 
+async function timely(promise, ms, label) {
+  let timer = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label)), ms); }),
+    ]);
+  } finally { if (timer) clearTimeout(timer); }
+}
+
 async function fixture(t, overrides = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-life-'));
   t.after(() => fsp.rm(dir, { recursive: true, force: true }));
@@ -430,4 +440,141 @@ test('two scoped life services keep workspace/session isolation; a cross-session
   assert.equal(crossed.reason, 'scope-mismatch'); assert.equal(calls.length, 2);
   assert.equal(a.viewState(scopeA).lastLearning.noteId, 'note-A');
   assert.equal(b.viewState(scopeB).lastLearning.noteId, 'note-B');
+});
+
+test('V09 pause during an executing learning lets it finish safely, blocks new chances, and resume does not replay', async (t) => {
+  let release; const gate = new Promise((resolve) => { release = resolve; });
+  let enteredResolve; const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  let learningCalls = 0;
+  const f = await fixture(t, {
+    runLearning: async (_passedScope, input) => {
+      learningCalls += 1; enteredResolve(); await gate;
+      const allowed = input.canCommit?.();
+      if (allowed && allowed.ok === false) return { ok: true, status: 'skipped', reason: allowed.reason, runId: null, noteId: null };
+      return { ok: true, status: 'completed', runId: 'jrun-pause', noteId: 'jnote-pause', evidence: [{ sourceId: 'src-pause', title: '摄影手册', version: '1', locator: 'p1' }] };
+    },
+  });
+  await apply(f.service, basePolicy());
+  const running = f.service.onHeartbeatOpportunity({ atUtcMs: f.clock, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-mid-1' }] });
+  await entered;
+  const paused = await timely(f.service.pause(scope, { confirm: true }), 2000, 'pause must not wait for the activity');
+  assert.equal(paused.phase, 'paused');
+  assert.equal(f.service.viewState(scope).phase, 'paused');
+  release();
+  const finished = await running;
+  assert.equal(finished.outcome, 'completed', JSON.stringify(finished));
+  assert.equal(finished.acted, true);
+  assert.equal(learningCalls, 1);
+  assert.equal(f.service.viewState(scope).lastLearning.noteId, 'jnote-pause');
+  const duringPause = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 1000, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-mid-2' }] });
+  assert.equal(duringPause.outcome, 'skipped'); assert.equal(duringPause.reason, 'life-paused'); assert.equal(learningCalls, 1);
+  const resumed = await f.service.resume(scope, { confirm: true });
+  assert.equal(resumed.phase, 'active');
+  const duplicate1 = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 2000, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-mid-1' }] });
+  const duplicate2 = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 3000, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-mid-2' }] });
+  assert.equal(duplicate1.duplicate, true); assert.equal(duplicate2.duplicate, true);
+  assert.equal(learningCalls, 1, 'resume must not replay the opportunity that ran while pausing');
+  const fresh = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 4000, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-mid-3' }] });
+  assert.equal(fresh.outcome, 'completed'); assert.equal(learningCalls, 2);
+});
+
+test('V09 pause during pre-action reads lets the pure read finish without starting the selected activity', async (t) => {
+  let release; const gate = new Promise((resolve) => { release = resolve; });
+  let enteredResolve; const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  let learningCalls = 0;
+  const f = await fixture(t, {
+    listLearningDirections: async (scopeArg) => {
+      enteredResolve(); await gate;
+      return { ok: true, items: [{ id: 'jdir-pre', workspaceId: scopeArg.workspaceId, sessionId: scopeArg.sessionId, topic: '摄影', status: 'active' }] };
+    },
+    runLearning: async () => { learningCalls += 1; return { ok: true, status: 'completed', noteId: 'jnote-pre', evidence: [] }; },
+  });
+  await apply(f.service, basePolicy());
+  const running = f.service.onHeartbeatOpportunity({ atUtcMs: f.clock, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-pre-1' }] });
+  await entered;
+  const paused = await timely(f.service.pause(scope, { confirm: true }), 2000, 'pause must not wait for pre-action reads');
+  assert.equal(paused.phase, 'paused');
+  release();
+  const finished = await running;
+  assert.equal(finished.outcome, 'skipped', JSON.stringify(finished));
+  assert.equal(finished.reason, 'life-paused-before-activity');
+  assert.equal(learningCalls, 0);
+  const view = f.service.viewState(scope);
+  assert.equal(view.lastLearning, null);
+  assert.equal(view.recent.at(-1).outcome, 'skipped');
+  assert.equal(view.recent.at(-1).reason, 'life-paused-before-activity');
+  await f.service.resume(scope, { confirm: true });
+  const again = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 1000, sessionId: scope.sessionId, decisions: [{ callbackId: 'pause-pre-1' }] });
+  assert.equal(again.duplicate, true);
+  assert.equal(learningCalls, 0);
+});
+
+test('V09 closing life during an executing learning promptly revokes and blocks the uncommitted note', async (t) => {
+  let release; const gate = new Promise((resolve) => { release = resolve; });
+  let enteredResolve; const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  let learningCalls = 0; let guardAtCommit = null;
+  const f = await fixture(t, {
+    runLearning: async (_passedScope, input) => {
+      learningCalls += 1; enteredResolve(); await gate;
+      guardAtCommit = input.canCommit?.();
+      if (guardAtCommit && guardAtCommit.ok === false) return { ok: true, status: 'skipped', reason: guardAtCommit.reason, runId: null, noteId: null };
+      return { ok: true, status: 'completed', runId: 'jrun-revoked', noteId: 'jnote-revoked', evidence: [{ sourceId: 'src-revoked', title: '资料', version: '1', locator: 'p1' }] };
+    },
+  });
+  await apply(f.service, basePolicy({ activities: { learning: true, review: false, diaryDraft: false, share: true, dream: false }, dailyActivityLimit: 4 }));
+  const running = f.service.onHeartbeatOpportunity({ atUtcMs: f.clock, sessionId: scope.sessionId, decisions: [{ callbackId: 'revoke-mid-1' }] });
+  await entered;
+  const cancelled = await timely(f.service.cancel(scope, { confirm: true }), 2000, 'cancel must not wait for the activity');
+  assert.equal(cancelled.phase, 'off');
+  assert.equal(f.service.viewState(scope).phase, 'off');
+  release();
+  const finished = await running;
+  assert.equal(learningCalls, 1);
+  assert.equal(guardAtCommit?.ok, false);
+  assert.equal(finished.outcome, 'cancelled', JSON.stringify(finished));
+  assert.equal(finished.acted, false);
+  const view = f.service.viewState(scope);
+  assert.equal(view.lastLearning, null);
+  assert.equal(view.pendingShares.length, 0);
+  assert.equal(view.recent.at(-1).outcome, 'cancelled');
+  assert.equal(view.recent.at(-1).reason, 'life-permission-revoked');
+});
+
+test('V09 revoking share permission during an executing share promptly withdraws the candidate and prevents delivery', async (t) => {
+  let release; const gate = new Promise((resolve) => { release = resolve; });
+  let enteredResolve; const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  let shareCalls = 0; let guardAtCommit = null; let withdrawCalls = 0;
+  const f = await fixture(t, {
+    submitShare: async (_passedScope, _share, opts) => {
+      shareCalls += 1; enteredResolve(); await gate;
+      guardAtCommit = opts.canCommit?.();
+      if (guardAtCommit && guardAtCommit.ok === false) return { ok: true, delivered: false, decision: { outcome: 'wait', reason: guardAtCommit.reason }, reason: guardAtCommit.reason, terminal: false };
+      return { ok: true, delivered: true, reminderId: 'grem-should-not-exist' };
+    },
+    withdrawShare: async () => { withdrawCalls += 1; return { ok: true, changed: true }; },
+  });
+  const policyWithShare = basePolicy({ activities: { learning: true, review: false, diaryDraft: false, share: true, dream: false }, dailyActivityLimit: 4 });
+  await apply(f.service, policyWithShare);
+  const first = await f.service.onHeartbeatOpportunity({ atUtcMs: f.clock, sessionId: scope.sessionId, decisions: [{ callbackId: 'permission-mid-1' }] });
+  assert.equal(first.kind, 'learning'); assert.equal(first.outcome, 'completed', JSON.stringify(first));
+  assert.equal(f.service.viewState(scope).pendingShares.length, 1);
+  const preview = await f.service.previewPolicy(scope, { policy: basePolicy({ activities: { learning: true, review: false, diaryDraft: false, share: false, dream: false }, dailyActivityLimit: 4 }) });
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  const running = f.service.onHeartbeatOpportunity({ atUtcMs: f.clock + 1000, sessionId: scope.sessionId, decisions: [{ callbackId: 'permission-mid-2' }] });
+  await entered;
+  const applied = await timely(f.service.applyPolicyPreview(scope, { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true }), 2000, 'permission revocation must not wait for the activity');
+  assert.equal(applied.ok, true, JSON.stringify(applied));
+  assert.equal(applied.phase, 'active');
+  assert.equal(f.service.viewState(scope).pendingShares.length, 0);
+  assert.ok(withdrawCalls >= 1);
+  release();
+  const finished = await running;
+  assert.equal(shareCalls, 1);
+  assert.equal(guardAtCommit?.ok, false);
+  assert.equal(finished.outcome, 'cancelled', JSON.stringify(finished));
+  assert.equal(finished.acted, false);
+  const view = f.service.viewState(scope);
+  assert.equal(view.recent.at(-1).kind, 'share');
+  assert.equal(view.recent.at(-1).outcome, 'cancelled');
+  assert.equal(view.lastLearning.noteId, 'jnote-1');
 });

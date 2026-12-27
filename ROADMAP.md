@@ -25,6 +25,7 @@ Earlier stable releases include **4.7.1** (release-process/documentation-status 
 - A, C, F and I are implemented; B, D, E, G, H and J are partially implemented. H phase 1 is local and manual/explicit only; a complete knowledge base, reference retrieval and model-driven long-term memory are not shipped. J phase 1 is local and controlled; V09/V11/V12 remain partial and a complete knowledge ecosystem/production model is not shipped. Implementation stage is not enablement, authorization or runtime status.
 - H does not automatically inject prompts, call a model, deliver externally or send proactive messages. Its legacy copy import reads only a user-selected JSON file; old plugin state is untouched.
 - V09 organize/compaction is not implemented; V11 remains minimal-interface scope. External ARCH-01–10 decision text was not available and is not used to expand this release.
+- DSH 0.4.0-rc.1 adaptation is registered as a follow-up item and is not part of 4.10.0: its workspace storage changed and this package keeps `engines.dsh` at `^0.3.0-rc.4`, so no 0.4 compatibility is claimed. Revisit only under a separately approved adaptation scope.
 - Research prototypes (including H-0/H-1) stay outside the package and are not shipped promises. Q271–Q300 remain design-reviewed topics, not commitments for this release.
 
 ## How to read progress

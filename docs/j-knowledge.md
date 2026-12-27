@@ -67,7 +67,7 @@ J 的 `sourceKey@version` 断言是外部证据声明，不是「模型相信」
 ## 5. 学习、成果与撤回
 
 - 学习方向保存 topic/query、domainIds、每日次数、冷却、每次最多来源、是否可选模型；A 内部心跳事件只提供机会，J 校验每日/冷却/重复/可用资料，不创建定时器；A 关闭时手动运行仍可用。
-- Agent 只能通过 `soulheart_j_learning_propose`（purpose + `propose-learning` grant）持久化 pending 提案；未确认不建方向、不读资料、不调模型、不自动运行。owner 在 J 面板确认（可载入调整）或拒绝；拒绝同签名再次提交会返回 `j-learning-proposal-already-rejected`，不反复提示。
+- Agent 只能通过 `soulheart_j_learning_propose`（purpose + `propose-learning` grant；**不是只读工具**，只写 pending 提案）持久化 pending 提案；未确认不建方向、不读资料、不调模型、不自动运行。owner 在 J 面板确认（可载入调整）或拒绝；拒绝同签名再次提交会返回 `j-learning-proposal-already-rejected`，不反复提示。
 - 未配置模型：`j_learning_runs.status = model-unavailable` 或仅记录 local `learning-steps` 的来源与步骤，**不生成“已理解”**。模型可选用需独立确认、硬成本边界与合成测试适配器之外的授权；生产模型默认未接入。
 - 笔记类型：`interpretation`、`learning-note`、`learning-steps`、`application-attempt`、`work`、`reflection`、`growth-suggestion`。`authorKind` 为 local/model/user；`method` 可追溯；`visible` 由来源可见范围交集为 private 或 public。
 - 更正会生成新笔记并保留 `supersedes`；撤回把状态置为 retracted。来源撤权/移出后，引用它的笔记列表显示 `invalidated` 且 content 置空。`stages` 只有显式 `contact/collect/understanding/application/reflection` 操作才出现，不做升级或成长分数。

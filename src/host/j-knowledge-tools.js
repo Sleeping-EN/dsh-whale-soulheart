@@ -82,7 +82,7 @@ export function createSoulheartJKnowledgeTools({ jKnowledge, moodWorkspaces }) {
   });
   definitions.push({
     name: 'soulheart_j_learning_propose',
-    description: 'Propose a learning direction to the owner as a persisted PENDING proposal. Requires purpose plus an active propose-learning grant. This never creates an active direction, runs learning, reads sources, calls a model or sends messages; the owner must approve in the J panel, and rejected identical proposals are remembered.',
+    description: 'Propose a learning direction to the owner as a persisted PENDING proposal. This is a pending-proposal write, not a read-only knowledge query. Requires purpose plus an active propose-learning grant. This never creates an active direction, runs learning, reads sources, calls a model or sends messages; the owner must approve in the J panel, and rejected identical proposals are remembered.',
     parameters: { type: 'object', additionalProperties: false, required: ['topic', 'purpose'], properties: {
       topic: { type: 'string' }, purpose: { type: 'string' }, query: { type: 'string' },
       domainIds: { type: 'array', items: { type: 'string' }, maxItems: 20 },

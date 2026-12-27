@@ -166,8 +166,11 @@ test('Agent learning proposal needs propose grant, stays pending until owner app
     assert.equal(service.learningList(OWNER).items.length, 0, 'pending proposal must not create an active direction');
     assert.equal(service.learningPropose(agent, { topic: '曝光', purpose: 'study', query: '曝光 光圈', domainIds: ['photo'], dailyLimit: 1 }).duplicatePending, true);
     assert.equal(service.learningProposals(OWNER).items.filter((x) => x.status === 'pending').length, 1);
-    assert.equal(service.learningProposalApprove(OWNER, p.proposal.id, { topic: '调整后的曝光' }).ok, true);
-    const dir = service.learningList(OWNER).items[0]; assert.equal(dir.topic, '调整后的曝光'); assert.equal(dir.status, 'active');
+    const approved = service.learningProposalApprove(OWNER, p.proposal.id, { topic: '调整后的曝光', query: '调整 光圈', domainIds: ['photo', 'notes'], dailyLimit: 3, cooldownMs: 123456, maxSourcesPerRun: 4 });
+    assert.equal(approved.ok, true);
+    const dir = service.learningList(OWNER).items[0]; assert.equal(dir.topic, '调整后的曝光'); assert.equal(dir.query, '调整 光圈');
+    assert.deepEqual(dir.domainIds, ['photo', 'notes']); assert.equal(dir.dailyLimit, 3); assert.equal(dir.cooldownMs, 123456); assert.equal(dir.maxSourcesPerRun, 4);
+    assert.equal(dir.status, 'active');
     assert.equal(service.learningProposals(OWNER).items.find((x) => x.id === p.proposal.id).status, 'approved');
     assert.equal(service.learningPropose(agent, { topic: '曝光', purpose: 'study', query: '曝光 光圈', domainIds: ['photo'] }).code, 'j-learning-proposal-already-approved');
     const p2 = service.learningPropose(agent, { topic: '曝光实操', purpose: 'study', query: '曝光', domainIds: ['photo'] });
@@ -199,5 +202,45 @@ test('local legacy providers isolate failure and owner explicitly migrates one r
     assert.equal(service.grants(OWNER).items.length, 0, 'migration creates no new grant');
     const other = { workspaceId: 'ws-b', contextAudience: 'owner' }; assert.equal(service.legacyReferences(other).items.length, 0); assert.equal(service.legacyMigrateReference(other, { providerId: 'local-refs', referenceId: 'old-1' }).code, 'j-legacy-reference-not-found');
     assert.ok(legacyCalls >= 2);
+  } finally { cleanup(service, root); }
+});
+
+test('J pending proposals survive a >20 handled history query and the client separates pending/history queries', () => {
+  const root = rootDir('pending-history'); const service = createJKnowledgeService({ dataDir: path.join(root, 'store'), now: () => NOW0 });
+  try {
+    const agent = { workspaceId: 'ws-a', sessionId: 's-history', actor: 'agent:s-history', contextAudience: 'session:s-history' };
+    assert.equal(service.grant(OWNER, { subjectId: 'agent:s-history', actions: ['propose-learning'], purposes: ['study'] }).ok, true);
+    const early = service.learningPropose(agent, { topic: '早期待审批提案', query: '摄影', purpose: 'study', domainIds: ['photo'] });
+    assert.equal(early.ok, true);
+    for (let i = 0; i < 25; i += 1) {
+      const h = service.learningPropose(agent, { topic: `已处理提案 ${i}`, query: '摄影', purpose: 'study', domainIds: ['photo'] });
+      assert.equal(h.ok, true); assert.equal(service.learningProposalReject(OWNER, h.proposal.id).ok, true);
+    }
+    const pending = service.learningProposals(OWNER, { status: 'pending' }).items;
+    assert.equal(pending.length, 1); assert.equal(pending[0].id, early.proposal.id);
+    const src = fs.readFileSync(new URL('../src/client/index.js', import.meta.url), 'utf8');
+    assert.match(src, /status: 'pending'/); assert.match(src, /proposalHistory/);
+    assert.doesNotMatch(src, /proposals\.slice\(0, 20\)/);
+    assert.match(src, /proposals\.map\(\(p\)/);
+  } finally { cleanup(service, root); }
+});
+
+test('J returns all 25 legacy references, the 25th is migratable, and the client has load-more and partial-provider warning', () => {
+  const root = rootDir('legacy-25'); const refs = Array.from({ length: 25 }, (_, i) => ({ id: `old-${i + 1}`, title: `旧参考 ${i + 1}`, locator: `meta://old-${i + 1}`, digest: `d${i + 1}`, note: null, status: 'reserved', createdAt: '2025-01-01T00:00:00.000Z' }));
+  const service = createJKnowledgeService({ dataDir: path.join(root, 'store'), now: () => NOW0, legacyProviders: [
+    { id: 'many-refs', label: '合成旧参考', list: () => ({ ok: true, items: refs }) },
+    { id: 'broken-refs', label: '故障旧参考', list: () => ({ ok: false, code: 'provider-offline' }) },
+  ] });
+  try {
+    const listed = service.legacyReferences(OWNER);
+    assert.equal(listed.ok, true); assert.equal(listed.items.length, 25);
+    assert.equal(listed.items[24].referenceId, 'old-25'); assert.equal(listed.providers.find((p) => p.id === 'broken-refs').available, false);
+    const last = listed.items[24]; const migrated = service.legacyMigrateReference(OWNER, { providerId: last.provider, referenceId: last.referenceId, domainId: 'photo' });
+    assert.equal(migrated.ok, true); assert.equal(migrated.sourceOnly, true); assert.equal(migrated.importedText, false);
+    const src = fs.readFileSync(new URL('../src/client/index.js', import.meta.url), 'utf8');
+    assert.match(src, /legacyShown/); assert.match(src, /items\.slice\(0, legacyShown\)/);
+    assert.doesNotMatch(src, /legacyRefs\.items\.slice\(0, 20\)/);
+    assert.match(src, /failedLegacyProviders/); assert.match(src, /部分旧 H 参考提供者不可用/);
+    assert.match(src, /显示更多旧参考/);
   } finally { cleanup(service, root); }
 });

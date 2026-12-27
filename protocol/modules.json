@@ -11,8 +11,8 @@
         "en": "Routines & heartbeat"
       },
       "summary": {
-        "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。4.10仅向自主生活协调层提供一个有界内部机会，不另建调度器。 4.11 候选的个体连续性不恢复心跳授权，也不新增调度器。",
-        "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session. The 4.10 release offers one bounded internal opportunity to the autonomous-life coordinator and adds no scheduler. The 4.11 candidate individual-continuity feature does not restore heartbeat authorization or add a scheduler."
+        "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。4.10仅向自主生活协调层提供一个有界内部机会，不另建调度器。 4.11.0 的个体连续性不恢复心跳授权，也不新增调度器。",
+        "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session. The 4.10 release offers one bounded internal opportunity to the autonomous-life coordinator and adds no scheduler. The 4.11.0 individual-continuity feature does not restore heartbeat authorization or add a scheduler."
       },
       "state": "documented",
       "capabilityStage": "implemented",
@@ -43,8 +43,8 @@
         "en": "Dreams & sleep"
       },
       "summary": {
-        "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。4.10可在自主生活授权下将显式标注的模拟梦境记录保存在独立 life 账本（非事实，不推断用户睡眠）。 4.11 候选快照仅可按用户选择引用模拟梦境记录，不默认复制，也不把模拟梦境当作事实。",
-        "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming. The 4.10 release may store explicitly simulated dream records in the separate life ledger under autonomous-life consent (not fact; does not infer user sleep). The 4.11 candidate may reference simulated dream records only when the user selects them; nothing is copied by default and simulated dreams remain non-fact."
+        "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。4.10可在自主生活授权下将显式标注的模拟梦境记录保存在独立 life 账本（非事实，不推断用户睡眠）。 4.11.0 快照仅可按用户选择引用模拟梦境记录，不默认复制，也不把模拟梦境当作事实。",
+        "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming. The 4.10 release may store explicitly simulated dream records in the separate life ledger under autonomous-life consent (not fact; does not infer user sleep). The 4.11.0 release may reference simulated dream records only when the user selects them; nothing is copied by default and simulated dreams remain non-fact."
       },
       "state": "documented",
       "capabilityStage": "partial",
@@ -71,8 +71,8 @@
         "en": "Mood"
       },
       "summary": {
-        "zh": "双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。4.10的自主生活在单独许可下只读 Agent 自身能量来调整活动并记录原因，不读用户自述当鱼的心情，不自动改作息。 4.11 候选仅可按用户选择引用双主体状态，不默认复制或推断。",
-        "en": "Dual-subject basic mood: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet. Under separate consent the 4.10 life coordinator may read only the Agent state energy to adjust an activity and record why; it never uses the user self-report as the Agent mood or edits the routine. The 4.11 candidate may reference dual-subject state only when the user selects it; no copy or inference is automatic."
+        "zh": "双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。4.10的自主生活在单独许可下只读 Agent 自身能量来调整活动并记录原因，不读用户自述当鱼的心情，不自动改作息。 4.11.0 仅可按用户选择引用双主体状态，不默认复制或推断。",
+        "en": "Dual-subject basic mood: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet. Under separate consent the 4.10 life coordinator may read only the Agent state energy to adjust an activity and record why; it never uses the user self-report as the Agent mood or edits the routine. The 4.11.0 release may reference dual-subject state only when the user selects it; no copy or inference is automatic."
       },
       "state": "documented",
       "capabilityStage": "implemented",
@@ -153,8 +153,8 @@
         "en": "Diary"
       },
       "summary": {
-        "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。4.10新增自主生活日记草稿：先保存在草稿区，用户确认后才经 F 落账，不增加第二份回顾预约。 4.11 候选仅可按用户选择引用日记，不默认复制；适配回滚不删除迁移后新增的日记。",
-        "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. The 4.10 release adds life diary drafts: kept as a draft first and written through F only after owner confirmation, with no second review appointment. The 4.11 candidate may reference diary entries only when the user selects them; nothing is copied by default and adaptation rollback never deletes diaries added after the migration."
+        "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。4.10新增自主生活日记草稿：先保存在草稿区，用户确认后才经 F 落账，不增加第二份回顾预约。 4.11.0 仅可按用户选择引用日记，不默认复制；适配回滚不删除迁移后新增的日记。",
+        "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. The 4.10 release adds life diary drafts: kept as a draft first and written through F only after owner confirmation, with no second review appointment. The 4.11.0 release may reference diary entries only when the user selects them; nothing is copied by default and adaptation rollback never deletes diaries added after the migration."
       },
       "state": "documented",
       "capabilityStage": "implemented",
@@ -179,8 +179,8 @@
         "en": "Proactive communication"
       },
       "summary": {
-        "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。4.10接收带来源的 J 学习分享候选，仍走同一本地提醒中心与静默/频率/去重规则；来源撤回可撤下候选。 4.11 候选迁移不恢复主动沟通授权、频率规则或队列。",
-        "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call. The 4.10 release accepts sourced J-learning share candidates through the same local reminder centre and quiet/pacing/dedupe rules; revoked sources can withdraw them. 4.11 candidate migration never restores proactive-communication authorization, frequency rules or queues."
+        "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。4.10接收带来源的 J 学习分享候选，仍走同一本地提醒中心与静默/频率/去重规则；来源撤回可撤下候选。 4.11.0 迁移不恢复主动沟通授权、频率规则或队列。",
+        "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call. The 4.10 release accepts sourced J-learning share candidates through the same local reminder centre and quiet/pacing/dedupe rules; revoked sources can withdraw them. 4.11.0 migration never restores proactive-communication authorization, frequency rules or queues."
       },
       "state": "documented",
       "capabilityStage": "partial",
@@ -201,8 +201,8 @@
         "en": "Memory management & long-term understanding"
       },
       "summary": {
-        "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。4.10只允许在单独许可下读取摘要作为选择上下文，不复制正文、不自动写入或删除。 4.11 候选允许用户在明确授权下选择已确认记忆作为个体档案样本，并沿用工作区、主体、受众、历史、墓碑与恢复约束；不迁移 H 授权，旧快照不复活删除或撤权内容。",
-        "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected. The 4.10 release may read a summary as optional selection context only under separate consent; no body copy and no automatic write/delete. The 4.11 candidate lets the user select confirmed memories as individual-archive samples under explicit authorization, preserving workspace, subject, audience, history, tombstone and recovery constraints; H grants are never migrated and old snapshots never resurrect deleted or revoked content."
+        "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。4.10只允许在单独许可下读取摘要作为选择上下文，不复制正文、不自动写入或删除。 4.11.0 允许用户在明确授权下选择已确认记忆作为个体档案样本，并沿用工作区、主体、受众、历史、墓碑与恢复约束；不迁移 H 授权，旧快照不复活删除或撤权内容。",
+        "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected. The 4.10 release may read a summary as optional selection context only under separate consent; no body copy and no automatic write/delete. The 4.11.0 release lets the user select confirmed memories as individual-archive samples under explicit authorization, preserving workspace, subject, audience, history, tombstone and recovery constraints; H grants are never migrated and old snapshots never resurrect deleted or revoked content."
       },
       "state": "documented",
       "capabilityStage": "partial",
@@ -223,8 +223,8 @@
         "en": "Persona & expression"
       },
       "summary": {
-        "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。4.10只允许在单独许可下读取摘要作为选择上下文，不自动修改人设。 4.11 候选新增个体连续性第一阶段：逐项选样、证据关联的成长候选、版本记录、快照应用与逐项回滚；应用前重核冲突、锁定和授权，不自动改写 I。",
-        "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt. The 4.10 release may read a summary as optional selection context only under separate consent; it never edits persona automatically. The 4.11 candidate adds individual continuity phase 1: item-selected sampling, evidence-linked growth candidates, version records, snapshot apply and itemised rollback; conflicts, locks and consent are rechecked before apply, and I is never rewritten automatically."
+        "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。4.10只允许在单独许可下读取摘要作为选择上下文，不自动修改人设。 4.11.0 新增个体连续性第一阶段：逐项选样、证据关联的成长候选、版本记录、快照应用与逐项回滚；应用前重核冲突、锁定和授权，不自动改写 I。",
+        "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt. The 4.10 release may read a summary as optional selection context only under separate consent; it never edits persona automatically. The 4.11.0 release adds individual continuity phase 1: item-selected sampling, evidence-linked growth candidates, version records, snapshot apply and itemised rollback; conflicts, locks and consent are rechecked before apply, and I is never rewritten automatically."
       },
       "state": "documented",
       "capabilityStage": "implemented",
@@ -245,8 +245,8 @@
         "en": "Knowledge, on-demand verification & self-directed learning"
       },
       "summary": {
-        "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。4.10由 A 的真实机会驱动一个已确认方向的本地学习并产出来源笔记；仍不自动注入、不联网、不调用付费模型。 4.11 候选仅可按用户选择引用学习笔记，不默认复制，也不自动启动学习。",
-        "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default. The 4.10 release uses a real A opportunity for local learning in one confirmed direction and produces sourced notes; still no automatic injection, network or paid model calls. The 4.11 candidate may reference learning notes only when the user selects them; nothing is copied by default and no learning starts automatically."
+        "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。4.10由 A 的真实机会驱动一个已确认方向的本地学习并产出来源笔记；仍不自动注入、不联网、不调用付费模型。 4.11.0 仅可按用户选择引用学习笔记，不默认复制，也不自动启动学习。",
+        "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default. The 4.10 release uses a real A opportunity for local learning in one confirmed direction and produces sourced notes; still no automatic injection, network or paid model calls. The 4.11.0 release may reference learning notes only when the user selects them; nothing is copied by default and no learning starts automatically."
       },
       "state": "documented",
       "capabilityStage": "partial",

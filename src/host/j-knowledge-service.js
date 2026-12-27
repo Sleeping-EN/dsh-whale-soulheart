@@ -171,7 +171,9 @@ export function createJKnowledgeService({ dataDir, now = () => Date.now(), openS
       const listed = legacyHReferences({ ...scope, contextAudience: 'owner' });
       if (!listed?.ok) return { ok: false, code: 'h-reference-read-unavailable', detailCode: listed?.code ?? null };
       return { ok: true, available: true, provider: 'h-memory-reference-metadata', readOnly: true, importedText: false,
-        items: (listed.items ?? []).map((x) => ({ id: x.id, title: x.title, locator: x.locator, digest: x.digest, note: x.note, status: x.status, createdAt: x.createdAt })) };
+        items: (listed.items ?? []).map((x) => ({ id: x.id, referenceId: x.referenceId ?? x.id, scopeId: x.scopeId ?? null,
+          title: x.title, locator: x.locator, digest: x.digest, note: x.note, status: x.status, createdBy: x.createdBy ?? null,
+          createdAt: x.createdAt, provider: 'h-memory-reference-metadata', importedText: false })) };
     } catch { return { ok: false, code: 'h-reference-read-unavailable' }; }
   }
 

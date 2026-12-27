@@ -227,7 +227,7 @@ export class JKnowledgeStore {
     const tokens = jKnowledgeTokens(query); const tokenSet = new Set(tokens);
     if (tokens.length === 0) return { ok: true, items: [], total: 0, limit, tokenBudget, estimatedTokensApprox: 0 };
     const nowMs = this.now(); const grants = this._activeGrants(scope, nowMs);
-    const rows = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.locked, src.rank_weight, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id').all();
+    const rows = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.provider AS src_provider, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.locked, src.rank_weight, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id').all();
     const candidates = []; let expiredCount = 0;
     for (const row of rows) {
       if (row.removed_at || !this._canReadSource(scope, row, action, purpose, grants)) continue;
@@ -249,7 +249,7 @@ export class JKnowledgeStore {
       const approx = Math.max(1, Math.ceil(snippet.length / 4));
       if (items.length > 0 && used + approx > tokenBudget) break;
       used += approx;
-      items.push({ sectionId: candidate.row.id, sourceId: candidate.row.source_id, sourceKey: candidate.row.source_key,
+    items.push({ sectionId: candidate.row.id, sourceId: candidate.row.source_id, sourceKey: candidate.row.source_key, provider: candidate.row.src_provider,
         title: candidate.row.src_title, sectionTitle: candidate.row.title, version: candidate.row.version,
         locator: candidate.row.locator, snippet, validity: candidate.validity, score: candidate.score,
         tokensApprox: approx, domainId: candidate.row.domain_id, visibility: candidate.row.visibility,
@@ -262,11 +262,11 @@ export class JKnowledgeStore {
   get(scopeInput, sectionId, purpose = null) {
     const scope = scopeOf(scopeInput); if (!scope) return fail('j-scope-required');
     if (typeof sectionId !== 'string' || !sectionId) return fail('j-section-id-required');
-    const row = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.publisher, src.license, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id WHERE s.id=?').get(sectionId);
+    const row = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.provider AS src_provider, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.publisher, src.license, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id WHERE s.id=?').get(sectionId);
     if (!row || row.removed_at) return fail('not-found');
     const p = normalizePurpose(purpose ?? scopeInput?.purpose);
     if (!this._canReadSource(scope, row, 'read', p)) return fail('not-authorized');
-    return { ok: true, id: row.id, sourceId: row.source_id, sourceKey: row.source_key, title: row.src_title, sectionTitle: row.title,
+    return { ok: true, id: row.id, sourceId: row.source_id, sourceKey: row.source_key, provider: row.src_provider, title: row.src_title, sectionTitle: row.title,
       locator: row.locator, text: row.text, claims: parseJson(row.claims_json, []), topics: parseJson(row.topics_json, []),
       version: row.version, publisher: row.publisher, license: row.license, validity: validityOf(row, this.now()),
       visibility: row.visibility, domainId: row.domain_id, locked: row.locked === 1 };
@@ -282,7 +282,7 @@ export class JKnowledgeStore {
     const atMs = Number.isFinite(at) ? at : this.now();
     const tokens = jKnowledgeTokens(claim); const claimSet = new Set(tokens);
     const grants = this._activeGrants(scope, this.now());
-    const rows = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id').all();
+    const rows = this.db.prepare('SELECT s.*, src.title AS src_title, src.source_key, src.version, src.provider AS src_provider, src.valid_from, src.valid_until, src.visibility, src.workspace_id, src.domain_id, src.removed_at FROM j_sections s JOIN j_sources src ON src.id=s.source_id').all();
     const evidence = []; let coveredTokens = new Set(); let conflictCount = 0; let relativeCount = 0; let staleCount = 0;
     for (const row of rows) {
       if (row.removed_at || !this._canReadSource(scope, row, 'verify', purpose, grants)) continue;
@@ -302,7 +302,7 @@ export class JKnowledgeStore {
       if (hitClaims.length === 0) {
         if (lexicalFraction >= 0.34) {
           relativeCount += 1;
-          evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, title: row.src_title, version: row.version,
+          evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, provider: row.src_provider, title: row.src_title, version: row.version,
             locator: row.locator, quote: snippetFor(row.text, tokens, 260), relation: 'related', reason: 'keyword-related-only',
             validity, matchedTerms: lexical, claimCoverage: Number(lexicalFraction.toFixed(3)) });
         }
@@ -310,7 +310,7 @@ export class JKnowledgeStore {
       }
       if (validity.state !== 'current') {
         staleCount += 1;
-        evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, title: row.src_title, version: row.version,
+        evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, provider: row.src_provider, title: row.src_title, version: row.version,
           locator: row.locator, quote: snippetFor(row.text, tokens, 260), relation: hitClaims[0].relation, reason: validity.state,
           validity, matchedTerms: hitClaims[0].matched, claimCoverage: 1 });
         continue;
@@ -319,7 +319,7 @@ export class JKnowledgeStore {
         if (hit.relation === 'supports') for (const token of jKnowledgeTokens(hit.text)) if (claimSet.has(token)) coveredTokens.add(token);
         if (hit.relation === 'conflicts') conflictCount += 1;
         if (hit.relation === 'related') relativeCount += 1;
-        evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, title: row.src_title, version: row.version,
+        evidence.push({ sectionId: row.id, sourceId: row.source_id, sourceKey: row.source_key, provider: row.src_provider, title: row.src_title, version: row.version,
           locator: row.locator, quote: hit.text, relation: hit.relation, reason: 'declared-claim-match', validity,
           matchedTerms: hit.matched, claimCoverage: Number((hit.matched / Math.max(1, tokens.length)).toFixed(3)) });
       }
@@ -628,7 +628,7 @@ export class JKnowledgeStore {
       return { ok: true, status: 'skipped', reason: 'no-available-knowledge', runId: id };
     }
     items = items.slice(0, dir.maxSourcesPerRun);
-    const runId = `jrun_${crypto.randomUUID()}`; const evidence = items.map((item) => ({ sectionId: item.sectionId, sourceId: item.sourceId, sourceKey: item.sourceKey, title: item.title, version: item.version, locator: item.locator, quote: item.snippet }));
+    const runId = `jrun_${crypto.randomUUID()}`; const evidence = items.map((item) => ({ sectionId: item.sectionId, sourceId: item.sourceId, sourceKey: item.sourceKey, provider: item.provider, title: item.title, version: item.version, locator: item.locator, quote: item.snippet }));
     let noteId = null; let status = 'completed'; let reason = 'local-steps-recorded'; let content = '';
     if (needModel) {
       try {

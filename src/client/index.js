@@ -5239,6 +5239,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [directions, setDirections] = React.useState([]);
       const [notes, setNotes] = React.useState([]);
       const [grants, setGrants] = React.useState([]);
+      const [legacyRefs, setLegacyRefs] = React.useState(null);
       const scopeReady = Boolean(fields());
       async function load() {
         const scope = fields(); if (!scope) { setView(null); return; }
@@ -5246,6 +5247,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         const d = await call('j.learningList', scope); if (d?.ok) setDirections(d.items ?? []);
         const n = await call('j.learningNotes', scope); if (n?.ok) setNotes(n.items ?? []);
         const g = await call('j.grants', scope); if (g?.ok) setGrants((g.items ?? []).filter((x) => x.active));
+        const legacy = await call('j.legacyReferences', scope); setLegacyRefs(legacy ?? null);
         if (typeof onRefresh === 'function') onRefresh();
       }
       React.useEffect(() => { void load(); }, [jctx?.workspaceId, jctx?.sessionId]);
@@ -5370,8 +5372,18 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             n.content ? h('pre', { className: 'soulheart-source-copy' }, n.content) : h('p', { className: 'soulheart-source-copy' }, n.invalidationReason ?? 'unavailable'),
             n.status === 'active' ? h('div', { className: 'soulheart-actions' },
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => noteStage(n.id, 'contact') }, L('记录接触', 'Record contact')),
-              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => noteStage(n.id, 'understanding') }, L('记录理解（不会自动发生）', 'Record understanding (never automatic)')),
-              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => retractNote(n.id) }, L('撤回', 'Retract'))) : null)))
+        h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => noteStage(n.id, 'understanding') }, L('记录理解（不会自动发生）', 'Record understanding (never automatic)')),
+        h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => retractNote(n.id) }, L('撤回', 'Retract'))) : null))),
+      h('div', { className: 'soulheart-list-card' },
+        h('h3', { className: 'soulheart-list-title' }, L('旧 H 参考（仅来源，未导入正文）', 'Legacy H references (metadata only; no text imported)')),
+        legacyRefs?.ok
+          ? (legacyRefs.available
+            ? (legacyRefs.items?.length
+              ? legacyRefs.items.slice(0, 20).map((r) => h('p', { key: r.id, className: 'soulheart-source-copy' }, `${r.title} · ${r.referenceId ?? r.id} · ${r.locator ?? ''} · ${r.status ?? ''}`))
+              : h('p', { className: 'soulheart-source-copy' }, L('没有旧参考。', 'No legacy references.')))
+            : h('p', { className: 'soulheart-source-copy' }, L('旧 H 参考读取当前不可用；J 本地资料不受影响。', 'Legacy H reference reader unavailable; local J knowledge is unaffected.')))
+          : h('p', { className: 'soulheart-source-copy' }, L('正在读取旧 H 参考…', 'Loading legacy H references…'))
+      )
       );
     }
 

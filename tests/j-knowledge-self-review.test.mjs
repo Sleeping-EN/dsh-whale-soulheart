@@ -38,6 +38,10 @@ test('J import mid-transaction fault rolls back the whole batch and the same pre
     service.store.faults.failAfterImportSource = false;
     const retry = service.importApply(OWNER, { previewId: p.previewId, confirmationToken: p.confirmationToken, confirm: true });
     assert.equal(retry.ok, true); assert.equal(retry.counts.inserted, 1); assert.equal(service.view(OWNER).summary.sourceCount, 1);
+    const found = service.search(OWNER, { query: '进光量' }); assert.ok(found.items.length >= 1);
+    assert.equal(found.items[0].provider, 'local-markdown');
+    const full = service.get(OWNER, found.items[0].sectionId); assert.equal(full.provider, 'local-markdown');
+    const verified = service.verify(OWNER, { claim: '摄影' }); assert.ok(verified.evidence.some((e) => e.provider === 'local-markdown'));
   } finally { cleanup(service, root); }
 });
 

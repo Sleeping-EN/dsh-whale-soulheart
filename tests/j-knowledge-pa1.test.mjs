@@ -199,6 +199,7 @@ test('PA1 grants, agent scopes and legacy H references remain separate; J works 
     assert.equal(allowed.ok, true); assert.ok(allowed.items.length >= 1);
     assert.equal(service.search(agent, { query: '进光量', purpose: 'other', domainId: 'photo' }).ok, false);
     const legacy = service.legacyReferences(OWNER_A); assert.equal(legacy.ok, true); assert.equal(legacy.importedText, false); assert.equal(legacy.items[0].id, 'href_old');
+    assert.equal(legacy.items[0].referenceId, 'href_old'); assert.equal(legacy.items[0].importedText, false); assert.equal(legacy.items[0].provider, 'h-memory-reference-metadata');
     assert.equal(legacyCalls, 1);
     const noH = createJKnowledgeService({ dataDir: path.join(root, 'other-store'), now: () => NOW0, legacyHReferences: () => { throw new Error('h offline'); } });
     assert.equal(noH.legacyReferences(OWNER_A).ok, false);

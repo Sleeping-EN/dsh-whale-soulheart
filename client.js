@@ -7678,10 +7678,21 @@ const RELEASE_STAGE = "candidate";
         await act('onboardingPreview', { mode: 'forYou', scenarioIds, timeZone }, '', { refresh: false, after: (result) => { if (result?.ok) setOnboardingSuggestion(result); } });
       }
       async function generateOnboardingPlan() {
-        await act('onboardingPlan', onboardingPayload(), L('已生成可编辑方案，确认前没有写入业务状态。', 'An editable plan is ready. No business state was written before confirmation.'), { refresh: false });
+        const result = await act('onboardingPlan', onboardingPayload(), '', { refresh: false });
+        if (result?.ok) {
+          setOnboardingSuggestion(null);
+          setNotice(result.noChange
+            ? L('当前配置已保留，没有需要新写入的项目。', 'Existing configuration is retained; nothing new needs to be written.')
+            : L('已生成可编辑方案，确认前没有写入业务状态。', 'An editable plan is ready. No business state was written before confirmation.'));
+        }
       }
       async function addCapability(id) {
-        await act('onboardingPlan', { mode: 'add', capabilityId: id, timeZone }, L('已生成单项添加方案，确认前不会写入。', 'A one-capability plan is ready; nothing is written before confirmation.'), { refresh: false });
+        const result = await act('onboardingPlan', { mode: 'add', capabilityId: id, timeZone }, '', { refresh: false });
+        if (result?.ok) {
+          setNotice(result.noChange
+            ? L('这项已在当前配置中，未生成重复方案。', 'This is already in the current configuration; no duplicate plan was created.')
+            : L('已生成单项添加方案，确认前不会写入。', 'A one-capability plan is ready; nothing is written before confirmation.'));
+        }
       }
       async function skipOnboarding() {
         await act('onboardingSkip', {}, L('已跳过引导；插件入口仍可用。', 'Guide skipped; the plugin entries remain available.'));
@@ -8244,7 +8255,7 @@ const RELEASE_STAGE = "candidate";
               h('p', { className: 'soulheart-source-copy' }, guideLocalized(feedbackResult.message, lang)),
               (feedbackResult.candidates || []).map((candidate) => h('label', { className: 'soulheart-guide-radio', key: candidate.id },
                 h('input', { type: 'radio', name: 'guide-feedback-target', id: `guide-feedback-target-${candidate.id}`, checked: feedbackCandidateId === candidate.id, disabled: busy || !scope, onChange: () => setFeedbackCandidateId(candidate.id) }),
-                h('span', null, `${guideLocalized(candidate.label, lang)} · ${candidate.detail || candidate.actionLabel?.zh || ''}`))),
+                h('span', null, `${guideLocalized(candidate.label, lang)} · ${guideLocalized(candidate.detail, lang) || candidate.actionLabel?.zh || ''}`))),
               (feedbackResult.candidates || []).length > 0 ? h('div', { className: 'soulheart-actions' },
                 h('button', { type: 'button', id: 'guide-feedback-act', className: 'soulheart-button', disabled: busy || !feedbackCandidateId, onClick: actOnFeedback }, L('只处理选中的这一项', 'Act on this one item only')),
                 h('button', { type: 'button', id: 'guide-feedback-record', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !feedbackCandidateId, onClick: recordFeedback }, L('记录这次明确不满（可能生成建议）', 'Record this explicit dissatisfaction'))) : null) : null,

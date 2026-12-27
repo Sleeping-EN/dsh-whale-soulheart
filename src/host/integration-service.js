@@ -1123,7 +1123,10 @@ export function createIntegrationService({
       title: selected.mode === 'add'
         ? { zh: '添加一项能力', en: 'Add one capability' }
         : { zh: '首次使用建议', en: 'First-use suggestion' },
-      summary: `A/I 共 ${items.length} 项可编辑建议；未确认不写入；无后台活动自动启用。`,
+      summary: {
+        zh: `A/I 共 ${items.length} 项可编辑建议；未确认不写入；无后台活动自动启用。`,
+        en: `${items.length} editable suggestion(s) across A/I; nothing is written before confirmation; no background activity is enabled automatically.`,
+      },
       preset: selected.presetId.slice(0, 40),
       capabilityIds: selected.capabilityIds,
       mode: selected.mode,
@@ -1607,7 +1610,10 @@ export function createIntegrationService({
     return {
       ok: true, items, blocked, retained, personaDiff, responsibility, memory: memoryView, unauthorized: [],
       title: { zh: '保留原有的鱼，再按项接入', en: 'Keep the existing companion, adopt item by item' },
-      summary: `保留旧人设/旧记录为默认；仅选中的 ${items.length} 项会写入，独立记录不删除。`,
+      summary: {
+        zh: `保留旧人设/旧记录为默认；仅选中的 ${items.length} 项会写入，独立记录不删除。`,
+        en: `The existing persona and records are kept by default; only the ${items.length} selected item(s) are written, and independent records are never deleted.`,
+      },
     };
   }
 
@@ -1651,7 +1657,9 @@ export function createIntegrationService({
       requestText: parsed.rawText,
       mode: parsed.mode,
       title: { zh: '许愿方案预览', en: 'Wish plan preview' },
-      summary: parsed.ready ? '一个方案、分项选择；确认前不写模块状态。' : '需要先确认影响结果的关键问题；未确认前不写入。',
+      summary: parsed.ready
+        ? { zh: '一个方案、分项选择；确认前不写模块状态。', en: 'One plan with per-item selection; no module state is written before confirmation.' }
+        : { zh: '需要先确认影响结果的关键问题；未确认前不写入。', en: 'Answer the key questions that affect the result; nothing is written before confirmation.' },
       unauthorized: wishUnauthorizedSummary(),
       retained: [],
       blocked: [],
@@ -1707,7 +1715,10 @@ export function createIntegrationService({
     return {
       ok: true,
       ...base,
-      summary: `共 ${items.length} 项可编辑写入；作息保存不授权心跳，表达偏好不授予后台、工具或模型权限。`,
+      summary: {
+        zh: `共 ${items.length} 项可编辑写入；作息保存不授权心跳，表达偏好不授予后台、工具或模型权限。`,
+        en: `${items.length} editable write item(s); saving a routine grants no heartbeat, and an expression preference grants no background, tool or model permission.`,
+      },
     };
   }
 
@@ -1772,7 +1783,7 @@ export function createIntegrationService({
     return {
       ok: true, items, blocked, retained, ready: true, clarifications: [],
       title: { zh: '手动许愿预览', en: 'Manual wish preview' },
-      summary: '结构表单预览；所有写入都需一次明确确认。',
+      summary: { zh: '结构表单预览；所有写入都需一次明确确认。', en: 'Structured form preview; every write still needs one explicit confirmation.' },
       unauthorized: wishUnauthorizedSummary(),
       requestText: text(input.text, 2000) || null, mode: 'structured-form',
     };
@@ -1944,7 +1955,7 @@ export function createIntegrationService({
         candidates.push({
           id: `wish:${plan.id}`, objectId: plan.id, type: 'wish', module: 'plan',
           ruleKey: `wish:${plan.id}`, label: plan.title || { zh: '最近许愿', en: 'Recent wish' },
-          detail: plan.summary ?? '', action: 'undo-preview', actionLabel: { zh: '查看这次许愿的分项回退预览', en: 'Preview itemised undo for this wish' },
+          detail: clone(plan.summary ?? ''), action: 'undo-preview', actionLabel: { zh: '查看这次许愿的分项回退预览', en: 'Preview itemised undo for this wish' },
         });
       }
     } else diagnostics.push(`integration:${loaded.code}`);
@@ -2000,10 +2011,18 @@ export function createIntegrationService({
     return { ok: true, candidateId: candidate.id, action: candidate.action, changedModules: [candidate.module], targetOnly: true, result };
   }
 
+  function feedbackLabel(target, language) {
+    if (typeof target?.label === 'string') return target.label;
+    const label = target?.label && typeof target.label === 'object' ? target.label : null;
+    return (language === 'en' ? label?.en : label?.zh) || label?.en || label?.zh || target?.id || '';
+  }
+
   function feedbackExplanation(scope, ruleKey, events, target) {
+    const labelZh = feedbackLabel(target, 'zh');
+    const labelEn = feedbackLabel(target, 'en');
     return {
-      zh: `你在最近 7 天内已对「${target.label}」明确表达 ${events.length} 次不满。这里的建议只基于这些主动反馈：可以考虑暂停或调低这一项的频率，由你在对应面板决定；没有自动改配置、授权或数据。`,
-      en: `You explicitly expressed dissatisfaction with “${target.label}” ${events.length} times in the last 7 days. This suggestion is based only on those direct reports: consider pausing or lowering that item’s frequency yourself in its panel. No configuration, grant or data was changed automatically.`,
+      zh: `你在最近 7 天内已对「${labelZh}」明确表达 ${events.length} 次不满。这里的建议只基于这些主动反馈：可以考虑暂停或调低这一项的频率，由你在对应面板决定；没有自动改配置、授权或数据。`,
+      en: `You explicitly expressed dissatisfaction with “${labelEn}” ${events.length} times in the last 7 days. This suggestion is based only on those direct reports: consider pausing or lowering that item’s frequency yourself in its panel. No configuration, grant or data was changed automatically.`,
     };
   }
 
@@ -2055,7 +2074,7 @@ export function createIntegrationService({
           try {
             gResult = await gProactive.submitLocalAdvice(checkedScope, {
               id: `gfb_${suggestion.id}`, eventId: `feedback:${suggestion.id}`, kind: 'feedback-suggestion',
-              title: `反馈建议：${target.label}`, summary: event.reason || '你多次明确表达不满；是否调整由你决定。',
+              title: `反馈建议：${feedbackLabel(target, 'zh')}`, summary: event.reason || '你多次明确表达不满；是否调整由你决定。',
               createdAtUtcMs: atMs, dueAtUtcMs: atMs,
               expiresAtUtcMs: atMs + INTEGRATION_FEEDBACK_WINDOW_MS,
             });
@@ -2170,7 +2189,8 @@ export function createIntegrationService({
       try {
         const view = await persona.view();
         push({
-          id: 'persona', module: 'I', ok: view?.ok === true, status: view?.ok ? (view.hasContent ? 'ready' : 'empty') : 'unreadable',
+          id: 'persona', module: 'I', ok: view?.ok === true,
+          status: view?.ok ? ((view.hasContent === true || Boolean(String(view.effectivePrompt ?? '').trim())) ? 'ready' : 'empty') : 'unreadable',
           code: view?.ok ? null : (view?.code ?? 'persona-unavailable'),
           summary: view?.ok ? { revision: view.revision ?? null, sourceCount: view.sources?.length ?? 0, preferenceCount: view.preferences?.length ?? 0,
             lockedSourceCount: (view.sources ?? []).filter((source) => source.locked).length } : null,

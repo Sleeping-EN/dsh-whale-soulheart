@@ -144,6 +144,8 @@ test('Q427–Q432 / V01–V02: four previews, skip/reopen, for-you preview is re
   const forYou = await integration.onboardingPlan({ mode: 'forYou', scenarioIds: ['rhythm', 'remember'], timeZone: ZONE, scope });
   assert.equal(forYou.ok, true);
   assert.equal(forYou.plan.kind, 'onboarding');
+  assert.match(forYou.plan.summary.zh, /可编辑建议/);
+  assert.match(forYou.plan.summary.en, /editable suggestion/);
   assert.equal(fs.existsSync(h.configPath), false);
   // The memory scenario only shows a card hint; the editable plan writes A, not H.
   assert.deepEqual(forYou.plan.items.map((item) => item.module), ['A']);
@@ -197,6 +199,7 @@ test('Q439–Q442 / V05–V06: clarify, preview both A+I, confirm once, idempote
   });
   assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(first.plan.ready, false);
+  assert.match(first.plan.summary.en, /Answer the key questions/);
   assert.deepEqual(first.plan.clarifications.map((item) => item.id), ['routine_time']);
   assert.equal(await fsp.readFile(h.configPath, 'utf8'), beforeRoutine);
   assert.equal((await h.persona.view()).preferences.length, 0);
@@ -207,6 +210,7 @@ test('Q439–Q442 / V05–V06: clarify, preview both A+I, confirm once, idempote
   });
   assert.equal(preview.ok, true, JSON.stringify(preview));
   assert.equal(preview.plan.ready, true);
+  assert.match(preview.plan.summary.en, /2 editable write item/);
   assert.deepEqual(preview.plan.items.map((item) => item.module), ['A', 'I']);
   const stale = await integration.planApply(first.plan.planId, { confirm: true, scope });
   assert.equal(stale.ok, false);
@@ -261,6 +265,7 @@ test('Q439–Q442 / V05–V06: clarify, preview both A+I, confirm once, idempote
     selectedModules: ['routine'], routine: { sleepAt: '22:00', wakeAt: '06:00', timeZone: ZONE }, scope,
   });
   assert.equal(next.ok, true, JSON.stringify(next));
+  assert.match(next.plan.summary.en, /Structured form preview/);
   const appliedNext = await integration.planApply(next.plan.planId, { confirm: true, scope });
   assert.equal(appliedNext.ok, true, JSON.stringify(appliedNext));
   const later = await integration.wishFormPreview({
@@ -488,6 +493,8 @@ test('Q433–Q438 / V03–V04: consent-gated scan states, manual fallback, locke
     routine: { mode: 'keep' }, memoryMode: 'selected-copy',
   });
   assert.equal(plan.ok, true, JSON.stringify(plan));
+  assert.match(plan.plan.summary.zh, /仅选中的 2 项/);
+  assert.match(plan.plan.summary.en, /only the 2 selected item/);
   assert.deepEqual(plan.plan.items.map((item) => item.target.label ?? item.target.text), ['接入的新表达来源', '新接入偏好：需要时给出简短步骤。']);
   assert.ok(plan.plan.blocked.some((entry) => entry.reason.includes('locked-edit:section-locked')));
   assert.equal(JSON.stringify(await h.persona.view()), JSON.stringify(beforePersona), 'preview must not write a module');
@@ -681,10 +688,15 @@ test('Q443 / V07: explicit repeated dissatisfaction yields an explainable sugges
   assert.equal(second.suggestion.visibleProactively, true);
   assert.equal(second.suggestion.configChanged, false);
   assert.match(second.suggestion.explanation.zh, /2 次/);
+  assert.match(second.suggestion.explanation.zh, /A 内部心跳/);
+  assert.match(second.suggestion.explanation.en, /A internal heartbeat/);
+  assert.doesNotMatch(second.suggestion.explanation.zh + second.suggestion.explanation.en, /\[object Object\]/);
   const gView = await h.gProactive.view(scope);
   assert.equal(JSON.stringify(gView.policy), beforePolicy, 'a suggestion is not a policy edit');
   const reminder = gView.reminders.find((entry) => entry.title?.startsWith('反馈建议'));
   assert.ok(reminder, 'the delivered suggestion is a local G reminder');
+  assert.match(reminder.title, /A 内部心跳/);
+  assert.doesNotMatch(reminder.title, /\[object Object\]/);
   const ignored = await integration.feedbackIgnore({ scope, suggestionId: second.suggestion.id, confirm: true });
   assert.equal(ignored.ok, true);
   assert.equal(ignored.suggestion.status, 'ignored');
@@ -1083,4 +1095,25 @@ test('Q433 diagnostic status: a confirmed missing source is distinct from unauth
   });
   const emptyScan = await emptyPersona.adoptionScan({ scope, allowedSources: ['persona'] });
   assert.equal(emptyScan.results.persona.status, 'empty');
+});
+
+test('Q438 guide health honours real persona content even when persona.view omits the summary-only hasContent flag', async (t) => {
+  const h = await harness(t);
+  const before = await h.integration.view(h.scope);
+  assert.equal(before.health.find((entry) => entry.id === 'persona').status, 'empty');
+  const preview = await h.persona.previewAction('preference-add', {
+    text: '健康卡应显示已有偏好。', scope: 'global',
+  }, { entry: 'dashboard', actor: 'user' });
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  const applied = await h.persona.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+  assert.equal(applied.ok, true, JSON.stringify(applied));
+  const rawView = await h.persona.view();
+  assert.equal('hasContent' in rawView, false, 'persona.view exposes effectivePrompt rather than the summary-only flag');
+  assert.ok(rawView.effectivePrompt.length > 0);
+  const after = await h.integration.view(h.scope);
+  const card = after.health.find((entry) => entry.id === 'persona');
+  assert.equal(card.ok, true);
+  assert.equal(card.status, 'ready');
+  assert.equal(card.summary.sourceCount, 0);
+  assert.equal(card.summary.preferenceCount, 1);
 });

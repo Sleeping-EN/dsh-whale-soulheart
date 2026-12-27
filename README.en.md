@@ -11,7 +11,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.10/4.10
 
 An open-source continuity and companionship solution centered on the native DeepSeek Harness (DSH) plugin: routines and heartbeats, two separate mood ledgers, and persona expression you confirm yourself. An optional Document Mode can configure DSH through a long prompt.
 
-[Current candidate **4.10.0** (not yet published; public stable remains 4.9.1)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.10.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.10.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.en.md)
+[Current stable **4.10.0** (released 2026-12-27)](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.10.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.10.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -35,7 +35,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.10.0
 
 After enabling, open **Soulheart** in the sidebar. Choose or create a file in **Data source**, preview, then confirm. DSH 0.3.0-rc.4 / 0.3.0-rc.5 are verified on Windows; see the [user guide](docs/4.10/4.10.0-user-guide.en.md) for other versions and platforms.
 
-**From this page to the key operations**: upgrade and safety, F diary, autonomous authorization and stopping, permission boundaries, data and rollback are covered in the guide above and the [4.9.0 verification record](docs/4.10/4.10.0-verification.en.md). **Permanent deletion does not clear existing automatic backups or exported copies.**
+**From this page to the key operations**: upgrade and safety, F diary, autonomous authorization and stopping, permission boundaries, data and rollback are covered in the guide above and the [4.10.0 verification record](docs/4.10/4.10.0-verification.en.md). **Permanent deletion does not clear existing automatic backups or exported copies.**
 
 ### Document Mode in DSH
 
@@ -57,7 +57,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## What works today, and what comes next
 
-**The 4.10.0 candidate adds autonomous life and cross-module coordination, phase 1**: one A internal heartbeat opportunity can drive at most one authorized activity. Preview a wish with permissions, scope and budget, then enable it with a separate confirmation; pause, turn off and undo are explicit. It supports confirmed-direction J learning with sourced share candidates, confirm-to-write F drafts, G local reminders, C Agent-state read-only influence and low-frequency simulated sleep dreams; no automatic injection, network or paid model calls by default. See the [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.en.md), [4.10.0 User Guide](docs/4.10/4.10.0-user-guide.en.md) and [4.10.0 Verification Record](docs/4.10/4.10.0-verification.en.md).
+**The 4.10.0 release adds autonomous life and cross-module coordination, phase 1**: one A internal heartbeat opportunity can drive at most one authorized activity. Preview a wish with permissions, scope and budget, then enable it with a separate confirmation; pause, turn off and undo are explicit. It supports confirmed-direction J learning with sourced share candidates, confirm-to-write F drafts, G local reminders, C Agent-state read-only influence and low-frequency simulated sleep dreams; no automatic injection, network or paid model calls by default. See the [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.en.md), [4.10.0 User Guide](docs/4.10/4.10.0-user-guide.en.md) and [4.10.0 Verification Record](docs/4.10/4.10.0-verification.en.md).
 
 **Current progress**: A, C, F and I are implemented; B, D, E, G, H and J are partially implemented. J provides an independent local knowledge base, controlled import, explicit search/verification, learning directions and sourced notes; no automatic injection, network or paid model calls by default. Implementation stage is not enablement, authorization or runtime.
 

@@ -11,7 +11,7 @@
 
 以 DSH 原生插件为核心的陪伴连续性方案：作息与心跳、两本独立账本、由你确认的人设与表达；另提供可选的文档版，通过长提示词配置 DSH。
 
-[当前候选 **4.10.0**（尚未正式发布；公开稳定版仍为 4.9.1）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.10.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.10.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md)
+[当前正式版 **4.10.0**（2026-12-27）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.10.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.10.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -57,7 +57,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## 今天能做什么，接下来想做什么
 
-**4.10.0 候选新增自主生活与跨模块协同第一阶段**：A 的一次内部心跳机会最多驱动一项已授权活动；可许愿并预览权限、范围与预算，确认后才启用，可暂停、关闭和撤销。支持 J 已确认方向学习与带来源分享候选、F 确认式日记草稿、G 本地提醒、C Agent 自身状态只读影响选择与睡眠低频模拟梦境；默认不自动注入、不联网、不调用付费模型。详见 [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md)、[4.10.0 用户指南](docs/4.10/4.10.0-user-guide.md) 与 [4.10.0 验证记录](docs/4.10/4.10.0-verification.md)。
+**4.10.0 新增自主生活与跨模块协同第一阶段**：A 的一次内部心跳机会最多驱动一项已授权活动；可许愿并预览权限、范围与预算，确认后才启用，可暂停、关闭和撤销。支持 J 已确认方向学习与带来源分享候选、F 确认式日记草稿、G 本地提醒、C Agent 自身状态只读影响选择与睡眠低频模拟梦境；默认不自动注入、不联网、不调用付费模型。详见 [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md)、[4.10.0 用户指南](docs/4.10/4.10.0-user-guide.md) 与 [4.10.0 验证记录](docs/4.10/4.10.0-verification.md)。
 
 **当前进展**：A、C、F、I 已实现；B、D、E、G、H、J 部分实现。J 提供独立本地知识库、受控导入、显式查询/核实、学习方向与带出处的笔记；默认不自动注入、不联网、不调用付费模型。实现阶段不等于启用、授权或正在运行。
 

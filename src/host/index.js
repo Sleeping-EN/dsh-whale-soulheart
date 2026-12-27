@@ -36,6 +36,8 @@ import { createHMemoryService } from './h-memory-service.js';
 import { createSoulheartHMemoryTools } from './h-memory-tools.js';
 import { createJKnowledgeService } from './j-knowledge-service.js';
 import { createSoulheartJKnowledgeTools } from './j-knowledge-tools.js';
+import { createAutonomousLifeService } from './autonomous-life-service.js';
+import { createSoulheartLifeTools } from './autonomous-life-tools.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
@@ -104,6 +106,7 @@ export function apply(ctx) {
   }
   let readCMoodStateForHeartbeat = async () => ({ ok: false, code: 'state-source-unavailable' });
   let jKnowledgeService = null;
+  let autonomousLifeService = null;
   const heartbeatService = createAHeartbeatService({
     configPath: routineConfigPath,
     ledgerPath: path.join(changeHistoryDir, 'a-heartbeat-ledger.json'),
@@ -115,6 +118,13 @@ export function apply(ctx) {
     listSessions: hostSessions.listSessions,
     readCMoodState: () => readCMoodStateForHeartbeat(),
     onInternalEvent: async (event) => {
+      if (autonomousLifeService) {
+        let lifeHandled = false;
+        try {
+          lifeHandled = (await autonomousLifeService.onHeartbeatOpportunity(event))?.handled === true;
+        } catch { return; /* fail closed; never retry the same A opportunity through the legacy J path */ }
+        if (lifeHandled) return;
+      }
       if (!jKnowledgeService || !event?.sessionId) return;
       for (const decision of event.decisions ?? []) {
         if (typeof decision?.callbackId !== 'string' || !decision.callbackId) continue;
@@ -198,7 +208,9 @@ export function apply(ctx) {
     allowAutonomousWrite: () => {
       try {
         const view = autonomyService?.viewState();
-        return Boolean(view?.ok && view.phase === 'active' && view.policy?.allowedActions?.includes('diary-write'));
+        if (view?.ok && view.phase === 'active' && view.policy?.allowedActions?.includes('diary-write')) return true;
+        const life = autonomousLifeService?.viewState();
+        return Boolean(life?.ok && life.configured && life.policy?.activities?.diaryDraft === true);
       } catch { return false; }
     },
   });
@@ -249,12 +261,67 @@ export function apply(ctx) {
     dataDir: path.join(changeHistoryDir, 'j-knowledge'),
     legacyHReferences: (scope) => hMemoryService.listReferences(scope),
   });
+  autonomousLifeService = createAutonomousLifeService({
+    statePath: path.join(changeHistoryDir, 'autonomous-life.json'),
+    now: () => Date.now(),
+    getRoutine: async () => routineService.viewState(),
+    readAgentMood: async () => readCMoodStateForHeartbeat(),
+    readContextSummary: async (scope, which) => {
+      let memory = null; let persona = null;
+      if (which?.memory) {
+        try { const view = hMemoryService.view({ workspaceId: scope.workspaceId }); memory = { available: view?.ok === true, count: view?.summary?.count ?? null }; } catch { memory = { available: false }; }
+      }
+      if (which?.persona) {
+        try { const view = await personaService.summary(); persona = { available: view?.ok === true, preferenceCount: view?.preferenceCount ?? null }; } catch { persona = { available: false }; }
+      }
+      return { memory, persona };
+    },
+    listLearningDirections: async (scope) => jKnowledgeService.learningList({
+      workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+    }),
+    runLearning: async (scope, { directionId, eventId }) => jKnowledgeService.learningRun({
+      workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+    }, { directionId, trigger: 'autonomous-life', eventId }),
+    readDiary: async (scope) => fDiaryService.view({
+      workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+    }),
+    validateShare: async (scope, item) => {
+      const notes = jKnowledgeService.learningNotes({
+        workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+      });
+      if (!notes?.ok) return notes ?? { ok: false, code: 'j-learning-note-check-failed' };
+      const note = (notes.items ?? []).find((entry) => entry.id === item.noteId);
+      if (!note || note.status !== 'active' || note.invalidated === true) return { ok: false, code: 'source-revoked' };
+      return { ok: true };
+    },
+    submitShare: async (scope, share, opts = {}) => gProactiveService.submitShareCandidate(scope, {
+      id: `gcand_${share.id}`, eventId: share.eventId, kind: 'learning-share',
+      title: share.topic ? `J 学习：${share.topic}` : 'J 学习笔记',
+      summary: share.summary ?? null, sourceIds: Array.isArray(share.sourceIds) ? share.sourceIds : [],
+      createdAtUtcMs: share.createdAtUtcMs, expiresAtUtcMs: share.expiresAtUtcMs,
+      dueAtUtcMs: Number.isFinite(opts.atUtcMs) ? opts.atUtcMs : Date.now(),
+    }),
+    withdrawShare: async (scope, share, reason = 'source-revoked') => gProactiveService.withdrawShare(scope, share, reason),
+    commitDiaryDraft: async (scope, draft) => {
+      const preview = fDiaryService.previewAction('add', {
+        contextAudience: scope.contextAudience, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
+        author: draft.author === 'agent' ? 'agent' : 'user', perspective: draft.perspective ?? 'observation',
+        body: draft.body, occurredAt: new Date(draft.atUtcMs).toISOString(), sourceKind: 'autonomous',
+      });
+      if (!preview.ok) return preview;
+      const applied = fDiaryService.applyPreview({
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+      return applied.ok ? { ok: true, entry: applied.entry } : applied;
+    },
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
   ctx.effect(() => () => gProactiveService.dispose(), 'soulheart.g-proactive-runtime');
   ctx.effect(() => () => hMemoryService.close(), 'soulheart.h-memory-runtime');
   ctx.effect(() => () => jKnowledgeService.close(), 'soulheart.j-knowledge-runtime');
+  ctx.effect(() => () => autonomousLifeService?.dispose(), 'soulheart.autonomous-life-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -280,6 +347,9 @@ export function apply(ctx) {
       const diaryContext = await defaultDiaryScope();
       const fDiarySummary = diaryContext ? fDiaryService.summary({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
       const autonomy = autonomyService.viewState();
+      if (diaryContext) {
+        try { await autonomousLifeService.reconcileShares({ ...diaryContext, contextAudience: 'owner' }); } catch { /* readback still shows the durable life state */ }
+      }
       let gProactive = diaryContext ? await gProactiveService.view({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
   let hMemorySummary = { ok: false, code: 'h-scope-unavailable' };
       if (diaryContext) {
@@ -293,17 +363,18 @@ export function apply(ctx) {
       jKnowledgeSummary = jView.ok ? { ok: true, summary: jView.summary, policy: jView.policy } : jView;
     } catch { jKnowledgeSummary = { ok: false, code: 'j-view-unavailable' }; }
   }
+  const autonomousLife = autonomousLifeService.viewState(diaryContext ? { ...diaryContext, contextAudience: 'owner' } : null);
   const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive, hMemory: hMemorySummary, jKnowledge: jKnowledgeSummary });
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-  cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, gProactive, hMemorySummary, jKnowledgeSummary, diaryContext,
+  cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, diaryContext,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -333,6 +404,9 @@ export function apply(ctx) {
     const jTools = createSoulheartJKnowledgeTools({ jKnowledge: jKnowledgeService, moodWorkspaces: cMoodWorkspaces });
     const disposeJTools = jTools.register(tools);
     scope.effect(() => () => disposeJTools(), 'soulheart.j-knowledge-tools');
+    const lifeTools = createSoulheartLifeTools({ autonomousLife: autonomousLifeService, moodWorkspaces: cMoodWorkspaces });
+    const disposeLifeTools = lifeTools.register(tools);
+    scope.effect(() => () => disposeLifeTools(), 'soulheart.autonomous-life-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {

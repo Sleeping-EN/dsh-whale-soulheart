@@ -353,6 +353,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'tab.mood': '心情',
         'tab.diary': 'F 日记',
         'tab.autonomy': '自主',
+        'tab.life': '自主生活',
         'tab.g': 'G 主动沟通',
         'tab.h': 'H 记忆',
     'tab.j': 'J 知识',
@@ -752,7 +753,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.autonomyLast': '最近结果：{outcome}',
         'console.gSummary': '本地提醒 {count} 条 · 待核对 {pending}',
         'console.gNext': '下次可提醒：{time}',
-        'autonomy.title': '自主行为',
+    'autonomy.title': '自主行为',
+    'life.title': '自主生活',
+    'life.subtitle': '由 A 的既有心跳机会驱动；默认不启用，逐项确认后才在授权和本地预算内行动。',
+    'card.life': '自主生活状态',
+    'console.card.life-status.desc': '当前模式、最近活动、下次机会是否未知、跳过原因与今日预算；不含内部推理。',
+    'console.lifeSummary': '阶段：{phase} · 今日活动 {used}/{limit}',
+    'console.lifeNextUnknown': '下次机会：由 A 心跳决定，未知',
+    'console.lifeLast': '最近：{outcome}（{reason}）',
         'autonomy.subtitle': '统一自主唤醒与模型调用默认关闭；只有单独确认后才会按预算运行。',
         'autonomy.phase.off': '未授权',
         'autonomy.phase.active': '已授权',
@@ -1187,6 +1195,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'tab.mood': 'Mood',
         'tab.diary': 'F diary',
         'tab.autonomy': 'Autonomy',
+        'tab.life': 'Life',
         'tab.g': 'G proactive',
         'tab.h': 'H memory',
     'tab.j': 'J knowledge',
@@ -1586,7 +1595,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'console.autonomyLast': 'Latest outcome: {outcome}',
         'console.gSummary': '{count} local reminders · {pending} pending checks',
         'console.gNext': 'Next eligible reminder: {time}',
-        'autonomy.title': 'Autonomy',
+    'autonomy.title': 'Autonomy',
+    'life.title': 'Autonomous life',
+    'life.subtitle': 'Driven by existing A heartbeat opportunities; off by default and limited to separately confirmed local permissions and budget.',
+    'card.life': 'Autonomous life status',
+    'console.card.life-status.desc': 'Current mode, latest activity, whether the next opportunity is unknown, skip reasons and today’s budget; no internal reasoning.',
+    'console.lifeSummary': 'Phase: {phase} · activities today {used}/{limit}',
+    'console.lifeNextUnknown': 'Next opportunity: chosen by A heartbeat, unknown',
+    'console.lifeLast': 'Latest: {outcome} ({reason})',
         'autonomy.subtitle': 'Unified autonomous wake and model calls are off by default; they run only after separate confirmation and within budget.',
         'autonomy.phase.off': 'Not authorized',
         'autonomy.phase.active': 'Authorized',
@@ -2154,6 +2170,31 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       return { id: 'autonomy-status', label: t('card.autonomy'), value, help: parts.length ? parts.join(' · ') : null };
     }
 
+    function readLifeStatusCard({ t, lang, data, loading, error }) {
+      const life = data?.autonomousLife;
+      if (life !== undefined && life !== null && !isConsoleRecord(life)) throw new Error('console life data invalid');
+      if (loading) return { id: 'life-status', label: t('card.life'), value: t('value.loading') };
+      if (error) return { id: 'life-status', label: t('card.life'), value: t('value.disconnected') };
+      if (!life?.ok) return { id: 'life-status', label: t('card.life'), value: t('value.unavailable') };
+      const phaseKey = `autonomy.phase.${life.phase || 'off'}`;
+      const phase = DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], phaseKey) ? t(phaseKey) : (life.phase || 'unknown');
+      const value = t('console.lifeSummary', { phase, used: life.budget?.activities ?? 0, limit: life.policy?.dailyActivityLimit ?? 0 });
+      const parts = [];
+      if (life.policy?.mode) parts.push(`${lang === 'zh' ? '模式' : 'Mode'}: ${life.policy.mode}`);
+      parts.push(t('console.lifeNextUnknown'));
+      if (life.lastActivity) {
+        const last = life.lastActivity;
+        const outcome = last.outcome === 'completed' ? (lang === 'zh' ? '已完成' : 'completed')
+          : last.outcome === 'skipped' ? (lang === 'zh' ? '已跳过' : 'skipped')
+            : last.outcome === 'rest' ? (lang === 'zh' ? '休息' : 'rest')
+              : last.outcome === 'quiet' ? (lang === 'zh' ? '安静' : 'quiet')
+                : last.outcome === 'needs-review' ? (lang === 'zh' ? '待核对' : 'needs review')
+                  : (last.outcome || 'unknown');
+        parts.push(t('console.lifeLast', { outcome, reason: last.reason || 'unknown' }));
+      }
+      return { id: 'life-status', label: t('card.life'), value, help: parts.join(' · ') };
+    }
+
     function readGProactiveCard({ t, lang, data, loading, error }) {
       const g = data?.gProactive;
       if (g !== undefined && g !== null && !isConsoleRecord(g)) throw new Error('console G proactive data invalid');
@@ -2211,7 +2252,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       'routine-summary': readRoutineSummaryCard, heartbeat: readHeartbeatCard, delivery: readDeliveryCard,
       'heartbeat-details': readHeartbeatDetailsCard, dream: readDreamCard, 'legacy-mood': readLegacyMoodCard,
       dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
-      'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard,
+      'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard, 'life-status': readLifeStatusCard,
       'g-proactive': readGProactiveCard,
       'j-knowledge': readJKnowledgeCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
@@ -2315,6 +2356,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       { id: 'mood-summary', moduleId: 'C', titleKey: 'card.moodSummary', descriptionKey: 'console.card.mood-summary.desc', dataNeeds: ['cMoodSummary'], available: () => true, read: CONSOLE_CARD_READERS['mood-summary'], render: ConsoleModelCard },
       { id: 'f-diary-summary', moduleId: 'F', titleKey: 'card.fDiary', descriptionKey: 'console.card.f-diary-summary.desc', dataNeeds: ['fDiarySummary'], available: () => true, read: CONSOLE_CARD_READERS['f-diary-summary'], render: ConsoleModelCard },
       { id: 'autonomy-status', moduleId: 'core', titleKey: 'card.autonomy', descriptionKey: 'console.card.autonomy-status.desc', dataNeeds: ['autonomy'], available: () => true, read: CONSOLE_CARD_READERS['autonomy-status'], render: ConsoleModelCard },
+      { id: 'life-status', moduleId: 'core', titleKey: 'card.life', descriptionKey: 'console.card.life-status.desc', dataNeeds: ['autonomousLife'], available: () => true, read: CONSOLE_CARD_READERS['life-status'], render: ConsoleModelCard },
       { id: 'g-proactive', moduleId: 'G', titleKey: 'card.gProactive', descriptionKey: 'console.card.g-proactive.desc', dataNeeds: ['gProactive'], available: () => true, read: CONSOLE_CARD_READERS['g-proactive'], render: ConsoleModelCard },
       { id: 'j-knowledge', moduleId: 'J', titleKey: 'card.jKnowledge', descriptionKey: 'console.card.j-knowledge.desc', dataNeeds: ['jKnowledgeSummary'], available: () => true, read: CONSOLE_CARD_READERS['j-knowledge'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
@@ -5733,6 +5775,235 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmRestore }, L('确认隔离恢复（仅空库；授权不恢复）', 'Confirm isolated restore (empty DB only; grants inactive)'))) : null)));
     }
 
+    function LifePanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const current = data?.autonomousLife ?? null;
+      const scope = data?.diaryContext ? { ...data.diaryContext, contextAudience: 'owner' } : null;
+      const makeForm = (p) => ({
+        learning: Boolean(p?.activities?.learning), review: Boolean(p?.activities?.review),
+        diaryDraft: Boolean(p?.activities?.diaryDraft), share: Boolean(p?.activities?.share), dream: Boolean(p?.activities?.dream),
+        agentMood: Boolean(p?.context?.agentMood), memorySummary: Boolean(p?.context?.memorySummary), personaSummary: Boolean(p?.context?.personaSummary),
+        dailyActivityLimit: String(p?.dailyActivityLimit ?? 2), minIntervalMinutes: String(Math.round((p?.minIntervalMs ?? 0) / 60000)),
+        sleepDuring: p?.sleep?.during ?? 'stop', sleepIntervalMinutes: String(Math.round((p?.sleep?.minIntervalMs ?? 120 * 60000) / 60000)),
+      });
+      const [view, setView] = React.useState(current);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [confirmStop, setConfirmStop] = React.useState(false);
+      const [wishEditId, setWishEditId] = React.useState(null);
+      const [wishText, setWishText] = React.useState('');
+      const [form, setForm] = React.useState(() => makeForm(current?.policy));
+      React.useEffect(() => { if (data?.autonomousLife) setView(data.autonomousLife); }, [data?.autonomousLife]);
+      const routineConfig = data?.routine?.config ?? {};
+      const timeZone = view?.policy?.timeZone ?? routineConfig.timeZone ?? 'UTC';
+      const routineSchedule = { timeZone, sleepAt: routineConfig.sleepAt ?? view?.policy?.schedule?.sleepAt ?? '23:00', wakeAt: routineConfig.wakeAt ?? view?.policy?.schedule?.wakeAt ?? '07:00' };
+
+      function buildFormPolicy() {
+        return {
+          mode: 'custom', workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: 'owner',
+          timeZone, schedule: routineSchedule,
+          activities: { learning: form.learning, review: form.review, diaryDraft: form.diaryDraft, share: form.share, dream: form.dream },
+          context: { agentMood: form.agentMood, memorySummary: form.memorySummary, personaSummary: form.personaSummary },
+          dailyActivityLimit: Math.max(0, Math.trunc(Number(form.dailyActivityLimit))),
+          minIntervalMs: Math.max(0, Math.round(Number(form.minIntervalMinutes) * 60000)),
+          sleep: { during: form.sleepDuring, minIntervalMs: Math.round(Number(form.sleepIntervalMinutes) * 60000) },
+        };
+      }
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function refresh() {
+        if (!scope) return;
+        const result = await call('life.view', { scope });
+        if (result?.ok) setView(result); else setError(result?.code || 'life-view-failed');
+      }
+      async function askPreview(payload) {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('life.policyPreview', { scope, ...payload });
+          if (!result?.ok) { setError(result?.code || 'life-preview-failed'); return; }
+          setPreview(result);
+          if (result.preview?.policy) setForm(makeForm(result.preview.policy));
+          setNotice(L('只是预览：未授权、未启用、未写入。', 'Preview only: not authorized, enabled or written.'));
+        });
+      }
+      async function parseWishText() {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('life.wishTextPreview', { scope, text: wishText });
+          if (!result?.ok) { setError(result?.code || 'life-wish-text-preview-failed'); return; }
+          setPreview(result);
+          if (result.preview?.policy) setForm(makeForm(result.preview.policy));
+          setNotice(L('这是本机关键词解读，不是模型理解；只是预览，未启用。', 'This is a local keyword reading, not model understanding; preview only, nothing enabled.'));
+        });
+      }
+      async function applyPreview() {
+        if (!preview || !scope) return;
+        await run(async () => {
+          const result = await call('life.policyApply', { scope, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'life-apply-failed'); return; }
+          setPreview(null); setNotice(L('自主生活规则已按此次确认启用。', 'Life policy enabled by this confirmation.'));
+          await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function cancelPreview() {
+        if (!preview || !scope) return;
+        await run(async () => {
+          const result = await call('life.previewCancel', { scope, previewId: preview.previewId });
+          if (!result?.ok) { setError(result?.code || 'life-preview-cancel-failed'); return; }
+          setPreview(null); setNotice(L('预览已取消；没有启用。', 'Preview cancelled; nothing enabled.'));
+        });
+      }
+      async function action(name, payload = {}) {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call(`life.${name}`, { scope, ...payload, confirm: true });
+          if (!result?.ok) { setError(result?.code || `life-${name}-failed`); return; }
+          if (result.view) setView(result.view);
+          setConfirmStop(false); setNotice(L('已更新。', 'Updated.'));
+          await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function decideWish(wishId, decision, modifications) {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('life.wishDecide', { scope, wishId, decision, modifications, confirm: decision === 'approve' });
+          if (!result?.ok) { setError(result?.code || 'life-wish-decision-failed'); return; }
+          setWishEditId(null); setNotice(L('提案已处理。', 'Proposal handled.'));
+          if (result.view) setView(result.view);
+          await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function confirmDraft(draftId) {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('life.confirmDraft', { scope, draftId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'life-confirm-draft-failed'); return; }
+          setNotice(L('草稿已确认并写入 F 日记。', 'Draft confirmed and written to F diary.'));
+          await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function cancelDraft(draftId) {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('life.cancelDraft', { scope, draftId });
+          if (!result?.ok) { setError(result?.code || 'life-cancel-draft-failed'); return; }
+          setNotice(L('草稿已取消；F 日记未写入。', 'Draft cancelled; F diary untouched.'));
+          await refresh(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      const phase = view?.phase || 'off';
+      const phaseText = DICTIONARY[lang] && Object.prototype.hasOwnProperty.call(DICTIONARY[lang], `autonomy.phase.${phase}`) ? t(`autonomy.phase.${phase}`) : phase;
+      const check = (id, label, checked, onChange) => h('label', { className: 'soulheart-source-copy' },
+        h('input', { id, type: 'checkbox', checked: Boolean(checked), disabled: busy, onChange }) , ' ', label);
+      const number = (id, label, value, setter, min, max) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('input', { id, type: 'number', className: 'soulheart-input', min, max, value, disabled: busy, onChange: (e) => setter(e.target.value) }));
+      const presets = [
+        ['manual', L('手动', 'Manual'), L('不自动行动，保留手动能力', 'No automatic action; manual abilities remain')],
+        ['quiet-companion', L('安静陪伴', 'Quiet companion'), L('回顾与日记草稿，预算更少', 'Review and diary draft, lower budget')],
+        ['explore', L('自主探索', 'Explore'), L('本地学习、回顾、草稿、分享与梦境', 'Local learning, review, draft, share and dream')],
+      ];
+      const pendingWishes = (view?.wishes || []).filter((wish) => wish.status === 'pending');
+      const activeDrafts = (view?.drafts || []).filter((draft) => draft.status === 'draft');
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-life', 'aria-labelledby': 'soulheart-tab-button-life' },
+        h('h2', { className: 'soulheart-section-title' }, t('life.title')),
+        h('p', { className: 'soulheart-section-sub' }, t('life.subtitle')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !scope ? h('p', { className: 'soulheart-source-copy' }, L('没有可信的工作区/会话，无法预览自主生活规则。', 'No trusted workspace/session; life rules cannot be previewed.')) : null,
+        !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取自主生活状态…', 'Loading autonomous life state…')) : h('section', { className: 'soulheart-source-card' },
+          h('p', { className: 'soulheart-source-copy' }, `${L('阶段', 'Phase')}: ${phaseText} · ${L('模式', 'Mode')}: ${view.policy?.mode ?? L('未启用', 'off')} · ${L('授权版本', 'auth version')} ${view.authorization?.version ?? 0}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('今日活动', 'Activities today')}: ${view.budget?.activities ?? 0}/${view.policy?.dailyActivityLimit ?? 0} · ${L('模型路径', 'Model path')}: ${L('不可用（缺少可靠费用预算）', 'unavailable (no reliable cost budget)')}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('下次机会', 'Next opportunity')}: ${L('由 A 心跳提供，未知', 'chosen by A heartbeat; unknown')} · ${L('待分享候选', 'pending shares')} ${view.pendingShares?.length ?? 0} · ${L('待确认草稿', 'drafts')} ${activeDrafts.length}`),
+          view.lastActivity ? h('p', { className: 'soulheart-source-copy' }, `${L('最近活动', 'Latest activity')}: ${view.lastActivity.kind} · ${view.lastActivity.outcome} · ${view.lastActivity.reason || ''}`) : null,
+          h('p', { className: 'soulheart-source-copy' }, L('此卡片/页面未显示时不会自动启用；显示也不等于授权。', 'Hidden cards do not enable anything; showing this page is not authorization.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => run(refresh) }, L('重新读取', 'Refresh')),
+            phase === 'paused' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => action('resume') }, L('恢复自主生活', 'Resume life')) : null,
+            phase === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('pause') }, L('暂停自主生活', 'Pause life')) : null,
+            confirmStop
+              ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => action('cancel') }, L('确认关闭自主生活', 'Confirm turn off life'))
+              : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setConfirmStop(true) }, L('关闭自主生活…', 'Turn off life…')),
+            confirmStop ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setConfirmStop(false) }, L('取消', 'Cancel')) : null,
+            view.lastChange ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => action('undo') }, L('撤销上次规则变更', 'Undo last policy change')) : null),
+          confirmStop ? h('p', { className: 'soulheart-source-copy' }, L('关闭将停止新的自动活动并撤下已授权的分享提醒；不会删除 F 日记、J 知识或任何旧授权/任务。', 'Turning off stops new automatic activity and withdraws share reminders. F diary, J knowledge and existing separate grants/tasks are not deleted.')) : null),
+        scope ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('许愿 / 选择预设', 'Wish / choose a preset')),
+          h('p', { className: 'soulheart-source-copy' }, L('预设只生成预览，不附带授予权限；确认后启用。之后可以任意细调并重新确认。', 'A preset only builds a preview; it grants nothing by itself. Confirm to enable, then refine and confirm again freely.')),
+          h('div', { className: 'soulheart-actions' }, presets.map(([id, label, desc]) => h('button', { key: id, type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, title: desc, onClick: () => askPreview({ preset: id }) }, label))),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-life-wish' }, L('用一句话许愿（本机关键词解读；没有模型也能用）', 'Wish in one sentence (local keyword reading; works without a model)')),
+          h('textarea', { id: 'soulheart-life-wish', className: 'soulheart-input', rows: 3, value: wishText, disabled: busy,
+            placeholder: L('例如：你可以自己学摄影。晚上别打扰我，明天有想分享的再告诉我。', 'e.g. You can study photography. Do not disturb me at night; share tomorrow if there is something to share.'),
+            onChange: (e) => setWishText(e.target.value) }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !wishText.trim(), onClick: parseWishText }, L('解读并预览许愿', 'Read my wish and preview'))),
+          h('h3', { className: 'soulheart-source-title' }, L('细调本次规则（确认前不会生效）', 'Refine this rule (nothing applies before confirmation)')),
+          h('div', { className: 'soulheart-source-copy' },
+            check('soulheart-life-learning', L('J 本地学习（仅已确认方向）', 'J local learning (confirmed directions only)'), form.learning, (e) => setForm({ ...form, learning: e.target.checked })),
+            check('soulheart-life-review', L('只读回顾', 'Read-only review'), form.review, (e) => setForm({ ...form, review: e.target.checked })),
+            check('soulheart-life-draft', L('F 日记草稿（确认后才写入）', 'F diary draft (write only after confirm)'), form.diaryDraft, (e) => setForm({ ...form, diaryDraft: e.target.checked })),
+            check('soulheart-life-share', L('通过 G 提交本地分享候选（无外部投递）', 'Submit local share candidates through G (no external delivery)'), form.share, (e) => setForm({ ...form, share: e.target.checked })),
+            check('soulheart-life-dream', L('模拟梦境记录（不是事实）', 'Simulated dream record (not fact)'), form.dream, (e) => setForm({ ...form, dream: e.target.checked })),
+            check('soulheart-life-mood', L('读取 Agent 自己的 C 心情（不读用户自述）', 'Read the Agent’s own C mood (never the user self-report)'), form.agentMood, (e) => setForm({ ...form, agentMood: e.target.checked })),
+            check('soulheart-life-memory', L('读取 H 摘要（不复制正文）', 'Read H summary only (no bodies copied)'), form.memorySummary, (e) => setForm({ ...form, memorySummary: e.target.checked })),
+            check('soulheart-life-persona', L('读取 I 摘要', 'Read I summary'), form.personaSummary, (e) => setForm({ ...form, personaSummary: e.target.checked }))),
+          h('div', { className: 'soulheart-source-copy' },
+            number('soulheart-life-daily', L('每日最多自动活动', 'Daily automatic activity limit'), form.dailyActivityLimit, (value) => setForm({ ...form, dailyActivityLimit: value }), 0, 24),
+            number('soulheart-life-min', L('两次活动至少间隔（分钟）', 'Minimum minutes between activities'), form.minIntervalMinutes, (value) => setForm({ ...form, minIntervalMinutes: value }), 0, 1440),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-life-sleep' }, L('睡眠时段行为', 'During sleep')),
+            h('select', { id: 'soulheart-life-sleep', className: 'soulheart-input', value: form.sleepDuring, disabled: busy,
+              onChange: (e) => setForm({ ...form, sleepDuring: e.target.value }) },
+              h('option', { value: 'stop' }, L('停止所有自动活动', 'Stop all automatic activity')),
+              h('option', { value: 'low-frequency' }, L('低频内部活动（仍由 A 心跳机会触发）', 'Low-frequency internal activity (still driven by A opportunities)'))),
+            number('soulheart-life-sleepinterval', L('睡眠低频最小间隔（分钟，至少 15）', 'Sleep low-frequency interval (minutes, at least 15)'), form.sleepIntervalMinutes, (value) => setForm({ ...form, sleepIntervalMinutes: value }), 15, 720)),
+          h('p', { className: 'soulheart-source-copy' }, L('G 的静默、频率、最短间隔和受众由 G 自己的授权与规则管理；本页不会代替 G 授权。', 'G quiet hours, pacing, minimum interval and audience are governed by G’s own authorization and rules; this page does not authorize G.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => askPreview({ policy: buildFormPolicy() }) }, L('预览这份规则', 'Preview this rule')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setForm(makeForm(view.policy)); setNotice(L('已读取当前规则到表单。', 'Current rule loaded into the form.')); } }, L('把当前规则装入表单', 'Load current rule into form')),
+            wishEditId ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => decideWish(wishEditId, 'approve', { policy: buildFormPolicy() }) }, L('按当前表单调整后批准提案', 'Approve proposal with current form edits')) : null),
+          preview ? h('section', { className: 'soulheart-source-card', role: 'status' },
+            h('h4', { className: 'soulheart-source-title' }, L('拟改变的规则（尚未生效）', 'Proposed rule changes (not active yet)')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('范围', 'Scope')}: ${preview.preview.scope.workspaceId} / ${preview.preview.scope.sessionId} / ${preview.preview.scope.contextAudience}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('所需权限', 'Required permissions')}: ${(preview.preview.permissions || []).join(', ') || L('无自动活动权限', 'none for automatic activity')}`),
+            preview.interpretation ? h('p', { className: 'soulheart-source-copy' }, `${L('识别到的意图', 'Matched terms')}: ${(preview.interpretation.matched || []).join(', ') || L('无', 'none')}`) : null,
+            preview.preview.presets ? null : null,
+            (preview.preview.diff || []).map((change) => h('p', { key: change.field, className: 'soulheart-source-copy' }, `${change.field}: ${JSON.stringify(change.before)} → ${JSON.stringify(change.after)}`)),
+            (preview.preview.prerequisites || []).length ? h('p', { className: 'soulheart-source-copy' }, `${L('前提', 'Prerequisites')}: ${preview.preview.prerequisites.join(', ')}`) : null,
+            h('p', { className: 'soulheart-source-copy' }, L('确认后才会写入并启用；取消不会改变现状。', 'Only confirmation writes and enables this. Cancel leaves the current state unchanged.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyPreview }, L('确认并启用', 'Confirm and enable')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: cancelPreview }, L('取消预览', 'Cancel preview')))) : null) : null,
+        view && pendingWishes.length ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('Agent 的反向提案', 'Agent proposals')),
+          pendingWishes.map((wish) => h('div', { key: wish.id, className: 'soulheart-source-copy' },
+            h('p', null, `${wish.reason || L('调整自主生活规则', 'Adjust life rules')} · ${(wish.permissions || []).join(', ')}`),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setForm(makeForm(wish.policy)); setWishEditId(wish.id); setNotice(L('提案已装入表单；修改并预览后可按当前表单批准。', 'Proposal loaded into the form; edit, preview, then approve with the form.')); } }, L('载入调整…', 'Load to adjust…')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => decideWish(wish.id, 'defer') }, L('暂缓 1 小时', 'Defer 1 hour')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => decideWish(wish.id, 'reject') }, L('拒绝', 'Reject')))))) : null,
+        view && activeDrafts.length ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('待确认的 F 日记草稿', 'Pending F diary drafts')),
+          activeDrafts.map((draft) => h('div', { key: draft.id, className: 'soulheart-source-copy' },
+            h('p', null, `${draft.title || draft.id} · ${L('尚未写入正式日记', 'not in F diary yet')}`),
+            h('p', null, String(draft.body || '').slice(0, 300)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => confirmDraft(draft.id) }, L('确认写入 F', 'Confirm to F')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => cancelDraft(draft.id) }, L('取消草稿', 'Cancel draft')))))) : null,
+        view?.recent?.length ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('最近活动与未行动原因', 'Recent activity and no-action reasons')),
+          view.recent.slice(-8).reverse().map((entry) => h('p', { key: entry.id, className: 'soulheart-source-copy' },
+            `${formatDateTime(entry.atUtcMs, lang)} · ${entry.kind} · ${entry.outcome} · ${entry.reason || '—'}`))) : null,
+        view?.dreams?.length ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('模拟梦境记录（不是事实）', 'Simulated dream records (not fact)')),
+          view.dreams.slice(-3).reverse().map((dream) => h('p', { key: dream.id, className: 'soulheart-source-copy' }, dream.text))) : null);
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -5743,6 +6014,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const isMood = activeTab === 'mood';
       const isDiary = activeTab === 'diary';
       const isAutonomy = activeTab === 'autonomy';
+      const isLife = activeTab === 'life';
       const isG = activeTab === 'g';
       const isH = activeTab === 'h';
       const isJ = activeTab === 'j';
@@ -5790,6 +6062,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               onClick: () => setTab('autonomy'),
             }, t('tab.autonomy')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-life', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isLife, 'aria-controls': 'soulheart-tab-life',
+              onClick: () => setTab('life'),
+            }, t('tab.life')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-g', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isG, 'aria-controls': 'soulheart-tab-g',
               onClick: () => setTab('g'),
@@ -5831,6 +6108,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                     ? h(DiaryPanel, { t, lang, call, data, onRefresh })
                     : isAutonomy
                       ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
+                    : isLife
+                      ? h(LifePanel, { t, lang, data, call, onRefresh })
                     : isG
                       ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
                     : isH

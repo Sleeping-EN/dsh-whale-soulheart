@@ -297,11 +297,13 @@ export function createGProactiveService({
     const policy = state.policies[key];
     if (!policy || policy.authorization.status !== 'active' || policy.authorization.version !== policyVersion) return { ok: false, reason: 'authorization-changed' };
     if (stopBarriers.has(key)) return { ok: false, reason: 'stop-pending' };
+    const reviewCandidates = group.candidates.filter((candidate) => candidate.source === 'delegated-timed-review');
+    if (reviewCandidates.length === 0) return { ok: true };
     const source = await readSource(scope);
     if (!source.ok) return { ok: false, reason: source.reason ?? 'source-unavailable' };
     if (source.blocked) return { ok: false, reason: source.reason };
     const byId = new Map(source.reviews.map((review) => [review.id, review]));
-    for (const candidate of group.candidates) {
+    for (const candidate of reviewCandidates) {
       const review = byId.get(candidate.eventId);
       if (!review || review.dueAtUtcMs !== candidate.dueAtUtcMs || review.createdAtUtcMs !== candidate.createdAtUtcMs) return { ok: false, reason: 'source-changed' };
     }
@@ -385,10 +387,15 @@ export function createGProactiveService({
       return { ok: false, code: fallback.outcome === 'drop' ? 'g-delivery-dropped' : 'g-delivery-deferred', reason: fallback.reason, retryAtUtcMs: fallback.retryAtUtcMs ?? null, persisted: true, pending: false };
     }
     const preDelivery = stateGuard(); if (preDelivery) return { ok: false, code: preDelivery.code, pending: true, persisted: true };
+    const primaryCandidate = groupCandidates[0];
     const baseReminder = {
       id: reminderId, scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
-      contextAudience: scope.contextAudience, channel: policy.channel, kind: 'timed-review-due',
+      contextAudience: scope.contextAudience, channel: policy.channel,
+      kind: typeof primaryCandidate?.kind === 'string' && primaryCandidate.kind ? primaryCandidate.kind : 'timed-review-due',
       sourceRefs: groupCandidates.map((item) => item.sourceRef ?? { kind: 'f-timed-review', id: item.eventId }),
+      ...(primaryCandidate?.title ? { title: primaryCandidate.title } : {}),
+      ...(primaryCandidate?.summary ? { summary: primaryCandidate.summary } : {}),
+      ...(Array.isArray(primaryCandidate?.sourceIds) ? { sourceIds: [...primaryCandidate.sourceIds] } : {}),
       dueAtUtcMs: Math.min(...groupCandidates.map((item) => item.dueAtUtcMs)), storedAtUtcMs: clock(),
       authorizationVersion: policy.authorization.version, groupId,
     };
@@ -738,6 +745,78 @@ export function createGProactiveService({
         previewOnly: true, written: false, sent: false, source: 'synthetic', channel: policy.channel };
     });
   }
+  /**
+   * 4.10 share candidate: the coordinator has already validated its J source.
+   * G still independently applies quiet windows, cadence, limits, dedupe and
+   * the real local-reminder-center delivery path.
+   */
+  function submitShareCandidate(scopeInput, input = {}) {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const key = gScopeKey(scope); const policy = state.policies[key];
+      if (!policy) return fail('g-not-enabled');
+      const phase = phaseFor(policy, key);
+      if (phase !== 'active') return fail(phase === 'stop-pending' ? 'g-stop-pending' : 'g-not-active');
+      if (!isText(input?.eventId)) return fail('g-share-event-id-required');
+      const nowMs = clock();
+      const dueAtUtcMs = Number.isFinite(input?.dueAtUtcMs) ? input.dueAtUtcMs : nowMs;
+      const expiresAtUtcMs = Number.isFinite(input?.expiresAtUtcMs) ? input.expiresAtUtcMs : nowMs + policy.dueWindowMinutes * 60 * 1000;
+      const candidate = {
+        ...input, id: typeof input?.id === 'string' && input.id ? input.id : newId('gcand_share'),
+        source: 'autonomous-share', workspaceId: scope.workspaceId, sessionId: scope.sessionId,
+        contextAudience: scope.contextAudience, channel: policy.channel,
+        category: 'autonomous-share', mergeGroup: null, kind: typeof input?.kind === 'string' && input.kind ? input.kind : 'learning-share',
+        dueAtUtcMs, expiresAtUtcMs, createdAtUtcMs: Number.isFinite(input?.createdAtUtcMs) ? input.createdAtUtcMs : nowMs,
+        authorizationVersion: policy.authorization.version,
+        sourceRef: { kind: 'autonomous-share', id: input.eventId },
+      };
+      const context = buildContext(key, policy, nowMs, { autonomyResting: await autonomyResting() });
+      const evaluation = evaluateGProactive({ candidates: [candidate], policy, context });
+      if (!evaluation.ok) return fail('g-evaluate-failed');
+      const decision = evaluation.decisions[0] ?? { candidateId: candidate.id, outcome: 'block', reason: 'no-decision' };
+      if (decision.outcome !== 'communicate' && decision.outcome !== 'merge') {
+        const next = clone(state);
+        const changed = logNoDelivery(next, key, [decision], new Map([[candidate.id, candidate]]), nowMs);
+        if (changed) {
+          next.revision += 1;
+          try { persist(next); } catch (error) { return { ok: false, code: persistCode(error), reason: decision.reason, decision, delivered: false }; }
+        }
+        return { ok: true, delivered: false, decision, reason: decision.reason,
+          retryAtUtcMs: decision.retryAtUtcMs ?? null,
+          terminal: decision.outcome === 'drop' || decision.outcome === 'block' };
+      }
+      const delivered = await deliverGroup(scope, key, policy, [decision], new Map([[candidate.id, candidate]]), decision);
+      if (delivered.ok) return { ok: true, delivered: true, reminderId: delivered.reminderId ?? null, decision: { ...decision, outcome: 'communicate' } };
+      return { ok: true, delivered: false, decision: { ...decision, outcome: decision.outcome === 'communicate' ? 'wait' : decision.outcome },
+        reason: delivered.reason ?? delivered.code ?? 'g-delivery-deferred', retryAtUtcMs: delivered.retryAtUtcMs ?? null,
+        terminal: false, reminderId: delivered.reminderId ?? null };
+    });
+  }
+  /** Cancel reminders/reservations tied to one invalidated 4.10 share source. */
+  function withdrawShare(scopeInput, input = {}, reason = 'source-revoked') {
+    return exclusive(async () => {
+      const bad = invalid(); if (bad) return bad;
+      const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const key = gScopeKey(scope); const eventId = typeof input === 'string' ? input : input?.eventId;
+      if (!isText(eventId)) return fail('g-share-event-id-required');
+      const nowMs = clock(); const next = clone(state); let changed = false;
+      for (const reminder of next.reminders) {
+        if (reminder.scopeKey !== key || ['cancelled', 'dismissed'].includes(reminder.status)) continue;
+        if (!(Array.isArray(reminder.sourceRefs) && reminder.sourceRefs.some((ref) => ref?.kind === 'autonomous-share' && ref.id === eventId))) continue;
+        reminder.status = 'cancelled'; reminder.invalidatedAtUtcMs = nowMs; reminder.invalidatedReason = reason; changed = true;
+        appendEvent(next, { scopeKey: key, eventId, candidateId: null, decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id });
+      }
+      for (const reservation of next.reservations) {
+        if (reservation.scopeKey !== key || reservation.eventId !== eventId || !['reserved', 'unknown'].includes(reservation.status)) continue;
+        reservation.status = 'cancelled'; reservation.reason = reason; reservation.cancelledAtUtcMs = nowMs; changed = true;
+      }
+      if (!changed) return { ok: true, changed: false, eventId };
+      next.revision += 1;
+      try { persist(next); } catch (error) { return { ok: false, code: persistCode(error), changed: false }; }
+      return { ok: true, changed: true, eventId };
+    });
+  }
   function view(scopeInput) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
@@ -750,7 +829,7 @@ export function createGProactiveService({
   }
   function dispose() { runtime.disposed = true; previews.clear(); }
   return {
-    view, previewPolicy, applyPolicyPreview, syntheticPreview,
+    view, previewPolicy, applyPolicyPreview, syntheticPreview, submitShareCandidate, withdrawShare,
     pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey,

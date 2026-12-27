@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -388,6 +388,43 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['j.learningProposals'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposals(scope.scope, { status: payload?.status ?? null }) : scope; };
               handlers['j.learningProposalApprove'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposalApprove(scope.scope, payload?.proposalId, payload ?? {}) : scope; };
               handlers['j.learningProposalReject'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposalReject(scope.scope, payload?.proposalId, payload?.reason) : scope; };
+            }
+            if (autonomousLife) {
+              const lifeScope = async (payload) => {
+                const raw = payload?.scope ?? payload;
+                if (!raw || typeof raw.workspaceId !== 'string' || typeof raw.sessionId !== 'string') return failLifeScope('life-scope-required');
+                if (typeof diaryScope !== 'function') return { ok: true, scope: { workspaceId: raw.workspaceId, sessionId: raw.sessionId, contextAudience: 'owner' } };
+                const checked = await diaryScope({ workspaceId: raw.workspaceId, sessionId: raw.sessionId, contextAudience: 'owner' });
+                return checked?.ok ? checked : failLifeScope(checked?.code ?? 'life-scope-denied');
+              };
+              const failLifeScope = (code) => ({ ok: false, code });
+              const withLifeScope = (work) => async (payload) => {
+                const scoped = await lifeScope(payload); if (!scoped.ok) return scoped;
+                return work(scoped.scope, payload);
+              };
+              handlers['life.view'] = withLifeScope(async (scope) => autonomousLife.viewState(scope));
+              handlers['life.policyPreview'] = withLifeScope(async (scope, payload) => autonomousLife.previewPolicy(scope, { policy: payload?.policy, preset: payload?.preset }));
+              handlers['life.wishTextPreview'] = withLifeScope(async (scope, payload) => autonomousLife.previewWishText(scope, { text: payload?.text }));
+              handlers['life.policyApply'] = withLifeScope(async (scope, payload) => autonomousLife.applyPolicyPreview(scope, {
+                previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm,
+              }));
+              handlers['life.previewCancel'] = withLifeScope(async (scope, payload) => autonomousLife.cancelPreview(scope, payload?.previewId));
+              handlers['life.pause'] = withLifeScope(async (scope, payload) => autonomousLife.pause(scope, { confirm: payload?.confirm }));
+              handlers['life.resume'] = withLifeScope(async (scope, payload) => autonomousLife.resume(scope, { confirm: payload?.confirm }));
+              handlers['life.cancel'] = withLifeScope(async (scope, payload) => autonomousLife.cancel(scope, { confirm: payload?.confirm }));
+              handlers['life.undo'] = withLifeScope(async (scope, payload) => autonomousLife.undoLastChange(scope, { confirm: payload?.confirm }));
+              handlers['life.wishPropose'] = withLifeScope(async (scope, payload) => autonomousLife.proposeWish(scope, {
+                policy: payload?.policy, preset: payload?.preset, source: payload?.source, reason: payload?.reason,
+              }));
+              handlers['life.wishDecide'] = withLifeScope(async (scope, payload) => autonomousLife.wishDecide(scope, {
+                wishId: payload?.wishId, decision: payload?.decision, modifications: payload?.modifications,
+                confirm: payload?.confirm, deferUntilUtcMs: payload?.deferUntilUtcMs,
+              }));
+              handlers['life.reconcile'] = withLifeScope(async (scope) => autonomousLife.reconcileShares(scope));
+              handlers['life.confirmDraft'] = withLifeScope(async (scope, payload) => autonomousLife.confirmDraft(scope, {
+                draftId: payload?.draftId, confirm: payload?.confirm,
+              }));
+              handlers['life.cancelDraft'] = withLifeScope(async (scope, payload) => autonomousLife.cancelDraft(scope, { draftId: payload?.draftId }));
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

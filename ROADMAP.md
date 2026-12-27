@@ -2,6 +2,8 @@
 
 ## Current status
 
+The current candidate is **4.10.0** (not yet published; autonomous life and cross-module coordination, phase 1, partially implemented; awaiting independent review). It adds an A-opportunity-driven life coordinator with separately confirmed permissions, J learning/share candidates, F drafts, G local reminders, C Agent-state influence and simulated dreams; see [4.10.0 candidate notes](docs/4.10/4.10.0-release-notes.md) and the [4.10.0 candidate user guide](docs/4.10/4.10.0-user-guide.md). The public stable release remains **4.9.1**.
+
 The current stable release is **4.9.1** (released 2026-12-27; a documentation-consistency patch: it fixes the 4.9.0 Wiki snapshot and makes the current snapshot part of release-status checking; no runtime change). See [4.9.1 Release Notes](docs/4.9/4.9.1-release-notes.md), [4.9.1 User Guide](docs/4.9/4.9.1-user-guide.md) and the fixed [release workflow](docs/publishing.md).
 
 The previous stable release is **4.9.0** (released 2026-12-27; J knowledge, on-demand verification and self-directed learning, phase 1; partially implemented). J has an independent local knowledge store, controlled import, explicit search/get/verify, scoped authorization, learning directions and sourced notes. V09, V11 and V12 remain partial; a complete knowledge ecosystem and production models are not connected. See [4.9.0 Release Notes](docs/4.9/4.9.0-release-notes.md), [4.9.0 User Guide](docs/4.9/4.9.0-user-guide.md) and the fixed [release workflow](docs/publishing.md).

@@ -151,9 +151,9 @@ export function createJKnowledgeService({ dataDir, now = () => Date.now(), openS
   }
   function learningList(scope) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.listLearningDirections(scope); }
   function learningSetStatus(scope, directionId, status) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.setLearningDirectionStatus(scope, directionId, status); }
-  function learningRun(scope, { directionId, trigger = 'manual' } = {}) {
+  function learningRun(scope, { directionId, trigger = 'manual', eventId = null } = {}) {
     const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d;
-    return store.learningRun(scope, { directionId, trigger, modelAdapter: modelAdapter && modelAdapter.costBound === true ? modelAdapter : null });
+    return store.learningRun(scope, { directionId, trigger, eventId, modelAdapter: modelAdapter && modelAdapter.costBound === true ? modelAdapter : null });
   }
   function learningNotes(scope, opts = {}) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.listNotes(scope, opts); }
   function learningNoteAdd(scope, input) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.addNote(scope, input); }

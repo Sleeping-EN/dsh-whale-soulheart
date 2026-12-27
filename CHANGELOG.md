@@ -2,7 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.9.1**、上一正式版 **4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前候选 **4.10.0**（尚未正式发布）、当前正式版 **4.9.1**、上一正式版 **4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.10.0] - 2026-12-27
+
+> **候选，尚未正式发布；等待独立专项复审。** 新增“自主生活与跨模块协同”第一阶段（部分实现）：A 的一次内部心跳机会最多驱动一项已授权活动；许愿式规则预览/权限/预算/暂停撤销，J 已确认方向学习与带来源分享候选，F 确认式日记草稿，G 本地提醒，C Agent 自身状态只读影响选择与模拟梦境记录。默认关闭；不新增 K，不新建调度器，不自动注入/联网/调用付费模型。详见 [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md)、[4.10.0 用户指南](docs/4.10/4.10.0-user-guide.md) 与 [4.10.0 验证记录](docs/4.10/4.10.0-verification.md)。
 
 ## [4.9.1] - 2026-12-27
 

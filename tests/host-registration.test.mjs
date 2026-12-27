@@ -81,7 +81,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
   }
 }
 
-test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F diary, H memory and J knowledge tools and disposes them', async () => {
+test('Host apply registers the setup, mood, heartbeat, persona, F diary, H memory, J knowledge and autonomous-life tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -110,6 +110,7 @@ test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F dia
       'soulheart_j_knowledge_list_scopes', 'soulheart_j_knowledge_search',
       'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify',
       'soulheart_j_learning_propose',
+      'soulheart_life_wish_propose',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -138,7 +139,7 @@ test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F dia
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 56);
+    assert.equal(run.stats.toolDisposals, 57);
   });
 });
 
@@ -308,6 +309,45 @@ const preview = await call('g.policyPreview', { ...scope, policy: draft });
     assert.equal((await call('g.view', scope)).phase, 'stopped');
     const stoppedResume = await call('g.resume', { ...scope, confirm: true, authorizationVersion: stopped.authorization.version });
     assert.equal(stoppedResume.ok, false); assert.equal(stoppedResume.code, 'g-preview-required');
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.10 Host RPC: life scope is Host-derived, presets preview without granting, confirmation applies and pause/resume/cancel are explicit', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-4.10-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      const snapshot = await call('snapshot');
+      assert.ok(snapshot.autonomousLife?.ok, 'snapshot exposes autonomousLife');
+      assert.equal(snapshot.autonomousLife.phase, 'off');
+      assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
+      const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
+      assert.equal((await call('life.view', { scope })).ok, true);
+      assert.equal((await call('life.policyPreview', { preset: 'explore' })).code, 'life-scope-required');
+      assert.equal((await call('life.policyPreview', { scope: { ...scope, workspaceId: 'not-a-host-workspace' }, preset: 'explore' })).code, 'diary-scope-denied');
+      const preview = await call('life.policyPreview', { scope, preset: 'quiet-companion' });
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.ok(preview.preview.permissions.includes('f:review'));
+      assert.equal((await call('life.view', { scope })).phase, 'off', 'preview grants nothing');
+      assert.equal((await call('life.policyApply', { scope, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: false })).code, 'life-confirm-required');
+      const applied = await call('life.policyApply', { scope, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+      assert.equal(applied.ok, true, JSON.stringify(applied));
+      assert.equal((await call('life.view', { scope })).phase, 'active');
+      assert.equal((await call('life.pause', { scope, confirm: true })).phase, 'paused');
+      assert.equal((await call('life.resume', { scope, confirm: true })).phase, 'active');
+      assert.equal((await call('life.cancel', { scope, confirm: true })).phase, 'off');
+      assert.equal((await call('life.view', { scope })).phase, 'off');
     } finally { await run.disposeAll(); }
   });
 });

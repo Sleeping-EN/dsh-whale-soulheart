@@ -264,7 +264,7 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.9.0";
+const VERSION = "4.9.1";
 const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;

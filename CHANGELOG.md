@@ -2,7 +2,16 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.9.0**、上一正式版 **4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.9.1**、上一正式版 **4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.9.1] - 2026-12-27
+
+> **已正式发布。** 文档一致性补丁：修正 `docs/4.9/wiki-scope-and-status.md` 的当前版本文字与缺失 J 条目；将当前 Wiki 快照纳入 release-status 检查并添加回归测试；无运行时、协议或数据变更。详见 [4.9.1 Release Notes](docs/4.9/4.9.1-release-notes.md)、[4.9.1 用户指南](docs/4.9/4.9.1-user-guide.md) 与 [4.9.1 验证记录](docs/4.9/4.9.1-verification.md)。
+
+### Fixed
+
+- 4.9.0 发布包的 Wiki 快照仍写 4.8.0 当前正式版/A–I 且缺 J 条目；4.9.1 当前文档与包更正（4.9.0 发布制品保持不可变）。
+- released 检查覆盖当前 docs/4.9 Wiki 快照，并新增当前快照候选措辞回归。
 
 ## [4.9.0] - 2026-12-27
 

@@ -115,3 +115,16 @@ test('Document Mode must keep a DSH prompt even when standalone file tooling wor
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Document Mode 需要直接交给 DSH/);
 });
+
+test('released status checks the current Wiki snapshot for stale candidate wording', () => {
+  const wikiFile = 'docs/4.9/wiki-scope-and-status.md';
+  const readFile = (file) => {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/');
+    const text = fs.readFileSync(file, 'utf8');
+    return rel === wikiFile ? text + '\n当前候选\n' : text;
+  };
+  const released = checkReleaseStatus({ readFile });
+  assert.equal(released.stage, 'released');
+  assert.equal(released.ok, false);
+  assert.ok(released.issues.some((issue) => issue.includes(wikiFile) && issue.includes('candidate wording')));
+});

@@ -1406,7 +1406,7 @@ export function createContinuityService({
     });
     const dependencies = [
       { kind: 'plugin', name: 'dsh-whale-soulheart', minimum: '4.11.0', detail: 'required to import/apply in DSH; the offline JSON reader needs no plugin' },
-      { kind: 'host', name: 'DeepSeek Harness', minimum: '^0.3.0-rc.4', detail: 'compatibility is evaluated independently; DSH 0.4.0-rc.1 is not claimed' },
+      { kind: 'host', name: 'DeepSeek Harness', minimum: '^0.3.0-rc.4 || 0.4.0-rc.1', detail: 'Windows Host evidence: DSH 0.3.0-rc.5 and 0.4.0-rc.1; rc.4 support retained; other 0.4 versions are not claimed' },
       { kind: 'source-modules', name: 'F/J/C/H/life', detail: 'uncopied local references require their original module store and access on the target device' },
     ];
     const recoveryInstructions = lang === 'en'
@@ -1421,7 +1421,7 @@ export function createContinuityService({
       : [
         '无需插件即可阅读开放 JSON（examples/continuity-offline-reader.mjs），也可阅读 Markdown 可读投影。',
         '信任内容前同时核对导出完整性摘要与快照完整性摘要。',
-        '在 DSH 0.3 与环境兼容的 Soulheart 4.11 中预览导入；副本因无法核对来源而保持隔离，必须由用户逐项明确确认。',
+        '在 DSH 0.3/0.4 与环境兼容的 Soulheart 4.11 中预览导入；副本因无法核对来源而保持隔离，必须由用户逐项明确确认。',
         '目标档案会重新核对冲突与授权，绝不覆盖冲突内容或新墓碑。',
         '应用只写入 I 人设/偏好与 H 记忆；不恢复 A/G 心跳、主动沟通、工具或模型调用权限。',
         '离线副本无法保证远程擦除；未携带副本的本地引用在跨设备后可能缺失。',

@@ -2,7 +2,29 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.11.0**、上一正式版 **4.10.0**、更早正式版 **4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前候选 **4.11.1**、当前正式版 **4.11.0**、上一正式版 **4.10.0**、更早正式版 **4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.11.1] - 2026-12-28
+
+> **候选，尚未正式发布。** DSH 双版本兼容专项：保留 DSH 0.3.0-rc.4 / rc.5 的既有支持，仅精确新增经实机验证的 DSH 0.4.0-rc.1 兼容，不扩展业务功能。真实 Host 验收使用 Windows 上的 DSH 0.3.0-rc.5 与 0.4.0-rc.1；rc.4 本轮未重跑实机，其他 0.4 版本不声明。详见 [4.11.1 Release Notes](docs/4.11/4.11.1-release-notes.md)、[4.11.1 用户指南](docs/4.11/4.11.1-user-guide.md) 与 [4.11.1 验证记录](docs/4.11/4.11.1-verification.md)。
+
+### Changed
+
+- **DSH 双版本兼容**：`engines.dsh` 从 `^0.3.0-rc.4` 精确扩展为 `^0.3.0-rc.4 || 0.4.0-rc.1`，Node.js 仍为 ≥22；0.4 侧只接受经过实际验证的 0.4.0-rc.1，不宣称 rc.2、0.4.0 正式版或整个 0.4 系列，其他平台未实测。
+- **工作区 v3 与身份保持**：读取默认环境主目录以兼容 DSH 0.4 去掉 `workspace.path` 的变化；首次在 0.4 加载时以 `$DSH_HOME/soulheart/workspace-bindings.json` 持久关联 DSH 工作区 ID 与 Soulheart 逻辑工作区 ID / 旧根目录。同一工作区添加、移除或重排目录保持逻辑身份；独立工作区不借用旧档；共享主目录、绑定不可读或根目录无法解析时 fail-closed，不以空档替代，相关自动活动暂停。该绑定不授予任何权限。
+- **Session 归属与计时器**：DSH 0.4 的 Session 按宿主记录的工作区 ID 解析，不再用当前目录猜测归属；0.3 保留旧目录行为。计时器优先读取 `std:timer`，旧宿主回退 `timer`。没有新增业务功能、调度器或模型调用。
+- **升级与回退**：文档补充先升级插件再升级宿主（推荐）、先升级宿主后被跳过并更新插件、迁移前备份、0.4 迁移 v3 后不交回 0.3 直接写入、插件回退到 4.11.0 以及宿主降级只用升级前隔离副本。连续性导出的运行时说明同步为双版本实测范围。
+- **兼容矩阵与入口文档**：新增中英文 DSH 兼容矩阵；README、文档导航、版本规则、路线图、模块状态、Wiki 源稿和 CHANGELOG 切换为 4.11.1 候选；公开正式版保持 4.11.0，A–J 模块阶段不变。
+
+### Added
+
+- `src/host/host-timer.js` 与 DSH 0.4 计时器兼容测试；工作区 v3 的身份、多目录、同主目录与损坏绑定回归测试。
+- `maintenance/dsh-compatibility-matrix.md` / `.en.md`、`docs/4.11/4.11.1-*` 用户指南、Release Notes 与验证记录。
+
+### Verification
+
+- C01–C10 的最终实测宿主、最终候选 tgz 身份、证据路径与未测项见 [4.11.1 验证记录](docs/4.11/4.11.1-verification.md) 与包外候选回执；不以设计或版本声明代替实装证据。
+- 保留 4.11.0 的全部边界：真实跨模型效果未验证，自然语言快捷语句仍为确定性关键词匹配，Q424 保持 P00，不启动 4.12，不实现 Q424。
 
 ## [4.11.0] - 2026-12-28
 

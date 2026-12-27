@@ -1,50 +1,60 @@
-# DSH Compatibility Matrix — Soulheart 4.0.1
+# DSH 兼容矩阵 — Soulheart 4.11.1（候选）
 
-日期：2026-12-20。审查对象 `bf1cacb`（公开 4.0.1）。  
-**状态图例：** VERIFIED = 实际跑过并记录；ALLOWED_UNVERIFIED = 团队明确接受风险且允许安装但未验证；UNSUPPORTED = 不支持；UPGRADE_REQUIRED = 版本不满足需升级；NEEDS_EVIDENCE = 证据不足以分类。
+日期：2026-12-28。审查对象：待复审的 4.11.1 DSH 双版本兼容专项候选；当前公开正式版仍为 4.11.0。最终候选 tgz 的身份、实测结果与证据位置见包外交付回执和 [4.11.1 验证记录](../docs/4.11/4.11.1-verification.md)。
 
-## 当前可声明的事实
+**状态：** VERIFIED = 在对应真实 Host 上安装、启动并记录；RETAINED = 保留既有支持并核对声明，但本轮未重跑该版本实机；ALLOWED_UNVERIFIED = 版本范围接受但未做版本级实测；UNSUPPORTED = 版本声明拒绝；NEEDS_EVIDENCE = 证据不足。
 
-- Soulheart `package.json:18`：`engines.dsh = "0.3.0-rc.4"`，`engines.node = ">=22"`。DSH 官方 dsh-doc `dsh-version.md`：安装和激活检查 `engines.dsh`；存在时由它单独决定；不满足返回 `incompatible-version`，带 `runtimeVersion` 与 `requirements`。
-- 当前真实 DSH `Runtime.getVersion` = `0.3.0-rc.4`（本次审查环境）。
-- Node semver 实测该范围对 `0.3.0-rc.3` 为 false，对 `0.3.0-rc.4` 为 true。
-- 官方对比：npm `@deepseek-ai/dsh` rc.3 vs rc.4 除 package.json 完全一致；GitHub tag compare 300 文件里非 package/锁/CHANGELOG 只有 5 个（终端卡片模型、测试、README），`dsh-plugin-manager`、`dsh-base`、`dsh-web-app`、directory-picker、RPC/lifecycle 相关文件仅版本号变化。Release Notes 只提到 rc.4 Bash `description` 兼容性。
-- 这支持“rc.3→rc.4 的插件 API 面未观察到变化”，**不**等于“Soulheart 在 rc.3 已通过测试”。目前没有 rc.3 运行、安装、UI、读写/恢复的实际执行记录。
+## 当前声明
 
-## 建议的声明矩阵（待团队审定；不是当前发布承诺）
+- `package.json` 的 `engines.node = ">=22"`，`engines.dsh = "^0.3.0-rc.4 || 0.4.0-rc.1"`。
+- DSH 安装/激活只由 `engines.dsh` 单独决定。DSH 的兼容性判断使用 `semver.satisfies(runtimeVersion, range, { includePrerelease: true })`。
+- 本轮真实 Host：Windows x64 上的 DSH **0.3.0-rc.5** 与 **0.4.0-rc.1**；宿主运行时自带 Node.js **v24.22.3**，系统 Node.js **v24.21.0**。0.4 插件管理器的版本解析依赖 `semver 7.8.6`。
+- 0.4 侧只精确新增 `0.4.0-rc.1`；不宣称 `0.4.0-rc.2`、`0.4.0` 正式版、`0.4.1` 或整个 0.4 系列。0.3 侧保留原有范围支持的版本，但范围接纳不等于逐版本实机验收。
 
-| DSH 版本 | 当前 4.0.1 | 证据 | 建议状态 / 行动 |
+## 版本矩阵
+
+| DSH 版本 | Windows 真实 Host | `engines.dsh` | 证据与限制 |
 | --- | --- | --- | --- |
-| 0.3.0-rc.4 / Windows | 允许安装；此前发布验证与本次审查环境实际运行 | 4.0.0/4.0.1 发布记录；本次 `getVersion`、semver；此前隔离安装与 UI | VERIFIED。维护此基线；每次 RC 升级重跑 canary |
-| 0.3.0-rc.4 / Linux / macOS | 当前 engines 允许（range 不含平台） | 无此平台 4.0.1 运行记录（CI Linux 单测不等于 Desktop 兼容） | NEEDS_EVIDENCE；不要写成已支持平台，UI/文档需诚实说明仅 Windows 验证 |
-| 0.3.0-rc.3 / Windows | 当前被 `engines.dsh` 拒绝（semver false） | 官方 compare 无相关 API 改动；无 rc.3 实机安装/运行 | NEEDS_EVIDENCE → 候选 ALLOWED_UNVERIFIED，仅在完成 rc.3 canary 后改范围；否则 UPGRADE_REQUIRED，不得称“必不兼容” |
-| 0.3.0-rc.1 / rc.2 / alpha | 当前被拒绝 | 未逐版本比较；无测试 | UPGRADE_REQUIRED（不在支持范围）；不要推广 |
-| 0.3.0 正式版 / 0.3.1 / 更高 | 当前被精确范围拒绝 | 若改 `^0.3.0-rc.4` 等范围会接受未逐一验证的版本；官方文档提醒 prerelease 范围行为 | NEEDS_EVIDENCE；不在当前范围。后续可用 DSH 官方 semver 范围表达下界，但要明确后续未逐条验证 |
-| 0.2.x 及更早 | 当前被拒绝 | 未比较 | UNSUPPORTED（本轮不扩张） |
-| DSH 没装/启动失败 | 无法到达插件检查 | — | 升级/安装前置，解释错误；不能安装成功当运行成功 |
+| 0.2.x、0.3.0-rc.3 及更早 | 不接受 | 拒绝 | 低于既有 `^0.3.0-rc.4` 下界；不纳入支持。 |
+| 0.3.0-rc.4 / Windows | RETAINED；本轮未重跑实机 | 接受 | 既有 4.0.1/4.10 等的 0.3 接口与范围保留；本轮核对相关接口无新增调用点，但最终 4.11.1 tgz 未在该版本实机安装。 |
+| 0.3.0-rc.5 / Windows | **VERIFIED** | 接受 | C01–C08 的旧宿主路径使用最终候选 tgz 实装；升级、往返回退与计时器证据见验证记录。 |
+| 0.3.0 正式版、0.3.x 后续版本 | ALLOWED_UNVERIFIED | 接受 | 既有 `^0.3.0-rc.4` 范围在 `includePrerelease: true` 下继续接纳；本轮未对这些版本做 Host 安装或运行，不作逐版本声明。 |
+| 0.4.0-rc.1 / Windows | **VERIFIED** | 接受 | 最终候选 tgz 用 0.4 插件管理器正常安装、启动、重启；旧档、多目录、工具、提示和计时器等按 C01–C08 记录。 |
+| 0.4.0-rc.2、0.4.0-rc.3、0.4.0 正式版 | UNSUPPORTED | 拒绝 | 不被精确范围 `0.4.0-rc.1` 接纳，也不被旧 `^0.3.0-rc.4` 接纳；由实际 0.4.0-rc.1 运行时的兼容性解析器核对。未运行这些版本本身。 |
+| 0.4.1-rc.1、0.4.1、0.5.0-rc.1 | UNSUPPORTED | 拒绝 | 同上，仅在 0.4.0-rc.1 运行时的解析器上核对。 |
+| Linux / macOS | NEEDS_EVIDENCE | 范围不区分平台 | 本轮没有非 Windows 的真实 Host 或 UI 实装记录；CI Linux 单测不等于 Desktop 兼容。 |
 
-## 兼容范围表达方式
+### C09：实际解析器核对
 
-DSH 官方 `dsh-version.md` 要求在 `engines.dsh` 用 SemVer range；以运行版本作为下界并原样保留 prerelease，例如 `^0.2.2-alpha.2` 接受 `0.2.2-rc.1`/`0.2.2`/`0.2.9`，但不接受 `0.3.0`。对于 0.3.0，`^0.3.0-rc.4` 语义上接受 `0.3.0-rc.4`、`0.3.0` 以及 0.3.x 之后版本（上限 <0.4.0）；这会自动接纳尚未实测的 rc.5/patch，所以**范围放宽必须在 canary 与支持矩阵配套之后**。兼容矩阵能表达“已验证/未验证”，`engines.dsh` 本身不能，安装器和文档需要补充。
+用 DSH 0.4 和 0.3 安装内各自的 `dsh-app-boot.evaluatePluginCompatibility`（两者均带 `includePrerelease: true`）及 0.4 的 `semver 7.8.6` 对同一份插件 manifest 做交叉核对，结果一致：
 
-## 安装失败提示提议
+- 新范围保留旧 `^0.3.0-rc.4` 接纳的全部测试版本（含 rc.4、rc.5）；`0.3.0-rc.3` 在两个范围下都被拒绝。
+- 新范围接受 `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-rc.1`；拒绝 `0.4.0-rc.2`、`0.4.0-rc.3`、`0.4.0`、`0.4.1-rc.1`、`0.4.1`。
+- 原版 4.11.0 的 `^0.3.0-rc.4` 在 0.4.0-rc.1 运行时被判定不满足；这解释了 DSH 0.4 跳过/拒绝原版 4.11.0 的 `incompatible-version`，也说明不能靠放宽声明代替真实运行验证。
+- 证据：QA `evidence/C09-range-matrix.json`（实际 semver 7.8.6、两个 Host 的 evaluator 与 14 个运行时版本逐行结果）。最终 tgz 在两台真实 Host 的接受情况另见 C01/C09 实装记录。
 
-- 在 plugin detail/安装前状态里显示：当前 DSH version、required range、`incompatible-version` 的含义。
-- 用人类语言给出“请将 DSH 升级到 0.3.0-rc.4 或查看兼容矩阵（链接）”，不要只说 generic failure。
-- 如果将来允许 `ALLOWED_UNVERIFIED`：安装前单独提示“此版本允许安装但未运行验证，遇到问题请报告”，不能与 VERIFIED 混成一档。
-- 错误码仍保留 `incompatible-version` + `runtimeVersion` + `requirements`，供 Agent 取得。
+## DSH 0.4 变化与 Soulheart 实际适配
 
-## 验证计划（4.0.2 前必须）
+| 变化 | 实际调用点 | 处理与限制 |
+| --- | --- | --- |
+| `workspace` 存储 v2→v3，`Workspace` 不再有 `path` | `c-mood-workspace.js` 的工作区清单、默认工作区、按会话解析和受信作用域 | 优先使用 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`；0.3 继续用 `workspace.path`。宿主自带迁移保留，不重复改写 `workspace.json`。 |
+| 工作区可含多个目录、重排主目录、同主目录可有多个工作区 | 逻辑工作区 id 与所有业务账本的 `workspaceId` | 首次 0.4 加载以旧主目录 hash 生成逻辑 id，并将 DSH 工作区 id 与逻辑 id/旧根持久化到 `workspace-bindings.json`；之后按 DSH 工作区 id 保持身份。共享主目录、损坏绑定或根目录不可解析时 fail-closed，不使用或新建替代档案。 |
+| Session 归属按 DSH 工作区 id，不再按 Session 当前目录 | `forSession`、`scopes`、`defaultDiaryScope` | 0.4 只按 `resolveBySession` / 记录的工作区 `sessionIds` 解析；不再用当前目录猜测归属。未记录归属的 Session 不借用其它工作区档案。0.3 保留旧行为。 |
+| 计时器服务键改为 `std:timer` | `host-timer.js` 的 `pickHostTimer` | 先取 `std:timer`，旧宿主回退 `timer`；二者都必须提供 `.timeout`。真实 0.4 宿主已通过 A 授权与到期路径核对。 |
+| Cordis 事件选项改变 | 扫描 `ctx.on/once` | Soulheart 无该调用点；无需适配，也不声称覆盖上游全部事件行为。 |
+| 工具注册、系统提示挂接与 Session 生命周期 | 既有 `ctx.inject(['tools'])`、`systemPrompt.section`、Host 快照与连续性作用域 | 未改业务协议；在最终 0.4 真实 Host 上用工具执行与提示组装探针核对，范围见验证记录。 |
+| 宿主真实上下文压缩 | 无 Soulheart 自建压缩器 | 真实压缩若需要付费模型不在本轮范围；只记录提示组装与既有模拟/回归证据，不宣称真实模型压缩效果。 |
 
-1. **rc.3 隔离 canary**（Windows，全新 DSH_HOME，独立 userData）：安装 Soulheart 4.0.2 候选包 -> 启用 -> 打开 Dashboard -> 未配置/已有 rhythm 读取 -> 写入/迁移/恢复 -> 失败注入 -> 卸载/重装。记录 DSH `getVersion`、Node、命令、结果、耗时、截图、hash。
-2. **rc.4 回归**：同脚本全套（当前基线），确保未坏。
-3. 如宣称其它 OS，另建真实 Desktop 验收（单测不能顶替）。
-4. 每次 DSH RC 发布：对比官方释出说明与高频 API 文件，重跑 canary，更新矩阵；未复跑不得把新版本标 VERIFIED。
-5. 4.1 Agent 安装前必须读取此矩阵并提示候选状态；安装失败给明确下一步。
+## 升级顺序与边界
 
-## 2026-12-24 addendum — DSH 0.3.0-rc.5
+- **推荐：** DSH 0.3 上先安装 4.11.1 → 退出宿主 → 升级到 0.4.0-rc.1 → 启动。
+- **已先升级宿主：** 0.4 跳过仍声明 `^0.3.0-rc.4` 的 4.11.0 并记录 `incompatible-version`，宿主自身将 workspace v2 迁到 v3；在 0.4 安装 4.11.1 后重启。首次加载建立身份绑定并读取旧档。不得用风险豁免代替兼容修复。
+- 0.4 迁移后的 `$DSH_HOME` 不交回 0.3 直接写入；宿主降级演练只用升级前隔离副本。旧宿主上的 4.11.1→4.11.0→4.11.1 插件往返单独验证，不冒充宿主降级。
+- 新宿主卸载、重启、重装与无重复提示挂接单独核对；旧档数据 ID/状态与最终包身份以验证记录和回执为准。
 
-- 当前运行 DSH：`0.3.0-rc.5`（`Runtime.getVersion`/`dsh --version`）；`package.json engines.dsh` 已从精确 `0.3.0-rc.4` 改为 **`^0.3.0-rc.4`**。
-- **rc.4 / Windows**：保持 VERIFIED（前序 A4 live run-20261223185331）。
-- **rc.5 / Windows：SMOKE_VERIFIED**（不是完整 UI 验收）：临时 `DSH_HOME` 的 sdk-minimal profile 经 `dsh plugin ... add` 安装成功、dump 含 Soulheart host 行、brief boot exit0/stderr空（2.5秒后 stdin EOF）；rc.5 A4 live（run-20261223191347）的 3 次合成心跳与独立拒绝原因/重载行为通过。见 `docs/evidence/dsh-rc5-compat/` 和 `docs/4.2/4.2.0-a4-live-heartbeat.md`。
-- 尚未逐项验证的范围：0.3.0 正式版、0.3.1、0.3.x 后续预发布、0.4.x、非 Windows 平台；semver 范围会接纳未来 0.3.x，但不等于逐版本验收。rc.5 的完整 Dashboard/Web UI/RPC 与真实用户场景未复测。
+## 沿用范围、未测与不做的事
+
+- 兼容不改变业务权限：I/H/F/J/C/A/G 的既有授权、数据边界与用户确认保持不变；`workspace-bindings.json` 只做身份关联。升级不恢复被撤销的执行授权，不自动重绑不可信目录。
+- 0.3.0-rc.4 实机未重跑；其他 0.3.x、所有非 Windows 平台、DSH 0.4.0-rc.2 及之后的 0.4 版本未实测且不在声明内。
+- 真实跨模型效果仍未验证；V06/Q424 边界不变。Q424 保持 P00 长期研究，不启动 4.12，不实现长期分支。
+- 自然语言快捷语句仍是确定性关键词匹配，不因 0.4 兼容变为通用自然语言理解。

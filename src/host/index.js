@@ -22,7 +22,7 @@ import { createRoutineService, defaultRoutineConfigPath } from './routine-servic
 import { createAHeartbeatService } from './a-heartbeat-service.js';
 import { createHostSessionAccess } from './a-session-context.js';
 import { createCMoodService } from './c-mood-service.js';
-import { createHostCMoodWorkspaceAccess, workspaceRootKey } from './c-mood-workspace.js';
+import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
 import { createSoulheartMoodTools } from './c-mood-tools.js';
 import { createPersonaService } from './persona-service.js';
 import { attachPersonaPrompt } from './persona-prompt.js';
@@ -41,6 +41,7 @@ import { createSoulheartLifeTools } from './autonomous-life-tools.js';
 import { createContinuityService } from './continuity-service.js';
 import { createSoulheartContinuityTools } from './continuity-tools.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
+import { pickHostTimer } from './host-timer.js';
 
 export const name = 'soulheart-prototype';
 
@@ -98,8 +99,8 @@ export function apply(ctx) {
   });
   const hostSessions = createHostSessionAccess(ctx);
   function timerTimeout(callback, delay) {
-    const timer = ctx.get?.('timer');
-    if (!timer || typeof timer.timeout !== 'function') {
+    const timer = pickHostTimer(ctx);
+    if (!timer) {
       const error = new Error('host timer is unavailable');
       error.code = 'timer-unavailable';
       throw error;
@@ -134,7 +135,9 @@ export function apply(ctx) {
       }
     },
   });
-  const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx);
+  const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx, {
+    bindingsPath: path.join(changeHistoryDir, 'workspace-bindings.json'),
+  });
   const cMoodService = createCMoodService({
     dataRoot: path.join(changeHistoryDir, 'c-mood'),
     now: () => Date.now(),
@@ -170,29 +173,15 @@ export function apply(ctx) {
     layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
     now: () => Date.now(),
   });
-  function rawWorkspaceRows() {
-    try { const rows = ctx.get?.('workspaceRegistry')?.list?.(); return Array.isArray(rows) ? rows : []; } catch { return []; }
-  }
-  function workspaceRowId(row) {
-    try { return workspaceRootKey(row?.path); } catch { return null; }
-  }
-  function trustedDiaryScopes() {
-    const scopes = [];
-    for (const row of rawWorkspaceRows()) {
-      const workspaceId = workspaceRowId(row); if (!workspaceId) continue;
-      for (const sessionId of Array.isArray(row?.sessionIds) ? row.sessionIds : []) {
-        if (typeof sessionId === 'string' && sessionId) scopes.push({ workspaceId, sessionId });
-      }
-    }
-    return scopes;
+  async function trustedDiaryScopes() {
+    return await cMoodWorkspaces.scopes();
   }
   async function defaultDiaryScope() {
     try {
       const workspace = await cMoodWorkspaces.defaultWorkspace();
       if (!workspace) return null;
-      const row = rawWorkspaceRows().find((item) => workspaceRowId(item) === workspace.id);
-      const sessionId = Array.isArray(row?.sessionIds) ? row.sessionIds.find((item) => typeof item === 'string' && item) : null;
-      return sessionId ? { workspaceId: workspace.id, sessionId } : null;
+      const scope = (await trustedDiaryScopes()).find((item) => item.workspaceId === workspace.id);
+      return scope ? { workspaceId: scope.workspaceId, sessionId: scope.sessionId } : null;
     } catch { return null; }
   }
   async function resolveDiaryScope(request) {
@@ -200,7 +189,7 @@ export function apply(ctx) {
     const { workspaceId, sessionId, contextAudience } = request;
     if (typeof workspaceId !== 'string' || !workspaceId || typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'diary-scope-required' };
     if (typeof contextAudience !== 'string' || !contextAudience.trim()) return { ok: false, code: 'audience-required' };
-    if (!trustedDiaryScopes().some((item) => item.workspaceId === workspaceId && item.sessionId === sessionId)) return { ok: false, code: 'diary-scope-denied' };
+    if (!(await trustedDiaryScopes()).some((item) => item.workspaceId === workspaceId && item.sessionId === sessionId)) return { ok: false, code: 'diary-scope-denied' };
     return { ok: true, scope: { workspaceId, sessionId, contextAudience: contextAudience.trim() } };
   }
   let autonomyService = null;

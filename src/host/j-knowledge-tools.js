@@ -1,7 +1,9 @@
 /**
- * Explicit read-only J knowledge tools. Scope is derived from the Host's
- * session/workspace identity. The caller cannot pass a path, audience or
- * workspace. All four tools require a purpose and an active J grant.
+ * Explicit J knowledge tools. Scope is derived from the Host's session/workspace
+ * identity; the caller cannot pass a path, audience or workspace. The four
+ * read-only knowledge tools require a purpose and an active read grant. The
+ * extra learning proposal tool requires propose-learning and only writes a
+ * pending proposal; owner approval is required before any direction exists.
  */
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
 function text(value) { return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }]; }
@@ -76,6 +78,22 @@ export function createSoulheartJKnowledgeTools({ jKnowledge, moodWorkspaces }) {
       const scope = await scopeFor(exec); if (!scope.ok) return scope;
       const purpose = purposeOf(args); if (!purpose) return fail('purpose-required');
       return jKnowledge.verify(scope, { ...args, purpose });
+    }),
+  });
+  definitions.push({
+    name: 'soulheart_j_learning_propose',
+    description: 'Propose a learning direction to the owner as a persisted PENDING proposal. Requires purpose plus an active propose-learning grant. This never creates an active direction, runs learning, reads sources, calls a model or sends messages; the owner must approve in the J panel, and rejected identical proposals are remembered.',
+    parameters: { type: 'object', additionalProperties: false, required: ['topic', 'purpose'], properties: {
+      topic: { type: 'string' }, purpose: { type: 'string' }, query: { type: 'string' },
+      domainIds: { type: 'array', items: { type: 'string' }, maxItems: 20 },
+      dailyLimit: { type: 'integer', minimum: 1, maximum: 5 }, cooldownMs: { type: 'integer', minimum: 0, maximum: 2592000000 },
+      maxSourcesPerRun: { type: 'integer', minimum: 1, maximum: 8 },
+    } },
+    output: { schema: RESULT_SCHEMA, render: renderResult },
+    execute: safe(async (args, exec) => {
+      const scope = await scopeFor(exec); if (!scope.ok) return scope;
+      const purpose = purposeOf(args); if (!purpose) return fail('purpose-required');
+      return jKnowledge.learningPropose(scope, { ...args, purpose });
     }),
   });
   return {

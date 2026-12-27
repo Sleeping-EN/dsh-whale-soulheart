@@ -358,12 +358,13 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['j.grants'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.grants(scope.scope) : scope; };
               handlers['j.grantSession'] = async (payload) => {
                 const scope = await resolveJScope(payload); if (!scope.ok) return scope;
-                const allowed = ['list', 'search', 'read', 'verify'];
-                const actions = Array.isArray(payload?.actions) ? [...new Set(payload.actions.filter((a) => allowed.includes(a)))] : allowed;
+                const readOnlyActions = ['list', 'search', 'read', 'verify'];
+                const allowed = [...readOnlyActions, 'propose-learning'];
+                const actions = Array.isArray(payload?.actions) ? [...new Set(payload.actions.filter((a) => allowed.includes(a)))] : readOnlyActions;
                 if (actions.length === 0) return { ok: false, code: 'j-grant-actions-required' };
                 return jKnowledge.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions,
                   purposes: Array.isArray(payload?.purposes) && payload.purposes.length ? payload.purposes : ['*'],
-                  expiresAt: payload?.expiresAt ?? null, note: 'explicit J query grant for the current session' });
+                  expiresAt: payload?.expiresAt ?? null, note: 'explicit J session grant for the current session' });
               };
               handlers['j.lock'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.setLocked(scope.scope, payload?.sourceId, payload?.locked === true) : scope; };
               handlers['j.demote'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.demote(scope.scope, payload?.sourceId, payload?.weight) : scope; };
@@ -383,6 +384,10 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['j.questionAdd'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningQuestion(scope.scope, payload ?? {}) : scope; };
               handlers['j.questions'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningQuestions(scope.scope) : scope; };
               handlers['j.legacyReferences'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.legacyReferences(scope.scope) : scope; };
+              handlers['j.legacyImport'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.legacyMigrateReference(scope.scope, payload ?? {}) : scope; };
+              handlers['j.learningProposals'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposals(scope.scope, { status: payload?.status ?? null }) : scope; };
+              handlers['j.learningProposalApprove'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposalApprove(scope.scope, payload?.proposalId, payload ?? {}) : scope; };
+              handlers['j.learningProposalReject'] = async (payload) => { const scope = await resolveJScope(payload); return scope.ok ? jKnowledge.learningProposalReject(scope.scope, payload?.proposalId, payload?.reason) : scope; };
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

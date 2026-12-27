@@ -16,6 +16,12 @@
 - **PA2 学习**：学习方向预览/确认、暂停/恢复、手动运行；A 心跳只提供机会（重复事件/冷却/每日上限/资料可用/方向状态核对，可跳过；不新建定时器）；无模型时仅记录实际步骤，不预填理解；笔记有作者/方法/来源/可见范围、阶段独立、纠正/撤回；G 疑问候选只本地等待，不直接发送；I 不自动改。
 - **边界**：完整生态、在线提供者、生产模型、G 真实投递和跨平台交互未验；海星 v0.2 草案仅设计参考，不当作实装证据。
 
+### 第三轮自审补强（2026-12-27）
+
+- Agent 学习提案闭环（用户确认的持久提案范围）：新增 `soulheart_j_learning_propose` 与 `propose-learning` 授权；提案持久化 pending，owner 在 J 面板确认/载入调整/拒绝；未确认不建 active 方向、不读资料/不调模型、不自动运行；同签名 pending 去重，拒绝后同签名再次提交被拒绝且不反复提示。
+- 本地 legacy provider 适配器：`legacyProviders` 可注入多个 provider、逐提供者失败隔离；`legacyMigrateReference` 仅 owner 显式执行，把旧 H 参考迁为无正文的 source-only J 副本（映射 provider/reference→source、幂等、不复制旧授权、不抓正文）；J 面板逐项“迁入 J（仅来源）”按钮。
+- 本轮验证 515/515 pass；V06 按用户确认的本地适配器范围通过，真实外部在线 provider 仍不在范围。
+
 ### 第二轮自审补强（2026-12-27）
 
 - J search/get/verify 与学习 evidence 返回 provider 字段，延续 listSources 的来源追溯；J 页面新增只读“旧 H 参考（仅来源，未导入正文）”区，桥接保留 referenceId/locator/createdBy/scopeId 等元数据，不抓正文、不继承授权。

@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const J_KNOWLEDGE_SCHEMA_VERSION = 1;
 export const J_EXPORT_FORMAT = 'soulheart-j-knowledge-export';
-export const J_GRANT_ACTIONS = Object.freeze(['list', 'search', 'read', 'verify', 'export']);
+export const J_GRANT_ACTIONS = Object.freeze(['list', 'search', 'read', 'verify', 'export', 'propose-learning']);
 const LEARNING_STAGES = Object.freeze(['contact', 'collect', 'understanding', 'application', 'reflection']);
 const STAGE_SET = new Set(LEARNING_STAGES);
 const MAX_TEXT = 2 * 1024 * 1024;
@@ -67,6 +67,20 @@ CREATE TABLE IF NOT EXISTS j_note_stages (note_id TEXT NOT NULL, stage TEXT NOT 
 CREATE TABLE IF NOT EXISTS j_questions (
   id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, direction_id TEXT, question TEXT NOT NULL,
   context TEXT, source_ids_json TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS j_learning_proposals (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, session_id TEXT, proposer_id TEXT NOT NULL,
+  purpose TEXT NOT NULL, signature TEXT NOT NULL, topic TEXT NOT NULL, query TEXT NOT NULL,
+  domain_ids_json TEXT NOT NULL DEFAULT '[]', daily_limit INTEGER NOT NULL DEFAULT 1,
+  cooldown_ms INTEGER NOT NULL DEFAULT 86400000, max_sources_per_run INTEGER NOT NULL DEFAULT 3,
+  model_enabled INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', reason TEXT,
+  direction_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS j_learning_proposals_workspace ON j_learning_proposals(workspace_id, status, created_at);
+CREATE TABLE IF NOT EXISTS j_legacy_migrations (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, provider_id TEXT NOT NULL, reference_id TEXT NOT NULL,
+  source_id TEXT NOT NULL, title TEXT, locator TEXT, digest TEXT, note TEXT,
+  source_status TEXT, created_by TEXT, created_at TEXT NOT NULL, UNIQUE(workspace_id, provider_id, reference_id)
 );
 `;
 
@@ -207,13 +221,39 @@ export class JKnowledgeStore {
     for (const source of this._sources()) {
       if (!this._canReadSource(scope, source, 'list', purpose, grants)) continue;
       if (domainId && source.domain_id !== domainId) continue;
-      items.push({ sourceId: source.id, sourceKey: source.source_key, title: source.title, publisher: source.publisher,
-        license: source.license, version: source.version, domainId: source.domain_id, visibility: source.visibility,
-        topics: parseJson(source.topics_json, []), validity: validityOf(source, nowMs), locked: source.locked === 1,
-        rankWeight: source.rank_weight, importedAt: source.imported_at, importBatchId: source.import_batch_id,
-        supersedes: parseJson(source.supersedes_json, []), conflictsWith: parseJson(source.conflicts_json, []), provider: source.provider });
+    items.push({ sourceId: source.id, sourceKey: source.source_key, title: source.title, publisher: source.publisher,
+      license: source.license, version: source.version, domainId: source.domain_id, visibility: source.visibility,
+      topics: parseJson(source.topics_json, []), validity: validityOf(source, nowMs), locked: source.locked === 1,
+      rankWeight: source.rank_weight, importedAt: source.imported_at, importBatchId: source.import_batch_id,
+      supersedes: parseJson(source.supersedes_json, []), conflictsWith: parseJson(source.conflicts_json, []), provider: source.provider,
+      sourceOnly: source.package_id === 'legacy-h-reference', importedText: source.package_id !== 'legacy-h-reference' });
     }
     return { ok: true, items: items.sort((a, b) => a.title.localeCompare(b.title)), total: items.length };
+  }
+  importLegacyReference(scopeInput, input = {}) {
+    const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');
+    const providerId = typeof input.providerId === 'string' && input.providerId ? input.providerId.slice(0, 200) : null;
+    const referenceId = typeof input.referenceId === 'string' && input.referenceId ? input.referenceId.slice(0, 500) : null;
+    if (!providerId) return fail('j-legacy-provider-required'); if (!referenceId) return fail('j-legacy-reference-id-required');
+    const domainId = typeof input.domainId === 'string' && input.domainId.trim() ? input.domainId.trim().slice(0, 120) : 'default';
+    const now = nowIso(this.now);
+    return this.tx(() => {
+      const existing = this.db.prepare('SELECT * FROM j_legacy_migrations WHERE workspace_id=? AND provider_id=? AND reference_id=?').get(scope.workspaceId, providerId, referenceId);
+      if (existing) return { ok: true, alreadyMigrated: true, sourceId: existing.source_id, provider: `legacy:${providerId}`,
+        title: existing.title, locator: existing.locator, sourceOnly: true, importedText: false, migrationId: existing.id };
+      const sourceKey = `legacy:${providerId}:${referenceId}`; const version = 'source-only';
+      const sid = sourceRecordId(scope.workspaceId, sourceKey, version); const title = typeof input.title === 'string' && input.title ? input.title : referenceId;
+      const digest = typeof input.digest === 'string' && input.digest ? input.digest : sha256(`${providerId}\u0000${referenceId}`);
+      if (!this._source(sid)) this.db.prepare(`INSERT INTO j_sources(id,workspace_id,domain_id,visibility,source_key,version,title,publisher,license,package_id,package_version,provider,topics_json,valid_from,valid_until,supersedes_json,conflicts_json,file_digest,import_batch_id,imported_at,updated_at,locked,rank_weight)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(sid, scope.workspaceId, domainId, 'private', sourceKey, version, title,
+        null, null, 'legacy-h-reference', 'source-only', `legacy:${providerId}`, '[]', null, null, '[]', '[]', digest, null, now, now, 0, 1);
+      const migrationId = `jlm_${crypto.randomUUID()}`;
+      this.db.prepare(`INSERT INTO j_legacy_migrations(id,workspace_id,provider_id,reference_id,source_id,title,locator,digest,note,source_status,created_by,created_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(migrationId, scope.workspaceId, providerId, referenceId, sid, title,
+        input.locator ?? null, input.digest ?? null, input.note ?? null, input.status ?? null, input.createdBy ?? null, now);
+      return { ok: true, alreadyMigrated: false, sourceId: sid, provider: `legacy:${providerId}`, title,
+        locator: input.locator ?? null, sourceOnly: true, importedText: false, migrationId };
+    });
   }
 
   search(scopeInput, input = {}) {
@@ -575,6 +615,87 @@ export class JKnowledgeStore {
     const scope = scopeOf(scopeInput); if (!scope) return fail('j-scope-required');
     if (!scope.isOwner) return fail('not-authorized');
     return { ok: true, items: this.db.prepare('SELECT id FROM j_learning_directions WHERE workspace_id=? ORDER BY created_at DESC').all(scope.workspaceId).map((r) => this._directionRow(r.id)) };
+  }
+  _proposalRow(id) {
+    const r = this.db.prepare('SELECT * FROM j_learning_proposals WHERE id=?').get(id); if (!r) return null;
+    return { id: r.id, workspaceId: r.workspace_id, sessionId: r.session_id, proposerId: r.proposer_id, purpose: r.purpose,
+      topic: r.topic, query: r.query, domainIds: parseJson(r.domain_ids_json, []), dailyLimit: r.daily_limit,
+      cooldownMs: r.cooldown_ms, maxSourcesPerRun: r.max_sources_per_run, modelEnabled: r.model_enabled === 1,
+      status: r.status, reason: r.reason, directionId: r.direction_id, createdAt: r.created_at,
+      updatedAt: r.updated_at, decidedAt: r.decided_at };
+  }
+  proposeLearning(scopeInput, input = {}) {
+    const scope = scopeOf(scopeInput); if (!scope) return fail('j-scope-required');
+    if (scope.isOwner) return fail('j-learning-proposal-owner-not-needed');
+    const purpose = normalizePurpose(input.purpose); if (!purpose) return fail('purpose-required');
+    const topic = typeof input.topic === 'string' ? input.topic.trim().slice(0, 200) : '';
+    const query = typeof input.query === 'string' && input.query.trim() ? input.query.trim().slice(0, 2000) : topic;
+    if (!topic || !query) return fail('j-learning-topic-required');
+    if (input.modelEnabled === true) return fail('j-learning-proposal-model-not-granted');
+    const domainIds = Array.isArray(input.domainIds) ? [...new Set(input.domainIds.filter((d) => typeof d === 'string' && d.trim()).map((d) => d.trim().slice(0, 120)))] : [];
+    if (domainIds.length > 20) return fail('j-learning-domain-limit');
+    const grants = this._activeGrants(scope, this.now());
+    if (domainIds.length === 0) {
+      if (!this._grantAllows(scope, 'propose-learning', purpose, null, grants)) return fail('not-authorized');
+    } else {
+      for (const domainId of domainIds) if (!this._grantAllows(scope, 'propose-learning', purpose, domainId, grants)) return fail('not-authorized', { domainId });
+    }
+    const signature = sha256(`${topic.toLowerCase()}\u0000${query.toLowerCase()}\u0000${[...domainIds].sort().join('\u0000')}`);
+    const same = this.db.prepare('SELECT id,status FROM j_learning_proposals WHERE workspace_id=? AND proposer_id=? AND signature=? ORDER BY created_at DESC, rowid DESC').all(scope.workspaceId, scope.actor, signature);
+    const pending = same.find((r) => r.status === 'pending');
+    if (pending) return { ok: true, duplicatePending: true, written: false, proposal: this._proposalRow(pending.id) };
+    const rejected = same.find((r) => r.status === 'rejected');
+    if (rejected) return fail('j-learning-proposal-already-rejected', { proposalId: rejected.id });
+    if (same.some((r) => r.status === 'approved')) return fail('j-learning-proposal-already-approved');
+    const pendingCount = this.db.prepare("SELECT COUNT(*) AS n FROM j_learning_proposals WHERE workspace_id=? AND status='pending'").get(scope.workspaceId)?.n ?? 0;
+    if (pendingCount >= 20) return fail('j-learning-proposal-limit');
+    const id = `jlprop_${crypto.randomUUID()}`; const now = nowIso(this.now);
+    this.db.prepare(`INSERT INTO j_learning_proposals(id,workspace_id,session_id,proposer_id,purpose,signature,topic,query,domain_ids_json,daily_limit,cooldown_ms,max_sources_per_run,model_enabled,status,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, scope.workspaceId, scopeInput?.sessionId ?? null, scope.actor, purpose,
+      signature, topic, query, JSON.stringify(domainIds), clampInt(input.dailyLimit, 1, 5, 1), clampInt(input.cooldownMs, 0, 30 * 86400000, 86400000),
+      clampInt(input.maxSourcesPerRun, 1, 8, 3), 0, 'pending', now, now);
+    return { ok: true, written: true, duplicatePending: false, requiresOwnerConfirmation: true, proposal: this._proposalRow(id) };
+  }
+  listLearningProposals(scopeInput, { status = null } = {}) {
+    const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');
+    if (status !== null && !['pending', 'approved', 'rejected'].includes(status)) return fail('j-learning-proposal-status-invalid');
+    const rows = status
+      ? this.db.prepare('SELECT id FROM j_learning_proposals WHERE workspace_id=? AND status=? ORDER BY created_at DESC, rowid DESC LIMIT 100').all(scope.workspaceId, status)
+      : this.db.prepare('SELECT id FROM j_learning_proposals WHERE workspace_id=? ORDER BY created_at DESC, rowid DESC LIMIT 100').all(scope.workspaceId);
+    return { ok: true, items: rows.map((r) => this._proposalRow(r.id)) };
+  }
+  approveLearningProposal(scopeInput, proposalId, input = {}) {
+    const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');
+    if (typeof proposalId !== 'string' || !proposalId) return fail('j-learning-proposal-id-required');
+    return this.tx(() => {
+      const p = this.db.prepare('SELECT * FROM j_learning_proposals WHERE id=? AND workspace_id=?').get(proposalId, scope.workspaceId);
+      if (!p) return fail('j-learning-proposal-not-found');
+      if (p.status !== 'pending') return fail('j-learning-proposal-not-pending', { status: p.status });
+      const created = this.addLearningDirection(scope, { topic: input.topic ?? p.topic, query: input.query ?? p.query,
+        domainIds: Array.isArray(input.domainIds) ? input.domainIds : parseJson(p.domain_ids_json, []),
+        dailyLimit: input.dailyLimit ?? p.daily_limit, cooldownMs: input.cooldownMs ?? p.cooldown_ms,
+        maxSourcesPerRun: input.maxSourcesPerRun ?? p.max_sources_per_run,
+        modelEnabled: input.modelEnabled === true ? true : p.model_enabled === 1, sessionId: p.session_id });
+      if (!created.ok) return created;
+      const now = nowIso(this.now);
+      this.db.prepare("UPDATE j_learning_proposals SET status='approved',reason=NULL,direction_id=?,updated_at=?,decided_at=? WHERE id=? AND workspace_id=?")
+        .run(created.direction.id, now, now, proposalId, scope.workspaceId);
+      return { ok: true, proposal: this._proposalRow(proposalId), direction: created.direction };
+    });
+  }
+  rejectLearningProposal(scopeInput, proposalId, reason = null) {
+    const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');
+    if (typeof proposalId !== 'string' || !proposalId) return fail('j-learning-proposal-id-required');
+    return this.tx(() => {
+      const p = this.db.prepare('SELECT * FROM j_learning_proposals WHERE id=? AND workspace_id=?').get(proposalId, scope.workspaceId);
+      if (!p) return fail('j-learning-proposal-not-found');
+      if (p.status === 'rejected') return { ok: true, proposal: this._proposalRow(proposalId) };
+      if (p.status !== 'pending') return fail('j-learning-proposal-not-pending', { status: p.status });
+      const now = nowIso(this.now); const why = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : 'owner-rejected';
+      this.db.prepare("UPDATE j_learning_proposals SET status='rejected',reason=?,updated_at=?,decided_at=? WHERE id=? AND workspace_id=?")
+        .run(why, now, now, proposalId, scope.workspaceId);
+      return { ok: true, proposal: this._proposalRow(proposalId) };
+    });
   }
   setLearningDirectionStatus(scopeInput, directionId, status) {
     const scope = scopeOf(scopeInput); if (!scope || !scope.isOwner) return fail('not-authorized');

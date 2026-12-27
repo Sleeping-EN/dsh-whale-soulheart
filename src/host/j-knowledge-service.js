@@ -22,7 +22,7 @@ function previewEvict(map) {
   }
 }
 
-export function createJKnowledgeService({ dataDir, now = () => Date.now(), openStore = openJKnowledgeStore, legacyHReferences = null, modelAdapter = null } = {}) {
+export function createJKnowledgeService({ dataDir, now = () => Date.now(), openStore = openJKnowledgeStore, legacyHReferences = null, legacyProviders = null, modelAdapter = null } = {}) {
   let store = null; let unavailableCode = null;
   try { store = openStore({ rootDir: dataDir, now }); }
   catch (error) { unavailableCode = typeof error?.code === 'string' ? error.code : 'j-knowledge-storage-unavailable'; }
@@ -162,19 +162,60 @@ export function createJKnowledgeService({ dataDir, now = () => Date.now(), openS
   function learningStage(scope, noteId, stage, evidence) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.recordStage(scope, noteId, stage, evidence); }
   function learningQuestion(scope, input) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.addQuestion(scope, input); }
   function learningQuestions(scope) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.listQuestions(scope); }
+  function learningPropose(scope, input) { const m = requireStore(); if (m) return m; return store.proposeLearning(scope, input); }
+  function learningProposals(scope, opts) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.listLearningProposals(scope, opts); }
+  function learningProposalApprove(scope, proposalId, input) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.approveLearningProposal(scope, proposalId, input); }
+  function learningProposalReject(scope, proposalId, reason) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.rejectLearningProposal(scope, proposalId, reason); }
 
+  function legacyProviderList() {
+    if (Array.isArray(legacyProviders) && legacyProviders.length > 0) {
+      return legacyProviders.filter((p) => p && typeof p.list === 'function').map((p, i) => ({
+        id: typeof p.id === 'string' && p.id ? p.id : `local-${i + 1}`,
+        label: typeof p.label === 'string' ? p.label : null, list: p.list,
+      }));
+    }
+    if (typeof legacyHReferences === 'function') return [{ id: 'h-memory-reference-metadata', label: 'H memory references', list: legacyHReferences }];
+    return [];
+  }
   function legacyReferences(scope) {
     const s = jScopeOf(scope); if (!s) return fail('j-scope-required');
     if (!s.isOwner) return fail('not-authorized');
-    if (typeof legacyHReferences !== 'function') return { ok: true, available: false, code: 'h-memory-unavailable', items: [], readOnly: true, importedText: false };
+    const providers = legacyProviderList();
+    if (providers.length === 0) return { ok: true, available: false, code: 'h-memory-unavailable', providers: [], items: [], readOnly: true, importedText: false };
+    const migrated = new Map();
     try {
-      const listed = legacyHReferences({ ...scope, contextAudience: 'owner' });
-      if (!listed?.ok) return { ok: false, code: 'h-reference-read-unavailable', detailCode: listed?.code ?? null };
-      return { ok: true, available: true, provider: 'h-memory-reference-metadata', readOnly: true, importedText: false,
-        items: (listed.items ?? []).map((x) => ({ id: x.id, referenceId: x.referenceId ?? x.id, scopeId: x.scopeId ?? null,
+      if (store?.db) for (const r of store.db.prepare('SELECT provider_id,reference_id,source_id FROM j_legacy_migrations WHERE workspace_id=?').all(s.workspaceId))
+        migrated.set(`${r.provider_id}\u0000${r.reference_id}`, r.source_id);
+    } catch {}
+    const providerStates = []; const items = [];
+    for (const provider of providers) {
+      try {
+        const listed = provider.list({ ...scope, contextAudience: 'owner' });
+        if (!listed?.ok) { providerStates.push({ id: provider.id, label: provider.label, available: false, code: listed?.code ?? 'legacy-provider-unavailable' }); continue; }
+        const rows = (listed.items ?? []).map((x) => ({ id: x.id, referenceId: x.referenceId ?? x.id, scopeId: x.scopeId ?? null,
           title: x.title, locator: x.locator, digest: x.digest, note: x.note, status: x.status, createdBy: x.createdBy ?? null,
-          createdAt: x.createdAt, provider: 'h-memory-reference-metadata', importedText: false })) };
-    } catch { return { ok: false, code: 'h-reference-read-unavailable' }; }
+          createdAt: x.createdAt, provider: provider.id, providerLabel: provider.label ?? provider.id, importedText: false,
+          migratedSourceId: migrated.get(`${provider.id}\u0000${x.referenceId ?? x.id}`) ?? null }));
+        items.push(...rows); providerStates.push({ id: provider.id, label: provider.label, available: true, itemCount: rows.length });
+      } catch { providerStates.push({ id: provider.id, label: provider.label, available: false, code: 'legacy-provider-unavailable' }); }
+    }
+    if (!providerStates.some((p) => p.available)) return { ok: false, code: 'h-reference-read-unavailable', available: false, providers: providerStates, items: [], readOnly: true, importedText: false };
+    return { ok: true, available: true, provider: providerStates.length === 1 ? providerStates[0].id : null,
+      providers: providerStates, readOnly: true, importedText: false, items };
+  }
+  function legacyMigrateReference(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const denied = ownerScope(scope); if (denied) return denied;
+    const referenceId = typeof input.referenceId === 'string' && input.referenceId ? input.referenceId : null;
+    if (!referenceId) return fail('j-legacy-reference-id-required');
+    const listed = legacyReferences(scope); if (!listed.ok) return listed;
+    const providerId = typeof input.providerId === 'string' && input.providerId ? input.providerId
+      : (listed.providers?.length === 1 ? listed.providers[0].id : null);
+    if (!providerId) return fail('j-legacy-provider-required');
+    const item = listed.items.find((x) => x.provider === providerId && x.referenceId === referenceId);
+    if (!item) return fail('j-legacy-reference-not-found');
+    return store.importLegacyReference(scope, { providerId, referenceId, title: item.title, locator: item.locator, digest: item.digest,
+      note: item.note, status: item.status, createdBy: item.createdBy, createdAt: item.createdAt, domainId: normalizeDomain(input.domainId) });
   }
 
   return {
@@ -199,6 +240,7 @@ export function createJKnowledgeService({ dataDir, now = () => Date.now(), openS
     restoreExport(scope, snapshot) { const m = requireStore(); if (m) return m; const d = ownerScope(scope); if (d) return d; return store.restoreExport(scope, snapshot); },
     learningPreview, learningApply, learningList, learningSetStatus, learningRun, learningNotes, learningCorrectNote,
     learningNoteAdd, learningRetractNote, learningStage, learningQuestion, learningQuestions, legacyReferences,
+    learningPropose, learningProposals, learningProposalApprove, learningProposalReject, legacyMigrateReference,
     learningOpportunity(event) { const m = requireStore(); if (m) return m; if (closed) return fail('j-knowledge-closed'); try { return store.learningOpportunity(event); } catch (error) { return fail('j-opportunity-failed', { detail: error?.code ?? String(error?.message ?? error) }); } },
   };
   function previewsClear() { importPreviews.clear(); undoPreviews.clear(); learningPreviews.clear(); }

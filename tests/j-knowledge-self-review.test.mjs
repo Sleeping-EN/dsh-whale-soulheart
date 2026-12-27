@@ -154,3 +154,50 @@ test('A accepted internal event reaches the J opportunity hook once and respects
     await aService.dispose();
   } finally { cleanup(service, root); }
 });
+
+test('Agent learning proposal needs propose grant, stays pending until owner approval, and a rejected identical proposal cannot repeat', () => {
+  const root = rootDir('proposal'); const service = createJKnowledgeService({ dataDir: path.join(root, 'store'), now: () => NOW0 });
+  try {
+    const agent = { workspaceId: 'ws-a', sessionId: 's-proposal', actor: 'agent:s-proposal', contextAudience: 'session:s-proposal' };
+    assert.equal(service.learningPropose(agent, { topic: '曝光', purpose: 'study', domainIds: ['photo'] }).code, 'not-authorized');
+    assert.equal(service.grant(OWNER, { subjectId: 'agent:s-proposal', actions: ['propose-learning'], purposes: ['study'] }).ok, true);
+    const p = service.learningPropose(agent, { topic: '曝光', purpose: 'study', query: '曝光 光圈', domainIds: ['photo'], dailyLimit: 2 });
+    assert.equal(p.ok, true); assert.equal(p.proposal.status, 'pending'); assert.equal(p.written, true);
+    assert.equal(service.learningList(OWNER).items.length, 0, 'pending proposal must not create an active direction');
+    assert.equal(service.learningPropose(agent, { topic: '曝光', purpose: 'study', query: '曝光 光圈', domainIds: ['photo'], dailyLimit: 1 }).duplicatePending, true);
+    assert.equal(service.learningProposals(OWNER).items.filter((x) => x.status === 'pending').length, 1);
+    assert.equal(service.learningProposalApprove(OWNER, p.proposal.id, { topic: '调整后的曝光' }).ok, true);
+    const dir = service.learningList(OWNER).items[0]; assert.equal(dir.topic, '调整后的曝光'); assert.equal(dir.status, 'active');
+    assert.equal(service.learningProposals(OWNER).items.find((x) => x.id === p.proposal.id).status, 'approved');
+    assert.equal(service.learningPropose(agent, { topic: '曝光', purpose: 'study', query: '曝光 光圈', domainIds: ['photo'] }).code, 'j-learning-proposal-already-approved');
+    const p2 = service.learningPropose(agent, { topic: '曝光实操', purpose: 'study', query: '曝光', domainIds: ['photo'] });
+    assert.equal(p2.ok, true);
+    assert.equal(service.learningProposalReject(OWNER, p2.proposal.id, 'owner says no').proposal.status, 'rejected');
+    assert.equal(service.learningPropose(agent, { topic: '曝光实操', purpose: 'study', query: '曝光', domainIds: ['photo'] }).code, 'j-learning-proposal-already-rejected');
+  } finally { cleanup(service, root); }
+});
+
+test('local legacy providers isolate failure and owner explicitly migrates one reference to a source-only J copy without text, grants or duplicates', () => {
+  const root = rootDir('legacy'); let legacyCalls = 0;
+  const service = createJKnowledgeService({ dataDir: path.join(root, 'store'), now: () => NOW0, legacyProviders: [
+    { id: 'local-refs', list: (scope) => { legacyCalls += 1; return { ok: true, items: scope.workspaceId === 'ws-a' ? [{ id: 'old-1', title: '旧资料', locator: 'meta://old-1', digest: 'abc', note: 'old note', status: 'reserved', createdAt: '2025-01-01T00:00:00.000Z', referenceId: 'old-1', createdBy: 'user' }] : [] }; } },
+    { id: 'broken-refs', list: () => { throw new Error('local provider offline'); } },
+  ] });
+  try {
+    const listed = service.legacyReferences(OWNER); assert.equal(listed.ok, true); assert.equal(listed.readOnly, true); assert.equal(listed.items.length, 1);
+    assert.equal(listed.items[0].provider, 'local-refs'); assert.equal(listed.providers.find((x) => x.id === 'broken-refs').available, false);
+    assert.equal(service.listSources(OWNER).items.length, 0, 'listing legacy providers never migrates');
+    const migrated = service.legacyMigrateReference(OWNER, { providerId: 'local-refs', referenceId: 'old-1', domainId: 'photo' });
+    assert.equal(migrated.ok, true, JSON.stringify(migrated)); assert.equal(migrated.sourceOnly, true); assert.equal(migrated.importedText, false);
+    const sources = service.listSources(OWNER).items; assert.equal(sources.length, 1); assert.equal(sources[0].provider, 'legacy:local-refs');
+    assert.equal(sources[0].sourceOnly, true); assert.equal(sources[0].importedText, false); assert.equal(sources[0].version, 'source-only');
+    assert.equal(service.search(OWNER, { query: '旧资料' }).returnedCount, 0, 'source-only legacy metadata is not searchable as content');
+    const again = service.legacyMigrateReference(OWNER, { providerId: 'local-refs', referenceId: 'old-1' });
+    assert.equal(again.ok, true); assert.equal(again.alreadyMigrated, true); assert.equal(again.sourceId, migrated.sourceId);
+    assert.equal(service.listSources(OWNER).items.length, 1, 'repeat migration is idempotent');
+    assert.equal(service.legacyReferences(OWNER).items[0].migratedSourceId, migrated.sourceId);
+    assert.equal(service.grants(OWNER).items.length, 0, 'migration creates no new grant');
+    const other = { workspaceId: 'ws-b', contextAudience: 'owner' }; assert.equal(service.legacyReferences(other).items.length, 0); assert.equal(service.legacyMigrateReference(other, { providerId: 'local-refs', referenceId: 'old-1' }).code, 'j-legacy-reference-not-found');
+    assert.ok(legacyCalls >= 2);
+  } finally { cleanup(service, root); }
+});

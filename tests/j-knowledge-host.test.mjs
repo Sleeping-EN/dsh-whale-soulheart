@@ -10,7 +10,7 @@ const NOW0 = Date.parse('2026-12-27T12:00:00+08:00');
 const OWNER = { workspaceId: 'ws-a', contextAudience: 'owner' };
 function cleanup(service, root) { try { service?.close(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} }
 
-test('J Agent tools derive workspace/session from Host, require purpose + grant and expose no write tool', async () => {
+test('J Agent tools derive workspace/session from Host, require purpose + grant, and proposal tool only creates pending', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'soulheart-j-tools-'));
   const service = createJKnowledgeService({ dataDir: path.join(root, 'store'), now: () => NOW0 });
   try {
@@ -20,7 +20,7 @@ test('J Agent tools derive workspace/session from Host, require purpose + grant 
     const p = service.importPreview(OWNER, { path: pkg, domainId: 'photo' }); assert.equal(p.ok, true, JSON.stringify(p));
     assert.equal(service.importApply(OWNER, { previewId: p.previewId, confirmationToken: p.confirmationToken, confirm: true }).ok, true);
     const tools = createSoulheartJKnowledgeTools({ jKnowledge: service, moodWorkspaces: { forSession: () => ({ id: 'ws-a' }) } });
-    assert.deepEqual(tools.definitions.map((d) => d.name), ['soulheart_j_knowledge_list_scopes', 'soulheart_j_knowledge_search', 'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify']);
+    assert.deepEqual(tools.definitions.map((d) => d.name), ['soulheart_j_knowledge_list_scopes', 'soulheart_j_knowledge_search', 'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify', 'soulheart_j_learning_propose']);
     assert.ok(tools.definitions.every((d) => !/write|delete|import/i.test(d.name)));
     const exec = { agent: { session: { id: 's-1' } } };
     const search = tools.definitions.find((d) => d.name === 'soulheart_j_knowledge_search');
@@ -32,6 +32,12 @@ test('J Agent tools derive workspace/session from Host, require purpose + grant 
     const get = tools.definitions.find((d) => d.name === 'soulheart_j_knowledge_get');
     const got = await get.execute({ sectionId: ok.items[0].sectionId, purpose: 'study' }, exec); assert.equal(got.ok, true); assert.match(got.text, /进光量/);
     const noSession = await search.execute({ query: '进光量', purpose: 'study' }, {}); assert.equal(noSession.code, 'session-identity-required');
+    const propose = tools.definitions.find((d) => d.name === 'soulheart_j_learning_propose');
+    const proposeNoGrant = await propose.execute({ topic: '学习曝光', purpose: 'study' }, exec); assert.equal(proposeNoGrant.ok, false); assert.equal(proposeNoGrant.code, 'not-authorized');
+    assert.equal(service.grant(OWNER, { subjectId: 'agent:s-1', actions: ['propose-learning'], purposes: ['study'] }).ok, true);
+    const proposed = await propose.execute({ topic: '学习曝光', query: '曝光', domainIds: ['photo'], purpose: 'study' }, exec);
+    assert.equal(proposed.ok, true); assert.equal(proposed.proposal.status, 'pending');
+    assert.equal(service.learningList(OWNER).items.length, 0, 'a pending proposal does not create an active learning direction');
   } finally { cleanup(service, root); }
 });
 

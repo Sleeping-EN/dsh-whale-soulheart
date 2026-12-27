@@ -5497,6 +5497,7 @@ const RELEASE_STAGE = "candidate";
       const [notes, setNotes] = React.useState([]);
       const [grants, setGrants] = React.useState([]);
       const [legacyRefs, setLegacyRefs] = React.useState(null);
+      const [proposals, setProposals] = React.useState([]);
       const scopeReady = Boolean(fields());
       async function load() {
         const scope = fields(); if (!scope) { setView(null); return; }
@@ -5505,6 +5506,7 @@ const RELEASE_STAGE = "candidate";
         const n = await call('j.learningNotes', scope); if (n?.ok) setNotes(n.items ?? []);
         const g = await call('j.grants', scope); if (g?.ok) setGrants((g.items ?? []).filter((x) => x.active));
         const legacy = await call('j.legacyReferences', scope); setLegacyRefs(legacy ?? null);
+        const pr = await call('j.learningProposals', scope); if (pr?.ok) setProposals(pr.items ?? []);
         if (typeof onRefresh === 'function') onRefresh();
       }
       React.useEffect(() => { void load(); }, [jctx?.workspaceId, jctx?.sessionId]);
@@ -5557,6 +5559,11 @@ const RELEASE_STAGE = "candidate";
       async function retractNote(noteId) { await run(async (scope) => { const r = await call('j.learningRetract', { ...scope, noteId }); if (!r?.ok) setError(r?.code || 'j-learning-retract-failed'); await load(); }); }
       async function allowSession() { await run(async (scope) => { const r = await call('j.grantSession', { ...scope, actions: ['list', 'search', 'read', 'verify'] }); if (!r?.ok) { setError(r?.code || 'j-grant-failed'); return; } setNotice(L('已授予本 DSH 会话显式只读查询 J 的权限；未授予写权限。', 'This DSH session may now explicitly query J; no write grant was given.')); await load(); }); }
       async function revokeGrant(grantId) { await run(async (scope) => { const r = await call('j.revokeGrant', { ...scope, grantId }); if (!r?.ok) setError(r?.code || 'j-grant-revoke-failed'); else setNotice(L('授权已撤回；该会话的后续 J 查询不再被允许，引用其来源的笔记会显示失效。', 'Grant revoked; later J queries from that session are no longer allowed, and notes citing its sources show invalidated.')); await load(); }); }
+      async function allowPropose() { await run(async (scope) => { const r = await call('j.grantSession', { ...scope, actions: ['propose-learning'], purposes: ['*'] }); if (!r?.ok) { setError(r?.code || 'j-learning-proposal-grant-failed'); return; } setNotice(L('已允许本会话 Agent 提交学习方向提案；未经你确认不会创建方向、运行学习或触发模型。', 'This session may now submit learning-direction proposals; nothing becomes active, runs or calls a model until you approve.')); await load(); }); }
+      async function approveProposal(proposalId) { await run(async (scope) => { const r = await call('j.learningProposalApprove', { ...scope, proposalId }); if (!r?.ok) { setError(r?.code || 'j-learning-proposal-approve-failed'); return; } setNotice(L('提案已确认，学习方向已启用；仍不会自动调用模型或发送消息。', 'Proposal approved and the direction enabled; no model call or message is triggered.')); await load(); }); }
+      async function rejectProposal(proposalId) { await run(async (scope) => { const r = await call('j.learningProposalReject', { ...scope, proposalId, reason: 'owner-rejected' }); if (!r?.ok) { setError(r?.code || 'j-learning-proposal-reject-failed'); return; } setNotice(L('提案已拒绝；同一提案不会再次提示。', 'Proposal rejected; the same proposal will not ask again.')); await load(); }); }
+      function loadProposalDraft(p) { setTopic(p.topic || ''); setLearnQuery(p.query || ''); setDomainId((p.domainIds && p.domainIds[0]) || 'default'); setNotice(L('已把提案填入学习方向输入；可修改后重新预览/确认，当前提案尚未批准。', 'Loaded the proposal into the direction fields; edit and preview/confirm if desired. The proposal is still pending.')); }
+      async function migrateLegacy(providerId, referenceId) { await run(async (scope) => { const r = await call('j.legacyImport', { ...scope, providerId, referenceId, domainId: domainId.trim() || 'default' }); if (!r?.ok) { setError(r?.code || 'j-legacy-import-failed'); return; } setNotice(r.alreadyMigrated ? L('该旧参考已在 J 中（仅来源副本）。', 'Already in J as a source-only copy.') : L('已迁入 J 的仅来源副本；未导入正文、未继承旧授权。', 'Migrated to J as a source-only copy; no text imported and no old grant inherited.')); await load(); }); }
       const s = view?.summary ?? null;
       return h('div', null,
         h('h2', { className: 'soulheart-section-title' }, t('tab.j')),
@@ -5567,6 +5574,7 @@ const RELEASE_STAGE = "candidate";
         h('p', { className: 'soulheart-source-copy' }, s ? L(`资料 ${s.sourceCount} · 段落 ${s.sectionCount} · 知识域 ${s.domainCount} · 有效学习方向 ${s.activeDirections} · 冲突 ${s.conflicts} · 过期保留 ${s.expired} · 最近学习 ${s.lastLearning?.status ?? '无'}`, `Sources ${s.sourceCount} · sections ${s.sectionCount} · domains ${s.domainCount} · active directions ${s.activeDirections} · conflicts ${s.conflicts} · expired retained ${s.expired} · last learning ${s.lastLearning?.status ?? 'none'}`) : L('正在读取 J…', 'Loading J…')),
         h('div', { className: 'soulheart-actions' },
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: allowSession }, L('允许本会话只读查询（list/search/read/verify）', 'Allow this session read-only queries (list/search/read/verify)')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: allowPropose }, L('允许本会话提议学习方向（propose-learning）', 'Allow this session to propose learning directions (propose-learning)')),
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: () => run(async (scope) => { const r = await call('j.rebuildIndex', scope); if (!r?.ok) setError(r?.code || 'j-rebuild-failed'); else setNotice(L('索引/检索视图已按当前副本重建；未删除资料。', 'Search view rebuilt from current copies; no source was deleted.')); await load(); }) }, L('重建检索视图', 'Rebuild search view'))),
         grants.length > 0 ? h('div', { className: 'soulheart-list-card' },
           h('h3', { className: 'soulheart-list-title' }, L('当前 J 授权（可撤回）', 'Current J grants (revocable)')),
@@ -5622,8 +5630,19 @@ const RELEASE_STAGE = "candidate";
               d.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => learningAction(d.id, 'pause') }, L('暂停', 'Pause')) : null,
               d.status === 'paused' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => learningAction(d.id, 'resume') }, L('恢复', 'Resume')) : null)))
         ),
-        h('div', { className: 'soulheart-list-card' },
-          h('h3', { className: 'soulheart-list-title' }, L('学习笔记与作者（可查看、纠正、撤回；不自动改 I）', 'Learning notes and authors (view, correct, retract; never auto-edit I)')),
+      proposals.length > 0 ? h('div', { className: 'soulheart-list-card' },
+        h('h3', { className: 'soulheart-list-title' }, L('Agent 学习提案（待你确认；不自动启用）', 'Agent learning proposals (awaiting your decision; never auto-enabled)')),
+        proposals.slice(0, 20).map((p) => h('div', { key: p.id, className: 'soulheart-task-row' },
+          h('div', { className: 'soulheart-task-head' }, h('span', { className: 'soulheart-task-name' }, p.topic), h('span', { className: 'soulheart-pill' }, p.status)),
+          h('p', { className: 'soulheart-source-copy' }, `${p.query} · ${p.domainIds?.length ? p.domainIds.join(', ') : L('全部允许域', 'all allowed domains')} · ${L('每日', 'daily')} ${p.dailyLimit} · ${L('冷却', 'cooldown')} ${p.cooldownMs} ms · ${p.proposerId}`),
+          p.reason ? h('p', { className: 'soulheart-source-copy' }, p.reason) : null,
+          p.status === 'pending' ? h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => approveProposal(p.id) }, L('确认并启用方向', 'Approve')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => loadProposalDraft(p) }, L('载入调整', 'Load to adjust')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => rejectProposal(p.id) }, L('拒绝', 'Reject'))) : null
+        ))) : null,
+      h('div', { className: 'soulheart-list-card' },
+        h('h3', { className: 'soulheart-list-title' }, L('学习笔记与作者（可查看、纠正、撤回；不自动改 I）', 'Learning notes and authors (view, correct, retract; never auto-edit I)')),
           notes.map((n) => h('div', { key: n.id, className: 'soulheart-task-row' },
             h('div', { className: 'soulheart-task-head' }, h('span', { className: 'soulheart-task-name' }, `${n.title}${n.invalidated ? ' · invalidated' : ''}`), h('span', { className: 'soulheart-pill' }, `${n.kind} · ${n.authorKind} · ${n.status}`)),
             n.content ? h('pre', { className: 'soulheart-source-copy' }, n.content) : h('p', { className: 'soulheart-source-copy' }, n.invalidationReason ?? 'unavailable'),
@@ -5633,13 +5652,19 @@ const RELEASE_STAGE = "candidate";
         h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => retractNote(n.id) }, L('撤回', 'Retract'))) : null))),
       h('div', { className: 'soulheart-list-card' },
         h('h3', { className: 'soulheart-list-title' }, L('旧 H 参考（仅来源，未导入正文）', 'Legacy H references (metadata only; no text imported)')),
-        legacyRefs?.ok
-          ? (legacyRefs.available
-            ? (legacyRefs.items?.length
-              ? legacyRefs.items.slice(0, 20).map((r) => h('p', { key: r.id, className: 'soulheart-source-copy' }, `${r.title} · ${r.referenceId ?? r.id} · ${r.locator ?? ''} · ${r.status ?? ''}`))
-              : h('p', { className: 'soulheart-source-copy' }, L('没有旧参考。', 'No legacy references.')))
-            : h('p', { className: 'soulheart-source-copy' }, L('旧 H 参考读取当前不可用；J 本地资料不受影响。', 'Legacy H reference reader unavailable; local J knowledge is unaffected.')))
-          : h('p', { className: 'soulheart-source-copy' }, L('正在读取旧 H 参考…', 'Loading legacy H references…'))
+        !legacyRefs
+          ? h('p', { className: 'soulheart-source-copy' }, L('正在读取旧 H 参考…', 'Loading legacy H references…'))
+          : !legacyRefs.ok
+            ? h('p', { className: 'soulheart-source-copy' }, L('旧 H 参考读取当前不可用；J 本地资料不受影响。', 'Legacy H reference reader unavailable; local J knowledge is unaffected.'))
+            : legacyRefs.available
+              ? (legacyRefs.items?.length
+                ? legacyRefs.items.slice(0, 20).map((r) => h('div', { key: `${r.provider}:${r.id}`, className: 'soulheart-task-row' },
+                  h('p', { className: 'soulheart-source-copy' }, `${r.title} · ${r.referenceId ?? r.id} · ${r.locator ?? ''} · ${r.status ?? ''} · ${r.providerLabel ?? r.provider ?? ''}`),
+                  r.migratedSourceId
+                    ? h('p', { className: 'soulheart-source-copy' }, L('已在 J（仅来源副本，未导入正文）', 'Already in J (source-only copy, no text imported)'))
+                    : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => migrateLegacy(r.provider, r.referenceId ?? r.id) }, L('迁入 J（仅来源）', 'Migrate source-only to J'))))
+                : h('p', { className: 'soulheart-source-copy' }, L('没有旧参考。', 'No legacy references.')))
+              : h('p', { className: 'soulheart-source-copy' }, L('旧 H 参考读取当前不可用；J 本地资料不受影响。', 'Legacy H reference reader unavailable; local J knowledge is unaffected.'))
       )
       );
     }

@@ -49,6 +49,8 @@ J 只读用户明确选择的本地副本，不跟随远端 URL。三种入口�
 | 导入批次 | `j_import_batches` / `j_sources.import_batch_id` | — | 预览摘要绑定、范围撤销、保护锁定/依赖 |
 | 授权 | `j_grants` (`grantee_workspace_id`,`subject_id`,`domain_id`,`actions`,`purposes`,`expires_at`,`revoked_at`) | H grants 按 scope + subject + action | J 独立，不继承 H 授权 |
 | 学习与成果 | `j_learning_directions`, `j_learning_runs`, `j_notes`, `j_note_sources`, `j_note_stages`, `j_questions` | H 经历/候选不自动接收 | 只有用户显式授权才可走各自入口 |
+| Agent 学习提案 | `j_learning_proposals` (`proposer_id`,`signature`,`status`,`direction_id`) | — | 只持久 pending；owner 确认才建 `j_learning_directions`；同签名 pending 去重，拒绝后同签名再次提交被拒 |
+| 旧参考迁移 | `j_legacy_migrations` (`provider_id`,`reference_id`,`source_id`) | H `reference_sources` 不删除、不改写 | owner 显式迁为无正文 source-only J 副本；映射保留旧引用 ID；重复迁移幂等；不复制 H 授权 |
 
 J 的 `sourceKey@version` 断言是外部证据声明，不是「模型相信」。`confidence`（H 记忆可信度）不参与 J coverage 计算；J coverage 不写 H 的 confidence、不改 I、不改 C。
 
@@ -65,10 +67,17 @@ J 的 `sourceKey@version` 断言是外部证据声明，不是「模型相信」
 ## 5. 学习、成果与撤回
 
 - 学习方向保存 topic/query、domainIds、每日次数、冷却、每次最多来源、是否可选模型；A 内部心跳事件只提供机会，J 校验每日/冷却/重复/可用资料，不创建定时器；A 关闭时手动运行仍可用。
+- Agent 只能通过 `soulheart_j_learning_propose`（purpose + `propose-learning` grant）持久化 pending 提案；未确认不建方向、不读资料、不调模型、不自动运行。owner 在 J 面板确认（可载入调整）或拒绝；拒绝同签名再次提交会返回 `j-learning-proposal-already-rejected`，不反复提示。
 - 未配置模型：`j_learning_runs.status = model-unavailable` 或仅记录 local `learning-steps` 的来源与步骤，**不生成“已理解”**。模型可选用需独立确认、硬成本边界与合成测试适配器之外的授权；生产模型默认未接入。
 - 笔记类型：`interpretation`、`learning-note`、`learning-steps`、`application-attempt`、`work`、`reflection`、`growth-suggestion`。`authorKind` 为 local/model/user；`method` 可追溯；`visible` 由来源可见范围交集为 private 或 public。
 - 更正会生成新笔记并保留 `supersedes`；撤回把状态置为 retracted。来源撤权/移出后，引用它的笔记列表显示 `invalidated` 且 content 置空。`stages` 只有显式 `contact/collect/understanding/application/reflection` 操作才出现，不做升级或成长分数。
 - 疑问候选保存在本地等待 G；没有 G 不发送。J 没有外部投递、自动注入、隐式网络或付费模型调用。
+
+## 5.1 本地提供者与旧 H 参考
+
+- `legacyProviders` 是可注入的本地提供者列表（每项 `{id,label,list(scope)}`，只提供旧参考元数据）；沿用 `legacyHReferences` 时自动包装为 `h-memory-reference-metadata` 单个 provider。单个 provider 不可用只标该 provider `available:false`，不影响其它 provider 或 J 本地资料。
+- `legacyMigrateReference`（owner-only、RPC `j.legacyImport`）把旧参考显式迁为 J `source-only` 记录：无 sections、不进入 search/get；provider 记为 `legacy:<providerId>`，provider/reference→source 映射幂等，不复制正文、不打开 locator、不复制旧授权。J 面板逐项提供“迁入 J（仅来源）”按钮；此流程不联网。
+- `search` / `get` / `verify` 结果与学习 evidence 带 `provider`；`listSources` 的 `sourceOnly`/`importedText` 区分完整知识与旧参考元数据副本。
 
 ## 6. 导出、重建与边界
 

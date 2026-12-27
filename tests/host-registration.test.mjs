@@ -109,6 +109,7 @@ test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F dia
       'soulheart_h_memory_search', 'soulheart_h_memory_context', 'soulheart_h_memory_get',
       'soulheart_j_knowledge_list_scopes', 'soulheart_j_knowledge_search',
       'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify',
+      'soulheart_j_learning_propose',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -137,7 +138,7 @@ test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F dia
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 55);
+    assert.equal(run.stats.toolDisposals, 56);
   });
 });
 

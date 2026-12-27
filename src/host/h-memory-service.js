@@ -7,7 +7,7 @@
  */
 import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION, H_MEMORY_KINDS, H_MEMORY_EPISTEMICS, H_MEMORY_SUBJECT_KINDS, H_MEMORY_ORIGIN_KINDS } from './h-memory-store.js';
 import crypto from 'node:crypto';
-import { normalizeAudience } from '../core/audience.js';
+import { normalizeAudience, audienceAllows } from '../core/audience.js';
 import { verificationAssessment } from '../core/h-memory-extensions.js';
 import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, undoRangeOf, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
 
@@ -371,6 +371,70 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return listLegacyBatches(store, { workspaceId });
   }
 
+  /*
+   * 4.11 Host-private continuity reads. These methods expose the confirmed
+   * content that H already owns so a user-authorized baseline/snapshot can be
+   * previewed without bypassing audience isolation. Writes still go through
+   * H's supported add/confirm/delete methods; grants and policies are never
+   * returned or copied.
+   */
+  function continuityCandidates(scope) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const contextAudience = typeof scope?.contextAudience === 'string' ? scope.contextAudience.trim() : '';
+    if (!contextAudience) return fail('audience-required');
+    let rows;
+    try {
+      rows = store.db.prepare("SELECT * FROM memories WHERE scope_id=? AND status='active' AND archived_at IS NULL ORDER BY updated_at DESC, id DESC").all(workspaceId);
+    } catch { return fail('h-continuity-read-failed'); }
+    const versionQuery = store.db.prepare('SELECT COALESCE(MAX(version_no),0) AS n FROM memory_versions WHERE memory_id=?');
+    const markQuery = store.db.prepare('SELECT mark FROM memory_marks WHERE memory_id=? AND revoked_at IS NULL');
+    const items = [];
+    for (const row of rows) {
+      let audience;
+      try { audience = JSON.parse(row.audience || '[]'); } catch { continue; }
+      if (!audienceAllows(audience, contextAudience)) continue;
+      items.push({
+        id: row.id, kind: row.kind, content: row.content, subject: row.subject,
+        subjectKind: row.subject_kind, audience, epistemic: row.epistemic,
+        confidence: row.confidence, importance: row.importance, originKind: row.origin_kind,
+        locked: row.locked === 1, archivedAt: row.archived_at,
+        createdAt: row.created_at, updatedAt: row.updated_at,
+        validFrom: row.valid_from, validTo: row.valid_to,
+        versionCount: versionQuery.get(row.id)?.n ?? 1,
+        marks: markQuery.all(row.id).map((item) => item.mark),
+      });
+    }
+    return { ok: true, workspaceId, contextAudience, items, total: items.length };
+  }
+
+  function continuityLookup({ workspaceId, idempotencyKey } = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
+    if (typeof idempotencyKey !== 'string' || !idempotencyKey) return fail('idempotency-key-required');
+    const row = store.db.prepare('SELECT * FROM memories WHERE scope_id=? AND idempotency_key=?').get(workspaceId, idempotencyKey);
+    if (!row) return { ok: true, found: false, memory: null };
+    return { ok: true, found: true, memory: { ...row } };
+  }
+
+  function continuityMemoryById({ workspaceId, memoryId } = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
+    if (typeof memoryId !== 'string' || !memoryId) return fail('memory-id-required');
+    const row = store.memoryRow(memoryId);
+    if (!row || row.scope_id !== workspaceId) return { ok: true, found: false, memory: null };
+    const versionCount = store.db.prepare('SELECT COALESCE(MAX(version_no),0) AS n FROM memory_versions WHERE memory_id=?').get(memoryId)?.n ?? 0;
+    return { ok: true, found: true, memory: { ...row, versionCount } };
+  }
+
+  function continuityTombstone({ workspaceId, contentHash } = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
+    if (typeof contentHash !== 'string' || !contentHash) return fail('content-hash-required');
+    const row = store.db.prepare("SELECT kind, object_id, scope_id, content_hash, deleted_at, reason FROM tombstones WHERE scope_id=? AND kind='memory' AND content_hash=? ORDER BY deleted_at DESC LIMIT 1").get(workspaceId, contentHash);
+    return { ok: true, tombstoned: Boolean(row), tombstone: row ? { ...row } : null };
+  }
+
   return {
     get available() { return Boolean(store) && !closed; },
     get errorCode() { return closed ? 'h-memory-closed' : unavailableCode; },
@@ -382,5 +446,6 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     authorityList, authorityResolve, authoritySelect,
     setMark, clearMark, registerReference, listReferences,
     verificationBrief,
+    continuityCandidates, continuityLookup, continuityMemoryById, continuityTombstone,
   };
 }

@@ -117,7 +117,7 @@ test('Document Mode must keep a DSH prompt even when standalone file tooling wor
 });
 
 test('released status checks the current Wiki snapshot for stale candidate wording', () => {
-  const wikiFile = 'docs/4.10/wiki-scope-and-status.md';
+  const wikiFile = 'docs/4.11/wiki-scope-and-status.md';
   const releasedNotes = new Map([
     [info.releaseNotes, `# Soulheart ${info.version} Release Notes\n\n**版本：${info.version} · 状态：已正式发布。**\n`],
     [info.releaseNotesEn, `# Soulheart ${info.version} Release Notes\n\n**Version: ${info.version} · Status: Released.**\n`],

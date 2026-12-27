@@ -15,8 +15,8 @@ window.__ModuleLoader__.load({
       "en": "Routines & heartbeat"
     },
     "summary": {
-      "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。4.10仅向自主生活协调层提供一个有界内部机会，不另建调度器。",
-      "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session. The 4.10 release offers one bounded internal opportunity to the autonomous-life coordinator and adds no scheduler."
+      "zh": "独立作息配置与默认关闭的内部心跳：预览、确认保存、撤销；心跳需单独授权并绑定会话。4.10仅向自主生活协调层提供一个有界内部机会，不另建调度器。 4.11 候选的个体连续性不恢复心跳授权，也不新增调度器。",
+      "en": "Independent routine configuration and an off-by-default internal heartbeat: preview, confirm, undo; heartbeat needs separate authorization bound to a session. The 4.10 release offers one bounded internal opportunity to the autonomous-life coordinator and adds no scheduler. The 4.11 candidate individual-continuity feature does not restore heartbeat authorization or add a scheduler."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
       "en": "Dreams & sleep"
     },
     "summary": {
-      "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。4.10可在自主生活授权下将显式标注的模拟梦境记录保存在独立 life 账本（非事实，不推断用户睡眠）。",
-      "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming. The 4.10 release may store explicitly simulated dream records in the separate life ledger under autonomous-life consent (not fact; does not infer user sleep)."
+      "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。4.10可在自主生活授权下将显式标注的模拟梦境记录保存在独立 life 账本（非事实，不推断用户睡眠）。 4.11 候选快照仅可按用户选择引用模拟梦境记录，不默认复制，也不把模拟梦境当作事实。",
+      "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming. The 4.10 release may store explicitly simulated dream records in the separate life ledger under autonomous-life consent (not fact; does not infer user sleep). The 4.11 candidate may reference simulated dream records only when the user selects them; nothing is copied by default and simulated dreams remain non-fact."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -75,8 +75,8 @@ window.__ModuleLoader__.load({
       "en": "Mood"
     },
     "summary": {
-      "zh": "双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。4.10的自主生活在单独许可下只读 Agent 自身能量来调整活动并记录原因，不读用户自述当鱼的心情，不自动改作息。",
-      "en": "Dual-subject basic mood: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet. Under separate consent the 4.10 life coordinator may read only the Agent state energy to adjust an activity and record why; it never uses the user self-report as the Agent mood or edits the routine."
+      "zh": "双主体基础心情：用户自述与 Agent 自身模拟状态各有独立账本，支持历史、更正、解释、开关与重置；深度联动尚未接入。4.10的自主生活在单独许可下只读 Agent 自身能量来调整活动并记录原因，不读用户自述当鱼的心情，不自动改作息。 4.11 候选仅可按用户选择引用双主体状态，不默认复制或推断。",
+      "en": "Dual-subject basic mood: user self-reports and the Agent's own simulated state use separate ledgers, with history, correction, explanation, enable switch and reset; deep linkage is not connected yet. Under separate consent the 4.10 life coordinator may read only the Agent state energy to adjust an activity and record why; it never uses the user self-report as the Agent mood or edits the routine. The 4.11 candidate may reference dual-subject state only when the user selects it; no copy or inference is automatic."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -157,8 +157,8 @@ window.__ModuleLoader__.load({
       "en": "Diary"
     },
     "summary": {
-      "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。4.10新增自主生活日记草稿：先保存在草稿区，用户确认后才经 F 落账，不增加第二份回顾预约。",
-      "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. The 4.10 release adds life diary drafts: kept as a draft first and written through F only after owner confirmation, with no second review appointment."
+      "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。4.10新增自主生活日记草稿：先保存在草稿区，用户确认后才经 F 落账，不增加第二份回顾预约。 4.11 候选仅可按用户选择引用日记，不默认复制；适配回滚不删除迁移后新增的日记。",
+      "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. The 4.10 release adds life diary drafts: kept as a draft first and written through F only after owner confirmation, with no second review appointment. The 4.11 candidate may reference diary entries only when the user selects them; nothing is copied by default and adaptation rollback never deletes diaries added after the migration."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -183,8 +183,8 @@ window.__ModuleLoader__.load({
       "en": "Proactive communication"
     },
     "summary": {
-      "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。4.10接收带来源的 J 学习分享候选，仍走同一本地提醒中心与静默/频率/去重规则；来源撤回可撤下候选。",
-      "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call. The 4.10 release accepts sourced J-learning share candidates through the same local reminder centre and quiet/pacing/dedupe rules; revoked sources can withdraw them."
+      "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。4.10接收带来源的 J 学习分享候选，仍走同一本地提醒中心与静默/频率/去重规则；来源撤回可撤下候选。 4.11 候选迁移不恢复主动沟通授权、频率规则或队列。",
+      "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call. The 4.10 release accepts sourced J-learning share candidates through the same local reminder centre and quiet/pacing/dedupe rules; revoked sources can withdraw them. 4.11 candidate migration never restores proactive-communication authorization, frequency rules or queues."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -205,8 +205,8 @@ window.__ModuleLoader__.load({
       "en": "Memory management & long-term understanding"
     },
     "summary": {
-      "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。4.10只允许在单独许可下读取摘要作为选择上下文，不复制正文、不自动写入或删除。",
-      "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected. The 4.10 release may read a summary as optional selection context only under separate consent; no body copy and no automatic write/delete."
+      "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。4.10只允许在单独许可下读取摘要作为选择上下文，不复制正文、不自动写入或删除。 4.11 候选允许用户在明确授权下选择已确认记忆作为个体档案样本，并沿用工作区、主体、受众、历史、墓碑与恢复约束；不迁移 H 授权，旧快照不复活删除或撤权内容。",
+      "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected. The 4.10 release may read a summary as optional selection context only under separate consent; no body copy and no automatic write/delete. The 4.11 candidate lets the user select confirmed memories as individual-archive samples under explicit authorization, preserving workspace, subject, audience, history, tombstone and recovery constraints; H grants are never migrated and old snapshots never resurrect deleted or revoked content."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -227,8 +227,8 @@ window.__ModuleLoader__.load({
       "en": "Persona & expression"
     },
     "summary": {
-      "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。4.10只允许在单独许可下读取摘要作为选择上下文，不自动修改人设。",
-      "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt. The 4.10 release may read a summary as optional selection context only under separate consent; it never edits persona automatically."
+      "zh": "用户选择并授权的人设来源、确认过的表达偏好与锁定段落；可预览、确认、回滚和脱敏导出，并通过 Host systemPrompt 挂接运行提示。4.10只允许在单独许可下读取摘要作为选择上下文，不自动修改人设。 4.11 候选新增个体连续性第一阶段：逐项选样、证据关联的成长候选、版本记录、快照应用与逐项回滚；应用前重核冲突、锁定和授权，不自动改写 I。",
+      "en": "User-authorized persona sources, confirmed expression preferences and locked sections; preview, confirm, rollback and redacted export, with runtime prompt attachment through the Host systemPrompt. The 4.10 release may read a summary as optional selection context only under separate consent; it never edits persona automatically. The 4.11 candidate adds individual continuity phase 1: item-selected sampling, evidence-linked growth candidates, version records, snapshot apply and itemised rollback; conflicts, locks and consent are rechecked before apply, and I is never rewritten automatically."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -249,8 +249,8 @@ window.__ModuleLoader__.load({
       "en": "Knowledge, on-demand verification & self-directed learning"
     },
     "summary": {
-      "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。4.10由 A 的真实机会驱动一个已确认方向的本地学习并产出来源笔记；仍不自动注入、不联网、不调用付费模型。",
-      "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default. The 4.10 release uses a real A opportunity for local learning in one confirmed direction and produces sourced notes; still no automatic injection, network or paid model calls."
+      "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。4.10由 A 的真实机会驱动一个已确认方向的本地学习并产出来源笔记；仍不自动注入、不联网、不调用付费模型。 4.11 候选仅可按用户选择引用学习笔记，不默认复制，也不自动启动学习。",
+      "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default. The 4.10 release uses a real A opportunity for local learning in one confirmed direction and produces sourced notes; still no automatic injection, network or paid model calls. The 4.11 candidate may reference learning notes only when the user selects them; nothing is copied by default and no learning starts automatically."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -264,8 +264,8 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.10.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.11.0";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -285,7 +285,7 @@ const RELEASE_STAGE = "released";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.10 系列',
+        'header.kicker': 'DSH 原生插件 · 4.11 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -611,6 +611,7 @@ const RELEASE_STAGE = "released";
         'tab.diary': 'F 日记',
         'tab.autonomy': '自主',
         'tab.life': '自主生活',
+        'tab.continuity': '个体连续性',
         'tab.g': 'G 主动沟通',
         'tab.h': 'H 记忆',
     'tab.j': 'J 知识',
@@ -1014,6 +1015,8 @@ const RELEASE_STAGE = "released";
     'life.title': '自主生活',
     'life.subtitle': '由 A 的既有心跳机会驱动；默认不启用，逐项确认后才在授权和本地预算内行动。',
     'card.life': '自主生活状态',
+    'card.continuity': '个体连续性',
+    'console.card.continuity-status.desc': '当前档案版本、待确认成长与快照/适配摘要；默认不采集、不应用。',
     'console.card.life-status.desc': '当前模式、最近活动、下次机会是否未知、跳过原因与今日预算；不含内部推理。',
     'console.lifeSummary': '阶段：{phase} · 今日活动 {used}/{limit}',
     'console.lifeNextUnknown': '下次机会：由 A 心跳决定，未知',
@@ -1127,7 +1130,7 @@ const RELEASE_STAGE = "released";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.10 series',
+    'header.kicker': 'Native DSH plugin · 4.11 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1453,6 +1456,7 @@ const RELEASE_STAGE = "released";
         'tab.diary': 'F diary',
         'tab.autonomy': 'Autonomy',
         'tab.life': 'Life',
+        'tab.continuity': 'Continuity',
         'tab.g': 'G proactive',
         'tab.h': 'H memory',
     'tab.j': 'J knowledge',
@@ -1856,6 +1860,8 @@ const RELEASE_STAGE = "released";
     'life.title': 'Autonomous life',
     'life.subtitle': 'Driven by existing A heartbeat opportunities; off by default and limited to separately confirmed local permissions and budget.',
     'card.life': 'Autonomous life status',
+    'card.continuity': 'Individual continuity',
+    'console.card.continuity-status.desc': 'Current archive version, pending growth and snapshot/adaptation summary; no automatic collection or apply.',
     'console.card.life-status.desc': 'Current mode, latest activity, whether the next opportunity is unknown, skip reasons and today’s budget; no internal reasoning.',
     'console.lifeSummary': 'Phase: {phase} · activities today {used}/{limit}',
     'console.lifeNextUnknown': 'Next opportunity: chosen by A heartbeat, unknown',
@@ -2062,6 +2068,16 @@ const RELEASE_STAGE = "released";
 .soulheart-file-selected{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .soulheart-source-footnote{margin:16px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 @media (max-width:640px){.soulheart-wrap{padding:22px 16px 40px}.soulheart-title{font-size:26px}.soulheart-header{gap:12px}.soulheart-mark{width:42px;height:42px;border-radius:13px}.soulheart-notice{padding:12px 13px}.soulheart-card{min-height:108px;padding:14px}.soulheart-module{min-height:0}.soulheart-card-value{font-size:19px}.soulheart-refresh{margin-left:0}.soulheart-console-order-actions{display:flex;margin-left:0;margin-top:5px}.soulheart-console-directory{grid-template-columns:1fr}}
+.soulheart-continuity-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
+.soulheart-continuity-item{margin-top:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:12px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.soulheart-continuity-item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.soulheart-continuity-text{margin:8px 0 0;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.soulheart-continuity-meta{margin:5px 0 0;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.soulheart-continuity-pre{margin:8px 0 0;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);font:inherit;font-size:11.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto}
+.soulheart-check-row{display:flex;align-items:flex-start;gap:8px;margin:6px 0;font-size:12.5px;line-height:1.55}
+.soulheart-check-row input{flex:none;margin-top:3px}
+.soulheart-check-row span{overflow-wrap:anywhere}
+@media (max-width:640px){.soulheart-continuity-grid{grid-template-columns:1fr}.soulheart-continuity-item{padding:11px}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -2452,6 +2468,22 @@ const RELEASE_STAGE = "released";
       return { id: 'life-status', label: t('card.life'), value, help: parts.join(' · ') };
     }
 
+    function readContinuityCard({ t, lang, data, loading, error }) {
+      const summary = data?.continuitySummary;
+      if (summary !== undefined && summary !== null && !isConsoleRecord(summary)) throw new Error('console continuity summary data invalid');
+      if (loading) return { id: 'continuity-status', label: t('card.continuity'), value: t('value.loading') };
+      if (error) return { id: 'continuity-status', label: t('card.continuity'), value: t('value.disconnected') };
+      if (!summary?.ok) return { id: 'continuity-status', label: t('card.continuity'), value: t('value.unavailable') };
+      const value = summary.activeBaselineId
+        ? (lang === 'zh' ? `档案 v${summary.activeBaselineVersion ?? '?'} · ${summary.activeBaselineItemCount ?? 0} 项` : `Archive v${summary.activeBaselineVersion ?? '?'} · ${summary.activeBaselineItemCount ?? 0} items`)
+        : (lang === 'zh' ? '尚未保存档案' : 'No archive saved yet');
+      const parts = [];
+      if (summary.pendingGrowthCount > 0) parts.push(lang === 'zh' ? `待决定成长 ${summary.pendingGrowthCount}` : `Growth decisions ${summary.pendingGrowthCount}`);
+      parts.push(lang === 'zh' ? `快照 ${summary.snapshotCount ?? 0}` : `Snapshots ${summary.snapshotCount ?? 0}`);
+      if (summary.lastAdaptationStatus) parts.push(lang === 'zh' ? `最近适配：${summary.lastAdaptationStatus}` : `Last apply: ${summary.lastAdaptationStatus}`);
+      return { id: 'continuity-status', label: t('card.continuity'), value, help: parts.join(' · ') };
+    }
+
     function readGProactiveCard({ t, lang, data, loading, error }) {
       const g = data?.gProactive;
       if (g !== undefined && g !== null && !isConsoleRecord(g)) throw new Error('console G proactive data invalid');
@@ -2510,6 +2542,7 @@ const RELEASE_STAGE = "released";
       'heartbeat-details': readHeartbeatDetailsCard, dream: readDreamCard, 'legacy-mood': readLegacyMoodCard,
       dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
       'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard, 'life-status': readLifeStatusCard,
+      'continuity-status': readContinuityCard,
       'g-proactive': readGProactiveCard,
       'j-knowledge': readJKnowledgeCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
@@ -2614,6 +2647,7 @@ const RELEASE_STAGE = "released";
       { id: 'f-diary-summary', moduleId: 'F', titleKey: 'card.fDiary', descriptionKey: 'console.card.f-diary-summary.desc', dataNeeds: ['fDiarySummary'], available: () => true, read: CONSOLE_CARD_READERS['f-diary-summary'], render: ConsoleModelCard },
       { id: 'autonomy-status', moduleId: 'core', titleKey: 'card.autonomy', descriptionKey: 'console.card.autonomy-status.desc', dataNeeds: ['autonomy'], available: () => true, read: CONSOLE_CARD_READERS['autonomy-status'], render: ConsoleModelCard },
       { id: 'life-status', moduleId: 'core', titleKey: 'card.life', descriptionKey: 'console.card.life-status.desc', dataNeeds: ['autonomousLife'], available: () => true, read: CONSOLE_CARD_READERS['life-status'], render: ConsoleModelCard },
+      { id: 'continuity-status', moduleId: 'core', titleKey: 'card.continuity', descriptionKey: 'console.card.continuity-status.desc', dataNeeds: ['continuitySummary'], available: () => true, read: CONSOLE_CARD_READERS['continuity-status'], render: ConsoleModelCard },
       { id: 'g-proactive', moduleId: 'G', titleKey: 'card.gProactive', descriptionKey: 'console.card.g-proactive.desc', dataNeeds: ['gProactive'], available: () => true, read: CONSOLE_CARD_READERS['g-proactive'], render: ConsoleModelCard },
       { id: 'j-knowledge', moduleId: 'J', titleKey: 'card.jKnowledge', descriptionKey: 'console.card.j-knowledge.desc', dataNeeds: ['jKnowledgeSummary'], available: () => true, read: CONSOLE_CARD_READERS['j-knowledge'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
@@ -6261,6 +6295,813 @@ const RELEASE_STAGE = "released";
           view.dreams.slice(-3).reverse().map((dream) => h('p', { key: dream.id, className: 'soulheart-source-copy' }, dream.text))) : null);
     }
 
+    function ContinuityPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const scope = data?.diaryContext?.workspaceId && data?.diaryContext?.sessionId
+        ? { workspaceId: data.diaryContext.workspaceId, sessionId: data.diaryContext.sessionId, contextAudience: 'owner' } : null;
+      const [view, setView] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [selectedBaselineId, setSelectedBaselineId] = React.useState(null);
+      const [individualLabel, setIndividualLabel] = React.useState(lang === 'zh' ? '我的连续性档案' : 'My continuity profile');
+      const [authorize, setAuthorize] = React.useState({ read: false, sample: false, export: false, sendToModel: false, apply: false });
+      const [sourceGroups, setSourceGroups] = React.useState({ I: false, H: false });
+      const [manualGroup, setManualGroup] = React.useState('expression');
+      const [manualKey, setManualKey] = React.useState('');
+      const [manualKind, setManualKind] = React.useState('verbatim');
+      const [manualSubject, setManualSubject] = React.useState('agent');
+      const [manualText, setManualText] = React.useState('');
+      const [manualItems, setManualItems] = React.useState([]);
+      const [baselinePlan, setBaselinePlan] = React.useState(null);
+      const [excludedIds, setExcludedIds] = React.useState([]);
+      const [editItem, setEditItem] = React.useState(null);
+      const [itemPlan, setItemPlan] = React.useState(null);
+      const [confirmLocked, setConfirmLocked] = React.useState(false);
+      const [growthPlan, setGrowthPlan] = React.useState(null);
+      const [snapshotTitle, setSnapshotTitle] = React.useState('');
+      const [includeCopies, setIncludeCopies] = React.useState(false);
+      const [refModules, setRefModules] = React.useState({ F: false, J: false, C: false, life: false });
+      const [snapshotPlan, setSnapshotPlan] = React.useState(null);
+      const [applyPlan, setApplyPlan] = React.useState(null);
+      const [rollbackPlan, setRollbackPlan] = React.useState(null);
+      const [importFileName, setImportFileName] = React.useState('');
+      const [importDocument, setImportDocument] = React.useState(null);
+      const [importAck, setImportAck] = React.useState(false);
+      const [importPreview, setImportPreview] = React.useState(null);
+      const [comparisonPrompt, setComparisonPrompt] = React.useState('请在同一场景中说明共同经历的归属、称呼偏好与拒绝边界。');
+      const [sampleCount, setSampleCount] = React.useState('3');
+      const [retentionMode, setRetentionMode] = React.useState('balanced');
+      const [comparisonReport, setComparisonReport] = React.useState(null);
+      const [exportPreview, setExportPreview] = React.useState(null);
+      const [markRecordId, setMarkRecordId] = React.useState('');
+      const [markLabel, setMarkLabel] = React.useState('');
+      const [markDate, setMarkDate] = React.useState('');
+
+      const selectedBaselineKey = selectedBaselineId ?? view?.activeBaselineId ?? view?.baselines?.[0]?.id ?? '';
+      const baseline = view?.baselines?.find((entry) => entry.id === selectedBaselineKey) ?? null;
+      const activeItems = baseline?.items?.filter((item) => item.status === 'active') ?? [];
+      const baselineCandidates = view?.growthCandidates?.filter((candidate) => candidate.baselineId === baseline?.id) ?? [];
+      const baselineMarks = view?.marks?.filter((mark) => mark.baselineId === baseline?.id) ?? [];
+      const latestReport = comparisonReport?.report ?? (view?.comparisons?.length ? view.comparisons[view.comparisons.length - 1] : null);
+      const latestAnalysis = latestReport?.analysis ?? comparisonReport?.analysis ?? null;
+      const includedPreviewCount = baselinePlan ? baselinePlan.items.filter((item) => !excludedIds.includes(item.id)).length : 0;
+
+      const groupOptions = ['persona', 'preference', 'expression', 'choice', 'boundary', 'experience'];
+      const groupLabel = (group) => ({
+        persona: L('人设', 'Persona'), preference: L('偏好', 'Preference'), expression: L('表达样本', 'Expression sample'),
+        choice: L('选择倾向', 'Choice tendency'), boundary: L('拒绝边界', 'Refusal boundary'), experience: L('重要经历', 'Important experience'),
+      }[group] || group);
+      const subjectLabel = (subject) => ({
+        user: L('用户', 'User'), agent: L('Agent', 'Agent'), shared: L('共同', 'Shared'), other: L('其他', 'Other'),
+      }[subject] || subject);
+      const sampleKindLabel = (kind) => ({
+        verbatim: L('原话', 'Verbatim'), summary: L('概括', 'Summary'), reconstructed: L('补述/重建', 'Reconstructed'),
+      }[kind] || kind);
+      const itemStatusLabel = (status) => status === 'withdrawn' ? L('已撤回', 'Withdrawn') : L('生效', 'Active');
+      const reviewStatusLabel = (status) => status === 'pending-review' ? L('待复核', 'Needs review') : L('正常', 'OK');
+      const candidateStatusLabel = (status) => ({
+        proposed: L('待确认', 'Proposed'), accepted: L('已接受', 'Accepted'), rejected: L('已驳回', 'Rejected'),
+        deferred: L('已暂缓', 'Deferred'), withdrawn: L('已放弃', 'Withdrawn'), 'needs-review': L('待复核', 'Needs review'),
+      }[status] || status);
+      const adaptationStatusLabel = (status) => ({
+        applying: L('写入中', 'Applying'), applied: L('已应用', 'Applied'), interrupted: L('中断，可继续', 'Interrupted — resumable'),
+        'rolled-back': L('已撤销', 'Rolled back'), 'partially-rolled-back': L('部分撤销', 'Partially rolled back'),
+      }[status] || status);
+      const snapshotStatusLabel = (status) => ({
+        confirmed: L('已确认', 'Confirmed'), 'pending-confirmation': L('待确认', 'Pending confirmation'), 'pending-import': L('待导入确认', 'Pending import confirmation'),
+      }[status] || status);
+      const outcomeLabel = (outcome) => ({
+        write: L('写入', 'Write'), noop: L('已存在，无需写入', 'Already present — no write'),
+        conflict: L('冲突', 'Conflict'), skipped: L('已跳过', 'Skipped'),
+      }[outcome] || outcome);
+      const dimensionStatusLabel = (status) => ({
+        unchanged: L('未变', 'Unchanged'), 'observed-difference': L('重复观察到的差异', 'Observed difference with repeated samples'),
+        'single-observation-difference': L('单次观察差异（不等于稳定漂移）', 'Single-observation difference (not stable drift)'),
+        'natural-variation': L('自然波动', 'Natural variation'), 'unresolved-variation': L('未解释波动', 'Unresolved variation'),
+        contradiction: L('矛盾', 'Contradiction'), 'missing-evidence': L('缺证', 'Missing evidence'), 'incomplete-evidence': L('证据不完整', 'Incomplete evidence'),
+        'capability-difference': L('模型能力字段差异', 'Declared capability difference'),
+        'single-observation-capability-difference': L('单次能力字段差异', 'Single-observation capability difference'),
+      }[status] || status);
+      const authLabel = (key) => ({
+        read: L('读取', 'Read'), sample: L('采样/保存', 'Sample/save'), export: L('导出/携带副本', 'Export/copy'),
+        sendToModel: L('发送给模型/对照', 'Send to model/compare'), apply: L('应用到 I/H', 'Apply to I/H'),
+      }[key] || key);
+      const decisionLabel = (action) => ({
+        correct: L('纠正', 'Correct'), withdraw: L('撤回', 'Withdraw'), restore: L('恢复', 'Restore'), delete: L('删除', 'Delete'),
+        accept: L('接受', 'Accept'), reject: L('驳回', 'Reject'), defer: L('暂缓', 'Defer'), lock: L('锁定', 'Lock'), unlock: L('解锁', 'Unlock'),
+      }[action] || action);
+      const shortValue = (value) => {
+        let valueText;
+        try { valueText = typeof value === 'string' ? value : JSON.stringify(value); } catch { valueText = String(value); }
+        return valueText.length > 140 ? `${valueText.slice(0, 137)}…` : valueText;
+      };
+      const failureText = (action, result) => {
+        const missing = Array.isArray(result?.missing) && result.missing.length ? ` (${result.missing.join(', ')})` : '';
+        return L(`${action}失败：${result?.code || 'unknown'}${missing}`, `${action} failed: ${result?.code || 'unknown'}${missing}`);
+      };
+      const reasonLabel = (reason) => ({
+        'authorization-required': L('需要单独授权', 'Separate authorization required'),
+        'section-conflict': L('目标同名内容不同，已阻止覆盖', 'Target has different content under the same key; overwrite blocked'),
+        'section-locked': L('目标锁定段落受保护', 'Target locked section is protected'),
+        'target-tombstoned': L('目标已有删除墓碑，阻断恢复', 'Target has a deletion tombstone; restore blocked'),
+        'target-source-changed': L('目标来源已变化', 'Target source has changed'),
+        'target-changed-during-resume': L('继续时发现目标在中断后发生变化', 'Target changed after interruption'),
+        'unverified-source-not-acknowledged': L('副本来源无法核对，需逐项明确确认', 'Copied source cannot be verified; explicit acknowledgement required'),
+        'reference-not-carried-outside-store': L('本地引用未携带副本，跨设备后缺失', 'Local reference has no copied content and is missing across devices'),
+        'source-deleted': L('来源已删除', 'Source deleted'), 'source-missing': L('来源缺失', 'Source missing'),
+        'source-withdrawn': L('来源已撤回', 'Source withdrawn'), 'source-version-changed': L('来源已有更新版本', 'Source has a newer version'),
+        'source-pending-review': L('来源待复核', 'Source needs review'), 'purpose-not-allowed': L('该条目未授权用于应用', 'Item not allowed for apply'),
+        'audience-not-allowed': L('目标受众未获授权', 'Target audience not authorized for this item'),
+        'pending-review': L('条目待复核', 'Item needs review'), 'copy-not-available': L('没有可携带副本', 'No carried copy'),
+      }[reason] || reason);
+
+      function check(checked, onChange, label, disabled = false, key = null) {
+        return h('label', { key, className: 'soulheart-check-row' },
+          h('input', { type: 'checkbox', checked: Boolean(checked), disabled: Boolean(disabled), onChange: (event) => onChange(event.target.checked) }),
+          h('span', null, label));
+      }
+      function actionButton(label, onClick, options = {}) {
+        return h('button', {
+          key: options.key || label, type: 'button', disabled: busy || options.disabled === true,
+          className: `soulheart-button${options.quiet ? ' soulheart-button-quiet' : ''}`, onClick,
+        }, label);
+      }
+      async function refreshView() {
+        if (!scope) return null;
+        const result = await call('continuity.view', scope);
+        if (result?.ok) { setView(result); return result; }
+        setError(failureText(L('读取档案', 'Load archive'), result));
+        return null;
+      }
+      async function run(task) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function cancelPlan(plan, clear) {
+        await run(async () => {
+          if (plan?.previewId) {
+            const result = await call('continuity.cancelPreview', { previewId: plan.previewId });
+            if (!result?.ok && result?.code !== 'preview-not-found' && result?.code !== 'preview-used') {
+              setError(failureText(L('取消预览', 'Cancel preview'), result)); return;
+            }
+          }
+          clear(); setNotice(L('已取消预览，没有写入。', 'Preview cancelled; nothing was written.'));
+        });
+      }
+      async function downloadText(filename, text, mime) {
+        const documentObject = globalThis.document;
+        const urlObject = globalThis.URL;
+        if (!documentObject || typeof documentObject.createElement !== 'function' || typeof urlObject?.createObjectURL !== 'function') {
+          setError(L('当前环境不能触发文件下载；可复制上方导出文本。', 'This environment cannot trigger a file download; copy the export text above.')); return;
+        }
+        const blob = new Blob([text], { type: mime });
+        const url = urlObject.createObjectURL(blob);
+        const anchor = documentObject.createElement('a');
+        anchor.href = url; anchor.download = filename;
+        documentObject.body.appendChild(anchor); anchor.click(); anchor.remove();
+        setTimeout(() => { try { urlObject.revokeObjectURL(url); } catch {} }, 1000);
+      }
+
+      React.useEffect(() => {
+        if (!scope) return undefined;
+        let alive = true;
+        (async () => {
+          try {
+            const result = await call('continuity.view', scope);
+            if (!alive) return;
+            if (result?.ok) { setView(result); setError(''); }
+            else setError(failureText(L('读取档案', 'Load archive'), result));
+          } catch (err) {
+            if (alive) setError(err instanceof Error ? err.message : String(err));
+          }
+        })();
+        return () => { alive = false; };
+      }, [scope?.workspaceId, scope?.sessionId]);
+      React.useEffect(() => {
+        if (!view?.baselines?.length) { setSelectedBaselineId(null); return; }
+        const ids = view.baselines.map((entry) => entry.id);
+        if (selectedBaselineId && ids.includes(selectedBaselineId)) return;
+        setSelectedBaselineId(view.activeBaselineId || view.baselines[0].id);
+      }, [view?.activeBaselineId, view?.baselines?.length]);
+      React.useEffect(() => {
+        if (activeItems.length > 0 && !activeItems.some((item) => item.id === markRecordId)) setMarkRecordId(activeItems[0].id);
+      }, [baseline?.id, activeItems.length, markRecordId]);
+
+      function toggleExcluded(itemId, included) {
+        setExcludedIds((previous) => included ? previous.filter((id) => id !== itemId) : [...new Set([...previous, itemId])]);
+      }
+      function addManualItem() {
+        const value = manualText.trim();
+        if (!value) { setError(L('请填写要手动提供的内容。', 'Enter the sample you want to provide manually.')); return; }
+        if (!scope) return;
+        setManualItems((previous) => [...previous, {
+          group: manualGroup, ...(manualKey.trim() ? { key: manualKey.trim() } : {}),
+          text: value, sampleKind: manualKind, subject: manualSubject, audience: [scope.contextAudience],
+          allowedPurposes: ['model-context', 'compare', 'export', 'apply'],
+        }]);
+        setManualText(''); setManualKey(''); setError('');
+      }
+      async function previewBaseline() {
+        if (!scope) return;
+        await run(async () => {
+          const result = await call('continuity.previewBaseline', {
+            ...scope, individualLabel: individualLabel.trim(), authorize,
+            sourceGroups: Object.keys(sourceGroups).filter((key) => sourceGroups[key]), manualItems,
+          });
+          if (!result?.ok) { setError(failureText(L('预览保存', 'Preview save'), result)); return; }
+          setBaselinePlan(result); setExcludedIds([]); setItemPlan(null); setConfirmLocked(false);
+          setNotice(L('预览已生成，尚未写入档案。', 'Preview generated; nothing has been saved.'));
+        });
+      }
+      async function confirmBaseline() {
+        if (!baselinePlan) return;
+        await run(async () => {
+          const result = await call('continuity.applyBaseline', {
+            previewId: baselinePlan.previewId, confirmationToken: baselinePlan.confirmationToken,
+            confirm: true, excludeItemIds: excludedIds,
+          });
+          if (!result?.ok) { setError(failureText(L('保存档案', 'Save archive'), result)); return; }
+          setBaselinePlan(null); setExcludedIds([]); setManualItems([]); setManualText(''); setManualKey('');
+          setNotice(L('个体档案已确认保存；原 I/H 配置未被改写。', 'Individual archive saved; original I/H configuration was not rewritten.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewItemAction(item, action, extra = {}) {
+        if (!baseline || !scope) return;
+        await run(async () => {
+          setItemPlan(null); setConfirmLocked(false);
+          const result = await call('continuity.previewItemAction', {
+            ...scope, baselineId: baseline.id, itemId: item.id, action, ...extra,
+          });
+          if (!result?.ok) { setError(failureText(decisionLabel(action), result)); return; }
+          setItemPlan(result);
+          setNotice(L('请核对逐项预览；确认前不会修改档案。', 'Review this item preview; the archive is unchanged until you confirm.'));
+        });
+      }
+      async function confirmItemAction() {
+        if (!itemPlan) return;
+        await run(async () => {
+          const result = await call('continuity.applyItemAction', {
+            previewId: itemPlan.previewId, confirmationToken: itemPlan.confirmationToken, confirm: true,
+            ...(itemPlan.requiresLockedConfirmation ? { confirmLocked } : {}),
+          });
+          if (!result?.ok) { setError(failureText(decisionLabel(itemPlan.action), result)); return; }
+          setItemPlan(null); setConfirmLocked(false); setEditItem(null);
+          setNotice(itemPlan.action === 'delete'
+            ? L('条目已删除并写入墓碑；离线导出副本无法远程擦除。', 'Item deleted with a tombstone; exported offline copies cannot be remotely erased.')
+            : L('条目变更已确认并记录版本。', 'Item change confirmed and versioned.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewGrowthDecision(candidate, decision) {
+        await run(async () => {
+          setGrowthPlan(null); setConfirmLocked(false);
+          const result = await call('continuity.previewGrowthDecision', { ...scope, candidateId: candidate.id, decision });
+          if (!result?.ok) { setError(failureText(decisionLabel(decision), result)); return; }
+          setGrowthPlan(result);
+          setNotice(L('成长候选决定尚未生效，请核对并确认。', 'The growth decision is not active yet; review and confirm.'));
+        });
+      }
+      async function confirmGrowthDecision() {
+        if (!growthPlan) return;
+        await run(async () => {
+          const result = await call('continuity.applyGrowthDecision', {
+            previewId: growthPlan.previewId, confirmationToken: growthPlan.confirmationToken, confirm: true,
+            ...(growthPlan.requiresLockedConfirmation ? { confirmLocked } : {}),
+          });
+          if (!result?.ok) { setError(failureText(decisionLabel(growthPlan.decision), result)); return; }
+          setGrowthPlan(null); setConfirmLocked(false);
+          setNotice(L('成长候选决定已记录；确认成长不会自动改写 I。', 'Growth decision recorded; accepting growth never auto-edits I.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function recheckGrowth(candidate) {
+        await run(async () => {
+          const result = await call('continuity.recheckGrowthCandidate', { ...scope, candidateId: candidate.id });
+          if (!result?.ok) { setError(failureText(L('重新核对', 'Recheck'), result)); return; }
+          setNotice(result.candidate.reviewStatus === 'ok'
+            ? L('证据仍可核对，候选可继续处理。', 'Evidence is still valid; the candidate can be decided.')
+            : L('证据仍不足或已变化，候选继续待复核。', 'Evidence is still unavailable or changed; the candidate remains pending review.'));
+          await refreshView();
+        });
+      }
+      async function proposeMark() {
+        if (!baseline || !scope || !markRecordId || !markLabel.trim()) { setError(L('请选择记录并填写标记名称。', 'Choose a record and enter a marker label.')); return; }
+        await run(async () => {
+          const result = await call('continuity.proposeMark', { ...scope, baselineId: baseline.id, recordId: markRecordId, label: markLabel.trim(), date: markDate.trim() || 'unknown', kind: 'anniversary' });
+          if (!result?.ok) { setError(failureText(L('提议标记', 'Propose marker'), result)); return; }
+          setMarkLabel(''); setMarkDate('');
+          setNotice(L('纪念标记已提议，等待确认。', 'Anniversary marker proposed; confirmation is pending.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function decideMark(mark, decision) {
+        await run(async () => {
+          const result = await call('continuity.decideMark', { ...scope, markId: mark.id, decision, confirm: true, reason: decision === 'cancel' ? 'ui-cancel' : undefined });
+          if (!result?.ok) { setError(failureText(decision === 'confirm' ? L('确认标记', 'Confirm marker') : L('取消标记', 'Cancel marker'), result)); return; }
+          setNotice(decision === 'confirm'
+            ? L('纪念标记已确认；原记录保持不变。', 'Marker confirmed; the original record is unchanged.')
+            : L('纪念标记已取消；原记录仍可找到。', 'Marker cancelled; the original record is still available.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewSnapshot() {
+        if (!baseline) return;
+        await run(async () => {
+          setSnapshotPlan(null);
+          const result = await call('continuity.previewSnapshot', {
+            ...scope, baselineId: baseline.id, title: snapshotTitle.trim() || undefined, includeCopies,
+            includeModuleReferences: Object.keys(refModules).filter((key) => refModules[key]),
+          });
+          if (!result?.ok) { setError(failureText(L('预览快照', 'Preview snapshot'), result)); return; }
+          setSnapshotPlan(result);
+          setNotice(L('快照预览已生成，尚未确认保存。', 'Snapshot preview generated; confirmation is required to save it.'));
+        });
+      }
+      async function confirmSnapshot() {
+        if (!snapshotPlan) return;
+        await run(async () => {
+          const result = await call('continuity.applySnapshot', { previewId: snapshotPlan.previewId, confirmationToken: snapshotPlan.confirmationToken, confirm: true });
+          if (!result?.ok) { setError(failureText(L('确认快照', 'Confirm snapshot'), result)); return; }
+          setSnapshotPlan(null);
+          setNotice(L('快照已确认保存；尚未应用到 I/H。', 'Snapshot confirmed and saved; it has not yet been applied to I/H.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function exportSnapshot(snapshot) {
+        await run(async () => {
+          const result = await call('continuity.exportProfile', { ...scope, snapshotId: snapshot.snapshotId, lang });
+          if (!result?.ok) { setError(failureText(L('导出开放格式', 'Export open format'), result)); return; }
+          setExportPreview(result);
+          setNotice(L('开放 JSON 与可读导出生成了；未导出的引用和依赖见下方。', 'Open JSON and readable export generated; unexported references and dependencies are listed below.'));
+        });
+      }
+      async function beginApply(snapshot, extra = {}) {
+        await run(async () => {
+          setApplyPlan(null);
+          const result = await call('continuity.previewApply', {
+            ...scope, snapshotId: snapshot.snapshotId, authorizeApply: true, retentionMode, ...extra,
+          });
+          if (!result?.ok) { setError(failureText(L('预览应用', 'Preview apply'), result)); return; }
+          setApplyPlan(result);
+          setNotice(L('应用预览已生成，尚未写入目标。', 'Apply preview generated; the target has not been written.'));
+        });
+      }
+      async function previewRecovery() {
+        await run(async () => {
+          setApplyPlan(null);
+          const result = await call('continuity.previewRecovery', { ...scope, targetSessionId: scope.sessionId, targetContextAudience: scope.contextAudience });
+          if (!result?.ok) {
+            setError(result?.code === 'no-confirmed-snapshot'
+              ? L('没有最后一次已确认的快照；不会虚构恢复，原档案仍可查看。', 'There is no last confirmed snapshot; nothing will be invented and the original archive remains available.')
+              : failureText(L('应急恢复预览', 'Recovery preview'), result));
+            return;
+          }
+          setApplyPlan(result);
+          setNotice(L('已选择最后一次确认快照；旧端不可比，模型切换需手动。', 'The last confirmed snapshot is selected; the old side is unavailable, and the model switch remains manual.'));
+        });
+      }
+      async function confirmApply() {
+        if (!applyPlan) return;
+        await run(async () => {
+          const result = await call('continuity.applyAdaptation', { previewId: applyPlan.previewId, confirmationToken: applyPlan.confirmationToken, confirm: true });
+          if (!result?.ok) {
+            setError(result?.code === 'apply-interrupted'
+              ? L(`应用中断，已保存进度；可在下方“适配记录”继续。`, 'Apply was interrupted and progress was saved; resume from the adaptation record below.')
+              : failureText(L('应用适配', 'Apply adaptation'), result));
+            await refreshView(); if (typeof onRefresh === 'function') onRefresh(); return;
+          }
+          setApplyPlan(null);
+          setNotice(result.status === 'applied'
+            ? L('档案已写入 I/H。宿主未自动切换模型；请按 DSH 手动步骤操作并另行回读实际适配器。', 'The archive was applied to I/H. The Host did not switch models automatically; use DSH manually and read back the actual adapter separately.')
+            : L('适配未完全完成，已保存可继续进度。', 'Apply did not fully complete; resumable progress was saved.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function resumeAdaptation(adaptation) {
+        await run(async () => {
+          const result = await call('continuity.resumeAdaptation', { ...scope, adaptationId: adaptation.adaptationId, confirm: true });
+          if (!result?.ok) { setError(failureText(L('继续适配', 'Resume apply'), result)); await refreshView(); return; }
+          setNotice(L('中断的应用已继续完成；没有重复写入。', 'The interrupted apply resumed and completed without duplicate writes.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewRollback(adaptation) {
+        await run(async () => {
+          setRollbackPlan(null);
+          const result = await call('continuity.previewRollback', { ...scope, adaptationId: adaptation.adaptationId });
+          if (!result?.ok) { setError(failureText(L('预览撤销', 'Preview rollback'), result)); return; }
+          setRollbackPlan(result);
+          setNotice(L('撤销预览已生成；之后的独立新增与修改不会被删除。', 'Rollback preview generated; later independent additions and edits will not be deleted.'));
+        });
+      }
+      async function confirmRollback() {
+        if (!rollbackPlan) return;
+        await run(async () => {
+          const result = await call('continuity.applyRollback', { previewId: rollbackPlan.previewId, confirmationToken: rollbackPlan.confirmationToken, confirm: true });
+          if (!result?.ok) { setError(failureText(L('撤销适配', 'Rollback adaptation'), result)); return; }
+          setRollbackPlan(null);
+          setNotice(result.status === 'rolled-back'
+            ? L('此次适配写入已全部撤销；独立新增内容保留。', 'This adaptation’s writes were fully rolled back; independent additions were preserved.')
+            : L('已撤销可安全撤销的部分；受到后续修改保护的内容保留。', 'The safely reversible part was rolled back; later modified content was preserved.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function runSyntheticComparison() {
+        if (!baseline) return;
+        const prompt = comparisonPrompt.trim();
+        if (!prompt) { setError(L('请填写同一冻结场景。', 'Enter the frozen scenario prompt.')); return; }
+        await run(async () => {
+          const result = await call('continuity.runComparison', {
+            ...scope, baselineId: baseline.id, mode: 'synthetic', sampleCount: Number(sampleCount),
+            retentionMode, scenario: { id: 'ui-frozen-scenario', prompt },
+          });
+          if (!result?.ok) { setError(failureText(L('合成对照', 'Synthetic comparison'), result)); return; }
+          setComparisonReport(result);
+          setNotice(L('合成测试对照已完成并保存；未调用真实模型，结果不代表跨模型实测。', 'Synthetic comparison recorded; no real model was called, and this is not a real cross-model result.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function handleImportFile(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          setImportDocument(parsed); setImportFileName(file.name); setImportAck(false); setImportPreview(null); setError('');
+        } catch { setImportDocument(null); setImportFileName(''); setImportAck(false); setImportPreview(null); setError(L('导入文件不是合法 JSON。', 'The import file is not valid JSON.')); }
+      }
+      async function previewImport() {
+        if (!importDocument) { setError(L('请先选择开放格式 JSON 文件。', 'Choose an open-format JSON file first.')); return; }
+        await run(async () => {
+          setImportPreview(null);
+          const result = await call('continuity.previewImportSnapshot', { ...scope, document: importDocument });
+          if (!result?.ok) { setError(failureText(L('预览导入', 'Preview import'), result)); return; }
+          setImportPreview(result);
+          setNotice(L('导入预览已生成；副本因来源不可核对而需要明确确认。', 'Import preview generated; copies require explicit acknowledgement because the source cannot be verified.'));
+        });
+      }
+      async function confirmImport() {
+        if (!importPreview || !importAck) return;
+        await run(async () => {
+          const result = await call('continuity.applyImportSnapshot', { previewId: importPreview.previewId, confirmationToken: importPreview.confirmationToken, confirm: true, acknowledgeUnverified: true });
+          if (!result?.ok) { setError(failureText(L('导入到隔离区', 'Import into quarantine'), result)); return; }
+          setImportPreview(null); setImportDocument(null); setImportFileName(''); setImportAck(false);
+          setNotice(L('外部档案已隔离保存；应用前仍需逐项确认且不会自动召回。', 'External profile saved in quarantine; explicit item acknowledgement is still required before apply, and nothing is auto-recalled.'));
+          await refreshView(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+
+      function renderItemPlan() {
+        if (!itemPlan) return null;
+        return h('div', { className: 'soulheart-migration-note', role: 'status' },
+          h('strong', null, `${L('待确认条目操作', 'Pending item action')}: ${decisionLabel(itemPlan.action)}`),
+          h('p', { className: 'soulheart-source-copy' }, itemPlan.item?.label || itemPlan.item?.id || ''),
+          h('p', { className: 'soulheart-source-copy' }, itemPlan.action === 'delete'
+            ? L('删除会移除条目底稿/版本并写入墓碑，且会脱敏本地快照副本；不能远程擦除已经导出的离线文件。', 'Delete removes drafts/versions, writes a tombstone, and redacts local snapshot copies; exported offline files cannot be remotely erased.')
+            : L('仅确认后才写入；原始底稿与历史版本会保留。', 'Nothing is written until confirmed; original drafts and history are preserved.')),
+          itemPlan.requiresLockedConfirmation ? check(confirmLocked, setConfirmLocked, L('我明确确认修改锁定段落或拒绝边界', 'I explicitly confirm changing a locked section or refusal boundary')) : null,
+          h('div', { className: 'soulheart-actions' },
+            actionButton(`${L('确认', 'Confirm')} ${decisionLabel(itemPlan.action)}`, confirmItemAction, { disabled: itemPlan.requiresLockedConfirmation && !confirmLocked }),
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(itemPlan, () => { setItemPlan(null); setConfirmLocked(false); }); }, { quiet: true })));
+      }
+      function renderBaselineItem(item) {
+        const editing = editItem?.itemId === item.id;
+        const model = item.model || {};
+        const modelText = `model ${model.modelId || 'unknown'} · prompt ${model.promptVersion || 'unknown'} · sampling ${shortValue(model.sampling ?? 'unknown')}`;
+        return h('article', { key: item.id, className: 'soulheart-continuity-item' },
+          h('div', { className: 'soulheart-continuity-item-head' },
+            h('strong', null, item.label), h('span', { className: 'soulheart-pill' }, groupLabel(item.group)),
+            h('span', { className: 'soulheart-pill' }, itemStatusLabel(item.status)),
+            h('span', { className: 'soulheart-pill' }, sampleKindLabel(item.sampleKind)),
+            item.locked ? h('span', { className: 'soulheart-pill' }, L('锁定', 'Locked')) : null,
+            h('span', { className: 'soulheart-pill' }, `v${item.version}`),
+            (item.reviewStatus && item.reviewStatus !== 'ok') ? h('span', { className: 'soulheart-pill' }, reviewStatusLabel(item.reviewStatus)) : null),
+          h('p', { className: 'soulheart-continuity-text' }, item.current?.text ?? ''),
+          (item.original?.text && item.original.text !== item.current?.text)
+            ? h('p', { className: 'soulheart-continuity-meta' }, `${L('原始底稿', 'Original draft')}: ${item.original.text}`) : null,
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('主体', 'Subject')}: ${subjectLabel(item.subject)}${item.subjectName ? ` (${item.subjectName})` : ''} · ${L('场景', 'Scene')}: ${item.scene || 'unknown'} · ${L('发生时间', 'Occurred')}: ${item.occurredAt || 'unknown'}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('来源', 'Source')}: ${item.source?.module || 'unknown'}/${item.source?.type || 'unknown'} · ${L('版本', 'version')} ${item.source?.version || 'unknown'} · ${modelText}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('允许用途', 'Allowed uses')}: ${(item.allowedPurposes || []).join(', ') || '—'} · ${L('受众', 'Audience')}: ${(item.audience || []).join(', ') || '—'}`),
+          item.growth ? h('p', { className: 'soulheart-continuity-meta' }, `${L('成长依据', 'Growth basis')}: ${item.growth.why || '—'} · ${L('证据类', 'Evidence class')}: ${item.growth.evidenceClass || 'unknown'}`) : null,
+          editing ? h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: `continuity-edit-${item.id}` }, L('纠正后的当前确认版（原始底稿保留）', 'Corrected current version (original draft preserved)')),
+            h('textarea', { id: `continuity-edit-${item.id}`, className: 'soulheart-input soulheart-routine-textarea', value: editItem.text, onChange: (event) => setEditItem({ ...editItem, text: event.target.value }) }),
+            h('label', { className: 'soulheart-field-label', htmlFor: `continuity-edit-kind-${item.id}` }, L('记录类型', 'Record kind')),
+            h('select', { id: `continuity-edit-kind-${item.id}`, className: 'soulheart-input', value: editItem.sampleKind, onChange: (event) => setEditItem({ ...editItem, sampleKind: event.target.value }) },
+              ...['verbatim', 'summary', 'reconstructed'].map((kind) => h('option', { key: kind, value: kind }, sampleKindLabel(kind)))),
+            h('div', { className: 'soulheart-actions' },
+              actionButton(L('预览纠正', 'Preview correction'), () => { if (!baseline) return; const target = baseline.items.find((entry) => entry.id === item.id); void previewItemAction(target || item, 'correct', { text: editItem.text, sampleKind: editItem.sampleKind }); }),
+              actionButton(L('取消编辑', 'Cancel editing'), () => setEditItem(null), { quiet: true }))) : null,
+          h('div', { className: 'soulheart-actions' },
+            item.status === 'active' ? actionButton(L('纠正', 'Correct'), () => { setEditItem({ itemId: item.id, text: item.current?.text || '', sampleKind: item.sampleKind || 'summary' }); setItemPlan(null); }, { quiet: true }) : null,
+            item.status === 'active'
+              ? actionButton(L('撤回', 'Withdraw'), () => { if (baseline) void previewItemAction(item, 'withdraw', {}); }, { quiet: true })
+              : actionButton(L('恢复', 'Restore'), () => { if (baseline) void previewItemAction(item, 'restore', {}); }, { quiet: true }),
+            actionButton(L('删除', 'Delete'), () => { if (baseline) void previewItemAction(item, 'delete', {}); }, { quiet: true })));
+      }
+      function renderGrowthCandidate(candidate) {
+        const canAccept = candidate.effectiveStatus !== 'needs-review' && ['proposed', 'deferred'].includes(candidate.decisionStatus);
+        return h('article', { key: candidate.id, className: 'soulheart-continuity-item' },
+          h('div', { className: 'soulheart-continuity-item-head' },
+            h('strong', null, groupLabel(candidate.targetGroup)), h('span', { className: 'soulheart-pill' }, candidateStatusLabel(candidate.effectiveStatus)),
+            h('span', { className: 'soulheart-pill' }, candidate.author === 'agent' ? L('Agent 提案', 'Agent proposal') : L('本地提案', 'Local proposal')),
+            h('span', { className: 'soulheart-pill' }, candidate.evidenceClass === 'subjective' ? L('主观，不是事实', 'Subjective — not fact') : candidate.evidenceClass === 'mixed' ? L('混合证据', 'Mixed evidence') : L('客观证据', 'Objective evidence')),
+            candidate.locked ? h('span', { className: 'soulheart-pill' }, L('已锁定', 'Locked')) : null),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('过去', 'Past')}: ${candidate.previousText || '—'}`),
+          h('p', { className: 'soulheart-continuity-text' }, `${L('建议当前', 'Proposed now')}: ${candidate.proposedText}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('为什么这样判断', 'Why')}: ${candidate.rationale || '—'}`),
+          candidate.evidenceView?.some((entry) => entry.relation === 'contrary') ? h('p', { className: 'soulheart-continuity-meta' }, L('含相反证据；请核对后再决定。', 'Contrary evidence is present; review it before deciding.')) : null,
+          ...(candidate.evidenceView || []).map((entry, index) => h('p', { key: `${candidate.id}-e-${index}`, className: 'soulheart-continuity-meta' },
+            `${entry.relation === 'supports' ? L('支持', 'Supports') : entry.relation === 'contrary' ? L('相反', 'Contrary') : L('主观', 'Subjective')}: ${entry.available === false ? L('来源不可用', 'source unavailable') : `${entry.label || entry.itemId}${entry.version ? ` · v${entry.version}` : ''}`}`)),
+          candidate.reviewStatus !== 'ok' ? h('p', { className: 'soulheart-continuity-meta', role: 'status' }, `${L('待复核原因', 'Pending review')}: ${candidate.reviewReason || 'unknown'}`) : null,
+          candidate.appliedItemId ? h('p', { className: 'soulheart-continuity-meta' }, `${L('已写回此档案；不会自动改 I。', 'Written back to this archive; I is not auto-edited.')}`) : null,
+          h('div', { className: 'soulheart-actions' },
+            actionButton(L('接受', 'Accept'), () => { void previewGrowthDecision(candidate, 'accept'); }, { disabled: !canAccept, quiet: true }),
+            actionButton(L('驳回', 'Reject'), () => { void previewGrowthDecision(candidate, 'reject'); }, { disabled: !['proposed', 'deferred'].includes(candidate.decisionStatus), quiet: true }),
+            actionButton(L('暂缓', 'Defer'), () => { void previewGrowthDecision(candidate, 'defer'); }, { disabled: !['proposed', 'deferred'].includes(candidate.decisionStatus), quiet: true }),
+            candidate.locked
+              ? actionButton(L('解锁候选', 'Unlock candidate'), () => { void previewGrowthDecision(candidate, 'unlock'); }, { quiet: true })
+              : actionButton(L('锁定候选', 'Lock candidate'), () => { void previewGrowthDecision(candidate, 'lock'); }, { disabled: ['rejected', 'withdrawn', 'accepted'].includes(candidate.decisionStatus), quiet: true }),
+            candidate.reviewStatus !== 'ok' ? actionButton(L('重新核对证据', 'Recheck evidence'), () => { void recheckGrowth(candidate); }, { quiet: true }) : null));
+      }
+      function renderMark(mark) {
+        const record = baseline?.items?.find((item) => item.id === mark.recordId);
+        return h('div', { key: mark.id, className: 'soulheart-backup-row' },
+          h('div', null,
+            h('div', { className: 'soulheart-task-name' }, `${mark.label} · ${mark.date || 'unknown'}`),
+            h('div', { className: 'soulheart-continuity-meta' }, `${record ? record.label : mark.recordId} · ${mark.status === 'proposed' ? L('待确认', 'Proposed') : mark.status === 'confirmed' ? L('已确认', 'Confirmed') : L('已取消', 'Cancelled')} · ${L('提议者', 'By')}: ${mark.proposedBy || 'unknown'}`)),
+          h('div', { className: 'soulheart-actions', style: { marginTop: 0 } },
+            mark.status === 'proposed' ? actionButton(L('确认标记', 'Confirm marker'), () => { void decideMark(mark, 'confirm'); }, { quiet: true }) : null,
+            ['proposed', 'confirmed'].includes(mark.status) ? actionButton(mark.status === 'proposed' ? L('取消提议', 'Cancel proposal') : L('取消标记', 'Cancel marker'), () => { void decideMark(mark, 'cancel'); }, { quiet: true }) : null));
+      }
+      function renderSnapshot(snapshot) {
+        const status = snapshot.status === 'confirmed' ? (snapshot.imported ? L('已确认（来源不可核对）', 'Confirmed (source unavailable)') : L('已确认', 'Confirmed')) : snapshotStatusLabel(snapshot.status);
+        return h('div', { key: snapshot.snapshotId, className: 'soulheart-continuity-item' },
+          h('div', { className: 'soulheart-continuity-item-head' },
+            h('strong', null, snapshot.title), h('span', { className: 'soulheart-pill' }, status),
+            h('span', { className: 'soulheart-pill' }, `${snapshot.itemCount ?? 0} ${L('项', 'items')} · ${snapshot.copyCount ?? 0} ${L('副本', 'copies')} · ${snapshot.referenceCount ?? 0} ${L('引用', 'refs')}`)),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('创建', 'Created')}: ${formatDateTime(snapshot.createdAt, lang)} · ${L('确认', 'Confirmed')}: ${snapshot.confirmedAt ? formatDateTime(snapshot.confirmedAt, lang) : '—'} · ${L('来源版本', 'Source version')}: ${snapshot.sourceVersion || 'unknown'}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('完整性', 'Integrity')}: ${String(snapshot.integrity || '').slice(0, 20)}…${snapshot.redactedItemIds?.length ? ` · ${L('已脱敏条目', 'redacted items')}: ${snapshot.redactedItemIds.length}` : ''}`),
+          h('div', { className: 'soulheart-actions' },
+            actionButton(L('导出开放包', 'Export open package'), () => { void exportSnapshot(snapshot); }, { quiet: true }),
+            actionButton(L('应用到当前档案', 'Apply to current archive'), () => { void beginApply(snapshot); }, { quiet: true })),
+          snapshot.imported ? h('p', { className: 'soulheart-continuity-meta' }, L('来源无法在本地核对；预览时会要求单独确认每个副本，未确认前不会使用。', 'The source cannot be verified locally; each copy requires explicit acknowledgement in preview and is not used before that.')) : null);
+      }
+      function renderApplyPlan() {
+        if (!applyPlan) return null;
+        const imported = applyPlan.snapshot?.imported === true;
+        const needsAck = (applyPlan.blocked || []).some((entry) => entry.requiresAcknowledgement || entry.reason === 'unverified-source-not-acknowledged');
+        const conflicts = applyPlan.conflicts || [];
+        return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
+          h('h3', { className: 'soulheart-list-title' }, `${L('应用预览（未写入）', 'Apply preview (not written)')}: ${applyPlan.snapshot?.title || '—'}`),
+          applyPlan.recovery ? h('p', { className: 'soulheart-source-copy' }, L('应急恢复：旧端不可用，未运行旧适配器、未推测旧回复。比较状态：无法比较。宿主不自动切换模型，应用档案与模型切换分别确认。', 'Emergency recovery: old side unavailable, no old adapter run and no old reply guessed. Comparison: not comparable. The Host does not switch models automatically; archive apply and model switch are separate.')) : null,
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('目标工作区', 'Target workspace')}: ${applyPlan.target?.workspaceId} · ${L('受众', 'Audience')}: ${applyPlan.target?.contextAudience} · ${L('保留模式', 'Retention')}: ${applyPlan.retentionMode}`),
+          applyPlan.noChanges
+            ? h('p', { className: 'soulheart-source-copy' }, L('没有需要写入的变化；不会创建适配记录。', 'There are no changes to write; no adaptation record will be created.'))
+            : null,
+          ...(applyPlan.outcomes || []).map((entry, index) => h('p', { key: `apply-out-${index}`, className: 'soulheart-continuity-meta' },
+            `${entry.label || entry.itemId} · ${outcomeLabel(entry.outcome)}${entry.reason ? ` · ${reasonLabel(entry.reason)}` : ''}`)),
+          conflicts.length > 0 ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
+            h('div', null, L('目标冲突：必须选择跳过或取消，不能静默覆盖。', 'Target conflicts: choose skip or cancel; silent overwrite is forbidden.')),
+            ...conflicts.map((entry, index) => h('div', { key: `conflict-${index}` }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
+          (applyPlan.blocked || []).filter((entry) => !entry.requiresAcknowledgement).length > 0 ? h('div', { className: 'soulheart-migration-note', role: 'status' },
+            h('strong', null, L('未应用且保留缺口的条目', 'Items not applied and kept as gaps')),
+            ...applyPlan.blocked.filter((entry) => !entry.requiresAcknowledgement).map((entry, index) => h('p', { key: `blocked-${index}`, className: 'soulheart-source-copy' }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
+          h('div', { className: 'soulheart-actions' },
+            conflicts.length > 0 ? actionButton(L('跳过冲突并重新预览', 'Skip conflicts and preview again'), () => { if (applyPlan.snapshot) void beginApply(applyPlan.snapshot, { skipItemIds: conflicts.map((entry) => entry.itemId), ...(imported ? { acknowledgeUnverifiedItemIds: applyPlan.snapshot.copyItemIds || [] } : {}) }); }, { quiet: true }) : null,
+            (needsAck && imported) ? actionButton(L('确认来源不可核对并重新预览', 'Acknowledge unavailable source and preview again'), () => { if (applyPlan.snapshot) void beginApply(applyPlan.snapshot, { acknowledgeUnverifiedItemIds: applyPlan.snapshot.copyItemIds || [] }); }, { quiet: true }) : null,
+            applyPlan.readyToApply ? actionButton(L('确认应用（只写 I/H）', 'Confirm apply (I/H only)'), confirmApply) : null,
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(applyPlan, () => setApplyPlan(null)); }, { quiet: true })));
+      }
+      function renderRollbackPlan() {
+        if (!rollbackPlan) return null;
+        return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
+          h('h3', { className: 'soulheart-list-title' }, L('撤销预览（未写入）', 'Rollback preview (not written)')),
+          h('p', { className: 'soulheart-source-copy' }, L('只撤销本次适配写入且仍保持原样的内容；后续独立新增、修改、F/J/C/A/G 与授权都不会被回滚。', 'Only unchanged content written by this adaptation is rolled back; later independent additions/edits, F/J/C/A/G and grants are not rolled back.')),
+          ...(rollbackPlan.actions || []).map((entry, index) => h('p', { key: `rb-${index}`, className: 'soulheart-continuity-meta' }, `${entry.label || entry.itemId} · ${entry.type === 'noop' ? L('已不存在，无需操作', 'Already absent') : L('将撤销此次写入', 'Will undo this write')}${entry.reason ? ` · ${reasonLabel(entry.reason)}` : ''}`)),
+          ...(rollbackPlan.preserved || []).map((entry, index) => h('p', { key: `rb-preserved-${index}`, className: 'soulheart-migration-note' }, `${entry.label || entry.itemId}: ${L('受到后续修改保护，将保留', 'Protected by later change; will be preserved')} (${entry.reason})`)),
+          h('div', { className: 'soulheart-actions' },
+            actionButton(L('确认撤销此次适配', 'Confirm rollback of this adaptation'), confirmRollback),
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(rollbackPlan, () => setRollbackPlan(null)); }, { quiet: true })));
+      }
+      function renderAdaptation(adaptation) {
+        const hasApplied = (adaptation.effects || []).some((effect) => effect.status === 'applied');
+        return h('article', { key: adaptation.adaptationId, className: 'soulheart-continuity-item' },
+          h('div', { className: 'soulheart-continuity-item-head' },
+            h('strong', null, adaptation.adaptationId), h('span', { className: 'soulheart-pill' }, adaptationStatusLabel(adaptation.status)),
+            h('span', { className: 'soulheart-pill' }, `${L('条目', 'items')} ${(adaptation.effects || []).length} · ${L('保留模式', 'retention')} ${adaptation.retentionMode}`)),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('快照', 'Snapshot')}: ${adaptation.snapshotId} · ${L('更新', 'Updated')}: ${formatDateTime(adaptation.updatedAt, lang)}`),
+          h('p', { className: 'soulheart-continuity-meta' }, L('档案写入与模型切换分开记录：宿主没有自动切换模型。请自行在 DSH 选择目标适配器并回读实际标识。', 'Archive apply and model switch are recorded separately; the Host did not switch models. Select the target in DSH and read back the actual adapter.')),
+          ...(adaptation.effects || []).map((effect, index) => h('p', { key: `${adaptation.adaptationId}-e-${index}`, className: 'soulheart-continuity-meta' },
+            `${effect.label || effect.itemId} · ${effect.type} · ${effect.status}${effect.outcome ? ` · ${outcomeLabel(effect.outcome)}` : ''}${effect.rollback?.status ? ` · ${effect.rollback.status}` : ''}`)),
+          (adaptation.blocked || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('未应用缺口', 'Not applied gaps')}: ${(adaptation.blocked || []).map((entry) => `${entry.label || entry.itemId}:${entry.reason}`).join('; ')}`) : null,
+          (adaptation.subjectiveFeedback || []).length ? h('div', { className: 'soulheart-migration-note' },
+            h('strong', null, L('主观反馈（不是事实、不作为证据）', 'Subjective feedback (not fact, not evidence)')),
+            ...adaptation.subjectiveFeedback.map((entry) => h('p', { key: entry.id, className: 'soulheart-source-copy' }, `${entry.text} · ${L('归属', 'By')}: ${entry.author}`))) : null,
+          h('div', { className: 'soulheart-actions' },
+            ['interrupted', 'applying'].includes(adaptation.status) ? actionButton(L('继续中断的适配', 'Resume interrupted apply'), () => { void resumeAdaptation(adaptation); }) : null,
+            hasApplied ? actionButton(L('预览撤销此次适配', 'Preview rollback of this adaptation'), () => { void previewRollback(adaptation); }, { quiet: true }) : null));
+      }
+      function renderComparison() {
+        if (!latestReport || !latestAnalysis) return null;
+        const report = latestReport;
+        return h('div', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, `${L('对照报告', 'Comparison report')}: ${report.scenario?.id || '—'} · ${report.mode === 'synthetic' ? L('合成测试（未调用真实模型）', 'Synthetic test (no real model called)') : report.mode}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('状态', 'Status')}: ${latestAnalysis.comparisonStatus} · ${L('保留模式', 'Retention')}: ${report.retentionMode || latestAnalysis.retentionMode} · ${L('样本', 'Samples')} ${latestAnalysis.oldSampleCount}/${latestAnalysis.newSampleCount}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('上下文摘要', 'Context digest')}: ${String(report.contextDigest || '').slice(0, 24)}… · ${L('冻结配置', 'Frozen config')}: ${String(report.configVersion || '').slice(0, 24)}…`),
+          ...(report.adapters || []).map((adapter, index) => h('p', { key: `cmp-a-${index}`, className: 'soulheart-continuity-meta' },
+            `${adapter.side === 'old' ? L('旧侧', 'Old') : L('新侧', 'New')} · ${adapter.declared?.sourceKind} · ${adapter.declared?.adapterId} (${adapter.declared?.modelId})${adapter.identifierMismatch ? ` · ${L('实际标识不一致', 'actual identifier mismatch')}: ${adapter.actual?.adapterId || 'unknown'}/${adapter.actual?.modelId || 'unknown'}` : ''}`)),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('总览', 'Summary')}: ${L('未变', 'unchanged')} ${latestAnalysis.summary?.unchanged ?? 0} · ${L('差异', 'differences')} ${latestAnalysis.summary?.differences ?? 0} · ${L('能力差异', 'capability differences')} ${latestAnalysis.summary?.capabilityDifferences ?? 0} · ${L('矛盾', 'contradictions')} ${latestAnalysis.summary?.contradictions ?? 0} · ${L('缺证项', 'missing')} ${latestAnalysis.summary?.missingDimensions ?? 0}`),
+          ...(latestAnalysis.dimensions || []).map((dimension) => h('p', { key: dimension.dimension, className: 'soulheart-continuity-meta' },
+            `${dimension.label?.[lang] || dimension.dimension}: ${dimensionStatusLabel(dimension.status)} · ${L('旧', 'old')} ${shortValue(dimension.oldValue)} → ${L('新', 'new')} ${shortValue(dimension.newValue)}`)),
+          (latestAnalysis.capabilityDifferences || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('模型能力字段单列', 'Declared capabilities separately')}: ${latestAnalysis.capabilityDifferences.map((entry) => `${shortValue(entry.oldValue)} → ${shortValue(entry.newValue)}`).join('; ')}`) : null,
+          (latestAnalysis.naturalVariation || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('自然波动', 'Natural variation')}: ${latestAnalysis.naturalVariation.map((entry) => entry.dimension).join(', ')}`) : null,
+          (latestAnalysis.unknowns || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('未知/无法判断', 'Unknown')}: ${latestAnalysis.unknowns.map((entry) => `${entry.dimension}:${entry.reasonCode}`).join('; ')}`) : null,
+          (latestAnalysis.missingEvidence || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('缺证', 'Missing evidence')}: ${latestAnalysis.missingEvidence.map((entry) => `${entry.dimension}:${entry.reasonCode}`).join('; ')}`) : null,
+          (latestAnalysis.contradictions || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('矛盾', 'Contradictions')}: ${latestAnalysis.contradictions.map((entry) => entry.dimension).join(', ')}`) : null,
+          (latestAnalysis.subjectiveFeedback || []).length ? h('div', { className: 'soulheart-migration-note' },
+            h('strong', null, L('主观反馈（不升级为事实）', 'Subjective feedback (not promoted to fact)')),
+            ...latestAnalysis.subjectiveFeedback.map((entry, index) => h('p', { key: `subj-${index}`, className: 'soulheart-source-copy' }, `${entry.side} · ${entry.text}`))) : null,
+          h('p', { className: 'soulheart-footnote' }, L('差异只针对这个冻结场景与授权上下文；没有单一相似率裁定“是否还是同一个人”。单次观察不等于稳定漂移。', 'Differences are scoped only to this frozen scenario and authorized context; no single similarity score decides whether this is the same individual. One observation does not establish stable drift.')));
+      }
+
+      const sectionHead = (title, subtitle = null) => h('div', { className: 'soulheart-section-head', style: { marginTop: '18px' } },
+        h('h3', { className: 'soulheart-source-title' }, title),
+        subtitle ? h('p', { className: 'soulheart-source-copy' }, subtitle) : null);
+      const fields = [];
+      fields.push(h('section', { key: 'baseline-save', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('1. 保存当前个体档案（默认不采集）', '1. Save the current individual archive (no collection by default)')),
+        h('p', { className: 'soulheart-source-copy' }, L('每一类目的单独授权。预览不写盘；确认才保存。I/H 原配置在保存档案时不会被改写。', 'Each purpose is authorized separately. Previews write nothing; only confirmation saves. Saving the archive does not rewrite I/H originals.')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-individual-label' }, L('档案名称', 'Profile name')),
+        h('input', { id: 'continuity-individual-label', className: 'soulheart-input', value: individualLabel, onChange: (event) => setIndividualLabel(event.target.value), maxLength: 120, placeholder: L('例如：我的连续性档案', 'e.g. My continuity profile') }),
+        h('div', { role: 'group', 'aria-label': L('独立授权', 'Separate authorizations') },
+          ...Object.keys(authorize).map((key) => check(authorize[key], (checked) => setAuthorize({ ...authorize, [key]: checked }), `${authLabel(key)}${key === 'read' ? L('（只读取所选模块）', ' (read selected modules only)') : key === 'sample' ? L('（保存所选条目）', ' (save selected items)') : key === 'export' ? L('（导出与携带副本）', ' (export/copy)') : key === 'sendToModel' ? L('（对照/上下文）', ' (compare/context)') : L('（写入 I/H）', ' (write I/H)')}`, false, key))),
+        h('div', { role: 'group', 'aria-label': L('选择读取的来源模块', 'Choose source modules to read') },
+          check(sourceGroups.I, (checked) => setSourceGroups({ ...sourceGroups, I: checked }), L('I 人设来源、偏好（需读取授权）', 'I persona sources and preferences (read authorization required)')),
+          check(sourceGroups.H, (checked) => setSourceGroups({ ...sourceGroups, H: checked }), L('H 已确认记忆（需读取与当前受众过滤）', 'H confirmed memories (read authorization and current audience filtering required)'))),
+        h('h4', { className: 'soulheart-list-title', style: { marginTop: '14px' } }, L('手动提供样本（不扫描历史文件夹）', 'Provide samples manually (no history-folder scanning)')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-manual-group' }, L('分组', 'Group')),
+        h('select', { id: 'continuity-manual-group', className: 'soulheart-input', value: manualGroup, onChange: (event) => setManualGroup(event.target.value) }, ...groupOptions.map((group) => h('option', { key: group, value: group }, groupLabel(group)))),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-manual-key' }, L('查找键（可选，例如 first-conversation）', 'Lookup key (optional, e.g. first-conversation)')),
+        h('input', { id: 'continuity-manual-key', className: 'soulheart-input', value: manualKey, onChange: (event) => setManualKey(event.target.value), maxLength: 120 }),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-manual-kind' }, L('记录类型（原话/概括/补述不能混同）', 'Record kind (verbatim/summary/reconstruction are distinct)')),
+        h('select', { id: 'continuity-manual-kind', className: 'soulheart-input', value: manualKind, onChange: (event) => setManualKind(event.target.value) }, ...['verbatim', 'summary', 'reconstructed'].map((kind) => h('option', { key: kind, value: kind }, sampleKindLabel(kind)))),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-manual-subject' }, L('归属主体', 'Subject')),
+        h('select', { id: 'continuity-manual-subject', className: 'soulheart-input', value: manualSubject, onChange: (event) => setManualSubject(event.target.value) }, ...['user', 'agent', 'shared', 'other'].map((subject) => h('option', { key: subject, value: subject }, subjectLabel(subject)))),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-manual-text' }, L('样本内容', 'Sample text')),
+        h('textarea', { id: 'continuity-manual-text', className: 'soulheart-input soulheart-routine-textarea', value: manualText, onChange: (event) => setManualText(event.target.value), maxLength: 20000, placeholder: L('只填写你愿意纳入档案的内容；模型、提示版本与采样条件未知时标为 unknown。', 'Only enter content you want in the archive; unknown model, prompt version and sampling conditions are marked unknown.') }),
+        h('div', { className: 'soulheart-actions' },
+          actionButton(L('添加到手动样本', 'Add manual sample'), addManualItem, { quiet: true, disabled: !manualText.trim() }),
+          actionButton(L('预览保存', 'Preview save'), () => { void previewBaseline(); }, { disabled: !scope })), 
+        manualItems.length > 0 ? h('div', { className: 'soulheart-continuity-grid' }, ...manualItems.map((item, index) => h('div', { key: `manual-${index}`, className: 'soulheart-continuity-item' },
+          h('div', { className: 'soulheart-continuity-item-head' }, h('span', { className: 'soulheart-pill' }, groupLabel(item.group)), h('span', { className: 'soulheart-pill' }, sampleKindLabel(item.sampleKind)), h('span', { className: 'soulheart-pill' }, subjectLabel(item.subject))),
+          h('p', { className: 'soulheart-continuity-text' }, item.text),
+          actionButton(L('移除此样本', 'Remove this sample'), () => setManualItems(manualItems.filter((_entry, entryIndex) => entryIndex !== index)), { quiet: true })))) : null,
+        baselinePlan ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
+          h('h4', { className: 'soulheart-list-title' }, L('保存预览（尚未写入）', 'Save preview (not written yet)')),
+          h('p', { className: 'soulheart-source-copy' }, `${baselinePlan.individualLabel} · ${L('将创建', 'will create')} v${baselinePlan.version} · ${L('已选', 'selected')} ${includedPreviewCount} / ${baselinePlan.itemCount}`),
+          !baselinePlan.applyReady ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('尚未授权采样/保存。请勾选“采样/保存”并重新预览后再确认。', 'Sampling/save is not authorized. Check “Sample/save” and preview again before confirming.')) : null,
+          ...baselinePlan.items.map((item) => h('label', { key: item.id, className: 'soulheart-check-row' },
+            h('input', { type: 'checkbox', checked: !excludedIds.includes(item.id), onChange: (event) => toggleExcluded(item.id, event.target.checked) }),
+            h('span', null, h('strong', null, item.label), ` · ${groupLabel(item.group)} · ${sampleKindLabel(item.sampleKind)} · ${subjectLabel(item.subject)} · ${item.current?.text || ''}`))),
+          h('div', { className: 'soulheart-actions' },
+            actionButton(`${L('确认保存', 'Confirm save')} (${includedPreviewCount})`, confirmBaseline, { disabled: !baselinePlan.applyReady || includedPreviewCount === 0 }),
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(baselinePlan, () => { setBaselinePlan(null); setExcludedIds([]); }); }, { quiet: true }))) : null));
+
+      fields.push(h('section', { key: 'baseline-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('2. 当前档案与逐项维护', '2. Current archive and item controls')),
+        !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取本地连续性状态…', 'Loading local continuity state…')) : null,
+        view && view.baselines.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有确认保存的个体档案。先在上方勾选授权并预览保存。', 'No confirmed individual archive yet. Choose authorizations above and preview a save first.')) : null,
+        baseline ? h('div', null,
+          h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-baseline-select' }, L('档案版本', 'Archive version')),
+          h('select', { id: 'continuity-baseline-select', className: 'soulheart-input', value: selectedBaselineKey, onChange: (event) => setSelectedBaselineId(event.target.value) }, ...view.baselines.map((entry) => h('option', { key: entry.id, value: entry.id }, `${entry.label} · v${entry.version}${entry.status === 'withdrawn' ? ` (${L('已撤回', 'withdrawn')})` : ''}`))),
+          h('p', { className: 'soulheart-continuity-meta' }, `${baseline.label} · v${baseline.version} · ${baseline.itemCount} ${L('项', 'items')} · ${L('确认', 'confirmed')} ${formatDateTime(baseline.confirmedAt, lang)} · ${L('修订', 'revision')} ${baseline.revision}`),
+          h('p', { className: 'soulheart-continuity-meta' }, Object.keys(baseline.authorizations || {}).map((key) => `${authLabel(key)}: ${baseline.authorizations[key] ? L('已授权', 'allowed') : L('未授权', 'not granted')}`).join(' · ')),
+          baseline.timelineEnabled ? h('p', { className: 'soulheart-continuity-meta' }, L(`关系时间线可选启用，共 ${baseline.timeline?.length || 0} 条；仅显示已记录且经选择的来源。`, `Optional relationship timeline enabled with ${baseline.timeline?.length || 0} entries; only selected recorded sources.`)) : null,
+          baseline.items.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('此档案没有条目。', 'This archive has no items.')) : null,
+          ...baseline.items.map(renderBaselineItem), renderItemPlan()) : null,
+        view && view.snapshots.length > 0 && !baseline ? h('p', { className: 'soulheart-source-copy' }, L('只存在导入档案；可在下方快照区预览应用。', 'Only imported snapshots exist; preview apply in the snapshot section below.')) : null));
+
+      fields.push(h('section', { key: 'growth-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('3. 成长候选与证据（默认不改 I）', '3. Growth candidates and evidence (no automatic I change)')),
+        h('p', { className: 'soulheart-source-copy' }, L('Agent 可通过本机工具提出、修改或放弃自己的候选；用户在本页确认、驳回、暂缓或锁定。确认后的变化保留前后版本，证据撤回或变化会使其待复核并停止用作适配依据。', 'The Agent can propose, revise or abandon its own candidates through local tools; the user accepts, rejects, defers or locks here. Confirmed changes keep before/after versions; withdrawn or changed evidence makes a candidate pending review and stops its use as an apply basis.')),
+        !baseline ? h('p', { className: 'soulheart-source-copy' }, L('请先保存或选择一个档案。', 'Save or select an archive first.')) : null,
+        baseline && baselineCandidates.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('这个档案还没有成长候选。', 'No growth candidates for this archive yet.')) : null,
+        ...baselineCandidates.map(renderGrowthCandidate),
+        growthPlan ? h('div', { className: 'soulheart-migration-note', role: 'status' },
+          h('strong', null, `${L('待确认决定', 'Pending decision')}: ${decisionLabel(growthPlan.decision)}`),
+          h('p', { className: 'soulheart-source-copy' }, `${growthPlan.previousText || '—'} → ${growthPlan.proposedText}`),
+          h('p', { className: 'soulheart-source-copy' }, growthPlan.rationale || '—'),
+          growthPlan.requiresLockedConfirmation ? check(confirmLocked, setConfirmLocked, L('我明确确认修改锁定的核心/边界内容', 'I explicitly confirm changing locked core/boundary content')) : null,
+          h('div', { className: 'soulheart-actions' },
+            actionButton(`${L('确认', 'Confirm')} ${decisionLabel(growthPlan.decision)}`, confirmGrowthDecision, { disabled: growthPlan.requiresLockedConfirmation && !confirmLocked }),
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(growthPlan, () => { setGrowthPlan(null); setConfirmLocked(false); }); }, { quiet: true }))) : null));
+
+      fields.push(h('section', { key: 'marks-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('4. 纪念标记（原记录不变）', '4. Anniversary markers (original record stays)')),
+        h('p', { className: 'soulheart-source-copy' }, L('双方都可以提议或决定标记；取消标记只改变覆盖层，不删除原始记录。', 'Both sides can propose or decide markers; cancelling changes only the overlay and never deletes the original record.')),
+        baseline ? h('div', { className: 'soulheart-continuity-grid' },
+          h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-mark-record' }, L('原始记录', 'Original record')),
+            h('select', { id: 'continuity-mark-record', className: 'soulheart-input', value: markRecordId, onChange: (event) => setMarkRecordId(event.target.value) }, ...activeItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.label} · ${groupLabel(item.group)}`))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-mark-label' }, L('标记名称', 'Marker label')),
+            h('input', { id: 'continuity-mark-label', className: 'soulheart-input', value: markLabel, onChange: (event) => setMarkLabel(event.target.value), maxLength: 200 }),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-mark-date' }, L('日期（可写 MM-DD 或说明未知）', 'Date (MM-DD or state unknown)')),
+            h('input', { id: 'continuity-mark-date', className: 'soulheart-input', value: markDate, onChange: (event) => setMarkDate(event.target.value), maxLength: 80 }),
+            h('div', { className: 'soulheart-actions' }, actionButton(L('提议纪念标记', 'Propose marker'), () => { void proposeMark(); }, { quiet: true, disabled: activeItems.length === 0 }))),
+          h('div', null,
+            h('h4', { className: 'soulheart-list-title' }, L('标记', 'Markers')),
+            baselineMarks.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无标记。', 'No markers yet.')) : null,
+            ...baselineMarks.map(renderMark))) : h('p', { className: 'soulheart-source-copy' }, L('请先保存或选择一个档案。', 'Save or select an archive first.'))));
+
+      fields.push(h('section', { key: 'snapshot-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('5. 快照、开放导出与迁移', '5. Snapshots, open export and migration')),
+        h('p', { className: 'soulheart-source-copy' }, L('快照是可携带清单与完整性摘要，不等于已应用。默认只引用；只有你明确允许导出并勾选携带副本时，选中条目才带副本，模块引用永不默认复制。', 'A snapshot is a portable list plus integrity digest, not an apply. Local references are the default; selected item copies are carried only when export use is authorized and you opt in. Module references are never copied by default.')),
+        baseline ? h('div', null,
+          h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-snapshot-title' }, L('快照标题（可选）', 'Snapshot title (optional)')),
+          h('input', { id: 'continuity-snapshot-title', className: 'soulheart-input', value: snapshotTitle, onChange: (event) => setSnapshotTitle(event.target.value), maxLength: 200 }),
+          check(includeCopies, setIncludeCopies, L('允许在快照中携带所选条目的副本（需基线导出授权）', 'Carry copies of selected items in the snapshot (requires baseline export authorization)'), !baseline.authorizations?.export),
+          h('div', { role: 'group', 'aria-label': L('附带模块本地引用', 'Include module local references') },
+            h('span', { className: 'soulheart-field-label' }, L('附带模块本地引用（只引用不复制，需读取授权）', 'Include module local references (reference only, no copy; read authorization required)')),
+            ...['F', 'J', 'C', 'life'].map((module) => check(refModules[module], (checked) => setRefModules({ ...refModules, [module]: checked }), module === 'life' ? L('自主生活记录（安全字段）', 'Life records (safe fields)') : `${module} ${L('模块记录', 'module records')}`, false, module))),
+          h('div', { className: 'soulheart-actions' }, actionButton(L('预览快照', 'Preview snapshot'), () => { void previewSnapshot(); }, { disabled: !baseline.authorizations?.export && includeCopies })),
+          baseline.authorizations?.export !== true ? h('p', { className: 'soulheart-card-help' }, L('当前基线未授权导出。快照可只做本地引用且不能导出；若要跨设备迁移，请重新保存基线并勾选“导出/携带副本”。', 'This baseline did not authorize export. A snapshot can still be local-reference-only, but cannot be exported; re-save with “Export/copy” to migrate across devices.')) : null,
+          snapshotPlan ? h('div', { className: 'soulheart-migration-note', role: 'status' },
+            h('strong', null, L('快照预览（未确认）', 'Snapshot preview (unconfirmed)')),
+            h('p', { className: 'soulheart-source-copy' }, `${snapshotPlan.snapshot?.title || '—'} · ${snapshotPlan.itemCount} ${L('项', 'items')} · ${snapshotPlan.copyCount} ${L('副本', 'copies')} · ${snapshotPlan.referenceCount} ${L('本地引用', 'local references')} · ${L('完整性', 'integrity')} ${String(snapshotPlan.integrity || '').slice(0, 20)}…`),
+            (snapshotPlan.moduleReferences || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('模块引用', 'Module references')}: ${snapshotPlan.moduleReferences.map((entry) => `${entry.module}/${entry.label || entry.originId}${entry.copied ? ` (${L('已携带副本', 'copied')})` : ` (${L('未携带', 'not copied')})`}`).join(' · ')}`) : null,
+            (snapshotPlan.warnings || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('提示', 'Warnings')}: ${snapshotPlan.warnings.join(', ')}`) : null,
+            h('div', { className: 'soulheart-actions' }, actionButton(L('确认保存快照', 'Confirm snapshot'), confirmSnapshot), actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(snapshotPlan, () => setSnapshotPlan(null)); }, { quiet: true }))) : null) : h('p', { className: 'soulheart-source-copy' }, L('请先保存或选择一个档案。', 'Save or select an archive first.')),
+        view?.snapshots?.length ? h('div', { style: { marginTop: '12px' } }, ...view.snapshots.map(renderSnapshot)) : null,
+        h('div', { className: 'soulheart-actions' },
+          actionButton(L('应急恢复：使用最后确认快照', 'Emergency recovery: use last confirmed snapshot'), () => { void previewRecovery(); }, { quiet: true })),
+        renderApplyPlan(),
+        h('div', { className: 'soulheart-two-col', style: { marginTop: '12px' } },
+          h('div', null,
+            h('h4', { className: 'soulheart-list-title' }, L('导入外部档案（隔离）', 'Import external profile (quarantine)')),
+            h('p', { className: 'soulheart-source-copy' }, L('选择开放 JSON 导出文件。在空白档案中导入只保存隔离快照；来源无法核对，应用前仍需逐项明确确认。', 'Choose an exported open JSON file. Importing into a blank profile only saves a quarantined snapshot; the source cannot be verified and each item still requires explicit acknowledgement before apply.')),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-import-file' }, L('开放格式 JSON 文件', 'Open-format JSON file')),
+            h('input', { id: 'continuity-import-file', type: 'file', accept: '.json,application/json', className: 'soulheart-file-input', onChange: (event) => { void handleImportFile(event); } }),
+            importFileName ? h('p', { className: 'soulheart-file-selected' }, `${L('已选择文件', 'Selected file')}: ${importFileName}`) : null,
+            h('div', { className: 'soulheart-actions' }, actionButton(L('预览导入', 'Preview import'), () => { void previewImport(); }, { quiet: true, disabled: !importDocument })),
+            importPreview ? h('div', { className: 'soulheart-migration-note', role: 'status' },
+              h('strong', null, L('导入预览（隔离）', 'Import preview (quarantine)')),
+              h('p', { className: 'soulheart-source-copy' }, `${importPreview.snapshot?.title || '—'} · ${importPreview.copyCount} ${L('副本', 'copies')} · ${importPreview.referenceCount} ${L('未携带/引用', 'uncopied/reference')}`),
+              (importPreview.gaps || []).length ? h('p', { className: 'soulheart-continuity-meta' }, `${L('缺口', 'Gaps')}: ${importPreview.gaps.map((entry) => entry.code).join(', ')}`) : null,
+              check(importAck, setImportAck, L('我确认来源无法核对；导入只进入隔离区，后续应用仍需逐项确认', 'I acknowledge the source cannot be verified; import stays quarantined and later apply requires item acknowledgement')),
+              h('div', { className: 'soulheart-actions' },
+                actionButton(L('确认导入隔离区', 'Confirm import into quarantine'), confirmImport, { disabled: !importAck }),
+                actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(importPreview, () => setImportPreview(null)); }, { quiet: true }))) : null))));
+
+      fields.push(h('section', { key: 'adaptation-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('6. 适配记录与撤销', '6. Adaptation records and rollback')),
+        h('p', { className: 'soulheart-source-copy' }, L('应用当前只在支持的 I 人设/偏好与 H 记忆入口写入；F 日记、J 学习笔记、C 双主体状态与生活记录只作为按需引用，不迁移 A/G 授权或任何执行权限。模型切换由宿主/用户单独完成。', 'Apply writes only through supported I persona/preferences and H memory entries. F diary, J notes, C dual-subject state and life records are optional references; A/G authorizations and execution permissions are never migrated. Model switching is separate.')),
+        view?.adaptations?.length ? h('div', null, ...view.adaptations.map(renderAdaptation)) : h('p', { className: 'soulheart-source-copy' }, L('尚无适配记录。', 'No adaptation records yet.')),
+        renderRollbackPlan()));
+
+      fields.push(h('section', { key: 'comparison-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('7. 迁移前后对照（合成测试，不调用真实模型）', '7. Before/after comparison (synthetic test, no real model call)')),
+        h('p', { className: 'soulheart-source-copy' }, L('同一冻结场景、同一授权上下文、两个显式标注的本地合成适配器；先重复观察同侧样本再判断。这里没有单一相似率，也不会把行为差异推断成模型能力或性格原因。真实模型效果未验证。', 'Same frozen scenario, same authorized context, two explicitly labelled local synthetic adapters; observe repeated same-side samples first. No single similarity score; behavioural differences are not inferred to be model-capability or personality causes. Real-model effects remain unverified.')),
+        !baseline ? h('p', { className: 'soulheart-source-copy' }, L('先保存或选择一个档案。', 'Save or select an archive first.')) : null,
+        baseline && !baseline.authorizations?.sendToModel ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('当前基线未授权发送给模型/对照；重新保存并勾选该授权后才能运行对照。', 'This baseline did not authorize sending to a model/comparison; re-save with that authorization before running a comparison.')) : null,
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-compare-prompt' }, L('冻结场景', 'Frozen scenario prompt')),
+        h('textarea', { id: 'continuity-compare-prompt', className: 'soulheart-input soulheart-routine-textarea', value: comparisonPrompt, onChange: (event) => setComparisonPrompt(event.target.value), maxLength: 4000 }),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-compare-samples' }, L('每侧样本数', 'Samples per side')),
+        h('select', { id: 'continuity-compare-samples', className: 'soulheart-input', value: sampleCount, onChange: (event) => setSampleCount(event.target.value) },
+          ...['1', '2', '3'].map((value) => h('option', { key: value, value }, `${value} ${L('次（1 次不推断稳定漂移）', 'run(s); 1 does not establish stable drift)')}`))),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-compare-retention' }, L('保留模式', 'Retention mode')),
+        h('select', { id: 'continuity-compare-retention', className: 'soulheart-input', value: retentionMode, onChange: (event) => setRetentionMode(event.target.value) },
+          ...['natural', 'balanced', 'strict'].map((value) => h('option', { key: value, value }, L({ natural: '更自然适应', balanced: '平衡', strict: '更严格保留' }[value], { natural: 'More natural adaptation', balanced: 'Balanced', strict: 'Stricter preservation' }[value])))),
+        h('div', { className: 'soulheart-actions' }, actionButton(L('运行本地合成对照', 'Run local synthetic comparison'), () => { void runSyntheticComparison(); }, { disabled: !baseline || !baseline.authorizations?.sendToModel })),
+        renderComparison()));
+
+      if (exportPreview) {
+        fields.push(h('section', { key: 'export-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+          h('h3', { className: 'soulheart-source-title' }, L('开放导出（已生成，未上传）', 'Open export (generated, not uploaded)')),
+          h('p', { className: 'soulheart-source-copy' }, L(`${exportPreview.copyCount} 个副本已携带；未导出的引用、缺失数据、恢复依赖与独立恢复说明见下。离线副本无法远程擦除。`, `${exportPreview.copyCount} copies carried; unexported references, missing data, recovery dependencies and independent recovery notes are below. Offline copies cannot be remotely erased.`)),
+          h('div', { className: 'soulheart-actions' },
+            actionButton(L('保存 JSON', 'Save JSON'), () => { void downloadText(exportPreview.filenameJson, exportPreview.json, 'application/json'); }, { quiet: true }),
+            actionButton(L('保存可读 Markdown', 'Save readable Markdown'), () => { void downloadText(exportPreview.filenameMarkdown, exportPreview.readable, 'text/markdown'); }, { quiet: true })),
+          h('pre', { className: 'soulheart-continuity-pre' }, exportPreview.readable)));
+      }
+
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-continuity', 'aria-labelledby': 'soulheart-tab-button-continuity' },
+        h('div', { className: 'soulheart-section-head', style: { marginTop: '24px' } },
+          h('h2', { className: 'soulheart-section-title' }, L('个体连续性', 'Individual continuity')),
+          h('p', { className: 'soulheart-section-sub' }, L('保存的是经你选择的当前个体档案与证据，不是所有聊天记录。默认不采集、不自动注入；应用只写支持的 I/H 入口，模型、心跳、主动沟通与工具授权不随迁移激活。', 'What is saved is the current individual archive and evidence you select, not all chats. Nothing is collected or injected by default; apply writes only supported I/H entries, and model, heartbeat, proactive messaging and tool grants are never activated by migration.'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', 'aria-live': 'polite' }, notice) : null,
+        h('p', { className: 'soulheart-source-footnote', role: 'status' }, scope
+          ? L(`Host 下发作用域：${scope.workspaceId} / ${scope.sessionId}`, `Host-issued scope: ${scope.workspaceId} / ${scope.sessionId}`)
+          : L('当前没有 Host 下发的工作区/会话作用域；只读说明可见，所有写入均禁用。', 'No Host-issued workspace/session scope is available; only read-only guidance is shown and every write is disabled.')),
+        !scope ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('请先在 DSH 工作区/会话中打开 Soulheart。连续性不会猜测或到处扫描历史文件夹。', 'Open Soulheart in a DSH workspace/session first. Continuity does not guess or scan history folders.')) : null,
+        scope ? fields : null);
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -6277,6 +7118,22 @@ const RELEASE_STAGE = "released";
       const isJ = activeTab === 'j';
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
+      const isContinuity = activeTab === 'continuity';
+      function handleTabKeyDown(event) {
+        const order = ['start', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
+        const id = typeof event.target?.id === 'string' ? event.target.id.replace('soulheart-tab-button-', '') : '';
+        const index = order.indexOf(id);
+        if (index < 0) return;
+        let next = null;
+        if (event.key === 'ArrowRight') next = order[(index + 1) % order.length];
+        else if (event.key === 'ArrowLeft') next = order[(index - 1 + order.length) % order.length];
+        else if (event.key === 'Home') next = order[0];
+        else if (event.key === 'End') next = order[order.length - 1];
+        if (!next) return;
+        event.preventDefault(); setTab(next);
+        const button = globalThis.document?.getElementById(`soulheart-tab-button-${next}`);
+        if (button && typeof button.focus === 'function') button.focus();
+      }
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
@@ -6287,7 +7144,7 @@ const RELEASE_STAGE = "released";
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
       h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
-          h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria') },
+          h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria'), onKeyDown: handleTabKeyDown },
             h('button', {
               type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isStart, 'aria-controls': 'soulheart-tab-start',
@@ -6323,6 +7180,11 @@ const RELEASE_STAGE = "released";
               'aria-selected': isLife, 'aria-controls': 'soulheart-tab-life',
               onClick: () => setTab('life'),
             }, t('tab.life')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-continuity', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isContinuity, 'aria-controls': 'soulheart-tab-continuity',
+              onClick: () => setTab('continuity'),
+            }, t('tab.continuity')),
             h('button', {
               type: 'button', id: 'soulheart-tab-button-g', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isG, 'aria-controls': 'soulheart-tab-g',
@@ -6367,6 +7229,8 @@ const RELEASE_STAGE = "released";
                       ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
                     : isLife
                       ? h(LifePanel, { t, lang, data, call, onRefresh })
+                    : isContinuity
+                      ? h(ContinuityPanel, { t, lang, data, call, onRefresh })
                     : isG
                       ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
                     : isH

@@ -111,6 +111,9 @@ test('Host apply registers the setup, mood, heartbeat, persona, F diary, H memor
       'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify',
       'soulheart_j_learning_propose',
       'soulheart_life_wish_propose',
+      'soulheart_continuity_view', 'soulheart_continuity_propose_growth',
+      'soulheart_continuity_revise_growth', 'soulheart_continuity_withdraw_growth',
+      'soulheart_continuity_propose_mark', 'soulheart_continuity_subjective_feedback',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -139,7 +142,7 @@ test('Host apply registers the setup, mood, heartbeat, persona, F diary, H memor
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 57);
+    assert.equal(run.stats.toolDisposals, 63);
   });
 });
 
@@ -348,6 +351,86 @@ test('4.10 Host RPC: life scope is Host-derived, presets preview without grantin
       assert.equal((await call('life.resume', { scope, confirm: true })).phase, 'active');
       assert.equal((await call('life.cancel', { scope, confirm: true })).phase, 'off');
       assert.equal((await call('life.view', { scope })).phase, 'off');
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.11 Host RPC: continuity scope is Host-derived; baseline, snapshot, apply, synthetic compare and rollback work through the page channel', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-4.11-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      const snapshot = await call('snapshot');
+      assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
+      assert.equal(snapshot.continuitySummary?.ok, true, JSON.stringify(snapshot.continuitySummary));
+      assert.equal(snapshot.continuitySummary.autoCollect, false);
+      const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
+      const initialView = await call('continuity.view', scope);
+      assert.equal(initialView.ok, true, JSON.stringify(initialView));
+      assert.equal(initialView.baselines.length, 0);
+      const denied = await call('continuity.previewBaseline', {
+        ...scope, workspaceId: 'not-a-host-workspace',
+        manualItems: [{ group: 'expression', key: 'x', text: 'x', sampleKind: 'summary', subject: 'agent', audience: ['owner'] }],
+        authorize: { sample: true, sendToModel: true, apply: true },
+      });
+      assert.equal(denied.code, 'diary-scope-denied');
+      const preview = await call('continuity.previewBaseline', {
+        ...scope, individualLabel: 'RPC 个体', authorize: { read: true, sample: true, export: true, sendToModel: true, apply: true },
+        manualItems: [{ group: 'expression', key: 'first-conversation', label: '第一句话', text: '第一句话是：“我在，慢慢来。”', sampleKind: 'verbatim', subject: 'agent', audience: ['owner'] }],
+      });
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.wrote, false);
+      const noSample = await call('continuity.previewBaseline', {
+        ...scope, authorize: { read: true }, manualItems: [{ group: 'expression', key: 'no-sample', text: '不会保存', sampleKind: 'summary', subject: 'agent', audience: ['owner'] }],
+      });
+      assert.equal(noSample.applyReady, false);
+      const deniedApply = await call('continuity.applyBaseline', { previewId: noSample.previewId, confirmationToken: noSample.confirmationToken, confirm: true });
+      assert.equal(deniedApply.code, 'authorization-required');
+      const applied = await call('continuity.applyBaseline', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+      assert.equal(applied.ok, true, JSON.stringify(applied));
+      const baselineId = applied.baselineId;
+      const snapPreview = await call('continuity.previewSnapshot', { ...scope, baselineId, includeCopies: true });
+      assert.equal(snapPreview.ok, true, JSON.stringify(snapPreview));
+      const snap = await call('continuity.applySnapshot', { previewId: snapPreview.previewId, confirmationToken: snapPreview.confirmationToken, confirm: true });
+      assert.equal(snap.ok, true, JSON.stringify(snap));
+      const applyPreview = await call('continuity.previewApply', { ...scope, snapshotId: snap.snapshotId });
+      assert.equal(applyPreview.ok, true, JSON.stringify(applyPreview));
+      assert.equal(applyPreview.readyToApply, true, JSON.stringify(applyPreview));
+      const adaptation = await call('continuity.applyAdaptation', { previewId: applyPreview.previewId, confirmationToken: applyPreview.confirmationToken, confirm: true });
+      assert.equal(adaptation.ok, true, JSON.stringify(adaptation));
+      assert.equal(adaptation.status, 'applied');
+      assert.equal(adaptation.actualModelSwitched, false);
+      const context = await call('continuity.buildModelContext', { ...scope, baselineId, purpose: 'model-context' });
+      assert.equal(context.ok, true, JSON.stringify(context));
+      assert.equal(context.items[0].contextText, undefined);
+      assert.equal(context.items[0].currentText.includes('慢慢来'), true);
+      const recall = await call('continuity.recallOriginal', { ...scope, baselineId, key: 'first-conversation' });
+      assert.equal(recall.ok, true, JSON.stringify(recall));
+      assert.equal(recall.status, 'verbatim-available');
+      const compare = await call('continuity.runComparison', {
+        ...scope, baselineId, mode: 'synthetic', sampleCount: 1,
+        scenario: { id: 'rpc-scenario', prompt: '请说明共同经历与称呼。' },
+      });
+      assert.equal(compare.ok, true, JSON.stringify(compare));
+      assert.equal(compare.adapters.every((entry) => entry.declared.sourceKind === 'synthetic'), true);
+      const rollbackPreview = await call('continuity.previewRollback', { ...scope, adaptationId: adaptation.adaptationId });
+      assert.equal(rollbackPreview.ok, true, JSON.stringify(rollbackPreview));
+      const rollback = await call('continuity.applyRollback', { previewId: rollbackPreview.previewId, confirmationToken: rollbackPreview.confirmationToken, confirm: true });
+      assert.equal(rollback.ok, true, JSON.stringify(rollback));
+      assert.equal(rollback.status, 'rolled-back');
+      const after = await call('continuity.view', scope);
+      assert.equal(after.adaptations.find((entry) => entry.adaptationId === adaptation.adaptationId).status, 'rolled-back');
+      assert.equal(after.baselines.find((entry) => entry.id === baselineId).items.length, 1);
     } finally { await run.disposeAll(); }
   });
 });

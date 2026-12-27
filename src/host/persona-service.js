@@ -74,7 +74,7 @@ function normalizeSourceInput(input) {
   if (!['global', 'work'].includes(scope)) return fail('invalid-scope');
   if (!Number.isInteger(priority) || priority < 0 || priority > 1000) return fail('invalid-priority');
   if (!key || key.length > 80) return fail('invalid-section-key');
-  return { ok: true, value: { key, label, text, scope, priority, ...(typeof input.fileName === 'string' && input.fileName.trim() ? { fileName: path.basename(input.fileName.trim()) } : {}) } };
+  return { ok: true, value: { key, label, text, scope, priority, locked: input.locked === true, ...(typeof input.fileName === 'string' && input.fileName.trim() ? { fileName: path.basename(input.fileName.trim()) } : {}) } };
 }
 
 function normalizePreferenceInput(input) {
@@ -339,7 +339,7 @@ export function createPersonaService({
       const value = normalized.value;
       const locked = conflictWithLocked(next, value.key, value.scope);
       if (locked) return fail('section-locked', { key: value.key, scope: value.scope });
-      const item = { ...value, id: makeId('ps'), locked: false };
+      const item = { ...value, id: makeId('ps'), locked: value.locked === true };
       next.sources.push(item);
       summary = `新增人设来源「${item.label}」（${item.scope}，优先级 ${item.priority}）`;
       diff = { before: { count: currentData.sources.length }, after: { count: next.sources.length }, source: sourceView(item) };

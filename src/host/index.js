@@ -38,6 +38,8 @@ import { createJKnowledgeService } from './j-knowledge-service.js';
 import { createSoulheartJKnowledgeTools } from './j-knowledge-tools.js';
 import { createAutonomousLifeService } from './autonomous-life-service.js';
 import { createSoulheartLifeTools } from './autonomous-life-tools.js';
+import { createContinuityService } from './continuity-service.js';
+import { createSoulheartContinuityTools } from './continuity-tools.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 
 export const name = 'soulheart-prototype';
@@ -315,6 +317,97 @@ export function apply(ctx) {
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
   });
+  async function continuityReferenceCandidates({ workspaceId, sessionId, contextAudience, modules }) {
+    const items = [];
+    try {
+      if (modules.includes('F')) {
+        const view = fDiaryService.view({ workspaceId, sessionId, contextAudience });
+        if (view?.ok) {
+          for (const entry of (view.entries ?? []).slice(-200)) {
+            items.push({
+              module: 'F', id: entry.id, label: `F 日记 ${String(entry.occurredAt ?? '').slice(0, 10) || entry.id}`,
+              kind: 'diary-entry', subject: entry.author === 'agent' ? 'agent' : 'user',
+              occurredAt: entry.occurredAt ?? 'unknown', available: true, content: entry.body,
+            });
+          }
+        }
+      }
+      if (contextAudience === 'owner' && modules.includes('J')) {
+        const notes = jKnowledgeService.learningNotes({ workspaceId, sessionId, contextAudience: 'owner', purpose: 'continuity-reference' });
+        if (notes?.ok) {
+          for (const note of (notes.items ?? []).slice(0, 200)) {
+            if (note.status !== 'active' || note.invalidated === true || typeof note.content !== 'string') continue;
+            items.push({
+              module: 'J', id: note.id, label: note.title || `J 学习笔记 ${note.id}`,
+              kind: 'learning-note', subject: note.authorKind === 'user' ? 'user' : 'agent',
+              occurredAt: note.updatedAt ?? note.createdAt ?? 'unknown', available: true, content: note.content,
+            });
+          }
+        }
+      }
+      if (contextAudience === 'owner' && modules.includes('C')) {
+        const workspace = await cMoodWorkspaces.getById(workspaceId);
+        if (workspace) {
+          const view = await cMoodService.view(workspace);
+          if (view?.ok) {
+            if (view.user?.status === 'ok') {
+              const latest = (view.user.records ?? []).find((record) => typeof record.occurred_date === 'string');
+              items.push({
+                module: 'C', id: 'user-mood-ledger', label: 'C 用户心情账本状态', kind: 'c-user-state', subject: 'user',
+                occurredAt: latest?.occurred_date ?? 'unknown', available: true,
+                content: JSON.stringify({ status: view.user.status, records: view.user.records ?? [] }),
+              });
+            }
+            if (view.agent?.status === 'ok') {
+              items.push({
+                module: 'C', id: 'agent-simulated-state', label: 'C Agent 模拟状态', kind: 'c-agent-state', subject: 'agent',
+                occurredAt: 'unknown', available: true,
+                content: JSON.stringify({ status: view.agent.status, enabled: view.agent.enabled === true, derived: view.agent.derived ?? null }),
+              });
+            }
+          }
+        }
+      }
+      if (contextAudience === 'owner' && modules.includes('life')) {
+        const view = autonomousLifeService.viewState({ workspaceId, sessionId, contextAudience: 'owner' });
+        if (view?.ok) {
+          for (const entry of (view.recent ?? []).slice(-30)) {
+            items.push({
+              module: 'life', id: entry.id, label: `自主生活记录：${entry.kind ?? 'activity'}`,
+              kind: 'life-activity', subject: 'agent',
+              occurredAt: Number.isFinite(entry.atUtcMs) ? new Date(entry.atUtcMs).toISOString() : 'unknown', available: true,
+              content: JSON.stringify({ kind: entry.kind, outcome: entry.outcome, reason: entry.reason ?? null, status: entry.status, acted: entry.acted === true }),
+            });
+          }
+          for (const dream of (view.dreams ?? []).slice(-20)) {
+            items.push({
+              module: 'life', id: dream.id ?? `dream-${items.length}`, label: '自主生活模拟梦境（非事实）',
+              kind: 'life-simulated-dream', subject: 'agent',
+              occurredAt: Number.isFinite(dream.atUtcMs) ? new Date(dream.atUtcMs).toISOString() : 'unknown', available: true,
+              content: JSON.stringify({ simulated: true, kind: dream.kind ?? 'dream', text: dream.text ?? dream.summary ?? null }),
+            });
+          }
+        }
+      }
+    } catch { return { ok: false, code: 'module-reference-read-failed' }; }
+    return { ok: true, items };
+  }
+  const continuityService = createContinuityService({
+    statePath: path.join(changeHistoryDir, 'continuity-state.json'),
+    persona: personaService, hMemory: hMemoryService,
+    readReferences: continuityReferenceCandidates,
+    getProvidedAdapters: async () => {
+      try {
+        const provider = ctx.get?.('soulheartContinuityAdapters');
+        if (!provider) return [];
+        if (Array.isArray(provider)) return provider;
+        if (typeof provider === 'function') return await provider();
+        if (Array.isArray(provider.adapters)) return provider.adapters;
+        return [];
+      } catch { return []; }
+    },
+    appVersion: packageMetadata.version, now: () => Date.now(),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
@@ -322,6 +415,7 @@ export function apply(ctx) {
   ctx.effect(() => () => hMemoryService.close(), 'soulheart.h-memory-runtime');
   ctx.effect(() => () => jKnowledgeService.close(), 'soulheart.j-knowledge-runtime');
   ctx.effect(() => () => autonomousLifeService?.dispose(), 'soulheart.autonomous-life-runtime');
+  ctx.effect(() => () => continuityService.close(), 'soulheart.continuity-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -364,17 +458,21 @@ export function apply(ctx) {
     } catch { jKnowledgeSummary = { ok: false, code: 'j-view-unavailable' }; }
   }
   const autonomousLife = autonomousLifeService.viewState(diaryContext ? { ...diaryContext, contextAudience: 'owner' } : null);
-  const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive, hMemory: hMemorySummary, jKnowledge: jKnowledgeSummary });
+      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive, hMemory: hMemorySummary, jKnowledge: jKnowledgeSummary });
+      let continuitySummary = { ok: false, code: 'scope-unavailable' };
+      try {
+        continuitySummary = await continuityService.summary({ workspaceId: diaryContext?.workspaceId ?? null });
+      } catch { continuitySummary = { ok: false, code: 'continuity-summary-unavailable' }; }
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
-  cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, diaryContext,
+  cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -407,6 +505,9 @@ export function apply(ctx) {
     const lifeTools = createSoulheartLifeTools({ autonomousLife: autonomousLifeService, moodWorkspaces: cMoodWorkspaces });
     const disposeLifeTools = lifeTools.register(tools);
     scope.effect(() => () => disposeLifeTools(), 'soulheart.autonomous-life-tools');
+    const continuityTools = createSoulheartContinuityTools({ continuity: continuityService, moodWorkspaces: cMoodWorkspaces });
+    const disposeContinuityTools = continuityTools.register(tools);
+    scope.effect(() => () => disposeContinuityTools(), 'soulheart.continuity-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {

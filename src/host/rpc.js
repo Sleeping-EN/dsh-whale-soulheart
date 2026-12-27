@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -425,6 +425,57 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 draftId: payload?.draftId, confirm: payload?.confirm,
               }));
               handlers['life.cancelDraft'] = withLifeScope(async (scope, payload) => autonomousLife.cancelDraft(scope, { draftId: payload?.draftId }));
+            }
+            if (continuity) {
+              const continuityScope = async (payload) => {
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'continuity-scope-unavailable' };
+                return await diaryScope({
+                  workspaceId: payload?.workspaceId,
+                  sessionId: payload?.sessionId,
+                  contextAudience: payload?.contextAudience || 'owner',
+                });
+              };
+              const withContinuityScope = (work) => async (payload) => {
+                const scoped = await continuityScope(payload ?? {});
+                if (!scoped?.ok) return scoped ?? { ok: false, code: 'continuity-scope-unavailable' };
+                return await work(scoped.scope, payload ?? {});
+              };
+              handlers['continuity.view'] = withContinuityScope(async (scope) => await continuity.view({ workspaceId: scope.workspaceId }));
+              handlers['continuity.summary'] = withContinuityScope(async (scope) => await continuity.summary({ workspaceId: scope.workspaceId }));
+              handlers['continuity.previewBaseline'] = withContinuityScope(async (scope, payload) => await continuity.previewBaseline({ ...payload, ...scope }));
+              handlers['continuity.applyBaseline'] = async (payload) => await continuity.applyBaseline(payload ?? {});
+              handlers['continuity.cancelPreview'] = async (payload) => continuity.cancelPreview(payload?.previewId);
+              handlers['continuity.previewItemAction'] = withContinuityScope(async (scope, payload) => await continuity.previewItemAction({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.applyItemAction'] = async (payload) => await continuity.applyItemAction(payload ?? {});
+              handlers['continuity.previewGrowthDecision'] = withContinuityScope(async (scope, payload) => await continuity.previewGrowthDecision({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.applyGrowthDecision'] = async (payload) => await continuity.applyGrowthDecision(payload ?? {});
+              handlers['continuity.recheckGrowthCandidate'] = withContinuityScope(async (scope, payload) => await continuity.recheckGrowthCandidate({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.proposeGrowth'] = withContinuityScope(async (scope, payload) => await continuity.proposeGrowth({ ...payload, ...scope, author: 'user' }));
+              handlers['continuity.proposeMark'] = withContinuityScope(async (scope, payload) => await continuity.proposeMark({ ...payload, workspaceId: scope.workspaceId, actor: 'user' }));
+              handlers['continuity.decideMark'] = withContinuityScope(async (scope, payload) => await continuity.decideMark({ ...payload, workspaceId: scope.workspaceId, actor: 'user' }));
+              handlers['continuity.previewSnapshot'] = withContinuityScope(async (scope, payload) => await continuity.previewSnapshot({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.applySnapshot'] = async (payload) => await continuity.applySnapshot(payload ?? {});
+              handlers['continuity.previewImportSnapshot'] = withContinuityScope(async (scope, payload) => await continuity.previewImportSnapshot({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.applyImportSnapshot'] = async (payload) => await continuity.applyImportSnapshot(payload ?? {});
+              handlers['continuity.exportProfile'] = withContinuityScope(async (scope, payload) => await continuity.exportProfile({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.previewApply'] = withContinuityScope(async (scope, payload) => await continuity.previewApply({ ...payload, ...scope }));
+              handlers['continuity.applyAdaptation'] = async (payload) => await continuity.applyAdaptation(payload ?? {});
+              handlers['continuity.resumeAdaptation'] = async (payload) => await continuity.resumeAdaptation(payload ?? {});
+              handlers['continuity.previewRollback'] = withContinuityScope(async (scope, payload) => await continuity.previewRollback({ ...payload, workspaceId: scope.workspaceId }));
+              handlers['continuity.applyRollback'] = async (payload) => await continuity.applyRollback(payload ?? {});
+              handlers['continuity.previewRecovery'] = withContinuityScope(async (scope, payload) => await continuity.previewRecovery({
+                ...payload, workspaceId: scope.workspaceId, targetWorkspaceId: scope.workspaceId,
+                targetSessionId: scope.sessionId, targetContextAudience: scope.contextAudience, contextAudience: scope.contextAudience,
+                sessionId: scope.sessionId,
+              }));
+              handlers['continuity.buildModelContext'] = withContinuityScope(async (scope, payload) => await continuity.buildModelContext({ ...payload, ...scope }));
+              handlers['continuity.recallOriginal'] = withContinuityScope(async (scope, payload) => await continuity.recallOriginal({ ...payload, workspaceId: scope.workspaceId, contextAudience: scope.contextAudience }));
+              handlers['continuity.runComparison'] = withContinuityScope(async (scope, payload) => await continuity.runComparison({
+                ...payload, ...scope, mode: payload?.mode === 'synthetic' ? 'synthetic' : 'provided', adapters: undefined,
+              }));
+              handlers['continuity.recordSubjectiveFeedback'] = withContinuityScope(async (scope, payload) => await continuity.recordSubjectiveFeedback({
+                ...payload, workspaceId: scope.workspaceId, author: 'user', subject: 'user',
+              }));
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

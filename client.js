@@ -6304,6 +6304,46 @@ const RELEASE_STAGE = "candidate";
       return null;
     }
 
+    function createApplyPreviewGuard() {
+      return {
+        seq: 0,
+        valid: false,
+        plan: null,
+        request: null,
+        start(request) {
+          this.seq += 1;
+          this.valid = false;
+          this.plan = null;
+          this.request = request;
+          return this.seq;
+        },
+        succeed(requestId, plan) {
+          if (requestId !== this.seq) return false;
+          this.plan = plan;
+          this.valid = true;
+          return true;
+        },
+        fail(requestId) {
+          if (requestId !== this.seq) return false;
+          this.valid = false;
+          this.plan = null;
+          return true;
+        },
+        currentRequest() {
+          return this.request;
+        },
+        canSubmit(plan) {
+          return Boolean(this.valid && plan && this.plan === plan);
+        },
+        reset() {
+          this.seq += 1;
+          this.valid = false;
+          this.plan = null;
+          this.request = null;
+        },
+      };
+    }
+
     function ContinuityPanel({ t, lang, data, call, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const scope = data?.diaryContext?.workspaceId && data?.diaryContext?.sessionId
@@ -6336,6 +6376,10 @@ const RELEASE_STAGE = "candidate";
       const [applySelectedIds, setApplySelectedIds] = React.useState([]);
       const [applyRetentionMode, setApplyRetentionMode] = React.useState('balanced');
       const [applyExtra, setApplyExtra] = React.useState({});
+      const [applyPreviewValid, setApplyPreviewValid] = React.useState(false);
+      const [applyPreviewFailed, setApplyPreviewFailed] = React.useState(false);
+      const applyPreviewGuardRef = React.useRef(null);
+      if (!applyPreviewGuardRef.current) applyPreviewGuardRef.current = createApplyPreviewGuard();
       const [rollbackPlan, setRollbackPlan] = React.useState(null);
       const [importFileName, setImportFileName] = React.useState('');
       const [importDocument, setImportDocument] = React.useState(null);
@@ -6725,20 +6769,59 @@ const RELEASE_STAGE = "candidate";
           .map((entry) => entry.itemId));
         return (plan.items || []).map((item) => item.itemId).filter((itemId) => !relaxed.has(itemId));
       }
+      function clearApplyPreview() {
+        applyPreviewGuardRef.current.reset();
+        setApplyPlan(null);
+        setApplySelectedIds([]);
+        setApplyExtra({});
+        setApplyPreviewValid(false);
+        setApplyPreviewFailed(false);
+      }
       async function requestApplyPreview(snapshotId, { mode = retentionMode, selectedItemIds = null, extra = {} } = {}) {
+        const guard = applyPreviewGuardRef.current;
+        const request = { snapshotId, mode, selectedItemIds: Array.isArray(selectedItemIds) ? selectedItemIds : null, extra };
+        const requestId = guard.start(request);
+        setApplyPreviewValid(false);
+        setApplyPreviewFailed(false);
         const payload = { ...scope, snapshotId, authorizeApply: true, retentionMode: mode, ...extra };
         if (Array.isArray(selectedItemIds)) payload.selectedItemIds = selectedItemIds;
-        const result = await call('continuity.previewApply', payload);
-        if (!result?.ok) { setError(failureText(L('预览应用', 'Preview apply'), result)); return null; }
+        let result;
+        try {
+          result = await call('continuity.previewApply', payload);
+        } catch (error) {
+          if (guard.fail(requestId)) {
+            setApplyPreviewFailed(true);
+            setError(error instanceof Error ? error.message : String(error));
+          }
+          return null;
+        }
+        if (!result?.ok) {
+          if (guard.fail(requestId)) {
+            setApplyPreviewFailed(true);
+            setError(failureText(L('预览应用', 'Preview apply'), result));
+          }
+          return null;
+        }
+        if (!guard.succeed(requestId, result)) return null;
         setApplyPlan(result);
         setApplyRetentionMode(result.retentionMode || mode);
         setApplyExtra(extra);
         setApplySelectedIds(Array.isArray(selectedItemIds) ? selectedItemIds : defaultApplySelection(result));
+        setApplyPreviewValid(true);
+        setApplyPreviewFailed(false);
         return result;
+      }
+      function retryApplyPreview() {
+        const request = applyPreviewGuardRef.current.currentRequest();
+        if (!request) return;
+        void run(async () => {
+          const result = await requestApplyPreview(request.snapshotId, { mode: request.mode, selectedItemIds: request.selectedItemIds, extra: request.extra });
+          if (result) setNotice(L('已重新预览；旧方案已失效，请核对最新方案后再确认。', 'Re-previewed; the old plan is stale, review the latest plan before confirming.'));
+        });
       }
       async function beginApply(snapshot, extra = {}) {
         await run(async () => {
-          setApplyPlan(null); setApplySelectedIds([]); setApplyExtra({});
+          clearApplyPreview();
           const result = await requestApplyPreview(snapshot.snapshotId, { mode: retentionMode, selectedItemIds: null, extra });
           if (!result) return;
           setNotice(L('应用预览已生成，尚未写入目标。', 'Apply preview generated; the target has not been written.'));
@@ -6781,7 +6864,7 @@ const RELEASE_STAGE = "candidate";
       }
       async function previewRecovery() {
         await run(async () => {
-          setApplyPlan(null);
+          clearApplyPreview();
           const result = await call('continuity.previewRecovery', { ...scope, targetSessionId: scope.sessionId, targetContextAudience: scope.contextAudience });
           if (!result?.ok) {
             setError(result?.code === 'no-confirmed-snapshot'
@@ -6789,23 +6872,28 @@ const RELEASE_STAGE = "candidate";
               : failureText(L('应急恢复预览', 'Recovery preview'), result));
             return;
           }
+          const guard = applyPreviewGuardRef.current;
+          const requestId = guard.start({ snapshotId: result.snapshot?.snapshotId ?? null, mode: result.retentionMode ?? retentionMode, selectedItemIds: null, extra: {}, recovery: true });
+          guard.succeed(requestId, result);
           setApplyPlan(result);
+          setApplyPreviewValid(true); setApplyPreviewFailed(false);
           setNotice(L('已选择最后一次确认快照；旧端不可比，模型切换需手动。', 'The last confirmed snapshot is selected; the old side is unavailable, and the model switch remains manual.'));
         });
       }
       async function confirmApply() {
-        if (!applyPlan) return;
+        const plan = applyPlan;
+        if (!plan || !applyPreviewValid || !applyPreviewGuardRef.current.canSubmit(plan)) return;
         await run(async () => {
-          const result = await call('continuity.applyAdaptation', { previewId: applyPlan.previewId, confirmationToken: applyPlan.confirmationToken, confirm: true });
+          if (!applyPreviewGuardRef.current.canSubmit(plan)) return;
+          const result = await call('continuity.applyAdaptation', { previewId: plan.previewId, confirmationToken: plan.confirmationToken, confirm: true });
           if (!result?.ok) {
             setError(result?.code === 'apply-interrupted'
               ? L(`应用中断，已保存进度；可在下方“适配记录”继续。`, 'Apply was interrupted and progress was saved; resume from the adaptation record below.')
               : failureText(L('应用适配', 'Apply adaptation'), result));
             await refreshView(); if (typeof onRefresh === 'function') onRefresh(); return;
           }
-        setApplyPlan(null);
-        setApplySelectedIds([]); setApplyExtra({});
-        setNotice(result.status === 'applied'
+          clearApplyPreview();
+          setNotice(result.status === 'applied'
             ? L('档案已写入 I/H。宿主未自动切换模型；请按 DSH 手动步骤操作并另行回读实际适配器。', 'The archive was applied to I/H. The Host did not switch models automatically; use DSH manually and read back the actual adapter separately.')
             : L('适配未完全完成，已保存可继续进度。', 'Apply did not fully complete; resumable progress was saved.'));
           await refreshView(); if (typeof onRefresh === 'function') onRefresh();
@@ -6981,18 +7069,31 @@ const RELEASE_STAGE = "candidate";
           snapshot.imported ? h('p', { className: 'soulheart-continuity-meta' }, L('来源无法在本地核对；预览时会要求单独确认每个副本，未确认前不会使用。', 'The source cannot be verified locally; each copy requires explicit acknowledgement in preview and is not used before that.')) : null);
       }
       function renderApplyPlan() {
-        if (!applyPlan) return null;
+        if (!applyPlan) {
+          if (!applyPreviewFailed) return null;
+          return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
+            h('h3', { className: 'soulheart-list-title' }, L('应用预览失败', 'Apply preview failed')),
+            h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('重新预览失败；没有可确认的有效方案，旧方案不可提交。请点击“重新预览”。', 'Re-preview failed; there is no valid plan to confirm and an old plan cannot be submitted. Click “Retry preview”.')),
+            h('div', { className: 'soulheart-actions' },
+              actionButton(L('重新预览', 'Retry preview'), retryApplyPreview, { disabled: busy || !applyPreviewGuardRef.current.currentRequest() }),
+              actionButton(L('取消', 'Cancel'), () => { void cancelPlan(null, clearApplyPreview); }, { quiet: true })));
+        }
         const imported = applyPlan.snapshot?.imported === true;
         const needsAck = (applyPlan.blocked || []).some((entry) => entry.requiresAcknowledgement || entry.reason === 'unverified-source-not-acknowledged');
         const conflicts = applyPlan.conflicts || [];
         const items = Array.isArray(applyPlan.items) ? applyPlan.items : [];
         const showSelection = items.length > 0 && !applyPlan.recovery;
+        const stale = !applyPreviewValid;
         const outcomeFor = (itemId) => (applyPlan.outcomes || []).find((entry) => entry.itemId === itemId) || null;
         const blockedFor = (itemId) => (applyPlan.blocked || []).find((entry) => entry.itemId === itemId) || null;
         return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
-          h('h3', { className: 'soulheart-list-title' }, `${L('应用预览（未写入）', 'Apply preview (not written)')}: ${applyPlan.snapshot?.title || '—'}`),
+          h('h3', { className: 'soulheart-list-title' }, `${L('应用预览（未写入）', 'Apply preview (not written)')}: ${applyPlan.snapshot?.title || '—'}${stale ? L('（已失效）', ' (stale)') : ''}`),
           applyPlan.recovery ? h('p', { className: 'soulheart-source-copy' }, L('应急恢复：旧端不可用，未运行旧适配器、未推测旧回复。比较状态：无法比较。宿主不自动切换模型，应用档案与模型切换分别确认。', 'Emergency recovery: old side unavailable, no old adapter run and no old reply guessed. Comparison: not comparable. The Host does not switch models automatically; archive apply and model switch are separate.')) : null,
           h('p', { className: 'soulheart-continuity-meta' }, `${L('目标工作区', 'Target workspace')}: ${applyPlan.target?.workspaceId} · ${L('受众', 'Audience')}: ${applyPlan.target?.contextAudience} · ${L('保留模式', 'Retention')}: ${retentionModeLabel(applyPlan.retentionMode)}`),
+          stale ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
+            applyPreviewFailed
+              ? L('重新预览失败：旧应用预览已失效，旧方案不能确认。当前勾选/模式仅作为重试输入；请重新预览成功后核对最新方案。', 'Re-preview failed: the old apply preview is stale and the old plan cannot be confirmed. The current selections/mode are only retry input; re-preview successfully and review the latest plan.')
+              : L('应用预览已失效：逐条选择、保留模式、冲突排除或来源确认已改变。旧方案不能确认；请等待最新预览或重新预览成功。', 'The apply preview is stale: per-item selection, retention mode, conflict exclusion or source acknowledgement changed. The old plan cannot be confirmed; wait for the latest preview or retry successfully.')) : null,
           showSelection ? h('div', { className: 'soulheart-continuity-apply-selection' },
             h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-apply-retention-mode' }, L('应用保留模式（切换后会重新预览）', 'Apply retention mode (re-previews when changed)')),
             h('select', { id: 'continuity-apply-retention-mode', className: 'soulheart-input', value: applyRetentionMode, disabled: busy, onChange: (event) => changeApplyRetentionMode(event.target.value) },
@@ -7003,30 +7104,33 @@ const RELEASE_STAGE = "candidate";
               const selectedNow = applySelectedIds.includes(item.itemId);
               const outcome = outcomeFor(item.itemId);
               const blocked = blockedFor(item.itemId);
-              const status = outcome
-                ? `${outcomeLabel(outcome.outcome)}${outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}`
-                : blocked ? `${L('未应用', 'Not applied')} · ${reasonLabel(blocked.reason)}`
-                  : selectedNow ? L('已选择', 'Selected') : L('未选择', 'Not selected');
+              const status = stale
+                ? (selectedNow ? L('已选择（待重新预览）', 'Selected (re-preview required)') : L('未选择（待重新预览）', 'Not selected (re-preview required)'))
+                : outcome
+                  ? `${outcomeLabel(outcome.outcome)}${outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}`
+                  : blocked ? `${L('未应用', 'Not applied')} · ${reasonLabel(blocked.reason)}`
+                    : selectedNow ? L('已选择', 'Selected') : L('未选择', 'Not selected');
               return h('label', { key: `apply-item-${item.itemId}`, className: 'soulheart-check-row' },
                 h('input', { type: 'checkbox', id: `continuity-apply-item-${item.itemId}`, className: 'continuity-apply-select', checked: selectedNow, disabled: busy, onChange: (event) => toggleApplyItem(item.itemId, event.target.checked) }),
                 h('span', null, h('strong', null, item.label || item.itemId), ` · ${groupLabel(item.group)} · ${subjectLabel(item.subject)} · ${status}`));
             })) : null,
-          applyPlan.noChanges
+          !stale && applyPlan.noChanges
             ? h('p', { className: 'soulheart-source-copy' }, L('没有需要写入的变化；不会创建适配记录。', 'There are no changes to write; no adaptation record will be created.'))
             : null,
-          !showSelection ? (applyPlan.outcomes || []).map((entry, index) => h('p', { key: `apply-out-${index}`, className: 'soulheart-continuity-meta' },
+          !stale && !showSelection ? (applyPlan.outcomes || []).map((entry, index) => h('p', { key: `apply-out-${index}`, className: 'soulheart-continuity-meta' },
             `${entry.label || entry.itemId} · ${outcomeLabel(entry.outcome)}${entry.reason ? ` · ${reasonLabel(entry.reason)}` : ''}`)) : null,
-          conflicts.length > 0 ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
+          !stale && conflicts.length > 0 ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
             h('div', null, L('目标冲突：必须选择跳过或取消，不能静默覆盖。', 'Target conflicts: choose skip or cancel; silent overwrite is forbidden.')),
             ...conflicts.map((entry, index) => h('div', { key: `conflict-${index}` }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
-          (applyPlan.blocked || []).filter((entry) => !entry.requiresAcknowledgement).length > 0 ? h('div', { className: 'soulheart-migration-note', role: 'status' },
+          !stale && (applyPlan.blocked || []).filter((entry) => !entry.requiresAcknowledgement).length > 0 ? h('div', { className: 'soulheart-migration-note', role: 'status' },
             h('strong', null, L('未应用且保留缺口的条目', 'Items not applied and kept as gaps')),
             ...applyPlan.blocked.filter((entry) => !entry.requiresAcknowledgement).map((entry, index) => h('p', { key: `blocked-${index}`, className: 'soulheart-source-copy' }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
           h('div', { className: 'soulheart-actions' },
-            conflicts.length > 0 ? actionButton(L('跳过冲突并重新预览', 'Skip conflicts and preview again'), skipApplyConflicts, { quiet: true }) : null,
-            (needsAck && imported) ? actionButton(L('确认来源不可核对并重新预览', 'Acknowledge unavailable source and preview again'), acknowledgeApplySource, { quiet: true }) : null,
-            applyPlan.readyToApply ? actionButton(L('确认应用（只写 I/H）', 'Confirm apply (I/H only)'), confirmApply) : null,
-            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(applyPlan, () => { setApplyPlan(null); setApplySelectedIds([]); setApplyExtra({}); }); }, { quiet: true })));
+            !stale && conflicts.length > 0 ? actionButton(L('跳过冲突并重新预览', 'Skip conflicts and preview again'), skipApplyConflicts, { quiet: true }) : null,
+            !stale && (needsAck && imported) ? actionButton(L('确认来源不可核对并重新预览', 'Acknowledge unavailable source and preview again'), acknowledgeApplySource, { quiet: true }) : null,
+            !stale && applyPlan.readyToApply ? actionButton(L('确认应用（只写 I/H）', 'Confirm apply (I/H only)'), confirmApply) : null,
+            stale ? (busy ? h('span', { className: 'soulheart-source-copy' }, L('正在重新预览…', 'Re-previewing…')) : actionButton(L('重新预览', 'Retry preview'), retryApplyPreview, { quiet: true })) : null,
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(applyPlan, clearApplyPreview); }, { quiet: true })));
       }
       function renderRollbackPlan() {
         if (!rollbackPlan) return null;
@@ -7437,6 +7541,7 @@ const RELEASE_STAGE = "candidate";
       inject: ['slots', 'locale', 'connection'],
       __consoleRegistry: Object.freeze({ cards: CONSOLE_CARDS, createRegistry: createConsoleCardRegistry, readCard: readConsoleCard, heartbeatView: consoleHeartbeatView, cardAvailability: consoleCardAvailability }),
       __continuityQuickIntent: resolveContinuityQuickIntent,
+      __createApplyPreviewGuard: createApplyPreviewGuard,
 
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICTIONARY), 'soulheart.locale');

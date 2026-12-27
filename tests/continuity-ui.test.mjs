@@ -138,3 +138,77 @@ test('R1-01/R1-02/R1-03: continuity UI exposes real retention modes, per-item ap
   assert.match(panel, /timelineEnabled, timeline: timelineEnabled \? timelineEntries : \[\]/);
   assert.match(panel, /type: 'datetime-local'/);
 });
+
+test('R2-01: failed re-preview invalidates the old apply plan (per-item, mode switch, conflict skip, transport/RPC failure), and only a successful retry can confirm the latest plan', () => {
+  const plugin = loadPlugin();
+  assert.equal(typeof plugin.__createApplyPreviewGuard, 'function');
+  const guard = plugin.__createApplyPreviewGuard();
+  const makePlan = (id) => ({ previewId: id, confirmationToken: `token-${id}`, readyToApply: true });
+  const baseRequest = { snapshotId: 'snap-r2', mode: 'balanced', selectedItemIds: null, extra: {} };
+  const planA = makePlan('A');
+  const initialId = guard.start(baseRequest);
+  assert.equal(guard.succeed(initialId, planA), true);
+  assert.equal(guard.canSubmit(planA), true);
+
+  const triggers = [
+    { name: 'per-item selection', request: { ...baseRequest, selectedItemIds: ['item-1'] }, nextPlan: makePlan('B') },
+    { name: 'retention mode switch', request: { ...baseRequest, mode: 'natural', selectedItemIds: null }, nextPlan: makePlan('C') },
+    { name: 'skip conflicts', request: { ...baseRequest, selectedItemIds: ['item-2', 'item-3'] }, nextPlan: makePlan('D') },
+  ];
+  let previousPlan = planA;
+  for (const trigger of triggers) {
+    // Any changed selection/mode/conflict request synchronously invalidates the old confirmation.
+    const requestId = guard.start(trigger.request);
+    assert.equal(guard.canSubmit(previousPlan), false, `${trigger.name}: old plan cannot be confirmed while re-preview is pending`);
+    assert.equal(guard.fail(requestId), true, `${trigger.name}: simulated re-preview failure`);
+    assert.equal(guard.canSubmit(previousPlan), false, `${trigger.name}: old plan cannot be submitted after failed re-preview`);
+    assert.deepEqual(guard.currentRequest(), trigger.request, `${trigger.name}: latest request is kept for retry`);
+    // A failing retry still leaves no valid plan; a successful retry accepts only the latest plan object.
+    const failedRetryId = guard.start(guard.currentRequest());
+    assert.equal(guard.canSubmit(previousPlan), false);
+    assert.equal(guard.fail(failedRetryId), true);
+    assert.equal(guard.canSubmit(previousPlan), false);
+    const retryId = guard.start(guard.currentRequest());
+    assert.equal(guard.succeed(retryId, trigger.nextPlan), true);
+    assert.equal(guard.canSubmit(previousPlan), false, `${trigger.name}: previous plan stays invalid after retry success`);
+    assert.equal(guard.canSubmit(trigger.nextPlan), true, `${trigger.name}: only the latest plan may be confirmed`);
+    previousPlan = trigger.nextPlan;
+  }
+
+  // A stale response from an older request can never become confirmable after a newer request started.
+  const oldRequestId = guard.start({ ...baseRequest, selectedItemIds: ['stale'] });
+  const newRequestId = guard.start({ ...baseRequest, selectedItemIds: ['latest'] });
+  const stalePlan = makePlan('stale');
+  const staleFailed = guard.succeed(oldRequestId, stalePlan);
+  assert.equal(staleFailed, false);
+  assert.equal(guard.canSubmit(stalePlan), false);
+  assert.equal(guard.fail(oldRequestId), false);
+  const latestPlan = makePlan('latest');
+  assert.equal(guard.succeed(newRequestId, latestPlan), true);
+  assert.equal(guard.canSubmit(previousPlan), false);
+  assert.equal(guard.canSubmit(latestPlan), true);
+  guard.reset();
+  assert.equal(guard.canSubmit(latestPlan), false);
+  assert.equal(guard.currentRequest(), null);
+
+  const requestStart = source.indexOf('async function requestApplyPreview');
+  const requestEnd = source.indexOf('function retryApplyPreview', requestStart);
+  const requestSource = source.slice(requestStart, requestEnd);
+  assert.match(requestSource, /const requestId = guard\.start\(request\)/);
+  assert.match(requestSource, /setApplyPreviewValid\(false\)/);
+  assert.match(requestSource, /guard\.fail\(requestId\)/);
+  assert.match(requestSource, /if \(!guard\.succeed\(requestId, result\)\) return null/);
+  const confirmStart = source.indexOf('async function confirmApply');
+  const confirmEnd = source.indexOf('async function resumeAdaptation', confirmStart);
+  const confirmSource = source.slice(confirmStart, confirmEnd);
+  assert.match(confirmSource, /if \(!plan \|\| !applyPreviewValid \|\| !applyPreviewGuardRef\.current\.canSubmit\(plan\)\) return;/);
+  assert.match(confirmSource, /if \(!applyPreviewGuardRef\.current\.canSubmit\(plan\)\) return;/);
+  const panelStart = source.indexOf('function renderApplyPlan(');
+  const panelEnd = source.indexOf('function renderRollbackPlan(', panelStart);
+  const panel = source.slice(panelStart, panelEnd);
+  assert.match(panel, /重新预览失败：旧应用预览已失效/);
+  assert.match(panel, /应用预览已失效：逐条选择、保留模式、冲突排除或来源确认已改变/);
+  assert.match(panel, /!stale && applyPlan\.readyToApply \? actionButton/);
+  assert.match(panel, /function retryApplyPreview|retryApplyPreview/);
+  assert.match(panel, /clearApplyPreview/);
+});

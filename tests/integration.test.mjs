@@ -133,6 +133,13 @@ test('Q427–Q432 / V01–V02: four previews, skip/reopen, for-you preview is re
   assert.ok(previews.assistant.unauthorized.some((item) => item.capability === 'autonomy'));
   assert.deepEqual(previews.minimal.items[0].target, { sleepAt: '23:00', wakeAt: '07:00', timeZone: ZONE });
   assert.equal((await integration.onboardingPreview({ presetId: 'custom', timeZone: ZONE })).code, 'preset-selection-empty');
+  const customPreview = await integration.onboardingPreview({
+    presetId: 'custom', capabilityIds: ['routine', 'persona'], timeZone: ZONE,
+  });
+  assert.equal(customPreview.ok, true, JSON.stringify(customPreview));
+  assert.deepEqual(customPreview.items.map((item) => item.module), ['A', 'I']);
+  assert.deepEqual(customPreview.items[0].target, { sleepAt: '23:00', wakeAt: '07:00', timeZone: ZONE });
+  assert.equal(customPreview.items[1].target.text, '交流时语气温和、自然，先回应对方真正关心的重点。');
 
   const forYou = await integration.onboardingPlan({ mode: 'forYou', scenarioIds: ['rhythm', 'remember'], timeZone: ZONE, scope });
   assert.equal(forYou.ok, true);

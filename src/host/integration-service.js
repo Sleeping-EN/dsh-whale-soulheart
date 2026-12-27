@@ -1073,8 +1073,7 @@ export function createIntegrationService({
         if (snapshot.config && !explicit) {
           retained.push({ module: 'A', capability: 'routine', reason: 'existing-routine-kept' });
         } else {
-          const fallback = preset?.routine ?? (selected.mode === 'forYou' ? { sleepAt: '23:00', wakeAt: '07:00' } : null)
-            ?? (selected.capabilityIds.length === 1 && selected.capabilityIds[0] === 'routine' ? { sleepAt: '23:00', wakeAt: '07:00' } : null);
+          const fallback = preset?.routine ?? { sleepAt: '23:00', wakeAt: '07:00' };
           const target = {
             sleepAt: text(explicit?.sleepAt, 5) || fallback?.sleepAt,
             wakeAt: text(explicit?.wakeAt, 5) || fallback?.wakeAt,
@@ -1099,7 +1098,7 @@ export function createIntegrationService({
       } else {
         const explicit = isRecord(input.preference) ? input.preference : null;
         const targetText = text(explicit?.text, 2000) || preset?.preference?.text
-          || (selected.mode === 'add' || selected.mode === 'forYou' ? '交流时语气温和、自然，先回应对方真正关心的重点。' : '');
+          || '交流时语气温和、自然，先回应对方真正关心的重点。';
         if (!targetText) return fail('persona-preference-text-required');
         const scope = explicit?.scope === 'work' || preset?.preference?.scope === 'work' ? 'work' : 'global';
         if (snapshot.preferences.some((preference) => preference.text === targetText && preference.scope === scope)) {

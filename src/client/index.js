@@ -7427,11 +7427,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         await act('onboardingPlan', { mode: 'add', capabilityId: id, timeZone }, L('已生成单项添加方案，确认前不会写入。', 'A one-capability plan is ready; nothing is written before confirmation.'), { refresh: false });
       }
       async function skipOnboarding() {
-        await act('onboardingSkip', {}, L('已跳过引导；插件入口仍可用。', 'Guide skipped; the plugin entries remain available.'), { refresh: false });
+        await act('onboardingSkip', {}, L('已跳过引导；插件入口仍可用。', 'Guide skipped; the plugin entries remain available.'));
         setOnboardingSuggestion(null);
       }
       async function reopenOnboarding() {
-        await act('onboardingReopen', {}, L('引导已重新打开，未重新初始化模块或清空历史。', 'Guide reopened without reinitialising modules or clearing history.'), { refresh: false });
+        await act('onboardingReopen', {}, L('引导已重新打开，未重新初始化模块或清空历史。', 'Guide reopened without reinitialising modules or clearing history.'));
       }
       async function updatePlanSelection(planId, ids) {
         if (ids.length === 0) { setError(L('至少选择一项。', 'Select at least one item.')); return; }
@@ -7444,15 +7444,15 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         }
       }
       async function cancelPlan(planId) {
-        await act('planCancel', { planId }, L('预览已取消，未写入业务状态。', 'Preview cancelled; no business state was written.'), { refresh: false });
+        await act('planCancel', { planId }, L('预览已取消，未写入业务状态。', 'Preview cancelled; no business state was written.'));
         setPlan(null); setSelectedIds([]); setUndo(null);
       }
       async function revokePlan(planId) {
-        await act('planRevoke', { planId }, L('本次确认许可已撤回；该预览不能再次确认。', 'This confirmation permission was withdrawn; the preview cannot be confirmed.'), { refresh: false });
+        await act('planRevoke', { planId }, L('本次确认许可已撤回；该预览不能再次确认。', 'This confirmation permission was withdrawn; the preview cannot be confirmed.'));
         setPlan(null); setSelectedIds([]); setUndo(null);
       }
       async function rejectPlan(planId) {
-        const result = await act('planReject', { planId, confirm: true }, L('已拒绝这份提案，未写入业务状态。', 'Proposal rejected; no business state was written.'), { refresh: false });
+        const result = await act('planReject', { planId, confirm: true }, L('已拒绝这份提案，未写入业务状态。', 'Proposal rejected; no business state was written.'));
         if (result?.ok) { setPlan(null); setSelectedIds([]); }
       }
       async function acceptAgentPlan(planId) {

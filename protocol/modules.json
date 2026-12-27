@@ -236,6 +236,28 @@
         "writeFields": [],
         "hostCapabilities": []
       }
+    },
+    {
+      "id": "J",
+      "slug": "knowledge",
+      "name": {
+        "zh": "知识、按需核实与自主学习",
+        "en": "Knowledge, on-demand verification & self-directed learning"
+      },
+      "summary": {
+        "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。",
+        "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default."
+      },
+      "state": "documented",
+      "capabilityStage": "partial",
+      "requiresMemory": false,
+      "fields": [],
+      "dependencies": [],
+      "permissions": {
+        "readFields": [],
+        "writeFields": [],
+        "hostCapabilities": []
+      }
     }
   ]
 }

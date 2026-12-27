@@ -17,15 +17,15 @@ import { createCMoodService } from '../src/host/c-mood-service.js';
 import { makeWorkspaceIdentity } from '../src/host/c-mood-workspace.js';
 import { cMoodLedgerPaths } from '../src/host/c-mood-store.js';
 
-test('A–I have one shared four-stage vocabulary and the manifest is its canonical source', () => {
+test('A–J have one shared four-stage vocabulary and the manifest is its canonical source', () => {
   assert.deepEqual([...MODULE_CAPABILITY_STAGE_IDS], ['planned', 'research', 'partial', 'implemented']);
-  assert.equal(MODULES.length, 9);
+  assert.equal(MODULES.length, 10);
   for (const module of MODULES) {
     assert.ok(MODULE_CAPABILITY_STAGE_IDS.includes(module.capabilityStage), module.id);
     assert.ok(moduleCapabilityStage(module), module.id);
     assert.ok(module.summary.zh.length > 0 && module.summary.en.length > 0, module.id);
   }
-  assert.deepEqual(summarizeModuleStages(), { planned: 0, research: 0, partial: 5, implemented: 4 });
+  assert.deepEqual(summarizeModuleStages(), { planned: 0, research: 0, partial: 6, implemented: 4 });
   assert.equal(MODULE_CAPABILITY_STAGES.implemented.label.zh, '已实现');
   assert.equal(MODULE_CAPABILITY_STAGES.planned.label.en, 'Planned');
 });

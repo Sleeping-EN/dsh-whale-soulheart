@@ -1,0 +1,204 @@
+{
+  "ok": true,
+  "format": "soulheart-j-knowledge-export",
+  "version": 1,
+  "exportedAt": "2026-12-27T04:00:00.000Z",
+  "workspaceId": "example-workspace",
+  "sources": [
+    {
+      "id": "jsrc_8bfcb464b0dd85daa52a3f89",
+      "workspaceId": "example-workspace",
+      "sourceKey": "starlight-photography-manual",
+      "version": "2.0",
+      "title": "星光摄影手册 v2（合成）",
+      "publisher": "Soulheart synthetic example (public-domain text)",
+      "license": "CC0-1.0",
+      "domainId": "photography",
+      "visibility": "private",
+      "topics": [
+        "摄影",
+        "曝光"
+      ],
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": "2027-12-31T23:59:59.000Z",
+      "supersedes": [],
+      "conflictsWith": [],
+      "fileDigest": "89036f8ffe19fb8d78e2798b3982115c18cfb8d345c051fe9f68f5f75c59ac81",
+      "locked": false,
+      "rankWeight": 1
+    },
+    {
+      "id": "jsrc_465654d8d3fadad84a553660",
+      "workspaceId": "example-workspace",
+      "sourceKey": "starlight-photography-manual",
+      "version": "1.0",
+      "title": "星光摄影手册 v1（合成）",
+      "publisher": "Soulheart synthetic example (public-domain text)",
+      "license": "CC0-1.0",
+      "domainId": "photography",
+      "visibility": "private",
+      "topics": [
+        "摄影"
+      ],
+      "validFrom": null,
+      "validUntil": "2026-06-01T00:00:00.000Z",
+      "supersedes": [],
+      "conflictsWith": [],
+      "fileDigest": "1f9f32e36b586f0e6a63ca1e2bade2e0a0c6aac7101fe3a2fbb88f114d6541ae",
+      "locked": false,
+      "rankWeight": 1
+    },
+    {
+      "id": "jsrc_34ce0d8525484b000bcd8c93",
+      "workspaceId": "example-workspace",
+      "sourceKey": "starlight-photography-notes",
+      "version": "1.0",
+      "title": "星光摄影札记（合成）",
+      "publisher": "Soulheart synthetic example (public-domain text)",
+      "license": "CC0-1.0",
+      "domainId": "photography",
+      "visibility": "private",
+      "topics": [
+        "摄影",
+        "笔记"
+      ],
+      "validFrom": null,
+      "validUntil": null,
+      "supersedes": [],
+      "conflictsWith": [],
+      "fileDigest": "aa573a15e11f3a84e209c04e4df18bdd619ea763500299cb0cf656cfebf99d4b",
+      "locked": false,
+      "rankWeight": 1
+    }
+  ],
+  "sections": [
+    {
+      "id": "jsec_2b7ee055f8783560a135d839",
+      "sourceId": "jsrc_34ce0d8525484b000bcd8c93",
+      "ordinal": 0,
+      "title": "关键词只是线索",
+      "locator": "quick-topic-1",
+      "text": "在摄影资料里搜索 aperture 或景深，只能说明页面与这个关键词有关，不能单独证明一个完整说法。请查看核实结果中的声明证据。",
+      "claims": [],
+      "topics": [
+        "检索"
+      ]
+    },
+    {
+      "id": "jsec_739270b49da4c146e30baff2",
+      "sourceId": "jsrc_34ce0d8525484b000bcd8c93",
+      "ordinal": 1,
+      "title": "如何记录学习",
+      "locator": "quick-topic-2",
+      "text": "学习笔记应保留它引用的来源版本、定位和作者方法。只读检索不创建笔记；个人解读与来源原文分开保存。",
+      "claims": [],
+      "topics": [
+        "学习"
+      ]
+    },
+    {
+      "id": "jsec_9801ef508f9c8db8e43c5898",
+      "sourceId": "jsrc_465654d8d3fadad84a553660",
+      "ordinal": 0,
+      "title": "星光摄影手册 v1（合成，旧版）",
+      "locator": "heading:星光摄影手册 v1（合成，旧版）",
+      "text": "# 星光摄影手册 v1（合成，旧版）\n\n> 本文件是 Soulheart 的公开合成示例，采用 CC0-1.0。它是已过期的旧版，仅用于演示版本与时效判断。",
+      "claims": [
+        {
+          "text": "旧版曝光公式是太阳十六法则",
+          "relation": "supports"
+        }
+      ],
+      "topics": [
+        "摄影"
+      ]
+    },
+    {
+      "id": "jsec_5a37ce5a874b0d447ed05596",
+      "sourceId": "jsrc_465654d8d3fadad84a553660",
+      "ordinal": 1,
+      "title": "旧版曝光",
+      "locator": "heading:星光摄影手册 v1（合成，旧版） > 旧版曝光",
+      "text": "## 旧版曝光\n\n旧版曝光公式是太阳十六法则。旧版把场景只分成晴天的少数几档，没有讨论测光表、动态范围或现代相机的自动曝光补偿。",
+      "claims": [],
+      "topics": [
+        "摄影"
+      ]
+    },
+    {
+      "id": "jsec_b7a8c7307428625dcb2f56b5",
+      "sourceId": "jsrc_465654d8d3fadad84a553660",
+      "ordinal": 2,
+      "title": "旧版边界",
+      "locator": "heading:星光摄影手册 v1（合成，旧版） > 旧版边界",
+      "text": "## 旧版边界\n\n本版已被《星光摄影手册 v2（合成）》替代。不要用本页的简化公式替代当前器材说明或现场测光。",
+      "claims": [],
+      "topics": [
+        "摄影"
+      ]
+    },
+    {
+      "id": "jsec_37187b34242b0406b54c8f8f",
+      "sourceId": "jsrc_8bfcb464b0dd85daa52a3f89",
+      "ordinal": 0,
+      "title": "星光摄影手册 v2（合成）",
+      "locator": "heading:星光摄影手册 v2（合成）",
+      "text": "# 星光摄影手册 v2（合成）\n\n> 本文件是 Soulheart 的公开合成示例，采用 CC0-1.0。它不是任何真实摄影课程，也不含真实用户资料。",
+      "claims": [
+        {
+          "text": "快门速度越慢，进光量越多",
+          "relation": "supports"
+        },
+        {
+          "text": "较大的光圈带来更浅的景深",
+          "relation": "supports"
+        }
+      ],
+      "topics": [
+        "摄影",
+        "曝光"
+      ]
+    },
+    {
+      "id": "jsec_13d83679f82de3ef795e5508",
+      "sourceId": "jsrc_8bfcb464b0dd85daa52a3f89",
+      "ordinal": 1,
+      "title": "曝光",
+      "locator": "heading:星光摄影手册 v2（合成） > 曝光",
+      "text": "## 曝光\n\n快门速度越慢，进光量越多；手持拍摄时还要同时考虑抖动。光圈、快门与 ISO 要一起看，不能只看一个数值。",
+      "claims": [],
+      "topics": [
+        "摄影",
+        "曝光"
+      ]
+    },
+    {
+      "id": "jsec_e47b7c93a63e2029aa6f807c",
+      "sourceId": "jsrc_8bfcb464b0dd85daa52a3f89",
+      "ordinal": 2,
+      "title": "光圈与景深",
+      "locator": "heading:星光摄影手册 v2（合成） > 光圈与景深",
+      "text": "## 光圈与景深\n\n较大的光圈带来更浅的景深。这里说的是同焦距、同主体距离和相近构图下的倾向，不是对所有镜头都成立的绝对规则。",
+      "claims": [],
+      "topics": [
+        "摄影",
+        "曝光"
+      ]
+    },
+    {
+      "id": "jsec_5511f6d2ae438adc95b5abfa",
+      "sourceId": "jsrc_8bfcb464b0dd85daa52a3f89",
+      "ordinal": 3,
+      "title": "本版边界",
+      "locator": "heading:星光摄影手册 v2（合成） > 本版边界",
+      "text": "## 本版边界\n\n本手册只覆盖基础曝光与景深语言。测光表、镜头卡口与胶片显影不在范围内；遇到具体器材请查该器材的原始资料。",
+      "claims": [],
+      "topics": [
+        "摄影",
+        "曝光"
+      ]
+    }
+  ],
+  "notes": [],
+  "tombstones": []
+}

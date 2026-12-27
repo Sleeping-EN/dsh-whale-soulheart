@@ -240,10 +240,32 @@ window.__ModuleLoader__.load({
       "writeFields": [],
       "hostCapabilities": []
     }
+  },
+  {
+    "id": "J",
+    "slug": "knowledge",
+    "name": {
+      "zh": "知识、按需核实与自主学习",
+      "en": "Knowledge, on-demand verification & self-directed learning"
+    },
+    "summary": {
+      "zh": "4.9.0 J 第一阶段（部分实现）：独立本地知识库，受控资料导入/检索/原文/核实、来源版本与授权域、证据化学习方向/笔记与撤回；默认不自动注入、不联网、不调用付费模型。",
+      "en": "4.9.0 J phase 1 (partial): independent local knowledge store with controlled import, search, source text and verification, versioned sources and authorized domains, evidence-based learning directions/notes and retraction; no automatic injection, network or paid model calls by default."
+    },
+    "state": "documented",
+    "capabilityStage": "partial",
+    "requiresMemory": false,
+    "fields": [],
+    "dependencies": [],
+    "permissions": {
+      "readFields": [],
+      "writeFields": [],
+      "hostCapabilities": []
+    }
   }
 ];
-const VERSION = "4.8.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.9.0";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -590,6 +612,9 @@ const RELEASE_STAGE = "released";
         'tab.autonomy': '自主',
         'tab.g': 'G 主动沟通',
         'tab.h': 'H 记忆',
+    'tab.j': 'J 知识',
+    'card.jKnowledge': 'J 知识库',
+    'console.card.j-knowledge.desc': 'J 的本地知识来源、学习方向与最近学习结果；默认不显示正文。',
     'mood.title': 'C 心情与变化',
     'mood.subtitle': '用户自述账本与 Agent 自身模拟状态相互独立，按工作区绑定。预览不写盘；应用前会再核对版本。',
     'mood.loading': '正在读取 C 心情账本…',
@@ -1421,6 +1446,9 @@ const RELEASE_STAGE = "released";
         'tab.autonomy': 'Autonomy',
         'tab.g': 'G proactive',
         'tab.h': 'H memory',
+    'tab.j': 'J knowledge',
+    'card.jKnowledge': 'J knowledge',
+    'console.card.j-knowledge.desc': 'Local knowledge sources, learning directions and latest learning status; no source text by default.',
     'mood.title': 'C — mood and change',
     'mood.subtitle': 'The user self-report ledger and the Agent’s own simulated state are separate and workspace-bound. Previews do not write; apply rechecks the revision.',
     'mood.loading': 'Reading the C mood ledgers…',
@@ -2442,6 +2470,7 @@ const RELEASE_STAGE = "released";
       dates: readDatesCard, 'mood-summary': readMoodSummaryCard, 'persona-status': readPersonaStatusCard,
       'f-diary-summary': readFDiarySummaryCard, 'autonomy-status': readAutonomyStatusCard,
       'g-proactive': readGProactiveCard,
+      'j-knowledge': readJKnowledgeCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
     };
     function HeartbeatDetails({ t, lang, model }) {
@@ -2513,6 +2542,22 @@ const RELEASE_STAGE = "released";
           t('footnote') + (data?.fetchedAt ? ` · ${t('lastLoaded')} ${formatDateTime(data.fetchedAt, lang)}` : '')));
     }
 
+    function readJKnowledgeCard({ t, lang, data, loading, error }) {
+      const j = data?.jKnowledgeSummary;
+      if (j !== undefined && j !== null && !isConsoleRecord(j)) throw new Error('console J knowledge data invalid');
+      if (loading) return { id: 'j-knowledge', label: t('card.jKnowledge'), value: t('value.loading') };
+      if (error) return { id: 'j-knowledge', label: t('card.jKnowledge'), value: t('value.disconnected') };
+      if (!j?.ok) return { id: 'j-knowledge', label: t('card.jKnowledge'), value: t('value.unavailable') };
+      const s = j.summary ?? {};
+      const value = lang === 'zh'
+        ? `本地就绪 · 资料 ${s.sourceCount ?? 0} · 学习方向 ${s.activeDirections ?? 0}`
+        : `local-ready · sources ${s.sourceCount ?? 0} · directions ${s.activeDirections ?? 0}`;
+      const help = s.lastLearning
+        ? (lang === 'zh' ? `最近学习：${s.lastLearning.status}${s.lastLearning.reason ? ' · ' + s.lastLearning.reason : ''}` : `Last learning: ${s.lastLearning.status}${s.lastLearning.reason ? ' · ' + s.lastLearning.reason : ''}`)
+        : null;
+      return { id: 'j-knowledge', label: t('card.jKnowledge'), value, help };
+    }
+
     const CONSOLE_CARDS = [
       { id: 'source', moduleId: 'core', titleKey: 'card.source', descriptionKey: 'console.card.source.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.source, render: ConsoleModelCard },
       { id: 'rhythm', moduleId: 'core', titleKey: 'card.rhythm', descriptionKey: 'console.card.rhythm.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.rhythm, render: ConsoleModelCard },
@@ -2528,6 +2573,7 @@ const RELEASE_STAGE = "released";
       { id: 'f-diary-summary', moduleId: 'F', titleKey: 'card.fDiary', descriptionKey: 'console.card.f-diary-summary.desc', dataNeeds: ['fDiarySummary'], available: () => true, read: CONSOLE_CARD_READERS['f-diary-summary'], render: ConsoleModelCard },
       { id: 'autonomy-status', moduleId: 'core', titleKey: 'card.autonomy', descriptionKey: 'console.card.autonomy-status.desc', dataNeeds: ['autonomy'], available: () => true, read: CONSOLE_CARD_READERS['autonomy-status'], render: ConsoleModelCard },
       { id: 'g-proactive', moduleId: 'G', titleKey: 'card.gProactive', descriptionKey: 'console.card.g-proactive.desc', dataNeeds: ['gProactive'], available: () => true, read: CONSOLE_CARD_READERS['g-proactive'], render: ConsoleModelCard },
+      { id: 'j-knowledge', moduleId: 'J', titleKey: 'card.jKnowledge', descriptionKey: 'console.card.j-knowledge.desc', dataNeeds: ['jKnowledgeSummary'], available: () => true, read: CONSOLE_CARD_READERS['j-knowledge'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
       { id: 'modules', moduleId: 'core', titleKey: 'card.modules', descriptionKey: 'console.card.modules.desc', dataNeeds: ['moduleStatus'], available: () => true, read: CONSOLE_CARD_READERS.modules, render: ConsoleModelCard },
       { id: 'overview-notes', moduleId: 'core', titleKey: 'scope.title', descriptionKey: 'console.card.overview-notes.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['overview-notes'], render: ConsoleOverviewNotes },
@@ -5425,6 +5471,167 @@ const RELEASE_STAGE = "released";
           view?.summary ? h('p', { className: 'soulheart-source-footnote' }, view.summary) : null));
     }
 
+    function JKnowledgePanel({ t, lang, call, data, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const jctx = data?.diaryContext ?? null;
+      const fields = () => jctx?.workspaceId && jctx?.sessionId
+        ? { workspaceId: jctx.workspaceId, sessionId: jctx.sessionId, contextAudience: 'owner' } : null;
+      const noScope = L('当前没有可信的 Host 工作区作用域。', 'No trusted Host workspace scope is available.');
+      const [view, setView] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [importPath, setImportPath] = React.useState('');
+      const [domainId, setDomainId] = React.useState('default');
+      const [visibility, setVisibility] = React.useState('private');
+      const [importPreview, setImportPreview] = React.useState(null);
+      const [query, setQuery] = React.useState('');
+      const [results, setResults] = React.useState([]);
+      const [detail, setDetail] = React.useState(null);
+      const [claim, setClaim] = React.useState('');
+      const [verdict, setVerdict] = React.useState(null);
+      const [topic, setTopic] = React.useState('');
+      const [learnQuery, setLearnQuery] = React.useState('');
+      const [learningPreview, setLearningPreview] = React.useState(null);
+      const [directions, setDirections] = React.useState([]);
+      const [notes, setNotes] = React.useState([]);
+      const [grants, setGrants] = React.useState([]);
+      const scopeReady = Boolean(fields());
+      async function load() {
+        const scope = fields(); if (!scope) { setView(null); return; }
+        const v = await call('j.view', scope); setView(v ?? null); if (!v?.ok) setError(v?.code || 'j-view-failed');
+        const d = await call('j.learningList', scope); if (d?.ok) setDirections(d.items ?? []);
+        const n = await call('j.learningNotes', scope); if (n?.ok) setNotes(n.items ?? []);
+        const g = await call('j.grants', scope); if (g?.ok) setGrants((g.items ?? []).filter((x) => x.active));
+        if (typeof onRefresh === 'function') onRefresh();
+      }
+      React.useEffect(() => { void load(); }, [jctx?.workspaceId, jctx?.sessionId]);
+      async function run(task) {
+        if (busy) return; setBusy(true); setError(''); setNotice('');
+        try { const scope = fields(); if (!scope) { setError(noScope); return; } await task(scope); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function previewImport() { await run(async (scope) => {
+        const r = await call('j.importPreview', { ...scope, path: importPath.trim(), domainId: domainId.trim() || 'default', visibility });
+        setImportPreview(r ?? null); if (!r?.ok) setError(r?.code || 'j-import-preview-failed');
+      }); }
+      async function applyImport() { await run(async (scope) => {
+        const r = await call('j.importApply', { ...scope, previewId: importPreview?.previewId, confirmationToken: importPreview?.confirmationToken, confirm: true });
+        if (!r?.ok) { setError(r?.code || 'j-import-apply-failed'); return; }
+        setImportPreview(null); setNotice(L('已导入当前工作区的 J 副本；原文件未改动。', 'Imported a J copy for this workspace; the source file is untouched.'));
+        await load();
+      }); }
+      async function doSearch() { await run(async (scope) => {
+        const r = await call('j.search', { ...scope, query, domainId: domainId.trim() || undefined });
+        if (!r?.ok) { setError(r?.code || 'j-search-failed'); return; } setResults(r.items ?? []);
+      }); }
+      async function openDetail(sectionId) { await run(async (scope) => {
+        const r = await call('j.get', { ...scope, sectionId }); if (!r?.ok) { setError(r?.code || 'j-get-failed'); return; } setDetail(r);
+      }); }
+      async function doVerify() { await run(async (scope) => {
+        const r = await call('j.verify', { ...scope, claim }); setVerdict(r ?? null); if (!r?.ok) setError(r?.code || 'j-verify-failed');
+      }); }
+      async function previewLearning() { await run(async (scope) => {
+        const r = await call('j.learningPreview', { ...scope, topic, query: learnQuery || topic, domainIds: domainId.trim() ? [domainId.trim()] : [], dailyLimit: 1, cooldownMs: 86400000 });
+        setLearningPreview(r ?? null); if (!r?.ok) setError(r?.code || 'j-learning-preview-failed');
+      }); }
+      async function applyLearning() { await run(async (scope) => {
+        const r = await call('j.learningApply', { ...scope, previewId: learningPreview?.previewId, confirmationToken: learningPreview?.confirmationToken, confirm: true });
+        if (!r?.ok) { setError(r?.code || 'j-learning-apply-failed'); return; }
+        setLearningPreview(null); setTopic(''); setLearnQuery(''); setNotice(L('学习方向已确认。A 心跳只会提供机会；也可手动运行。', 'Learning direction confirmed. A heartbeat only provides an opportunity; you can also run manually.'));
+        await load();
+      }); }
+      async function learningAction(directionId, action) { await run(async (scope) => {
+        let r;
+        if (action === 'run') r = await call('j.learningRun', { ...scope, directionId });
+        else if (action === 'pause') r = await call('j.learningStatus', { ...scope, directionId, status: 'paused' });
+        else if (action === 'resume') r = await call('j.learningStatus', { ...scope, directionId, status: 'active' });
+        if (!r?.ok) { setError(r?.code || 'j-learning-action-failed'); return; }
+        if (action === 'run') setNotice(r.status === 'completed' ? L('已记录实际步骤；未配置模型时不会声称已经理解。', 'Actual steps recorded; no understanding is claimed without a model.') : L(`未完成：${r.status}${r.reason ? ' · ' + r.reason : ''}`, `Not completed: ${r.status}${r.reason ? ' · ' + r.reason : ''}`));
+        await load();
+      }); }
+      async function noteStage(noteId, stage) { await run(async (scope) => { const r = await call('j.learningStage', { ...scope, noteId, stage }); if (!r?.ok) setError(r?.code || 'j-learning-stage-failed'); await load(); }); }
+      async function retractNote(noteId) { await run(async (scope) => { const r = await call('j.learningRetract', { ...scope, noteId }); if (!r?.ok) setError(r?.code || 'j-learning-retract-failed'); await load(); }); }
+      async function allowSession() { await run(async (scope) => { const r = await call('j.grantSession', { ...scope, actions: ['list', 'search', 'read', 'verify'] }); if (!r?.ok) { setError(r?.code || 'j-grant-failed'); return; } setNotice(L('已授予本 DSH 会话显式只读查询 J 的权限；未授予写权限。', 'This DSH session may now explicitly query J; no write grant was given.')); await load(); }); }
+      async function revokeGrant(grantId) { await run(async (scope) => { const r = await call('j.revokeGrant', { ...scope, grantId }); if (!r?.ok) setError(r?.code || 'j-grant-revoke-failed'); else setNotice(L('授权已撤回；该会话的后续 J 查询不再被允许，引用其来源的笔记会显示失效。', 'Grant revoked; later J queries from that session are no longer allowed, and notes citing its sources show invalidated.')); await load(); }); }
+      const s = view?.summary ?? null;
+      return h('div', null,
+        h('h2', { className: 'soulheart-section-title' }, t('tab.j')),
+        h('p', { className: 'soulheart-source-copy' }, L('J 是独立的本地知识库：外部资料、版本与核实证据。默认不注入、不联网、不调用付费模型；未导入资料时也能正常使用其他模块。', 'J is an independent local knowledge store for sources, versions and verification evidence. No automatic injection, network or paid model calls; other modules work with no J data.')),
+        !scopeReady ? h('p', { className: 'soulheart-source-copy' }, noScope) : null,
+        error ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, error) : null,
+        notice ? h('p', { className: 'soulheart-source-copy' }, notice) : null,
+        h('p', { className: 'soulheart-source-copy' }, s ? L(`资料 ${s.sourceCount} · 段落 ${s.sectionCount} · 知识域 ${s.domainCount} · 有效学习方向 ${s.activeDirections} · 冲突 ${s.conflicts} · 过期保留 ${s.expired} · 最近学习 ${s.lastLearning?.status ?? '无'}`, `Sources ${s.sourceCount} · sections ${s.sectionCount} · domains ${s.domainCount} · active directions ${s.activeDirections} · conflicts ${s.conflicts} · expired retained ${s.expired} · last learning ${s.lastLearning?.status ?? 'none'}`) : L('正在读取 J…', 'Loading J…')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: allowSession }, L('允许本会话只读查询（list/search/read/verify）', 'Allow this session read-only queries (list/search/read/verify)')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: () => run(async (scope) => { const r = await call('j.rebuildIndex', scope); if (!r?.ok) setError(r?.code || 'j-rebuild-failed'); else setNotice(L('索引/检索视图已按当前副本重建；未删除资料。', 'Search view rebuilt from current copies; no source was deleted.')); await load(); }) }, L('重建检索视图', 'Rebuild search view'))),
+        grants.length > 0 ? h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('当前 J 授权（可撤回）', 'Current J grants (revocable)')),
+          grants.map((g) => h('div', { key: g.id, className: 'soulheart-task-row' },
+            h('span', { className: 'soulheart-source-copy' }, `${g.subjectId} · ${g.actions.join('/')} · ${g.domainId ?? L('全部域', 'all domains')}`),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => revokeGrant(g.id) }, L('撤回授权', 'Revoke'))))) : null,
+        h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('导入资料（只看你选择的本地文件或目录）', 'Import a source you choose')),
+          h('p', { className: 'soulheart-source-copy' }, L('目录含 manifest.json；也可直接填单篇 .md 或 .jsonl 路径。先预览，再显式确认；原文件永远不改动。', 'Point at a folder with manifest.json, or a single .md/.jsonl file. Preview first, confirm explicitly; originals are never modified.')),
+          h('label', { className: 'soulheart-field-label' }, L('本地路径', 'Local path'), h('input', { className: 'soulheart-input', value: importPath, onChange: (e) => setImportPath(e.target.value), 'aria-label': 'J import path' })),
+          h('div', { className: 'soulheart-two-col' },
+            h('label', { className: 'soulheart-field-label' }, L('知识域', 'Domain'), h('input', { className: 'soulheart-input', value: domainId, onChange: (e) => setDomainId(e.target.value) })),
+            h('label', { className: 'soulheart-field-label' }, L('范围', 'Visibility'), h('select', { className: 'soulheart-input', value: visibility, onChange: (e) => setVisibility(e.target.value) }, ...['private', 'shared', 'public'].map((v) => h('option', { value: v }, v))))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !scopeReady || !importPath.trim(), onClick: previewImport }, L('预览导入', 'Preview import'))),
+          importPreview?.ok ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, L(`预览（未写入）：新增 ${importPreview.counts.new} · 更新 ${importPreview.counts.update} · 重复 ${importPreview.counts.duplicate} · 冲突 ${importPreview.counts.conflict} · 跳过 ${importPreview.counts.skip} · 错误 ${importPreview.counts.error}`, `Preview (no writes): new ${importPreview.counts.new} · update ${importPreview.counts.update} · duplicate ${importPreview.counts.duplicate} · conflict ${importPreview.counts.conflict} · skip ${importPreview.counts.skip} · error ${importPreview.counts.error}`)),
+            importPreview.actions?.slice(0, 20).map((a, i) => h('p', { className: 'soulheart-source-copy', key: `${a.sourceKey}-${a.version}-${i}` }, `${a.action} · ${a.title} · ${a.version} · ${a.sections} sections`)),
+            h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyImport }, L('确认导入 J 副本', 'Confirm J copy import')))
+          ) : null
+        ),
+        h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('显式搜索与原文', 'Explicit search and source text')),
+          h('div', { className: 'soulheart-actions' },
+            h('input', { className: 'soulheart-input', value: query, onChange: (e) => setQuery(e.target.value), placeholder: L('查询（只返回少量带来源片段）', 'Query (few sourced snippets)'), 'aria-label': 'J search query' }),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !query.trim(), onClick: doSearch }, L('搜索', 'Search'))),
+          results.map((item) => h('div', { key: item.sectionId, className: 'soulheart-task-row' },
+            h('div', { className: 'soulheart-task-head' }, h('span', { className: 'soulheart-task-name' }, `${item.title} · ${item.version ?? ''}`), h('span', { className: 'soulheart-pill' }, item.locator)),
+            h('p', { className: 'soulheart-source-copy' }, item.snippet),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => openDetail(item.sectionId) }, L('读授权原文', 'Read full authorized text')))),
+          detail?.ok ? h('div', { className: 'soulheart-list-card' }, h('h3', { className: 'soulheart-list-title' }, `${detail.title} · ${detail.version ?? ''} · ${detail.locator}`), h('pre', { className: 'soulheart-source-copy' }, detail.text)) : null
+        ),
+        h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('核实说法（不是最终判断）', 'Verify a claim (not the final judgment)')),
+          h('div', { className: 'soulheart-actions' }, h('input', { className: 'soulheart-input', value: claim, onChange: (e) => setClaim(e.target.value), 'aria-label': 'J verify claim' }),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !claim.trim(), onClick: doVerify }, L('看证据覆盖', 'Check evidence'))),
+          verdict?.ok ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `coverage: ${verdict.coverage} · ${verdict.reason} · ${L('仅关键词命中不算覆盖', 'keyword-only is not coverage')}`),
+            verdict.evidence?.map((e, i) => h('p', { className: 'soulheart-source-copy', key: `${e.sectionId}-${i}` }, `${e.relation} · ${e.title} · ${e.version ?? ''} · ${e.locator} · ${e.validity?.state}${e.quote ? ' — ' + e.quote : ''}`))) : null
+        ),
+        h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('学习方向（预览 → 确认；A 只提供机会）', 'Learning directions (preview → confirm; A only provides opportunities)')),
+          h('p', { className: 'soulheart-source-copy' }, L('默认仅本地选题和查阅；模型增强需要单独确认与硬预算，当前宿主没有接入生产模型。', 'Local selection and reading by default; model augmentation needs separate confirmation and a hard budget. No production model is connected in this host.')),
+          h('div', { className: 'soulheart-two-col' },
+            h('label', { className: 'soulheart-field-label' }, L('想了解什么', 'Topic'), h('input', { className: 'soulheart-input', value: topic, 'aria-label': 'J learning topic', onChange: (e) => setTopic(e.target.value) })),
+            h('label', { className: 'soulheart-field-label' }, L('搜索词（可空）', 'Query (optional)'), h('input', { className: 'soulheart-input', value: learnQuery, 'aria-label': 'J learning query', onChange: (e) => setLearnQuery(e.target.value) }))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady || !topic.trim(), onClick: previewLearning }, L('预览学习方向', 'Preview direction'))),
+          learningPreview?.ok ? h('div', null, h('p', { className: 'soulheart-source-copy' }, L(`预览：${learningPreview.direction.topic} · 每日 ${learningPreview.direction.dailyLimit} 次 · 冷却 ${learningPreview.direction.cooldownMs} ms · 最多 ${learningPreview.direction.maxSourcesPerRun} 来源`, `Preview: ${learningPreview.direction.topic} · daily ${learningPreview.direction.dailyLimit} · cooldown ${learningPreview.direction.cooldownMs} ms · up to ${learningPreview.direction.maxSourcesPerRun} sources`)),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyLearning }, L('确认并启用方向', 'Confirm and enable direction'))) : null,
+          directions.map((d) => h('div', { key: d.id, className: 'soulheart-task-row' },
+            h('div', { className: 'soulheart-task-head' }, h('span', { className: 'soulheart-task-name' }, d.topic), h('span', { className: 'soulheart-pill' }, d.status)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy || d.status !== 'active', onClick: () => learningAction(d.id, 'run') }, L('手动学习一次', 'Run once manually')),
+              d.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => learningAction(d.id, 'pause') }, L('暂停', 'Pause')) : null,
+              d.status === 'paused' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => learningAction(d.id, 'resume') }, L('恢复', 'Resume')) : null)))
+        ),
+        h('div', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('学习笔记与作者（可查看、纠正、撤回；不自动改 I）', 'Learning notes and authors (view, correct, retract; never auto-edit I)')),
+          notes.map((n) => h('div', { key: n.id, className: 'soulheart-task-row' },
+            h('div', { className: 'soulheart-task-head' }, h('span', { className: 'soulheart-task-name' }, `${n.title}${n.invalidated ? ' · invalidated' : ''}`), h('span', { className: 'soulheart-pill' }, `${n.kind} · ${n.authorKind} · ${n.status}`)),
+            n.content ? h('pre', { className: 'soulheart-source-copy' }, n.content) : h('p', { className: 'soulheart-source-copy' }, n.invalidationReason ?? 'unavailable'),
+            n.status === 'active' ? h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => noteStage(n.id, 'contact') }, L('记录接触', 'Record contact')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => noteStage(n.id, 'understanding') }, L('记录理解（不会自动发生）', 'Record understanding (never automatic)')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => retractNote(n.id) }, L('撤回', 'Retract'))) : null)))
+      );
+    }
+
     function HMemoryPanel({ t, lang, call, data, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const hctx = data?.diaryContext ?? null;
@@ -5727,6 +5934,7 @@ const RELEASE_STAGE = "released";
       const isAutonomy = activeTab === 'autonomy';
       const isG = activeTab === 'g';
       const isH = activeTab === 'h';
+      const isJ = activeTab === 'j';
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
@@ -5781,6 +5989,11 @@ const RELEASE_STAGE = "released";
               onClick: () => setTab('h'),
             }, t('tab.h')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-j', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isJ, 'aria-controls': 'soulheart-tab-j',
+              onClick: () => setTab('j'),
+            }, t('tab.j')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
               onClick: () => setTab('persona'),
@@ -5811,6 +6024,8 @@ const RELEASE_STAGE = "released";
                       ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
                     : isH
                       ? h(HMemoryPanel, { t, lang, data, call, onRefresh })
+                    : isJ
+                      ? h(JKnowledgePanel, { t, lang, data, call, onRefresh })
                   : isPersona
                     ? h(PersonaPanel, { t, lang, call })
                   : isSource

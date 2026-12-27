@@ -76,7 +76,7 @@ export function createAHeartbeatService({
   configPath, ledgerPath, hostContextPath,
   now = () => Date.now(), timerTimeout,
   isSessionValid = null, listSessions = async () => [],
-  dynamicStatePath, readCMoodState = null, random = Math.random,
+  dynamicStatePath, readCMoodState = null, random = Math.random, onInternalEvent = null,
 } = {}) {
   if (typeof configPath !== 'string' || !configPath) throw new Error('createAHeartbeatService requires configPath');
   if (typeof ledgerPath !== 'string' || !ledgerPath) throw new Error('createAHeartbeatService requires ledgerPath');
@@ -496,6 +496,17 @@ export function createAHeartbeatService({
       if (!result.ok) {
         runtime.timerError = result.code ?? 'timer-process-failed';
         return;
+      }
+      if (typeof onInternalEvent === 'function') {
+        const accepted = (result.decisions ?? []).filter((item) => item.simulatedSinkCalled === true || item.status === 'simulated-sink-called');
+        if (accepted.length > 0) {
+          try {
+            await onInternalEvent({
+              atUtcMs: now(), sessionId: before.activation?.sessionId ?? null,
+              decisions: accepted.map((item) => ({ callbackId: item.callbackId, status: item.status, reason: item.reason })),
+            });
+          } catch { /* J opportunity failure must not alter A heartbeat processing */ }
+        }
       }
       if (runtime.disposed) return;
       const inspected = await inspect();

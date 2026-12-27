@@ -81,7 +81,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
   }
 }
 
-test('Host apply registers the fifty-one setup, mood, heartbeat, persona, F diary and H memory tools and disposes them', async () => {
+test('Host apply registers the fifty-five setup, mood, heartbeat, persona, F diary, H memory and J knowledge tools and disposes them', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true });
     assert.deepEqual(run.registeredTools.map((tool) => tool.name), [
@@ -107,6 +107,8 @@ test('Host apply registers the fifty-one setup, mood, heartbeat, persona, F diar
       'soulheart_persona_apply', 'soulheart_persona_cancel',
       'soulheart_diary_view', 'soulheart_diary_preview', 'soulheart_diary_apply', 'soulheart_diary_cancel',
       'soulheart_h_memory_search', 'soulheart_h_memory_context', 'soulheart_h_memory_get',
+      'soulheart_j_knowledge_list_scopes', 'soulheart_j_knowledge_search',
+      'soulheart_j_knowledge_get', 'soulheart_j_knowledge_verify',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -127,6 +129,7 @@ test('Host apply registers the fifty-one setup, mood, heartbeat, persona, F diar
     assert.equal(snapshot.result.value.moduleStatus.C.runtime, 'unknown');
     assert.equal(snapshot.result.value.moduleStatus.C.enablement, 'unknown');
     assert.equal(snapshot.result.value.moduleStatus.H.capabilityStage, 'partial');
+    assert.equal(snapshot.result.value.moduleStatus.J.capabilityStage, 'partial');
     assert.equal(snapshot.result.value.moduleStatus.I.capabilityStage, 'implemented');
     assert.equal(snapshot.result.value.moduleStatus.I.runtime, 'empty');
     assert.equal(snapshot.result.value.personaSummary.ok, true);
@@ -134,7 +137,7 @@ test('Host apply registers the fifty-one setup, mood, heartbeat, persona, F diar
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 51);
+    assert.equal(run.stats.toolDisposals, 55);
   });
 });
 

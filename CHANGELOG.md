@@ -2,8 +2,19 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式版 **4.8.0**、上一正式版 **4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前候选 **4.9.0**（尚未正式发布）、当前正式版 **4.8.0**、上一正式版 **4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
+## [4.9.0] - 2026-12-27
+
+> **候选，尚未正式发布；等待独立专项复审。** 新增 J 知识、按需核实与自主学习第一阶段（部分实现）。J 独立于 H：本地知识库、受控导入/检索/原文/核实、来源版本/有效期与授权域、学习方向与证据化笔记。详见 [4.9.0 Release Notes](docs/4.9/4.9.0-release-notes.md)、[4.9.0 用户指南](docs/4.9/4.9.0-user-guide.md) 与 [4.9.0 验证记录](docs/4.9/4.9.0-verification.md)。
+
+### Added
+
+- **J 第十模块**：独立 `j-knowledge.sqlite`；A–I 旧行为、授权、H 数据与卡片布局不变。H 关闭或 J 故障不影响 H。
+- **受控知识导入**：本地目录 manifest、Markdown、JSONL；路径越界/符号链接/上限/摘要/条目预览；确认绑定摘要、工作区、域、策略与范围；过期/降权/重建不自动删资料；import batch 撤销有范围与锁/笔记引用保护。
+- **证据与权限**：private/public/shared 域，公共需 manifest 明确 public；共享需显式授权，撤权立即生效；search/get/verify 及四个只读 J 工具，purpose + grant；关键词只作 related，不能冒充 coverage；过期证据不算当前覆盖。
+- **PA2 学习**：学习方向预览/确认、暂停/恢复、手动运行；A 心跳只提供机会（重复事件/冷却/每日上限/资料可用/方向状态核对，可跳过；不新建定时器）；无模型时仅记录实际步骤，不预填理解；笔记有作者/方法/来源/可见范围、阶段独立、纠正/撤回；G 疑问候选只本地等待，不直接发送；I 不自动改。
+- **边界**：完整生态、在线提供者、生产模型、G 真实投递和跨平台交互未验；海星 v0.2 草案仅设计参考，不当作实装证据。
 ## [4.8.0] - 2026-12-27
 
 > **已正式发布。** 新增 H 记忆管理与长期理解第一阶段：原生本地 SQLite 记忆库、手动管理/显式查询、独立授权、受控加强、保护性删除与恢复，以及用户选定 `dsh-memory-engine` JSON 副本导入和批次撤销。H 为**部分实现**，自动注入、模型调用、主动投递、实时同步与完整知识库未接入。详见 [4.8.0 Release Notes](docs/4.8/4.8.0-release-notes.md)、[4.8.0 用户指南](docs/4.8/4.8.0-user-guide.md) 与 [4.8.0 验证记录](docs/4.8/4.8.0-verification.md)。

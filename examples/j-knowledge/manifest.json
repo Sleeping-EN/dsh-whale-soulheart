@@ -1,0 +1,42 @@
+{
+  "format": "soulheart-j-package",
+  "schemaVersion": 1,
+  "packageId": "starlight-photography-synthetic",
+  "packageVersion": "1.0.0",
+  "publisher": "Soulheart synthetic example (public-domain text)",
+  "license": "CC0-1.0",
+  "public": false,
+  "files": [
+    {
+      "path": "manual-v2.md",
+      "sourceKey": "starlight-photography-manual",
+      "version": "2.0",
+      "title": "星光摄影手册 v2（合成）",
+      "topics": ["摄影", "曝光"],
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": "2027-12-31T23:59:59.000Z",
+      "claims": [
+        { "text": "快门速度越慢，进光量越多", "relation": "supports" },
+        { "text": "较大的光圈带来更浅的景深", "relation": "supports" }
+      ]
+    },
+    {
+      "path": "manual-v1.md",
+      "sourceKey": "starlight-photography-manual",
+      "version": "1.0",
+      "title": "星光摄影手册 v1（合成）",
+      "topics": ["摄影"],
+      "validUntil": "2026-06-01T00:00:00.000Z",
+      "claims": [
+        { "text": "旧版曝光公式是太阳十六法则", "relation": "supports" }
+      ]
+    },
+    {
+      "path": "quick-notes.jsonl",
+      "sourceKey": "starlight-photography-notes",
+      "version": "1.0",
+      "title": "星光摄影札记（合成）",
+      "topics": ["摄影", "笔记"]
+    }
+  ]
+}

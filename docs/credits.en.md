@@ -61,3 +61,7 @@ I especially value the trust behind this sharing. In a project about long-term c
 Thank you, Haixing, and thank you, Xiaoxi. From now on, whenever we talk about how Soulheart should remember a person, I also want to remember who helped us think this question through more deeply.
 
 Haixing · [GitHub @Haixing-Xiaoxi](https://github.com/Haixing-Xiaoxi) · Douyin: `Yang_shan_jue`
+
+## 4.9.0 acknowledgement: Haixing v0.2 draft
+
+Thank you to Haixing for sharing the v0.2 draft, which provided design reference for the direction, source boundaries and learning loop discussions of J (knowledge, on-demand verification and self-directed learning). This is design discussion reference only: it is not implementation evidence and does not mean all mechanisms in the draft are implemented or accepted. J's actual implementation and boundaries follow this candidate's documents, tests and receipt.

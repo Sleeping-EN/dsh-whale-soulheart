@@ -11,7 +11,7 @@ import { checkReleaseMetadata } from '../scripts/check-release-metadata.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FILES = [
   'protocol/modules.json', 'README.md', 'README.en.md', 'docs/a-h-module-status.md',
-  'docs/4.8/wiki-scope-and-status.md', 'src/client/index.js', 'package.json',
+  'docs/4.9/wiki-scope-and-status.md', 'src/client/index.js', 'package.json',
   'locale/en.json', 'locale/zh.json', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.png', 'icon.png',
   'src/client/index.js', 'scripts/document-mode-mood-ui.mjs',
 ];
@@ -19,10 +19,11 @@ const SOURCE_FILES = [
 test('today\'s module status is consistent across Dashboard manifest, README (zh/en), module doc and Wiki snapshot', () => {
   const result = checkModuleStatus();
   assert.equal(result.ok, true, result.issues.join('\n'));
-  assert.equal(Object.keys(result.expected).length, 9);
+  assert.equal(Object.keys(result.expected).length, 10);
   assert.equal(result.expected.C, 'implemented');
   assert.equal(result.expected.H, 'partial');
   assert.equal(result.expected.I, 'implemented');
+  assert.equal(result.expected.J, 'partial');
 });
 
 test('changing one status source without the manifest is caught as a consistency failure', async (t) => {

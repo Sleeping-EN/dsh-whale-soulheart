@@ -2,6 +2,8 @@
 
 ## Current status
 
+The current candidate is **4.9.0** (not yet published; J knowledge, on-demand verification and self-directed learning, phase 1; partially implemented; awaiting independent targeted review). J has an independent local knowledge store and PA1/PA2 candidate scope; see [4.9.0 candidate notes](docs/4.9/4.9.0-release-notes.md).
+
 The current stable release is **4.8.0** (released 2026-12-27; H memory management and long-term understanding, phase 1). H adds a native local SQLite memory store, manual management and explicit queries, separate authorization, controlled reinforcement, guarded deletion/recovery and a user-selected `dsh-memory-engine` JSON copy import with batch undo. H is partially implemented; automatic injection, model calls, proactive delivery, live sync and a complete knowledge base are not connected. See [4.8.0 Release Notes](docs/4.8/4.8.0-release-notes.md), [4.8.0 User Guide](docs/4.8/4.8.0-user-guide.md) and the fixed [release workflow](docs/publishing.md).
 
 The previous stable release is **4.7.2** (released 2026-12-27; dual-mode definition correction and Document Mode task-ownership/undo-protection rules). See [4.7.2 Release Notes](docs/4.7/4.7.2-release-notes.md) and [4.7.2 User Guide](docs/4.7/4.7.2-user-guide.md).

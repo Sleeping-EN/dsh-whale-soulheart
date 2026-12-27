@@ -17,7 +17,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 test('the plugin module list comes from the shared protocol manifest', () => {
   const manifest = JSON.parse(read('protocol/modules.json'));
   assert.deepEqual(MODULES.map((module) => module.id), MODULE_IDS);
-  assert.deepEqual(MODULES.map((module) => module.id), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
+  assert.deepEqual(MODULES.map((module) => module.id), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
   for (const module of MODULES) {
     assert.equal(module.state, 'documented');
     assert.ok(Array.isArray(module.fields));
@@ -34,6 +34,11 @@ test('the plugin module list comes from the shared protocol manifest', () => {
   assert.equal(byId.H.capabilityStage, 'partial');
   assert.equal(byId.C.capabilityStage, 'implemented');
   assert.deepEqual(byId.H.dependencies, []);
+  assert.equal(byId.J.name.zh, '知识、按需核实与自主学习');
+  assert.match(byId.J.summary.zh, /4\.9\.0 J 第一阶段/);
+  assert.equal(byId.J.capabilityStage, 'partial');
+  assert.equal(byId.J.requiresMemory, false);
+  assert.deepEqual(byId.J.dependencies, []);
   assert.deepEqual(byId.F.dependencies, []);
 });
 

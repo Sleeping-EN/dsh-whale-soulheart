@@ -61,3 +61,7 @@ Ethostella · [GitHub @Ethostella](https://github.com/Ethostella)
 谢谢海星，也谢谢小汐。以后每当我们讨论 Soulheart 应该怎样记住一个人时，我也想记得，是谁帮我们把这个问题想得更深了一些。
 
 海星 · [GitHub @Haixing-Xiaoxi](https://github.com/Haixing-Xiaoxi) · 抖音号 `Yang_shan_jue`
+
+## 4.9.0 致谢：海星 v0.2 草案
+
+感谢海星分享 v0.2 草案，为 J「知识、按需核实与自主学习」的方向、资料范围与学习闭环讨论提供了设计参考。参考范围仅限设计讨论；它不是已实装证据，也不表示草案中的全部机制已经实现或通过验收。J 的真实实现与边界以本候选的文档、测试和回执为准。

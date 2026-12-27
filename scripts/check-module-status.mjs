@@ -24,7 +24,7 @@ const WIKI_SNAPSHOT = `docs/${CURRENT_VERSION.split('.').slice(0, 2).join('.')}/
 const MARKER_RE = /<!--\s*soulheart:module-status:v1\s*\r?\n([\s\S]*?)\r?\n-->/g;
 const STAGES = new Set(Object.keys(MODULE_CAPABILITY_STAGES));
 const LABELS = Object.fromEntries(Object.entries(MODULE_CAPABILITY_STAGES).map(([id, stage]) => [id, stage.label.zh]));
-export const EXPECTED_MODULE_IDS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
+export const EXPECTED_MODULE_IDS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
 const SOURCES = [
   'README.md',
   'README.en.md',

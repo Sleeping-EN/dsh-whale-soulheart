@@ -59,7 +59,7 @@ async function withDir(run) {
   const cleanups = [];
   try { await run(dir, cleanups); } finally {
     for (const cleanup of cleanups.reverse()) { try { await cleanup(); } catch {} }
-    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 }
 

@@ -27,7 +27,7 @@
           "fields", "dependencies", "permissions"
         ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[A-I]$" },
+          "id": { "type": "string", "pattern": "^[A-J]$" },
           "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
           "name": {
             "type": "object",
@@ -45,7 +45,7 @@
           "capabilityStage": { "type": "string", "enum": ["planned", "research", "partial", "implemented"] },
           "requiresMemory": { "type": "boolean" },
           "fields": { "type": "array", "items": { "type": "string" } },
-          "dependencies": { "type": "array", "items": { "type": "string", "pattern": "^[A-I]$" } },
+          "dependencies": { "type": "array", "items": { "type": "string", "pattern": "^[A-J]$" } },
           "permissions": {
             "type": "object",
             "required": ["readFields", "writeFields", "hostCapabilities"],

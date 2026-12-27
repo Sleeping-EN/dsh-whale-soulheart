@@ -47,9 +47,9 @@ test('the Host module exports an apply lifecycle', async () => {
   assert.equal(typeof host.apply, 'function');
 });
 
-test('A–I module definitions are complete and explicitly documented-only', () => {
-  assert.equal(MODULES.length, 9);
-  assert.deepEqual([...MODULE_IDS], ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
+test('A–J module definitions are complete and explicitly documented-only', () => {
+  assert.equal(MODULES.length, 10);
+  assert.deepEqual([...MODULE_IDS], ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
   for (const module of MODULES) {
     assert.ok(module.name.zh && module.name.en);
     assert.ok(module.summary.zh && module.summary.en);

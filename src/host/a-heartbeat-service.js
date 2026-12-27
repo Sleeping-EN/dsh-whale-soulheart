@@ -481,8 +481,9 @@ export function createAHeartbeatService({
     void exclusive(async () => {
       if (runtime.disposed || generation !== runtime.timerGeneration) return;
       let sessionCheck;
+      let before = null;
       try {
-        const before = await harness.status();
+        before = await harness.status();
         sessionCheck = await deliverySessionCheck(before.activation);
       } catch (error) {
         runtime.timerError = safeCode(error, 'timer-process-failed');
@@ -502,7 +503,7 @@ export function createAHeartbeatService({
         if (accepted.length > 0) {
           try {
             await onInternalEvent({
-              atUtcMs: now(), sessionId: before.activation?.sessionId ?? null,
+              atUtcMs: now(), sessionId: before?.activation?.sessionId ?? null,
               decisions: accepted.map((item) => ({ callbackId: item.callbackId, status: item.status, reason: item.reason })),
             });
           } catch { /* J opportunity failure must not alter A heartbeat processing */ }

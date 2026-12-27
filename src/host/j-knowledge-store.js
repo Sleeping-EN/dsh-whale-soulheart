@@ -232,6 +232,7 @@ export class JKnowledgeStore {
     for (const row of rows) {
       if (row.removed_at || !this._canReadSource(scope, row, action, purpose, grants)) continue;
       if (input.domainId && row.domain_id !== input.domainId) continue;
+      if (Array.isArray(input.domainIds) && input.domainIds.length > 0 && !input.domainIds.includes(row.domain_id)) continue;
       const validity = validityOf(row, nowMs);
       if (validity.state !== 'current' && input.includeExpired !== true) { expiredCount += 1; continue; }
       const titleTokens = jKnowledgeTokens(row.title); const bodyTokens = jKnowledgeTokens(row.text);
@@ -387,6 +388,7 @@ export class JKnowledgeStore {
               JSON.stringify(section.claims ?? []), JSON.stringify(section.topics ?? entry.topics ?? []), now, now);
             sections += 1;
           });
+          if (this.faults && this.faults.failAfterImportSource === true) throw new Error('j-injected-import-write-failure');
           sourceIds.push(sid); inserted += 1;
         }
         return { ok: true, batchId, sourceIds, counts: { inserted, duplicate, sections, skippedConflicts: classified.counts.conflict } };
@@ -482,6 +484,7 @@ export class JKnowledgeStore {
         if (expectedRange && (JSON.stringify(expectedRange.deletable) !== JSON.stringify(range.deletable)
           || JSON.stringify(expectedRange.blocked) !== JSON.stringify(range.blocked))) return fail('j-undo-stale', { requiresRepreview: true, range });
         if (current.some((id) => !allowed.includes(id))) return fail('j-undo-bound-exceeded', { allowed: allowed.length });
+        if (this.faults && typeof this.faults.afterUndoRecheck === 'function') this.faults.afterUndoRecheck();
         const now = nowIso(this.now); const removed = [];
         for (const id of allowed) {
           this.db.prepare('UPDATE j_sources SET removed_at=?,updated_at=? WHERE id=?').run(now, now, id);
@@ -591,16 +594,22 @@ export class JKnowledgeStore {
     if (!direction) return fail('j-direction-not-found');
     if (direction.status !== 'active') return fail('j-learning-paused');
     const nowMs = this.now(); const now = new Date(nowMs).toISOString();
+    const recordSkip = (reason) => {
+      const id = `jrun_${crypto.randomUUID()}`;
+      this.db.prepare('INSERT INTO j_learning_runs(id,workspace_id,direction_id,trigger,event_id,status,reason,at,evidence_json,note_id,source_count) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, scope.workspaceId, directionId, trigger, eventId, 'skipped', reason, now, '[]', null, 0);
+      return { ok: true, status: 'skipped', reason, runId: id, noteId: null };
+    };
     if (eventId) {
       const seen = this.db.prepare('SELECT id FROM j_learning_runs WHERE workspace_id=? AND event_id=?').get(scope.workspaceId, eventId);
       if (seen) return { ok: true, status: 'skipped', reason: 'duplicate-event', runId: null };
     }
     if (direction.last_run_at && direction.cooldown_ms > 0) {
       const last = Date.parse(direction.last_run_at);
-      if (Number.isFinite(last) && nowMs - last < direction.cooldown_ms) return { ok: true, status: 'skipped', reason: 'cooldown', runId: null };
+      if (Number.isFinite(last) && nowMs - last < direction.cooldown_ms) return recordSkip('cooldown');
     }
     const dayKey = now.slice(0, 10);
-    if (this._runsToday(directionId, dayKey) >= direction.daily_limit) return { ok: true, status: 'skipped', reason: 'daily-limit', runId: null };
+    if (this._runsToday(directionId, dayKey) >= direction.daily_limit) return recordSkip('daily-limit');
     const dir = this._directionRow(directionId); const allowedDomains = dir.domainIds;
     const needModel = dir.modelEnabled === true;
     if (needModel && (!modelAdapter || typeof modelAdapter.generate !== 'function')) {
@@ -609,7 +618,7 @@ export class JKnowledgeStore {
         .run(id, scope.workspaceId, directionId, trigger, eventId, 'model-unavailable', 'model-not-configured', now, '[]', null, 0);
       return { ok: true, status: 'model-unavailable', reason: 'model-not-configured', runId: id, noteId: null };
     }
-    let result = this.search(scope, { query: direction.query, domainId: allowedDomains.length === 1 ? allowedDomains[0] : undefined, limit: 5, tokenBudget: 800, purpose: 'j-learning' });
+    let result = this.search(scope, { query: direction.query, domainIds: allowedDomains, limit: 5, tokenBudget: 800, purpose: 'j-learning' });
     if (!result.ok) return result;
     let items = result.items.filter((item) => allowedDomains.length === 0 || allowedDomains.includes(item.domainId));
     if (items.length === 0) {
@@ -749,7 +758,7 @@ export class JKnowledgeStore {
     const nowMs = this.now(); const sources = this._sources().filter((s) => s.workspace_id === scope.workspaceId && !s.removed_at);
     const sectionCount = this.db.prepare('SELECT COUNT(*) AS n FROM j_sections s JOIN j_sources src ON src.id=s.source_id WHERE src.workspace_id=? AND src.removed_at IS NULL').get(scope.workspaceId)?.n ?? 0;
     let expired = 0; let conflicts = 0; for (const s of sources) { if (validityOf(s, nowMs).state === 'expired') expired += 1; if (parseJson(s.conflicts_json, []).length) conflicts += 1; }
-    const lastRun = this.db.prepare('SELECT id,status,reason,at,direction_id,trigger,note_id,source_count FROM j_learning_runs WHERE workspace_id=? ORDER BY at DESC LIMIT 1').get(scope.workspaceId) ?? null;
+    const lastRun = this.db.prepare('SELECT id,status,reason,at,direction_id,trigger,note_id,source_count FROM j_learning_runs WHERE workspace_id=? ORDER BY at DESC, rowid DESC LIMIT 1').get(scope.workspaceId) ?? null;
     const notes = this.db.prepare("SELECT COUNT(*) AS n FROM j_notes WHERE workspace_id=? AND status='active'").get(scope.workspaceId)?.n ?? 0;
     return { ok: true, summary: { sourceCount: sources.length, sectionCount: Number(sectionCount), domainCount: new Set(sources.map((s) => s.domain_id)).size,
       topicCount: new Set(sources.flatMap((s) => parseJson(s.topics_json, []))).size, conflicts, expired, notes: Number(notes),

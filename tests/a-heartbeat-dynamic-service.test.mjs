@@ -31,7 +31,7 @@ function makeClock(start = START) {
   const timers = new Set();
   async function settle() {
     for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve));
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await new Promise((resolve) => setTimeout(resolve, 80));
   }
   return {
     now: () => current,

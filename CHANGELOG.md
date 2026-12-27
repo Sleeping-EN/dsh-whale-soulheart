@@ -2,11 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前候选 **4.9.0**（尚未正式发布）、当前正式版 **4.8.0**、上一正式版 **4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.9.0**、上一正式版 **4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
 ## [4.9.0] - 2026-12-27
 
-> **候选，尚未正式发布；等待独立专项复审。** 新增 J 知识、按需核实与自主学习第一阶段（部分实现）。J 独立于 H：本地知识库、受控导入/检索/原文/核实、来源版本/有效期与授权域、学习方向与证据化笔记。详见 [4.9.0 Release Notes](docs/4.9/4.9.0-release-notes.md)、[4.9.0 用户指南](docs/4.9/4.9.0-user-guide.md) 与 [4.9.0 验证记录](docs/4.9/4.9.0-verification.md)。
+> **已正式发布。** 新增 J 知识、按需核实与自主学习第一阶段（部分实现）。J 独立于 H：本地知识库、受控导入/检索/原文/核实、来源版本/有效期与授权域、学习方向与证据化笔记。详见 [4.9.0 Release Notes](docs/4.9/4.9.0-release-notes.md)、[4.9.0 用户指南](docs/4.9/4.9.0-user-guide.md) 与 [4.9.0 验证记录](docs/4.9/4.9.0-verification.md)。
 
 ### Added
 

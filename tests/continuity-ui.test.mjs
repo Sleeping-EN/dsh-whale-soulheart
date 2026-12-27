@@ -89,3 +89,52 @@ test('continuity panel source has explicit local-only boundaries, no automatic c
   assert.match(source, /ArrowRight/);
   assert.match(source, /ArrowLeft/);
 });
+
+test('R1-02: natural-language quick phrases resolve locally to baseline, comparison and rollback preview intents', () => {
+  const plugin = loadPlugin();
+  assert.equal(typeof plugin.__continuityQuickIntent, 'function');
+  const intent = plugin.__continuityQuickIntent;
+  assert.equal(intent('帮她留一份现在的样子'), 'baseline');
+  assert.equal(intent('换模型前先让我看看差异'), 'comparison');
+  assert.equal(intent('撤销刚才的适配'), 'rollback');
+  assert.equal(intent('Keep a copy of who she is now'), 'baseline');
+  assert.equal(intent('Show me the differences before changing models'), 'comparison');
+  assert.equal(intent('Undo the adaptation I just applied'), 'rollback');
+  assert.equal(intent('明天早餐吃什么'), null);
+  assert.equal(intent(''), null);
+  assert.match(source, /id: 'continuity-quick-text'/);
+  assert.match(source, /解析并预览/);
+  assert.match(source, /Interpret and preview/);
+  assert.match(source, /function runQuickPreview\(textValue = quickText\)/);
+  assert.match(source, /resolveContinuityQuickIntent\(textValue\)/);
+});
+
+test('R1-01/R1-02/R1-03: continuity UI exposes real retention modes, per-item apply choices, cancellation/undo and optional timeline entry controls', () => {
+  const start = source.indexOf('function ContinuityPanel(');
+  const end = source.indexOf('function Dashboard(', start);
+  assert.ok(start > 0 && end > start);
+  const panel = source.slice(start, end);
+  assert.match(panel, /continuity-apply-retention-mode/);
+  assert.match(panel, /changeApplyRetentionMode/);
+  assert.match(panel, /retentionPolicyText\(applyPlan\.retentionPolicy\)/);
+  assert.match(panel, /retention-mode-relaxed/);
+  assert.match(panel, /continuity-apply-item-/);
+  assert.match(panel, /toggleApplyItem\(item\.itemId, event\.target\.checked\)/);
+  assert.match(panel, /selectedItemIds/);
+  assert.match(panel, /skipApplyConflicts/);
+  assert.match(panel, /acknowledgeApplySource/);
+  assert.match(panel, /确认应用（只写 I\/H）/);
+  assert.match(panel, /Confirm apply \(I\/H only\)/);
+  assert.match(panel, /取消预览/);
+  assert.match(panel, /预览撤销此次适配/);
+  assert.match(panel, /确认撤销此次适配/);
+  assert.match(panel, /continuity-timeline-enabled/);
+  assert.match(panel, /continuity-timeline-label/);
+  assert.match(panel, /continuity-timeline-subject/);
+  assert.match(panel, /continuity-timeline-at/);
+  assert.match(panel, /continuity-timeline-source/);
+  assert.match(panel, /添加到时间线/);
+  assert.match(panel, /Add timeline entry/);
+  assert.match(panel, /timelineEnabled, timeline: timelineEnabled \? timelineEntries : \[\]/);
+  assert.match(panel, /type: 'datetime-local'/);
+});

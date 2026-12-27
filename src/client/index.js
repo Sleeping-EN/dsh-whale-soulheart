@@ -6038,6 +6038,15 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           view.dreams.slice(-3).reverse().map((dream) => h('p', { key: dream.id, className: 'soulheart-source-copy' }, dream.text))) : null);
     }
 
+    function resolveContinuityQuickIntent(input) {
+      const text = String(input ?? '').trim().toLowerCase();
+      if (!text) return null;
+      if (/(撤销|回滚|退回|取消)[^。；;]{0,16}(适配|刚才|上次|写入)|(undo|rollback|revert|roll\s?back)[^.!?]{0,32}(adaptation|migration|apply|change)/i.test(text)) return 'rollback';
+      if (/(差异|对照|比较|迁移前|换模型)|(difference|comparison|compare|switch(?:ing)? models?|chang(?:ing|e) models?)/i.test(text)) return 'comparison';
+      if (/(留一份|保存|记录)[^。；;]{0,16}(现在|当前|样子|档案)|(现在|当前)的?样子|(save|keep|snapshot|record)[^.!?]{0,32}(now|current|who (she|he|they) is|what .* is now)|who (she|he|they) is now/i.test(text)) return 'baseline';
+      return null;
+    }
+
     function ContinuityPanel({ t, lang, data, call, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const scope = data?.diaryContext?.workspaceId && data?.diaryContext?.sessionId
@@ -6067,6 +6076,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [refModules, setRefModules] = React.useState({ F: false, J: false, C: false, life: false });
       const [snapshotPlan, setSnapshotPlan] = React.useState(null);
       const [applyPlan, setApplyPlan] = React.useState(null);
+      const [applySelectedIds, setApplySelectedIds] = React.useState([]);
+      const [applyRetentionMode, setApplyRetentionMode] = React.useState('balanced');
+      const [applyExtra, setApplyExtra] = React.useState({});
       const [rollbackPlan, setRollbackPlan] = React.useState(null);
       const [importFileName, setImportFileName] = React.useState('');
       const [importDocument, setImportDocument] = React.useState(null);
@@ -6080,6 +6092,13 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [markRecordId, setMarkRecordId] = React.useState('');
       const [markLabel, setMarkLabel] = React.useState('');
       const [markDate, setMarkDate] = React.useState('');
+      const [quickText, setQuickText] = React.useState('');
+      const [timelineEnabled, setTimelineEnabled] = React.useState(false);
+      const [timelineEntries, setTimelineEntries] = React.useState([]);
+      const [timelineLabel, setTimelineLabel] = React.useState('');
+      const [timelineSubject, setTimelineSubject] = React.useState('shared');
+      const [timelineAt, setTimelineAt] = React.useState('');
+      const [timelineSource, setTimelineSource] = React.useState('manual');
 
       const selectedBaselineKey = selectedBaselineId ?? view?.activeBaselineId ?? view?.baselines?.[0]?.id ?? '';
       const baseline = view?.baselines?.find((entry) => entry.id === selectedBaselineKey) ?? null;
@@ -6101,6 +6120,21 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const sampleKindLabel = (kind) => ({
         verbatim: L('原话', 'Verbatim'), summary: L('概括', 'Summary'), reconstructed: L('补述/重建', 'Reconstructed'),
       }[kind] || kind);
+      const retentionModeLabel = (mode) => ({ natural: L('更自然适应', 'More natural adaptation'), balanced: L('平衡', 'Balanced'), strict: L('更严格保留', 'Stricter preservation') }[mode] || mode);
+      const retentionGuidanceLabel = (action) => ({
+        'allow-evolution': L('允许自然演化（观察到的差异不视为失败；仍由用户逐项选择）', 'Allow natural evolution (observed differences are not failures; the user still chooses item by item)'),
+        'review-by-item': L('逐项复核后选择保留或适应', 'Review each item and choose retention or adaptation'),
+        'prefer-retaining-baseline': L('优先保留已确认基线；差异需仔细核对', 'Prefer retaining the confirmed baseline; inspect differences carefully'),
+      }[action] || action);
+      const retentionPolicyText = (policy) => {
+        if (!policy) return '';
+        const kept = [
+          ...(policy.retainedGroups || []).map(groupLabel),
+          ...(policy.lockedOnlyGroups || []).map((group) => `${groupLabel(group)}（${L('仅锁定项', 'locked only')}）`),
+        ];
+        const relaxed = (policy.relaxedGroups || []).map(groupLabel);
+        return `${L('保留', 'Retain')}: ${kept.join(' / ') || '—'} · ${L('留给新模型自然发展', 'Left to the new model to develop')}: ${relaxed.join(' / ') || '—'}`;
+      };
       const itemStatusLabel = (status) => status === 'withdrawn' ? L('已撤回', 'Withdrawn') : L('生效', 'Active');
       const reviewStatusLabel = (status) => status === 'pending-review' ? L('待复核', 'Needs review') : L('正常', 'OK');
       const candidateStatusLabel = (status) => ({
@@ -6157,11 +6191,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'source-pending-review': L('来源待复核', 'Source needs review'), 'purpose-not-allowed': L('该条目未授权用于应用', 'Item not allowed for apply'),
         'audience-not-allowed': L('目标受众未获授权', 'Target audience not authorized for this item'),
         'pending-review': L('条目待复核', 'Item needs review'), 'copy-not-available': L('没有可携带副本', 'No carried copy'),
+        'retention-mode-relaxed': L('当前保留模式未保留此组；可逐条勾选覆盖或切换保留模式', 'Relaxed by the current retention mode; tick this item to override or switch modes'),
       }[reason] || reason);
 
-      function check(checked, onChange, label, disabled = false, key = null) {
+      function check(checked, onChange, label, disabled = false, key = null, inputId = null) {
         return h('label', { key, className: 'soulheart-check-row' },
-          h('input', { type: 'checkbox', checked: Boolean(checked), disabled: Boolean(disabled), onChange: (event) => onChange(event.target.checked) }),
+          h('input', { ...(inputId ? { id: inputId } : {}), type: 'checkbox', checked: Boolean(checked), disabled: Boolean(disabled), onChange: (event) => onChange(event.target.checked) }),
           h('span', null, label));
       }
       function actionButton(label, onClick, options = {}) {
@@ -6248,13 +6283,56 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         }]);
         setManualText(''); setManualKey(''); setError('');
       }
+      function addTimelineEntry() {
+        if (!timelineEnabled) { setError(L('请先启用可选关系时间线。', 'Enable the optional relationship timeline first.')); return; }
+        const label = timelineLabel.trim();
+        if (!label) { setError(L('请填写时间线条目标签。', 'Enter a timeline entry label.')); return; }
+        let at = null;
+        if (timelineAt.trim()) {
+          const parsed = new Date(timelineAt);
+          if (Number.isNaN(parsed.getTime())) { setError(L('时间格式无效。', 'Invalid time value.')); return; }
+          at = parsed.toISOString();
+        }
+        setTimelineEntries((previous) => [...previous, {
+          label, subject: timelineSubject, ...(at ? { at } : {}), source: timelineSource.trim() || 'manual',
+        }]);
+        setTimelineLabel(''); setTimelineAt(''); setError('');
+      }
+      function runQuickPreview(textValue = quickText) {
+        const intent = resolveContinuityQuickIntent(textValue);
+        if (!intent) {
+          setError(L('未识别快捷语句。可以输入：帮她留一份现在的样子 / 换模型前先让我看看差异 / 撤销刚才的适配。', 'Could not recognise the quick phrase. Try: keep a copy of who she is now / show me the differences before changing models / undo the adaptation I just applied.'));
+          return;
+        }
+        setError('');
+        if (intent === 'baseline') {
+          if (!manualItems.length && (!authorize.read || (!sourceGroups.I && !sourceGroups.H))) {
+            setError(L('快捷预览需要你已勾选读取授权并选择 I/H 来源模块，或添加至少一个手动样本；不会替你默认采集。', 'Quick preview needs read authorization with an I/H source module selected, or at least one manual sample; nothing is collected for you by default.'));
+            return;
+          }
+          void previewBaseline();
+          return;
+        }
+        if (intent === 'comparison') {
+          if (!baseline) { setError(L('请先保存或选择一个档案，再查看差异。', 'Save or select an archive before viewing differences.')); return; }
+          void runSyntheticComparison();
+          return;
+        }
+        const latest = [...(view?.adaptations || [])].reverse().find((entry) => entry.status === 'applied');
+        if (!latest) {
+          setError(L('没有已应用且可撤销的适配；如已有撤销记录，请在下方适配记录中查看。', 'There is no applied adaptation to undo; if a rollback already exists, see the adaptation record below.'));
+          return;
+        }
+        void previewRollback(latest);
+      }
       async function previewBaseline() {
         if (!scope) return;
         await run(async () => {
-          const result = await call('continuity.previewBaseline', {
-            ...scope, individualLabel: individualLabel.trim(), authorize,
-            sourceGroups: Object.keys(sourceGroups).filter((key) => sourceGroups[key]), manualItems,
-          });
+        const result = await call('continuity.previewBaseline', {
+          ...scope, individualLabel: individualLabel.trim(), authorize,
+          sourceGroups: Object.keys(sourceGroups).filter((key) => sourceGroups[key]), manualItems,
+          timelineEnabled, timeline: timelineEnabled ? timelineEntries : [],
+        });
           if (!result?.ok) { setError(failureText(L('预览保存', 'Preview save'), result)); return; }
           setBaselinePlan(result); setExcludedIds([]); setItemPlan(null); setConfirmLocked(false);
           setNotice(L('预览已生成，尚未写入档案。', 'Preview generated; nothing has been saved.'));
@@ -6268,8 +6346,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             confirm: true, excludeItemIds: excludedIds,
           });
           if (!result?.ok) { setError(failureText(L('保存档案', 'Save archive'), result)); return; }
-          setBaselinePlan(null); setExcludedIds([]); setManualItems([]); setManualText(''); setManualKey('');
-          setNotice(L('个体档案已确认保存；原 I/H 配置未被改写。', 'Individual archive saved; original I/H configuration was not rewritten.'));
+        setBaselinePlan(null); setExcludedIds([]); setManualItems([]); setManualText(''); setManualKey('');
+        setTimelineEntries([]); setTimelineLabel(''); setTimelineAt(''); setTimelineEnabled(false); setTimelineSource('manual');
+        setNotice(L('个体档案已确认保存；原 I/H 配置未被改写。', 'Individual archive saved; original I/H configuration was not rewritten.'));
           await refreshView(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
@@ -6383,15 +6462,64 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           setNotice(L('开放 JSON 与可读导出生成了；未导出的引用和依赖见下方。', 'Open JSON and readable export generated; unexported references and dependencies are listed below.'));
         });
       }
+      function defaultApplySelection(plan) {
+        const relaxed = new Set((plan.outcomes || [])
+          .filter((entry) => entry.outcome === 'skipped' && entry.reason === 'retention-mode-relaxed')
+          .map((entry) => entry.itemId));
+        return (plan.items || []).map((item) => item.itemId).filter((itemId) => !relaxed.has(itemId));
+      }
+      async function requestApplyPreview(snapshotId, { mode = retentionMode, selectedItemIds = null, extra = {} } = {}) {
+        const payload = { ...scope, snapshotId, authorizeApply: true, retentionMode: mode, ...extra };
+        if (Array.isArray(selectedItemIds)) payload.selectedItemIds = selectedItemIds;
+        const result = await call('continuity.previewApply', payload);
+        if (!result?.ok) { setError(failureText(L('预览应用', 'Preview apply'), result)); return null; }
+        setApplyPlan(result);
+        setApplyRetentionMode(result.retentionMode || mode);
+        setApplyExtra(extra);
+        setApplySelectedIds(Array.isArray(selectedItemIds) ? selectedItemIds : defaultApplySelection(result));
+        return result;
+      }
       async function beginApply(snapshot, extra = {}) {
         await run(async () => {
-          setApplyPlan(null);
-          const result = await call('continuity.previewApply', {
-            ...scope, snapshotId: snapshot.snapshotId, authorizeApply: true, retentionMode, ...extra,
-          });
-          if (!result?.ok) { setError(failureText(L('预览应用', 'Preview apply'), result)); return; }
-          setApplyPlan(result);
+          setApplyPlan(null); setApplySelectedIds([]); setApplyExtra({});
+          const result = await requestApplyPreview(snapshot.snapshotId, { mode: retentionMode, selectedItemIds: null, extra });
+          if (!result) return;
           setNotice(L('应用预览已生成，尚未写入目标。', 'Apply preview generated; the target has not been written.'));
+        });
+      }
+      function toggleApplyItem(itemId, included) {
+        if (!scope || !applyPlan?.snapshot?.snapshotId) return;
+        const next = included ? [...new Set([...applySelectedIds, itemId])] : applySelectedIds.filter((id) => id !== itemId);
+        setApplySelectedIds(next);
+        void run(async () => {
+          const result = await requestApplyPreview(applyPlan.snapshot.snapshotId, { mode: applyRetentionMode, selectedItemIds: next, extra: applyExtra });
+          if (result) setNotice(L('逐条选择已重新预览；确认前不会写入。', 'Per-item selection re-previewed; nothing is written before confirmation.'));
+        });
+      }
+      function changeApplyRetentionMode(mode) {
+        setApplyRetentionMode(mode);
+        if (!scope || !applyPlan?.snapshot?.snapshotId) return;
+        void run(async () => {
+          const result = await requestApplyPreview(applyPlan.snapshot.snapshotId, { mode, selectedItemIds: null, extra: applyExtra });
+          if (result) setNotice(L('保留模式已切换并重新预览；请核对逐条结果。', 'Retention mode changed and re-previewed; review each item.'));
+        });
+      }
+      function skipApplyConflicts() {
+        if (!applyPlan?.snapshot?.snapshotId) return;
+        const conflicts = new Set((applyPlan.conflicts || []).map((entry) => entry.itemId));
+        const next = applySelectedIds.filter((id) => !conflicts.has(id));
+        setApplySelectedIds(next);
+        void run(async () => {
+          const result = await requestApplyPreview(applyPlan.snapshot.snapshotId, { mode: applyRetentionMode, selectedItemIds: next, extra: applyExtra });
+          if (result) setNotice(L('已排除冲突条目并重新预览；不会覆盖冲突内容。', 'Conflicting items excluded and re-previewed; nothing is overwritten.'));
+        });
+      }
+      function acknowledgeApplySource() {
+        if (!applyPlan?.snapshot?.snapshotId) return;
+        const extra = { ...applyExtra, acknowledgeUnverifiedItemIds: applyPlan.snapshot.copyItemIds || [] };
+        void run(async () => {
+          const result = await requestApplyPreview(applyPlan.snapshot.snapshotId, { mode: applyRetentionMode, selectedItemIds: applySelectedIds, extra });
+          if (result) setNotice(L('已确认来源不可核对；仍只应用到 I/H，不会自动召回其他内容。', 'Unverified source acknowledged; only I/H is written, nothing else is auto-recalled.'));
         });
       }
       async function previewRecovery() {
@@ -6418,8 +6546,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               : failureText(L('应用适配', 'Apply adaptation'), result));
             await refreshView(); if (typeof onRefresh === 'function') onRefresh(); return;
           }
-          setApplyPlan(null);
-          setNotice(result.status === 'applied'
+        setApplyPlan(null);
+        setApplySelectedIds([]); setApplyExtra({});
+        setNotice(result.status === 'applied'
             ? L('档案已写入 I/H。宿主未自动切换模型；请按 DSH 手动步骤操作并另行回读实际适配器。', 'The archive was applied to I/H. The Host did not switch models automatically; use DSH manually and read back the actual adapter separately.')
             : L('适配未完全完成，已保存可继续进度。', 'Apply did not fully complete; resumable progress was saved.'));
           await refreshView(); if (typeof onRefresh === 'function') onRefresh();
@@ -6599,15 +6728,37 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         const imported = applyPlan.snapshot?.imported === true;
         const needsAck = (applyPlan.blocked || []).some((entry) => entry.requiresAcknowledgement || entry.reason === 'unverified-source-not-acknowledged');
         const conflicts = applyPlan.conflicts || [];
+        const items = Array.isArray(applyPlan.items) ? applyPlan.items : [];
+        const showSelection = items.length > 0 && !applyPlan.recovery;
+        const outcomeFor = (itemId) => (applyPlan.outcomes || []).find((entry) => entry.itemId === itemId) || null;
+        const blockedFor = (itemId) => (applyPlan.blocked || []).find((entry) => entry.itemId === itemId) || null;
         return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
           h('h3', { className: 'soulheart-list-title' }, `${L('应用预览（未写入）', 'Apply preview (not written)')}: ${applyPlan.snapshot?.title || '—'}`),
           applyPlan.recovery ? h('p', { className: 'soulheart-source-copy' }, L('应急恢复：旧端不可用，未运行旧适配器、未推测旧回复。比较状态：无法比较。宿主不自动切换模型，应用档案与模型切换分别确认。', 'Emergency recovery: old side unavailable, no old adapter run and no old reply guessed. Comparison: not comparable. The Host does not switch models automatically; archive apply and model switch are separate.')) : null,
-          h('p', { className: 'soulheart-continuity-meta' }, `${L('目标工作区', 'Target workspace')}: ${applyPlan.target?.workspaceId} · ${L('受众', 'Audience')}: ${applyPlan.target?.contextAudience} · ${L('保留模式', 'Retention')}: ${applyPlan.retentionMode}`),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('目标工作区', 'Target workspace')}: ${applyPlan.target?.workspaceId} · ${L('受众', 'Audience')}: ${applyPlan.target?.contextAudience} · ${L('保留模式', 'Retention')}: ${retentionModeLabel(applyPlan.retentionMode)}`),
+          showSelection ? h('div', { className: 'soulheart-continuity-apply-selection' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-apply-retention-mode' }, L('应用保留模式（切换后会重新预览）', 'Apply retention mode (re-previews when changed)')),
+            h('select', { id: 'continuity-apply-retention-mode', className: 'soulheart-input', value: applyRetentionMode, disabled: busy, onChange: (event) => changeApplyRetentionMode(event.target.value) },
+              ...['natural', 'balanced', 'strict'].map((mode) => h('option', { key: mode, value: mode }, retentionModeLabel(mode)))),
+            applyPlan.retentionPolicy ? h('p', { className: 'soulheart-continuity-meta' }, retentionPolicyText(applyPlan.retentionPolicy)) : null,
+            h('p', { className: 'soulheart-source-copy' }, L('逐条勾选要应用的条目；取消勾选即排除。每次更改自动重新预览，确认前不会写入。当前模式未保留的条目可逐条勾选覆盖。', 'Tick the items to apply; untick to exclude. Each change re-previews automatically and nothing is written before confirmation. Items relaxed by the current mode can be ticked individually to override.')),
+            ...items.map((item) => {
+              const selectedNow = applySelectedIds.includes(item.itemId);
+              const outcome = outcomeFor(item.itemId);
+              const blocked = blockedFor(item.itemId);
+              const status = outcome
+                ? `${outcomeLabel(outcome.outcome)}${outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}`
+                : blocked ? `${L('未应用', 'Not applied')} · ${reasonLabel(blocked.reason)}`
+                  : selectedNow ? L('已选择', 'Selected') : L('未选择', 'Not selected');
+              return h('label', { key: `apply-item-${item.itemId}`, className: 'soulheart-check-row' },
+                h('input', { type: 'checkbox', id: `continuity-apply-item-${item.itemId}`, className: 'continuity-apply-select', checked: selectedNow, disabled: busy, onChange: (event) => toggleApplyItem(item.itemId, event.target.checked) }),
+                h('span', null, h('strong', null, item.label || item.itemId), ` · ${groupLabel(item.group)} · ${subjectLabel(item.subject)} · ${status}`));
+            })) : null,
           applyPlan.noChanges
             ? h('p', { className: 'soulheart-source-copy' }, L('没有需要写入的变化；不会创建适配记录。', 'There are no changes to write; no adaptation record will be created.'))
             : null,
-          ...(applyPlan.outcomes || []).map((entry, index) => h('p', { key: `apply-out-${index}`, className: 'soulheart-continuity-meta' },
-            `${entry.label || entry.itemId} · ${outcomeLabel(entry.outcome)}${entry.reason ? ` · ${reasonLabel(entry.reason)}` : ''}`)),
+          !showSelection ? (applyPlan.outcomes || []).map((entry, index) => h('p', { key: `apply-out-${index}`, className: 'soulheart-continuity-meta' },
+            `${entry.label || entry.itemId} · ${outcomeLabel(entry.outcome)}${entry.reason ? ` · ${reasonLabel(entry.reason)}` : ''}`)) : null,
           conflicts.length > 0 ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
             h('div', null, L('目标冲突：必须选择跳过或取消，不能静默覆盖。', 'Target conflicts: choose skip or cancel; silent overwrite is forbidden.')),
             ...conflicts.map((entry, index) => h('div', { key: `conflict-${index}` }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
@@ -6615,10 +6766,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('strong', null, L('未应用且保留缺口的条目', 'Items not applied and kept as gaps')),
             ...applyPlan.blocked.filter((entry) => !entry.requiresAcknowledgement).map((entry, index) => h('p', { key: `blocked-${index}`, className: 'soulheart-source-copy' }, `${entry.label || entry.itemId}: ${reasonLabel(entry.reason)}`))) : null,
           h('div', { className: 'soulheart-actions' },
-            conflicts.length > 0 ? actionButton(L('跳过冲突并重新预览', 'Skip conflicts and preview again'), () => { if (applyPlan.snapshot) void beginApply(applyPlan.snapshot, { skipItemIds: conflicts.map((entry) => entry.itemId), ...(imported ? { acknowledgeUnverifiedItemIds: applyPlan.snapshot.copyItemIds || [] } : {}) }); }, { quiet: true }) : null,
-            (needsAck && imported) ? actionButton(L('确认来源不可核对并重新预览', 'Acknowledge unavailable source and preview again'), () => { if (applyPlan.snapshot) void beginApply(applyPlan.snapshot, { acknowledgeUnverifiedItemIds: applyPlan.snapshot.copyItemIds || [] }); }, { quiet: true }) : null,
+            conflicts.length > 0 ? actionButton(L('跳过冲突并重新预览', 'Skip conflicts and preview again'), skipApplyConflicts, { quiet: true }) : null,
+            (needsAck && imported) ? actionButton(L('确认来源不可核对并重新预览', 'Acknowledge unavailable source and preview again'), acknowledgeApplySource, { quiet: true }) : null,
             applyPlan.readyToApply ? actionButton(L('确认应用（只写 I/H）', 'Confirm apply (I/H only)'), confirmApply) : null,
-            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(applyPlan, () => setApplyPlan(null)); }, { quiet: true })));
+            actionButton(L('取消预览', 'Cancel preview'), () => { void cancelPlan(applyPlan, () => { setApplyPlan(null); setApplySelectedIds([]); setApplyExtra({}); }); }, { quiet: true })));
       }
       function renderRollbackPlan() {
         if (!rollbackPlan) return null;
@@ -6654,7 +6805,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         const report = latestReport;
         return h('div', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
           h('h4', { className: 'soulheart-list-title' }, `${L('对照报告', 'Comparison report')}: ${report.scenario?.id || '—'} · ${report.mode === 'synthetic' ? L('合成测试（未调用真实模型）', 'Synthetic test (no real model called)') : report.mode}`),
-          h('p', { className: 'soulheart-source-copy' }, `${L('状态', 'Status')}: ${latestAnalysis.comparisonStatus} · ${L('保留模式', 'Retention')}: ${report.retentionMode || latestAnalysis.retentionMode} · ${L('样本', 'Samples')} ${latestAnalysis.oldSampleCount}/${latestAnalysis.newSampleCount}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('状态', 'Status')}: ${latestAnalysis.comparisonStatus} · ${L('保留模式', 'Retention')}: ${retentionModeLabel(report.retentionMode || latestAnalysis.retentionMode)} · ${L('样本', 'Samples')} ${latestAnalysis.oldSampleCount}/${latestAnalysis.newSampleCount}`),
+          latestAnalysis.retentionGuidance ? h('p', { className: 'soulheart-continuity-meta' }, `${L('保留策略导向', 'Retention guidance')}: ${retentionGuidanceLabel(latestAnalysis.retentionGuidance.action)} · ${L('仅为策略偏好，不是因果或质量判断', 'policy preference only, not a causal or quality judgment')}`) : null,
           h('p', { className: 'soulheart-continuity-meta' }, `${L('上下文摘要', 'Context digest')}: ${String(report.contextDigest || '').slice(0, 24)}… · ${L('冻结配置', 'Frozen config')}: ${String(report.configVersion || '').slice(0, 24)}…`),
           ...(report.adapters || []).map((adapter, index) => h('p', { key: `cmp-a-${index}`, className: 'soulheart-continuity-meta' },
             `${adapter.side === 'old' ? L('旧侧', 'Old') : L('新侧', 'New')} · ${adapter.declared?.sourceKind} · ${adapter.declared?.adapterId} (${adapter.declared?.modelId})${adapter.identifierMismatch ? ` · ${L('实际标识不一致', 'actual identifier mismatch')}: ${adapter.actual?.adapterId || 'unknown'}/${adapter.actual?.modelId || 'unknown'}` : ''}`)),
@@ -6676,6 +6828,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         h('h3', { className: 'soulheart-source-title' }, title),
         subtitle ? h('p', { className: 'soulheart-source-copy' }, subtitle) : null);
       const fields = [];
+      fields.push(h('section', { key: 'quick-preview', className: 'soulheart-source-card', style: { marginTop: '14px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('自然语言快捷预览', 'Natural-language quick preview')),
+        h('p', { className: 'soulheart-source-copy' }, L('只在本机识别“留一份现在的样子”“看看迁移差异”“撤销刚才的适配”三个意图；不调用模型、不授予任何授权，确认仍使用各预览里的显式按钮。', 'Recognises three intents locally: keep a copy of who she is now, view migration differences and undo the last adaptation. No model call and no authorization granted; confirmation still uses the explicit preview buttons.')),
+        h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-quick-text' }, L('快捷语句', 'Quick phrase')),
+        h('div', { className: 'soulheart-actions', style: { marginTop: 0 } },
+          h('input', { id: 'continuity-quick-text', className: 'soulheart-input', value: quickText, onChange: (event) => setQuickText(event.target.value), maxLength: 400, placeholder: L('例如：帮她留一份现在的样子', 'e.g. Keep a copy of who she is now') }),
+          actionButton(L('解析并预览', 'Interpret and preview'), () => { void runQuickPreview(); }, { quiet: true })),
+        h('p', { className: 'soulheart-source-footnote' }, L('示例：帮她留一份现在的样子 · 换模型前先让我看看差异 · 撤销刚才的适配', 'Examples: keep a copy of who she is now · show me the differences before changing models · undo the adaptation I just applied'))));
       fields.push(h('section', { key: 'baseline-save', className: 'soulheart-source-card', style: { marginTop: '14px' } },
         h('h3', { className: 'soulheart-source-title' }, L('1. 保存当前个体档案（默认不采集）', '1. Save the current individual archive (no collection by default)')),
         h('p', { className: 'soulheart-source-copy' }, L('每一类目的单独授权。预览不写盘；确认才保存。I/H 原配置在保存档案时不会被改写。', 'Each purpose is authorized separately. Previews write nothing; only confirmation saves. Saving the archive does not rewrite I/H originals.')),
@@ -6704,10 +6864,36 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('div', { className: 'soulheart-continuity-item-head' }, h('span', { className: 'soulheart-pill' }, groupLabel(item.group)), h('span', { className: 'soulheart-pill' }, sampleKindLabel(item.sampleKind)), h('span', { className: 'soulheart-pill' }, subjectLabel(item.subject))),
           h('p', { className: 'soulheart-continuity-text' }, item.text),
           actionButton(L('移除此样本', 'Remove this sample'), () => setManualItems(manualItems.filter((_entry, entryIndex) => entryIndex !== index)), { quiet: true })))) : null,
+        h('h4', { className: 'soulheart-list-title', style: { marginTop: '14px' } }, L('可选关系时间线（只记录你明确提供的内容）', 'Optional relationship timeline (only entries you provide)')),
+        check(timelineEnabled, setTimelineEnabled, L('启用可选关系时间线（预览和快照会携带这些条目）', 'Enable the optional relationship timeline (previews and snapshots carry these entries)'), false, null, 'continuity-timeline-enabled'),
+        h('div', { className: 'soulheart-continuity-grid soulheart-continuity-timeline', style: { marginTop: '8px' } },
+          h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-timeline-label' }, L('时间线条目', 'Timeline entry')),
+            h('input', { id: 'continuity-timeline-label', className: 'soulheart-input', value: timelineLabel, onChange: (event) => setTimelineLabel(event.target.value), maxLength: 500, placeholder: L('例如：第一次一起看海', 'e.g. First time watching the sea together') })),
+          h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-timeline-subject' }, L('主体', 'Subject')),
+            h('select', { id: 'continuity-timeline-subject', className: 'soulheart-input', value: timelineSubject, onChange: (event) => setTimelineSubject(event.target.value) },
+              ...['user', 'agent', 'shared', 'other'].map((subject) => h('option', { key: subject, value: subject }, subjectLabel(subject))))),
+          h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-timeline-at' }, L('时间（可选；留空记为 unknown）', 'Time (optional; blank becomes unknown)')),
+            h('input', { id: 'continuity-timeline-at', type: 'datetime-local', className: 'soulheart-input', value: timelineAt, onChange: (event) => setTimelineAt(event.target.value) })),
+          h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-timeline-source' }, L('来源（例如 manual）', 'Source (e.g. manual)')),
+            h('input', { id: 'continuity-timeline-source', className: 'soulheart-input', value: timelineSource, onChange: (event) => setTimelineSource(event.target.value), maxLength: 200 }))),
+        h('div', { className: 'soulheart-actions' },
+          actionButton(L('添加到时间线', 'Add timeline entry'), addTimelineEntry, { quiet: true, disabled: !timelineEnabled || !timelineLabel.trim() })),
+        !timelineEnabled && timelineEntries.length > 0 ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('时间线尚未启用，这些草稿不会写入档案；请启用后再预览保存。', 'The timeline is not enabled; these drafts will not be written. Enable it before previewing a save.')) : null,
+        timelineEntries.length > 0 ? h('div', { className: 'soulheart-continuity-grid' }, ...timelineEntries.map((entry, index) => h('div', { key: `timeline-entry-${index}`, className: 'soulheart-continuity-item' },
+          h('p', { className: 'soulheart-continuity-text' }, entry.label),
+          h('p', { className: 'soulheart-continuity-meta' }, `${L('主体', 'Subject')}: ${subjectLabel(entry.subject)} · ${L('时间', 'Time')}: ${entry.at || 'unknown'} · ${L('来源', 'Source')}: ${entry.source || 'manual'}`),
+          actionButton(L('移除时间线条目', 'Remove timeline entry'), () => setTimelineEntries(timelineEntries.filter((_entry, entryIndex) => entryIndex !== index)), { quiet: true })))) : null,
         baselinePlan ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, role: 'status' },
           h('h4', { className: 'soulheart-list-title' }, L('保存预览（尚未写入）', 'Save preview (not written yet)')),
           h('p', { className: 'soulheart-source-copy' }, `${baselinePlan.individualLabel} · ${L('将创建', 'will create')} v${baselinePlan.version} · ${L('已选', 'selected')} ${includedPreviewCount} / ${baselinePlan.itemCount}`),
           !baselinePlan.applyReady ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('尚未授权采样/保存。请勾选“采样/保存”并重新预览后再确认。', 'Sampling/save is not authorized. Check “Sample/save” and preview again before confirming.')) : null,
+          baselinePlan.timelineEnabled ? h('div', { className: 'soulheart-migration-note' },
+            h('strong', null, L(`关系时间线（可选，已启用）：${(baselinePlan.timeline || []).length} 条`, `Optional relationship timeline (enabled): ${(baselinePlan.timeline || []).length} entries`)),
+            ...(baselinePlan.timeline || []).map((entry, index) => h('p', { key: `plan-timeline-${index}`, className: 'soulheart-continuity-meta' }, `${entry.label} · ${subjectLabel(entry.subject)} · ${entry.at || 'unknown'} · ${L('来源', 'Source')}: ${entry.source || 'manual'}`))) : null,
           ...baselinePlan.items.map((item) => h('label', { key: item.id, className: 'soulheart-check-row' },
             h('input', { type: 'checkbox', checked: !excludedIds.includes(item.id), onChange: (event) => toggleExcluded(item.id, event.target.checked) }),
             h('span', null, h('strong', null, item.label), ` · ${groupLabel(item.group)} · ${sampleKindLabel(item.sampleKind)} · ${subjectLabel(item.subject)} · ${item.current?.text || ''}`))),
@@ -6724,7 +6910,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('select', { id: 'continuity-baseline-select', className: 'soulheart-input', value: selectedBaselineKey, onChange: (event) => setSelectedBaselineId(event.target.value) }, ...view.baselines.map((entry) => h('option', { key: entry.id, value: entry.id }, `${entry.label} · v${entry.version}${entry.status === 'withdrawn' ? ` (${L('已撤回', 'withdrawn')})` : ''}`))),
           h('p', { className: 'soulheart-continuity-meta' }, `${baseline.label} · v${baseline.version} · ${baseline.itemCount} ${L('项', 'items')} · ${L('确认', 'confirmed')} ${formatDateTime(baseline.confirmedAt, lang)} · ${L('修订', 'revision')} ${baseline.revision}`),
           h('p', { className: 'soulheart-continuity-meta' }, Object.keys(baseline.authorizations || {}).map((key) => `${authLabel(key)}: ${baseline.authorizations[key] ? L('已授权', 'allowed') : L('未授权', 'not granted')}`).join(' · ')),
-          baseline.timelineEnabled ? h('p', { className: 'soulheart-continuity-meta' }, L(`关系时间线可选启用，共 ${baseline.timeline?.length || 0} 条；仅显示已记录且经选择的来源。`, `Optional relationship timeline enabled with ${baseline.timeline?.length || 0} entries; only selected recorded sources.`)) : null,
+          baseline.timelineEnabled ? h('div', null,
+            h('p', { className: 'soulheart-continuity-meta' }, L(`关系时间线可选启用，共 ${baseline.timeline?.length || 0} 条；仅显示已记录且经选择的来源。`, `Optional relationship timeline enabled with ${baseline.timeline?.length || 0} entries; only selected recorded sources.`)),
+            ...(baseline.timeline || []).map((entry) => h('p', { key: `baseline-timeline-${entry.id || entry.label}`, className: 'soulheart-continuity-meta' }, `${entry.label} · ${subjectLabel(entry.subject)} · ${entry.at || 'unknown'} · ${L('来源', 'Source')}: ${entry.source || 'manual'}`))) : null,
           baseline.items.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('此档案没有条目。', 'This archive has no items.')) : null,
           ...baseline.items.map(renderBaselineItem), renderItemPlan()) : null,
         view && view.snapshots.length > 0 && !baseline ? h('p', { className: 'soulheart-source-copy' }, L('只存在导入档案；可在下方快照区预览应用。', 'Only imported snapshots exist; preview apply in the snapshot section below.')) : null));
@@ -6991,6 +7179,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       name: 'soulheart-prototype-client',
       inject: ['slots', 'locale', 'connection'],
       __consoleRegistry: Object.freeze({ cards: CONSOLE_CARDS, createRegistry: createConsoleCardRegistry, readCard: readConsoleCard, heartbeatView: consoleHeartbeatView, cardAvailability: consoleCardAvailability }),
+      __continuityQuickIntent: resolveContinuityQuickIntent,
 
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICTIONARY), 'soulheart.locale');

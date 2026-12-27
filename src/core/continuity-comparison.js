@@ -8,7 +8,7 @@
  * scenario and context. No similarity score decides individual continuity.
  */
 import {
-  CONTINUITY_COMPARISON_FORMAT, CONTINUITY_RETENTION_MODES, continuityCanonicalJson,
+  CONTINUITY_COMPARISON_FORMAT, CONTINUITY_RETENTION_MODES, CONTINUITY_RETENTION_GUIDANCE, continuityCanonicalJson,
   continuitySha256, isContinuityRecord,
 } from './continuity.js';
 
@@ -270,10 +270,20 @@ export function compareContinuityObservations({ oldSamples, newSamples, sampleCo
   const allNewFailed = newNormalized.length > 0 && newNormalized.every((sample) => !sample.ok);
   const comparable = oldNormalized.length > 0 && newNormalized.length > 0 && !allOldFailed && !allNewFailed
     && dims.some((dimension) => dimension.comparable);
+  const guidanceAction = CONTINUITY_RETENTION_GUIDANCE[mode];
+  const retentionGuidance = {
+    mode,
+    action: guidanceAction,
+    appliesTo: 'observed-behavioral-differences-only',
+    policyNotCausalInference: true,
+    dimensions: differences.map((entry) => ({ dimension: entry.dimension, status: entry.status, action: guidanceAction })),
+    note: 'Retention guidance is a user-selected policy preference, not a causal or quality judgment about a difference.',
+  };
   const analysis = {
     format: CONTINUITY_COMPARISON_FORMAT,
     schemaVersion: 1,
     retentionMode: mode,
+    retentionGuidance,
     requestedSampleCount: requested,
     oldSampleCount: oldNormalized.length,
     newSampleCount: newNormalized.length,
@@ -294,6 +304,7 @@ export function compareContinuityObservations({ oldSamples, newSamples, sampleCo
       'stable-differences-are-scoped-only-to-frozen-scenario-and-context',
       'behavioral-differences-do-not-by-themselves-establish-personality-or-capability-causes',
       'missing-evidence-is-never-filled-with-a-guessed-old-reply',
+      'retention-guidance-is-a-policy-preference-not-a-causal-or-quality-judgment',
     ],
   };
   analysis.digest = continuitySha256(continuityCanonicalJson(analysis));

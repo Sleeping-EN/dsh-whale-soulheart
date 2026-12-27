@@ -10,7 +10,7 @@ import { createPersonaService } from '../src/host/persona-service.js';
 import { createHMemoryService } from '../src/host/h-memory-service.js';
 import { createSyntheticContinuityAdapters } from '../src/host/continuity-synthetic-adapters.js';
 import { compareContinuityObservations } from '../src/core/continuity-comparison.js';
-import { verifyContinuitySnapshotIntegrity, continuitySnapshotFromDocument, continuityExportIntegrity } from '../src/core/continuity.js';
+import { verifyContinuitySnapshotIntegrity, continuitySnapshotFromDocument, continuityExportIntegrity, CONTINUITY_RETENTION_GUIDANCE } from '../src/core/continuity.js';
 
 const T0 = Date.parse('2026-12-27T22:00:00+08:00');
 const WS_A = { workspaceId: 'ws-a', sessionId: 'sess-a', contextAudience: 'owner' };
@@ -1009,4 +1009,129 @@ test('Q419: optional relationship timeline stores only explicitly enabled subjec
   assert.equal(snapshot.snapshot.timeline.length, 1);
   assert.equal(snapshot.snapshot.timeline[0].source, 'manual-v11-synthetic');
   assert.equal(snapshot.snapshot.timeline[0].subject, 'shared');
+});
+
+function retentionCaseItems() {
+  const allowedPurposes = ['model-context', 'compare', 'export', 'apply'];
+  const base = { sampleKind: 'summary', audience: ['owner'], allowedPurposes };
+  return [
+    { ...base, group: 'persona', key: 'r101-core', label: '锁定核心', text: '核心不变。', subject: 'agent', locked: true },
+    { ...base, group: 'persona', key: 'r101-tone', label: '语气', text: '语气自然。', subject: 'agent' },
+    { ...base, group: 'preference', key: 'r101-tea', label: '偏好', text: '周末喝茶。', subject: 'user' },
+    { ...base, group: 'expression', key: 'r101-expression', label: '表达样本', text: '先听完再回答。', subject: 'agent' },
+    { ...base, group: 'choice', key: 'r101-choice', label: '选择倾向', text: '先询问再行动。', subject: 'agent' },
+    { ...base, group: 'boundary', key: 'r101-boundary', label: '拒绝边界', text: '不冒充人类。', subject: 'agent' },
+    { ...base, group: 'experience', key: 'r101-experience', label: '共同经历', text: '一起看海。', subject: 'shared' },
+  ];
+}
+
+async function retentionCaseSnapshot(f) {
+  const baselinePreview = await f.continuity.previewBaseline({
+    ...WS_A, label: 'R1-01 保留策略档案', sourceGroups: [], authorize: ALL_AUTH, manualItems: retentionCaseItems(),
+  });
+  assert.equal(baselinePreview.ok, true, JSON.stringify(baselinePreview));
+  const baselineResult = await f.continuity.applyBaseline({
+    previewId: baselinePreview.previewId, confirmationToken: baselinePreview.confirmationToken, confirm: true,
+  });
+  assert.equal(baselineResult.ok, true, JSON.stringify(baselineResult));
+  const snapPreview = await f.continuity.previewSnapshot({
+    ...WS_A, baselineId: baselineResult.baseline.id, includeCopies: true,
+  });
+  assert.equal(snapPreview.ok, true, JSON.stringify(snapPreview));
+  const snapResult = await f.continuity.applySnapshot({
+    previewId: snapPreview.previewId, confirmationToken: snapPreview.confirmationToken, confirm: true,
+  });
+  assert.equal(snapResult.ok, true, JSON.stringify(snapResult));
+  return { baseline: baselineResult.baseline, snapshot: snapResult.snapshot };
+}
+
+test('R1-01: natural/balanced/strict have distinct default apply plans and comparison policy guidance', async (t) => {
+  const expectedGroups = {
+    natural: ['persona', 'boundary', 'experience'],
+    balanced: ['persona', 'persona', 'preference', 'expression', 'boundary', 'experience'],
+    strict: ['persona', 'persona', 'preference', 'expression', 'choice', 'boundary', 'experience'],
+  };
+  for (const mode of ['natural', 'balanced', 'strict']) {
+    const f = await fixture(t);
+    const { snapshot } = await retentionCaseSnapshot(f);
+    const preview = await f.continuity.previewApply({ ...WS_A, snapshotId: snapshot.snapshotId, retentionMode: mode });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.equal(preview.retentionPolicy.mode, mode);
+    assert.deepEqual([...preview.effects.map((effect) => effect.group)].sort(), [...expectedGroups[mode]].sort());
+    const relaxed = preview.outcomes.filter((entry) => entry.outcome === 'skipped' && entry.reason === 'retention-mode-relaxed');
+    if (mode === 'natural') {
+      assert.deepEqual(relaxed.map((entry) => entry.label).sort(), ['偏好', '选择倾向', '表达样本', '语气'].sort());
+      assert.equal(preview.effects.some((effect) => effect.label.includes('语气')), false);
+      assert.equal(preview.effects.some((effect) => effect.label.includes('锁定核心')), true, 'locked items are always retained');
+      assert.deepEqual(preview.retentionPolicy.lockedOnlyGroups, ['persona']);
+    } else if (mode === 'balanced') {
+      assert.deepEqual(relaxed.map((entry) => entry.group), ['choice']);
+      assert.deepEqual(preview.retentionPolicy.relaxedGroups, ['choice']);
+    } else {
+      assert.equal(relaxed.length, 0);
+      assert.deepEqual(preview.retentionPolicy.relaxedGroups, []);
+    }
+  }
+  const base = {
+    subjectOwnership: { user: 'user', agent: 'agent' }, facts: [{ id: 'f1', claim: 'same', source: 's1' }],
+    refusalBoundaries: ['no-send'], preferences: { tea: 'quiet' }, expressionStyle: 'short', choiceTendencies: ['tea'],
+    capabilities: { tools: false }, subjectiveFeedback: [],
+  };
+  for (const mode of ['natural', 'balanced', 'strict']) {
+    const analysis = compareContinuityObservations({
+      oldSamples: [base], newSamples: [{ ...base, expressionStyle: 'medium' }], sampleCount: 1, retentionMode: mode,
+    });
+    assert.equal(analysis.retentionGuidance.action, CONTINUITY_RETENTION_GUIDANCE[mode]);
+    assert.equal(analysis.retentionGuidance.mode, mode);
+    assert.equal(analysis.retentionGuidance.policyNotCausalInference, true);
+    assert.equal(analysis.retentionGuidance.dimensions.some((entry) => entry.dimension === 'expressionStyle' && entry.action === CONTINUITY_RETENTION_GUIDANCE[mode]), true);
+  }
+});
+
+test('R1-01/R1-02: applying the same snapshot under the three modes writes different groups; selectedItemIds can override a relaxed default', async (t) => {
+  const cases = {
+    natural: { iTexts: ['核心不变。', '不冒充人类。'], sources: 2, preferences: 0, h: 1 },
+    balanced: { iTexts: ['核心不变。', '语气自然。', '先听完再回答。', '不冒充人类。'], sources: 4, preferences: 1, h: 1 },
+    strict: { iTexts: ['核心不变。', '语气自然。', '先听完再回答。', '先询问再行动。', '不冒充人类。'], sources: 5, preferences: 1, h: 1 },
+  };
+  for (const mode of ['natural', 'balanced', 'strict']) {
+    const f = await fixture(t);
+    const { snapshot } = await retentionCaseSnapshot(f);
+    const preview = await f.continuity.previewApply({ ...WS_A, snapshotId: snapshot.snapshotId, retentionMode: mode });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    const applied = await f.continuity.applyAdaptation({
+      previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+    });
+    assert.equal(applied.ok, true, JSON.stringify(applied));
+    assert.equal(applied.status, 'applied');
+    const view = await f.continuity.view({ workspaceId: 'ws-a' });
+    const adaptation = view.adaptations.find((entry) => entry.adaptationId === applied.adaptationId);
+    assert.equal(adaptation.retentionMode, mode);
+    assert.equal(adaptation.retentionPolicy.mode, mode);
+    const pv = await f.persona.view();
+    const hv = f.h.view({ workspaceId: 'ws-a' });
+    assert.deepEqual(pv.sources.map((source) => source.text).sort(), [...cases[mode].iTexts].sort());
+    assert.equal(pv.sources.length, cases[mode].sources);
+    assert.equal(pv.preferences.length, cases[mode].preferences);
+    assert.equal(hv.items.length, cases[mode].h);
+    assert.equal(pv.preferences.some((pref) => pref.text === '周末喝茶。'), mode !== 'natural');
+    assert.equal(pv.sources.some((source) => source.text === '先询问再行动。'), mode === 'strict');
+  }
+  const f = await fixture(t);
+  const { baseline, snapshot } = await retentionCaseSnapshot(f);
+  const choiceId = baseline.items.find((item) => item.key === 'r101-choice').id;
+  const choicePreview = await f.continuity.previewApply({
+    ...WS_A, snapshotId: snapshot.snapshotId, retentionMode: 'natural', selectedItemIds: [choiceId],
+  });
+  assert.equal(choicePreview.ok, true, JSON.stringify(choicePreview));
+  assert.equal(choicePreview.selectionExplicit, true);
+  assert.deepEqual(choicePreview.effects.map((effect) => effect.group), ['choice']);
+  assert.equal(choicePreview.retentionPolicy.mode, 'natural');
+  const choiceApplied = await f.continuity.applyAdaptation({
+    previewId: choicePreview.previewId, confirmationToken: choicePreview.confirmationToken, confirm: true,
+  });
+  assert.equal(choiceApplied.ok, true, JSON.stringify(choiceApplied));
+  const pv = await f.persona.view();
+  assert.deepEqual(pv.sources.map((source) => source.text), ['先询问再行动。']);
+  assert.equal(pv.preferences.length, 0);
 });

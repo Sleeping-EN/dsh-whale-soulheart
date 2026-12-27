@@ -34,7 +34,40 @@ export const CONTINUITY_PURPOSES = Object.freeze([
   'model-context', 'compare', 'export', 'apply',
 ]);
 export const CONTINUITY_RETENTION_MODES = Object.freeze(['natural', 'balanced', 'strict']);
+export const CONTINUITY_RETENTION_GUIDANCE = Object.freeze({
+  natural: 'allow-evolution',
+  balanced: 'review-by-item',
+  strict: 'prefer-retaining-baseline',
+});
+// The three retention modes are real apply policies, not labels: each mode
+// decides which item groups are carried into I/H by default. The user can
+// still override any individual item explicitly (selectedItemIds) or exclude
+// it (skipItemIds), and locked items are always retained.
+export const CONTINUITY_RETENTION_GROUP_RULES = Object.freeze({
+  natural: Object.freeze({ persona: 'locked-only', preference: 'relaxed', expression: 'relaxed', choice: 'relaxed', boundary: 'retained', experience: 'retained' }),
+  balanced: Object.freeze({ persona: 'retained', preference: 'retained', expression: 'retained', choice: 'relaxed', boundary: 'retained', experience: 'retained' }),
+  strict: Object.freeze({ persona: 'retained', preference: 'retained', expression: 'retained', choice: 'retained', boundary: 'retained', experience: 'retained' }),
+});
 export const CONTINUITY_SOURCE_KINDS = Object.freeze(['real-model', 'synthetic', 'replay']);
+
+export function continuityRetentionPolicy(retentionMode) {
+  const mode = CONTINUITY_RETENTION_MODES.includes(retentionMode) ? retentionMode : 'balanced';
+  const groupRules = { ...CONTINUITY_RETENTION_GROUP_RULES[mode] };
+  return {
+    mode,
+    groupRules,
+    retainedGroups: CONTINUITY_GROUPS.filter((group) => groupRules[group] === 'retained'),
+    lockedOnlyGroups: CONTINUITY_GROUPS.filter((group) => groupRules[group] === 'locked-only'),
+    relaxedGroups: CONTINUITY_GROUPS.filter((group) => groupRules[group] === 'relaxed'),
+    lockedItemsAlwaysRetained: true,
+  };
+}
+
+export function continuityRetentionAllowsItem(retentionMode, item) {
+  if (item?.locked === true) return true;
+  const rule = continuityRetentionPolicy(retentionMode).groupRules[item?.group];
+  return rule === 'retained';
+}
 
 export function isContinuityRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -249,6 +282,10 @@ export default {
   CONTINUITY_AUTHORIZATION_KEYS,
   CONTINUITY_PURPOSES,
   CONTINUITY_RETENTION_MODES,
+  CONTINUITY_RETENTION_GUIDANCE,
+  CONTINUITY_RETENTION_GROUP_RULES,
+  continuityRetentionPolicy,
+  continuityRetentionAllowsItem,
   CONTINUITY_SOURCE_KINDS,
   continuityCanonicalJson,
   continuitySha256,

@@ -17,6 +17,7 @@ import {
   CONTINUITY_SCHEMA_VERSION, CONTINUITY_SNAPSHOT_FORMAT, CONTINUITY_EXPORT_FORMAT,
   CONTINUITY_GROUPS, CONTINUITY_SUBJECT_ROLES, CONTINUITY_SAMPLE_KINDS,
   CONTINUITY_RETENTION_MODES, CONTINUITY_SOURCE_KINDS, CONTINUITY_PURPOSES,
+  continuityRetentionPolicy, continuityRetentionAllowsItem,
   cloneContinuity, continuityCanonicalJson, continuitySha256,
   continuitySnapshotIntegrity, verifyContinuitySnapshotIntegrity, continuitySnapshotFromDocument,
   continuityExportIntegrity, renderContinuityReadable, emptyContinuityAuthorizations,
@@ -1590,15 +1591,29 @@ export function createContinuityService({
     const target = await targetState({ ...input, workspaceId, contextAudience }, snapshot);
     if (!target.ok) return target;
     const retentionMode = CONTINUITY_RETENTION_MODES.includes(input.retentionMode) ? input.retentionMode : 'balanced';
+    const retentionPolicy = continuityRetentionPolicy(retentionMode);
     const skipSet = new Set(optionArray(input.skipItemIds) ?? []);
     const selectedIds = optionArray(input.selectedItemIds);
     const selectedSet = selectedIds === null ? null : new Set(selectedIds);
+    const selectionExplicit = selectedSet !== null;
     const acknowledged = new Set(optionArray(input.acknowledgeUnverifiedItemIds) ?? []);
     const effects = [];
     const outcomes = [];
     const conflicts = [];
     const blocked = [];
     const gaps = [];
+    const planItems = snapshot.items.map((entry) => {
+      const baselineItem = local ? baseline?.items?.find((candidate) => candidate.id === entry.sourceItemId) : null;
+      return {
+        itemId: entry.sourceItemId, sourceVersion: entry.sourceVersion, group: entry.group, subject: entry.subject,
+        carryMode: entry.carryMode,
+        label: entry.item?.label ?? baselineItem?.label ?? entry.sourceItemId,
+        key: entry.item?.key ?? baselineItem?.key ?? null,
+        locked: entry.item?.locked === true || baselineItem?.locked === true,
+        originRedacted: entry.originRedacted === true || entry.item?.redacted === true,
+        requiresAcknowledgement: entry.unverified === true,
+      };
+    });
     for (const entry of snapshot.items) {
       if (selectedSet && !selectedSet.has(entry.sourceItemId)) continue;
       const meta = { itemId: entry.sourceItemId, group: entry.group, subject: entry.subject, carryMode: entry.carryMode, sourceVersion: entry.sourceVersion };
@@ -1645,6 +1660,10 @@ export function createContinuityService({
         gaps.push({ itemId: entry.sourceItemId, code: 'audience-not-allowed', requiresReauthorization: true });
         continue;
       }
+      if (!selectionExplicit && !continuityRetentionAllowsItem(retentionMode, item)) {
+        outcomes.push({ ...meta, label: item.label, outcome: 'skipped', reason: 'retention-mode-relaxed' });
+        continue;
+      }
       if (skipSet.has(entry.sourceItemId)) {
         outcomes.push({ ...meta, label: item.label, outcome: 'skipped', reason: 'user-skipped' });
         continue;
@@ -1677,6 +1696,7 @@ export function createContinuityService({
     const planData = {
       snapshotId: snapshot.snapshotId, local, baselineId: snapshot.baselineId,
       workspaceId, sessionId: target.sessionId, contextAudience, retentionMode,
+      retentionPolicy, selectionExplicit, items: planItems,
       effects, outcomes, conflicts, blocked, gaps, blockingConflictItemIds,
       readyToApply: conflicts.length === 0 && effects.length > 0,
       noChanges: effects.length === 0,
@@ -1688,7 +1708,10 @@ export function createContinuityService({
   function publicApplyPreview(planData, snapshot) {
     return {
       mode: 'apply', target: { workspaceId: planData.workspaceId, sessionId: planData.sessionId, contextAudience: planData.contextAudience },
-      retentionMode: planData.retentionMode, snapshot: snapshotSummary(snapshot), local: planData.local,
+      retentionMode: planData.retentionMode, retentionPolicy: planData.retentionPolicy ?? continuityRetentionPolicy(planData.retentionMode),
+      selectionExplicit: planData.selectionExplicit === true,
+      snapshot: snapshotSummary(snapshot), local: planData.local,
+      items: clone(planData.items ?? []),
       outcomes: planData.outcomes, effects: planData.effects.map((effect) => ({
         itemId: effect.itemId, label: effect.label, group: effect.group, type: effect.type,
         subject: effect.subject, evidenceClass: effect.evidenceClass,
@@ -1851,9 +1874,11 @@ export function createContinuityService({
   function adaptationSummary(adaptation) {
     return {
       adaptationId: adaptation.id, id: adaptation.id, baselineId: adaptation.baselineId, snapshotId: adaptation.snapshotId,
-      individualId: adaptation.individualId, workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId,
-      contextAudience: adaptation.contextAudience, retentionMode: adaptation.retentionMode, status: adaptation.status,
-      createdAt: adaptation.createdAt, updatedAt: adaptation.updatedAt, completedAt: adaptation.completedAt ?? null,
+    individualId: adaptation.individualId, workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId,
+    contextAudience: adaptation.contextAudience, retentionMode: adaptation.retentionMode, status: adaptation.status,
+    retentionPolicy: adaptation.retentionPolicy ? clone(adaptation.retentionPolicy) : null,
+    selectionExplicit: adaptation.selectionExplicit === true,
+    createdAt: adaptation.createdAt, updatedAt: adaptation.updatedAt, completedAt: adaptation.completedAt ?? null,
       effects: clone(adaptation.effects ?? []), outcomes: clone(adaptation.outcomes ?? []),
       conflicts: clone(adaptation.conflicts ?? []), blocked: clone(adaptation.blocked ?? []), gaps: clone(adaptation.gaps ?? []),
       rollbackEvents: clone(adaptation.rollbackEvents ?? []), rolledBackAt: adaptation.rolledBackAt ?? null,
@@ -1968,9 +1993,11 @@ export function createContinuityService({
       const at = iso(now());
       const adaptation = {
         id: makeId('adap'), baselineId: snapshot.baselineId, snapshotId: snapshot.snapshotId,
-        individualId: snapshot.individualId, workspaceId: pd.workspaceId, sessionId: pd.sessionId,
-        contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
-        createdAt: at, updatedAt: at, completedAt: null,
+    individualId: snapshot.individualId, workspaceId: pd.workspaceId, sessionId: pd.sessionId,
+    contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
+    retentionPolicy: clone(pd.retentionPolicy ?? continuityRetentionPolicy(pd.retentionMode)),
+    selectionExplicit: pd.selectionExplicit === true,
+    createdAt: at, updatedAt: at, completedAt: null,
         effects: clone(pd.effects).map((effect) => ({ ...effect, status: 'pending', attempts: 0 })),
         outcomes: clone(pd.outcomes), conflicts: [], blocked: clone(pd.blocked), gaps: clone(pd.gaps),
         initialPersonaRevision: target.personaRevision, initialPersonaHash: target.personaHash,

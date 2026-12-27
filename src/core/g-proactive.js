@@ -273,7 +273,7 @@ function normalizedCandidate(candidate, policy, index) {
   const id = text(candidate.id ?? candidate.candidateId, 120) ?? `candidate-${index}`;
   if (!record(candidate.source) && typeof candidate.source !== 'string') return { ok: false, code: 'invalid-source-type' };
   const source = typeof candidate.source === 'string' ? candidate.source : candidate.source?.type;
-  if (!['delegated-timed-review', 'autonomous-synthetic', 'autonomous-share'].includes(source)) return { ok: false, code: 'invalid-source-type' };
+  if (!['delegated-timed-review', 'autonomous-synthetic', 'autonomous-share', 'local-advice'].includes(source)) return { ok: false, code: 'invalid-source-type' };
   if (candidate.workspaceId !== policy.workspaceId || candidate.sessionId !== policy.sessionId
     || candidate.contextAudience !== policy.contextAudience) return { ok: false, code: 'target-scope-mismatch' };
   if (candidate.channel !== policy.channel) return { ok: false, code: 'channel-mismatch' };

@@ -40,6 +40,8 @@ import { createAutonomousLifeService } from './autonomous-life-service.js';
 import { createSoulheartLifeTools } from './autonomous-life-tools.js';
 import { createContinuityService } from './continuity-service.js';
 import { createSoulheartContinuityTools } from './continuity-tools.js';
+import { createIntegrationService } from './integration-service.js';
+import { createSoulheartIntegrationTools } from './integration-tools.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 import { pickHostTimer } from './host-timer.js';
 
@@ -397,6 +399,14 @@ export function apply(ctx) {
     },
     appVersion: packageMetadata.version, now: () => Date.now(),
   });
+  let promptProbe = async () => ({ available: false, injected: null, reason: 'prompt-probe-unavailable' });
+  const integrationService = createIntegrationService({
+    statePath: path.join(changeHistoryDir, 'integration-state.json'),
+    routine: routineService, heartbeat: heartbeatService, persona: personaService, fDiary: fDiaryService,
+    hMemory: hMemoryService, gProactive: gProactiveService, autonomy: autonomyService,
+    life: autonomousLifeService, jKnowledge: jKnowledgeService, continuity: continuityService,
+    cMood: cMoodService, cMoodWorkspaces, dataService, probePrompt: () => promptProbe(),
+  });
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
@@ -461,7 +471,7 @@ export function apply(ctx) {
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService, integrationService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -497,13 +507,29 @@ export function apply(ctx) {
     const continuityTools = createSoulheartContinuityTools({ continuity: continuityService, moodWorkspaces: cMoodWorkspaces });
     const disposeContinuityTools = continuityTools.register(tools);
     scope.effect(() => () => disposeContinuityTools(), 'soulheart.continuity-tools');
+    const integrationTools = createSoulheartIntegrationTools({ integration: integrationService, moodWorkspaces: cMoodWorkspaces });
+    const disposeIntegrationTools = integrationTools.register(tools);
+    scope.effect(() => () => disposeIntegrationTools(), 'soulheart.integration-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {
     const prompt = scope.systemPrompt ?? scope.get?.('systemPrompt');
     if (!prompt) return;
-    const bridge = attachPersonaPrompt(prompt, personaService);
+    const bridge = attachPersonaPrompt(prompt, personaService, { isEnabled: () => !integrationService.isExitActive() });
     if (!bridge.attached) return;
+    promptProbe = async () => {
+      try {
+        if (typeof prompt.assemble !== 'function') return { available: false, injected: null, reason: 'assemble-unavailable' };
+        const assembly = await prompt.assemble({});
+        const sections = (assembly?.sections ?? []).filter((section) => section.name === 'soulheart.persona');
+        const nonEmpty = sections.filter((section) => String(section.text ?? '').trim().length > 0);
+        return {
+          available: true, injected: nonEmpty.length > 0, sectionCount: sections.length,
+          nonEmptySectionCount: nonEmpty.length,
+          markerCount: sections.reduce((count, section) => count + (String(section.text ?? '').match(/Soulheart 已确认的人设与表达/g) ?? []).length, 0),
+        };
+      } catch { return { available: true, injected: null, reason: 'assemble-failed' }; }
+    };
     scope.effect(() => () => bridge.dispose(), 'soulheart.persona-prompt');
   });
 

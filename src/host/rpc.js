@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -476,6 +476,56 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['continuity.recordSubjectiveFeedback'] = withContinuityScope(async (scope, payload) => await continuity.recordSubjectiveFeedback({
                 ...payload, workspaceId: scope.workspaceId, author: 'user', subject: 'user',
               }));
+            }
+            if (integration) {
+              const integrationScope = async (payload, required = true) => {
+                const source = payload;
+                if (!source || typeof source.workspaceId !== 'string' || typeof source.sessionId !== 'string') {
+                  return required ? { ok: false, code: 'integration-scope-required' } : { ok: true, scope: null };
+                }
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'integration-scope-unavailable' };
+                const checked = await diaryScope({
+                  workspaceId: source.workspaceId, sessionId: source.sessionId,
+                  contextAudience: 'owner',
+                });
+                return checked?.ok ? checked : { ok: false, code: checked?.code ?? 'integration-scope-denied' };
+              };
+              const withIntegrationScope = (work) => async (payload) => {
+                const checked = await integrationScope(payload, true);
+                if (!checked.ok) return checked;
+                return await work(checked.scope, payload ?? {});
+              };
+              handlers['integration.view'] = async (payload) => {
+                const checked = await integrationScope(payload, false);
+                if (!checked.ok) return checked;
+                return await integration.view(checked.scope);
+              };
+              handlers['integration.onboardingPreview'] = withIntegrationScope(async (scope, payload) => await integration.onboardingPreview({ ...payload, scope }));
+              handlers['integration.onboardingPlan'] = withIntegrationScope(async (scope, payload) => await integration.onboardingPlan({ ...payload, scope }));
+              handlers['integration.onboardingSkip'] = withIntegrationScope(async (scope) => await integration.onboardingSkip({ scope }));
+              handlers['integration.onboardingReopen'] = withIntegrationScope(async (scope) => await integration.onboardingReopen({ scope }));
+              handlers['integration.adoptionScan'] = withIntegrationScope(async (scope, payload) => await integration.adoptionScan({ scope, allowedSources: payload.allowedSources }));
+              handlers['integration.adoptionPreview'] = withIntegrationScope(async (scope, payload) => await integration.adoptionPreview({ ...payload, scope }));
+              handlers['integration.adoptionPlan'] = withIntegrationScope(async (scope, payload) => await integration.adoptionPlan({ ...payload, scope }));
+              handlers['integration.wishPreview'] = withIntegrationScope(async (scope, payload) => await integration.wishPreview({ ...payload, scope }));
+              handlers['integration.wishFormPreview'] = withIntegrationScope(async (scope, payload) => await integration.wishFormPreview({ ...payload, scope }));
+              handlers['integration.planApply'] = withIntegrationScope(async (scope, payload) => await integration.planApply(payload.planId, { confirm: payload.confirm, scope }));
+              handlers['integration.planCancel'] = withIntegrationScope(async (scope, payload) => await integration.planCancel(payload.planId, { scope }));
+              handlers['integration.planRevoke'] = withIntegrationScope(async (scope, payload) => await integration.planRevoke(payload.planId, { scope }));
+              handlers['integration.planReject'] = withIntegrationScope(async (scope, payload) => await integration.planReject(payload.planId, { confirm: payload.confirm, scope }));
+              handlers['integration.planSelectionPreview'] = withIntegrationScope(async (scope, payload) => await integration.planSelectionPreview(payload.planId, { itemIds: payload.itemIds, scope }));
+              handlers['integration.planUndoPreview'] = withIntegrationScope(async (scope, payload) => await integration.planUndoPreview(payload.planId, { itemIds: payload.itemIds, scope }));
+              handlers['integration.planUndoApply'] = withIntegrationScope(async (scope, payload) => await integration.planUndoApply(payload.planId, { itemIds: payload.itemIds, confirm: payload.confirm, scope }));
+              handlers['integration.feedbackCandidates'] = withIntegrationScope(async (scope, payload) => await integration.feedbackCandidates(scope, { text: payload.text, selectedObjectId: payload.selectedObjectId }));
+              handlers['integration.feedbackAct'] = withIntegrationScope(async (scope, payload) => await integration.feedbackAct({ scope, candidateId: payload.candidateId, confirm: payload.confirm }));
+              handlers['integration.feedbackRecord'] = withIntegrationScope(async (scope, payload) => await integration.feedbackRecord({ scope, targetId: payload.targetId, reason: payload.reason, explicit: payload.explicit === true }));
+              handlers['integration.feedbackIgnore'] = withIntegrationScope(async (scope, payload) => await integration.feedbackIgnore({ scope, suggestionId: payload.suggestionId, confirm: payload.confirm }));
+              handlers['integration.feedbackMute'] = withIntegrationScope(async (scope, payload) => await integration.feedbackMute({ scope, suggestionId: payload.suggestionId, confirm: payload.confirm }));
+              handlers['integration.feedbackList'] = withIntegrationScope(async (scope) => await integration.feedbackList(scope));
+              handlers['integration.exitPreview'] = withIntegrationScope(async (scope, payload) => await integration.exitPreview({ scope, restoreConfig: payload.restoreConfig !== false }));
+              handlers['integration.exitExport'] = withIntegrationScope(async (scope) => await integration.exitExport({ scope }));
+              handlers['integration.exitApply'] = withIntegrationScope(async (scope, payload) => await integration.exitApply({ scope, confirm: payload.confirm, restoreConfig: payload.restoreConfig !== false }));
+              handlers['integration.exitResume'] = withIntegrationScope(async (scope, payload) => await integration.exitResume({ scope, confirm: payload.confirm }));
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

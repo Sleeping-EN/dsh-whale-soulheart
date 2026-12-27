@@ -772,7 +772,7 @@ export function createGProactiveService({
    * G still independently applies quiet windows, cadence, limits, dedupe and
    * the real local-reminder-center delivery path.
    */
-  function submitShareCandidate(scopeInput, input = {}, { canCommit = null } = {}) {
+  function submitAutonomousCandidate(scopeInput, input = {}, { canCommit = null, sourceKind = 'autonomous-share' } = {}) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
@@ -786,16 +786,17 @@ export function createGProactiveService({
       const expiresAtUtcMs = Number.isFinite(input?.expiresAtUtcMs) ? input.expiresAtUtcMs : nowMs + policy.dueWindowMinutes * 60 * 1000;
       const candidate = {
         ...input, id: typeof input?.id === 'string' && input.id ? input.id : newId('gcand_share'),
-        source: 'autonomous-share', workspaceId: scope.workspaceId, sessionId: scope.sessionId,
+        source: sourceKind, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
         contextAudience: scope.contextAudience, channel: policy.channel,
-        category: 'autonomous-share', mergeGroup: null, kind: typeof input?.kind === 'string' && input.kind ? input.kind : 'learning-share',
+        category: sourceKind === 'local-advice' ? 'feedback-suggestion' : 'autonomous-share', mergeGroup: null,
+        kind: typeof input?.kind === 'string' && input.kind ? input.kind : sourceKind === 'local-advice' ? 'feedback-suggestion' : 'learning-share',
         dueAtUtcMs, expiresAtUtcMs, createdAtUtcMs: Number.isFinite(input?.createdAtUtcMs) ? input.createdAtUtcMs : nowMs,
         authorizationVersion: policy.authorization.version,
-        sourceRef: { kind: 'autonomous-share', id: input.eventId },
+        sourceRef: { kind: sourceKind, id: input.eventId },
       };
       const resting = await autonomyResting();
       const initialGate = lifeCommitGate(canCommit);
-      if (!initialGate.ok) {
+      if (sourceKind !== 'local-advice' && !initialGate.ok) {
         return { ok: true, delivered: false, decision: { candidateId: candidate.id, outcome: 'wait', reason: initialGate.reason ?? 'life-authorization-revoked' },
           reason: initialGate.reason ?? 'life-authorization-revoked', retryAtUtcMs: null, terminal: false };
       }
@@ -820,6 +821,13 @@ export function createGProactiveService({
         reason: delivered.reason ?? delivered.code ?? 'g-delivery-deferred', retryAtUtcMs: delivered.retryAtUtcMs ?? null,
         terminal: false, reminderId: delivered.reminderId ?? null };
     });
+  }
+  function submitShareCandidate(scopeInput, input = {}, { canCommit = null } = {}) {
+    return submitAutonomousCandidate(scopeInput, input, { canCommit, sourceKind: 'autonomous-share' });
+  }
+  /** Local, user-explicit feedback suggestion: same G authorization/quiet/limit/dedupe gate, never a J share. */
+  function submitLocalAdvice(scopeInput, input = {}) {
+    return submitAutonomousCandidate(scopeInput, input, { canCommit: null, sourceKind: 'local-advice' });
   }
   /** Cancel reminders/reservations tied to one invalidated 4.10 share source. */
   function withdrawShare(scopeInput, input = {}, reason = 'source-revoked') {
@@ -857,7 +865,7 @@ export function createGProactiveService({
   }
   function dispose() { runtime.disposed = true; previews.clear(); }
   return {
-    view, previewPolicy, applyPolicyPreview, syntheticPreview, submitShareCandidate, withdrawShare,
+    view, previewPolicy, applyPolicyPreview, syntheticPreview, submitShareCandidate, submitLocalAdvice, withdrawShare,
     pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey,

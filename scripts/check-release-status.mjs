@@ -18,11 +18,13 @@ import {
 } from './lib/release-info.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const globalDocs = ['README.md', 'README.en.md', 'docs/README.md', 'docs/versioning.md', 'ROADMAP.md', 'docs/a-h-module-status.md', 'docs/4.11/wiki-scope-and-status.md'];
-
 export function checkReleaseStatus({ root = ROOT, readFile = (file) => fs.readFileSync(file, 'utf8'), exists = (file) => fs.existsSync(file) } = {}) {
   const issues = [];
   const info = releaseInfoFromRoot(root);
+  const globalDocs = [
+    'README.md', 'README.en.md', 'docs/README.md', 'docs/versioning.md', 'ROADMAP.md',
+    'docs/a-h-module-status.md', `docs/${info.majorMinor}/wiki-scope-and-status.md`,
+  ];
   const rel = path.join(root, info.releaseNotes);
   const relEn = path.join(root, info.releaseNotesEn);
   if (!exists(rel) || !exists(relEn)) {

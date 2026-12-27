@@ -5,13 +5,13 @@
 
 **让每一条鱼，都拥有属于自己的灵魂与心。**
 
-简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.11/4.11.1-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
+简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.12/4.12.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
 
 ![Soulheart 横幅：深海蓝背景上的青蓝心跳线，与抱着爱心的鲸鱼及 Soulheart 字样](.github/assets/readme/soulheart-banner.png)
 
 以 DSH 原生插件为核心的陪伴连续性方案：作息与心跳、两本独立账本、由你确认的人设与表达；另提供可选的文档版，通过长提示词配置 DSH。
 
-[当前正式版 **4.11.1**（2026-12-28，DSH 双版本兼容专项）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.11.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.11.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.11.1 Release Notes](docs/4.11/4.11.1-release-notes.md)
+**本页版本入口：** **4.12.0** 本地候选，尚未正式发布。 [4.12.0 候选目标链接（尚未上线，不是下载入口）](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.12.0) · [npm 4.12.0（尚未上架）](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.12.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.12.0 Release Notes](docs/4.12/4.12.0-release-notes.md)　｜　**公开稳定版仍是 4.11.1** · [Releases latest](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/latest)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -30,12 +30,12 @@
 把 `<profile>` 换成你的 DSH 配置名称：
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.11.1
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.12.0
 ```
 
-启用后侧栏出现 **Soulheart**。在 **数据源** 选择或创建文件，先预览再确认；4.11.1 继承 4.11.0 的 **个体连续性** 页签，提供档案、快照、对照与回滚入口，默认不采集。其 DSH 兼容范围为 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**：真实 Host 证据使用 Windows 上的 DSH 0.3.0-rc.5 与 0.4.0-rc.1；rc.4 保留支持但本版未重新实机运行，其他 0.4 版本（含 rc.2 与 0.4.0 正式版）不在声明内。升级、备份与回退顺序见[用户指南](docs/4.11/4.11.1-user-guide.md)。
+启用后侧栏出现 **Soulheart**。左侧“开始”页与常驻的 **使用引导** 页签提供同一入口：先选场景或预设，再按需增加；旧用户可以不重新初始化而逐项接入。A/C/F/I 与 B/D/E/G/H/J 的阶段不变；DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**，真实 Host 使用 Windows 上的 rc.5 与 0.4.0-rc.1；rc.4 保留支持但本轮未重新实机运行，其他 0.4 版本不在声明内。升级、备份与回退见候选[用户指南](docs/4.12/4.12.0-user-guide.md)。
 
-**从首页到关键操作**：DSH 0.3→0.4 升级、备份与回退，个体连续性/快照与回滚、升级与安全、F 日记、自主授权与停止、权限边界、数据与回退见该指南与 [4.11.1 验证记录](docs/4.11/4.11.1-verification.md)。**永久删除不会自动清除已有自动备份或已导出的副本；离线导出副本不能保证远程擦除。**
+**从首页到关键操作**：在引导中完成初次使用、保护旧鱼、跨模块许愿与分项回退、反馈与完整退出；A 作息、I 人设、F 日记、H 记忆、G 提醒和个体连续性仍按各自原规则使用。详见候选使用指南与 [4.12.0 验证记录](docs/4.12/4.12.0-verification.md)。**退出不等于卸载或删库；实际卸载由 DSH 宿主执行，永久删除不会自动清除已有备份或已导出的副本，离线导出副本不能保证远程擦除。**
 
 ### 在 DSH 里使用文档版
 
@@ -45,7 +45,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.11.1
 
 ### 可选的本地文件工具
 
-准备 Node.js 22 或更高版本，下载并解压 [v4.11.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.11.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本；候选源码目标为 [v4.12.0 源码（尚未发布，不是下载入口）](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.12.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -57,9 +57,9 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## 今天能做什么，接下来想做什么
 
-**4.11.1 新增 DSH 双版本兼容（不扩展业务功能）**：保留 DSH 0.3.0-rc.4 / rc.5 既有支持，仅精确新增经实机验证的 0.4.0-rc.1；适配工作区 v3 与默认环境主目录、多目录身份绑定、Session 按工作区 ID 归属和 `std:timer`，并提供升级、备份、回退与无法匹配时 fail-closed 的说明。真实 Host 使用 Windows 上的 DSH 0.3.0-rc.5 与 0.4.0-rc.1；rc.4 本版未重跑，其他 0.4 版本不声明；真实上下文压缩与真实跨模型效果仍未验证。详见 [4.11.1 Release Notes](docs/4.11/4.11.1-release-notes.md)、[4.11.1 用户指南](docs/4.11/4.11.1-user-guide.md)、[4.11.1 验证记录](docs/4.11/4.11.1-verification.md) 与 [DSH 兼容矩阵](maintenance/dsh-compatibility-matrix.md)。
+**4.12.0 候选新增单 PA 整合（尚未正式发布）**：一个可重开的使用引导覆盖初次使用、保护旧鱼、跨模块许愿与分项回退、反馈建议和完整退出；复用现有 A/C/F/G/H/I/J 服务，不新增全局业务账本、K 模块或调度器，不扩大 DSH 兼容声明。核心写入仍是 A 作息和 I 表达偏好，预检/回读/分项回退保护后续独立记录；G 反馈建议遵循原授权、静默与频率规则。DSH 0.4 工作区 v3 与计时机制沿用 4.11.1；真实上下文压缩与真实跨模型效果仍未验证。详见 [4.12.0 Release Notes](docs/4.12/4.12.0-release-notes.md)、[候选用户指南](docs/4.12/4.12.0-user-guide.md) 与 [验证记录](docs/4.12/4.12.0-verification.md)。
 
-**4.11.0 正式版新增个体连续性第一阶段（部分实现，本版继承）**：用户按五项独立授权选择并确认保存个体档案；保留原始底稿、确认版、来源版本与未知的模型/提示/采样信息；成长候选带支持/相反证据与待复核；开放快照、隔离导入、可读导出与独立离线阅读器；应用前重核冲突、锁定、删除墓碑与授权，支持三档保留模式的默认应用范围并可逐条覆盖或排除，分项回滚保护迁移后的独立记录；提供三条本机自然语言快捷预览与可选关系时间线启用/录入界面；本地合成对照与旧模型不可用时的最后确认快照恢复，不自动切换模型、不恢复心跳/主动沟通/工具/模型权限。默认不采集，不新增 K，真实跨模型效果未验证。详见 [4.11.0 Release Notes](docs/4.11/4.11.0-release-notes.md)、[4.11.1 用户指南](docs/4.11/4.11.1-user-guide.md) 与 [4.11.0 验证记录](docs/4.11/4.11.0-verification.md)。
+**4.11.0 正式版新增个体连续性第一阶段（部分实现，本版继承）**：用户按五项独立授权选择并确认保存个体档案；保留原始底稿、确认版、来源版本与未知的模型/提示/采样信息；成长候选带支持/相反证据与待复核；开放快照、隔离导入、可读导出与独立离线阅读器；应用前重核冲突、锁定、删除墓碑与授权，支持三档保留模式的默认应用范围并可逐条覆盖或排除，分项回滚保护迁移后的独立记录；提供三条本机自然语言快捷预览与可选关系时间线启用/录入界面；本地合成对照与旧模型不可用时的最后确认快照恢复，不自动切换模型、不恢复心跳/主动沟通/工具/模型权限。默认不采集，不新增 K，真实跨模型效果未验证。详见 [4.11.0 Release Notes](docs/4.11/4.11.0-release-notes.md)、[4.12.0 候选用户指南](docs/4.12/4.12.0-user-guide.md) 与 [4.11.0 验证记录](docs/4.11/4.11.0-verification.md)。
 
 **4.10.0 新增自主生活与跨模块协同第一阶段**：A 的一次内部心跳机会最多驱动一项已授权活动；可许愿并预览权限、范围与预算，确认后才启用，可暂停、关闭和撤销。支持 J 已确认方向学习与带来源分享候选、F 确认式日记草稿、G 本地提醒、C Agent 自身状态只读影响选择与睡眠低频模拟梦境；默认不自动注入、不联网、不调用付费模型。详见 [4.10.0 Release Notes](docs/4.10/4.10.0-release-notes.md) 与 [4.10.0 验证记录](docs/4.10/4.10.0-verification.md)。
 
@@ -73,7 +73,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 用户自述只写入 `self_report`，Agent 自身状态只由它自己的事件、设置与时间派生。两本账本互不写入，Agent 状态不是真实情感，也不是关于用户的事实。Agent 动态默认关闭，写入先预览再确认；旧 `rhythm.json.mood` 只标“主体未确认”，不迁移。
 
-**边界**：I 只来自你选择的输入，不改外部原文或旧会话；单卡故障只局部提示并可重试。读不到状态时不推断为未启用；H 4.8.0 提供原生离线管理、显式授权和旧副本导入，自动注入、模型与外部投递默认关闭，完整知识库未接入；H-0/H-1 仍是包外研究原型。J 4.9.0 提供独立本地知识库，只处理用户选定资料，默认不联网/不注入/不调用付费模型；J 与 H 相互独立，完整知识生态与生产模型未接入。4.11.1 继承的个体连续性只按用户选择引用 F/J/C/life；应用只写支持的 I/H 入口，不迁移 A/G 授权，旧快照不复活删除或撤权内容。4.11.1 只新增 DSH 0.3/0.4 兼容，不启动 4.12、不实现 Q424，真实上下文压缩与真实跨模型效果仍未验证。详见 [A–J 模块状态](docs/a-h-module-status.md)。
+**边界**：I 只来自你选择的输入，不改外部原文或旧会话；单卡故障只局部提示并可重试。读不到状态时不推断为未启用；H 4.8.0 提供原生离线管理、显式授权和旧副本导入，自动注入、模型与外部投递默认关闭，完整知识库未接入；H-0/H-1 仍是包外研究原型。J 4.9.0 提供独立本地知识库，只处理用户选定资料，默认不联网/不注入/不调用付费模型；J 与 H 相互独立，完整知识生态与生产模型未接入。4.12.0 候选继承的个体连续性只按用户选择引用 F/J/C/life；应用只写支持的 I/H 入口，不迁移 A/G 授权，旧快照不复活删除或撤权内容。4.12.0 候选不抬高模块阶段，不启动 4.13/5.0，不实现 Q424；真实上下文压缩与真实跨模型效果仍未验证。详见 [A–J 模块状态](docs/a-h-module-status.md)。
 
 <!-- soulheart:module-status:v1
 A=implemented

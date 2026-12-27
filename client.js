@@ -264,8 +264,8 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.11.1";
-const RELEASE_STAGE = "released";
+const VERSION = "4.12.0";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -285,7 +285,7 @@ const RELEASE_STAGE = "released";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.11 系列',
+        'header.kicker': 'DSH 原生插件 · 4.12 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -500,6 +500,7 @@ const RELEASE_STAGE = "released";
     'module.run.attached': '已挂接，尚未验证生效',
     'module.run.verified': '已验证生效',
         'tab.start': '开始',
+        'tab.guide': '使用引导',
         'start.title': '开始使用 Soulheart',
         'start.subtitle': '检查当前环境与真实数据状态，再按清楚的下一步安全开始。',
         'start.documentModeTitle': '文档版（可选，无需安装本插件）',
@@ -1130,7 +1131,7 @@ const RELEASE_STAGE = "released";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-    'header.kicker': 'Native DSH plugin · 4.11 series',
+        'header.kicker': 'Native DSH plugin · 4.12 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1345,6 +1346,7 @@ const RELEASE_STAGE = "released";
     'module.run.attached': 'Attached; not yet verified as effective',
     'module.run.verified': 'Verified effective',
         'tab.start': 'Start',
+        'tab.guide': 'Guide',
         'start.title': 'Get started with Soulheart',
         'start.subtitle': 'Check the current environment and real data state, then follow a clear next step.',
         'start.documentModeTitle': 'Document Mode in DSH (optional, no plugin required)',
@@ -2078,6 +2080,26 @@ const RELEASE_STAGE = "released";
 .soulheart-check-row input{flex:none;margin-top:3px}
 .soulheart-check-row span{overflow-wrap:anywhere}
 @media (max-width:640px){.soulheart-continuity-grid{grid-template-columns:1fr}.soulheart-continuity-item{padding:11px}}
+.soulheart-guide-banner{margin:0 0 16px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.soulheart-guide-banner-copy{margin:0;font-size:12.5px;line-height:1.6}
+.soulheart-guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.soulheart-guide-sections{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.soulheart-guide-sections button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
+.soulheart-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.soulheart-guide-card{min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);padding:12px 14px;box-sizing:border-box}
+.soulheart-guide-card h4{margin:0;font-size:13.5px;line-height:1.45}
+.soulheart-guide-card p{margin:5px 0 0;font-size:12px;line-height:1.65;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.soulheart-guide-pre{margin:8px 0 0;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);font:inherit;font-size:11.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.soulheart-guide-row{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0}
+.soulheart-guide-row>*{min-width:0}
+.soulheart-guide-grow{flex:1 1 200px}
+.soulheart-guide-pill{display:inline-block;padding:2px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.soulheart-guide-radio{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.55;margin:4px 0;overflow-wrap:anywhere}
+.soulheart-guide-radio input{flex:none;margin-top:3px}
+.soulheart-guide-subhead{margin:16px 0 6px;font-size:14px;line-height:1.4;font-weight:650}
+.soulheart-guide-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;line-height:1.55}
+.soulheart-guide-textarea{width:100%;min-height:96px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:9px 11px;font:inherit;font-size:12px;line-height:1.55;resize:vertical}
+@media (max-width:480px){.soulheart-guide-banner{align-items:stretch}.soulheart-guide-sections{gap:4px}.soulheart-guide-sections button{flex:1 1 auto}.soulheart-guide-row>.soulheart-input{flex-basis:100%}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -4617,6 +4639,14 @@ const RELEASE_STAGE = "released";
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setPreview(false), disabled: busy }, t('start.cancel')))) : null;
 
       return h('div', props,
+        h('div', { className: 'soulheart-guide-banner' },
+          h('p', { className: 'soulheart-guide-banner-copy' }, lang === 'zh'
+            ? '第一次使用、保护已经养了很久的鱼、许愿与反悔，或者准备退出，都可以从同一个引导入口按需进入。'
+            : 'First use, protecting an established companion, wishes and undo, or preparing to exit are all available from one guide entry.'),
+          h('button', {
+            type: 'button', id: 'soulheart-guide-open-from-start', className: 'soulheart-button',
+            onClick: () => { if (onGo) onGo('guide'); },
+          }, lang === 'zh' ? '打开使用引导' : 'Open Guide')),
         h('div', { className: 'soulheart-section-head' },
           h('h2', { className: 'soulheart-section-title' }, t('start.title')),
           h('p', { className: 'soulheart-section-sub' }, t('start.subtitle'))),
@@ -7394,10 +7424,907 @@ const RELEASE_STAGE = "released";
         scope ? fields : null);
     }
 
+    function guideLocalized(value, lang) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'object') return value[lang] ?? value.zh ?? value.en ?? JSON.stringify(value);
+      return String(value);
+    }
+
+    function guideItemStatus(status, lang) {
+      const labels = lang === 'zh'
+        ? { pending: '待执行', success: '已写入', failed: '失败', conflict: '冲突', 'needs-review': '待核对', executing: '执行中', reverted: '已回退', blocked: '已暂停' }
+        : { pending: 'pending', success: 'written', failed: 'failed', conflict: 'conflict', 'needs-review': 'needs review', executing: 'executing', reverted: 'reverted', blocked: 'paused' };
+      return labels[status] || status;
+    }
+
+    function guidePlanStatus(plan, lang) {
+      const labels = lang === 'zh'
+        ? { previewed: '待确认预览', applied: '已应用', failed: '未完成', partial: '部分完成', cancelled: '已取消', revoked: '已撤回本次许可', superseded: '已被新预览取代', rejected: '已拒绝', withdrawn: 'Agent 已撤回', expired: '已过期', undone: '已回退', 'partially-undone': '部分回退', invalidated: '已失效', executing: '执行中', 'needs-review': '待核对', 'pending-owner': '等待你决定' }
+        : { previewed: 'Preview awaiting confirmation', applied: 'Applied', failed: 'Incomplete', partial: 'Partially applied', cancelled: 'Cancelled', revoked: 'Confirmation permission withdrawn', superseded: 'Replaced by a newer preview', rejected: 'Rejected', withdrawn: 'Withdrawn by Agent', expired: 'Expired', undone: 'Reverted', 'partially-undone': 'Partially reverted', invalidated: 'Invalidated', executing: 'Executing', 'needs-review': 'Needs review', 'pending-owner': 'Awaiting your decision' };
+      return labels[plan.status] || plan.status;
+    }
+
+    function guideTargetSummary(item, lang) {
+      const target = item.target || {};
+      if (item.action === 'routine.set') return `${target.sleepAt || '?'}–${target.wakeAt || '?'} · ${target.timeZone || '?'}`;
+      if (item.action === 'routine.migrate-legacy') return lang === 'zh' ? `旧作息复制到 A · ${target.timeZone || '?'}` : `Copy legacy routine to A · ${target.timeZone || '?'}`;
+      if (item.action === 'persona.preference-add') return target.text || '';
+      if (item.action === 'persona.source-add') return target.label || target.key || '';
+      return '';
+    }
+
+    function guideDiffStatus(status, lang) {
+      const labels = lang === 'zh'
+        ? { new: '可新增', duplicate: '已存在，保留旧项', conflict: '冲突，不覆盖', unknown: '来源状态未知，不能套模板', ok: '可读', unauthorized: '未获准读取', 'not-found': '找不到', empty: '已确认空', 'read-failed': '读取失败', unknown: '未知', 'needs-review': '待核对' }
+        : { new: 'Can add', duplicate: 'Already exists; keep old', conflict: 'Conflict; not overwriting', unknown: 'Unknown state; no template', ok: 'Readable', unauthorized: 'Not permitted', 'not-found': 'Not found', empty: 'Confirmed empty', 'read-failed': 'Read failed', 'needs-review': 'Needs review' };
+      return labels[status] || status;
+    }
+
+    function GuidePlanBlock({
+      plan, lang, busy, selectedIds, setSelectedIds, selectionDirty, advanced,
+      onConfirm, onCancel, onRevoke, onReject, onRetry, onSelectPreview, onUndoPreview, onAccept,
+    }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      const items = plan.items || [];
+      const hasSuccess = items.some((item) => ['success', 'reverted'].includes(item.status));
+      const unfinished = items.some((item) => ['failed', 'pending', 'conflict', 'needs-review'].includes(item.status));
+      const canPreview = plan.status === 'previewed';
+      const confirming = canPreview && plan.ready !== false && (plan.clarifications || []).length === 0;
+      const agentPending = plan.status === 'pending-owner';
+      return h('section', { className: 'soulheart-source-card', id: 'soulheart-guide-plan', 'aria-live': 'polite' },
+        h('div', { className: 'soulheart-guide-head' },
+          h('h3', { className: 'soulheart-source-title' }, guideLocalized(plan.title, lang) || L('方案预览', 'Plan preview')),
+          h('span', { className: 'soulheart-guide-pill' }, guidePlanStatus(plan, lang))),
+        plan.summary ? h('p', { className: 'soulheart-source-copy' }, guideLocalized(plan.summary, lang)) : null,
+        plan.agentPreference ? h('p', { className: 'soulheart-source-copy' }, `${L('Agent 的偏好：', 'Agent preference: ')}${plan.agentPreference}`) : null,
+        (plan.alternatives || []).length > 0 ? h('div', { className: 'soulheart-source-copy' },
+          h('strong', null, L('替代方案：', 'Alternatives: ')),
+          h('ul', { className: 'soulheart-list' }, plan.alternatives.map((entry, index) => h('li', { key: index }, entry)))) : null,
+        items.length > 0 ? h('ul', { className: 'soulheart-list' }, items.map((item) => h('li', {
+          key: item.id, id: `guide-plan-row-${item.id}`,
+        },
+          canPreview ? h('label', { className: 'soulheart-guide-inline', style: { display: 'flex' } },
+            h('input', {
+              type: 'checkbox', id: `guide-plan-item-${item.id}`, checked: selectedIds.includes(item.id), disabled: busy,
+              onChange: (event) => {
+                const checked = Boolean(event.target.checked);
+                setSelectedIds((previous) => checked ? [...new Set([...previous, item.id])] : previous.filter((id) => id !== item.id));
+              },
+            }),
+            h('span', null, `${guideLocalized(item.label, lang) || item.action} · ${guideTargetSummary(item, lang)} · ${guideItemStatus(item.status, lang)}`)) :
+            h('span', null, `${guideLocalized(item.label, lang) || item.action} · ${guideTargetSummary(item, lang)} · ${guideItemStatus(item.status, lang)}`),
+          item.error ? h('span', { className: 'soulheart-guide-pill' }, item.error) : null,
+          advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({
+            module: item.module, action: item.action, target: item.target, status: item.status,
+            baseRevision: item.baseRevision, dependsOn: item.dependsOn, authorization: item.authorization, error: item.error, result: item.result,
+          }, null, 2)) : null))) : null,
+        (plan.blocked || []).length > 0 ? h('p', { className: 'soulheart-source-copy' },
+          `${L('已暂停/阻断：', 'Paused/blocked: ')}${plan.blocked.map((entry) => `${entry.module || ''} ${entry.reason || entry.code || ''}`).join('；')}`) : null,
+        (plan.retained || []).length > 0 && advanced ? h('p', { className: 'soulheart-source-copy' },
+          `${L('保留项：', 'Retained: ')}${plan.retained.map((entry) => `${entry.module || ''} ${entry.reason || ''}`).join('；')}`) : null,
+        (plan.unauthorized || []).length > 0 && advanced ? h('p', { className: 'soulheart-source-copy' },
+          `${L('未授权项（不会随方案启用）：', 'Not authorized (not enabled by this plan): ')}${plan.unauthorized.map((entry) => entry.capability || entry.module).join('、')}`) : null,
+        h('div', { className: 'soulheart-actions' },
+          canPreview && !confirming ? h('span', { className: 'soulheart-guide-pill' }, L('先回答关键问题', 'Answer the key questions first')) : null,
+          canPreview && selectionDirty ? h('button', {
+            type: 'button', id: 'guide-plan-select', className: 'soulheart-button', disabled: busy || selectedIds.length === 0,
+            onClick: () => onSelectPreview(plan.planId, selectedIds),
+          }, L('更新所选预览', 'Preview selected items')) : null,
+          confirming ? h('button', {
+            type: 'button', id: 'guide-plan-confirm', className: 'soulheart-button', disabled: busy || selectionDirty || selectedIds.length === 0,
+            onClick: () => onConfirm(plan.planId),
+          }, L('确认写入所选项目', 'Confirm selected items')) : null,
+          canPreview ? h('button', {
+            type: 'button', id: 'guide-plan-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+            onClick: () => onCancel(plan.planId),
+          }, L('取消预览', 'Cancel preview')) : null,
+          canPreview ? h('button', {
+            type: 'button', id: 'guide-plan-revoke', className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+            onClick: () => onRevoke(plan.planId),
+          }, L('撤回本次确认许可', 'Withdraw this confirmation')) : null,
+          agentPending ? h('button', {
+            type: 'button', id: 'guide-plan-accept', className: 'soulheart-button', disabled: busy,
+            onClick: () => onAccept(plan.planId),
+          }, L('由我确认这份提案', 'I confirm this proposal')) : null,
+          agentPending ? h('button', {
+            type: 'button', id: 'guide-plan-reject', className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+            onClick: () => onReject(plan.planId),
+          }, L('拒绝，不写入', 'Reject without writing')) : null,
+          !canPreview && !agentPending && unfinished && plan.ready !== false && plan.status !== 'expired' && plan.status !== 'revoked' && plan.status !== 'superseded' && plan.status !== 'cancelled' && plan.status !== 'undone' ? h('button', {
+            type: 'button', id: 'guide-plan-retry', className: 'soulheart-button', disabled: busy,
+            onClick: () => onRetry(plan.planId),
+          }, L('只重试未完成项', 'Retry unfinished items only')) : null,
+          hasSuccess && ['applied', 'partial', 'failed', 'partially-undone', 'needs-review'].includes(plan.status) ? h('button', {
+            type: 'button', id: 'guide-plan-undo-preview', className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+            onClick: () => onUndoPreview(plan.planId),
+          }, L('查看分项回退影响', 'Preview itemised undo')) : null));
+    }
+
+    function GuidePanel({ t, lang, data, call, onGo }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      const scope = data?.diaryContext ? {
+        workspaceId: data.diaryContext.workspaceId,
+        sessionId: data.diaryContext.sessionId,
+        contextAudience: 'owner',
+      } : null;
+      const scopeKey = scope ? `${scope.workspaceId}\u0000${scope.sessionId}` : 'none';
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [mode, setMode] = React.useState('normal');
+      const [section, setSection] = React.useState('first');
+      const [refreshTick, setRefreshTick] = React.useState(0);
+      const [plan, setPlan] = React.useState(null);
+      const [selectedIds, setSelectedIds] = React.useState([]);
+      const [undo, setUndo] = React.useState(null);
+      const [undoSelectedIds, setUndoSelectedIds] = React.useState([]);
+      const [onboardingMode, setOnboardingMode] = React.useState('preset');
+      const [preset, setPreset] = React.useState('minimal');
+      const [onboardCaps, setOnboardCaps] = React.useState([]);
+      const [scenarioIds, setScenarioIds] = React.useState([]);
+      const [onboardingSuggestion, setOnboardingSuggestion] = React.useState(null);
+      const [timeZone, setTimeZone] = React.useState(() => {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+      });
+      const [allowedSources, setAllowedSources] = React.useState([]);
+      const [scan, setScan] = React.useState(null);
+      const [candidateSources, setCandidateSources] = React.useState([]);
+      const [candidatePrefs, setCandidatePrefs] = React.useState([]);
+      const [selectedCandidates, setSelectedCandidates] = React.useState([]);
+      const [sourceDraft, setSourceDraft] = React.useState({ label: '', key: '', text: '' });
+      const [prefDraft, setPrefDraft] = React.useState('');
+      const [adoptionPreview, setAdoptionPreview] = React.useState(null);
+      const [adoptionRoutine, setAdoptionRoutine] = React.useState({ mode: 'keep', sleepAt: '', wakeAt: '' });
+      const [memoryMode, setMemoryMode] = React.useState('keep-external');
+      const [wishText, setWishText] = React.useState('');
+      const [answers, setAnswers] = React.useState({});
+      const [wishModules, setWishModules] = React.useState(['routine', 'persona']);
+      const [wishRoutine, setWishRoutine] = React.useState({ sleepAt: '23:30', wakeAt: '07:30' });
+      const [wishPreference, setWishPreference] = React.useState('');
+      const [feedbackText, setFeedbackText] = React.useState('以后别这样了');
+      const [feedbackReason, setFeedbackReason] = React.useState('');
+      const [feedbackResult, setFeedbackResult] = React.useState(null);
+      const [feedbackCandidateId, setFeedbackCandidateId] = React.useState('');
+      const [exitPreview, setExitPreview] = React.useState(null);
+      const [exitRestore, setExitRestore] = React.useState(true);
+      const [exitConfirm, setExitConfirm] = React.useState(false);
+      const [exportText, setExportText] = React.useState('');
+
+      React.useEffect(() => {
+        let alive = true;
+        setError('');
+        if (!view) setLoading(true);
+        const payload = data?.diaryContext ? {
+          workspaceId: data.diaryContext.workspaceId, sessionId: data.diaryContext.sessionId, contextAudience: 'owner',
+        } : {};
+        Promise.resolve().then(() => call('integration.view', payload)).then((result) => {
+          if (!alive) return;
+          if (!result?.ok) {
+            setError(`${L('无法读取引导状态', 'Could not read guide state')} (${result?.code || 'unknown'})`);
+            setLoading(false);
+            return;
+          }
+          setView(result);
+          setLoading(false);
+        }).catch((err) => {
+          if (!alive) return;
+          setError(err instanceof Error ? err.message : String(err));
+          setLoading(false);
+        });
+        return () => { alive = false; };
+      }, [call, scopeKey, refreshTick, lang]);
+
+      const refresh = () => setRefreshTick((value) => value + 1);
+      const callIntegration = async (method, payload = {}) => await call(`integration.${method}`, { ...payload, ...(scope || {}) });
+      const applyPlanResult = (result) => {
+        if (result?.plan) {
+          setPlan(result.plan);
+          setSelectedIds((result.plan.items || []).filter((item) => item.selected !== false).map((item) => item.id));
+        }
+      };
+      async function act(method, payload = {}, okMessage = '', options = {}) {
+        if (busy) return null;
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await callIntegration(method, payload);
+          applyPlanResult(result);
+          if (!result?.ok) {
+            if (result?.plan) setError(L('方案尚未全部完成，请按分项状态继续或查看冲突。', 'The plan did not fully complete. Continue from the item states or review conflicts.') + (result.code ? ` (${result.code})` : ''));
+            else setError(`${L('操作未完成', 'Action did not complete')} (${result?.code || 'unknown'})`);
+          } else if (okMessage) setNotice(okMessage);
+          if (options.after) await options.after(result);
+          if (options.refresh !== false) refresh();
+          return result;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+          return null;
+        } finally { setBusy(false); }
+      }
+
+      const planItemIds = plan ? (plan.items || []).filter((item) => item.selected !== false).map((item) => item.id) : [];
+      const selectionDirty = planItemIds.length > 0 && (selectedIds.length !== planItemIds.length || planItemIds.some((id) => !selectedIds.includes(id)));
+
+      async function copyText(text, label) {
+        try {
+          if (!globalThis.navigator?.clipboard?.writeText) throw new Error('clipboard unavailable');
+          await globalThis.navigator.clipboard.writeText(text);
+          setNotice(L(`${label}已复制。`, `${label} copied.`));
+          setError('');
+        } catch {
+          setError(L('浏览器未允许自动复制，请手动选择文本复制。', 'The browser did not allow copying. Select the text and copy it manually.'));
+        }
+      }
+
+      function onboardingPayload(extra = {}) {
+        const modeValue = extra.mode ?? onboardingMode;
+        return {
+          mode: modeValue,
+          presetId: modeValue === 'forYou' ? 'custom' : preset,
+          capabilityIds: modeValue === 'forYou' ? undefined : (preset === 'custom' ? onboardCaps : undefined),
+          scenarioIds, timeZone, ...extra,
+        };
+      }
+      async function previewPreset(id) {
+        setPreset(id); setOnboardingMode('preset'); setOnboardingSuggestion(null);
+        await act('onboardingPreview', {
+          mode: 'preset', presetId: id, capabilityIds: id === 'custom' ? onboardCaps : undefined, timeZone,
+        }, '', { refresh: false, after: (result) => { if (result?.ok) setOnboardingSuggestion(result); } });
+      }
+      async function previewForYou() {
+        setOnboardingMode('forYou'); setOnboardingSuggestion(null);
+        await act('onboardingPreview', { mode: 'forYou', scenarioIds, timeZone }, '', { refresh: false, after: (result) => { if (result?.ok) setOnboardingSuggestion(result); } });
+      }
+      async function generateOnboardingPlan() {
+        await act('onboardingPlan', onboardingPayload(), L('已生成可编辑方案，确认前没有写入业务状态。', 'An editable plan is ready. No business state was written before confirmation.'), { refresh: false });
+      }
+      async function addCapability(id) {
+        await act('onboardingPlan', { mode: 'add', capabilityId: id, timeZone }, L('已生成单项添加方案，确认前不会写入。', 'A one-capability plan is ready; nothing is written before confirmation.'), { refresh: false });
+      }
+      async function skipOnboarding() {
+        await act('onboardingSkip', {}, L('已跳过引导；插件入口仍可用。', 'Guide skipped; the plugin entries remain available.'), { refresh: false });
+        setOnboardingSuggestion(null);
+      }
+      async function reopenOnboarding() {
+        await act('onboardingReopen', {}, L('引导已重新打开，未重新初始化模块或清空历史。', 'Guide reopened without reinitialising modules or clearing history.'), { refresh: false });
+      }
+      async function updatePlanSelection(planId, ids) {
+        if (ids.length === 0) { setError(L('至少选择一项。', 'Select at least one item.')); return; }
+        await act('planSelectionPreview', { planId, itemIds: ids }, L('已按新的勾选重新计算预览，旧方案失效。', 'The preview was recalculated from the new selection; the old plan is invalid.'), { refresh: false });
+      }
+      async function confirmPlan(planId) {
+        const result = await act('planApply', { planId, confirm: true }, L('所选项目已写入并回读；重复确认不会重复执行。', 'Selected items were written and read back; confirming again does not replay them.'));
+        if (result?.ok && plan?.kind && ['onboarding', 'capability'].includes(plan.kind)) {
+          setOnboardingSuggestion(null);
+        }
+      }
+      async function cancelPlan(planId) {
+        await act('planCancel', { planId }, L('预览已取消，未写入业务状态。', 'Preview cancelled; no business state was written.'), { refresh: false });
+        setPlan(null); setSelectedIds([]); setUndo(null);
+      }
+      async function revokePlan(planId) {
+        await act('planRevoke', { planId }, L('本次确认许可已撤回；该预览不能再次确认。', 'This confirmation permission was withdrawn; the preview cannot be confirmed.'), { refresh: false });
+        setPlan(null); setSelectedIds([]); setUndo(null);
+      }
+      async function rejectPlan(planId) {
+        const result = await act('planReject', { planId, confirm: true }, L('已拒绝这份提案，未写入业务状态。', 'Proposal rejected; no business state was written.'), { refresh: false });
+        if (result?.ok) { setPlan(null); setSelectedIds([]); }
+      }
+      async function acceptAgentPlan(planId) {
+        await act('planApply', { planId, confirm: true }, L('已由你确认并应用这份提案；仍可逐项回退。', 'You confirmed and applied this proposal; itemised undo is still available.'));
+      }
+      async function loadUndoPreview(planId) {
+        const result = await callIntegration('planUndoPreview', { planId });
+        if (!result?.ok) { setError(`${L('无法预览回退', 'Could not preview undo')} (${result?.code || 'unknown'})`); return; }
+        setUndo(result);
+        setUndoSelectedIds((result.items || []).filter((item) => item.status === 'available').map((item) => item.itemId));
+        setNotice('');
+      }
+      async function previewUndo(planId) {
+        if (busy) return;
+        setBusy(true); setError('');
+        try { await loadUndoPreview(planId); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); }
+      }
+      async function applyUndo() {
+        if (!undo || undoSelectedIds.length === 0) return;
+        const result = await act('planUndoApply', { planId: undo.planId, itemIds: undoSelectedIds, confirm: true }, L('已回退所选项目；新写的日记、记忆、学习笔记和独立经历不受影响。', 'Selected items were reverted; newly written diaries, memories, learning notes and independent experiences stay intact.'));
+        if (result?.plan) setPlan(result.plan);
+        setUndo(null); setUndoSelectedIds([]);
+      }
+      async function previewWishFromText(answersToUse = answers) {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const payloadAnswers = { ...answersToUse };
+          if (payloadAnswers.routineShiftMinutes !== undefined && payloadAnswers.routineShiftMinutes !== '') {
+            payloadAnswers.routineShiftMinutes = Number(payloadAnswers.routineShiftMinutes);
+          }
+          const result = await callIntegration('wishPreview', { text: wishText, answers: payloadAnswers, timeZone });
+          if (result?.code === 'feedback-intent') {
+            setNotice(L('这是一句“以后别这样了”，请到下方定位具体对象；不会一口气关闭模块。', 'That sounds like “don’t do that again”. Use the feedback locator below; no modules are disabled wholesale.'));
+            return;
+          }
+          if (result?.code === 'wish-undo-intent') {
+            const candidates = [...(plan ? [plan] : []), ...((view?.plans) || [])]
+              .filter((entry) => (entry.items || []).some((item) => item.status === 'success'));
+            if (candidates.length === 0) { setError(L('没有可回退的最近许愿。', 'There is no applied wish to undo.')); return; }
+            await loadUndoPreview(candidates[0].planId);
+            return;
+          }
+          if (result?.plan) {
+            setPlan(result.plan);
+            setSelectedIds((result.plan.items || []).filter((item) => item.selected !== false).map((item) => item.id));
+            setUndo(null);
+          }
+          if (!result?.ok) setError(`${L('无法生成方案', 'Could not create plan')} (${result?.code || 'unknown'})`);
+          else if (result.plan?.clarifications?.length > 0) setNotice(L('请先回答影响结果的关键问题，再重新预览。', 'Answer the key questions that affect the result, then preview again.'));
+          else if (result.plan) setNotice(L('方案已生成；确认前不会写入。', 'Plan ready; nothing is written before confirmation.'));
+          refresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function submitWishForm() {
+        await act('wishFormPreview', {
+          selectedModules: wishModules,
+          routine: { ...wishRoutine, timeZone },
+          preference: { text: wishPreference, scope: 'global' },
+          timeZone,
+        }, '', { refresh: false });
+      }
+      async function locateFeedback() {
+        setFeedbackResult(null); setFeedbackCandidateId('');
+        const result = await act('feedbackCandidates', { text: feedbackText }, '', {
+          refresh: false,
+          after: (value) => {
+            if (!value?.ok) return;
+            setFeedbackResult(value);
+            setFeedbackCandidateId(value.selected?.id || '');
+            if (value.candidates?.length === 0) setNotice(guideLocalized(value.message, lang));
+          },
+        });
+        return result;
+      }
+      async function actOnFeedback() {
+        if (!feedbackCandidateId) { setError(L('请先只选择一个对象。', 'Select exactly one target first.')); return; }
+        const result = await act('feedbackAct', { candidateId: feedbackCandidateId, confirm: true }, L('只处理了所选的那一项，未关闭其它模块。', 'Only the selected item was acted on; no other module was closed.'), { refresh: false });
+        if (result?.requiresUndoPreview) await loadUndoPreview(result.planId);
+        else refresh();
+      }
+      async function recordFeedback() {
+        if (!feedbackCandidateId) { setError(L('请先只选择一个对象。', 'Select exactly one target first.')); return; }
+        await act('feedbackRecord', {
+          targetId: feedbackCandidateId, reason: feedbackReason || feedbackText, explicit: true,
+        }, '', { after: (result) => {
+          if (!result?.ok) return;
+          if (result.suggestion) {
+            setNotice(result.suggestion.visibleProactively
+              ? L('已生成可解释建议，并通过 G 的授权、静默与频率检查后显示。未自动改配置。', 'An explainable suggestion was generated and shown through G’s authorization, quiet and frequency checks. No configuration was changed automatically.')
+              : L('建议已记录，但 G 当前不投递（未启用、静默或频率限制）；不会主动显示，也没有改配置。', 'The suggestion was recorded, but G did not deliver it (off, quiet or rate-limited); it is not shown proactively and nothing was reconfigured.'));
+          } else setNotice(L('已记录这次明确反馈；尚未达到重复阈值，或该规则已被忽略/不再建议。', 'Explicit feedback recorded; the repeat threshold is not met, or this rule is ignored/muted.'));
+        } });
+      }
+      async function resolveSuggestion(id, action) {
+        const method = action === 'mute' ? 'feedbackMute' : 'feedbackIgnore';
+        await act(method, { suggestionId: id, confirm: true },
+          action === 'mute' ? L('以后不再就这一项生成建议；配置与授权未改。', 'No more suggestions for this item; configuration and grants are unchanged.') : L('已忽略这条建议；配置与授权未改。', 'Suggestion ignored; configuration and grants are unchanged.'),
+          { refresh: false });
+        refresh();
+      }
+      async function runAdoptionScan() {
+        await act('adoptionScan', { allowedSources }, '', { refresh: false, after: (result) => { if (result?.ok) setScan(result); } });
+      }
+      function candidatePayload() {
+        return {
+          sources: candidateSources, preferences: candidatePrefs,
+        };
+      }
+      async function previewAdoption() {
+        await act('adoptionPreview', {
+          personaCandidate: candidatePayload(), selectedCandidateIds: selectedCandidates,
+          routine: { ...adoptionRoutine, timeZone }, memoryMode, timeZone,
+        }, '', { refresh: false, after: (result) => { if (result?.ok) setAdoptionPreview(result); } });
+      }
+      async function makeAdoptionPlan() {
+        const result = await act('adoptionPlan', {
+          personaCandidate: candidatePayload(), selectedCandidateIds: selectedCandidates,
+          routine: { ...adoptionRoutine, timeZone }, memoryMode, timeZone,
+        }, '', { refresh: false, after: (value) => {
+          if (value?.responsibility) setAdoptionPreview((previous) => ({ ...(previous || {}), responsibility: value.responsibility, memory: value.memory, personaDiff: value.personaDiff }));
+        } });
+        if (result?.ok && !result.plan) setNotice(L('没有需要写入的新项，旧人设与历史保持原状。', 'Nothing new to write; the existing persona and history stay as they are.'));
+      }
+      function addCandidateSource() {
+        const label = sourceDraft.label.trim(); const textValue = sourceDraft.text.trim();
+        if (!label || !textValue) { setError(L('请填写来源名称和原文；不确定的来源不会套用模板。', 'Provide a source label and text; unrelated templates are never applied.')); return; }
+        const id = `ui-src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setCandidateSources((previous) => [...previous, {
+          candidateId: id, label, key: sourceDraft.key.trim() || label, text: textValue, scope: 'global', priority: 100,
+        }]);
+        setSelectedCandidates((previous) => previous.filter((entry) => entry !== id));
+        setSourceDraft({ label: '', key: '', text: '' });
+        setError('');
+      }
+      function addCandidatePref() {
+        const value = prefDraft.trim();
+        if (!value) { setError(L('请填写一条想加入的表达偏好。', 'Enter an expression preference to add.')); return; }
+        const id = `ui-pref-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setCandidatePrefs((previous) => [...previous, { candidateId: id, text: value, scope: 'global' }]);
+        setPrefDraft(''); setError('');
+      }
+      function toggleCandidate(id, checked) {
+        setSelectedCandidates((previous) => checked ? [...new Set([...previous, id])] : previous.filter((entry) => entry !== id));
+      }
+      async function exportExitData() {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await callIntegration('exitExport', {});
+          if (!result?.ok) { setError(`${L('导出失败', 'Export failed')} (${result?.code || 'unknown'})`); return; }
+          const pretty = JSON.stringify(result.document, null, 2);
+          setExportText(pretty);
+          setNotice(L('退出前导出已生成；请把保存的 JSON 留在你能找到的位置。它不会删除本机数据。', 'Exit export generated. Keep the JSON somewhere you can find it; it does not delete local data.'));
+          try {
+            const blob = new Blob([pretty], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url; anchor.download = 'soulheart-exit-export.json'; anchor.rel = 'noopener';
+            document.body.appendChild(anchor); anchor.click(); anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch { /* the text area below still provides a manual path */ }
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function previewExit() {
+        await act('exitPreview', { restoreConfig: exitRestore }, '', { refresh: false, after: (result) => { if (result?.ok) setExitPreview(result); } });
+      }
+      async function applyExit() {
+        if (!exitConfirm) { setError(L('请先勾选确认：停止后续注入与心海所属活动，且不会自动删库。', 'First confirm that future injection and Soulheart-owned activities stop without deleting data.')); return; }
+        const result = await act('exitApply', { confirm: true, restoreConfig: exitRestore }, '', { refresh: false });
+        setExitConfirm(false);
+        if (result) setExitPreview(null);
+        refresh();
+      }
+      async function resumeAfterExit() {
+        await act('exitResume', { confirm: true }, L('引导已重新打开；此前撤回的授权不会恢复。', 'Guide reopened; previously revoked grants are not restored.'));
+      }
+
+      if (loading && !view) return h('div', { id: 'soulheart-tab-guide', role: 'tabpanel', 'aria-labelledby': 'soulheart-tab-button-guide' }, h('p', { className: 'soulheart-section-sub' }, L('正在读取引导与当前模块状态…', 'Reading the guide and current module state…')));
+      if (!view && error) return h('div', { id: 'soulheart-tab-guide', role: 'tabpanel', 'aria-labelledby': 'soulheart-tab-button-guide' },
+        h('div', { className: 'soulheart-migration-note', role: 'alert' }, error),
+        h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', onClick: refresh }, L('重试', 'Retry'))));
+      if (!view) return null;
+
+      const onboardingOpen = ['new', 'in_progress'].includes(view.onboarding.status);
+      const advanced = mode === 'advanced';
+      const sectionButton = (id, label) => h('button', {
+        type: 'button', id: `soulheart-tab-button-${id}`, className: 'soulheart-button', 'aria-pressed': section === id,
+        onClick: () => setSection(id),
+      }, label);
+      const onboardingPresetLabel = (id) => {
+        const found = (view.presets || []).find((entry) => entry.id === id);
+        return guideLocalized(found?.label, lang) || id;
+      };
+      const deliveryLabel = (delivery) => delivery === 'included'
+        ? L('随包提供', 'Included') : delivery === 'enable-on-demand' ? L('按需启用', 'Enable on demand') : L('添加卡片', 'Add a card');
+      const capabilityGo = (id) => {
+        if (!onGo) return;
+        const target = id === 'heartbeat' ? 'routine' : id === 'proactive' ? 'g' : id === 'autonomy' ? 'autonomy'
+          : id === 'life' ? 'life' : id === 'knowledge' ? 'j' : 'overview';
+        onGo(target);
+      };
+      const responsibility = adoptionPreview?.responsibility || plan?.responsibility || null;
+      const memoryState = adoptionPreview?.memory || plan?.memory || null;
+      const renderList = (items, labelFor) => items?.length
+        ? h('ul', { className: 'soulheart-list' }, items.map((entry, index) => h('li', { key: index }, labelFor(entry))))
+        : null;
+
+      return h('div', { id: 'soulheart-tab-guide', role: 'tabpanel', 'aria-labelledby': 'soulheart-tab-button-guide' },
+        h('div', { className: 'soulheart-guide-head' },
+          h('div', { className: 'soulheart-section-head' },
+            h('h2', { className: 'soulheart-section-title' }, L('一个入口，四段体验', 'One entry, four experiences')),
+            h('p', { className: 'soulheart-section-sub' }, L('先选一个最小起点，随时可反悔；接入旧鱼不重新初始化；退出不会清空数据。模式切换不改变业务行为。', 'Start minimal and stay able to undo; adopting preserves existing data; exit never clears data. Switching modes changes no behaviour.'))),
+          h('div', { className: 'soulheart-actions', role: 'group', 'aria-label': L('显示模式', 'Display mode') },
+            h('button', { type: 'button', id: 'guide-mode-normal', className: 'soulheart-button', 'aria-pressed': mode === 'normal', onClick: () => setMode('normal') }, L('普通模式', 'Normal')),
+            h('button', { type: 'button', id: 'guide-mode-advanced', className: 'soulheart-button', 'aria-pressed': mode === 'advanced', onClick: () => setMode('advanced') }, L('高级模式', 'Advanced')))),
+        h('nav', { className: 'soulheart-guide-sections', 'aria-label': L('引导的四段体验', 'Four guide sections') },
+          sectionButton('first', L('第一次使用 · 选起点', 'First use · start')),
+          sectionButton('protect', L('保护旧鱼 · 增量接入', 'Protect existing · adopt')),
+          sectionButton('wish', L('许愿与反悔', 'Wishes & undo')),
+          sectionButton('exit', L('长期使用与退出', 'Long-term use & exit'))),
+        error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !scope ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('当前工作区/会话作用域尚未就绪：可以查看静态说明，但扫描、预览与写入保持禁用。', 'The current workspace/session scope is not ready yet: static instructions are visible, while scan, preview and write stay disabled.')) : null,
+        plan ? h(GuidePlanBlock, {
+          plan, lang, busy: busy || !scope, selectedIds, setSelectedIds, selectionDirty, advanced: mode === 'advanced',
+          onConfirm: confirmPlan, onCancel: cancelPlan, onRevoke: revokePlan, onReject: rejectPlan, onRetry: confirmPlan,
+          onSelectPreview: updatePlanSelection, onUndoPreview: previewUndo, onAccept: acceptAgentPlan,
+        }) : null,
+        plan && (plan.clarifications || []).length > 0 ? h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('先回答影响结果的关键问题', 'Answer the key questions')),
+          ...(plan.clarifications || []).map((clarification) => {
+            const id = clarification.id; const field = clarification.field;
+            if (id === 'routine_time') return h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-clarify-routine-shift' }, guideLocalized(clarification.question, lang)),
+              h('div', { className: 'soulheart-guide-row' },
+                h('input', {
+                  id: 'guide-clarify-routine-shift', className: 'soulheart-input soulheart-guide-grow', type: 'number', min: -720, max: 720, step: 5,
+                  value: answers.routineShiftMinutes ?? '', placeholder: L('例如 30（分钟后移；负数提前）', 'e.g. 30 minutes later; negative means earlier'),
+                  onChange: (event) => setAnswers({ ...answers, routineShiftMinutes: event.target.value }),
+                })));
+            if (id === 'routine_subject' || id === 'persona_subject') {
+              const keyName = id === 'routine_subject' ? 'routineSubject' : 'personaSubject';
+              return h('div', { key: id },
+                h('label', { className: 'soulheart-field-label', htmlFor: `guide-clarify-${id}` }, guideLocalized(clarification.question, lang)),
+                h('select', {
+                  id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[keyName] ?? '',
+                  onChange: (event) => setAnswers({ ...answers, [keyName]: event.target.value }),
+                },
+                  h('option', { value: '' }, L('请选择', 'Choose')),
+                  h('option', { value: 'user' }, L('我 / 我们', 'Me / us')),
+                  h('option', { value: 'agent' }, L('她 / 心海', 'Her / Soulheart'))));
+            }
+            if (id === 'routine_timezone') return h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-clarify-timezone' }, guideLocalized(clarification.question, lang)),
+              h('input', {
+                id: 'guide-clarify-timezone', className: 'soulheart-input', type: 'text', value: answers.timeZone ?? timeZone,
+                onChange: (event) => setAnswers({ ...answers, timeZone: event.target.value }),
+              }));
+            if (id === 'routine_base') return h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-clarify-sleep' }, guideLocalized(clarification.question, lang)),
+              h('div', { className: 'soulheart-guide-row' },
+                h('input', { id: 'guide-clarify-sleep', className: 'soulheart-input soulheart-guide-grow', type: 'time', value: answers.sleepAt ?? '', onChange: (event) => setAnswers({ ...answers, sleepAt: event.target.value }) }),
+                h('input', { id: 'guide-clarify-wake', className: 'soulheart-input soulheart-guide-grow', type: 'time', value: answers.wakeAt ?? '', onChange: (event) => setAnswers({ ...answers, wakeAt: event.target.value }) })));
+            if (id === 'persona_text') return h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-clarify-persona-text' }, guideLocalized(clarification.question, lang)),
+              h('textarea', {
+                id: 'guide-clarify-persona-text', className: 'soulheart-guide-textarea', value: answers.personaText ?? '',
+                onChange: (event) => setAnswers({ ...answers, personaText: event.target.value }),
+              }));
+            return h('div', { key: id },
+              h('label', { className: 'soulheart-field-label', htmlFor: `guide-clarify-${id}` }, guideLocalized(clarification.question, lang)),
+              h('input', {
+                id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[field] ?? '',
+                onChange: (event) => setAnswers({ ...answers, [field]: event.target.value }),
+              }));
+          }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'guide-clarify-repreview', className: 'soulheart-button', disabled: busy || !scope, onClick: () => previewWishFromText(answers) }, L('带着回答重新预览', 'Preview again with answers')))) : null,
+        undo ? h('section', { className: 'soulheart-source-card', id: 'soulheart-guide-undo' },
+          h('h3', { className: 'soulheart-source-title' }, L('回退影响预览（只处理本次写入）', 'Undo impact (only this plan’s writes)')),
+          h('p', { className: 'soulheart-source-copy' }, guideLocalized(undo.summary, lang)),
+          h('ul', { className: 'soulheart-list' }, (undo.items || []).map((entry) => h('li', { key: entry.itemId },
+            (entry.status === 'available') ? h('label', { className: 'soulheart-guide-inline', style: { display: 'flex' } },
+              h('input', {
+                type: 'checkbox', id: `guide-undo-item-${entry.itemId}`, checked: undoSelectedIds.includes(entry.itemId), disabled: busy,
+                onChange: (event) => setUndoSelectedIds((previous) => event.target.checked ? [...new Set([...previous, entry.itemId])] : previous.filter((id) => id !== entry.itemId)),
+              }),
+              h('span', null, `${guideLocalized(entry.label, lang) || entry.action} · ${guideDiffStatus(entry.status, lang)} · ${entry.reason || ''}`)) :
+              h('span', null, `${guideLocalized(entry.label, lang) || entry.action} · ${guideDiffStatus(entry.status, lang)} · ${entry.reason || ''}`)))),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'guide-undo-confirm', className: 'soulheart-button', disabled: busy || undoSelectedIds.length === 0, onClick: applyUndo }, L('确认回退所选', 'Confirm selected undo')),
+            h('button', { type: 'button', id: 'guide-undo-close', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setUndo(null) }, L('关闭回退预览', 'Close undo preview')))) : null,
+        section === 'first' ? h('div', null,
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('还没安装？先拿到可复制的官方步骤', 'Not installed yet? Get copyable official steps')),
+            h('p', { className: 'soulheart-source-copy' }, L('插件未安装前无法接收口令。先由 DSH 官方入口或你按下面的短提示词操作；这是给宿主的安装请求，不是插件自安装能力。', 'Before installation the plugin cannot receive prompts. Use the DSH official entry or copy this short prompt; it asks the Host, not a self-installing plugin.')),
+            h('pre', { className: 'soulheart-guide-pre', id: 'guide-install-short-prompt' }, guideLocalized(view.install.shortPrompt, lang)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-copy-install-prompt', className: 'soulheart-button', onClick: () => copyText(guideLocalized(view.install.shortPrompt, lang), L('安装短提示词', 'Install prompt')) }, L('复制安装短提示词', 'Copy install prompt')),
+              h('button', { type: 'button', id: 'guide-copy-uninstall-command', className: 'soulheart-button soulheart-button-quiet', onClick: () => copyText(view.install.uninstallCommand, L('卸载命令', 'Uninstall command')) }, L('复制官方卸载命令', 'Copy official uninstall command'))),
+            h('pre', { className: 'soulheart-guide-pre' }, view.install.uninstallCommand),
+            h('ul', { className: 'soulheart-list' }, ...(guideLocalized(view.install.verifySteps, lang) || []).map((entry, index) => h('li', { key: index }, entry))),
+            h('p', { className: 'soulheart-source-copy' }, L('安装后回到本页；跳过后入口仍可用，重新打开只读取当前状态，不重复初始化。', 'After installing, return here. Skipping keeps entries usable; reopening reads current state without reinitialising.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-copy-post-install-prompt', className: 'soulheart-button', onClick: () => copyText(guideLocalized(view.install.postInstallPrompt, lang), L('安装后核对提示词', 'Post-install prompt')) }, L('复制安装后核对提示词', 'Copy post-install prompt')))),
+          !onboardingOpen && scope ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, view.onboarding.status === 'skipped' ? L('已跳过引导', 'Guide skipped') : L('引导已完成', 'Guide completed')),
+            h('p', { className: 'soulheart-source-copy' }, L('插件入口仍可用；当前状态与历史保持。重新打开会先读取现在，不初始化或清空。', 'Plugin entries remain available; current state and history stay. Reopening reads the present without initialising or clearing.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-reopen', className: 'soulheart-button', disabled: busy || !scope, onClick: reopenOnboarding }, L('重新打开引导', 'Reopen guide')))) : null,
+          onboardingOpen ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('先选一个能独立用的起点', 'Choose one independently usable start')),
+            h('p', { className: 'soulheart-source-copy' }, L('先看场景，不必懂模块编号。每一张卡片都写明会发生什么、需要什么权限、怎么停。', 'Start from a scenario, not module letters. Each card states what happens, what permission it needs and how to stop.')),
+            h('div', { className: 'soulheart-guide-grid' }, (view.scenarios || []).map((scenario) => h('article', { className: 'soulheart-guide-card', key: scenario.id },
+              h('h4', null, guideLocalized(scenario.label, lang)),
+              h('p', null, guideLocalized(scenario.summary, lang)),
+              h('ul', { className: 'soulheart-list' }, ...(guideLocalized(scenario.outcomes, lang) || []).map((entry, index) => h('li', { key: index }, entry))),
+              h('p', null, `${L('权限：', 'Permission: ')}${(guideLocalized(scenario.permissions, lang) || []).join(' ')}`),
+              h('p', null, `${L('怎么停：', 'How to stop: ')}${guideLocalized(scenario.stop, lang)}`),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', {
+                  type: 'checkbox', id: `guide-scenario-${scenario.id}`, checked: scenarioIds.includes(scenario.id), disabled: busy || !scope,
+                  onChange: (event) => setScenarioIds((previous) => event.target.checked ? [...new Set([...previous, scenario.id])] : previous.filter((id) => id !== scenario.id)),
+                }),
+                L('作为“你看着办”的参考', 'Use for “you decide”'))))),
+            h('h4', { className: 'soulheart-guide-subhead' }, L('四种起点（可切换，不更改历史）', 'Four starts (switchable without changing history)')),
+            h('div', { className: 'soulheart-actions', role: 'group', 'aria-label': L('起点', 'Start presets') },
+              ...(view.presets || []).map((entry) => h('button', {
+                type: 'button', id: `guide-preset-${entry.id}`, className: 'soulheart-button', 'aria-pressed': preset === entry.id && onboardingMode === 'preset',
+                disabled: busy || !scope, onClick: () => previewPreset(entry.id),
+              }, onboardingPresetLabel(entry.id)))),
+            preset === 'custom' && onboardingMode === 'preset' ? h('div', { className: 'soulheart-actions' },
+              ...[['routine', L('保存 A 作息', 'Save A routine')], ['persona', L('保存一条表达偏好', 'Save one expression preference')]].map(([id, label]) => h('label', { className: 'soulheart-guide-inline', key: id },
+                h('input', {
+                  type: 'checkbox', id: `guide-custom-${id}`, checked: onboardCaps.includes(id), disabled: busy || !scope,
+                  onChange: (event) => { setOnboardingSuggestion(null); setOnboardCaps((previous) => event.target.checked ? [...new Set([...previous, id])] : previous.filter((entry) => entry !== id)); },
+                }), label))) : null,
+            h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-timezone', style: { flex: '1 1 180px' } }, L('作息时区（浏览器自动检测，可改）', 'Routine time zone (detected, editable)')),
+              h('input', { id: 'guide-timezone', className: 'soulheart-input soulheart-guide-grow', value: timeZone, onChange: (event) => setTimeZone(event.target.value), disabled: busy || !scope })),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-plan-onboarding', className: 'soulheart-button', disabled: busy || !scope, onClick: generateOnboardingPlan }, L('生成可编辑待确认方案', 'Create editable plan')),
+              h('button', { type: 'button', id: 'guide-for-you', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: previewForYou }, L('你看着办（只生成建议）', 'You decide (suggestion only)')),
+              h('button', { type: 'button', id: 'guide-skip', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: skipOnboarding }, L('跳过引导', 'Skip guide'))),
+            onboardingSuggestion ? h('div', { className: 'soulheart-migration-note', id: 'guide-onboarding-suggestion' },
+              h('strong', null, L('可编辑建议（尚未写入）：', 'Editable suggestion (not written): ')),
+              onboardingSuggestion.noChange ? L('当前状态无需初始化；已有配置保留。', 'No initialisation is needed; existing configuration is retained.') :
+                (onboardingSuggestion.items || []).map((entry) => `${entry.module} ${guideLocalized(entry.label, lang)} ${entry.target?.sleepAt ? `${entry.target.sleepAt}–${entry.target.wakeAt}` : entry.target?.text || ''}`).join('；')) : null,
+            advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({
+              timeZone, preset, onboardingMode, selectedCapabilities: onboardCaps, scenarioIds,
+              onboardingStatus: view.onboarding, preview: onboardingSuggestion,
+            }, null, 2)) : null) : null,
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('随包提供、按需启用、添加卡片，是不同的事', 'Included, enable-on-demand and add-card are different things')),
+            h('p', { className: 'soulheart-source-copy' }, L('可以先用一项，日后再加。未选项不会新增授权或后台任务；未添加的卡片保持安静，不会反复提醒。', 'Use one now and add later. Unselected items add no grant or background task; unadded cards stay silent without repeated reminders.')),
+            h('div', { className: 'soulheart-guide-grid' }, (view.catalog || []).map((capability) => h('article', { className: 'soulheart-guide-card', key: capability.id, id: `guide-capability-${capability.id}` },
+              h('h4', null, guideLocalized(capability.label, lang)),
+              h('span', { className: 'soulheart-guide-pill' }, `${deliveryLabel(capability.delivery)} · ${capability.separateAuthorization ? L('需独立授权', 'Separate grant') : L('非独立授权项', 'No separate grant item')}`),
+              h('p', null, guideLocalized(capability.detail, lang)),
+              capability.paused ? h('p', null, `${L('暂停原因：', 'Paused because: ')}${capability.blockedReason}`) : null,
+              advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({
+                module: capability.module, requires: capability.requires, backgroundActivity: capability.backgroundActivity,
+                available: capability.available, paused: capability.paused, blockedReason: capability.blockedReason,
+              }, null, 2)) : null,
+              h('div', { className: 'soulheart-actions' },
+                ['routine', 'persona'].includes(capability.id) ? h('button', {
+                  type: 'button', id: `guide-add-${capability.id}`, className: 'soulheart-button', disabled: busy || !scope || capability.paused,
+                  onClick: () => addCapability(capability.id),
+                }, L('添加这项', 'Add this')) : null,
+                capability.delivery === 'enable-on-demand' && capability.module !== 'F/A' ? h('button', {
+                  type: 'button', id: `guide-go-${capability.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: !onGo || capability.paused,
+                  onClick: () => capabilityGo(capability.id),
+                }, L('前往原面板单独确认', 'Open its own panel')) : null,
+                capability.delivery === 'add-card' ? h('button', {
+                  type: 'button', id: `guide-go-${capability.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: !onGo || capability.paused,
+                  onClick: () => capabilityGo(capability.id),
+                }, L('去总览管理卡片', 'Manage cards in Overview')) : null,
+                capability.id === 'autonomy' ? h('button', {
+                  type: 'button', id: 'guide-go-autonomy', className: 'soulheart-button soulheart-button-quiet', disabled: !onGo || capability.paused,
+                  onClick: () => capabilityGo(capability.id),
+                }, L('前往自主面板单独确认', 'Open autonomy panel')) : null))))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('当前状态与单卡错误隔离', 'Current state and isolated card failures')),
+            h('p', { className: 'soulheart-source-copy' }, L('单卡读失败只影响这一项；其它独立项仍可操作。点“重试”只重新读取，不改变授权。', 'One failed card affects only that item; independent items remain usable. Retry rereads without changing grants.')),
+            h('div', { className: 'soulheart-guide-grid' }, (view.health || []).map((card) => h('article', { className: 'soulheart-guide-card', key: card.id, id: `guide-health-${card.id}` },
+              h('h4', null, card.id),
+              h('span', { className: 'soulheart-guide-pill' }, card.ok ? L('可读', 'Readable') : L('读失败/不可用', 'Read failed / unavailable')),
+              h('p', null, `${card.status}${card.code ? ` · ${card.code}` : ''}`),
+              !card.ok ? h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `guide-retry-${card.id}`, className: 'soulheart-button', disabled: busy, onClick: refresh }, L('重试读取', 'Retry read'))) : null,
+              advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ code: card.code, status: card.status, summary: card.summary }, null, 2)) : null))))) : null,
+        section === 'protect' ? h('div', null,
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('检查哪些来源：先获准，再读取', 'Choose sources: permission before reading')),
+            h('p', { className: 'soulheart-source-copy' }, L('未勾选的来源不会读取；拒绝后仍可在下面手动填写或选定副本。旧文件不会被修改或删除。', 'Unchecked sources are not read. After refusing you can still enter data or choose a copy manually. Old files are never changed or deleted.')),
+            h('div', { className: 'soulheart-guide-grid' }, (view.adoption?.sources || []).map((source) => h('label', { className: 'soulheart-guide-card', key: source.id },
+              h('span', { className: 'soulheart-guide-inline' },
+                h('input', {
+                  type: 'checkbox', id: `guide-adoption-source-${source.id}`, checked: allowedSources.includes(source.id), disabled: busy || !scope,
+                  onChange: (event) => setAllowedSources((previous) => event.target.checked ? [...new Set([...previous, source.id])] : previous.filter((id) => id !== source.id)),
+                }),
+                h('strong', null, guideLocalized(source.label, lang))),
+              h('p', null, `${L('范围：', 'Scope: ')}${guideLocalized(source.scope, lang)}`),
+              h('p', null, `${L('用途：', 'Purpose: ')}${guideLocalized(source.purpose, lang)}`)))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-adoption-scan', className: 'soulheart-button', disabled: busy || !scope, onClick: runAdoptionScan }, L('读取已勾选的来源', 'Read allowed sources'))),
+            scan ? h('div', { id: 'guide-adoption-scan-result', className: 'soulheart-source-stack' },
+              ...Object.entries(scan.results || {}).map(([id, result]) => h('div', { key: id, className: 'soulheart-migration-note' },
+                h('strong', null, id),
+                ` · ${guideDiffStatus(result.status, lang)}${result.reason ? ` · ${result.reason}` : ''}`,
+                result.status === 'ok' && result.sources ? h('p', { className: 'soulheart-source-copy' }, `${L('来源', 'Sources')} ${result.sources.length} · ${L('锁定', 'locked')} ${result.lockedSourceCount || 0}`) : null,
+                result.status === 'ok' && result.tasks ? h('p', { className: 'soulheart-source-copy' }, result.tasks.map((task) => `${task.title || task.id} (${task.status})`).join('；')) : null,
+                result.status === 'ok' && result.data ? h('p', { className: 'soulheart-source-copy' }, `${result.data.sleepAt}–${result.data.wakeAt} (${L('只读', 'read-only')})`) : null,
+                advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(result, null, 2)) : null)),
+              h('p', { className: 'soulheart-source-copy' }, guideLocalized(scan.note, lang))) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('原作息、心跳与定时任务：知道前提才接管', 'Routine, heartbeat and timers: prerequisites before takeover')),
+            h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-adoption-routine-mode', style: { flex: '1 1 180px' } }, L('A 作息接入方式', 'A routine adoption')),
+              h('select', {
+                id: 'guide-adoption-routine-mode', className: 'soulheart-input soulheart-guide-grow', value: adoptionRoutine.mode, disabled: busy || !scope,
+                onChange: (event) => setAdoptionRoutine({ ...adoptionRoutine, mode: event.target.value }),
+              },
+                h('option', { value: 'keep' }, L('保留现有 A 作息（默认）', 'Keep existing A routine (default)')),
+                h('option', { value: 'import-legacy' }, L('把旧 rhythm 作息复制为 A 配置', 'Copy legacy rhythm into A')),
+                h('option', { value: 'manual' }, L('手动填写新的 A 作息', 'Manually enter a new A routine')))),
+            adoptionRoutine.mode === 'manual' ? h('div', { className: 'soulheart-guide-row' },
+              h('input', { id: 'guide-adoption-routine-sleep', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('A 作息睡觉时间', 'A sleep time'), value: adoptionRoutine.sleepAt, disabled: busy || !scope, onChange: (event) => setAdoptionRoutine({ ...adoptionRoutine, sleepAt: event.target.value }) }),
+              h('input', { id: 'guide-adoption-routine-wake', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('A 作息起床时间', 'A wake time'), value: adoptionRoutine.wakeAt, disabled: busy || !scope, onChange: (event) => setAdoptionRoutine({ ...adoptionRoutine, wakeAt: event.target.value }) })) : null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-adoption-view-options', className: 'soulheart-button', disabled: busy || !scope, onClick: previewAdoption }, L('查看原状、依赖与接管选项', 'View current state, dependencies and takeover options'))),
+            responsibility ? h('div', { className: 'soulheart-source-stack' },
+              h('p', { className: 'soulheart-source-copy' }, guideLocalized(responsibility.heartbeatActivation.note, lang)),
+              h('p', { className: 'soulheart-migration-note' }, `${L('新心跳当前暂停：', 'New heartbeat paused: ')}${responsibility.heartbeatActivation.blockedReason}${responsibility.heartbeatActivation.manualVerificationRequired ? ` · ${L('需要人工核对', 'manual verification required')}` : ''}`),
+              h('ul', { className: 'soulheart-list' }, ...(responsibility.heartbeatActivation.manualSteps || []).map((step, index) => h('li', { key: index }, step))),
+              h('div', null, ...(responsibility.objects || []).map((entry) => {
+                const optionsText = (entry.options || []).map((option) => `${option.id}:${option.available ? L('可用', 'available') : (option.reason || L('不可用', 'unavailable'))}${option.requiresVerification ? L('（需人工核对）', ' (verify manually)') : ''}`).join('； ');
+                return h('div', { key: entry.id, className: 'soulheart-migration-note' },
+                  h('strong', null, guideLocalized(entry.label, lang)), ' · ', optionsText);
+              })),
+              advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(responsibility, null, 2)) : null) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('人设差异逐项预览：默认保留旧人设', 'Persona differences item by item: keep old by default')),
+            h('p', { className: 'soulheart-source-copy' }, L('来源不明时不会套模板覆盖；锁定段落不会被覆盖或解锁。你可以手动提供候选，也可以先检查再选择。', 'Unknown sources are never overwritten with a template, and locked sections stay locked. You may supply candidates manually or check first.')),
+            h('div', { className: 'soulheart-guide-grid' },
+              h('div', { className: 'soulheart-guide-card' },
+                h('h4', null, L('添加候选来源', 'Add candidate source')),
+                h('input', { id: 'guide-adoption-source-label', className: 'soulheart-input', placeholder: L('名称，例如“旧口吻”', 'Label, e.g. old voice'), value: sourceDraft.label, disabled: busy || !scope, onChange: (event) => setSourceDraft({ ...sourceDraft, label: event.target.value }) }),
+                h('input', { id: 'guide-adoption-source-key', className: 'soulheart-input', placeholder: L('段落 key（可选）', 'Section key (optional)'), value: sourceDraft.key, disabled: busy || !scope, onChange: (event) => setSourceDraft({ ...sourceDraft, key: event.target.value }) }),
+                h('textarea', { id: 'guide-adoption-source-text', className: 'soulheart-guide-textarea', placeholder: L('候选原文', 'Candidate text'), value: sourceDraft.text, disabled: busy || !scope, onChange: (event) => setSourceDraft({ ...sourceDraft, text: event.target.value }) }),
+                h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', id: 'guide-adoption-add-source', className: 'soulheart-button', disabled: busy || !scope, onClick: addCandidateSource }, L('加入候选来源', 'Add candidate source')))),
+              h('div', { className: 'soulheart-guide-card' },
+                h('h4', null, L('添加候选表达偏好', 'Add candidate preference')),
+                h('textarea', { id: 'guide-adoption-preference-text', className: 'soulheart-guide-textarea', placeholder: L('一条表达偏好', 'One expression preference'), value: prefDraft, disabled: busy || !scope, onChange: (event) => setPrefDraft(event.target.value) }),
+                h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', id: 'guide-adoption-add-preference', className: 'soulheart-button', disabled: busy || !scope, onClick: addCandidatePref }, L('加入候选偏好', 'Add candidate preference'))))),
+            h('div', { className: 'soulheart-actions' },
+              ...candidateSources.map((source) => h('label', { className: 'soulheart-guide-inline', key: source.candidateId },
+                h('input', { type: 'checkbox', id: `guide-candidate-${source.candidateId}`, checked: selectedCandidates.includes(source.candidateId), disabled: busy || !scope, onChange: (event) => toggleCandidate(source.candidateId, event.target.checked) }),
+                `${L('选入来源', 'Select source')}：${source.label}`,
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: () => { setCandidateSources((previous) => previous.filter((entry) => entry.candidateId !== source.candidateId)); setSelectedCandidates((previous) => previous.filter((entry) => entry !== source.candidateId)); } }, L('移除', 'Remove')))),
+              ...candidatePrefs.map((preference) => h('label', { className: 'soulheart-guide-inline', key: preference.candidateId },
+                h('input', { type: 'checkbox', id: `guide-candidate-${preference.candidateId}`, checked: selectedCandidates.includes(preference.candidateId), disabled: busy || !scope, onChange: (event) => toggleCandidate(preference.candidateId, event.target.checked) }),
+                `${L('选入偏好', 'Select preference')}：${preference.text.slice(0, 60)}`,
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: () => { setCandidatePrefs((previous) => previous.filter((entry) => entry.candidateId !== preference.candidateId)); setSelectedCandidates((previous) => previous.filter((entry) => entry !== preference.candidateId)); } }, L('移除', 'Remove'))))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-adoption-refresh', className: 'soulheart-button', disabled: busy || !scope, onClick: previewAdoption }, L('刷新差异并查看接入选项', 'Refresh differences and options')),
+              h('button', { type: 'button', id: 'guide-adoption-plan', className: 'soulheart-button', disabled: busy || !scope, onClick: makeAdoptionPlan }, L('生成逐项接入方案', 'Create itemised adoption plan'))),
+            adoptionPreview?.personaDiff?.length ? h('div', { id: 'guide-persona-diff', className: 'soulheart-source-stack' },
+              h('h4', { className: 'soulheart-guide-subhead' }, L('差异（勾选后才加入本次方案）', 'Differences (tick to include in this plan)')),
+              ...adoptionPreview.personaDiff.map((row) => h('label', { className: 'soulheart-guide-radio', key: row.candidateId },
+                h('input', {
+                  type: 'checkbox', id: `guide-diff-${row.candidateId}`, checked: selectedCandidates.includes(row.candidateId), disabled: busy || !scope || !row.selectable,
+                  onChange: (event) => toggleCandidate(row.candidateId, event.target.checked),
+                }),
+                h('span', null, `${row.kind === 'source' ? L('来源', 'Source') : L('偏好', 'Preference')}「${row.label}」 · ${guideDiffStatus(row.status, lang)}${row.reason ? ` (${row.reason})` : ''}${row.summary ? ` — ${row.summary}` : ''}`))),
+              advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(adoptionPreview.personaDiff, null, 2)) : null) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('记忆：读取、写入、注入分别由谁负责', 'Memory: who reads, writes and injects')),
+            h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'guide-adoption-memory-mode', style: { flex: '1 1 180px' } }, L('接入方式（不直接写外部库）', 'Adoption mode (never edits external stores)')),
+              h('select', { id: 'guide-adoption-memory-mode', className: 'soulheart-input soulheart-guide-grow', value: memoryMode, disabled: busy || !scope, onChange: (event) => setMemoryMode(event.target.value) },
+                h('option', { value: 'keep-external' }, L('沿用外部记忆', 'Keep external memory')),
+                h('option', { value: 'selected-copy' }, L('稍后用 H 导入我选定的副本', 'Import a selected copy via H later')),
+                h('option', { value: 'native-h' }, L('直接使用原生 H', 'Use native H')))),
+            h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', id: 'guide-open-h', className: 'soulheart-button soulheart-button-quiet', disabled: !onGo, onClick: () => onGo('h') }, L('打开 H 记忆面板', 'Open H memory panel'))),
+            h('div', { className: 'soulheart-guide-grid' }, (view.adoption?.memoryResponsibilities || []).map((row) => h('article', { className: 'soulheart-guide-card', key: row.id },
+              h('h4', null, guideLocalized(row.label, lang)),
+              h('p', null, `${L('读取：', 'Read: ')}${guideLocalized(row.readBy, lang)}`),
+              h('p', null, `${L('写入：', 'Write: ')}${guideLocalized(row.writeBy, lang)}`),
+              h('p', null, `${L('注入：', 'Inject: ')}${guideLocalized(row.injectBy, lang)}`),
+              h('p', null, `${L('未知：', 'Unknown: ')}${guideLocalized(row.unknown, lang)}`)))),
+            memoryState ? h('p', { className: 'soulheart-source-copy' }, `${L('本次选择：', 'This choice: ')}${guideLocalized(memoryState.note, lang)}`) : null,
+            advanced && memoryState ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(memoryState, null, 2)) : null)) : null,
+        section === 'wish' ? h('div', null,
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('一句话许愿（只支持说明中的确定性短句）', 'One-sentence wish (documented deterministic phrases only)')),
+            h('p', { className: 'soulheart-source-copy' }, L('自然语言交给宿主解释；没有模型时可用下面的表单完成同样的选择、预览、确认和回退。短句解析不声称是通用理解。', 'A capable Host may interpret natural language; without a model use the form below for the same choose/preview/confirm/undo. Short-phrase parsing is not general NLU.')),
+            h('textarea', {
+              id: 'guide-wish-text', className: 'soulheart-guide-textarea', value: wishText,
+              placeholder: L('例如：把我的作息调晚一点，再把她的表达改得简短些。', 'Example: move my routine later and make her expression shorter.'),
+              disabled: busy || !scope, onChange: (event) => setWishText(event.target.value),
+            }),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-wish-preview', className: 'soulheart-button', disabled: busy || !scope || !wishText.trim(), onClick: () => previewWishFromText() }, L('解析并预览为一个方案', 'Parse and preview one plan'))),
+            h('h4', { className: 'soulheart-guide-subhead' }, L('不靠模型的手动表单', 'Manual form without a model')),
+            h('div', { className: 'soulheart-actions' },
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', id: 'guide-wish-form-routine', checked: wishModules.includes('routine'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'routine'])] : previous.filter((id) => id !== 'routine')) }),
+                L('作息 A', 'Routine A')),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', id: 'guide-wish-form-persona', checked: wishModules.includes('persona'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'persona'])] : previous.filter((id) => id !== 'persona')) }),
+                L('表达偏好 I', 'Expression preference I'))),
+            h('div', { className: 'soulheart-guide-row' },
+              h('input', { id: 'guide-wish-routine-sleep', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('目标睡觉时间', 'Target sleep time'), value: wishRoutine.sleepAt, disabled: busy || !scope || !wishModules.includes('routine'), onChange: (event) => setWishRoutine({ ...wishRoutine, sleepAt: event.target.value }) }),
+              h('input', { id: 'guide-wish-routine-wake', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('目标起床时间', 'Target wake time'), value: wishRoutine.wakeAt, disabled: busy || !scope || !wishModules.includes('routine'), onChange: (event) => setWishRoutine({ ...wishRoutine, wakeAt: event.target.value }) }),
+              h('input', { id: 'guide-wish-preference', className: 'soulheart-input soulheart-guide-grow', type: 'text', 'aria-label': L('表达偏好', 'Expression preference'), placeholder: L('表达偏好文本', 'Expression preference text'), value: wishPreference, disabled: busy || !scope || !wishModules.includes('persona'), onChange: (event) => setWishPreference(event.target.value) })),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-wish-form-submit', className: 'soulheart-button', disabled: busy || !scope || wishModules.length === 0, onClick: submitWishForm }, L('手动生成一个跨模块预览', 'Preview one cross-module plan'))),
+            advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ phrases: view.phrases, wishText, answers, wishModules, wishRoutine, wishPreference, timeZone }, null, 2)) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('以后别这样了：先定位，再只改一项', 'Don’t do that again: locate first, then affect one item')),
+            h('p', { className: 'soulheart-source-copy' }, L('只查看当前行为、最近操作或你明确选中的提醒。多个可能对象会让你选；找不到就说明，不会一口气关闭所有模块。', 'Only current behaviour, recent operations or a reminder you explicitly select are checked. Several matches require your choice; no match is explained and nothing is disabled wholesale.')),
+            h('div', { className: 'soulheart-guide-row' },
+              h('input', { id: 'guide-feedback-text', className: 'soulheart-input soulheart-guide-grow', value: feedbackText, disabled: busy || !scope, onChange: (event) => setFeedbackText(event.target.value) }),
+              h('input', { id: 'guide-feedback-reason', className: 'soulheart-input soulheart-guide-grow', placeholder: L('可选：哪里让你不舒服', 'Optional: what was unhelpful'), value: feedbackReason, disabled: busy || !scope, onChange: (event) => setFeedbackReason(event.target.value) })),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-feedback-locate', className: 'soulheart-button', disabled: busy || !scope || !feedbackText.trim(), onClick: locateFeedback }, L('定位来源', 'Locate target'))),
+            feedbackResult ? h('div', { id: 'guide-feedback-result', className: 'soulheart-source-stack' },
+              h('p', { className: 'soulheart-source-copy' }, guideLocalized(feedbackResult.message, lang)),
+              (feedbackResult.candidates || []).map((candidate) => h('label', { className: 'soulheart-guide-radio', key: candidate.id },
+                h('input', { type: 'radio', name: 'guide-feedback-target', id: `guide-feedback-target-${candidate.id}`, checked: feedbackCandidateId === candidate.id, disabled: busy || !scope, onChange: () => setFeedbackCandidateId(candidate.id) }),
+                h('span', null, `${guideLocalized(candidate.label, lang)} · ${candidate.detail || candidate.actionLabel?.zh || ''}`))),
+              (feedbackResult.candidates || []).length > 0 ? h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'guide-feedback-act', className: 'soulheart-button', disabled: busy || !feedbackCandidateId, onClick: actOnFeedback }, L('只处理选中的这一项', 'Act on this one item only')),
+                h('button', { type: 'button', id: 'guide-feedback-record', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !feedbackCandidateId, onClick: recordFeedback }, L('记录这次明确不满（可能生成建议）', 'Record this explicit dissatisfaction'))) : null) : null,
+            (view.feedback?.suggestions || []).length > 0 ? h('div', { id: 'guide-feedback-suggestions' },
+              h('h4', { className: 'soulheart-guide-subhead' }, L('基于明确反馈的建议', 'Suggestions based on explicit feedback')),
+              ...(view.feedback.suggestions || []).slice(0, 6).map((suggestion) => h('article', { className: 'soulheart-guide-card', key: suggestion.id },
+                h('h4', null, `${guideLocalized(suggestion.label, lang)} · ${guideLocalized({ ignored: '已忽略', muted: '不再建议', delivered: '已通过 G 投递', gated: 'G 未投递', created: '已创建' }, lang)}`),
+                h('p', null, guideLocalized(suggestion.explanation, lang)),
+                suggestion.gateReason ? h('p', null, `${L('G 检查：', 'G check: ')}${suggestion.gateReason}`) : null,
+                ['delivered', 'gated', 'created'].includes(suggestion.status) ? h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `guide-suggestion-ignore-${suggestion.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: () => resolveSuggestion(suggestion.id, 'ignore') }, L('忽略', 'Ignore')),
+                  h('button', { type: 'button', id: `guide-suggestion-mute-${suggestion.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: () => resolveSuggestion(suggestion.id, 'mute') }, L('以后不再建议', 'Never suggest again'))) : null))) : null),
+          (view.agentProposals || []).length > 0 ? h('section', { className: 'soulheart-source-card', id: 'guide-agent-proposals' },
+            h('h3', { className: 'soulheart-source-title' }, L('Agent 的待确认提案', 'Agent proposals awaiting your decision')),
+            h('p', { className: 'soulheart-source-copy' }, L('Agent 可以表达偏好、协商并给替代方案，但不能确认、应用或否决你的直接停用、撤权、导出或管理数据。', 'The Agent may express preferences, negotiate and offer alternatives, but cannot confirm, apply, or veto your direct stop, revocation, export or data management.')),
+            ...(view.agentProposals || []).map((proposal) => h('article', { className: 'soulheart-guide-card', key: proposal.planId },
+              h('h4', null, guideLocalized(proposal.title, lang)),
+              h('p', null, guideLocalized(proposal.summary, lang)),
+              proposal.agentPreference ? h('p', null, `${L('偏好：', 'Preference: ')}${proposal.agentPreference}`) : null,
+              (proposal.alternatives || []).length ? h('p', null, `${L('替代方案：', 'Alternatives: ')}${proposal.alternatives.join(' / ')}`) : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `guide-proposal-accept-${proposal.planId}`, className: 'soulheart-button', disabled: busy || !scope, onClick: () => acceptAgentPlan(proposal.planId) }, L('由我确认应用', 'I confirm and apply')),
+                h('button', { type: 'button', id: `guide-proposal-reject-${proposal.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: () => rejectPlan(proposal.planId) }, L('拒绝', 'Reject')))))) : null,
+          (view.plans || []).length > 0 ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('最近方案（只保留最小历史）', 'Recent plans (minimal history only)')),
+            h('ul', { className: 'soulheart-list' }, ...(view.plans || []).slice(0, 8).map((entry) => h('li', { key: entry.planId },
+              h('button', {
+                type: 'button', id: `guide-plan-history-${entry.planId}`, className: 'soulheart-button soulheart-button-quiet',
+                onClick: async () => { setPlan(entry); setSelectedIds((entry.items || []).filter((item) => item.selected !== false).map((item) => item.id)); setError(''); setNotice(''); },
+              }, `${guideLocalized(entry.title, lang)} · ${guidePlanStatus(entry, lang)}`))))) : null) : null,
+        section === 'exit' ? h('div', null,
+          h('section', { className: 'soulheart-source-card' },
+            h('div', { className: 'soulheart-guide-head' },
+              h('h3', { className: 'soulheart-source-title' }, L('按自己的节奏长期使用，或完整退出', 'Use it for as long as you like, or exit completely')),
+              view.exit.active ? h('span', { className: 'soulheart-guide-pill' }, view.exit.status) : null),
+            h('p', { className: 'soulheart-source-copy' }, L('不会因长期未用自动停用或删除；可建议，由你决定。退出的最低条件是停止后续注入与心海所属活动，而不是隐藏卡片。', 'Nothing is disabled or deleted for inactivity; suggestions are yours to decide. Exit means stopping future injection and Soulheart-owned activities, not hiding cards.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-exit-preview', className: 'soulheart-button', disabled: busy || !scope, onClick: previewExit }, L('查看退出影响', 'Preview exit impact')),
+              h('button', { type: 'button', id: 'guide-exit-export', className: 'soulheart-button', disabled: busy || !scope, onClick: exportExitData }, L('导出我的数据', 'Export my data')),
+              view.exit.active ? h('button', { type: 'button', id: 'guide-exit-resume', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: resumeAfterExit }, L('重新打开引导（不恢复已撤授权）', 'Reopen guide (does not restore revoked grants)')) : null),
+            h('label', { className: 'soulheart-guide-inline' },
+              h('input', { type: 'checkbox', id: 'guide-exit-restore', checked: exitRestore, disabled: busy || !scope, onChange: (event) => setExitRestore(event.target.checked) }),
+              L('恢复本次仍可安全恢复的接入配置（后改项显示冲突，不覆盖）', 'Restore adoption configuration that is still safe to revert (changed items show conflicts)')),
+            exitPreview ? h('div', { id: 'guide-exit-preview-result', className: 'soulheart-source-stack' },
+              h('h4', { className: 'soulheart-guide-subhead' }, L('将要停止', 'Will stop')),
+              renderList(exitPreview.actions, (action) => `${action.id} · ${action.module}`),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('保留的数据（退出不自动删库）', 'Data kept (exit never clears it)')),
+              renderList(exitPreview.retained, (entry) => guideLocalized(entry.label, lang)),
+              exitPreview.restorablePlans?.length ? h('div', null,
+                h('h4', { className: 'soulheart-guide-subhead' }, L('可恢复的接入配置', 'Recoverable adoption configuration')),
+                ...exitPreview.restorablePlans.map((entry) => h('p', { key: entry.planId, className: 'soulheart-source-copy' },
+                  `${entry.title} · ${entry.items.filter((row) => row.status === 'available').length} ${L('项可恢复', 'restorable')} / ${entry.items.filter((row) => row.status === 'conflict').length} ${L('项冲突', 'conflicting')}`))) : null,
+              exitPreview.unfinished?.length ? h('div', null,
+                h('h4', { className: 'soulheart-guide-subhead' }, L('未完成项（退出后仍会保留）', 'Unfinished items (kept after exit)')),
+                h('p', { className: 'soulheart-source-copy' }, exitPreview.unfinished.map((entry) => `${entry.type}${entry.status ? `:${entry.status}` : ''}${entry.count ? `×${entry.count}` : ''}`).join('；'))) : null,
+              h('p', { className: 'soulheart-source-copy' }, guideLocalized(exitPreview.officialUninstall.note, lang)),
+              h('pre', { className: 'soulheart-guide-pre' }, exitPreview.officialUninstall.command),
+              advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(exitPreview, null, 2)) : null) : null,
+            h('label', { className: 'soulheart-guide-inline' },
+              h('input', { type: 'checkbox', id: 'guide-exit-confirm', checked: exitConfirm, disabled: busy || !scope, onChange: (event) => setExitConfirm(event.target.checked) }),
+              L('我确认停止后续注入与心海所属活动；保留数据，不把它当成隐藏卡片。', 'I confirm stopping future injection and Soulheart-owned activities; data is kept and hiding cards is not exit.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'guide-exit-apply', className: 'soulheart-button', disabled: busy || !scope || !exitConfirm, onClick: applyExit }, L('让心海完全退出', 'Complete Soulheart exit'))),
+            h('div', { className: 'soulheart-migration-note' },
+              h('strong', null, `${L('官方卸载由宿主执行：', 'Actual uninstall is done by the Host: ')}`), ' ',
+              h('code', null, view.install.uninstallCommand), ' ',
+              h('button', { type: 'button', id: 'guide-copy-uninstall', className: 'soulheart-button soulheart-button-quiet', onClick: () => copyText(view.install.uninstallCommand, L('卸载命令', 'Uninstall command')) }, L('复制', 'Copy'))),
+            exportText ? h('div', null,
+              h('h4', { className: 'soulheart-guide-subhead' }, L('已生成的导出文本（也可手动复制）', 'Generated export text (also copy manually)')),
+              h('textarea', { id: 'guide-export-text', className: 'soulheart-guide-textarea', readOnly: true, value: exportText, rows: 8 })) : null,
+            view.exit.results?.length ? h('div', null,
+              h('h4', { className: 'soulheart-guide-subhead' }, L('最近一次退出核对', 'Latest exit verification')),
+              h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ status: view.exit.status, results: view.exit.results, verification: view.exit.verification }, null, 2))) : null)) : null);
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
       const isStart = activeTab === 'start';
+      const isGuide = activeTab === 'guide';
       const isOverview = activeTab === 'overview';
       const isSource = activeTab === 'source';
       const isRoutine = activeTab === 'routine';
@@ -7412,7 +8339,7 @@ const RELEASE_STAGE = "released";
       const isModules = activeTab === 'modules';
       const isContinuity = activeTab === 'continuity';
       function handleTabKeyDown(event) {
-        const order = ['start', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
+        const order = ['start', 'guide', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
         const id = typeof event.target?.id === 'string' ? event.target.id.replace('soulheart-tab-button-', '') : '';
         const index = order.indexOf(id);
         if (index < 0) return;
@@ -7442,6 +8369,11 @@ const RELEASE_STAGE = "released";
               'aria-selected': isStart, 'aria-controls': 'soulheart-tab-start',
               onClick: () => setTab('start'),
             }, t('tab.start')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-guide', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isGuide, 'aria-controls': 'soulheart-tab-guide',
+              onClick: () => setTab('guide'),
+            }, t('tab.guide')),
             h('button', {
               type: 'button', id: 'soulheart-tab-button-overview', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isOverview, 'aria-controls': 'soulheart-tab-overview',
@@ -7507,7 +8439,9 @@ const RELEASE_STAGE = "released";
               'aria-selected': isModules, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
-          isStart
+          isGuide
+            ? h(GuidePanel, { t, lang, data, call, onGo: setTab })
+            : isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
               ? h(Overview, { t, lang, data, loading, error, onRefresh, call })

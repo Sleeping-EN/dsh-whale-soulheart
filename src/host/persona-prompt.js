@@ -25,6 +25,7 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
     retryTimer = setTimeout(() => { retryTimer = null; void verify(); }, delay);
     if (typeof retryTimer.unref === 'function') retryTimer.unref();
   }
+  const injectedText = () => (disposed || options.isEnabled?.() === false ? '' : personaService.promptText());
   try {
     disposeSection = promptService.section({
       name: PERSONA_PROMPT_SECTION,
@@ -32,7 +33,7 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
       // canonical ordering and can reorder without our prompt assuming a slot.
       order: 900,
       interpolate: false,
-      text: () => (disposed ? '' : personaService.promptText()),
+      text: () => injectedText(),
     });
   } catch {
     return { attached: false, reason: 'section-registration-failed', verify: async () => {}, dispose: () => {} };
@@ -50,7 +51,7 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
       }
       const assembly = await promptService.assemble({});
       const matching = (assembly?.sections ?? []).filter((section) => section.name === PERSONA_PROMPT_SECTION);
-      const currentText = personaService.promptText();
+      const currentText = injectedText();
       const headerCount = matching.reduce((count, section) => count + (String(section.text ?? '').match(new RegExp(PERSONA_PROMPT_HEADER, 'g')) ?? []).length, 0);
       const verified = matching.length === 1 && headerCount === 1 && (currentText ? String(matching[0].text ?? '').includes(currentText) : true);
       if (verified) { retryAttempt = 0; clearRetry(); }

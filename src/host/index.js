@@ -225,11 +225,15 @@ export function apply(ctx) {
     const tasks = [];
     try {
       const hb = await heartbeatService.viewState();
-      const activation = hb?.status?.activation ?? null;
+      // heartbeatService.viewState exposes the live locator as
+      // `authorization` (legacy callers sometimes use `activation`); it does
+      // not include the Host taskId, so the activation id is the stable task
+      // handle returned to the owner.
+      const activation = hb?.activation ?? hb?.authorization ?? null;
       if (activation?.status === 'active') {
         const workspaceId = await workspaceIdForSession(activation.sessionId);
         tasks.push({
-          taskId: activation.activationId ?? 'a-heartbeat',
+          taskId: activation.activationId ?? activation.taskId ?? 'a-heartbeat',
           module: 'A heartbeat',
           scope: 'installation-global',
           status: 'active',

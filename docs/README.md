@@ -10,10 +10,10 @@
 - [4.11.1 用户指南](4.11/4.11.1-user-guide.md) · [English](4.11/4.11.1-user-guide.en.md) — DSH 0.3→0.4 升级、备份与回退，以及继承的个体档案、成长、快照/导出、应用/回滚和应急恢复。
 - [4.11.1 Release Notes](4.11/4.11.1-release-notes.md) · [English](4.11/4.11.1-release-notes.en.md) · [验证记录](4.11/4.11.1-verification.md) — 本版兼容变更、证据与边界。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 0.3.0-rc.4 / rc.5、0.4.0-rc.1 的实测范围、版本声明和平台边界。
-- [4.11.0 用户指南（上一正式版）](4.11/4.11.0-user-guide.md) · [English](4.11/4.11.0-user-guide.en.md) — 上一正式版的个体档案、成长、快照/导出、应用/回滚、应急恢复与边界。
-- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) · [English](4.11/4.11.0-release-notes.en.md) · [验证记录](4.11/4.11.0-verification.md) — 上一正式版功能、证据与边界。
-- [4.10.0 用户指南（上一正式版）](4.10/4.10.0-user-guide.md) · [English](4.10/4.10.0-user-guide.en.md) — 上一正式版的安装、自主生活/许愿/权限、J 学习与边界。
-- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) · [English](4.10/4.10.0-release-notes.en.md) · [验证记录](4.10/4.10.0-verification.md) — 上一正式版功能、证据与边界。
+- [4.11.0 用户指南（更早正式版）](4.11/4.11.0-user-guide.md) · [English](4.11/4.11.0-user-guide.en.md) — 更早正式版的个体档案、成长、快照/导出、应用/回滚、应急恢复与边界。
+- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) · [English](4.11/4.11.0-release-notes.en.md) · [验证记录](4.11/4.11.0-verification.md) — 更早正式版功能、证据与边界。
+- [4.10.0 用户指南（更早正式版）](4.10/4.10.0-user-guide.md) · [English](4.10/4.10.0-user-guide.en.md) — 更早正式版的安装、自主生活/许愿/权限、J 学习与边界。
+- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) · [English](4.10/4.10.0-release-notes.en.md) · [验证记录](4.10/4.10.0-verification.md) — 更早正式版功能、证据与边界。
 - [4.9.1 用户指南（更早正式版）](4.9/4.9.1-user-guide.md) · [English](4.9/4.9.1-user-guide.en.md) — 更早正式版的安装、J 与文档修正。
 - [4.9.1 Release Notes](4.9/4.9.1-release-notes.md) · [English](4.9/4.9.1-release-notes.en.md) · [验证记录](4.9/4.9.1-verification.md) — 更早正式版资料。
 - [4.8.0 用户指南](4.8/4.8.0-user-guide.md) · [English](4.8/4.8.0-user-guide.en.md) — 更早正式版的 H 记忆用法。
@@ -30,13 +30,13 @@
 - [4.11.1 用户指南（上一正式版，中文）](4.11/4.11.1-user-guide.md) / [English](4.11/4.11.1-user-guide.en.md) — DSH 双版本升级/回退，以及继承的个体档案、成长证据、快照、分项回滚与应急恢复。
 - [4.11.1 Release Notes](4.11/4.11.1-release-notes.md) / [English](4.11/4.11.1-release-notes.en.md) — 本版兼容变更、升级/回退与未验项。
 - [4.11.1 验证记录](4.11/4.11.1-verification.md) / [English](4.11/4.11.1-verification.en.md) — C01–C10 证据、已验证边界与未验项。
-- [4.11.0 用户指南（上一正式版，中文）](4.11/4.11.0-user-guide.md) / [English](4.11/4.11.0-user-guide.en.md) — 上一正式版的个体档案、成长证据、快照、分项回滚与应急恢复。
-- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) / [English](4.11/4.11.0-release-notes.en.md) — 上一正式版说明、升级/回退与未验项。
-- [4.11.0 验证记录](4.11/4.11.0-verification.md) / [English](4.11/4.11.0-verification.en.md) — 上一正式版 V01–V12 证据、已验证边界与未验项。
-- [4.10.0 用户指南（上一正式版，中文）](4.10/4.10.0-user-guide.md) / [English](4.10/4.10.0-user-guide.en.md) — 上一正式版的自主生活、许愿、权限、J 学习与回退。
+- [4.11.0 用户指南（更早正式版，中文）](4.11/4.11.0-user-guide.md) / [English](4.11/4.11.0-user-guide.en.md) — 更早正式版的个体档案、成长证据、快照、分项回滚与应急恢复。
+- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) / [English](4.11/4.11.0-release-notes.en.md) — 更早正式版说明、升级/回退与未验项。
+- [4.11.0 验证记录](4.11/4.11.0-verification.md) / [English](4.11/4.11.0-verification.en.md) — 更早正式版 V01–V12 证据、已验证边界与未验项。
+- [4.10.0 用户指南（更早正式版，中文）](4.10/4.10.0-user-guide.md) / [English](4.10/4.10.0-user-guide.en.md) — 更早正式版的自主生活、许愿、权限、J 学习与回退。
 - [4.9.1 用户指南（更早正式版）](4.9/4.9.1-user-guide.md) / [English](4.9/4.9.1-user-guide.en.md) — 更早正式版的安装、J 与文档修正。
-- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) / [English](4.10/4.10.0-release-notes.en.md) — 上一正式版功能、证据与边界。
-- [4.10.0 验证记录](4.10/4.10.0-verification.md) / [English](4.10/4.10.0-verification.en.md) — 上一正式版 V01–V12 证据、已验证边界与未验项。
+- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) / [English](4.10/4.10.0-release-notes.en.md) — 更早正式版功能、证据与边界。
+- [4.10.0 验证记录](4.10/4.10.0-verification.md) / [English](4.10/4.10.0-verification.en.md) — 更早正式版 V01–V12 证据、已验证边界与未验项。
 - [4.9.1 Release Notes](4.9/4.9.1-release-notes.md) / [English](4.9/4.9.1-release-notes.en.md) · [4.9.1 验证记录](4.9/4.9.1-verification.md) — 更早正式版资料。
 - [4.9.0 用户指南](4.9/4.9.0-user-guide.md) / [English](4.9/4.9.0-user-guide.en.md) — 更早正式版的 J 功能指南。
 - [4.9.0 Release Notes](4.9/4.9.0-release-notes.md) / [English](4.9/4.9.0-release-notes.en.md) — 历史发布资料。
@@ -64,7 +64,7 @@
 - [A–J 模块状态](a-h-module-status.md) · [Versioning](versioning.md) · [Publishing](publishing.md)
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口与图片规则。
-- [4.11.1 验证记录](4.11/4.11.1-verification.md) / [English](4.11/4.11.1-verification.en.md) — 本版 C01–C10 兼容验收与边界；[4.11.0 验证记录](4.11/4.11.0-verification.md) 保留上一正式版证据。
+- [4.11.1 验证记录](4.11/4.11.1-verification.md) / [English](4.11/4.11.1-verification.en.md) — 本版 C01–C10 兼容验收与边界；[4.11.0 验证记录](4.11/4.11.0-verification.md) 保留更早正式版证据。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) / [English](../maintenance/dsh-compatibility-matrix.en.md) — 各 DSH 版本的声明、真实 Host 证据与未测项。
 - [Wiki 当前快照（4.12.0 正式版）](4.12/wiki-scope-and-status.md) — 仓库内当前 Wiki 源快照；[4.11.1 上一正式版快照](4.11/wiki-scope-and-status.md)、[4.10 更早正式版快照](4.10/wiki-scope-and-status.md)、[4.9 历史快照](4.9/wiki-scope-and-status.md)、[4.8 历史快照](4.8/wiki-scope-and-status.md) 与更早快照保留。
 

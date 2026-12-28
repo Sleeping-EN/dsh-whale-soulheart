@@ -672,8 +672,13 @@ test('E wish: monthly milestone candidates, subject ambiguity, no-write preview 
     text: '记住今天是她的满月', scope: SCOPE, answers: { anniversaryStart: '2027-01-31' },
   });
   assert.equal(explicit.ok, true, JSON.stringify(explicit));
-  assert.equal(explicit.plan.ready, true);
-  assert.equal(explicit.plan.items[0].target.startDate, '2027-01-31');
+  assert.equal(explicit.plan.ready, false);
+  assert.equal(explicit.plan.items.length, 0);
+  const explicitAsk = explicit.plan.clarifications.find((entry) => entry.id === 'anniversary_start');
+  assert.ok(explicitAsk);
+  assert.equal(explicitAsk.kind, 'text');
+  assert.deepEqual(explicitAsk.options, []);
+  assert.equal(fs.existsSync(none.dateOccasionStatePath), false);
 
   const mine = await one.integration.wishPreview({ text: '记住今天是我的满月', scope: SCOPE });
   assert.equal(mine.ok, true, JSON.stringify(mine));
@@ -686,6 +691,51 @@ test('E wish: monthly milestone candidates, subject ambiguity, no-write preview 
   assert.equal(subjectFixed.ok, true, JSON.stringify(subjectFixed));
   assert.equal(subjectFixed.plan.ready, true);
   assert.equal(subjectFixed.plan.items[0].target.subject, 'agent');
+});
+
+test('E wish: an explicit start date must make today the one-month milestone', async (t) => {
+  const h = await harness(t, { now: T0 });
+  const invalidText = await h.integration.wishPreview({
+    text: '记住今天是她的满月', scope: SCOPE, answers: { anniversaryStart: '2027-01-16' },
+  });
+  assert.equal(invalidText.ok, true, JSON.stringify(invalidText));
+  assert.equal(invalidText.plan.ready, false);
+  assert.equal(invalidText.plan.items.length, 0);
+  const textAsk = invalidText.plan.clarifications.find((entry) => entry.id === 'anniversary_start');
+  assert.ok(textAsk);
+  assert.equal(textAsk.kind, 'choice');
+  assert.deepEqual(textAsk.options, ['2027-01-15']);
+  assert.equal(fs.existsSync(h.dateOccasionStatePath), false, 'invalid text answer must not create E state');
+
+  const invalidFlat = await h.integration.wishPreview({
+    text: '记住今天是她的满月', scope: SCOPE, anniversaryStart: '2027-01-16',
+  });
+  assert.equal(invalidFlat.ok, true, JSON.stringify(invalidFlat));
+  assert.equal(invalidFlat.plan.ready, false);
+  assert.equal(invalidFlat.plan.items.length, 0);
+
+  const invalidForm = await h.integration.wishFormPreview({
+    scope: SCOPE, selectedModules: ['anniversary'],
+    anniversary: { subject: 'agent', startDate: '2027-01-16', timeZone: ZONE },
+  });
+  assert.equal(invalidForm.ok, true, JSON.stringify(invalidForm));
+  assert.equal(invalidForm.plan.ready, false);
+  assert.equal(invalidForm.plan.items.length, 0);
+  const formAsk = invalidForm.plan.clarifications.find((entry) => entry.id === 'anniversary_start');
+  assert.ok(formAsk);
+  assert.equal(formAsk.kind, 'choice');
+  assert.deepEqual(formAsk.options, ['2027-01-15']);
+  assert.equal(fs.existsSync(h.dateOccasionStatePath), false, 'invalid form answer must not create E state');
+
+  const validForm = await h.integration.wishFormPreview({
+    scope: SCOPE, selectedModules: ['anniversary'],
+    anniversary: { subject: 'agent', startDate: '2027-01-15', timeZone: ZONE },
+  });
+  assert.equal(validForm.ok, true, JSON.stringify(validForm));
+  assert.equal(validForm.plan.ready, true);
+  assert.equal(validForm.plan.items.length, 1);
+  assert.equal(validForm.plan.items[0].target.startDate, '2027-01-15');
+  assert.equal(fs.existsSync(h.dateOccasionStatePath), false);
 });
 
 test('combined B/D/E form: preview, apply, read-back, export, no adoption recovery and itemised undo', async (t) => {

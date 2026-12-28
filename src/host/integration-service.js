@@ -631,6 +631,7 @@ export function createIntegrationService({
       parsed?.startDate, section.startDate, section.date, input.anniversaryStart, input.anniversary_start,
       answersSection.startDate, answers.anniversaryStart, answers.anniversary_start,
     );
+    const candidates = oneMonthStartCandidates(today);
     let startDate = explicitStart;
     if (startDate) {
       if (!isValidDateString(startDate)) {
@@ -640,8 +641,25 @@ export function createIntegrationService({
         });
         return;
       }
+      if (addMonthsAnchored(startDate, 1) !== today) {
+        addClarification(clarifications, {
+          id: 'anniversary_start', field: 'anniversaryStart',
+          kind: candidates.length > 0 ? 'choice' : 'text',
+          options: candidates,
+          candidates,
+          question: candidates.length > 0
+            ? {
+                zh: `所填起算日 ${startDate} 在一个自然月后不是今天（${today}，${zone.timeZone}）。今天可用的起算日为：${candidates.join('、')}。请选择与目标日期一致的起算日。`,
+                en: `The submitted start date ${startDate} does not reach today (${today}, ${zone.timeZone}) after one anchored calendar month. The valid start date(s) for today are: ${candidates.join(', ')}. Choose one consistent with the target date.`,
+              }
+            : {
+                zh: `所填起算日 ${startDate} 在一个自然月后不是今天（${today}，${zone.timeZone}），当前没有能按一个自然月得到今天的起算日，因此这个许愿不会创建记录。`,
+                en: `The submitted start date ${startDate} does not reach today (${today}, ${zone.timeZone}) after one anchored calendar month, and no start date yields today in this zone. This wish will not create a record.`,
+              },
+        });
+        return;
+      }
     } else {
-      const candidates = oneMonthStartCandidates(today);
       if (candidates.length === 1) startDate = candidates[0];
       else {
         addClarification(clarifications, {

@@ -6,7 +6,7 @@
 
 ## [4.13.0] - 2026-12-28
 
-> **本地候选，尚未正式发布，待独立专项复审。公开稳定版仍是 4.12.0。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**。RC2 真实 Host/UI QA 已完成（Windows x64；DSH 0.4.0-rc.1 主流程、0.3.0-rc.5 短链；V02/V03/V11 部分通过并披露限制），最终本地候选打包身份与记录以包外回执为准。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
+> **本地候选，尚未正式发布，待独立专项复审。公开稳定版仍是 4.12.0。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**。RC2 真实 Host/UI QA 已完成（Windows x64；DSH 0.4.0-rc.1 主流程、0.3.0-rc.5 短链；V02/V03/V11 部分通过并披露限制）；4.13.0 R1 定向修复已纳入（B 睡眠重叠拒绝、E 满月显式起算一致性），最终 R1 包身份与最终打包记录见外部 R1 回执。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
 
 ### Added
 
@@ -14,7 +14,7 @@
 - **D 小日子与日常计划（Q461–Q470）**：独立 `day-plan-state.json`。创建/编辑分主体（用户/Agent/共同）计划，支持休息、发呆/留白、回顾、学习等活动类型；跨日/跨周稳定 ID、暂停/恢复/改期/取消/归档、进度与中断原因；独立兴趣记录可编辑标签、暂停/继续并显示中断前进度。尝试、实际结果、模拟、人工确认与 J 本地回读核验分列，模拟永不算成功，人工确认显示确认人，J 本地回读核验通过才计成功、失败或不可核验记为未知，life 的 `acted` 不算 D 成功。Agent 只能列摘要并留下待确认提案；关联 J 只保存引用；关联已有 life 活动只观察已有条目（口径待负责人确认）、按 occurrence + 来源事件 ID 去重，不触发或消费心跳机会。旧 `today_plan`/`pending`/`next_question` 只读保留，不自动导入或覆盖。不创建 DSH 定时任务、不自动执行、不启动 J 学习。面板新建表单暂无结束日期/时间字段。
 - **E 纪念日（Q471–Q480）**：独立 `date-occasion-state.json`。显式主体与出处；公历固定日/周年/满月/百日/自定义间隔，按保存起点锚定自然月、不逐月漂移；事件时区、自然日期与具体时刻分开；百日区分含起始日第 100 天与满 100 天；闰日周年可选 2 月 28 日、3 月 1 日或仅闰年；面板支持标题/备注编辑、静默切换、提醒调整、隐藏/暂停/归档、忽略本次、本地草稿、导出/导入、改起点预览与撤销；同日多条独立存在，相同纪念日不去重；规则创建后不可在界面修改（需要时新建）。可选提前/当天提醒仅在 G 单独授权、显式开启独立 `sources.dates` 来源后经插件内提醒中心可见，节点去重且不补发。旧 `dates` 只读显示主体未确认，不自动迁移。
 - **共用交互**：B/D/E 各有直接页签与可选总览卡；三模块支持本机导出/导入预览和显式确认。4.12 使用引导扩展“今晚不记梦”“把她的计划推到明天”“记住今天是她的满月”三条确定性短句与结构化表单，复用引导的预览、确认、回读与分项撤销；B/D 文本只处理心海（Agent）记录，无主体时先询问，`她的…` 直接解析为 Agent，`我/我的…` 继续询问，表单勾选 B/D 时显式提供 Agent 主体而无需补答这次主体澄清；主体、目标计划或满月起算日有歧义时先问，不写默认答案。Agent 只能留下 D/E 待确认提案。
-- **新增测试与工具**：`src/core/sleep-dream.js`、`src/core/day-plan.js`、`src/core/date-occasion.js`、对应 host 服务与 `src/host/bde-tools.js`；新增 `sleep-dream`（20）、`day-plan-413`（16）、`date-occasion`（20，含并发读取回归）、`g-proactive-dates`（11）、`integration-bde`（14）、`bde-rpc`（1）、`bde-tools`（4）、`bde-ui`（10，静态/运行时）、`module-capabilities`（7）、`life-dream-suppression`（3）等测试。
+- **新增测试与工具**：`src/core/sleep-dream.js`、`src/core/day-plan.js`、`src/core/date-occasion.js`、对应 host 服务与 `src/host/bde-tools.js`；新增 `sleep-dream`（R1 后 22）、`day-plan-413`（16）、`date-occasion`（20，含并发读取回归）、`g-proactive-dates`（11）、`integration-bde`（R1 后 15）、`bde-rpc`（1）、`bde-tools`（4）、`bde-ui`（10，静态/运行时）、`module-capabilities`（7）、`life-dream-suppression`（3）等测试。
 
 ### Changed
 
@@ -22,11 +22,16 @@
 - **旧数据与回退**：不向 `rhythm.json` 写入新字段，不自动迁移旧数据；新状态文件为 Soulheart 自有文件。4.12.0 不读取这些 4.13 独有状态，也不会主动清理；回退前先备份，不要删除新文件，以免再次升级时丢失。
 - **最终修复与界面对齐**：B 睡眠历史可展开全部；D 面板补齐计划编辑（主体不可改）、暂停/取消原因、取消/恢复/归档、J/life 引用与 J 本地回读核验（J 笔记 ID 必填、方向 ID 可选、默认核验服务 `j`；核验通过才计成功，失败或不可核验记为未知）；E 面板补齐标题/备注编辑、静默切换与提醒调整（规则创建后仍不可在界面修改，相同纪念日不去重）；Guide 的 B/D 文本短句在未指明主体时先确认心海（Agent）主体，`她的…` 直接解析，`我/我的…` 继续询问，表单显式 Agent 不需要这次澄清；关闭 G 的 `sources.dates` 会立即取消并脱敏已保存的日期提醒、取消待处理/在途日期预留且不读取 E，F 不受影响，重新开启不复活旧提醒；禁用时界面显示“未启用（未读取）”，仅有启用但不可用时显示“不可读”。
 
+### Fixed
+
+- **R1 B 睡眠时间线重叠（P1）**：带显式过去开始时间的补记 `start-sleep`，以及针对仍进行中/待确认记录的 `correct-sleep`，不再允许与已有睡眠时间线重叠。`start-sleep` 拒绝与任何既有会话重叠的补记起点，`correct-sleep` 即使目标保持进行中也检查重叠；两者返回 `sleep-session-overlap` 与 `conflictSessionId`，且**不写入**；首尾相接仍允许。新增 2 项测试，`tests/sleep-dream.test.mjs` 共 22 项。
+- **R1 E 满月显式起算一致性（P2）**：`记住今天是她的满月` 的显式/传入 `anniversary.startDate` 必须在事件/宿主时区满足 `addMonthsAnchored(startDate,1) === today`；不满足时预览保持未就绪并给出 `anniversary_start` 澄清（有合法候选时作为选项，没有时用文字回答），不生成 item、**不写入**；合法显式起算日继续。新增 1 项测试，`tests/integration-bde.test.mjs` 共 15 项；无候选期望同步更新。
+
 ### Verification
 
-- 自动化（见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：在代码提交 `9f7ae53` 上运行完整仓库 `npm run check`，**691/691 tests，0 fail**；build:check、schema、模块状态、包文档与发布元数据均通过（`evidence/qc2-check.log`）。`date-occasion` 现有 20 项（新增并发读取回归）；10 个 B/D/E 目标测试文件共 106 项。
+- 自动化（R1 当前；见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：修复前定向运行有 **4 项预期失败**（2 项 sleep、2 项 integration；`evidence/r1/before-fix-tests.log`）；修复后定向 **37/37**（`evidence/r1/after-fix-targeted-tests.log`），完整 `node --test` **694/694，0 fail**（`evidence/r1/after-fix-full-node-test.log`）。当前 10 个 B/D/E 目标测试文件合计 **109** 项；`sleep-dream` 22、`integration-bde` 15、`date-occasion` 20。R1 最终包上的 `npm run check`、build:check、pack/publish dry-run 与包身份见外部 R1 回执。
 - RC2 真实 Host/UI QA：Windows x64，DSH 0.4.0-rc.1 主流程与 0.3.0-rc.5 短链；33 个证据输入、253/253 assertions passed，所有 orchestrator 步骤 exit 0。V01/V04–V10 通过（V04/V05/V09 在合并证据后为通过），V02/V03/V11 部分通过并披露限制（自然跨午夜未等待；V03 隔离恢复使用已安装候选服务、真实 life 来源复制未在真实 Host 演练；V11 同工作区另一会话/第二受信工作区未在真实 Host 演练）。V10 的 4.12 阶段只读旧的 rhythm/persona/A 作息与真实 4.12 集成方案；新的 B/D/E 状态文件在 4.12 阶段留在磁盘、重新升级后才读取。发现于 DE01 候选的 D verifier provenance 与 E 并发读取缺陷已在 RC2 修复并复验。
-- RC2 QA 候选 tarball `rc2/dsh-whale-soulheart-4.13.0.tgz`，SHA-256 `98967733b9bd1ed4ac7747b0d2262c9b3c7c7556f0d469a9c3e10f7d053061a1`，2,421,849 字节，266 文件，仓库提交 `9f7ae533131e1fedcd0690f6694b58910bb8d341`；RC2 不是最终 tgz。V12 的本地候选打包身份、最终 check/pack/publish dry-run 与包身份/条目/隐私检查记录以包外回执为准。本版未推送、未打标签、未发布 npm/GitHub Release、未修改远端 Wiki，也不声称已正式发布。
+- RC2 QA 候选 tarball `rc2/dsh-whale-soulheart-4.13.0.tgz`，SHA-256 `98967733b9bd1ed4ac7747b0d2262c9b3c7c7556f0d469a9c3e10f7d053061a1`，2,421,849 字节，266 文件，仓库提交 `9f7ae533131e1fedcd0690f6694b58910bb8d341`；RC2 不是最终 tgz。4.13.0 R1 的最终提交/包身份、最终 check/pack/publish dry-run、包身份/条目/隐私核对，以及 V02/V06/V08 受影响路径的包上复验见外部 R1 回执；本版未推送、未打标签、未发布 npm/GitHub Release、未修改远端 Wiki，也不声称已正式发布。
 
 ## [4.12.0] - 2026-12-28
 

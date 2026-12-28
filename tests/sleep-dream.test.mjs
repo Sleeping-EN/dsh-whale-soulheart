@@ -493,6 +493,70 @@ test('correction cannot create an overlapping sleep timeline', async (t) => {
   assert.equal(cancelled.ok, true);
 });
 
+test('backfilled sleep cannot overlap an existing closed sleep timeline', async (t) => {
+  const f = await makeFixture(t);
+  const n1Start = Date.parse('2026-12-27T23:00:00+08:00');
+  const n1Wake = Date.parse('2026-12-28T07:00:00+08:00');
+  const insideClosed = Date.parse('2026-12-28T01:00:00+08:00');
+  f.setClock(n1Start);
+  const first = await act(f.service, f.scope, 'start-sleep', { timeZone: 'Asia/Shanghai' });
+  const firstId = first.applied.result.session.id;
+  f.setClock(n1Wake);
+  await act(f.service, f.scope, 'wake-sleep', {});
+  f.setClock(Date.parse('2026-12-28T12:00:00+08:00'));
+  const before = await f.service.view(f.scope);
+
+  for (const timeInput of [{ startedAtUtcMs: insideClosed }, { atUtcMs: insideClosed }]) {
+    const overlap = await f.service.preview(f.scope, 'start-sleep', {
+      timeZone: 'Asia/Shanghai', ...timeInput,
+    });
+    assert.equal(overlap.ok, false, JSON.stringify(overlap));
+    assert.equal(overlap.code, 'sleep-session-overlap');
+    assert.equal(overlap.conflictSessionId, firstId);
+  }
+  assert.deepEqual((await f.service.view(f.scope)).sessions, before.sessions);
+
+  const boundary = await f.service.preview(f.scope, 'start-sleep', {
+    timeZone: 'Asia/Shanghai', startedAtUtcMs: n1Wake,
+  });
+  assert.equal(boundary.ok, true, JSON.stringify(boundary));
+  assert.equal(boundary.preview.after.session.startedAtUtcMs, n1Wake);
+  assert.equal(f.service.cancelPreview(f.scope, boundary.previewId).ok, true);
+});
+
+test('correcting an in-progress sleep cannot overlap an existing closed timeline', async (t) => {
+  const f = await makeFixture(t);
+  const n1Start = Date.parse('2026-12-27T23:00:00+08:00');
+  const n1Wake = Date.parse('2026-12-28T07:00:00+08:00');
+  const n2Start = Date.parse('2026-12-28T23:00:00+08:00');
+  f.setClock(n1Start);
+  const first = await act(f.service, f.scope, 'start-sleep', { timeZone: 'Asia/Shanghai' });
+  const firstId = first.applied.result.session.id;
+  f.setClock(n1Wake);
+  await act(f.service, f.scope, 'wake-sleep', {});
+  f.setClock(n2Start);
+  const second = await act(f.service, f.scope, 'start-sleep', { timeZone: 'Asia/Shanghai' });
+  const openId = second.applied.result.session.id;
+  const before = await f.service.view(f.scope);
+
+  const overlap = await f.service.preview(f.scope, 'correct-sleep', {
+    sessionId: openId, startedAtUtcMs: Date.parse('2026-12-28T06:00:00+08:00'),
+  });
+  assert.equal(overlap.ok, false, JSON.stringify(overlap));
+  assert.equal(overlap.code, 'sleep-session-overlap');
+  assert.equal(overlap.conflictSessionId, firstId);
+  const after = await f.service.view(f.scope);
+  assert.deepEqual(after.sessions, before.sessions);
+  assert.equal(after.sessions.find((session) => session.id === openId).status, 'open');
+
+  const boundary = await f.service.preview(f.scope, 'correct-sleep', {
+    sessionId: openId, startedAtUtcMs: n1Wake,
+  });
+  assert.equal(boundary.ok, true, JSON.stringify(boundary));
+  assert.equal(boundary.preview.after.session.startedAtUtcMs, n1Wake);
+  assert.equal(boundary.preview.after.session.status, 'open');
+});
+
 test('V03: an explicit life-dream copy survives 61 saved dreams and later loss of the life source', async (t) => {
   const f = await makeFixture(t, { lifeDreams: [LIFE_FIRST] });
   const initial = await f.service.view(f.scope);

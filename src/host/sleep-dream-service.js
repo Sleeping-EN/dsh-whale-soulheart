@@ -726,6 +726,13 @@ export function createSleepDreamService({
     if (startedAtUtcMs > nowMs) return failure('start-time-in-future');
     const nightDate = nightDateFor(startedAtUtcMs, timeZone);
     if (!nightDate) return failure('invalid-start-time');
+    // A backfilled start still represents an open-ended sleep timeline until it
+    // is ended. It must not silently contain or overlap an already saved closed
+    // session; boundary-touching timestamps remain allowed.
+    const backfillConflict = overlappingSession(workspace, null, startedAtUtcMs, Number.POSITIVE_INFINITY);
+    if (backfillConflict) {
+      return failure('sleep-session-overlap', { conflictSessionId: backfillConflict.id });
+    }
     const id = allocateSessionId(workspace);
     const session = {
       id, workspaceId: scope.workspaceId, subject: SLEEP_DREAM_SUBJECT,
@@ -877,10 +884,13 @@ export function createSleepDreamService({
     const changes = fields
       .filter((field) => stableStringify(before[field]) !== stableStringify(after[field]))
       .map((field) => changeEntry(field, before[field], after[field]));
-    if (status === 'closed') {
-      const conflict = overlappingSession(workspace, before.id, startedAtUtcMs, endedAtUtcMs);
-      if (conflict) return failure('sleep-session-overlap', { conflictSessionId: conflict.id });
-    }
+    const conflict = overlappingSession(
+      workspace,
+      before.id,
+      startedAtUtcMs,
+      status === 'closed' ? endedAtUtcMs : Number.POSITIVE_INFINITY,
+    );
+    if (conflict) return failure('sleep-session-overlap', { conflictSessionId: conflict.id });
     if (changes.length === 0) {
       return makePlan({
         action: 'correct-sleep', actionId, createdAtUtcMs: nowMs,

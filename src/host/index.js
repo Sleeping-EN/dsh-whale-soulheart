@@ -42,6 +42,10 @@ import { createContinuityService } from './continuity-service.js';
 import { createSoulheartContinuityTools } from './continuity-tools.js';
 import { createIntegrationService } from './integration-service.js';
 import { createSoulheartIntegrationTools } from './integration-tools.js';
+import { createSoulheartBdeTools } from './bde-tools.js';
+import { createSleepDreamService } from './sleep-dream-service.js';
+import { createDayPlanBookService } from './day-plan-service.js';
+import { createDateOccasionService } from './date-occasion-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 import { pickHostTimer } from './host-timer.js';
 
@@ -112,6 +116,8 @@ export function apply(ctx) {
   let readCMoodStateForHeartbeat = async () => ({ ok: false, code: 'state-source-unavailable' });
   let jKnowledgeService = null;
   let autonomousLifeService = null;
+  let sleepDreamService = null;
+  let dateOccasionService = null;
   const heartbeatService = createAHeartbeatService({
     configPath: routineConfigPath,
     ledgerPath: path.join(changeHistoryDir, 'a-heartbeat-ledger.json'),
@@ -245,6 +251,14 @@ export function apply(ctx) {
     statePath: path.join(changeHistoryDir, 'g-proactive.json'),
     now: () => Date.now(),
     listTimedReviewEvents: (scope) => fDiaryService.timedReviewEvents(scope),
+    listDateReminderEvents: (scope) => {
+      if (!dateOccasionService) return { ok: false, code: 'dates-service-unavailable', events: [] };
+      try {
+        return dateOccasionService.reminderEvents(scope, { nowUtcMs: Date.now() });
+      } catch {
+        return { ok: false, code: 'dates-source-failed', events: [] };
+      }
+    },
     getAutonomyView: async () => autonomyService.viewState(),
   });
   const hMemoryService = createHMemoryService({
@@ -254,6 +268,36 @@ export function apply(ctx) {
     dataDir: path.join(changeHistoryDir, 'j-knowledge'),
     legacyHReferences: (scope) => hMemoryService.listReferences(scope),
   });
+  async function verifyDayPlanEvidence(scope, evidence) {
+    const raw = evidence && typeof evidence === 'object' && !Array.isArray(evidence) ? evidence : {};
+    const service = String(raw.service ?? raw.kind ?? 'j').toLowerCase();
+    if (!['j', 'j-note', 'j-knowledge'].includes(service)) {
+      return { ok: false, verified: false, code: 'unsupported-local-evidence' };
+    }
+    const noteId = typeof raw.noteId === 'string' ? raw.noteId
+      : (typeof raw.refId === 'string' ? raw.refId : (typeof raw.id === 'string' ? raw.id : null));
+    if (!noteId) return { ok: false, verified: false, code: 'evidence-reference-required' };
+    let result;
+    try {
+      result = jKnowledgeService.learningNotes({
+        workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'd-plan-link',
+      }, { directionId: typeof raw.directionId === 'string' ? raw.directionId : undefined });
+    } catch {
+      return { ok: false, verified: false, code: 'j-verification-failed' };
+    }
+    if (!result?.ok) return { ok: false, verified: false, code: result?.code ?? 'j-verification-failed' };
+    const note = (result.items ?? []).find((item) => item.id === noteId);
+    if (!note) return { ok: false, verified: false, code: 'j-note-not-found' };
+    if (note.status !== 'active' || note.invalidated === true) {
+      return { ok: false, verified: false, invalidated: true, code: 'j-note-invalidated' };
+    }
+    return {
+      ok: true, verified: true, service: 'j', noteId: note.id,
+      directionId: note.directionId ?? null, status: note.status,
+      sourceIds: Array.isArray(note.sourceIds) ? note.sourceIds.length : 0,
+      readAtUtcMs: Date.now(),
+    };
+  }
   autonomousLifeService = createAutonomousLifeService({
     statePath: path.join(changeHistoryDir, 'autonomous-life.json'),
     now: () => Date.now(),
@@ -295,6 +339,14 @@ export function apply(ctx) {
       dueAtUtcMs: Number.isFinite(opts.atUtcMs) ? opts.atUtcMs : Date.now(),
     }, { canCommit: opts.canCommit }),
     withdrawShare: async (scope, share, reason = 'source-revoked') => gProactiveService.withdrawShare(scope, share, reason),
+    canRecordDream: (request) => {
+      if (!sleepDreamService) return { ok: true, allowed: true };
+      try {
+        return sleepDreamService.canRecordDream(request);
+      } catch {
+        return { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
+      }
+    },
     commitDiaryDraft: async (scope, draft) => {
       const preview = fDiaryService.previewAction('add', {
         contextAudience: scope.contextAudience, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
@@ -307,6 +359,22 @@ export function apply(ctx) {
       });
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
+  });
+  sleepDreamService = createSleepDreamService({
+    statePath: path.join(changeHistoryDir, 'sleep-dream-state.json'),
+    readRoutine: async () => routineService.viewState(),
+    readLifeDreams: async (scope) => autonomousLifeService.dreamsForReview(scope),
+    readLegacy: async () => dataService.snapshot(),
+  });
+  const dayPlanService = createDayPlanBookService({
+    statePath: path.join(changeHistoryDir, 'day-plan-state.json'),
+    readLegacy: async () => dataService.snapshot(),
+    verifyLocalEvidence: verifyDayPlanEvidence,
+    readLifeEntry: async (scope, ref) => autonomousLifeService.activityForReview(scope, ref),
+  });
+  dateOccasionService = createDateOccasionService({
+    statePath: path.join(changeHistoryDir, 'date-occasion-state.json'),
+    readLegacy: async () => dataService.snapshot(),
   });
   async function continuityReferenceCandidates({ workspaceId, sessionId, contextAudience, modules }) {
     const items = [];
@@ -402,7 +470,9 @@ export function apply(ctx) {
   let promptProbe = async () => ({ available: false, injected: null, reason: 'prompt-probe-unavailable' });
   const integrationService = createIntegrationService({
     statePath: path.join(changeHistoryDir, 'integration-state.json'),
-    routine: routineService, heartbeat: heartbeatService, persona: personaService, fDiary: fDiaryService,
+    routine: routineService, heartbeat: heartbeatService, persona: personaService,
+    sleep: sleepDreamService, dayPlan: dayPlanService, dateOccasion: dateOccasionService,
+    fDiary: fDiaryService,
     hMemory: hMemoryService, gProactive: gProactiveService, autonomy: autonomyService,
     life: autonomousLifeService, jKnowledge: jKnowledgeService, continuity: continuityService,
     cMood: cMoodService, cMoodWorkspaces, dataService, probePrompt: () => promptProbe(),
@@ -415,6 +485,7 @@ export function apply(ctx) {
   ctx.effect(() => () => jKnowledgeService.close(), 'soulheart.j-knowledge-runtime');
   ctx.effect(() => () => autonomousLifeService?.dispose(), 'soulheart.autonomous-life-runtime');
   ctx.effect(() => () => continuityService.close(), 'soulheart.continuity-runtime');
+  ctx.effect(() => () => dateOccasionService?.dispose?.(), 'soulheart.date-occasion-runtime');
   const rpcService = {
     ...dataService,
     snapshot: async () => {
@@ -457,7 +528,71 @@ export function apply(ctx) {
     } catch { jKnowledgeSummary = { ok: false, code: 'j-view-unavailable' }; }
   }
   const autonomousLife = autonomousLifeService.viewState(diaryContext ? { ...diaryContext, contextAudience: 'owner' } : null);
-      const moduleStatus = buildModuleStatusSnapshot({ heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy, gProactive, hMemory: hMemorySummary, jKnowledge: jKnowledgeSummary });
+      let sleepSummary = { ok: false, code: 'scope-unavailable' };
+      let dayPlanSummary = { ok: false, code: 'scope-unavailable' };
+      let datesSummary = { ok: false, code: 'scope-unavailable' };
+      if (diaryContext) {
+        const bdeScope = { ...diaryContext, contextAudience: 'owner' };
+        try {
+          const sleepView = await sleepDreamService.view(bdeScope);
+          if (sleepView?.ok) {
+            const current = sleepView.currentSession;
+            sleepSummary = {
+              ok: true,
+              sleepTrackingEnabled: sleepView.sleepTrackingEnabled === true,
+              currentSession: current ? {
+                id: current.id ?? null, status: current.status ?? null,
+                needsConfirmation: current.needsConfirmation === true,
+                startedAtUtcMs: current.startedAtUtcMs ?? null,
+                startedLocalDate: current.startedLocalDate ?? null,
+                startTimeZone: current.startTimeZone ?? null,
+              } : null,
+              savedDreamCount: Array.isArray(sleepView.savedDreams) ? sleepView.savedDreams.length : 0,
+              lifeDreamCount: Array.isArray(sleepView.lifeDreams) ? sleepView.lifeDreams.length : 0,
+              legacyAvailable: sleepView.legacy?.available === true,
+              tonight: sleepView.tonight && sleepView.tonight.ok !== false ? {
+                nightDate: sleepView.tonight.nightDate ?? null,
+                timeZone: sleepView.tonight.timeZone ?? null,
+                suppressionActive: sleepView.tonight.suppressionActive === true,
+              } : null,
+            };
+          } else sleepSummary = { ok: false, code: sleepView?.code ?? 'sleep-summary-unavailable' };
+        } catch { sleepSummary = { ok: false, code: 'sleep-summary-failed' }; }
+        try {
+          const dayView = await dayPlanService.view(bdeScope, { includeArchived: true });
+          if (dayView?.ok) {
+            const plans = Array.isArray(dayView.plans) ? dayView.plans : [];
+            const proposals = Array.isArray(dayView.proposals) ? dayView.proposals : [];
+            dayPlanSummary = {
+              ok: true,
+              planCount: plans.length,
+              activePlanCount: plans.filter((plan) => plan.status === 'active').length,
+              pausedPlanCount: plans.filter((plan) => plan.status === 'paused').length,
+              draftProposalCount: proposals.filter((proposal) => proposal.status === 'pending-owner').length,
+              interestCount: Array.isArray(dayView.interests) ? dayView.interests.length : 0,
+            };
+          } else dayPlanSummary = { ok: false, code: dayView?.code ?? 'day-plan-summary-unavailable' };
+        } catch { dayPlanSummary = { ok: false, code: 'day-plan-summary-failed' }; }
+        try {
+          const dateView = await dateOccasionService.view(bdeScope, { revealHidden: false });
+          if (dateView?.ok) {
+            const events = Array.isArray(dateView.events) ? dateView.events : [];
+            datesSummary = {
+              ok: true,
+              eventCount: events.length,
+              hiddenCount: Number.isInteger(dateView.hiddenCount) ? dateView.hiddenCount : events.filter((event) => event.hidden === true).length,
+              candidateCount: Array.isArray(dateView.candidates) ? dateView.candidates.length : 0,
+              reminderEligibleCount: events.filter((event) => event.status === 'active' && event.silent !== true
+                && (event.reminder?.mode === 'advance' || event.reminder?.mode === 'on-day')).length,
+            };
+          } else datesSummary = { ok: false, code: dateView?.code ?? 'dates-summary-unavailable' };
+        } catch { datesSummary = { ok: false, code: 'dates-summary-failed' }; }
+      }
+      const moduleStatus = buildModuleStatusSnapshot({
+        heartbeatRuntime, cMood: cMoodView, persona: personaSummary, fDiary: fDiarySummary, autonomy,
+        gProactive, hMemory: hMemorySummary, jKnowledge: jKnowledgeSummary,
+        sleepDream: sleepSummary, dayPlan: dayPlanSummary, dateOccasion: datesSummary,
+      });
       let continuitySummary = { ok: false, code: 'scope-unavailable' };
       try {
         continuitySummary = await continuityService.summary({ workspaceId: diaryContext?.workspaceId ?? null });
@@ -465,13 +600,16 @@ export function apply(ctx) {
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus,
   cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
+  sleepSummary, dayPlanSummary, datesSummary,
       };
     },
   };
   registerSoulheartRpc(ctx, rpcService, changeService, routineService, heartbeatService, {
     service: cMoodService,
     workspaces: cMoodWorkspaces,
-  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService, integrationService);
+  }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService, integrationService, {
+    sleep: sleepDreamService, dayPlan: dayPlanService, dateOccasion: dateOccasionService,
+  });
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -510,6 +648,11 @@ export function apply(ctx) {
     const integrationTools = createSoulheartIntegrationTools({ integration: integrationService, moodWorkspaces: cMoodWorkspaces });
     const disposeIntegrationTools = integrationTools.register(tools);
     scope.effect(() => () => disposeIntegrationTools(), 'soulheart.integration-tools');
+    const bdeTools = createSoulheartBdeTools({
+      dayPlan: dayPlanService, dateOccasion: dateOccasionService, moodWorkspaces: cMoodWorkspaces,
+    });
+    const disposeBdeTools = bdeTools.register(tools);
+    scope.effect(() => () => disposeBdeTools(), 'soulheart.bde-tools');
   });
 
   ctx.inject(['systemPrompt'], (scope) => {

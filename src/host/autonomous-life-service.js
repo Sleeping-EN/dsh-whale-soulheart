@@ -78,6 +78,7 @@ export function createAutonomousLifeService({
   submitShare = async () => fail('g-share-unavailable'),
   withdrawShare = async () => ({ ok: true }),
   validateShare = async () => ({ ok: true }),
+  canRecordDream = async () => ({ ok: true, allowed: true }),
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createAutonomousLifeService requires statePath');
   const absolute = path.resolve(statePath);
@@ -318,6 +319,53 @@ export function createAutonomousLifeService({
         },
       };
     }
+  }
+
+  /**
+   * Read-only review source for B's explicit "save this life dream" action.
+   * The life policy is session-scoped, so this deliberately exposes only the
+   * same owner scope it already uses; a copy saved by B becomes independent.
+   */
+  function dreamsForReview(scopeInput) {
+    const bad = requireState(); if (bad) return bad;
+    const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    const policy = state.policy;
+    if (!policy || policy.workspaceId !== scope.scope.workspaceId
+      || policy.sessionId !== scope.scope.sessionId
+      || (policy.contextAudience ?? 'owner') !== scope.scope.contextAudience) {
+      return { ok: true, available: false, reason: 'life-scope-mismatch', dreams: [], count: 0 };
+    }
+    return {
+      ok: true, available: true, simulated: true, dreams: state.dreams.map(clone), count: state.dreams.length,
+    };
+  }
+
+  /**
+   * Read-only observation of an existing life opportunity for D's plan link.
+   * This never consumes, creates or replays an opportunity; it only returns a
+   * stored ledger entry in the same configured owner scope.
+   */
+  function activityForReview(scopeInput, refInput = {}) {
+    const bad = requireState(); if (bad) return bad;
+    const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    const policy = state.policy;
+    if (!policy || policy.workspaceId !== scope.scope.workspaceId
+      || policy.sessionId !== scope.scope.sessionId
+      || (policy.contextAudience ?? 'owner') !== scope.scope.contextAudience) {
+      return { ok: false, code: 'life-entry-unavailable', found: false };
+    }
+    const entryId = nonEmpty(refInput?.entryId ?? refInput?.lifeEntryId ?? refInput?.lifeId)
+      ? String(refInput.entryId ?? refInput.lifeEntryId ?? refInput.lifeId) : null;
+    const eventId = nonEmpty(refInput?.eventId ?? refInput?.lifeEventId ?? refInput?.sourceEventId)
+      ? String(refInput.eventId ?? refInput.lifeEventId ?? refInput.sourceEventId) : null;
+    if (!entryId && !eventId) return { ok: false, code: 'life-entry-unavailable', found: false };
+    const entry = state.ledger.find((item) => (entryId && item.id === entryId)
+      || (eventId && item.eventId === eventId));
+    if (!entry) return { ok: true, found: false, code: 'life-entry-not-found', entries: [] };
+    return {
+      ok: true, found: true,
+      entry: { ...clone(entry), workspaceId: scope.scope.workspaceId, sessionId: scope.scope.sessionId },
+    };
   }
   async function previewWishText(scopeInput, { text } = {}) {
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
@@ -795,16 +843,29 @@ export function createAutonomousLifeService({
           revoked = true; revocationReason = guard().reason;
           result = { ok: true, status: 'aborted', reason: revocationReason };
         } else {
-          const learning = state.lastLearning;
-          const topic = learning?.topic ?? null;
-          const text = topic
-            ? `【模拟梦境】白天读到的「${topic}」和一点想象的画面在梦里拼在了一起。这不是实际发生的事，只是模拟的梦片段。`
-            : '【模拟梦境】几个没有连起来的印象变成了想象的画面。这不是实际发生的事，只是模拟的梦片段。';
-          const dream = { id: idOf('lifedream'), atUtcMs, createdAtUtcMs: atUtcMs, text, simulated: true, dream: true, fact: false,
-            sourceKind: 'synthetic-dream-generator', basedOnNoteId: learning?.noteId ?? null, basedOnTopic: topic, imagination: true };
-          mutateState((next) => { next.dreams.push(dream); });
-          result = { ok: true, status: 'completed' }; acted = true;
-          details = { dreamId: dream.id, simulated: true, fact: false, basedOnNoteId: dream.basedOnNoteId };
+          let dreamAllowed;
+          try {
+            dreamAllowed = await canRecordDream({ ...scopeOwner, atUtcMs });
+          } catch {
+            dreamAllowed = { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
+          }
+          if (dreamAllowed?.ok === false || dreamAllowed?.allowed === false) {
+            const reason = typeof dreamAllowed?.reason === 'string' && dreamAllowed.reason
+              ? dreamAllowed.reason : 'dream-suppressed-tonight';
+            result = { ok: true, status: 'quiet', reason };
+            details = { dreamSuppressed: true, reason };
+          } else {
+            const learning = state.lastLearning;
+            const topic = learning?.topic ?? null;
+            const text = topic
+              ? `【模拟梦境】白天读到的「${topic}」和一点想象的画面在梦里拼在了一起。这不是实际发生的事，只是模拟的梦片段。`
+              : '【模拟梦境】几个没有连起来的印象变成了想象的画面。这不是实际发生的事，只是模拟的梦片段。';
+            const dream = { id: idOf('lifedream'), atUtcMs, createdAtUtcMs: atUtcMs, text, simulated: true, dream: true, fact: false,
+              sourceKind: 'synthetic-dream-generator', basedOnNoteId: learning?.noteId ?? null, basedOnTopic: topic, imagination: true };
+            mutateState((next) => { next.dreams.push(dream); });
+            result = { ok: true, status: 'completed' }; acted = true;
+            details = { dreamId: dream.id, simulated: true, fact: false, basedOnNoteId: dream.basedOnNoteId };
+          }
         }
       } else if (choice.kind === 'share') {
         const share = pendingShare; const guard = guardFor('g:local-reminder-candidate');
@@ -837,6 +898,7 @@ export function createAutonomousLifeService({
     else if (preAborted) ledgerReason = preAborted.reason;
     else if (choice.kind === 'share' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
     else if (choice.kind === 'learning' && result?.status !== 'completed' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
+    else if (choice.kind === 'dream' && result?.status === 'quiet' && typeof result?.reason === 'string' && result.reason) ledgerReason = result.reason;
     let finalEntry = null;
     mutateState((next) => {
       const entry = next.ledger.find((item) => item.id === planEntryId);
@@ -934,7 +996,7 @@ export function createAutonomousLifeService({
   }
   function dispose() { disposed = true; previews.clear(); }
   return {
-    statePath: absolute, viewState, previewPolicy, previewWishText, applyPolicyPreview, cancelPreview,
+    statePath: absolute, viewState, dreamsForReview, activityForReview, previewPolicy, previewWishText, applyPolicyPreview, cancelPreview,
     pause, resume, cancel, undoLastChange, proposeWish, wishDecide,
     onHeartbeatOpportunity, reconcileShares, confirmDraft, cancelDraft, dispose,
   };

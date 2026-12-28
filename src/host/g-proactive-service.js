@@ -1,10 +1,12 @@
 /**
  * G proactive communication, phase 1 (4.7.0).
  *
- * The only real source is the user's F timed review (same stable review id and
- * due instant). The only real channel is the in-plugin local reminder centre:
- * it becomes visible when the page is opened or refreshed, never by a claimed
- * desktop push or external delivery. No model is called here.
+ * The real sources are the user's F timed review (same stable review id and
+ * due instant) and, only when the policy separately enables `sources.dates`,
+ * the user's date/anniversary reminder events. The only real channel is the
+ * in-plugin local reminder centre: it becomes visible when the page is opened
+ * or refreshed, never by a claimed desktop push or external delivery. No model
+ * is called here.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,6 +58,40 @@ function sourceIdsOf(reminder) {
   return (Array.isArray(reminder.sourceRefs) ? reminder.sourceRefs : [])
     .filter((ref) => ref && ref.kind === 'f-timed-review' && typeof ref.id === 'string').map((ref) => ref.id);
 }
+const DATE_SOURCE = 'dates-occasion';
+// The dates source is authorized only by an explicit `sources.dates === true`
+// on the stored policy. A missing, false, malformed or stale value is no date
+// authorization at all.
+function datesAuthorized(policy) {
+  return policy?.sources?.dates === true;
+}
+function dateRefsOf(reminder) {
+  return (Array.isArray(reminder?.sourceRefs) ? reminder.sourceRefs : [])
+    .filter((ref) => ref && ref.kind === DATE_SOURCE);
+}
+function isDateReminder(reminder) {
+  return dateRefsOf(reminder).length > 0
+    || reminder?.sourceType === DATE_SOURCE
+    || reminder?.kind === 'date-reminder';
+}
+function isDateReservation(reservation) {
+  return reservation?.sourceType === DATE_SOURCE || reservation?.sourceRef?.kind === DATE_SOURCE;
+}
+function safeReminderText(value, max) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= max && !/[\r\n]/.test(trimmed) ? trimmed : null;
+}
+function isDateKey(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof value === 'string' ? value : '');
+  if (!match) return false;
+  const year = Number(match[1]); const month = Number(match[2]); const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+function dateCandidateId(eventId) {
+  return `gcand_dates_${crypto.createHash('sha256').update(String(eventId)).digest('hex').slice(0, 24)}`;
+}
 function appendEvent(state, event) {
   const fingerprint = [event.scopeKey, event.eventId ?? '', event.candidateId ?? '', event.decision ?? '', event.outcome ?? '', event.reason ?? ''].join('|');
   const exists = state.events.slice(-40).some((old) => old.fingerprint === fingerprint);
@@ -69,7 +105,7 @@ function eventOutcome(decision) {
   if (decision.outcome === 'drop') return decision.reason === 'expired' ? 'expired' : 'failed';
   if (decision.outcome === 'block') {
     if (decision.reason === 'unauthorized') return 'unauthorized';
-    if (['paused', 'stopped', 'stop-pending', 'source-cancelled', 'source-invalid'].includes(decision.reason)) return 'cancelled';
+    if (['paused', 'stopped', 'stop-pending', 'source-cancelled', 'source-invalid', 'source-disabled'].includes(decision.reason)) return 'cancelled';
     return 'failed';
   }
   if (decision.outcome === 'capability-unavailable') return 'failed';
@@ -80,7 +116,7 @@ function eventOutcome(decision) {
 
 export function createGProactiveService({
   statePath, now = () => Date.now(), listTimedReviewEvents = null,
-  getAutonomyView = null, deliverLocal = null,
+  listDateReminderEvents = null, getAutonomyView = null, deliverLocal = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createGProactiveService requires statePath');
   const absolute = path.resolve(statePath);
@@ -222,6 +258,86 @@ export function createGProactiveService({
       return { ok: true, available: true, blocked: false, reason: null, reviews };
     } catch { return { ok: false, available: false, code: 'g-source-failed', reviews: [], blocked: false, reason: 'g-source-failed' }; }
   }
+  function normalizeDateEvents(raw, scope) {
+    const events = [];
+    const seen = new Set();
+    for (const item of Array.isArray(raw) ? raw : []) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      let scopeMismatch = false;
+      for (const field of ['workspaceId', 'sessionId', 'contextAudience']) {
+        if (item[field] !== undefined && item[field] !== scope[field]) { scopeMismatch = true; break; }
+      }
+      if (scopeMismatch) continue;
+      if (!isText(item.eventId) || !isText(item.recordId) || !isText(item.node)) continue;
+      if (typeof item.occurrenceDate !== 'string' || !isDateKey(item.occurrenceDate)) continue;
+      if (!Number.isFinite(item.dueAtUtcMs)) continue;
+      if (!(Number.isFinite(item.sourceRevision) || isText(item.sourceRevision))) continue;
+      if (item.createdAtUtcMs !== undefined && item.createdAtUtcMs !== null && !Number.isFinite(item.createdAtUtcMs)) continue;
+      if (item.armedAtUtcMs !== undefined && item.armedAtUtcMs !== null && !Number.isFinite(item.armedAtUtcMs)) continue;
+      if (seen.has(item.eventId)) continue;
+      seen.add(item.eventId);
+      const title = safeReminderText(item.title, 500);
+      const summary = safeReminderText(item.summary, 2000);
+      events.push({
+        eventId: item.eventId, recordId: item.recordId, occurrenceDate: item.occurrenceDate, node: item.node,
+        dueAtUtcMs: item.dueAtUtcMs,
+        createdAtUtcMs: Number.isFinite(item.createdAtUtcMs) ? item.createdAtUtcMs : null,
+        armedAtUtcMs: Number.isFinite(item.armedAtUtcMs) ? item.armedAtUtcMs : null,
+        sourceRevision: item.sourceRevision,
+        ...(title ? { title } : {}),
+        ...(summary ? { summary } : {}),
+      });
+    }
+    events.sort((left, right) => left.dueAtUtcMs - right.dueAtUtcMs || left.eventId.localeCompare(right.eventId));
+    return events;
+  }
+  async function readDateSource(scope) {
+    const unavailable = (code) => ({ ok: false, available: false, code, events: [], blocked: false, reason: code });
+    if (typeof listDateReminderEvents !== 'function') return unavailable('g-dates-source-unavailable');
+    try {
+      const raw = await listDateReminderEvents(scope);
+      if (Array.isArray(raw)) return { ok: true, available: true, blocked: false, reason: null, events: normalizeDateEvents(raw, scope) };
+      if (!raw || raw.ok !== true) return unavailable(raw?.code ?? 'g-dates-source-unavailable');
+      if (raw.available === false) return unavailable(raw?.code ?? 'g-dates-source-unavailable');
+      if (raw.blocked === true) {
+        return { ok: true, available: true, blocked: true, reason: isText(raw.reason) ? raw.reason : 'dates-source-blocked', events: [] };
+      }
+      const entries = Array.isArray(raw.events) ? raw.events : Array.isArray(raw.reminders) ? raw.reminders : [];
+      return { ok: true, available: true, blocked: false, reason: null, events: normalizeDateEvents(entries, scope) };
+    } catch {
+      return unavailable('g-dates-source-failed');
+    }
+  }
+  function eligibleDateEvent(event, policy) {
+    if (!datesAuthorized(policy)) return false;
+    const appliedAt = policy.authorization?.appliedAtUtcMs;
+    if (!Number.isFinite(appliedAt)) return false;
+    let floor = appliedAt;
+    if (Number.isFinite(event.armedAtUtcMs) && event.armedAtUtcMs > floor) floor = event.armedAtUtcMs;
+    // Never backfill a node that was already due before authorization or
+    // before the source armed that node.
+    return event.dueAtUtcMs >= floor;
+  }
+  function candidateForDateEvent(event, policy, scope) {
+    const candidate = {
+      id: dateCandidateId(event.eventId), source: DATE_SOURCE, eventId: event.eventId,
+      workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      channel: policy.channel, category: DATE_SOURCE, mergeGroup: null, kind: 'date-reminder',
+      dueAtUtcMs: event.dueAtUtcMs,
+      expiresAtUtcMs: event.dueAtUtcMs + policy.dueWindowMinutes * 60 * 1000,
+      createdAtUtcMs: Number.isFinite(event.createdAtUtcMs) ? event.createdAtUtcMs : clock(),
+      armedAtUtcMs: Number.isFinite(event.armedAtUtcMs) ? event.armedAtUtcMs : null,
+      authorizationVersion: policy.authorization.version,
+      sourceRevision: event.sourceRevision,
+      sourceRef: {
+        kind: DATE_SOURCE, id: event.recordId, occurrenceDate: event.occurrenceDate,
+        node: event.node, revision: event.sourceRevision,
+      },
+    };
+    if (event.title) candidate.title = event.title;
+    if (event.summary) candidate.summary = event.summary;
+    return candidate;
+  }
   function usageFor(scopeKey, policy, nowMs, excludeGroupId = null) {
     const empty = { dailyCount: 0, weeklyCount: 0, lastDeliveredAtUtcMs: null };
     if (!policy) return empty;
@@ -277,6 +393,7 @@ export function createGProactiveService({
     let changed = false;
     for (const reminder of next.reminders) {
       if (reminder.scopeKey !== key || reminder.status === 'cancelled' || reminder.status === 'dismissed') continue;
+      if (isDateReminder(reminder)) continue; // dates invalidates only its own source
       const ids = sourceIdsOf(reminder);
       if (source.blocked || ids.some((id) => !present.has(id))) {
         reminder.status = 'cancelled';
@@ -288,6 +405,7 @@ export function createGProactiveService({
     }
     for (const reservation of next.reservations) {
       if (reservation.scopeKey !== key || reservation.status !== 'reserved') continue;
+      if (isDateReservation(reservation)) continue; // dates invalidates only its own source
       if (source.blocked || !present.has(reservation.eventId)) {
         reservation.status = 'cancelled';
         reservation.reason = source.blocked ? source.reason : 'source-missing';
@@ -295,6 +413,149 @@ export function createGProactiveService({
         changed = true;
         appendEvent(next, { scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId, decision: 'communicate', outcome: 'cancelled', reason: reservation.reason, atUtcMs: nowMs, groupId: reservation.groupId });
       }
+    }
+    return changed;
+  }
+  function reminderRevision(reminder) {
+    if (reminder.sourceRevision !== undefined) return reminder.sourceRevision;
+    return dateRefsOf(reminder)[0]?.revision;
+  }
+  function dateEventForReminder(reminder, byId, events) {
+    if (typeof reminder.eventId === 'string' && byId.has(reminder.eventId)) return byId.get(reminder.eventId);
+    for (const ref of dateRefsOf(reminder)) {
+      const found = events.find((event) => event.recordId === ref.id
+        && event.occurrenceDate === ref.occurrenceDate && event.node === ref.node);
+      if (found) return found;
+    }
+    return null;
+  }
+  function redactDateReminder(reminder) {
+    let changed = false;
+    if (Object.prototype.hasOwnProperty.call(reminder, 'title')) { delete reminder.title; changed = true; }
+    if (Object.prototype.hasOwnProperty.call(reminder, 'summary')) { delete reminder.summary; changed = true; }
+    if (reminder.redacted !== true) { reminder.redacted = true; changed = true; }
+    return changed;
+  }
+  function updateDateReminderText(reminder, event) {
+    let changed = false;
+    const title = event.title ?? null;
+    const summary = event.summary ?? null;
+    if ((reminder.title ?? null) !== title) {
+      if (title) reminder.title = title; else delete reminder.title;
+      changed = true;
+    }
+    if ((reminder.summary ?? null) !== summary) {
+      if (summary) reminder.summary = summary; else delete reminder.summary;
+      changed = true;
+    }
+    if (reminder.redacted === true) { delete reminder.redacted; changed = true; }
+    return changed;
+  }
+  function reminderDateEventId(reminder) {
+    if (typeof reminder.eventId === 'string' && reminder.eventId) return reminder.eventId;
+    const ref = dateRefsOf(reminder)[0];
+    return ref ? `${ref.id}:${ref.occurrenceDate ?? ''}:${ref.node ?? ''}` : null;
+  }
+  function invalidateDateSource(next, key, source, nowMs) {
+    if (!source.ok) return false; // unavailable is not proof of deletion; keep records
+    const events = source.blocked ? [] : source.events;
+    const byId = new Map(events.map((event) => [event.eventId, event]));
+    const staleReason = (reminder) => {
+      if (source.blocked) return source.reason ?? 'dates-source-blocked';
+      const current = dateEventForReminder(reminder, byId, events);
+      if (!current) return 'source-missing';
+      return reminderRevision(reminder) !== current.sourceRevision ? 'source-changed' : null;
+    };
+    let changed = false;
+    for (const reminder of next.reminders) {
+      if (reminder.scopeKey !== key || !isDateReminder(reminder)) continue;
+      const reason = staleReason(reminder);
+      if (reason) {
+        if (reminder.status !== 'cancelled' && reminder.status !== 'dismissed') {
+          reminder.status = 'cancelled';
+          reminder.invalidatedAtUtcMs = nowMs;
+          reminder.invalidatedReason = reason;
+          changed = true;
+          appendEvent(next, {
+            scopeKey: key, eventId: reminderDateEventId(reminder), decision: 'communicate',
+            outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id,
+          });
+        }
+        // A date reminder must not retain an old or hidden title after its
+        // source became stale, missing, or blocked.
+        if (redactDateReminder(reminder)) changed = true;
+      } else if (['stored-local', 'channel-accepted', 'delivered'].includes(reminder.status)) {
+        const current = dateEventForReminder(reminder, byId, events);
+        if (updateDateReminderText(reminder, current)) changed = true;
+      }
+    }
+    for (const reservation of next.reservations) {
+      if (reservation.scopeKey !== key || !isDateReservation(reservation)) continue;
+      // Successfully delivered/stored reservations stay as dedupe evidence.
+      // Only an in-flight or crashed reservation is cancelled as stale.
+      if (!['reserved', 'unknown'].includes(reservation.status)) continue;
+      let reason = null;
+      if (source.blocked) reason = source.reason ?? 'dates-source-blocked';
+      else {
+        const current = byId.get(reservation.eventId);
+        if (!current) reason = 'source-missing';
+        else {
+          const revision = reservation.sourceRevision !== undefined
+            ? reservation.sourceRevision : reservation.sourceRef?.revision;
+          if (revision !== current.sourceRevision) reason = 'source-changed';
+        }
+      }
+      if (!reason) continue;
+      reservation.status = 'cancelled';
+      reservation.reason = reason;
+      reservation.cancelledAtUtcMs = nowMs;
+      changed = true;
+      appendEvent(next, {
+        scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId,
+        decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, groupId: reservation.groupId,
+      });
+    }
+    return changed;
+  }
+  /**
+   * Revoke every date record without reading E. This is used when the policy
+   * drops `sources.dates` (or never authorized it) and as a read-time guard
+   * for old state: stored reminder kind/sourceRefs and reservation metadata are
+   * enough to cancel and redact, while delivered date reservations stay as
+   * dedupe evidence and F records are never touched.
+   */
+  function invalidateDisabledDateSource(next, key, nowMs) {
+    const reason = 'source-disabled';
+    let changed = false;
+    for (const reminder of next.reminders) {
+      if (reminder.scopeKey !== key || !isDateReminder(reminder)) continue;
+      if (reminder.status !== 'cancelled' && reminder.status !== 'dismissed') {
+        reminder.status = 'cancelled';
+        reminder.invalidatedAtUtcMs = nowMs;
+        reminder.invalidatedReason = reason;
+        changed = true;
+        appendEvent(next, {
+          scopeKey: key, eventId: reminderDateEventId(reminder), decision: 'communicate',
+          outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id,
+        });
+      }
+      // A revoked date reminder must not keep an old title or summary even if
+      // it was already terminal.
+      if (redactDateReminder(reminder)) changed = true;
+    }
+    for (const reservation of next.reservations) {
+      if (reservation.scopeKey !== key || !isDateReservation(reservation)) continue;
+      // Delivered/stored date reservations remain for replay prevention. Only
+      // an in-flight or crashed reservation is cancelled.
+      if (!['reserved', 'unknown'].includes(reservation.status)) continue;
+      reservation.status = 'cancelled';
+      reservation.reason = reason;
+      reservation.cancelledAtUtcMs = nowMs;
+      changed = true;
+      appendEvent(next, {
+        scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId,
+        decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, groupId: reservation.groupId,
+      });
     }
     return changed;
   }
@@ -307,14 +568,33 @@ export function createGProactiveService({
     if (!policy || policy.authorization.status !== 'active' || policy.authorization.version !== policyVersion) return { ok: false, reason: 'authorization-changed' };
     if (stopBarriers.has(key)) return { ok: false, reason: 'stop-pending' };
     const reviewCandidates = group.candidates.filter((candidate) => candidate.source === 'delegated-timed-review');
-    if (reviewCandidates.length === 0) return { ok: true };
-    const source = await readSource(scope);
-    if (!source.ok) return { ok: false, reason: source.reason ?? 'source-unavailable' };
-    if (source.blocked) return { ok: false, reason: source.reason };
-    const byId = new Map(source.reviews.map((review) => [review.id, review]));
-    for (const candidate of reviewCandidates) {
-      const review = byId.get(candidate.eventId);
-      if (!review || review.dueAtUtcMs !== candidate.dueAtUtcMs || review.createdAtUtcMs !== candidate.createdAtUtcMs) return { ok: false, reason: 'source-changed' };
+    if (reviewCandidates.length > 0) {
+      const source = await readSource(scope);
+      if (!source.ok) return { ok: false, reason: source.reason ?? 'source-unavailable' };
+      if (source.blocked) return { ok: false, reason: source.reason };
+      const byId = new Map(source.reviews.map((review) => [review.id, review]));
+      for (const candidate of reviewCandidates) {
+        const review = byId.get(candidate.eventId);
+        if (!review || review.dueAtUtcMs !== candidate.dueAtUtcMs || review.createdAtUtcMs !== candidate.createdAtUtcMs) return { ok: false, reason: 'source-changed' };
+      }
+    }
+    const dateCandidates = group.candidates.filter((candidate) => candidate.source === DATE_SOURCE);
+    if (dateCandidates.length > 0) {
+      if (!datesAuthorized(policy)) return { ok: false, reason: 'source-disabled' };
+      const source = await readDateSource(scope);
+      if (!source.ok) return { ok: false, reason: source.reason ?? 'g-dates-source-unavailable' };
+      if (source.blocked) return { ok: false, reason: source.reason ?? 'dates-source-blocked' };
+      const byId = new Map(source.events.map((event) => [event.eventId, event]));
+      for (const candidate of dateCandidates) {
+        const current = byId.get(candidate.eventId);
+        if (!current || current.sourceRevision !== candidate.sourceRevision || current.dueAtUtcMs !== candidate.dueAtUtcMs) {
+          return { ok: false, reason: 'source-changed' };
+        }
+        // Re-read the safe source text before delivery. A title hidden just
+        // before delivery must never fall back to the earlier candidate text.
+        if (current.title) candidate.title = current.title; else delete candidate.title;
+        if (current.summary) candidate.summary = current.summary; else delete candidate.summary;
+      }
     }
     return { ok: true };
   }
@@ -346,6 +626,7 @@ export function createGProactiveService({
         dedupeKey: `${key}:${candidate.eventId}`, scopeKey: key, groupId, reminderId,
         eventId: candidate.eventId, candidateId: candidate.id, sourceType: candidate.source,
         sourceRef: candidate.sourceRef ?? null, status: 'reserved', atUtcMs: reservedAtMs,
+        ...(candidate.sourceRevision !== undefined ? { sourceRevision: candidate.sourceRevision } : {}),
         authorizationVersion: policy.authorization.version,
       });
     }
@@ -415,6 +696,9 @@ export function createGProactiveService({
       contextAudience: scope.contextAudience, channel: policy.channel,
       kind: typeof primaryCandidate?.kind === 'string' && primaryCandidate.kind ? primaryCandidate.kind : 'timed-review-due',
       sourceRefs: groupCandidates.map((item) => item.sourceRef ?? { kind: 'f-timed-review', id: item.eventId }),
+      ...(primaryCandidate?.source === DATE_SOURCE && primaryCandidate?.eventId ? { eventId: primaryCandidate.eventId } : {}),
+      ...(primaryCandidate?.source === DATE_SOURCE && primaryCandidate?.sourceRevision !== undefined
+        ? { sourceRevision: primaryCandidate.sourceRevision } : {}),
       ...(primaryCandidate?.title ? { title: primaryCandidate.title } : {}),
       ...(primaryCandidate?.summary ? { summary: primaryCandidate.summary } : {}),
       ...(Array.isArray(primaryCandidate?.sourceIds) ? { sourceIds: [...primaryCandidate.sourceIds] } : {}),
@@ -485,37 +769,65 @@ export function createGProactiveService({
   }
   async function evaluateScope(scope) {
     const key = gScopeKey(scope); let nowMs = clock();
+    // E is consulted only while the stored policy explicitly authorizes dates.
+    // When the toggle is off, cleanup reads only stored G metadata and never
+    // calls the dates source.
+    const policyBeforeRead = state.policies[key] ?? null;
+    const datesWereAuthorized = datesAuthorized(policyBeforeRead);
     const source = await readSource(scope);
+    const dateSource = datesWereAuthorized
+      ? await readDateSource(scope)
+      : { ok: false, available: false, blocked: false, code: 'source-disabled', reason: null, events: [] };
     nowMs = clock();
     const interruptedAfterRead = invalid();
-    if (interruptedAfterRead) return { key, source, nowMs, error: interruptedAfterRead.code };
-    if (source.ok) {
-      const next = clone(state);
-      if (invalidateFromSource(next, scope, key, source, nowMs)) {
-        next.revision += 1;
-        try { persist(next); } catch (error) {
-          const code = persistCode(error);
-          deliveryErrors.set(key, { code, reason: 'source-invalidation-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
-          return { key, source, nowMs, error: code };
-        }
+    if (interruptedAfterRead) return { key, source, dateSource, nowMs, error: interruptedAfterRead.code };
+    const next = clone(state);
+    let invalidated = false;
+    // F and dates are invalidated independently. A failed or missing source is
+    // never proof of deletion, and neither source's invalidation can hide the
+    // other source's reminders.
+    if (source.ok) invalidated = invalidateFromSource(next, scope, key, source, nowMs) || invalidated;
+    const livePolicy = state.policies[key] ?? null;
+    if (datesAuthorized(livePolicy)) {
+      if (datesWereAuthorized && dateSource.ok) invalidated = invalidateDateSource(next, key, dateSource, nowMs) || invalidated;
+    } else {
+      invalidated = invalidateDisabledDateSource(next, key, nowMs) || invalidated;
+    }
+    if (invalidated) {
+      next.revision += 1;
+      try { persist(next); } catch (error) {
+        const code = persistCode(error);
+        deliveryErrors.set(key, { code, reason: 'source-invalidation-not-saved', detail: String(error?.message ?? error), atUtcMs: nowMs });
+        return { key, source, dateSource, nowMs, error: code };
       }
     }
     const policy = state.policies[key] ?? null;
     const phase = phaseFor(policy, key);
-    if (!policy || phase !== 'active' || !policy.sources.timedReview) return { key, source, nowMs };
+    if (!policy || phase !== 'active') return { key, source, dateSource, nowMs };
+    const fEnabled = policy.sources.timedReview === true;
+    const datesEnabled = datesAuthorized(policy);
+    if (!fEnabled && !datesEnabled) return { key, source, dateSource, nowMs };
     const candidates = [];
     const reviewsById = new Map();
-    for (const review of source.reviews) {
-      reviewsById.set(review.id, review);
-      if (!eligibleReview(review, policy)) continue;
-      candidates.push(candidateForReview(review, policy, scope));
+    if (fEnabled) {
+      for (const review of source.reviews) {
+        reviewsById.set(review.id, review);
+        if (!eligibleReview(review, policy)) continue;
+        candidates.push(candidateForReview(review, policy, scope));
+      }
     }
-    if (candidates.length === 0) return { key, source, nowMs };
+    if (datesEnabled && dateSource.ok && !dateSource.blocked) {
+      for (const event of dateSource.events) {
+        if (!eligibleDateEvent(event, policy)) continue;
+        candidates.push(candidateForDateEvent(event, policy, scope));
+      }
+    }
+    if (candidates.length === 0) return { key, source, dateSource, nowMs };
     const candidatesById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
     const resting = await autonomyResting();
     nowMs = clock();
     const interruptedAfterRest = invalid();
-    if (interruptedAfterRest) return { key, source, nowMs, error: interruptedAfterRest.code };
+    if (interruptedAfterRest) return { key, source, dateSource, nowMs, error: interruptedAfterRest.code };
     let remaining = candidates.slice();
     let lastDelivery = null;
     while (remaining.length > 0) {
@@ -533,7 +845,7 @@ export function createGProactiveService({
           try { persist(next); } catch (error) {
             const code = persistCode(error);
             deliveryErrors.set(key, { code, reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: clock() });
-            return { key, source, nowMs: clock(), error: code };
+            return { key, source, dateSource, nowMs: clock(), error: code };
           }
         }
         break;
@@ -548,7 +860,7 @@ export function createGProactiveService({
           try { persist(next); } catch (error) {
             const code = persistCode(error);
             deliveryErrors.set(key, { code, reason: 'decision-log-not-saved', detail: String(error?.message ?? error), atUtcMs: clock() });
-            return { key, source, nowMs: clock(), error: code };
+            return { key, source, dateSource, nowMs: clock(), error: code };
           }
         }
       }
@@ -557,15 +869,15 @@ export function createGProactiveService({
       nowMs = clock();
       if (!result.ok) {
         deliveryErrors.set(key, { code: result.code ?? 'g-delivery-failed', reason: result.reason ?? result.delivery ?? 'delivery-failed', detail: result.detail ?? null, delivery: result.delivery ?? null, pending: result.pending === true, persisted: result.persisted !== false, atUtcMs: nowMs });
-        if (['g-instance-disposed', 'g-state-changed'].includes(result.code)) return { key, source, nowMs, error: result.code, delivery: lastDelivery };
+        if (['g-instance-disposed', 'g-state-changed'].includes(result.code)) return { key, source, dateSource, nowMs, error: result.code, delivery: lastDelivery };
         break;
       }
       deliveryErrors.delete(key);
       remaining = remaining.filter((candidate) => !groupIds.has(candidate.id) && !noActionIds.has(candidate.id));
     }
-    return { key, source, nowMs, delivery: lastDelivery };
+    return { key, source, dateSource, nowMs, delivery: lastDelivery };
   }
-  function buildView(scope, source, evaluatedAtMs = clock()) {
+  function buildView(scope, source, evaluatedAtMs = clock(), dateSource = { ok: false, blocked: false, reason: 'g-dates-source-unavailable', events: [] }) {
     const key = gScopeKey(scope); const policy = state.policies[key] ?? null;
     const phase = phaseFor(policy, key); const nowMs = clock();
     const barrier = stopBarriers.get(key) ?? null;
@@ -582,13 +894,26 @@ export function createGProactiveService({
     for (const review of eligible) {
       if (review.dueAtUtcMs > nowMs && (nextReviewAt === null || review.dueAtUtcMs < nextReviewAt)) nextReviewAt = review.dueAtUtcMs;
     }
+    const dateEnabled = datesAuthorized(policy);
+    const dateEvents = dateEnabled && dateSource.ok && !dateSource.blocked && Array.isArray(dateSource.events) ? dateSource.events : [];
+    const eligibleDateEvents = dateEnabled ? dateEvents.filter((event) => eligibleDateEvent(event, policy)) : [];
+    let nextDateAt = null;
+    for (const event of eligibleDateEvents) {
+      if (event.dueAtUtcMs > nowMs && (nextDateAt === null || event.dueAtUtcMs < nextDateAt)) nextDateAt = event.dueAtUtcMs;
+    }
     const visibleReminders = phase === 'off' || phase === 'stopped' ? [] : state.reminders.filter((item) => item.scopeKey === key
-      && (item.status === 'stored-local' || item.status === 'channel-accepted' || item.status === 'delivered'));
+      && (item.status === 'stored-local' || item.status === 'channel-accepted' || item.status === 'delivered')
+      // A read-time guard is required in addition to persisted invalidation:
+      // stale state or a failed cleanup write must never expose date content
+      // without current, explicit date authorization.
+      && (dateEnabled || !isDateReminder(item)));
     const events = state.events.filter((item) => item.scopeKey === key).slice(-30).map(clone);
-    const pending = state.reservations.filter((item) => item.scopeKey === key && ['reserved', 'unknown'].includes(item.status))
+    const pending = state.reservations.filter((item) => item.scopeKey === key && ['reserved', 'unknown'].includes(item.status)
+      && (dateEnabled || !isDateReservation(item)))
       .map((item) => ({ eventId: item.eventId, status: item.status, atUtcMs: item.atUtcMs, reason: item.reason ?? null }));
     const retries = events.filter((item) => Number.isFinite(item.retryAtUtcMs) && item.retryAtUtcMs > nowMs).map((item) => item.retryAtUtcMs);
-    const nextEvaluationAtUtcMs = [nextReviewAt, ...retries].filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null;
+    const nextEvaluationAtUtcMs = [nextReviewAt, ...retries, ...(dateEnabled ? [nextDateAt] : [])]
+      .filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null;
     return {
       ok: true, evaluatedAtUtcMs: evaluatedAtMs, revision: state.revision, scope,
       phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : null,
@@ -597,6 +922,11 @@ export function createGProactiveService({
       policy: policy ? clone(policy) : null,
       source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null,
         timedReviewCount: sourceReviews.length, eligibleCount: eligible.length, nextDueAtUtcMs: Number.isFinite(nextReviewAt) ? nextReviewAt : null },
+      dateSource: {
+        available: dateSource.ok === true, blocked: dateSource.blocked === true, reason: dateSource.reason ?? null,
+        enabled: dateEnabled, eventCount: dateEvents.length, eligibleCount: eligibleDateEvents.length,
+        nextDueAtUtcMs: Number.isFinite(nextDateAt) ? nextDateAt : null,
+      },
       capabilities: { localReminderCenter: true, backgroundDelivery: false, externalDelivery: false, deliveredConfirmation: false, autonomousDecision: false },
       deliveryError: deliveryErrors.get(key) ?? null,
       reminders: visibleReminders.map(clone), events, pendingDelivery: pending, pendingCount: pending.length,
@@ -663,6 +993,9 @@ export function createGProactiveService({
       next.policies[pending.key] = { ...clone(pending.policy), authorization: {
         status: 'active', version: pending.version, appliedAtUtcMs: nowMs, updatedAtUtcMs: nowMs,
       } };
+      // Turning the dates toggle off (or applying a policy that never grants
+      // it) invalidates stored date records immediately, before the next view.
+      if (!datesAuthorized(next.policies[pending.key])) invalidateDisabledDateSource(next, pending.key, nowMs);
       next.revision += 1;
       try { persist(next); } catch (error) { return fail('g-persist-failed', String(error?.message ?? error)); }
       previews.delete(previewId);
@@ -707,7 +1040,8 @@ export function createGProactiveService({
       target.authorization.status = 'stopped'; target.authorization.version += 1; target.authorization.updatedAtUtcMs = nowMs;
       for (const reminder of next.reminders) if (reminder.scopeKey === key && !['cancelled', 'dismissed'].includes(reminder.status)) {
         reminder.status = 'cancelled'; reminder.invalidatedAtUtcMs = nowMs; reminder.invalidatedReason = 'g-stopped';
-        appendEvent(next, { scopeKey: key, eventId: sourceIdsOf(reminder)[0] ?? null, decision: 'communicate', outcome: 'cancelled', reason: 'g-stopped', atUtcMs: nowMs, reminderId: reminder.id });
+        if (isDateReminder(reminder)) redactDateReminder(reminder);
+        appendEvent(next, { scopeKey: key, eventId: sourceIdsOf(reminder)[0] ?? reminder.eventId ?? null, decision: 'communicate', outcome: 'cancelled', reason: 'g-stopped', atUtcMs: nowMs, reminderId: reminder.id });
       }
       for (const reservation of next.reservations) if (reservation.scopeKey === key && reservation.status === 'reserved') {
         reservation.status = 'cancelled'; reservation.reason = 'g-stopped'; reservation.cancelledAtUtcMs = nowMs;
@@ -860,7 +1194,7 @@ export function createGProactiveService({
       const evaluated = await evaluateScope(scope);
       if (evaluated.error === 'g-instance-disposed' || evaluated.error === 'g-state-changed') return fail(evaluated.error);
       const late = invalid(); if (late) return late;
-      return buildView(scope, evaluated.source, clock());
+      return buildView(scope, evaluated.source, clock(), evaluated.dateSource);
     });
   }
   function dispose() { runtime.disposed = true; previews.clear(); }

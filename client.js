@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
       "en": "Dreams & sleep"
     },
     "summary": {
-      "zh": "梦与睡眠质量的共享状态字段；没有睡眠监测或自动做梦。4.10可在自主生活授权下将显式标注的模拟梦境记录保存在独立 life 账本（非事实，不推断用户睡眠）。 4.11.0 快照仅可按用户选择引用模拟梦境记录，不默认复制，也不把模拟梦境当作事实。",
-      "en": "Shared state fields for dreams and sleep quality; no sleep monitoring or automatic dreaming. The 4.10 release may store explicitly simulated dream records in the separate life ledger under autonomous-life consent (not fact; does not infer user sleep). The 4.11.0 release may reference simulated dream records only when the user selects them; nothing is copied by default and simulated dreams remain non-fact."
+      "zh": "4.13 候选新增本地手动睡眠与梦：可关闭新睡眠记录、入睡/醒来、纠正、重启待确认，独立保存梦境并保留来源/时间/想象标记，可复制已有 life 模拟梦与准备本地分享草稿；“今晚不记梦”可阻止自动 life 模拟梦。旧 dream/sleep_quality 只读保留；不自动写 H/I/C，不新增调度器或模型调用。",
+      "en": "The 4.13 candidate adds local manual sleep and dreams: optional sleep tracking, start/wake/correct, restart confirmation, independently saved dreams with source/time/imagination labels, explicit copies of existing life simulated dreams and a local-only share draft; “no dream tonight” suppresses automatic life simulated-dream generation. Legacy dream/sleep_quality stay read-only; no automatic H/I/C writes, scheduler or model call."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -101,8 +101,8 @@ window.__ModuleLoader__.load({
       "en": "Small days"
     },
     "summary": {
-      "zh": "小日子与日常计划的共享状态字段；有既有受控编辑/撤销，不提供自动计划或提醒。",
-      "en": "Shared state fields for small days and daily plans; existing confirmed editing/undo, without automatic planning or reminders."
+      "zh": "4.13 候选新增独立的小日子与计划账本：用户/Agent/共同主体、休息/留白等类型、稳定的跨日/跨周 ID、暂停/恢复/改期/取消、进度与中断原因、可编辑兴趣标签及暂停、尝试/实际结果/模拟/人工确认分离、Agent 待确认提案。旧 today_plan/pending/next_question 只读保留；创建计划不授予执行权、不创建调度或自动学习。",
+      "en": "The 4.13 candidate adds a separate small-days and plan ledger: user/Agent/joint ownership, rest/blank kinds, stable cross-day and cross-week IDs, pause/resume/reschedule/cancel, progress and interruption reasons, editable interest tags with pause, separate attempts/results/simulation/manual confirmation, and pending Agent proposals. Legacy today_plan/pending/next_question stay read-only; planning grants no execution, scheduling or automatic learning."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -131,8 +131,8 @@ window.__ModuleLoader__.load({
       "en": "Dates"
     },
     "summary": {
-      "zh": "用 dates 共享状态字段记录重要日子；没有自动提醒或调度。",
-      "en": "Important days in the shared dates state field; no automatic reminders or scheduling."
+      "zh": "4.13 候选新增独立的纪念日账本：解释主体、公历固定日/周年/满月/百日/自定义间隔、事件时区、隐藏/静默/暂停、忽略本次和本地草稿；可选提前/当天提醒仅通过 G 的独立 dates 来源与本地提醒中心，需显式开启且不外部发送。旧 dates 只读并保持主体未确认，不根据安装日期、模型版本或称呼推断起点。",
+      "en": "The 4.13 candidate adds a separate dates ledger: explicit subjects, fixed-solar/yearly/monthly/hundred-day/custom-interval rules, event time zones, hide/silent/pause, ignore-this-occurrence and local drafts; optional advance/on-day reminders use only G’s separate dates source and local reminder centre, gated by explicit opt-in with no external delivery. Legacy dates stay read-only with no inferred owner; start dates are never derived from install date, model version or a pronoun."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -264,8 +264,8 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.12.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.13.0";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -1127,6 +1127,26 @@ const RELEASE_STAGE = "released";
         'persona.importPreview': '预览导入',
         'persona.importInvalid': '导入文本不是有效的 Soulheart 人设导出。',
         'persona.previewDiff': '差异与范围',
+        'tab.sleep': '睡眠与梦',
+        'tab.days': '小日子',
+        'tab.dates': '纪念日',
+        'card.sleepSummary': '睡眠与梦摘要',
+        'card.daySummary': '小日子与计划摘要',
+        'card.datesSummary': '纪念日摘要',
+        'console.card.sleep-summary.desc': '睡眠记录、今晚不记梦与已保存梦境数量；不显示梦境正文。',
+        'console.card.day-summary.desc': '计划、提案与兴趣数量；不展示详情。',
+        'console.card.dates-summary.desc': '纪念日数量、隐藏数量、候选与可提醒数量；不显示隐藏标题。',
+        'console.sleepSummary': '{tracking} · {current} · 已存梦境 {dreams} · life 模拟梦 {life}',
+        'console.sleepTrackingOn': '睡眠记录：开启',
+        'console.sleepTrackingOff': '睡眠记录：关闭',
+        'console.sleepNoCurrent': '当前无进行中的睡眠',
+        'console.sleepCurrent': '当前有进行中的睡眠',
+        'console.sleepNeedsConfirm': '当前睡眠待确认',
+        'console.sleepSuppressed': '今晚不记梦：{date}（{tz}）',
+        'console.sleepLegacy': '旧 rhythm 字段只读',
+        'console.daySummary': '计划 {plans} · 进行中 {active} · 已暂停 {paused} · 待确认提案 {proposals} · 兴趣 {interests}',
+        'console.datesSummary': '纪念日 {events} · 隐藏 {hidden} · 待确认候选 {candidates} · 可提醒 {eligible}',
+        'g.sourceDates': '读取日期/纪念日提醒（单独授权，默认关闭）',
       },
       en: {
         nav: 'Soulheart',
@@ -1973,6 +1993,26 @@ const RELEASE_STAGE = "released";
         'persona.importPreview': 'Preview import',
         'persona.importInvalid': 'That text is not a valid Soulheart persona export.',
         'persona.previewDiff': 'Difference and scope',
+        'tab.sleep': 'Sleep & dreams',
+        'tab.days': 'Small days',
+        'tab.dates': 'Anniversaries',
+        'card.sleepSummary': 'Sleep & dream summary',
+        'card.daySummary': 'Small days & plan summary',
+        'card.datesSummary': 'Anniversary summary',
+        'console.card.sleep-summary.desc': 'Sleep tracking, tonight’s dream suppression and saved/life dream counts; no dream text.',
+        'console.card.day-summary.desc': 'Plan, proposal and interest counts; no details.',
+        'console.card.dates-summary.desc': 'Anniversary, hidden, candidate and reminder-eligible counts; hidden titles are never shown.',
+        'console.sleepSummary': '{tracking} · {current} · saved dreams {dreams} · life simulated dreams {life}',
+        'console.sleepTrackingOn': 'Sleep tracking: on',
+        'console.sleepTrackingOff': 'Sleep tracking: off',
+        'console.sleepNoCurrent': 'no sleep in progress',
+        'console.sleepCurrent': 'sleep in progress',
+        'console.sleepNeedsConfirm': 'sleep needs confirmation',
+        'console.sleepSuppressed': 'No dream recording tonight: {date} ({tz})',
+        'console.sleepLegacy': 'legacy rhythm fields read-only',
+        'console.daySummary': 'Plans {plans} · active {active} · paused {paused} · pending proposals {proposals} · interests {interests}',
+        'console.datesSummary': 'Anniversaries {events} · hidden {hidden} · pending candidates {candidates} · reminder-eligible {eligible}',
+        'g.sourceDates': 'Use date/anniversary reminders (separate, off by default)',
       },
     };
 
@@ -2567,6 +2607,9 @@ const RELEASE_STAGE = "released";
       'continuity-status': readContinuityCard,
       'g-proactive': readGProactiveCard,
       'j-knowledge': readJKnowledgeCard,
+      'sleep-summary': readSleepSummaryCard,
+      'day-summary': readDayPlanSummaryCard,
+      'dates-summary': readDatesSummaryCard,
       modules: readModulesCard, 'overview-notes': readOverviewNotesCard,
     };
     function HeartbeatDetails({ t, lang, model }) {
@@ -2654,6 +2697,59 @@ const RELEASE_STAGE = "released";
       return { id: 'j-knowledge', label: t('card.jKnowledge'), value, help };
     }
 
+    function readSleepSummaryCard({ t, data, loading, error }) {
+      const summary = data?.sleepSummary;
+      if (summary !== undefined && summary !== null && !isConsoleRecord(summary)) throw new Error('console sleep summary data invalid');
+      if (loading) return { id: 'sleep-summary', label: t('card.sleepSummary'), value: t('value.loading') };
+      if (error) return { id: 'sleep-summary', label: t('card.sleepSummary'), value: t('value.disconnected') };
+      if (!summary?.ok) return { id: 'sleep-summary', label: t('card.sleepSummary'), value: t('value.unavailable') };
+      const tracking = summary.sleepTrackingEnabled === true ? t('console.sleepTrackingOn') : t('console.sleepTrackingOff');
+      const current = summary.currentSession
+        ? (summary.currentSession.needsConfirmation ? t('console.sleepNeedsConfirm') : t('console.sleepCurrent'))
+        : t('console.sleepNoCurrent');
+      const value = t('console.sleepSummary', {
+        tracking, current, dreams: summary.savedDreamCount ?? 0, life: summary.lifeDreamCount ?? 0,
+      });
+      const parts = [];
+      if (summary.tonight?.suppressionActive === true) {
+        parts.push(t('console.sleepSuppressed', {
+          date: summary.tonight.nightDate ?? '—', tz: summary.tonight.timeZone ?? '—',
+        }));
+      }
+      if (summary.legacyAvailable === true) parts.push(t('console.sleepLegacy'));
+      return { id: 'sleep-summary', label: t('card.sleepSummary'), value, help: parts.length ? parts.join(' · ') : null };
+    }
+
+    function readDayPlanSummaryCard({ t, data, loading, error }) {
+      const summary = data?.dayPlanSummary;
+      if (summary !== undefined && summary !== null && !isConsoleRecord(summary)) throw new Error('console day-plan summary data invalid');
+      if (loading) return { id: 'day-summary', label: t('card.daySummary'), value: t('value.loading') };
+      if (error) return { id: 'day-summary', label: t('card.daySummary'), value: t('value.disconnected') };
+      if (!summary?.ok) return { id: 'day-summary', label: t('card.daySummary'), value: t('value.unavailable') };
+      return {
+        id: 'day-summary', label: t('card.daySummary'),
+        value: t('console.daySummary', {
+          plans: summary.planCount ?? 0, active: summary.activePlanCount ?? 0, paused: summary.pausedPlanCount ?? 0,
+          proposals: summary.draftProposalCount ?? 0, interests: summary.interestCount ?? 0,
+        }),
+      };
+    }
+
+    function readDatesSummaryCard({ t, data, loading, error }) {
+      const summary = data?.datesSummary;
+      if (summary !== undefined && summary !== null && !isConsoleRecord(summary)) throw new Error('console dates summary data invalid');
+      if (loading) return { id: 'dates-summary', label: t('card.datesSummary'), value: t('value.loading') };
+      if (error) return { id: 'dates-summary', label: t('card.datesSummary'), value: t('value.disconnected') };
+      if (!summary?.ok) return { id: 'dates-summary', label: t('card.datesSummary'), value: t('value.unavailable') };
+      return {
+        id: 'dates-summary', label: t('card.datesSummary'),
+        value: t('console.datesSummary', {
+          events: summary.eventCount ?? 0, hidden: summary.hiddenCount ?? 0,
+          candidates: summary.candidateCount ?? 0, eligible: summary.reminderEligibleCount ?? 0,
+        }),
+      };
+    }
+
     const CONSOLE_CARDS = [
       { id: 'source', moduleId: 'core', titleKey: 'card.source', descriptionKey: 'console.card.source.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.source, render: ConsoleModelCard },
       { id: 'rhythm', moduleId: 'core', titleKey: 'card.rhythm', descriptionKey: 'console.card.rhythm.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS.rhythm, render: ConsoleModelCard },
@@ -2674,6 +2770,9 @@ const RELEASE_STAGE = "released";
       { id: 'j-knowledge', moduleId: 'J', titleKey: 'card.jKnowledge', descriptionKey: 'console.card.j-knowledge.desc', dataNeeds: ['jKnowledgeSummary'], available: () => true, read: CONSOLE_CARD_READERS['j-knowledge'], render: ConsoleModelCard },
       { id: 'persona-status', moduleId: 'I', titleKey: 'card.persona', descriptionKey: 'console.card.persona-status.desc', dataNeeds: ['personaSummary'], available: () => true, read: CONSOLE_CARD_READERS['persona-status'], render: ConsoleModelCard },
       { id: 'modules', moduleId: 'core', titleKey: 'card.modules', descriptionKey: 'console.card.modules.desc', dataNeeds: ['moduleStatus'], available: () => true, read: CONSOLE_CARD_READERS.modules, render: ConsoleModelCard },
+      { id: 'sleep-summary', moduleId: 'B', titleKey: 'card.sleepSummary', descriptionKey: 'console.card.sleep-summary.desc', dataNeeds: ['sleepSummary'], available: () => true, read: CONSOLE_CARD_READERS['sleep-summary'], render: ConsoleModelCard },
+      { id: 'day-summary', moduleId: 'D', titleKey: 'card.daySummary', descriptionKey: 'console.card.day-summary.desc', dataNeeds: ['dayPlanSummary'], available: () => true, read: CONSOLE_CARD_READERS['day-summary'], render: ConsoleModelCard },
+      { id: 'dates-summary', moduleId: 'E', titleKey: 'card.datesSummary', descriptionKey: 'console.card.dates-summary.desc', dataNeeds: ['datesSummary'], available: () => true, read: CONSOLE_CARD_READERS['dates-summary'], render: ConsoleModelCard },
       { id: 'overview-notes', moduleId: 'core', titleKey: 'scope.title', descriptionKey: 'console.card.overview-notes.desc', dataNeeds: ['state'], available: () => true, read: CONSOLE_CARD_READERS['overview-notes'], render: ConsoleOverviewNotes },
     ];
     function createConsoleCardRegistry(cards) {
@@ -5278,6 +5377,7 @@ const RELEASE_STAGE = "released";
       return {
         timeZone: policy?.timeZone || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || 'UTC',
         sourceTimedReview: policy?.sources?.timedReview !== false,
+        sourceDates: policy?.sources?.dates === true,
         quietMode: policy?.quiet?.mode || 'none',
         quietWindows: windows.map((item) => `${item.start}-${item.end}`).join(', '),
         quietExceptions: Array.isArray(policy?.quiet?.exceptions) ? policy.quiet.exceptions.join(', ') : '',
@@ -5360,7 +5460,7 @@ const RELEASE_STAGE = "released";
       function buildPolicy() {
         const fields = scopeFields(); if (!fields) return null;
         return {
-          ...fields, sources: { timedReview: Boolean(draft.sourceTimedReview) }, channel: 'local-reminder-center',
+          ...fields, sources: { timedReview: Boolean(draft.sourceTimedReview), dates: Boolean(draft.sourceDates) }, channel: 'local-reminder-center',
           timeZone: String(draft.timeZone || '').trim(),
           quiet: { mode: draft.quietMode, windows: parsedWindows(),
             exceptions: String(draft.quietExceptions).split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean) },
@@ -5428,14 +5528,16 @@ const RELEASE_STAGE = "released";
           await load(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
-      async function dismiss(reminderId) {
+      async function dismiss(reminderId, isDateReminder = false) {
         await run(async () => {
           const fields = scopeFields(); if (!fields) { setError(noScope); return; }
           const startedScope = scopeKeyNow(fields);
           const result = await call('g.dismissReminder', { ...fields, reminderId, confirm: true });
           if (scopeKeyRef.current !== startedScope) return;
           if (!result?.ok) { setError(result?.code || 'g-dismiss-failed'); return; }
-          setNotice(L('已关闭这条本地提醒；F 的预约不受影响。', 'Local reminder dismissed; the F appointment is unchanged.'));
+          setNotice(isDateReminder
+            ? L('已关闭这条纪念日提醒；纪念日记录不受影响。', 'Anniversary reminder dismissed; the anniversary record is unchanged.')
+            : L('已关闭这条本地提醒；F 的预约不受影响。', 'Local reminder dismissed; the F appointment is unchanged.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
@@ -5447,6 +5549,16 @@ const RELEASE_STAGE = "released";
           if (scopeKeyRef.current !== startedScope) return;
           if (!check?.ok) { setError(check?.code || 'diary-scope-denied'); return; }
           if (typeof onGo === 'function') onGo('diary');
+        });
+      }
+      async function openDates() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const startedScope = scopeKeyNow(fields);
+          const check = await call('dates.view', fields);
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!check?.ok) { setError(check?.code || 'dates-scope-denied'); return; }
+          if (typeof onGo === 'function') onGo('dates');
         });
       }
       async function syntheticPreview() {
@@ -5478,9 +5590,10 @@ const RELEASE_STAGE = "released";
       const restartProtected = view?.stopProtection?.restartProtected ?? null;
       const reminders = Array.isArray(view?.reminders) ? view.reminders : [];
       const events = Array.isArray(view?.events) ? view.events.slice(-6).reverse() : [];
+      const dateSource = view?.dateSource ?? null;
       return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-g', 'aria-labelledby': 'soulheart-tab-button-g' },
         h('h2', { className: 'soulheart-section-title' }, L('G 主动沟通', 'G proactive communication')),
-        h('p', { className: 'soulheart-section-sub' }, L('默认关闭；只读 F 的已确认定时回顾元数据，不复制正文。唯一通道是插件内提醒中心，只在打开或刷新后可见，不宣称后台唤醒、外部送达或送达确认。', 'Off by default. Reads only the metadata of confirmed F timed reviews, never their body. The only channel is this in-plugin reminder centre; visible only after opening/refreshing, with no background wakeup, external delivery or delivery confirmation claim.')),
+        h('p', { className: 'soulheart-section-sub' }, L('默认关闭；可分别读取 F 已确认的定时回顾元数据，以及已单独授权的日期/纪念日提醒节点，不复制正文。唯一通道是插件内提醒中心，只在打开或刷新后可见，不宣称后台唤醒、外部送达或送达确认。', 'Off by default. It may read confirmed F timed-review metadata and separately authorized date/anniversary reminder nodes, never diary bodies. The only channel is this in-plugin reminder centre; visible only after opening/refreshing, with no background wakeup, external delivery or delivery confirmation claim.')),
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-g-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
@@ -5494,6 +5607,10 @@ const RELEASE_STAGE = "released";
           h('p', { className: 'soulheart-source-copy' }, view.source?.available
             ? (view.source?.blocked ? L('F 来源上下文已撤权：提醒已失效，不投递。', 'F source context is revoked: reminders invalidated, no delivery.') : L(`F 定时回顾可用：${view.source.timedReviewCount} 个，当前可纳入 ${view.source.eligibleCount} 个。`, `F timed reviews available: ${view.source.timedReviewCount}; eligible now: ${view.source.eligibleCount}.`))
             : L('真实 F 来源当前不可读，因而不会投递；可仍查看状态或用合成事件预览。', 'The real F source is unreadable, so nothing will be delivered; state and synthetic preview remain available.')),
+          dateSource ? h('p', { className: 'soulheart-source-copy' }, L(
+            `日期/纪念日来源：${dateSource.blocked ? '已阻断' : dateSource.enabled !== true ? '未启用（未读取）' : dateSource.available ? '可用' : '不可读'} · 策略启用 ${dateSource.enabled ? '是' : '否'} · 当前 ${dateSource.eventCount ?? 0} 个，可纳入 ${dateSource.eligibleCount ?? 0} 个${Number.isFinite(dateSource.nextDueAtUtcMs) ? ` · 下次 ${formatDateTime(dateSource.nextDueAtUtcMs, lang)}` : ''}${dateSource.reason ? ` · ${dateSource.reason}` : ''}`,
+            `Date/anniversary source: ${dateSource.blocked ? 'blocked' : dateSource.enabled !== true ? 'disabled (not read)' : dateSource.available ? 'available' : 'unreadable'} · policy enabled ${dateSource.enabled ? 'yes' : 'no'} · ${dateSource.eventCount ?? 0} entries, ${dateSource.eligibleCount ?? 0} eligible${Number.isFinite(dateSource.nextDueAtUtcMs) ? ` · next ${formatDateTime(dateSource.nextDueAtUtcMs, lang)}` : ''}${dateSource.reason ? ` · ${dateSource.reason}` : ''}`))
+            : h('p', { className: 'soulheart-source-copy' }, L('当前 Host 未返回日期来源状态；日期提醒不会被推断为已启用。', 'This Host does not report date-source status; date reminders are not assumed enabled.')),
           view.source?.available ? h('p', { className: 'soulheart-source-footnote' }, L('通道：本地提醒中心；后台推送 不可用 · 外部送达 不可用 · 送达确认 不可用', 'Channel: local reminder centre; background push unavailable · external delivery unavailable · delivery confirmation unavailable')) : null,
           h('p', { className: 'soulheart-source-footnote' }, `${L('今日', 'Today')}: ${view.usage?.dailyCount ?? 0}/${view.usage?.limits?.daily === null ? '∞' : view.usage?.limits?.daily ?? '—'} · ${L('本周', 'This week')}: ${view.usage?.weeklyCount ?? 0}/${view.usage?.limits?.weekly === null ? '∞' : view.usage?.limits?.weekly ?? '—'}`),
           view.nextEvaluationAtUtcMs ? h('p', { className: 'soulheart-source-footnote' }, L(`下次可提醒：${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`, `Next eligible reminder: ${formatDateTime(view.nextEvaluationAtUtcMs, lang)}`)) : null,
@@ -5516,18 +5633,25 @@ const RELEASE_STAGE = "released";
           stopArm ? h('p', { className: 'soulheart-source-copy' }, L('停止会撤销 G 的授权、隐藏旧提醒并让排队项作废；不会取消你在 F 里的预约。', 'Stopping revokes G authorization, hides old reminders and invalidates queued items; it does not cancel F appointments.')) : null) : null,
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('本地提醒中心', 'Local reminder centre')),
-          h('p', { className: 'soulheart-source-copy' }, L('只显示“日记回顾到期”的最小提醒，不复制日记正文。打开或刷新才会出现；当前没有后台或系统通知通道。', 'Shows only a minimal “diary review is due” reminder, never the diary body. It appears only after opening/refreshing; there is no background or desktop notification channel.')),
+          h('p', { className: 'soulheart-source-copy' }, L('只显示最小提醒：F 日记回顾到期元数据，以及已单独授权的日期/纪念日提醒。不复制日记正文；日期提醒只使用来源给出的安全标题与摘要，隐藏事件只显示通用“纪念日提醒”。打开或刷新才会出现；当前没有后台或系统通知通道。', 'Shows only minimal reminders: F diary review due metadata and separately authorized date/anniversary reminders. Diary bodies are never copied; date reminders use only the safe source title/summary, and hidden events show only the generic “Anniversary reminder” text. It appears only after opening/refreshing; there is no background or desktop notification channel.')),
           reminders.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无本地提醒。', 'No local reminders right now.')) : null,
           ...reminders.map((reminder) => {
             const count = Array.isArray(reminder.sourceRefs) ? reminder.sourceRefs.length : 1;
+            const isDateReminder = reminder.kind === 'date-reminder'
+              || (Array.isArray(reminder.sourceRefs) && reminder.sourceRefs.some((ref) => ref?.kind === 'dates-occasion'));
             return h('article', { className: 'soulheart-source-card', key: reminder.id },
-              h('p', { className: 'soulheart-source-copy' }, count > 1
-                ? L(`有 ${count} 条日记回顾到期`, `${count} diary reviews are due`)
-                : L('有一条日记回顾到期', 'A diary review is due')),
+              h('p', { className: 'soulheart-source-copy' }, isDateReminder
+                ? (reminder.title || L('纪念日提醒', 'Anniversary reminder'))
+                : (count > 1
+                  ? L(`有 ${count} 条日记回顾到期`, `${count} diary reviews are due`)
+                  : L('有一条日记回顾到期', 'A diary review is due'))),
+              isDateReminder && reminder.summary ? h('p', { className: 'soulheart-source-footnote' }, reminder.summary) : null,
               h('p', { className: 'soulheart-source-footnote' }, `${formatDateTime(reminder.storedAtUtcMs || reminder.dueAtUtcMs, lang)} · ${outcomeLabels[reminder.status] || reminder.status}`),
               h('div', { className: 'soulheart-actions' },
-                h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: openDiary }, L('打开 F 日记（重新核验）', 'Open F diary (revalidate)')),
-                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => dismiss(reminder.id) }, L('关闭这条提醒', 'Dismiss this reminder'))));
+                isDateReminder
+                  ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: openDates }, L('打开纪念日（重新核验）', 'Open anniversaries (revalidate)'))
+                  : h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: openDiary }, L('打开 F 日记（重新核验）', 'Open F diary (revalidate)')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => dismiss(reminder.id, isDateReminder) }, L('关闭这条提醒', 'Dismiss this reminder'))));
           })),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('主动沟通设置（预览后确认）', 'Proactive settings (preview then confirm)')),
@@ -5554,6 +5678,7 @@ const RELEASE_STAGE = "released";
             ]),
             field('soulheart-g-due-window', L('到期窗口（分钟）', 'Due window (minutes)'), draft.dueWindowMinutes, (value) => setDraft({ ...draft, dueWindowMinutes: value }), 'number')),
           h('label', null, h('input', { type: 'checkbox', checked: draft.sourceTimedReview, onChange: (e) => setDraft({ ...draft, sourceTimedReview: e.target.checked }) }), L('读取 F 已确认的定时回顾元数据（不读正文）', 'Use F confirmed timed-review metadata (no body)')),
+          h('label', null, h('input', { type: 'checkbox', id: 'g-source-dates', checked: draft.sourceDates, onChange: (e) => setDraft({ ...draft, sourceDates: e.target.checked }) }), t('g.sourceDates')),
           h('label', null, h('input', { type: 'checkbox', checked: draft.includeExisting, onChange: (e) => setDraft({ ...draft, includeExisting: e.target.checked }) }), L('包含启用前已存在的预约（默认不补发旧预约）', 'Include appointments that existed before enabling (default: no backfill)')),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: previewPolicy }, L('预览 G 设置（不启用）', 'Preview G settings (does not enable)'))),
@@ -7581,9 +7706,11 @@ const RELEASE_STAGE = "released";
       const [memoryMode, setMemoryMode] = React.useState('keep-external');
       const [wishText, setWishText] = React.useState('');
       const [answers, setAnswers] = React.useState({});
+      const [wishPreviewMode, setWishPreviewMode] = React.useState(null);
       const [wishModules, setWishModules] = React.useState(['routine', 'persona']);
       const [wishRoutine, setWishRoutine] = React.useState({ sleepAt: '23:30', wakeAt: '07:30' });
       const [wishPreference, setWishPreference] = React.useState('');
+      const [wishAnniversary, setWishAnniversary] = React.useState({ subject: '', title: '', startDate: '' });
       const [feedbackText, setFeedbackText] = React.useState('以后别这样了');
       const [feedbackReason, setFeedbackReason] = React.useState('');
       const [feedbackResult, setFeedbackResult] = React.useState(null);
@@ -7746,9 +7873,12 @@ const RELEASE_STAGE = "released";
       }
       async function previewWishFromText(answersToUse = answers) {
         if (busy) return;
+        const switchingMode = wishPreviewMode !== null && wishPreviewMode !== 'text';
+        if (switchingMode) setAnswers({});
+        setWishPreviewMode('text');
         setBusy(true); setError(''); setNotice('');
         try {
-          const payloadAnswers = { ...answersToUse };
+          const payloadAnswers = switchingMode ? {} : { ...answersToUse };
           if (payloadAnswers.routineShiftMinutes !== undefined && payloadAnswers.routineShiftMinutes !== '') {
             payloadAnswers.routineShiftMinutes = Number(payloadAnswers.routineShiftMinutes);
           }
@@ -7776,13 +7906,36 @@ const RELEASE_STAGE = "released";
         } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
       }
-      async function submitWishForm() {
-        await act('wishFormPreview', {
-          selectedModules: wishModules,
+      function wishFormPayload(answersToUse = answers) {
+        const selected = [...wishModules];
+        const payload = {
+          selectedModules: selected,
           routine: { ...wishRoutine, timeZone },
           preference: { text: wishPreference, scope: 'global' },
           timeZone,
-        }, '', { refresh: false });
+          answers: { ...answersToUse },
+        };
+        if (selected.includes('dream-pause')) payload.dreamPause = { subject: 'agent', timeZone };
+        if (selected.includes('plan-move')) payload.planMove = { subject: 'agent', timeZone };
+        if (selected.includes('anniversary')) {
+          payload.anniversary = {
+            subject: wishAnniversary.subject,
+            title: wishAnniversary.title,
+            startDate: wishAnniversary.startDate,
+            timeZone,
+          };
+        }
+        return payload;
+      }
+      async function previewWishFromForm(answersToUse = answers) {
+        if (busy) return null;
+        const switchingMode = wishPreviewMode !== null && wishPreviewMode !== 'form';
+        if (switchingMode) setAnswers({});
+        setWishPreviewMode('form');
+        return await act('wishFormPreview', wishFormPayload(switchingMode ? {} : answersToUse), '', { refresh: false });
+      }
+      async function submitWishForm() {
+        await previewWishFromForm(answers);
       }
       async function locateFeedback() {
         setFeedbackResult(null); setFeedbackCandidateId('');
@@ -7933,8 +8086,25 @@ const RELEASE_STAGE = "released";
       const capabilityGo = (id) => {
         if (!onGo) return;
         const target = id === 'heartbeat' ? 'routine' : id === 'proactive' ? 'g' : id === 'autonomy' ? 'autonomy'
-          : id === 'life' ? 'life' : id === 'knowledge' ? 'j' : 'overview';
+          : id === 'life' ? 'life' : id === 'knowledge' ? 'j'
+            : id === 'sleep-dream' ? 'sleep' : id === 'day-plan' ? 'days' : id === 'dates' ? 'dates' : 'overview';
         onGo(target);
+      };
+      const clarificationAnswerFields = {
+        plan_move_target: 'planMovePlanId',
+        anniversary_start: 'anniversaryStart',
+        dream_pause_subject: 'dreamPauseSubject',
+        plan_move_subject: 'planMoveSubject',
+        anniversary_subject: 'anniversarySubject',
+        dream_pause_timezone: 'dreamPauseTimeZone',
+        anniversary_timezone: 'anniversaryTimeZone',
+      };
+      const clarifyChoiceLabel = (value) => {
+        if (value === 'user') return L('我 / 用户', 'Me / user');
+        if (value === 'agent') return L('她 / 心海', 'Her / Soulheart');
+        if (value === 'joint') return L('共同', 'Joint');
+        if (value === 'third-party') return L('第三方', 'Third party');
+        return String(value);
       };
       const responsibility = adoptionPreview?.responsibility || plan?.responsibility || null;
       const memoryState = adoptionPreview?.memory || plan?.memory || null;
@@ -8004,15 +8174,43 @@ const RELEASE_STAGE = "released";
                 id: 'guide-clarify-persona-text', className: 'soulheart-guide-textarea', value: answers.personaText ?? '',
                 onChange: (event) => setAnswers({ ...answers, personaText: event.target.value }),
               }));
+            const answerField = clarificationAnswerFields[id] || field || id;
+            if (id === 'plan_move_target') {
+              const planOptions = Array.isArray(clarification.planOptions) ? clarification.planOptions : [];
+              return h('div', { key: id },
+                h('label', { className: 'soulheart-field-label', htmlFor: `guide-clarify-${id}` }, guideLocalized(clarification.question, lang)),
+                h('select', {
+                  id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[answerField] ?? '',
+                  onChange: (event) => setAnswers({ ...answers, [answerField]: event.target.value }),
+                },
+                  h('option', { value: '' }, planOptions.length > 0 ? L('请选择计划', 'Choose a plan') : L('没有可选的计划', 'No eligible plan')),
+                  ...planOptions.map((option) => {
+                    const label = [option.title || option.planId, option.date, option.timeZone, option.status].filter(Boolean).join(' · ');
+                    return h('option', { key: option.planId, value: option.planId }, label);
+                  })));
+            }
+            if (clarification.kind === 'choice' && Array.isArray(clarification.options) && clarification.options.length > 0) {
+              return h('div', { key: id },
+                h('label', { className: 'soulheart-field-label', htmlFor: `guide-clarify-${id}` }, guideLocalized(clarification.question, lang)),
+                h('select', {
+                  id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[answerField] ?? '',
+                  onChange: (event) => setAnswers({ ...answers, [answerField]: event.target.value }),
+                },
+                  h('option', { value: '' }, L('请选择', 'Choose')),
+                  ...clarification.options.map((option) => h('option', { key: String(option), value: option }, clarifyChoiceLabel(option)))));
+            }
             return h('div', { key: id },
               h('label', { className: 'soulheart-field-label', htmlFor: `guide-clarify-${id}` }, guideLocalized(clarification.question, lang)),
               h('input', {
-                id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[field] ?? '',
-                onChange: (event) => setAnswers({ ...answers, [field]: event.target.value }),
+                type: 'text', id: `guide-clarify-${id}`, className: 'soulheart-input', value: answers[answerField] ?? '',
+                onChange: (event) => setAnswers({ ...answers, [answerField]: event.target.value }),
               }));
           }),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', id: 'guide-clarify-repreview', className: 'soulheart-button', disabled: busy || !scope, onClick: () => previewWishFromText(answers) }, L('带着回答重新预览', 'Preview again with answers')))) : null,
+            h('button', {
+              type: 'button', id: 'guide-clarify-repreview', className: 'soulheart-button', disabled: busy || !scope,
+              onClick: () => (wishPreviewMode === 'form' ? previewWishFromForm(answers) : previewWishFromText(answers)),
+            }, L('带着回答重新预览', 'Preview again with answers')))) : null,
         undo ? h('section', { className: 'soulheart-source-card', id: 'soulheart-guide-undo' },
           h('h3', { className: 'soulheart-source-title' }, L('回退影响预览（只处理本次写入）', 'Undo impact (only this plan’s writes)')),
           h('p', { className: 'soulheart-source-copy' }, guideLocalized(undo.summary, lang)),
@@ -8246,14 +8444,48 @@ const RELEASE_STAGE = "released";
                 L('作息 A', 'Routine A')),
               h('label', { className: 'soulheart-guide-inline' },
                 h('input', { type: 'checkbox', id: 'guide-wish-form-persona', checked: wishModules.includes('persona'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'persona'])] : previous.filter((id) => id !== 'persona')) }),
-                L('表达偏好 I', 'Expression preference I'))),
+                L('表达偏好 I', 'Expression preference I')),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', id: 'guide-wish-form-dream-pause', checked: wishModules.includes('dream-pause'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'dream-pause'])] : previous.filter((id) => id !== 'dream-pause')) }),
+                L('今晚不记梦 B', 'No dream tonight B')),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', id: 'guide-wish-form-plan-move', checked: wishModules.includes('plan-move'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'plan-move'])] : previous.filter((id) => id !== 'plan-move')) }),
+                L('推明日计划 D', 'Move plan to tomorrow D')),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', id: 'guide-wish-form-anniversary', checked: wishModules.includes('anniversary'), disabled: busy || !scope, onChange: (event) => setWishModules((previous) => event.target.checked ? [...new Set([...previous, 'anniversary'])] : previous.filter((id) => id !== 'anniversary')) }),
+                L('满月纪念日 E', 'Monthly anniversary E'))),
+            h('p', { className: 'soulheart-source-footnote' }, L('B/D/E 表单共用上方时区；B 与 D 的主体固定为心海（Agent）。纪念日必须由你明确选择主体，不会自动推断。', 'B/D/E forms share the time zone above; B and D belong to Soulheart (the Agent). The anniversary subject must be chosen explicitly and is never inferred.')),
+            wishModules.includes('anniversary') ? h('div', { className: 'soulheart-diary-grid' },
+              h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: 'guide-wish-anniversary-subject' }, L('纪念日主体（必须明确选择）', 'Anniversary subject (explicit)')),
+                h('select', {
+                  id: 'guide-wish-anniversary-subject', className: 'soulheart-input', value: wishAnniversary.subject, disabled: busy || !scope,
+                  onChange: (event) => setWishAnniversary({ ...wishAnniversary, subject: event.target.value }),
+                },
+                  h('option', { value: '' }, L('请选择主体', 'Choose subject')),
+                  h('option', { value: 'user' }, L('用户', 'User')),
+                  h('option', { value: 'agent' }, L('心海', 'Agent')),
+                  h('option', { value: 'joint' }, L('共同', 'Joint')),
+                  h('option', { value: 'third-party' }, L('第三方', 'Third party')))),
+              h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: 'guide-wish-anniversary-title' }, L('标题（可选；留空使用默认）', 'Title (optional; default if empty)')),
+                h('input', {
+                  id: 'guide-wish-anniversary-title', className: 'soulheart-input', value: wishAnniversary.title, disabled: busy || !scope,
+                  onChange: (event) => setWishAnniversary({ ...wishAnniversary, title: event.target.value }),
+                })),
+              h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: 'guide-wish-anniversary-start' }, L('满月起算日（可选，YYYY-MM-DD）', 'Monthly start date (optional, YYYY-MM-DD)')),
+                h('input', {
+                  id: 'guide-wish-anniversary-start', className: 'soulheart-input', type: 'date', value: wishAnniversary.startDate, disabled: busy || !scope,
+                  onChange: (event) => setWishAnniversary({ ...wishAnniversary, startDate: event.target.value }),
+                }))) : null,
             h('div', { className: 'soulheart-guide-row' },
               h('input', { id: 'guide-wish-routine-sleep', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('目标睡觉时间', 'Target sleep time'), value: wishRoutine.sleepAt, disabled: busy || !scope || !wishModules.includes('routine'), onChange: (event) => setWishRoutine({ ...wishRoutine, sleepAt: event.target.value }) }),
               h('input', { id: 'guide-wish-routine-wake', className: 'soulheart-input soulheart-guide-grow', type: 'time', 'aria-label': L('目标起床时间', 'Target wake time'), value: wishRoutine.wakeAt, disabled: busy || !scope || !wishModules.includes('routine'), onChange: (event) => setWishRoutine({ ...wishRoutine, wakeAt: event.target.value }) }),
               h('input', { id: 'guide-wish-preference', className: 'soulheart-input soulheart-guide-grow', type: 'text', 'aria-label': L('表达偏好', 'Expression preference'), placeholder: L('表达偏好文本', 'Expression preference text'), value: wishPreference, disabled: busy || !scope || !wishModules.includes('persona'), onChange: (event) => setWishPreference(event.target.value) })),
             h('div', { className: 'soulheart-actions' },
               h('button', { type: 'button', id: 'guide-wish-form-submit', className: 'soulheart-button', disabled: busy || !scope || wishModules.length === 0, onClick: submitWishForm }, L('手动生成一个跨模块预览', 'Preview one cross-module plan'))),
-            advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ phrases: view.phrases, wishText, answers, wishModules, wishRoutine, wishPreference, timeZone }, null, 2)) : null),
+            advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ phrases: view.phrases, wishText, answers, wishPreviewMode, wishModules, wishRoutine, wishPreference, wishAnniversary, timeZone }, null, 2)) : null),
           h('section', { className: 'soulheart-source-card' },
             h('h3', { className: 'soulheart-source-title' }, L('以后别这样了：先定位，再只改一项', 'Don’t do that again: locate first, then affect one item')),
             h('p', { className: 'soulheart-source-copy' }, L('只查看当前行为、最近操作或你明确选中的提醒。多个可能对象会让你选；找不到就说明，不会一口气关闭所有模块。', 'Only current behaviour, recent operations or a reminder you explicitly select are checked. Several matches require your choice; no match is explained and nothing is disabled wholesale.')),
@@ -8350,6 +8582,1437 @@ const RELEASE_STAGE = "released";
               h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify({ status: view.exit.status, results: view.exit.results, verification: view.exit.verification }, null, 2))) : null)) : null);
     }
 
+    function bdeTimeZone() {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+    }
+    function bdeLocalDateKey(value = new Date()) {
+      const date = value instanceof Date ? value : new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+    function bdeSplitTags(value) {
+      return String(value || '').split(/[,，\n]+/).map((tag) => tag.trim()).filter(Boolean);
+    }
+    function bdeScopeFromDiary(data) {
+      const context = data?.diaryContext;
+      return context?.workspaceId && context?.sessionId
+        ? { workspaceId: context.workspaceId, sessionId: context.sessionId, contextAudience: 'owner' } : null;
+    }
+    function bdeDateTimeLocalValue(value) {
+      if (value === null || value === undefined || value === '') return '';
+      const ms = typeof value === 'number' ? value : Number(value);
+      if (!Number.isFinite(ms)) return '';
+      const date = new Date(ms);
+      if (Number.isNaN(date.getTime())) return '';
+      const pad = (part) => String(part).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+    function bdeDownloadJson(filename, text) {
+      try {
+        const blob = new Blob([text], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url; anchor.download = filename; anchor.rel = 'noopener';
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return true;
+      } catch { return false; }
+    }
+    function bdeConfirmedByLabel(confirmedBy, lang) {
+      if (!confirmedBy || typeof confirmedBy !== 'object') return '';
+      const parts = [];
+      if (typeof confirmedBy.kind === 'string' && confirmedBy.kind) parts.push(confirmedBy.kind);
+      if (typeof confirmedBy.id === 'string' && confirmedBy.id) parts.push(confirmedBy.id);
+      if (typeof confirmedBy.via === 'string' && confirmedBy.via) {
+        parts.push(lang === 'zh' ? `经由 ${confirmedBy.via}` : `via ${confirmedBy.via}`);
+      }
+      return parts.join(' · ');
+    }
+    function bdeInterruptionSummary(interrupt, lang) {
+      if (!interrupt || typeof interrupt !== 'object') return '';
+      const parts = [];
+      if (typeof interrupt.kind === 'string' && interrupt.kind) parts.push(interrupt.kind);
+      if (typeof interrupt.reasonText === 'string' && interrupt.reasonText) parts.push(interrupt.reasonText);
+      else if (typeof interrupt.reason === 'string' && interrupt.reason && interrupt.reason !== interrupt.kind) {
+        parts.push(interrupt.reason);
+      }
+      if (Number.isFinite(interrupt.atUtcMs)) parts.push(formatDateTime(interrupt.atUtcMs, lang));
+      if (interrupt.progressBefore && typeof interrupt.progressBefore === 'object') {
+        const text = typeof interrupt.progressBefore.text === 'string' && interrupt.progressBefore.text
+          ? interrupt.progressBefore.text : '—';
+        parts.push(`${lang === 'zh' ? '中断前进度' : 'progress before'}: ${text}`);
+      }
+      return parts.join(' · ');
+    }
+    function bdePlanInterruptionLine(plan, lang) {
+      if (!plan || typeof plan !== 'object') return '';
+      const parts = [];
+      const summary = bdeInterruptionSummary(plan.interrupt, lang);
+      if (summary) parts.push(summary);
+      const known = plan.interrupt?.reasonText || '';
+      const extra = plan.cancelReason || plan.pauseReason || plan.archiveReason || '';
+      if (extra && extra !== known && !summary.includes(extra)) parts.push(extra);
+      if (plan.previousStatus) parts.push(`${lang === 'zh' ? '原状态' : 'previous status'}: ${plan.previousStatus}`);
+      return parts.join(' · ');
+    }
+    function bdeDatesPreviewForDisplay(preview, revealHidden) {
+      if (!preview || revealHidden) return preview;
+      const inner = preview.preview;
+      if (!inner || typeof inner !== 'object') return preview;
+      const before = inner.before;
+      if (!before || typeof before !== 'object' || (before.hidden !== true && before.redacted !== true)) return preview;
+      let copy;
+      try { copy = JSON.parse(JSON.stringify(preview)); }
+      catch { return { ...preview, preview: { ...inner, before: null, after: null, diff: null } }; }
+      const redact = (record) => {
+        if (!record || typeof record !== 'object') return;
+        for (const key of ['title', 'note', 'localDraft']) {
+          if (Object.prototype.hasOwnProperty.call(record, key)) record[key] = null;
+        }
+      };
+      redact(copy.preview.before);
+      redact(copy.preview.after);
+      if (Array.isArray(copy.preview.diff)) {
+        copy.preview.diff = copy.preview.diff.map((entry) => (
+          entry && ['title', 'note', 'localDraft'].includes(entry.field)
+            ? { ...entry, before: null, after: null, redacted: true }
+            : entry
+        ));
+      }
+      return copy;
+    }
+    function BdeRecentActions({ lang, prefix, actions, busy, onUndo, onVerify }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [armedId, setArmedId] = React.useState('');
+      const list = (Array.isArray(actions) ? actions : [])
+        .filter((action) => action && typeof action.actionId === 'string' && action.status === 'applied')
+        .slice(-10).reverse();
+      return h('section', { className: 'soulheart-source-card', id: `${prefix}-recent-actions` },
+        h('h3', { className: 'soulheart-source-title' }, L('最近操作 / 撤销', 'Recent actions / undo')),
+        h('p', { className: 'soulheart-source-copy' }, L('只列出已应用的操作；撤销是不可逆的新变更，需要再次明确确认。若之后已有编辑，服务会拒绝覆盖。', 'Only applied actions are listed; undo is a new irreversible change and needs a second explicit confirmation. If later edits exist, the service refuses to overwrite them.')),
+        list.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有已应用的操作。', 'No applied actions yet.')) : null,
+        ...list.map((action) => {
+          const undoable = action.undoAvailable !== false;
+          const appliedAt = Number.isFinite(action.appliedAtUtcMs) ? action.appliedAtUtcMs
+            : (Number.isFinite(action.createdAtUtcMs) ? action.createdAtUtcMs : null);
+          return h('div', { key: action.actionId, className: 'soulheart-guide-row', id: `${prefix}-action-${action.actionId}` },
+            h('p', { className: 'soulheart-source-copy soulheart-guide-grow' },
+              `${action.action || 'action'}${appliedAt !== null ? ` · ${formatDateTime(appliedAt, lang)}` : ''} · ${action.actionId}`),
+            h('span', { className: 'soulheart-actions' },
+              typeof onVerify === 'function' ? h('button', {
+                type: 'button', id: `${prefix}-action-verify-${action.actionId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+                onClick: () => onVerify(action),
+              }, L('核验', 'Verify')) : null,
+              undoable
+                ? (armedId === action.actionId
+                  ? h('span', { className: 'soulheart-actions' },
+                    h('button', {
+                      type: 'button', id: `${prefix}-action-undo-confirm-${action.actionId}`, className: 'soulheart-button', disabled: busy,
+                      onClick: async () => { setArmedId(''); if (typeof onUndo === 'function') await onUndo(action); },
+                    }, L('确认撤销', 'Confirm undo')),
+                    h('button', {
+                      type: 'button', id: `${prefix}-action-undo-cancel-${action.actionId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+                      onClick: () => setArmedId(''),
+                    }, L('取消', 'Cancel')))
+                  : h('button', {
+                    type: 'button', id: `${prefix}-action-undo-${action.actionId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+                    onClick: () => setArmedId(action.actionId),
+                  }, L('撤销…', 'Undo…')))
+                : h('span', { className: 'soulheart-guide-pill' }, L('不可撤销', 'Not undoable'))));
+        }));
+    }
+    function BdeExportImport({ lang, prefix, rpcPrefix, call, fields, busy, onPreview, exportBlocked = false, exportBlockedNote = '' }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const rpc = rpcPrefix || prefix;
+      const [exportText, setExportText] = React.useState('');
+      const [importText, setImportText] = React.useState('');
+      const [exporting, setExporting] = React.useState(false);
+      const [localError, setLocalError] = React.useState('');
+      const working = busy || exporting;
+      async function exportBundle() {
+        if (working || exportBlocked) return;
+        if (!fields) { setLocalError(L('当前没有可信的作用域，无法导出。', 'No trusted scope is available; export is unavailable.')); return; }
+        setExporting(true); setLocalError('');
+        try {
+          const result = await call(`${rpc}.export`, fields);
+          if (!result?.ok) { setLocalError(`${L('导出失败', 'Export failed')}: ${result?.code || 'unknown'}`); return; }
+          const pretty = JSON.stringify(result.bundle ?? null, null, 2);
+          setExportText(pretty);
+          bdeDownloadJson(`${prefix}-soulheart-export.json`, pretty);
+        } catch (err) { setLocalError(err instanceof Error ? err.message : String(err)); }
+        finally { setExporting(false); }
+      }
+      async function previewImport() {
+        if (working) return;
+        setLocalError('');
+        let bundle;
+        try { bundle = JSON.parse(importText); }
+        catch { setLocalError(L('导入文本不是有效的 JSON。', 'The import text is not valid JSON.')); return; }
+        if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
+          setLocalError(L('导入内容必须是一个 JSON 对象。', 'The import must be a JSON object.'));
+          return;
+        }
+        if (typeof onPreview === 'function') await onPreview(bundle);
+      }
+      return h('section', { className: 'soulheart-source-card', id: `${prefix}-export-import` },
+        h('h3', { className: 'soulheart-source-title' }, L('本机导出 / 导入', 'Local export / import')),
+        h('p', { className: 'soulheart-source-copy' }, L('只调用本机模块的导出与导入预览，不联网。导出内容由你主动触发并保存在本机；导入必须先预览，再由你明确确认。', 'Calls only this local module’s export and import preview, with no network. Export is owner-triggered and stays local; import must be previewed and explicitly confirmed.')),
+        exportBlocked ? h('p', { className: 'soulheart-source-footnote' }, exportBlockedNote) : null,
+        exportBlocked ? null : h('div', { className: 'soulheart-actions' },
+          h('button', {
+            type: 'button', id: `${prefix}-export`, className: 'soulheart-button', disabled: working || !fields, onClick: exportBundle,
+          }, L('导出并显示 JSON', 'Export and show JSON')),
+          exportText ? h('button', {
+            type: 'button', id: `${prefix}-export-download`, className: 'soulheart-button soulheart-button-quiet', disabled: working,
+            onClick: () => { if (!bdeDownloadJson(`${prefix}-soulheart-export.json`, exportText)) setLocalError(L('浏览器未允许自动下载，请手动复制上方文本。', 'The browser did not allow the download; copy the text above manually.')); },
+          }, L('下载导出文件', 'Download export file')) : null),
+        exportText && !exportBlocked ? h('textarea', {
+          id: `${prefix}-export-json`, className: 'soulheart-guide-textarea', readOnly: true, rows: 5,
+          'aria-label': L('导出 JSON', 'Export JSON'), value: exportText,
+        }) : null,
+        h('label', { className: 'soulheart-field-label', htmlFor: `${prefix}-import-json` }, L('粘贴导出 JSON 以预览导入', 'Paste export JSON to preview import')),
+        h('textarea', {
+          id: `${prefix}-import-json`, className: 'soulheart-guide-textarea', rows: 5,
+          placeholder: L('粘贴本机导出文件的内容；不会自动写入。', 'Paste the local export file content; nothing is written automatically.'),
+          value: importText, disabled: working, onChange: (event) => setImportText(event.target.value),
+        }),
+        h('div', { className: 'soulheart-actions' },
+          h('button', {
+            type: 'button', id: `${prefix}-import-preview`, className: 'soulheart-button', disabled: working || !importText.trim(), onClick: previewImport,
+          }, L('预览导入（不写入）', 'Preview import (no write)'))),
+        localError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, localError) : null);
+    }
+    function BdePreviewPanel({ lang, preview, busy, onConfirm, onCancel, confirmId, cancelId }) {
+      if (!preview) return null;
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const inner = preview.preview && typeof preview.preview === 'object' ? preview.preview : {};
+      const warnings = Array.isArray(inner.warnings) ? inner.warnings : [];
+      const pretty = (value) => {
+        try { return JSON.stringify(value === undefined ? null : value, null, 2); } catch { return String(value); }
+      };
+      return h('section', { className: 'soulheart-source-card', role: 'region', 'aria-label': L('待确认预览', 'Preview awaiting confirmation') },
+        h('h3', { className: 'soulheart-source-title' }, L('请核对这次变更', 'Review this change')),
+        h('p', { className: 'soulheart-source-copy' }, `${L('动作', 'Action')}: ${preview.action || inner.action || ''} · ${L('确认前不会写入；过期或旧预览无效。', 'Nothing is written before confirmation; expired or superseded previews are invalid.')}`),
+        warnings.length ? h('ul', { className: 'soulheart-list' }, warnings.map((warning, index) => h('li', { key: index }, typeof warning === 'string' ? warning : pretty(warning)))) : null,
+        h('h4', { className: 'soulheart-guide-subhead' }, L('差异', 'Difference')),
+        h('pre', { className: 'soulheart-guide-pre' }, pretty(inner.diff ?? null)),
+        h('h4', { className: 'soulheart-guide-subhead' }, L('确认后的内容', 'After confirmation')),
+        h('pre', { className: 'soulheart-guide-pre' }, pretty(inner.after ?? null)),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: confirmId, className: 'soulheart-button', disabled: busy, onClick: onConfirm }, L('确认写入', 'Confirm write')),
+          h('button', { type: 'button', id: cancelId, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: onCancel }, L('取消预览', 'Cancel preview'))));
+    }
+
+    function SleepPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const noScope = L('当前没有可信的 Host 工作区作用域；请从已注册的工作区和会话打开。', 'No trusted Host workspace scope is available.');
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [timeZone, setTimeZone] = React.useState(bdeTimeZone);
+      const [dreamText, setDreamText] = React.useState('');
+      const [correctingId, setCorrectingId] = React.useState('');
+      const [correctText, setCorrectText] = React.useState('');
+      const [quality, setQuality] = React.useState('');
+      const [wakeFeeling, setWakeFeeling] = React.useState('');
+      const [correctSleep, setCorrectSleep] = React.useState({
+        sessionId: '', start: '', startTz: '', end: '', endTz: '', quality: '', feeling: '', reason: '',
+      });
+      const [shareEditor, setShareEditor] = React.useState({ dreamId: '', text: '' });
+      const [showAllSleepHistory, setShowAllSleepHistory] = React.useState(false);
+      const loadSeq = React.useRef(0);
+      const scopedFields = () => bdeScopeFromDiary(data);
+      async function load() {
+        const seq = ++loadSeq.current;
+        const fields = scopedFields();
+        setLoading(true); setError('');
+        if (!fields) { setView(null); setError(noScope); setLoading(false); return; }
+        try {
+          const result = await call('sleep.view', fields);
+          if (seq !== loadSeq.current) return;
+          if (!result?.ok) { setView(null); setError(result?.code || 'sleep-view-failed'); return; }
+          setView(result);
+        } catch (err) {
+          if (seq === loadSeq.current) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
+        } finally { if (seq === loadSeq.current) setLoading(false); }
+      }
+      React.useEffect(() => {
+        setView(null); setPreview(null); setError(''); setNotice('');
+        void load();
+        return () => { loadSeq.current += 1; };
+      }, [diaryContext?.workspaceId, diaryContext?.sessionId]);
+      async function runPreview(action, input) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('sleep.preview', { ...fields, action, input });
+          if (!result?.ok) { setError(result?.code || 'sleep-preview-failed'); return; }
+          setPreview(result);
+          setNotice(L('已生成预览，尚未写入；请核对差异后确认。', 'Preview created; nothing is written. Review the difference and confirm.'));
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function confirmPreview() {
+        if (busy || !preview) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('sleep.apply', {
+            ...fields, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          if (!result?.ok) {
+            setError(result?.code || 'sleep-apply-failed');
+            if (['preview-not-found', 'preview-expired', 'preview-stale', 'stale-preview', 'preview-scope-mismatch', 'confirmation-token-invalid'].includes(result?.code)) setPreview(null);
+            return;
+          }
+          setPreview(null);
+          setNotice(L('已确认写入并回读刷新。', 'Confirmed, written and refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        const pending = preview;
+        setPreview(null); setNotice('');
+        if (!pending) return;
+        const fields = scopedFields();
+        if (!fields) return;
+        try { await call('sleep.cancelPreview', { ...fields, previewId: pending.previewId }); } catch { /* the preview is already dropped locally */ }
+      }
+      async function undoAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('sleep.undo', { ...fields, actionId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'sleep-undo-failed'); return; }
+          setNotice(L('已撤销这次操作并已回读刷新。', 'That action was undone and the view was refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function verifyAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('sleep.verify', { ...fields, actionId });
+          if (!result?.ok) { setError(result?.code || 'sleep-verify-failed'); return; }
+          if (result.verified !== true) { setError(result?.code || 'sleep-verify-failed'); return; }
+          setNotice(L('已核验：当前状态与操作后的记录一致。', 'Verified: the current state matches the recorded effect.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      function chooseCorrectSession(sessionId) {
+        const list = Array.isArray(view?.sessions) ? view.sessions : [];
+        const found = list.find((entry) => entry.id === sessionId)
+          || (view?.currentSession?.id === sessionId ? view.currentSession : null);
+        setCorrectSleep({
+          sessionId,
+          start: bdeDateTimeLocalValue(found?.startedAtUtcMs),
+          startTz: found?.startTimeZone || '',
+          end: bdeDateTimeLocalValue(found?.endedAtUtcMs),
+          endTz: found?.endTimeZone || '',
+          quality: found?.quality || '',
+          feeling: found?.wakeFeeling || '',
+          reason: '',
+        });
+      }
+      function previewCorrectSleep() {
+        if (!correctSleep.sessionId) { setError(L('请先选择要修正的睡眠记录。', 'Choose the sleep session to correct first.')); return; }
+        const input = { sessionId: correctSleep.sessionId };
+        if (correctSleep.start.trim()) {
+          const startMs = new Date(correctSleep.start).getTime();
+          if (!Number.isFinite(startMs)) { setError(L('开始时间格式无效。', 'The start time is invalid.')); return; }
+          input.startedAtUtcMs = startMs;
+        }
+        if (correctSleep.startTz.trim()) input.startTimeZone = correctSleep.startTz.trim();
+        if (correctSleep.end.trim()) {
+          const endMs = new Date(correctSleep.end).getTime();
+          if (!Number.isFinite(endMs)) { setError(L('结束时间格式无效。', 'The end time is invalid.')); return; }
+          input.endedAtUtcMs = endMs;
+        }
+        if (correctSleep.endTz.trim()) input.endTimeZone = correctSleep.endTz.trim();
+        if (correctSleep.quality.trim()) input.quality = correctSleep.quality;
+        if (correctSleep.feeling.trim()) input.wakeFeeling = correctSleep.feeling;
+        if (correctSleep.reason.trim()) input.reason = correctSleep.reason;
+        return runPreview('correct-sleep', input);
+      }
+      const current = view?.currentSession ?? null;
+      const tracking = view?.sleepTrackingEnabled === true;
+      const sessions = Array.isArray(view?.sessions) ? view.sessions : [];
+      const dreams = Array.isArray(view?.dreams) ? view.dreams : [];
+      const lifeDreams = Array.isArray(view?.lifeDreams) ? view.lifeDreams : [];
+      const sessionChoices = [...(current && !sessions.some((entry) => entry.id === current.id) ? [current] : []), ...sessions];
+      const visibleSessions = showAllSleepHistory ? sessions.slice().reverse() : sessions.slice(-5).reverse();
+      const actions = Array.isArray(view?.actions) ? view.actions : [];
+      const legacy = view?.legacy ?? null;
+      const tonight = view?.tonight && view.tonight.ok !== false ? view.tonight : null;
+      const dreamLabels = (dream) => {
+        const labels = [L('梦境', 'Dream')];
+        labels.push(dream.simulated === true ? L('模拟', 'Simulated') : L('手动记录', 'Manual'));
+        if (dream.fact === false || dream.contentIsReality === false) labels.push(L('想象内容，不是现实事实', 'Imagined content, not a reality fact'));
+        if (dream.imagination === true) labels.push(L('想象标记', 'Imagination marked'));
+        labels.push(dream.status === 'archived' ? L('已归档', 'Archived') : L('有效', 'Active'));
+        const sourceKind = dream.source?.kind;
+        if (sourceKind === 'life-simulated-dream') labels.push(L('来源：life 模拟梦', 'Source: life simulated dream'));
+        else if (sourceKind === 'manual') labels.push(L('来源：手动录入', 'Source: manual entry'));
+        return labels.join(' · ');
+      };
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-sleep', 'aria-labelledby': 'soulheart-tab-button-sleep' },
+        h('h2', { className: 'soulheart-section-title' }, t('tab.sleep')),
+        h('p', { className: 'soulheart-section-sub' }, L('本地手动记录睡眠与梦；不读取或改写用户心情、记忆、人设或知识，也不需要心跳、模型或提醒授权。梦中的内容始终是想象，不是现实事实。', 'Local manual sleep and dream records; it never reads or writes mood, memory, persona or knowledge, and needs no heartbeat, model or reminder grant. Dream content is always imagination, never a reality fact.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        loading && !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取睡眠与梦记录…', 'Loading sleep and dream records…')) : null,
+        view ? h('div', { className: 'soulheart-source-stack' },
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('睡眠时间线', 'Sleep timeline')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('睡眠记录', 'Sleep tracking')}: ${tracking ? L('开启', 'on') : L('关闭', 'off')} · ${current ? (current.needsConfirmation ? L('当前睡眠待确认', 'Current sleep needs confirmation') : L('当前有进行中的睡眠', 'Sleep in progress')) : L('当前没有进行中的睡眠', 'No sleep in progress')}`),
+            current ? h('p', { className: 'soulheart-source-footnote' }, `${L('开始', 'Started')}: ${Number.isFinite(current.startedAtUtcMs) ? formatDateTime(current.startedAtUtcMs, lang) : '—'} · ${current.startTimeZone || '—'}${current.needsConfirmation ? ` · ${L('重启后没有证据，需你确认或手动修正', 'No evidence after restart; confirm or correct manually')}` : ''}`) : null,
+            h('div', { className: 'soulheart-diary-grid' },
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-timezone' }, L('时区', 'Time zone')),
+                h('input', { id: 'sleep-timezone', className: 'soulheart-input', value: timeZone, onChange: (e) => setTimeZone(e.target.value) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-quality' }, L('主观睡眠质量（可选）', 'Subjective sleep quality (optional)')),
+                h('input', { id: 'sleep-quality', className: 'soulheart-input', value: quality, onChange: (e) => setQuality(e.target.value) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-wake-feeling' }, L('醒后感受（可选）', 'Feeling after waking (optional)')),
+                h('input', { id: 'sleep-wake-feeling', className: 'soulheart-input', value: wakeFeeling, onChange: (e) => setWakeFeeling(e.target.value) }))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'sleep-start', className: 'soulheart-button', disabled: busy, onClick: () => runPreview('start-sleep', { timeZone }) }, L('记录入睡', 'Start sleep')),
+              h('button', { type: 'button', id: 'sleep-wake', className: 'soulheart-button', disabled: busy || !current, onClick: () => runPreview('wake-sleep', {
+                timeZone, ...(quality.trim() ? { quality } : {}), ...(wakeFeeling.trim() ? { wakeFeeling } : {}),
+              }) }, L('记录醒来', 'Wake / end sleep')),
+              h('button', { type: 'button', id: 'sleep-toggle-tracking', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('set-sleep-enabled', { enabled: !tracking }) }, tracking ? L('关闭新的睡眠记录', 'Disable new sleep starts') : L('开启睡眠记录', 'Enable sleep tracking'))),
+            h('p', { className: 'soulheart-source-footnote' }, L('重复点击入睡只返回现有会话；重启后保留开始证据但不会编造醒来时间。睡眠记录关闭后仍可醒来或修正。', 'Repeated start returns the existing session; after restart the start evidence is kept without inventing a wake time. Wake or correction remains available when new starts are disabled.')),
+            sessions.length ? h('div', null,
+              h('h4', { className: 'soulheart-guide-subhead' }, showAllSleepHistory ? L(`全部睡眠历史（${sessions.length} 条）`, `All sleep history (${sessions.length})`) : L('最近睡眠（最多 5 条）', 'Recent sleep sessions (up to 5)')),
+              sessions.length > 5 ? h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'sleep-history-toggle', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setShowAllSleepHistory((value) => !value) }, showAllSleepHistory ? L('收起，仅显示最近 5 条', 'Collapse to the 5 most recent') : L(`显示全部 ${sessions.length} 条`, `Show all ${sessions.length}`))) : null,
+              ...visibleSessions.map((session) => h('p', { key: session.id, className: 'soulheart-source-copy' },
+                `${Number.isFinite(session.startedAtUtcMs) ? formatDateTime(session.startedAtUtcMs, lang) : '—'} → ${Number.isFinite(session.endedAtUtcMs) ? formatDateTime(session.endedAtUtcMs, lang) : L('进行中/待确认', 'open / pending')} · ${session.status || '—'}${Number.isFinite(session.durationMs) ? ` · ${Math.max(0, Math.round(session.durationMs / 60000))} ${L('分钟', 'min')}` : ''}${session.quality ? ` · ${L('质量', 'quality')}: ${session.quality}` : ''}${session.wakeFeeling ? ` · ${L('醒后', 'after waking')}: ${session.wakeFeeling}` : ''}`))) : null),
+          h('section', { className: 'soulheart-source-card', id: 'sleep-correct-section' },
+            h('h3', { className: 'soulheart-source-title' }, L('修正睡眠记录（需预览与确认）', 'Correct a sleep record (preview and confirm)')),
+            h('p', { className: 'soulheart-source-copy' }, L('手动修正会保留审计记录，且不能撤销本次时间线修正。时间为浏览器本地时间，时区用于归属本地日期；留空表示不修改。', 'Manual corrections are audited and cannot themselves be undone. Times use the browser’s local time; the time zone controls the local date. Blank fields mean unchanged.')),
+            sessionChoices.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有可修正的睡眠记录。', 'No sleep session is available to correct yet.')) : h('div', null,
+              h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-session' }, L('选择睡眠记录', 'Choose sleep session')),
+              h('select', {
+                id: 'sleep-correct-session', className: 'soulheart-input', value: correctSleep.sessionId, disabled: busy,
+                onChange: (event) => chooseCorrectSession(event.target.value),
+              },
+                h('option', { value: '' }, L('请选择', 'Choose')),
+                ...sessionChoices.slice().reverse().map((session) => h('option', { key: session.id, value: session.id },
+                  `${Number.isFinite(session.startedAtUtcMs) ? formatDateTime(session.startedAtUtcMs, lang) : '—'} → ${Number.isFinite(session.endedAtUtcMs) ? formatDateTime(session.endedAtUtcMs, lang) : L('进行中/待确认', 'open / pending')} · ${session.status || '—'}`))),
+              correctSleep.sessionId ? h('div', null,
+                h('div', { className: 'soulheart-diary-grid' },
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-start' }, L('开始时间（浏览器本地时间）', 'Start time (browser local)')),
+                    h('input', { id: 'sleep-correct-start', className: 'soulheart-input', type: 'datetime-local', value: correctSleep.start, onChange: (event) => setCorrectSleep({ ...correctSleep, start: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-start-tz' }, L('开始时区', 'Start time zone')),
+                    h('input', { id: 'sleep-correct-start-tz', className: 'soulheart-input', value: correctSleep.startTz, onChange: (event) => setCorrectSleep({ ...correctSleep, startTz: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-end' }, L('结束时间（浏览器本地时间）', 'End time (browser local)')),
+                    h('input', { id: 'sleep-correct-end', className: 'soulheart-input', type: 'datetime-local', value: correctSleep.end, onChange: (event) => setCorrectSleep({ ...correctSleep, end: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-end-tz' }, L('结束时区', 'End time zone')),
+                    h('input', { id: 'sleep-correct-end-tz', className: 'soulheart-input', value: correctSleep.endTz, onChange: (event) => setCorrectSleep({ ...correctSleep, endTz: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-quality' }, L('主观质量（可选）', 'Subjective quality (optional)')),
+                    h('input', { id: 'sleep-correct-quality', className: 'soulheart-input', value: correctSleep.quality, onChange: (event) => setCorrectSleep({ ...correctSleep, quality: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-feeling' }, L('醒后感受（可选）', 'Feeling after waking (optional)')),
+                    h('input', { id: 'sleep-correct-feeling', className: 'soulheart-input', value: correctSleep.feeling, onChange: (event) => setCorrectSleep({ ...correctSleep, feeling: event.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-correct-reason' }, L('修正原因（可选）', 'Correction reason (optional)')),
+                    h('input', { id: 'sleep-correct-reason', className: 'soulheart-input', value: correctSleep.reason, onChange: (event) => setCorrectSleep({ ...correctSleep, reason: event.target.value }) }))),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'sleep-correct-preview', className: 'soulheart-button', disabled: busy, onClick: previewCorrectSleep }, L('预览修正睡眠记录', 'Preview sleep correction')))) : null)),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('今晚不记梦', 'No dream recording tonight')),
+            tonight ? h('p', { className: 'soulheart-source-copy' }, `${L('夜晚', 'Night')}: ${tonight.nightDate} · ${tonight.timeZone} · ${L('今晚不记梦', 'dream suppression')}: ${tonight.suppressionActive ? L('已生效', 'active') : L('未设置', 'not set')}${tonight.dreamRecordingAllowed === false ? ` · ${L('梦境记录当前被阻止', 'dream recording currently blocked')}` : ''}`) : h('p', { className: 'soulheart-source-copy' }, L('今晚的日期与时区暂不可用。', 'Tonight’s date and time zone are not available.')),
+            h('p', { className: 'soulheart-source-copy' }, L('这只阻止今晚的自动模拟梦记录；不删除已保存的梦，也不阻止你手动保存梦境。A 的作息仅是可选参考（预计休息），不等于已记录入睡。', 'This suppresses only automatic simulated dream recording tonight; it never deletes saved dreams or blocks manual entries. Any A routine is an optional planned-rest reference, not recorded sleep.')),
+            view.routineReference ? h('p', { className: 'soulheart-source-footnote' }, `${L('A 作息参考（预计，不是入睡证据）', 'A routine reference (planned, not sleep evidence)')}: ${view.routineReference.available ? `${view.routineReference.sleepAt}–${view.routineReference.wakeAt} · ${view.routineReference.timeZone}` : (view.routineReference.status || L('不可用', 'unavailable'))}`) : null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'sleep-tonight', className: 'soulheart-button', disabled: busy, onClick: () => runPreview('suppress-night', { timeZone }) }, L('预览：今晚不记梦', 'Preview: no dream tonight')),
+              tonight?.suppressionActive ? h('button', { type: 'button', id: 'sleep-unsuppress', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('unsuppress-night', { timeZone }) }, L('预览：取消今晚不记梦', 'Preview: allow dreams tonight')) : null)),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('手动保存一个梦', 'Save a dream manually')),
+            h('p', { className: 'soulheart-source-copy' }, L('写下你记得的梦中内容；记录会标注“梦境/想象内容，不是现实事实”。即使没有睡眠记录或今晚已设置不记梦，手动保存仍然可用。', 'Write the dream content you remember; records are labelled “dream / imagined content, not a reality fact”. Manual saving still works without a sleep session or when tonight’s dream recording is suppressed.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'sleep-new-dream', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setDreamText(''); setCorrectingId(''); setNotice(''); setError(''); } }, L('新建梦境草稿', 'New dream draft'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'sleep-dream-text' }, L('梦境内容', 'Dream content')),
+            h('textarea', { id: 'sleep-dream-text', className: 'soulheart-guide-textarea', rows: 3, value: dreamText, disabled: busy, onChange: (e) => setDreamText(e.target.value) }),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'sleep-save-dream', className: 'soulheart-button', disabled: busy || !dreamText.trim(), onClick: () => runPreview('save-dream', { text: dreamText }) }, L('预览并保存梦境', 'Preview and save dream')))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('已保存的梦境', 'Saved dreams')),
+            dreams.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有保存的梦。梦境不会因容量或闲置被淘汰。', 'No dreams saved yet. Dreams are never evicted for capacity or idleness.')) : null,
+            ...dreams.map((dream) => h('article', { className: 'soulheart-source-card', key: dream.id },
+              h('p', { className: 'soulheart-source-copy' }, dream.text || ''),
+              h('p', { className: 'soulheart-source-footnote' }, dreamLabels(dream)),
+              h('p', { className: 'soulheart-source-footnote' }, `${Number.isFinite(dream.sourceTimeUtcMs) ? formatDateTime(dream.sourceTimeUtcMs, lang) : L('来源时间未记录', 'Source time not recorded')}${dream.status === 'archived' ? ` · ${L('已归档', 'Archived')}` : ''}`),
+              dream.shareDraft && typeof dream.shareDraft.text === 'string' ? h('div', { id: `sleep-share-saved-${dream.id}` },
+                h('p', { className: 'soulheart-source-footnote' }, L('本地分享草稿（只保存在 B；未发送，不调用 G，也没有外部投递）', 'Local share draft (stored only in B; not sent, no G call, no external delivery)')),
+                h('p', { className: 'soulheart-source-copy' }, dream.shareDraft.text)) : null,
+              shareEditor.dreamId === dream.id && dream.status !== 'archived' ? h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: `sleep-share-text-${dream.id}` }, L('本地分享草稿文本（不是发送）', 'Local share draft text (not sent)')),
+                h('textarea', { id: `sleep-share-text-${dream.id}`, className: 'soulheart-guide-textarea', rows: 2, value: shareEditor.text, onChange: (e) => setShareEditor({ ...shareEditor, text: e.target.value }) }),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `sleep-share-preview-${dream.id}`, className: 'soulheart-button', disabled: busy || !shareEditor.text.trim(), onClick: () => runPreview('prepare-share-draft', { dreamId: dream.id, text: shareEditor.text }) }, L('预览保存本地草稿', 'Preview local draft')),
+                  h('button', { type: 'button', id: `sleep-share-cancel-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setShareEditor({ dreamId: '', text: '' }) }, L('取消', 'Cancel')))) : null,
+              correctingId === dream.id ? h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: `sleep-correct-text-${dream.id}` }, L('修正后的梦境内容', 'Corrected dream content')),
+                h('textarea', { id: `sleep-correct-text-${dream.id}`, className: 'soulheart-guide-textarea', rows: 2, value: correctText, onChange: (e) => setCorrectText(e.target.value) }),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `sleep-correct-preview-${dream.id}`, className: 'soulheart-button', disabled: busy || !correctText.trim() || dream.status === 'archived', onClick: () => runPreview('correct-dream', { dreamId: dream.id, text: correctText }) }, L('预览修正', 'Preview correction')),
+                  h('button', { type: 'button', id: `sleep-correct-cancel-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setCorrectingId(''); setCorrectText(''); } }, L('取消修正', 'Cancel correction')))) : null,
+              h('div', { className: 'soulheart-actions' },
+                dream.status === 'active' ? h('button', { type: 'button', id: `sleep-correct-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setCorrectingId(dream.id); setCorrectText(dream.text || ''); } }, L('修正', 'Correct')) : null,
+                dream.status === 'active' ? h('button', { type: 'button', id: `sleep-share-draft-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setShareEditor({ dreamId: dream.id, text: typeof dream.shareDraft?.text === 'string' ? dream.shareDraft.text : (dream.text || '') }) }, L('准备本地分享草稿', 'Prepare local share draft')) : null,
+                dream.status === 'archived'
+                  ? h('button', { type: 'button', id: `sleep-restore-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('restore-dream', { dreamId: dream.id }) }, L('恢复', 'Restore'))
+                  : h('button', { type: 'button', id: `sleep-archive-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('archive-dream', { dreamId: dream.id }) }, L('归档', 'Archive'))))),
+            view.lifeDreamsStatus?.available === false ? h('p', { className: 'soulheart-source-copy' }, L(`life 模拟梦来源当前不可读（${view.lifeDreamsStatus.code || 'unknown'}）；已保存的梦不受影响。`, `The life simulated-dream source is unreadable (${view.lifeDreamsStatus.code || 'unknown'}); saved dreams are unaffected.`)) : null,
+            lifeDreams.length ? h('div', null,
+              h('h4', { className: 'soulheart-guide-subhead' }, L('最近的 life 模拟梦（只读）', 'Recent life simulated dreams (read-only)')),
+              ...lifeDreams.slice(-5).reverse().map((dream) => h('article', { className: 'soulheart-source-card', key: `life-${dream.id}` },
+                h('p', { className: 'soulheart-source-copy' }, dream.text || ''),
+                h('p', { className: 'soulheart-source-footnote' }, `${L('life 模拟梦（只读；不是事实）', 'Life simulated dream (read-only; not fact)')} · ${L('模拟', 'Simulated')} · ${L('想象', 'Imagination')}`),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `sleep-save-life-${dream.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('save-life-dream', { lifeDreamId: dream.id }) }, L('复制保存到 B', 'Save a copy in B')))))) : null),
+          legacy ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('旧 rhythm 字段（只读）', 'Legacy rhythm fields (read-only)')),
+            h('p', { className: 'soulheart-source-copy' }, L('主体未确认；仅展示旧记录，不自动合并或改写。', 'Subject unconfirmed; legacy values are shown only and are never merged or rewritten.')),
+            legacy.available ? h('div', null,
+              h('p', { className: 'soulheart-source-copy' }, `${L('旧 dream', 'Legacy dream')}: ${legacy.dream || '—'}`),
+              h('p', { className: 'soulheart-source-copy' }, `${L('旧 sleep_quality', 'Legacy sleep_quality')}: ${legacy.sleep_quality || '—'}`)) : h('p', { className: 'soulheart-source-copy' }, L(`旧记录不可用（${legacy.code || legacy.status || 'unavailable'}）。`, `Legacy records are unavailable (${legacy.code || legacy.status || 'unavailable'}).`))) : null,
+          h(BdeRecentActions, { lang, prefix: 'sleep', actions, busy, onUndo: (action) => undoAction(action.actionId), onVerify: (action) => verifyAction(action.actionId) }),
+          h(BdeExportImport, { lang, prefix: 'sleep', call, fields: scopedFields(), busy, onPreview: (bundle) => runPreview('import', { bundle }) }),
+          h(BdePreviewPanel, { lang, preview, busy, onConfirm: confirmPreview, onCancel: cancelPreview, confirmId: 'sleep-preview-confirm', cancelId: 'sleep-preview-cancel' })
+        ) : null);
+    }
+
+    function bdeNewPlanForm() {
+      return { subject: '', title: '', kind: 'activity', date: bdeLocalDateKey(), timeZone: bdeTimeZone(), tags: '', note: '' };
+    }
+    function DaysPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const noScope = L('当前没有可信的 Host 工作区作用域；请从已注册的工作区和会话打开。', 'No trusted Host workspace scope is available.');
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [planForm, setPlanForm] = React.useState(bdeNewPlanForm);
+      const [selectedPlanId, setSelectedPlanId] = React.useState('');
+      const [rescheduleDate, setRescheduleDate] = React.useState('');
+      const [rescheduleTimeZone, setRescheduleTimeZone] = React.useState(bdeTimeZone());
+      const [rescheduleTime, setRescheduleTime] = React.useState('');
+      const [progressText, setProgressText] = React.useState('');
+      const [attemptStatus, setAttemptStatus] = React.useState('attempted');
+      const [attemptNote, setAttemptNote] = React.useState('');
+      const [attemptSimulated, setAttemptSimulated] = React.useState(false);
+      const [resultOutcome, setResultOutcome] = React.useState('succeeded');
+      const [resultSource, setResultSource] = React.useState('manual-confirmed');
+      const [resultNote, setResultNote] = React.useState('');
+      const [newInterest, setNewInterest] = React.useState({ label: '', tags: '', progress: '' });
+      const [editingInterestId, setEditingInterestId] = React.useState('');
+      const [interestEdit, setInterestEdit] = React.useState({ label: '', tags: '', progress: '' });
+      const [editingPlanId, setEditingPlanId] = React.useState('');
+      const [planEdit, setPlanEdit] = React.useState({
+        planId: '', title: '', kind: 'activity', date: '', endDate: '', time: '', timeZone: '', tags: '', note: '',
+      });
+      const [pauseReason, setPauseReason] = React.useState('');
+      const [cancelReason, setCancelReason] = React.useState('');
+      const [jRef, setJRef] = React.useState({ noteId: '', directionId: '', runId: '', sourceId: '' });
+      const [lifeRef, setLifeRef] = React.useState({ eventId: '', entryId: '' });
+      const [resultEvidenceNote, setResultEvidenceNote] = React.useState('');
+      const [resultEvidenceDirection, setResultEvidenceDirection] = React.useState('');
+      const [resultEvidenceService, setResultEvidenceService] = React.useState('j');
+      const loadSeq = React.useRef(0);
+      const scopedFields = () => bdeScopeFromDiary(data);
+      async function load() {
+        const seq = ++loadSeq.current;
+        const fields = scopedFields();
+        setLoading(true); setError('');
+        if (!fields) { setView(null); setError(noScope); setLoading(false); return; }
+        try {
+          const result = await call('dayplan.view', { ...fields, options: { includeActions: true } });
+          if (seq !== loadSeq.current) return;
+          if (!result?.ok) { setView(null); setError(result?.code || 'dayplan-view-failed'); return; }
+          setView(result);
+        } catch (err) {
+          if (seq === loadSeq.current) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
+        } finally { if (seq === loadSeq.current) setLoading(false); }
+      }
+      React.useEffect(() => {
+        setView(null); setPreview(null); setError(''); setNotice('');
+        void load();
+        return () => { loadSeq.current += 1; };
+      }, [diaryContext?.workspaceId, diaryContext?.sessionId]);
+      async function runPreview(action, input) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dayplan.preview', { ...fields, action, input });
+          if (!result?.ok) { setError(result?.code || 'dayplan-preview-failed'); return; }
+          setPreview(result);
+          setNotice(L('已生成预览，尚未写入；请核对差异后确认。', 'Preview created; nothing is written. Review the difference and confirm.'));
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function confirmPreview() {
+        if (busy || !preview) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dayplan.apply', {
+            ...fields, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          if (!result?.ok) {
+            setError(result?.code || 'dayplan-apply-failed');
+            if (['preview-not-found', 'preview-expired', 'preview-stale', 'stale-preview', 'preview-scope-mismatch', 'confirmation-token-invalid'].includes(result?.code)) setPreview(null);
+            return;
+          }
+          setPreview(null);
+          setNotice(L('已确认写入并回读刷新。', 'Confirmed, written and refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        const pending = preview;
+        setPreview(null); setNotice('');
+        if (!pending) return;
+        const fields = scopedFields();
+        if (!fields) return;
+        try { await call('dayplan.cancelPreview', { ...fields, previewId: pending.previewId }); } catch { /* local preview is already cleared */ }
+      }
+      async function decideProposal(proposal, accept) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call(accept ? 'dayplan.acceptProposal' : 'dayplan.rejectProposal', {
+            ...fields, proposalId: proposal.proposalId, confirm: true,
+          });
+          if (!result?.ok) { setError(result?.code || (accept ? 'dayplan-accept-proposal-failed' : 'dayplan-reject-proposal-failed')); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
+          setNotice(accept ? L('已由你确认并应用这份提案。', 'You confirmed and applied this proposal.') : L('已拒绝这份提案；计划没有改变。', 'Proposal rejected; plans are unchanged.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function undoAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dayplan.undo', { ...fields, actionId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'dayplan-undo-failed'); return; }
+          setNotice(L('已撤销这次操作并已回读刷新。', 'That action was undone and the view was refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function verifyAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dayplan.verify', { ...fields, actionId });
+          if (!result?.ok || result.verified !== true) { setError(result?.code || 'dayplan-verify-failed'); return; }
+          setNotice(L('已核验：当前状态与操作后的记录一致。', 'Verified: the current state matches the recorded effect.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      function loadInterest(interest) {
+        setEditingInterestId(interest.interestId);
+        setInterestEdit({
+          label: interest.label || '',
+          tags: Array.isArray(interest.tags) ? interest.tags.join(', ') : '',
+          progress: interest.progress?.text || '',
+        });
+      }
+      function previewNewInterest() {
+        if (!newInterest.label.trim()) { setError(L('请填写兴趣名称。', 'Enter an interest label first.')); return; }
+        return runPreview('create-interest', {
+          label: newInterest.label.trim(), tags: bdeSplitTags(newInterest.tags),
+          ...(newInterest.progress.trim() ? { progress: newInterest.progress } : {}),
+        });
+      }
+      function previewInterestEdit(interest) {
+        if (!interestEdit.label.trim()) { setError(L('兴趣名称不能为空。', 'The interest label cannot be empty.')); return; }
+        return runPreview('edit-interest', {
+          interestId: interest.interestId, label: interestEdit.label.trim(), tags: bdeSplitTags(interestEdit.tags),
+        });
+      }
+      function previewInterestProgress(interest) {
+        if (!interestEdit.progress.trim()) { setError(L('请填写进度文本。', 'Enter progress text first.')); return; }
+        return runPreview('progress-interest', { interestId: interest.interestId, progress: interestEdit.progress });
+      }
+      const plans = Array.isArray(view?.plans) ? view.plans : [];
+      const interests = Array.isArray(view?.interests) ? view.interests : [];
+      const proposals = Array.isArray(view?.proposals) ? view.proposals : [];
+      const attempts = Array.isArray(view?.attempts) ? view.attempts : [];
+      const results = Array.isArray(view?.results) ? view.results : [];
+      const actions = Array.isArray(view?.actions) ? view.actions : [];
+      const legacy = view?.legacy ?? null;
+      const todayKey = bdeLocalDateKey();
+      const todayPlans = plans.filter((plan) => plan.status !== 'archived' && plan.date <= todayKey && (plan.endDate || plan.date) >= todayKey);
+      const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending-owner');
+      const selectedPlan = plans.find((plan) => plan.planId === selectedPlanId) ?? null;
+      const subjectLabels = { user: L('用户', 'User'), agent: L('心海', 'Agent'), joint: L('共同', 'Joint') };
+      const statusLabels = { active: L('进行中', 'Active'), paused: L('已暂停', 'Paused'), completed: L('已完成', 'Completed'), cancelled: L('已取消', 'Cancelled'), archived: L('已归档', 'Archived') };
+      const attemptLabels = { started: L('已开始', 'Started'), attempted: L('已尝试', 'Attempted'), completed: L('已完成', 'Completed'), failed: L('失败', 'Failed'), skipped: L('未运行', 'Skipped'), unknown: L('结果不明', 'Unknown') };
+      function selectPlan(plan) {
+        setSelectedPlanId(plan.planId);
+        setRescheduleDate(plan.date || '');
+        setRescheduleTimeZone(plan.timeZone || bdeTimeZone());
+        setRescheduleTime(plan.time || '');
+        setProgressText(plan.progress?.text || '');
+        setEditingPlanId('');
+        setPauseReason('');
+        setCancelReason('');
+        setJRef({ noteId: '', directionId: '', runId: '', sourceId: '' });
+        setLifeRef({ eventId: '', entryId: '' });
+      }
+      function loadPlanEdit(plan) {
+        selectPlan(plan);
+        setEditingPlanId(plan.planId);
+        setPlanEdit({
+          planId: plan.planId,
+          title: plan.title || '',
+          kind: plan.kind || 'activity',
+          date: plan.date || '',
+          endDate: typeof plan.endDate === 'string' ? plan.endDate : '',
+          time: typeof plan.time === 'string' ? plan.time : '',
+          timeZone: plan.timeZone || bdeTimeZone(),
+          tags: Array.isArray(plan.tags) ? plan.tags.join(', ') : '',
+          note: plan.note || '',
+        });
+      }
+      function previewPlanEdit() {
+        if (!selectedPlan || editingPlanId !== selectedPlan.planId) return;
+        const input = { planId: selectedPlan.planId };
+        if (planEdit.title.trim() !== (selectedPlan.title || '')) input.title = planEdit.title.trim();
+        if (planEdit.kind.trim() !== (selectedPlan.kind || '')) input.kind = planEdit.kind.trim();
+        if (planEdit.date.trim() !== (selectedPlan.date || '')) input.date = planEdit.date.trim();
+        const currentEnd = typeof selectedPlan.endDate === 'string' ? selectedPlan.endDate : '';
+        const nextEnd = planEdit.endDate.trim();
+        if (nextEnd !== currentEnd) input.endDate = nextEnd;
+        const currentTime = typeof selectedPlan.time === 'string' ? selectedPlan.time : '';
+        if (planEdit.time.trim() !== currentTime) input.time = planEdit.time.trim();
+        if (planEdit.timeZone.trim() !== (selectedPlan.timeZone || '')) input.timeZone = planEdit.timeZone.trim();
+        const currentTags = Array.isArray(selectedPlan.tags) ? selectedPlan.tags : [];
+        const nextTags = bdeSplitTags(planEdit.tags);
+        if (JSON.stringify(nextTags) !== JSON.stringify(currentTags)) input.tags = nextTags;
+        if (planEdit.note.trim() !== (selectedPlan.note || '')) input.note = planEdit.note.trim();
+        if (Object.keys(input).length === 1) {
+          setError(L('没有可预览的修改。', 'There are no changes to preview.'));
+          return;
+        }
+        return runPreview('edit-plan', input);
+      }
+      function previewPausePlan() {
+        if (!selectedPlan || selectedPlan.status !== 'active') return;
+        return runPreview('pause-plan', {
+          planId: selectedPlan.planId, ...(pauseReason.trim() ? { reason: pauseReason } : {}),
+        });
+      }
+      function previewCancelPlan(plan) {
+        if (!plan || !['active', 'paused'].includes(plan.status)) return;
+        const reason = plan.planId === selectedPlanId ? cancelReason.trim() : '';
+        return runPreview('cancel-plan', { planId: plan.planId, ...(reason ? { reason } : {}) });
+      }
+      function previewLinkJ() {
+        if (!selectedPlan) return;
+        const input = { planId: selectedPlan.planId };
+        if (jRef.noteId.trim()) input.noteId = jRef.noteId.trim();
+        if (jRef.directionId.trim()) input.directionId = jRef.directionId.trim();
+        if (jRef.runId.trim()) input.runId = jRef.runId.trim();
+        if (jRef.sourceId.trim()) input.sourceId = jRef.sourceId.trim();
+        if (Object.keys(input).length === 1) {
+          setError(L('请至少填写一个 J 引用。', 'Enter at least one J reference.'));
+          return;
+        }
+        return runPreview('link-j', input);
+      }
+      function previewLinkLife() {
+        if (!selectedPlan) return;
+        const input = { planId: selectedPlan.planId };
+        if (lifeRef.eventId.trim()) input.eventId = lifeRef.eventId.trim();
+        if (lifeRef.entryId.trim()) input.entryId = lifeRef.entryId.trim();
+        if (Object.keys(input).length === 1) {
+          setError(L('请填写 life event 或 entry 引用。', 'Enter a life event or entry reference.'));
+          return;
+        }
+        return runPreview('link-life', input);
+      }
+      function previewResult() {
+        if (!selectedPlan) return;
+        if (resultSource === 'verified-local-readback') {
+          if (!resultEvidenceNote.trim()) {
+            setError(L('请填写 J 笔记 ID。', 'Enter a J note ID first.'));
+            return;
+          }
+          return runPreview('record-result', {
+            planId: selectedPlan.planId, outcome: resultOutcome, source: 'verified-local-readback',
+            evidence: {
+              service: resultEvidenceService.trim() || 'j', noteId: resultEvidenceNote.trim(),
+              ...(resultEvidenceDirection.trim() ? { directionId: resultEvidenceDirection.trim() } : {}),
+            },
+            ...(resultNote.trim() ? { note: resultNote } : {}),
+          });
+        }
+        return runPreview('record-result', {
+          planId: selectedPlan.planId, outcome: resultOutcome, source: resultSource,
+          simulated: resultSource === 'simulated', ...(resultNote.trim() ? { note: resultNote } : {}),
+        });
+      }
+      function previewCreate() {
+        return runPreview('create-plan', {
+          subject: planForm.subject, title: planForm.title, kind: planForm.kind, date: planForm.date,
+          timeZone: planForm.timeZone, tags: planForm.tags.split(/[,，\n]+/).map((tag) => tag.trim()).filter(Boolean), note: planForm.note,
+        });
+      }
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-days', 'aria-labelledby': 'soulheart-tab-button-days' },
+        h('h2', { className: 'soulheart-section-title' }, t('tab.days')),
+        h('p', { className: 'soulheart-section-sub' }, L('计划只是一条安排，创建它不授予执行权，也不会新建调度任务。手动记录尝试与结果；模拟永远不算成功，自动完成必须有可回读证据。旧 today_plan/pending 仅只读展示。', 'A plan is only an arrangement: creating it grants no execution permission and creates no schedule. Record attempts and results manually; simulation never counts as success and automatic completion needs read-back evidence. Legacy today_plan/pending stay read-only.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        loading && !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取小日子与计划…', 'Loading small days and plans…')) : null,
+        view ? h('div', { className: 'soulheart-source-stack' },
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('今天与小日子', 'Today and small days')),
+            todayPlans.length === 0 ? h('p', { className: 'soulheart-source-copy' }, plans.length === 0
+              ? L('还没有计划。今天可以是空白的一天，不需要补造活动或完成率。', 'No plans yet. Today can be blank; no activity or completion metric is fabricated.')
+              : L('今天没有安排；空白的一天也完全可以，不自动补造活动。', 'Nothing is scheduled today; a blank day is perfectly fine and no activity is invented.')) : h('p', { className: 'soulheart-source-copy' }, L(`今天有 ${todayPlans.length} 条计划。自动执行、连续打卡和完成率施压均不存在。`, `${todayPlans.length} plan(s) today. There is no automatic execution, streak pressure or completion-rate pressure.`)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'days-new-plan', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPlanForm(bdeNewPlanForm()); setNotice(''); setError(''); } }, L('清空新计划表单', 'Reset new-plan form'))),
+            h('h4', { className: 'soulheart-guide-subhead' }, L('新建计划', 'New plan')),
+            h('div', { className: 'soulheart-diary-grid' },
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-subject' }, L('主体（必选）', 'Subject (required)')),
+                h('select', { id: 'days-plan-subject', className: 'soulheart-input', value: planForm.subject, onChange: (e) => setPlanForm({ ...planForm, subject: e.target.value }) },
+                  h('option', { value: '' }, L('请选择主体', 'Choose subject')),
+                  h('option', { value: 'user' }, subjectLabels.user), h('option', { value: 'agent' }, subjectLabels.agent), h('option', { value: 'joint' }, subjectLabels.joint))),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-title' }, L('标题', 'Title')),
+                h('input', { id: 'days-plan-title', className: 'soulheart-input', value: planForm.title, onChange: (e) => setPlanForm({ ...planForm, title: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-kind' }, L('类型', 'Kind')),
+                h('select', { id: 'days-plan-kind', className: 'soulheart-input', value: planForm.kind, onChange: (e) => setPlanForm({ ...planForm, kind: e.target.value }) },
+                  ...[['activity', L('活动', 'Activity')], ['rest', L('休息', 'Rest')], ['idle', L('发呆/留白', 'Idle / blank')], ['review', L('回顾', 'Review')], ['learning', L('学习', 'Learning')]].map(([value, label]) => h('option', { key: value, value }, label)))),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-date' }, L('日期', 'Date')),
+                h('input', { id: 'days-plan-date', type: 'date', className: 'soulheart-input', value: planForm.date, onChange: (e) => setPlanForm({ ...planForm, date: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-timezone' }, L('时区', 'Time zone')),
+                h('input', { id: 'days-plan-timezone', className: 'soulheart-input', value: planForm.timeZone, onChange: (e) => setPlanForm({ ...planForm, timeZone: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-tags' }, L('兴趣标签（逗号分隔）', 'Tags (comma-separated)')),
+                h('input', { id: 'days-plan-tags', className: 'soulheart-input', value: planForm.tags, onChange: (e) => setPlanForm({ ...planForm, tags: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-note' }, L('备注（可选）', 'Note (optional)')),
+                h('input', { id: 'days-plan-note', className: 'soulheart-input', value: planForm.note, onChange: (e) => setPlanForm({ ...planForm, note: e.target.value }) }))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'days-plan-preview', className: 'soulheart-button', disabled: busy, onClick: previewCreate }, L('预览新计划', 'Preview new plan')))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('计划列表', 'Plans')),
+            plans.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有计划。每个计划都有稳定标识、主体、日期和时区。', 'No plans yet. Every plan keeps a stable id, subject, date and time zone.')) : null,
+            ...plans.map((plan) => {
+              const planAttempts = attempts.filter((attempt) => attempt.planId === plan.planId);
+              const planResults = results.filter((result) => result.planId === plan.planId);
+              return h('article', { className: 'soulheart-source-card', key: plan.planId },
+                h('p', { className: 'soulheart-source-copy' }, `${plan.title || L('未命名计划', 'Untitled plan')} · ${subjectLabels[plan.subject] || plan.subject} · ${plan.kind} · ${statusLabels[plan.status] || plan.status}`),
+                h('p', { className: 'soulheart-source-footnote' }, `${plan.date || '—'}${plan.time ? ` ${plan.time}` : ''} · ${plan.timeZone || '—'} · ${L('标签', 'Tags')}: ${Array.isArray(plan.tags) && plan.tags.length ? plan.tags.join(' / ') : '—'}`),
+                plan.progress?.text ? h('p', { className: 'soulheart-source-copy' }, `${L('进度', 'Progress')}: ${plan.progress.text}`) : null,
+                bdePlanInterruptionLine(plan, lang) ? h('p', { className: 'soulheart-source-footnote' }, `${L('中断/取消信息', 'Interruption/cancellation')}: ${bdePlanInterruptionLine(plan, lang)}`) : null,
+                planResults.length ? h('p', { className: 'soulheart-source-footnote' }, `${L('结果', 'Results')}: ${planResults.map((result) => `${result.outcome}/${result.source}${result.simulated ? `（${L('模拟', 'simulated')}）` : ''}${result.countsAsSuccess ? `（${L('计入成功', 'counts as success')}）` : ''}${result.verified ? `（${L('已核验', 'verified')}）` : ''}${result.confirmedBy ? `（${L('确认人', 'confirmed by')}: ${bdeConfirmedByLabel(result.confirmedBy, lang) || '—'}）` : ''}`).join('；')}`) : null,
+                planAttempts.length ? h('p', { className: 'soulheart-source-footnote' }, `${L('尝试', 'Attempts')}: ${planAttempts.length} · ${planAttempts.slice(-2).map((attempt) => `${attempt.status}${attempt.simulated ? `（${L('模拟', 'simulated')}）` : ''}`).join('；')}`) : null,
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `days-plan-select-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => selectPlan(plan) }, L('选择并编辑动作', 'Select for actions')),
+                  h('button', { type: 'button', id: `days-plan-edit-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || plan.status === 'archived', onClick: () => loadPlanEdit(plan) }, L('编辑计划', 'Edit plan')),
+                  plan.status === 'active' ? h('button', { type: 'button', id: `days-plan-pause-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('pause-plan', { planId: plan.planId }) }, L('暂停', 'Pause')) : null,
+                  plan.status === 'paused' ? h('button', { type: 'button', id: `days-plan-resume-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('resume-plan', { planId: plan.planId }) }, L('继续', 'Resume')) : null,
+                  ['active', 'paused'].includes(plan.status) ? h('button', { type: 'button', id: `days-plan-cancel-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewCancelPlan(plan) }, L('取消计划', 'Cancel plan')) : null,
+                  ['cancelled', 'archived'].includes(plan.status) ? h('button', { type: 'button', id: `days-plan-restore-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('restore-plan', { planId: plan.planId }) }, L('恢复计划', 'Restore plan')) : null,
+                  plan.status !== 'archived' ? h('button', { type: 'button', id: `days-plan-archive-${plan.planId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('archive-plan', { planId: plan.planId }) }, L('归档计划', 'Archive plan')) : null));
+            }),
+            h('div', { className: 'soulheart-actions' },
+              h('select', { id: 'days-plan-select', className: 'soulheart-input', value: selectedPlanId, onChange: (e) => { const found = plans.find((plan) => plan.planId === e.target.value); if (found) selectPlan(found); else setSelectedPlanId(''); } },
+                h('option', { value: '' }, L('选择一项计划以改期/记录进度/尝试/结果', 'Choose a plan for reschedule/progress/attempt/result')),
+                ...plans.map((plan) => h('option', { key: plan.planId, value: plan.planId }, `${plan.title || plan.planId} · ${plan.date || '—'} · ${statusLabels[plan.status] || plan.status}`)))),
+            selectedPlan ? h('div', { className: 'soulheart-source-stack' },
+              editingPlanId === selectedPlan.planId && selectedPlan.status !== 'archived' ? h('section', { className: 'soulheart-source-card', id: 'days-plan-edit-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('编辑计划', 'Edit plan')),
+                h('p', { className: 'soulheart-source-footnote' }, L('编辑不会修改主体，也不会提交 subject；只提交相对当前记录发生变化的字段。结束日期仅在原有值被清空或改写时提交。', 'Editing never changes the subject and never sends subject; only fields that differ from the current record are submitted. End date is sent only when changed or cleared from an existing value.')),
+                h('div', { className: 'soulheart-diary-grid' },
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-title' }, L('标题', 'Title')),
+                    h('input', { id: 'days-plan-edit-title', className: 'soulheart-input', value: planEdit.title, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, title: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-kind' }, L('类型', 'Kind')),
+                    h('select', { id: 'days-plan-edit-kind', className: 'soulheart-input', value: planEdit.kind, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, kind: e.target.value }) },
+                      ...[['activity', L('活动', 'Activity')], ['rest', L('休息', 'Rest')], ['idle', L('发呆/留白', 'Idle / blank')], ['review', L('回顾', 'Review')], ['learning', L('学习', 'Learning')]].map(([value, label]) => h('option', { key: value, value }, label)),
+                      planEdit.kind && !['activity', 'rest', 'idle', 'review', 'learning'].includes(planEdit.kind) ? h('option', { value: planEdit.kind }, planEdit.kind) : null)),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-date' }, L('日期', 'Date')),
+                    h('input', { id: 'days-plan-edit-date', type: 'date', className: 'soulheart-input', value: planEdit.date, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, date: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-end-date' }, L('结束日期（可选）', 'End date (optional)')),
+                    h('input', { id: 'days-plan-edit-end-date', type: 'date', className: 'soulheart-input', value: planEdit.endDate, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, endDate: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-time' }, L('时间（可选）', 'Time (optional)')),
+                    h('input', { id: 'days-plan-edit-time', type: 'time', className: 'soulheart-input', value: planEdit.time, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, time: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-timezone' }, L('时区', 'Time zone')),
+                    h('input', { id: 'days-plan-edit-timezone', className: 'soulheart-input', value: planEdit.timeZone, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, timeZone: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-tags' }, L('标签（逗号分隔）', 'Tags (comma-separated)')),
+                    h('input', { id: 'days-plan-edit-tags', className: 'soulheart-input', value: planEdit.tags, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, tags: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-edit-note' }, L('备注（可选）', 'Note (optional)')),
+                    h('input', { id: 'days-plan-edit-note', className: 'soulheart-input', value: planEdit.note, disabled: busy, onChange: (e) => setPlanEdit({ ...planEdit, note: e.target.value }) }))),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'days-plan-edit-preview', className: 'soulheart-button', disabled: busy, onClick: previewPlanEdit }, L('预览编辑计划', 'Preview plan edit')),
+                  h('button', { type: 'button', id: 'days-plan-edit-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setEditingPlanId('') }, L('取消编辑', 'Cancel edit')))) : null,
+              h('section', { className: 'soulheart-source-card', id: 'days-plan-lifecycle-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('生命周期', 'Lifecycle')),
+                selectedPlan.status === 'active' ? h('div', null,
+                  h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-pause-reason' }, L('暂停原因（可选）', 'Pause reason (optional)')),
+                  h('div', { className: 'soulheart-actions' },
+                    h('input', { id: 'days-plan-pause-reason', className: 'soulheart-input soulheart-guide-grow', value: pauseReason, disabled: busy, onChange: (e) => setPauseReason(e.target.value) }),
+                    h('button', { type: 'button', id: 'days-plan-pause-preview', className: 'soulheart-button', disabled: busy, onClick: previewPausePlan }, L('预览暂停', 'Preview pause')))) : null,
+                ['active', 'paused'].includes(selectedPlan.status) ? h('div', null,
+                  h('label', { className: 'soulheart-field-label', htmlFor: 'days-plan-cancel-reason' }, L('取消原因（可选）', 'Cancel reason (optional)')),
+                  h('input', { id: 'days-plan-cancel-reason', className: 'soulheart-input', value: cancelReason, disabled: busy, onChange: (e) => setCancelReason(e.target.value) }),
+                  h('p', { className: 'soulheart-source-footnote' }, L('这个原因会用于该计划卡片上的“取消计划”；仍会先预览并确认。', 'This reason is used by the “Cancel plan” button on the plan card; it is still previewed and confirmed first.'))) : null,
+                h('p', { className: 'soulheart-source-footnote' }, L('暂停、取消、恢复和归档都会先预览并确认；取消、恢复和归档按钮位于计划卡片上。', 'Pause, cancel, restore and archive all preview before confirmation; the cancel, restore and archive buttons are on the plan card.'))),
+              h('section', { className: 'soulheart-source-card', id: 'days-link-j-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('关联 J 引用（只存引用）', 'Link J references (store references only)')),
+                h('p', { className: 'soulheart-source-footnote' }, L('只把引用 ID 写入计划，不读取 J 笔记、不发起学习、不调用模型。', 'Only reference IDs are stored on the plan; no J note is read, no learning is started and no model is called.')),
+                h('div', { className: 'soulheart-diary-grid' },
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-j-note' }, L('J 笔记 ID', 'J note ID')),
+                    h('input', { id: 'days-link-j-note', className: 'soulheart-input', value: jRef.noteId, disabled: busy, onChange: (e) => setJRef({ ...jRef, noteId: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-j-direction' }, L('J 方向 ID', 'J direction ID')),
+                    h('input', { id: 'days-link-j-direction', className: 'soulheart-input', value: jRef.directionId, disabled: busy, onChange: (e) => setJRef({ ...jRef, directionId: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-j-run' }, L('J 学习 run ID', 'J learning run ID')),
+                    h('input', { id: 'days-link-j-run', className: 'soulheart-input', value: jRef.runId, disabled: busy, onChange: (e) => setJRef({ ...jRef, runId: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-j-source' }, L('J 来源 ID', 'J source ID')),
+                    h('input', { id: 'days-link-j-source', className: 'soulheart-input', value: jRef.sourceId, disabled: busy, onChange: (e) => setJRef({ ...jRef, sourceId: e.target.value }) }))),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'days-link-j-preview', className: 'soulheart-button', disabled: busy || !(jRef.noteId.trim() || jRef.directionId.trim() || jRef.runId.trim() || jRef.sourceId.trim()), onClick: previewLinkJ }, L('预览关联 J 引用', 'Preview J reference link'))),
+                Array.isArray(selectedPlan.jLinks) && selectedPlan.jLinks.length ? h('div', null,
+                  h('h5', { className: 'soulheart-field-label' }, L('现有 J 引用', 'Existing J references')),
+                  ...selectedPlan.jLinks.map((link, index) => h('p', { key: link.linkId || index, className: 'soulheart-source-footnote' },
+                    [
+                      link.noteId ? `note: ${link.noteId}` : '', link.directionId ? `direction: ${link.directionId}` : '',
+                      link.runId ? `run: ${link.runId}` : '', link.sourceId ? `source: ${link.sourceId}` : '',
+                    ].filter(Boolean).join(' · ') || link.linkId || '—'))) : null),
+              h('section', { className: 'soulheart-source-card', id: 'days-link-life-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('关联 life 引用（只读）', 'Link life references (read-only)')),
+                h('p', { className: 'soulheart-source-footnote' }, L('只写入 event/entry 引用与只读观察；不会触发或消耗 life 机会，也不会执行任何 life 行动。', 'Only event/entry references and a read-only observation are linked; no life opportunity is triggered or consumed and no life action is executed.')),
+                h('div', { className: 'soulheart-diary-grid' },
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-life-event' }, L('life event ID', 'Life event ID')),
+                    h('input', { id: 'days-link-life-event', className: 'soulheart-input', value: lifeRef.eventId, disabled: busy, onChange: (e) => setLifeRef({ ...lifeRef, eventId: e.target.value }) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-link-life-entry' }, L('life entry ID', 'Life entry ID')),
+                    h('input', { id: 'days-link-life-entry', className: 'soulheart-input', value: lifeRef.entryId, disabled: busy, onChange: (e) => setLifeRef({ ...lifeRef, entryId: e.target.value }) }))),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'days-link-life-preview', className: 'soulheart-button', disabled: busy || !(lifeRef.eventId.trim() || lifeRef.entryId.trim()), onClick: previewLinkLife }, L('预览关联 life 引用', 'Preview life reference link'))),
+                Array.isArray(selectedPlan.lifeLinks) && selectedPlan.lifeLinks.length ? h('div', null,
+                  h('h5', { className: 'soulheart-field-label' }, L('现有 life 引用', 'Existing life references')),
+                  ...selectedPlan.lifeLinks.map((link, index) => h('p', { key: link.linkId || index, className: 'soulheart-source-footnote' },
+                    [
+                      link.eventId ? `event: ${link.eventId}` : '', link.entryId ? `entry: ${link.entryId}` : '',
+                      link.kind ? `kind: ${link.kind}` : '',
+                    ].filter(Boolean).join(' · ') || link.linkId || '—'))) : null),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('改期', 'Reschedule')),
+              h('div', { className: 'soulheart-guide-row' },
+                h('input', { id: 'days-reschedule-date', type: 'date', className: 'soulheart-input', 'aria-label': L('改期日期', 'Reschedule date'), value: rescheduleDate, onChange: (e) => setRescheduleDate(e.target.value) }),
+                h('input', { id: 'days-reschedule-timezone', className: 'soulheart-input', 'aria-label': L('改期时区', 'Reschedule time zone'), value: rescheduleTimeZone, onChange: (e) => setRescheduleTimeZone(e.target.value) }),
+                h('input', { id: 'days-reschedule-time', type: 'time', className: 'soulheart-input', 'aria-label': L('改期时间', 'Reschedule time'), value: rescheduleTime, onChange: (e) => setRescheduleTime(e.target.value) })),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'days-reschedule-preview', className: 'soulheart-button', disabled: busy || !rescheduleDate, onClick: () => runPreview('reschedule-plan', { planId: selectedPlan.planId, date: rescheduleDate, timeZone: rescheduleTimeZone, ...(rescheduleTime ? { time: rescheduleTime } : {}) }) }, L('预览改期', 'Preview reschedule'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('记录进度', 'Record progress')),
+              h('textarea', { id: 'days-progress-text', className: 'soulheart-guide-textarea', rows: 2, value: progressText, disabled: busy, 'aria-label': L('进度', 'Progress'), onChange: (e) => setProgressText(e.target.value) }),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'days-progress-preview', className: 'soulheart-button', disabled: busy || !progressText.trim(), onClick: () => runPreview('progress-plan', { planId: selectedPlan.planId, progress: progressText }) }, L('预览记录进度', 'Preview progress'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('记录尝试', 'Record attempt')),
+              h('div', { className: 'soulheart-guide-row' },
+                h('select', { id: 'days-attempt-status', className: 'soulheart-input', 'aria-label': L('尝试状态', 'Attempt status'), value: attemptStatus, onChange: (e) => setAttemptStatus(e.target.value) },
+                  ...['started', 'attempted', 'completed', 'failed', 'skipped', 'unknown'].map((value) => h('option', { key: value, value }, attemptLabels[value]))),
+                h('input', { id: 'days-attempt-note', className: 'soulheart-input', 'aria-label': L('尝试备注', 'Attempt note'), placeholder: L('备注（可选）', 'Note (optional)'), value: attemptNote, onChange: (e) => setAttemptNote(e.target.value) })),
+              h('label', { className: 'soulheart-guide-inline' },
+                h('input', { type: 'checkbox', checked: attemptSimulated, onChange: (e) => setAttemptSimulated(e.target.checked) }), L('这是模拟尝试（不算真实执行）', 'This is a simulated attempt (not real execution)')),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'days-attempt-preview', className: 'soulheart-button', disabled: busy, onClick: () => runPreview('record-attempt', {
+                  planId: selectedPlan.planId, occurrenceDate: selectedPlan.date, status: attemptStatus,
+                  ...(attemptNote.trim() ? { note: attemptNote } : {}), simulated: attemptSimulated, source: attemptSimulated ? 'simulated' : 'manual',
+                }) }, L('预览记录尝试', 'Preview attempt'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('记录结果', 'Record result')),
+              h('div', { className: 'soulheart-guide-row' },
+                h('select', { id: 'days-result-outcome', className: 'soulheart-input', 'aria-label': L('结果', 'Outcome'), value: resultOutcome, onChange: (e) => setResultOutcome(e.target.value) },
+                  ...[['succeeded', L('成功', 'Succeeded')], ['failed', L('失败', 'Failed')], ['not-run', L('未运行', 'Not run')], ['unknown', L('结果不明', 'Unknown')], ['attempted', L('已尝试', 'Attempted')]].map(([value, label]) => h('option', { key: value, value }, label))),
+                h('select', { id: 'days-result-source', className: 'soulheart-input', 'aria-label': L('结果来源', 'Result source'), value: resultSource, onChange: (e) => setResultSource(e.target.value) },
+                  ...['manual-confirmed', 'simulated', 'verified-local-readback'].map((value) =>
+                    h('option', { key: value, value },
+                      value === 'manual-confirmed' ? L('用户手动确认', 'User manual confirmation')
+                        : value === 'simulated' ? L('模拟（永不算成功）', 'Simulated (never success)')
+                          : L('J 本地回读核验（核验通过才计成功）', 'J local read-back (counts as success only when verified)')
+                    )
+                  )
+                ),
+                h('input', { id: 'days-result-note', className: 'soulheart-input', 'aria-label': L('结果备注', 'Result note'), placeholder: L('备注（可选）', 'Note (optional)'), value: resultNote, onChange: (e) => setResultNote(e.target.value) })),
+              resultSource === 'verified-local-readback' ? h('div', { id: 'days-result-evidence-fields' },
+                h('p', { className: 'soulheart-source-footnote' }, L('只有本地 J 回读核验通过才可计为成功；失败或无法核验会按“结果不明”（unknown）记录，不会算成功。', 'Success counts only after local J read-back verification passes; failed or unverifiable evidence is recorded as unknown, not success.')),
+                h('div', { className: 'soulheart-diary-grid' },
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-result-evidence-note' }, L('J 笔记 ID（必填）', 'J note ID (required)')),
+                    h('input', { id: 'days-result-evidence-note', className: 'soulheart-input', value: resultEvidenceNote, disabled: busy, onChange: (e) => setResultEvidenceNote(e.target.value) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-result-evidence-direction' }, L('J 方向 ID（可选）', 'J direction ID (optional)')),
+                    h('input', { id: 'days-result-evidence-direction', className: 'soulheart-input', value: resultEvidenceDirection, disabled: busy, onChange: (e) => setResultEvidenceDirection(e.target.value) })),
+                  h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-result-evidence-service' }, L('核验服务（默认 j）', 'Verification service (default j)')),
+                    h('input', { id: 'days-result-evidence-service', className: 'soulheart-input', value: resultEvidenceService, disabled: busy, onChange: (e) => setResultEvidenceService(e.target.value) })))) : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'days-result-preview', className: 'soulheart-button', disabled: busy || (resultSource === 'verified-local-readback' && !resultEvidenceNote.trim()), onClick: previewResult }, L('预览记录结果', 'Preview result')))) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('兴趣与暂停', 'Interests and pauses')),
+            h('h4', { className: 'soulheart-guide-subhead' }, L('新建兴趣', 'New interest')),
+            h('div', { className: 'soulheart-diary-grid' },
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-interest-new-label' }, L('名称', 'Label')),
+                h('input', { id: 'days-interest-new-label', className: 'soulheart-input', value: newInterest.label, onChange: (event) => setNewInterest({ ...newInterest, label: event.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-interest-new-tags' }, L('标签（逗号分隔）', 'Tags (comma-separated)')),
+                h('input', { id: 'days-interest-new-tags', className: 'soulheart-input', value: newInterest.tags, onChange: (event) => setNewInterest({ ...newInterest, tags: event.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'days-interest-new-progress' }, L('进度文本（可选）', 'Progress text (optional)')),
+                h('input', { id: 'days-interest-new-progress', className: 'soulheart-input', value: newInterest.progress, onChange: (event) => setNewInterest({ ...newInterest, progress: event.target.value }) }))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'days-interest-create-preview', className: 'soulheart-button', disabled: busy || !newInterest.label.trim(), onClick: previewNewInterest }, L('预览新建兴趣', 'Preview new interest'))),
+            interests.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有兴趣记录。', 'No interests recorded yet.')) : null,
+            ...interests.map((interest) => h('article', { className: 'soulheart-source-card', key: interest.interestId },
+              h('p', { className: 'soulheart-source-copy' }, `${interest.label} · ${interest.status === 'paused' ? L('已暂停', 'paused') : interest.status === 'archived' ? L('已归档', 'archived') : L('进行中', 'active')}`),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('标签', 'Tags')}: ${Array.isArray(interest.tags) && interest.tags.length ? interest.tags.join(' / ') : '—'}${interest.progress?.text ? ` · ${L('进度', 'Progress')}: ${interest.progress.text}` : ''}`),
+              bdeInterruptionSummary(interest.interrupt, lang) ? h('p', { className: 'soulheart-source-footnote' }, `${L('中断快照', 'Interruption snapshot')}: ${bdeInterruptionSummary(interest.interrupt, lang)}`) : null,
+              h('div', { className: 'soulheart-actions' },
+                interest.status === 'paused'
+                  ? h('button', { type: 'button', id: `days-interest-resume-${interest.interestId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('resume-interest', { interestId: interest.interestId }) }, L('继续兴趣', 'Resume interest'))
+                  : interest.status === 'active' ? h('button', { type: 'button', id: `days-interest-pause-${interest.interestId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('pause-interest', { interestId: interest.interestId }) }, L('暂停兴趣', 'Pause interest')) : null,
+                h('button', { type: 'button', id: `days-interest-edit-${interest.interestId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => loadInterest(interest) }, L('编辑兴趣', 'Edit interest'))),
+              editingInterestId === interest.interestId ? h('div', null,
+                h('label', { className: 'soulheart-field-label', htmlFor: `days-interest-edit-label-${interest.interestId}` }, L('名称', 'Label')),
+                h('input', { id: `days-interest-edit-label-${interest.interestId}`, className: 'soulheart-input', value: interestEdit.label, onChange: (event) => setInterestEdit({ ...interestEdit, label: event.target.value }) }),
+                h('label', { className: 'soulheart-field-label', htmlFor: `days-interest-edit-tags-${interest.interestId}` }, L('标签（逗号分隔）', 'Tags (comma-separated)')),
+                h('input', { id: `days-interest-edit-tags-${interest.interestId}`, className: 'soulheart-input', value: interestEdit.tags, onChange: (event) => setInterestEdit({ ...interestEdit, tags: event.target.value }) }),
+                h('label', { className: 'soulheart-field-label', htmlFor: `days-interest-edit-progress-${interest.interestId}` }, L('进度文本（使用“预览更新进度”）', 'Progress text (use “Preview progress update”)')),
+                h('input', { id: `days-interest-edit-progress-${interest.interestId}`, className: 'soulheart-input', value: interestEdit.progress, onChange: (event) => setInterestEdit({ ...interestEdit, progress: event.target.value }) }),
+                h('p', { className: 'soulheart-source-footnote' }, L('“预览编辑兴趣”更新名称与标签；“预览更新进度”只更新进度文本。', 'Preview interest edit updates label and tags; preview progress updates only the progress text.')),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `days-interest-edit-preview-${interest.interestId}`, className: 'soulheart-button', disabled: busy || !interestEdit.label.trim(), onClick: () => previewInterestEdit(interest) }, L('预览编辑兴趣', 'Preview interest edit')),
+                  h('button', { type: 'button', id: `days-interest-progress-preview-${interest.interestId}`, className: 'soulheart-button', disabled: busy || !interestEdit.progress.trim(), onClick: () => previewInterestProgress(interest) }, L('预览更新进度', 'Preview progress update')),
+                  h('button', { type: 'button', id: `days-interest-edit-cancel-${interest.interestId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setEditingInterestId(''); setInterestEdit({ label: '', tags: '', progress: '' }); } }, L('取消编辑', 'Cancel edit')))) : null))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('Agent 的待确认提案', 'Agent proposals awaiting your decision')),
+            pendingProposals.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('没有待确认的计划提案。', 'No pending plan proposals.')) : null,
+            ...pendingProposals.map((proposal) => h('article', { className: 'soulheart-source-card', key: proposal.proposalId },
+              h('p', { className: 'soulheart-source-copy' }, `${L('动作', 'Action')}: ${proposal.action}${proposal.targetPlanId ? ` · ${L('目标', 'Target')}: ${proposal.targetPlanId}` : ''}`),
+              proposal.rationale ? h('p', { className: 'soulheart-source-copy' }, `${L('理由', 'Rationale')}: ${proposal.rationale}`) : null,
+              h('details', null, h('summary', { className: 'soulheart-field-label' }, L('查看提案参数', 'View proposal input')), h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(proposal.input ?? {}, null, 2))),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `days-proposal-accept-${proposal.proposalId}`, className: 'soulheart-button', disabled: busy, onClick: () => decideProposal(proposal, true) }, L('由我确认接受', 'Accept as owner')),
+                h('button', { type: 'button', id: `days-proposal-reject-${proposal.proposalId}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => decideProposal(proposal, false) }, L('拒绝提案', 'Reject proposal'))))),
+            h('p', { className: 'soulheart-source-footnote' }, L('Agent 只能留下待确认提案；不能替你确认、应用或撤销。接受后仍可逐项回退。', 'The Agent can only leave pending proposals; it cannot confirm, apply or undo for you. Accepted actions can still be reverted item by item.'))),
+          legacy ? h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('旧 rhythm 字段（只读）', 'Legacy rhythm fields (read-only)')),
+            h('p', { className: 'soulheart-source-copy' }, L('旧 today_plan / pending / next_question 主体未确认；不会自动导入或并入新计划。两边同时存在时请自行核对。', 'Legacy today_plan / pending / next_question have no confirmed subject; they are never imported into new plans. If both exist, review them side by side.')),
+            legacy.available ? h('div', null,
+              h('p', { className: 'soulheart-source-copy' }, `${L('旧 today_plan', 'Legacy today_plan')}: ${legacy.today_plan || '—'}`),
+              h('p', { className: 'soulheart-source-copy' }, `${L('旧 pending', 'Legacy pending')}: ${Array.isArray(legacy.pending) && legacy.pending.length ? legacy.pending.join(' / ') : '—'}`),
+              h('p', { className: 'soulheart-source-copy' }, `${L('旧 next_question', 'Legacy next_question')}: ${legacy.next_question || '—'}`)) : h('p', { className: 'soulheart-source-copy' }, L(`旧记录不可用（${legacy.code || 'unavailable'}）。`, `Legacy records are unavailable (${legacy.code || 'unavailable'}).`))) : null,
+          h(BdeRecentActions, { lang, prefix: 'days', actions, busy, onUndo: (action) => undoAction(action.actionId), onVerify: (action) => verifyAction(action.actionId) }),
+          h(BdeExportImport, { lang, prefix: 'days', rpcPrefix: 'dayplan', call, fields: scopedFields(), busy, onPreview: (bundle) => runPreview('import', { bundle }) }),
+          h(BdePreviewPanel, { lang, preview, busy, onConfirm: confirmPreview, onCancel: cancelPreview, confirmId: 'days-preview-confirm', cancelId: 'days-preview-cancel' })
+        ) : null);
+    }
+
+    function bdeNewEventForm() {
+      return {
+        subject: '', title: '', note: '', kind: 'yearly-anniversary',
+        startDate: bdeLocalDateKey(), startTimeZone: bdeTimeZone(), startTime: '',
+        repeat: 'yearly', feb29Policy: 'feb28', countMode: 'inclusive', every: '1', unit: 'month',
+        reminderMode: 'record-only', reminderAt: '09:00', offsets: '',
+        hidden: false, silent: false,
+      };
+    }
+    function DatesPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const noScope = L('当前没有可信的 Host 工作区作用域；请从已注册的工作区和会话打开。', 'No trusted Host workspace scope is available.');
+      const [view, setView] = React.useState(null);
+      const [candidates, setCandidates] = React.useState([]);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [revealHidden, setRevealHidden] = React.useState(false);
+      const [eventForm, setEventForm] = React.useState(bdeNewEventForm);
+      const [selectedEventId, setSelectedEventId] = React.useState('');
+      const [changeStartDate, setChangeStartDate] = React.useState('');
+      const [changeTimeZone, setChangeTimeZone] = React.useState(bdeTimeZone());
+      const [skipDate, setSkipDate] = React.useState('');
+      const [draftText, setDraftText] = React.useState('');
+      const [editTitle, setEditTitle] = React.useState('');
+      const [editNote, setEditNote] = React.useState('');
+      const [reminderEdit, setReminderEdit] = React.useState({ reminderMode: 'record-only', reminderAt: '09:00', offsets: '' });
+      const loadSeq = React.useRef(0);
+      const scopedFields = () => bdeScopeFromDiary(data);
+      async function load() {
+        const seq = ++loadSeq.current;
+        const fields = scopedFields();
+        setLoading(true); setError('');
+        if (!fields) { setView(null); setCandidates([]); setError(noScope); setLoading(false); return; }
+        const options = { revealHidden };
+        try {
+          const result = await call('dates.view', { ...fields, options });
+          if (seq !== loadSeq.current) return;
+          if (!result?.ok) { setView(null); setCandidates([]); setError(result?.code || 'dates-view-failed'); return; }
+          setView(result);
+          const fallback = Array.isArray(result.candidates) ? result.candidates : [];
+          try {
+            const list = await call('dates.listCandidates', { ...fields, options });
+            if (seq !== loadSeq.current) return;
+            setCandidates(list?.ok && Array.isArray(list.candidates) ? list.candidates : fallback);
+          } catch { if (seq === loadSeq.current) setCandidates(fallback); }
+        } catch (err) {
+          if (seq === loadSeq.current) { setView(null); setCandidates([]); setError(err instanceof Error ? err.message : String(err)); }
+        } finally { if (seq === loadSeq.current) setLoading(false); }
+      }
+      React.useEffect(() => {
+        setView(null); setPreview(null); setError(''); setNotice('');
+        void load();
+        return () => { loadSeq.current += 1; };
+      }, [diaryContext?.workspaceId, diaryContext?.sessionId, revealHidden]);
+      async function runPreview(action, input) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dates.preview', { ...fields, action, input });
+          if (!result?.ok) { setError(result?.code || 'dates-preview-failed'); return; }
+          setPreview(result);
+          setNotice(L('已生成预览，尚未写入；请核对差异后确认。', 'Preview created; nothing is written. Review the difference and confirm.'));
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function confirmPreview() {
+        if (busy || !preview) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dates.apply', {
+            ...fields, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          if (!result?.ok) {
+            setError(result?.code || 'dates-apply-failed');
+            if (['preview-not-found', 'preview-expired', 'preview-stale', 'preview-scope-mismatch', 'preview-token-mismatch', 'revision-conflict', 'confirmation-token-invalid'].includes(result?.code)) setPreview(null);
+            return;
+          }
+          setPreview(null);
+          setNotice(L('已确认写入并回读刷新。', 'Confirmed, written and refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        const pending = preview;
+        setPreview(null); setNotice('');
+        if (!pending) return;
+        const fields = scopedFields();
+        if (!fields) return;
+        try { await call('dates.cancelPreview', { ...fields, previewId: pending.previewId }); } catch { /* local preview is already cleared */ }
+      }
+      async function decideCandidate(candidate, accept) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call(accept ? 'dates.acceptCandidate' : 'dates.rejectCandidate', {
+            ...fields, candidateId: candidate.id, confirm: true,
+          });
+          if (!result?.ok) { setError(result?.code || (accept ? 'dates-accept-candidate-failed' : 'dates-reject-candidate-failed')); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
+          setNotice(accept ? L('已接受这份日期候选并创建记录。', 'Date candidate accepted and the record created.') : L('已拒绝这份日期候选。', 'Date candidate rejected.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function undoAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dates.undo', { ...fields, actionId, confirm: true });
+          if (!result?.ok) { setError(result?.code || 'dates-undo-failed'); return; }
+          setNotice(L('已撤销这次操作并已回读刷新。', 'That action was undone and the view was refreshed.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function verifyAction(actionId) {
+        if (busy) return;
+        const fields = scopedFields();
+        if (!fields) { setError(noScope); return; }
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await call('dates.verify', { ...fields, actionId });
+          if (!result?.ok || result.verified !== true) { setError(result?.code || 'dates-verify-failed'); return; }
+          setNotice(L('已核验：当前状态与操作后的记录一致。', 'Verified: the current state matches the recorded effect.'));
+          await load();
+          if (typeof onRefresh === 'function') onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      function buildRule(form = eventForm) {
+        if (form.kind === 'fixed-solar') {
+          return {
+            kind: 'fixed-solar', repeat: form.repeat === 'once' ? 'once' : 'yearly',
+            ...(form.repeat === 'once' ? {} : { feb29Policy: form.feb29Policy }),
+          };
+        }
+        if (form.kind === 'yearly-anniversary') return { kind: 'yearly-anniversary', feb29Policy: form.feb29Policy };
+        if (form.kind === 'monthly') return { kind: 'monthly' };
+        if (form.kind === 'hundred-day') return { kind: 'hundred-day', countMode: form.countMode === 'elapsed' ? 'elapsed' : 'inclusive' };
+        return {
+          kind: 'custom-interval', every: Number(form.every), unit: form.unit,
+          ...(form.unit === 'year' ? { feb29Policy: form.feb29Policy } : {}),
+        };
+      }
+      function buildReminder(form = eventForm) {
+        const reminder = { mode: form.reminderMode, at: form.reminderAt || '09:00' };
+        if (form.reminderMode === 'advance') {
+          reminder.offsetsDays = String(form.offsets).split(/[,，\n]+/).map((item) => Number(item.trim())).filter((value) => Number.isInteger(value) && value > 0);
+        }
+        return reminder;
+      }
+      function previewCreate() {
+        return runPreview('create-event', {
+          subject: eventForm.subject, title: eventForm.title,
+          ...(eventForm.note.trim() ? { note: eventForm.note } : {}),
+          startDate: eventForm.startDate, startTimeZone: eventForm.startTimeZone,
+          ...(eventForm.startTime ? { startTime: eventForm.startTime } : {}),
+          rule: buildRule(), reminder: buildReminder(), hidden: Boolean(eventForm.hidden), silent: Boolean(eventForm.silent),
+        });
+      }
+      const events = Array.isArray(view?.events) ? view.events : [];
+      const actions = Array.isArray(view?.actions) ? view.actions : [];
+      const hiddenTitleCount = events.filter((event) => event.hidden === true || event.redacted === true).length;
+      const hiddenUnrevealed = !revealHidden && (Number(view?.hiddenCount) > 0 || hiddenTitleCount > 0);
+      const pendingCandidates = candidates.filter((candidate) => candidate.status === 'pending');
+      const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+      const subjectLabels = { user: L('用户', 'User'), agent: L('心海', 'Agent'), joint: L('共同', 'Joint'), 'third-party': L('第三方', 'Third party') };
+      const kindLabels = { 'fixed-solar': L('公历固定日', 'Fixed solar date'), 'yearly-anniversary': L('周年', 'Yearly anniversary'), monthly: L('满月/每月', 'Monthly / full moon'), 'hundred-day': L('百日', 'Hundred-day'), 'custom-interval': L('自定义间隔', 'Custom interval') };
+      const statusLabels = { active: L('有效', 'Active'), paused: L('已暂停', 'Paused'), archived: L('已归档', 'Archived') };
+      const reminderLabels = { 'record-only': L('仅记录', 'Record only'), quiet: L('安静纪念', 'Quiet'), advance: L('提前提醒', 'Advance reminder'), 'on-day': L('当天提醒', 'On-day reminder') };
+      const safeEventTitle = (event) => (event.hidden === true && !revealHidden) || event.redacted === true
+        ? L('已隐藏的纪念日', 'Hidden anniversary') : (event.title || L('未命名纪念日', 'Untitled anniversary'));
+      const safeCandidateTitle = (candidate) => (candidate.hidden === true && !revealHidden) || candidate.redacted === true
+        ? L('已隐藏的纪念日', 'Hidden anniversary') : (candidate.title || L('未命名纪念日', 'Untitled anniversary'));
+      function selectEvent(event) {
+        setSelectedEventId(event.id);
+        setChangeStartDate(event.startDate || '');
+        setChangeTimeZone(event.startTimeZone || bdeTimeZone());
+        setSkipDate(event.nextOccurrence?.date || event.startDate || '');
+        const readable = eventNoteVisible(event);
+        setDraftText(typeof event.localDraft === 'string' && readable ? event.localDraft : '');
+        setEditTitle(readable ? (event.title || '') : '');
+        setEditNote(readable ? (event.note || '') : '');
+        setReminderEdit({
+          reminderMode: event.reminder?.mode || 'record-only',
+          reminderAt: event.reminder?.at || '09:00',
+          offsets: Array.isArray(event.reminder?.offsetsDays) ? event.reminder.offsetsDays.join(', ') : '',
+        });
+      }
+      function toggleReveal() {
+        if (revealHidden) {
+          setDraftText('');
+          setEditTitle('');
+          setEditNote('');
+          setPreview(null);
+          setNotice('');
+        }
+        setRevealHidden((value) => !value);
+      }
+      function eventNoteVisible(event) {
+        return !((event.hidden === true && !revealHidden) || event.redacted === true);
+      }
+      React.useEffect(() => {
+        if (!revealHidden || !selectedEventId) return;
+        const event = (Array.isArray(view?.events) ? view.events : []).find((entry) => entry.id === selectedEventId);
+        if (!event) return;
+        setEditTitle(event.title || '');
+        setEditNote(event.note || '');
+      }, [revealHidden, selectedEventId, view]);
+      const previewForDisplay = bdeDatesPreviewForDisplay(preview, revealHidden);
+      return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-dates', 'aria-labelledby': 'soulheart-tab-button-dates' },
+        h('h2', { className: 'soulheart-section-title' }, t('tab.dates')),
+        h('p', { className: 'soulheart-section-sub' }, L('公历日期与间隔均从保存的起点计算，不逐月漂移；不推断旧记录归属。提醒只走 G 的本地提醒中心，未授权时只保留日期。隐藏事件在普通列表与提醒中不显示标题。', 'Gregorian dates and intervals are computed from the saved start, never by iterating a clamped date; legacy records never get an inferred subject. Reminders use only G’s local reminder centre and stay dates-only without authorization. Hidden events never expose their titles in ordinary lists or reminders.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'dates-reveal-hidden', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: toggleReveal }, revealHidden ? L('恢复隐藏标题脱敏', 'Hide titles again') : L('显示隐藏标题（仅你可见）', 'Reveal hidden titles (owner only)')),
+          view?.hiddenCount > 0 ? h('span', { className: 'soulheart-guide-pill' }, L(`隐藏 ${view.hiddenCount} 条`, `${view.hiddenCount} hidden`)) : null),
+        h('p', { className: 'soulheart-source-footnote' }, revealHidden ? L('当前临时显示隐藏标题与草稿；切换后恢复脱敏。', 'Hidden titles and drafts are temporarily visible; toggle again to redact.') : L('隐藏标题与草稿保持脱敏；只有你主动揭示后才显示。', 'Hidden titles and drafts remain redacted until you explicitly reveal them.')),
+        loading && !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取纪念日…', 'Loading anniversaries…')) : null,
+        view ? h('div', { className: 'soulheart-source-stack' },
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('新建纪念日', 'New anniversary')),
+            h('div', { className: 'soulheart-diary-grid' },
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-subject' }, L('主体（必选）', 'Subject (required)')),
+                h('select', { id: 'dates-subject', className: 'soulheart-input', value: eventForm.subject, onChange: (e) => setEventForm({ ...eventForm, subject: e.target.value }) },
+                  h('option', { value: '' }, L('请选择主体', 'Choose subject')),
+                  h('option', { value: 'user' }, subjectLabels.user), h('option', { value: 'agent' }, subjectLabels.agent),
+                  h('option', { value: 'joint' }, subjectLabels.joint), h('option', { value: 'third-party' }, subjectLabels['third-party']))),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-title' }, L('标题', 'Title')),
+                h('input', { id: 'dates-title', className: 'soulheart-input', value: eventForm.title, onChange: (e) => setEventForm({ ...eventForm, title: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-kind' }, L('类型', 'Type')),
+                h('select', { id: 'dates-kind', className: 'soulheart-input', value: eventForm.kind, onChange: (e) => setEventForm({ ...eventForm, kind: e.target.value }) },
+                  ...Object.keys(kindLabels).map((value) => h('option', { key: value, value }, kindLabels[value])))),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-start' }, L('起始日期', 'Start date')),
+                h('input', { id: 'dates-start', type: 'date', className: 'soulheart-input', value: eventForm.startDate, onChange: (e) => setEventForm({ ...eventForm, startDate: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-tz' }, L('时区', 'Time zone')),
+                h('input', { id: 'dates-tz', className: 'soulheart-input', value: eventForm.startTimeZone, onChange: (e) => setEventForm({ ...eventForm, startTimeZone: e.target.value }) })),
+              h('div', null, h('label', { className: 'soulheart-field-label', htmlFor: 'dates-start-time' }, L('具体时刻（可选，和自然日期分开）', 'Start time (optional; separate from natural date)')),
+                h('input', { id: 'dates-start-time', type: 'time', className: 'soulheart-input', value: eventForm.startTime, onChange: (e) => setEventForm({ ...eventForm, startTime: e.target.value }) }))),
+            eventForm.kind === 'fixed-solar' ? h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'dates-repeat' }, L('固定日重复', 'Fixed-date repeat')),
+              h('select', { id: 'dates-repeat', className: 'soulheart-input', value: eventForm.repeat, onChange: (e) => setEventForm({ ...eventForm, repeat: e.target.value }) },
+                h('option', { value: 'yearly' }, L('每年', 'Yearly')), h('option', { value: 'once' }, L('仅一次', 'Once')))) : null,
+            (eventForm.kind === 'yearly-anniversary' || eventForm.kind === 'fixed-solar' && eventForm.repeat !== 'once' || eventForm.kind === 'custom-interval' && eventForm.unit === 'year')
+              ? h('div', { className: 'soulheart-guide-row' },
+                h('label', { className: 'soulheart-field-label', htmlFor: 'dates-feb29' }, L('2 月 29 日在非闰年的处理', 'Feb-29 policy in non-leap years')),
+                h('select', { id: 'dates-feb29', className: 'soulheart-input', value: eventForm.feb29Policy, onChange: (e) => setEventForm({ ...eventForm, feb29Policy: e.target.value }) },
+                  h('option', { value: 'feb28' }, L('2 月 28 日', 'February 28')), h('option', { value: 'mar01' }, L('3 月 1 日', 'March 1')), h('option', { value: 'leap-only' }, L('仅闰年', 'Leap years only')))) : null,
+            eventForm.kind === 'hundred-day' ? h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'dates-count-mode' }, L('百日计数方式（必须明确）', 'Hundred-day counting (must be explicit)')),
+              h('select', { id: 'dates-count-mode', className: 'soulheart-input', value: eventForm.countMode, onChange: (e) => setEventForm({ ...eventForm, countMode: e.target.value }) },
+                h('option', { value: 'inclusive' }, L('含起始日第 100 天（起始日 + 99 天）', 'Inclusive 100th day (start + 99 days)')),
+                h('option', { value: 'elapsed' }, L('满 100 天（起始日 + 100 天）', 'Elapsed 100 days (start + 100 days)')))) : null,
+            eventForm.kind === 'custom-interval' ? h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'dates-every' }, L('每隔', 'Every')),
+              h('input', { id: 'dates-every', type: 'number', min: 1, className: 'soulheart-input', value: eventForm.every, onChange: (e) => setEventForm({ ...eventForm, every: e.target.value }) }),
+              h('select', { id: 'dates-unit', className: 'soulheart-input', 'aria-label': L('间隔单位', 'Interval unit'), value: eventForm.unit, onChange: (e) => setEventForm({ ...eventForm, unit: e.target.value }) },
+                ...[['day', L('天', 'day(s)')], ['week', L('周', 'week(s)')], ['month', L('月', 'month(s)')], ['year', L('年', 'year(s)')]].map(([value, label]) => h('option', { key: value, value }, label)))) : null,
+            h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-field-label', htmlFor: 'dates-reminder-mode' }, L('提醒方式', 'Reminder mode')),
+              h('select', { id: 'dates-reminder-mode', className: 'soulheart-input', value: eventForm.reminderMode, onChange: (e) => setEventForm({ ...eventForm, reminderMode: e.target.value }) },
+                ...Object.keys(reminderLabels).map((value) => h('option', { key: value, value }, reminderLabels[value]))),
+              h('input', { id: 'dates-reminder-at', type: 'time', className: 'soulheart-input', 'aria-label': L('提醒时间', 'Reminder time'), value: eventForm.reminderAt, onChange: (e) => setEventForm({ ...eventForm, reminderAt: e.target.value }) }),
+              eventForm.reminderMode === 'advance' ? h('input', { id: 'dates-reminder-offsets', className: 'soulheart-input', 'aria-label': L('提前天数', 'Advance days'), placeholder: L('提前天数，如 1,3,7', 'Days before, e.g. 1,3,7'), value: eventForm.offsets, onChange: (e) => setEventForm({ ...eventForm, offsets: e.target.value }) }) : null),
+            h('div', { className: 'soulheart-guide-row' },
+              h('label', { className: 'soulheart-guide-inline' }, h('input', { id: 'dates-hidden', type: 'checkbox', checked: eventForm.hidden, onChange: (e) => setEventForm({ ...eventForm, hidden: e.target.checked }) }), L('隐藏标题/备注/草稿（普通列表与提醒不显示）', 'Hide title/note/draft (ordinary lists and reminders redact them)')),
+              h('label', { className: 'soulheart-guide-inline' }, h('input', { id: 'dates-silent', type: 'checkbox', checked: eventForm.silent, onChange: (e) => setEventForm({ ...eventForm, silent: e.target.checked }) }), L('静默：不产生提醒', 'Silent: no reminders'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'dates-note' }, L('备注（可选）', 'Note (optional)')),
+            h('input', { id: 'dates-note', className: 'soulheart-input', value: eventForm.note, onChange: (e) => setEventForm({ ...eventForm, note: e.target.value }) }),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'dates-new-event', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setEventForm(bdeNewEventForm()); setNotice(''); setError(''); } }, L('清空新纪念日表单', 'Reset new-event form')),
+              h('button', { type: 'button', id: 'dates-event-preview', className: 'soulheart-button', disabled: busy, onClick: previewCreate }, L('预览新纪念日', 'Preview new anniversary')))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('纪念日列表', 'Anniversaries')),
+            events.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有纪念日。同日多条记录会独立存在，不会互相覆盖。', 'No anniversaries yet. Multiple events on the same day remain independent.')) : null,
+            ...events.map((event) => h('article', { className: 'soulheart-source-card', key: event.id },
+              h('p', { className: 'soulheart-source-copy' }, `${safeEventTitle(event)} · ${subjectLabels[event.subject] || event.subject} · ${kindLabels[event.rule?.kind] || event.rule?.kind || '—'} · ${statusLabels[event.status] || event.status}`),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('起点', 'Start')}: ${event.startDate}${event.startTime ? ` ${event.startTime}` : ''} · ${event.startTimeZone} · ${L('提醒', 'Reminder')}: ${reminderLabels[event.reminder?.mode] || event.reminder?.mode || '—'}${event.hidden ? ` · ${L('已隐藏', 'hidden')}` : ''}${event.silent ? ` · ${L('静默', 'silent')}` : ` · ${L('非静默', 'not silent')}`}${event.reminderEligible ? ` · ${L('可纳入 G 提醒', 'eligible for G')}` : ''}`),
+              event.algorithmLabel ? h('p', { className: 'soulheart-source-footnote' }, `${L('算法', 'Algorithm')}: ${event.algorithmLabel}`) : null,
+              h('p', { className: 'soulheart-source-footnote' }, `${L('下一次', 'Next')}: ${event.nextOccurrence?.date || '—'}${Array.isArray(event.occurrences) && event.occurrences.length ? ` · ${L('后续', 'Upcoming')}: ${event.occurrences.slice(0, 4).map((item) => item.date).join('、')}` : ''}`),
+              eventNoteVisible(event) && event.note ? h('p', { className: 'soulheart-source-copy' }, `${L('备注', 'Note')}: ${event.note}`) : null,
+              eventNoteVisible(event) && event.localDraft ? h('p', { className: 'soulheart-source-copy' }, `${L('本地草稿（未发送）', 'Local draft (not sent)')}: ${event.localDraft}`) : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `dates-event-select-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => selectEvent(event) }, L('选择并编辑动作', 'Select for actions')),
+                event.status === 'active' ? h('button', { type: 'button', id: `dates-pause-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('pause-event', { id: event.id }) }, L('暂停', 'Pause')) : null,
+                event.status === 'paused' ? h('button', { type: 'button', id: `dates-resume-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('resume-event', { id: event.id }) }, L('继续', 'Resume')) : null,
+                h('button', { type: 'button', id: `dates-hide-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('set-hidden', { id: event.id, hidden: event.hidden !== true }) }, event.hidden ? L('取消隐藏', 'Unhide') : L('隐藏', 'Hide')),
+                event.status !== 'archived' ? h('button', { type: 'button', id: `dates-set-silent-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('set-silent', { id: event.id, silent: !event.silent }) }, event.silent ? L('取消静默', 'Turn off silent') : L('设为静默', 'Set silent')) : null,
+                event.status !== 'archived'
+                  ? h('button', { type: 'button', id: `dates-archive-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('archive-event', { id: event.id }) }, L('归档', 'Archive'))
+                  : h('button', { type: 'button', id: `dates-restore-${event.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runPreview('restore-event', { id: event.id }) }, L('恢复', 'Restore'))))),
+            h('div', { className: 'soulheart-actions' },
+              h('select', { id: 'dates-event-select', className: 'soulheart-input', value: selectedEventId, onChange: (e) => { const found = events.find((event) => event.id === e.target.value); if (found) selectEvent(found); else setSelectedEventId(''); } },
+                h('option', { value: '' }, L('选择一条纪念日以改起点/跳过本次/准备草稿', 'Choose an event for start change/skip/draft')),
+                ...events.map((event) => h('option', { key: event.id, value: event.id }, `${safeEventTitle(event)} · ${event.startDate}`)))),
+            selectedEvent && eventNoteVisible(selectedEvent) ? h('div', { className: 'soulheart-source-stack' },
+              h('p', { className: 'soulheart-source-footnote' }, `${L('状态', 'Status')}: ${statusLabels[selectedEvent.status] || selectedEvent.status} · ${L('静默', 'Silent')}: ${selectedEvent.silent ? L('是（不产生提醒）', 'yes (no reminders)') : L('否（按提醒设置）', 'no (follows reminder settings)')}`),
+              h('section', { className: 'soulheart-source-card', id: 'dates-edit-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('编辑标题与备注', 'Edit title and note')),
+                h('p', { className: 'soulheart-source-footnote' }, L('只提交 id、title、note；主体不可修改，也不会发送 subject。', 'Only id, title and note are submitted; the subject is immutable and subject is never sent.')),
+                h('label', { className: 'soulheart-field-label', htmlFor: 'dates-edit-title' }, L('标题', 'Title')),
+                h('input', { id: 'dates-edit-title', className: 'soulheart-input', value: editTitle, disabled: busy, onChange: (e) => setEditTitle(e.target.value) }),
+                h('label', { className: 'soulheart-field-label', htmlFor: 'dates-edit-note' }, L('备注', 'Note')),
+                h('textarea', { id: 'dates-edit-note', className: 'soulheart-guide-textarea', rows: 2, value: editNote, disabled: busy, onChange: (e) => setEditNote(e.target.value) }),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'dates-edit-preview', className: 'soulheart-button', disabled: busy || !editTitle.trim(), onClick: () => runPreview('edit-event', { id: selectedEvent.id, title: editTitle, note: editNote }) }, L('预览编辑标题与备注', 'Preview title/note edit')))),
+              h('section', { className: 'soulheart-source-card', id: 'dates-edit-reminder-section' },
+                h('h4', { className: 'soulheart-guide-subhead' }, L('调整提醒', 'Adjust reminder')),
+                h('div', { className: 'soulheart-guide-row' },
+                  h('label', { className: 'soulheart-field-label', htmlFor: 'dates-edit-reminder-mode' }, L('提醒方式', 'Reminder mode')),
+                  h('select', { id: 'dates-edit-reminder-mode', className: 'soulheart-input', value: reminderEdit.reminderMode, disabled: busy, onChange: (e) => setReminderEdit({ ...reminderEdit, reminderMode: e.target.value }) },
+                    ...Object.keys(reminderLabels).map((value) => h('option', { key: value, value }, reminderLabels[value]))),
+                  h('input', { id: 'dates-edit-reminder-at', type: 'time', className: 'soulheart-input', 'aria-label': L('提醒时间', 'Reminder time'), value: reminderEdit.reminderAt, disabled: busy, onChange: (e) => setReminderEdit({ ...reminderEdit, reminderAt: e.target.value }) }),
+                  h('input', { id: 'dates-edit-reminder-offsets', className: 'soulheart-input', 'aria-label': L('提前天数', 'Advance days'), placeholder: L('仅提前提醒使用，如 1,3,7', 'Only for advance mode, e.g. 1,3,7'), disabled: busy || reminderEdit.reminderMode !== 'advance', value: reminderEdit.offsets, onChange: (e) => setReminderEdit({ ...reminderEdit, offsets: e.target.value }) })),
+                h('div', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'dates-edit-reminder-preview', className: 'soulheart-button', disabled: busy, onClick: () => runPreview('set-reminder', { id: selectedEvent.id, reminder: buildReminder(reminderEdit) }) }, L('预览调整提醒', 'Preview reminder change'))),
+                h('p', { className: 'soulheart-source-footnote' }, L('只发送 id 与 reminder（mode/at/offsetsDays）；不会发送 title、note 或 rule。', 'Only id and reminder (mode/at/offsetsDays) are sent; title, note and rule are never included.'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('更改起点（先预览影响）', 'Change start (preview impact first)')),
+              h('div', { className: 'soulheart-guide-row' },
+                h('input', { id: 'dates-change-start', type: 'date', className: 'soulheart-input', 'aria-label': L('新起点日期', 'New start date'), value: changeStartDate, onChange: (e) => setChangeStartDate(e.target.value) }),
+                h('input', { id: 'dates-change-tz', className: 'soulheart-input', 'aria-label': L('新起点时区', 'New start time zone'), value: changeTimeZone, onChange: (e) => setChangeTimeZone(e.target.value) })),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'dates-change-start-preview', className: 'soulheart-button', disabled: busy || !changeStartDate, onClick: () => runPreview('change-start', { id: selectedEvent.id, startDate: changeStartDate, startTimeZone: changeTimeZone, rule: selectedEvent.rule }) }, L('预览改起点', 'Preview start change'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('跳过这一次', 'Skip this occurrence')),
+              h('div', { className: 'soulheart-guide-row' },
+                h('input', { id: 'dates-skip-date', type: 'date', className: 'soulheart-input', 'aria-label': L('要跳过的日期', 'Occurrence date to skip'), value: skipDate, onChange: (e) => setSkipDate(e.target.value) })),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'dates-skip-preview', className: 'soulheart-button', disabled: busy || !skipDate, onClick: () => runPreview('skip-occurrence', { id: selectedEvent.id, occurrenceDate: skipDate }) }, L('预览跳过本次', 'Preview skip'))),
+              h('h4', { className: 'soulheart-guide-subhead' }, L('准备本地文字草稿（不发送）', 'Prepare local text draft (not sent)')),
+              h('textarea', { id: 'dates-draft-text', className: 'soulheart-guide-textarea', rows: 2, value: draftText, disabled: busy, 'aria-label': L('本地草稿', 'Local draft'), onChange: (e) => setDraftText(e.target.value) }),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'dates-draft-preview', className: 'soulheart-button', disabled: busy, onClick: () => runPreview('prepare-draft', { id: selectedEvent.id, localDraft: draftText }) }, L('预览保存本地草稿', 'Preview local draft'))))
+            : selectedEvent ? h('p', { className: 'soulheart-source-footnote' }, L('这条纪念日已隐藏。请先点击“显示隐藏标题”，再编辑标题/备注、调整提醒、改起点、跳过本次或准备草稿；隐藏期间不会读取或改写其草稿。', 'This anniversary is hidden. Reveal hidden titles before editing title/note, adjusting reminders, changing the start, skipping an occurrence or preparing a draft; its draft is neither read nor rewritten while hidden.')) : null),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('待确认的日期候选', 'Date candidates awaiting confirmation')),
+            pendingCandidates.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('没有待确认的日期候选。', 'No date candidates pending.')) : null,
+            ...pendingCandidates.map((candidate) => h('article', { className: 'soulheart-source-card', key: candidate.id },
+              h('p', { className: 'soulheart-source-copy' }, `${safeCandidateTitle(candidate)} · ${subjectLabels[candidate.subject] || candidate.subject || '—'} · ${candidate.startDate || '—'} · ${candidate.startTimeZone || '—'}`),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('类型', 'Type')}: ${kindLabels[candidate.rule?.kind] || candidate.rule?.kind || '—'} · ${L('提醒', 'Reminder')}: ${reminderLabels[candidate.reminder?.mode] || candidate.reminder?.mode || '—'}${candidate.hidden ? ` · ${L('已隐藏', 'hidden')}` : ''}${candidate.silent ? ` · ${L('静默', 'silent')}` : ''}`),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `dates-candidate-accept-${candidate.id}`, className: 'soulheart-button', disabled: busy, onClick: () => decideCandidate(candidate, true) }, L('由我确认接受', 'Accept as owner')),
+                h('button', { type: 'button', id: `dates-candidate-reject-${candidate.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => decideCandidate(candidate, false) }, L('拒绝候选', 'Reject candidate'))))),
+            h('p', { className: 'soulheart-source-footnote' }, L('候选先预览、由你确认；不会自动创建，也不会自动读取未授权来源。', 'Candidates are previewed and confirmed by you; nothing is created automatically and unauthorized sources are not read.'))),
+          h('section', { className: 'soulheart-source-card' },
+            h('h3', { className: 'soulheart-source-title' }, L('旧 rhythm dates（只读）', 'Legacy rhythm dates (read-only)')),
+            h('p', { className: 'soulheart-source-copy' }, L('主体未确认；旧日期仅展示，不会被推断为某个人的纪念日，也不会自动迁移。', 'Subject unconfirmed; legacy dates are shown only, are never inferred to belong to anyone and are never migrated automatically.')),
+            Array.isArray(view.legacy?.dates) && view.legacy.dates.length > 0
+              ? h('div', null, ...view.legacy.dates.map((entry) => h('p', { key: entry.id || `${entry.name}-${entry.date}`, className: 'soulheart-source-copy' }, `${entry.name || '—'} · ${entry.date || '—'} · ${L('主体未确认', 'subject unconfirmed')}`)))
+              : h('p', { className: 'soulheart-source-copy' }, L(`旧日期不可用（${view.legacy?.code || 'unavailable'}）。`, `Legacy dates are unavailable (${view.legacy?.code || 'unavailable'}).`))),
+          h(BdeRecentActions, { lang, prefix: 'dates', actions, busy, onUndo: (action) => undoAction(action.actionId), onVerify: (action) => verifyAction(action.actionId) }),
+          h(BdeExportImport, {
+            lang, prefix: 'dates', call, fields: scopedFields(), busy,
+            onPreview: (bundle) => runPreview('import', { bundle }),
+            exportBlocked: hiddenUnrevealed,
+            exportBlockedNote: L('隐藏条目的标题仍处于脱敏状态。请先点“显示隐藏标题”，再进行本机导出；导出会包含隐藏条目的完整内容。', 'Hidden titles are still redacted. Reveal hidden titles before exporting locally; the export includes the complete hidden entries.'),
+          }),
+          h(BdePreviewPanel, { lang, preview: previewForDisplay, busy, onConfirm: confirmPreview, onCancel: cancelPreview, confirmId: 'dates-preview-confirm', cancelId: 'dates-preview-cancel' })
+        ) : null);
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
       const [tab, setTab] = React.useState(null);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
@@ -8362,6 +10025,9 @@ const RELEASE_STAGE = "released";
       const isDiary = activeTab === 'diary';
       const isAutonomy = activeTab === 'autonomy';
       const isLife = activeTab === 'life';
+      const isSleep = activeTab === 'sleep';
+      const isDays = activeTab === 'days';
+      const isDates = activeTab === 'dates';
       const isG = activeTab === 'g';
       const isH = activeTab === 'h';
       const isJ = activeTab === 'j';
@@ -8369,7 +10035,7 @@ const RELEASE_STAGE = "released";
       const isModules = activeTab === 'modules';
       const isContinuity = activeTab === 'continuity';
       function handleTabKeyDown(event) {
-        const order = ['start', 'guide', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
+        const order = ['start', 'guide', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'sleep', 'days', 'dates', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
         const id = typeof event.target?.id === 'string' ? event.target.id.replace('soulheart-tab-button-', '') : '';
         const index = order.indexOf(id);
         if (index < 0) return;
@@ -8435,6 +10101,21 @@ const RELEASE_STAGE = "released";
               onClick: () => setTab('life'),
             }, t('tab.life')),
             h('button', {
+              type: 'button', id: 'soulheart-tab-button-sleep', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isSleep, 'aria-controls': 'soulheart-tab-sleep',
+              onClick: () => setTab('sleep'),
+            }, t('tab.sleep')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-days', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isDays, 'aria-controls': 'soulheart-tab-days',
+              onClick: () => setTab('days'),
+            }, t('tab.days')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-dates', role: 'tab', className: 'soulheart-tab',
+              'aria-selected': isDates, 'aria-controls': 'soulheart-tab-dates',
+              onClick: () => setTab('dates'),
+            }, t('tab.dates')),
+            h('button', {
               type: 'button', id: 'soulheart-tab-button-continuity', role: 'tab', className: 'soulheart-tab',
               'aria-selected': isContinuity, 'aria-controls': 'soulheart-tab-continuity',
               onClick: () => setTab('continuity'),
@@ -8485,6 +10166,12 @@ const RELEASE_STAGE = "released";
                       ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
                     : isLife
                       ? h(LifePanel, { t, lang, data, call, onRefresh })
+                    : isSleep
+                      ? h(SleepPanel, { t, lang, data, call, onRefresh })
+                    : isDays
+                      ? h(DaysPanel, { t, lang, data, call, onRefresh })
+                    : isDates
+                      ? h(DatesPanel, { t, lang, data, call, onRefresh })
                     : isContinuity
                       ? h(ContinuityPanel, { t, lang, data, call, onRefresh })
                     : isG

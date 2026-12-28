@@ -71,10 +71,20 @@ test('C reads its current state: Agent self-state defaults to disabled, user sel
   assert.equal(status.C.enablement, 'c-agent-enabled');
   assert.equal(status.C.runtime, 'local-ready');
   for (const id of ['B', 'D', 'E']) {
-    assert.equal(status[id].enablement, 'not-exposed');
-    assert.equal(status[id].authorization, 'not-applicable');
-    assert.equal(status[id].runtime, 'not-applicable');
+    assert.equal(status[id].enablement, 'unknown');
+    assert.equal(status[id].authorization, 'per-action');
+    assert.equal(status[id].runtime, 'unknown');
     assert.notEqual(status[id].runtime, 'disabled');
+  }
+  const bde = buildModuleStatusSnapshot({
+    sleepDream: { ok: true, sleepTrackingEnabled: true, currentSession: null, savedDreamCount: 2, lifeDreamCount: 0 },
+    dayPlan: { ok: true, planCount: 3, activePlanCount: 2, pausedPlanCount: 1, draftProposalCount: 1, interestCount: 1 },
+    dateOccasion: { ok: true, eventCount: 2, hiddenCount: 1, candidateCount: 1, reminderEligibleCount: 1 },
+  });
+  for (const id of ['B', 'D', 'E']) {
+    assert.equal(bde[id].enablement, 'local-manual');
+    assert.equal(bde[id].authorization, 'per-action');
+    assert.equal(bde[id].runtime, 'local-ready');
   }
   assert.equal(status.H.enablement, 'unknown');
   assert.equal(status.H.authorization, 'per-action');

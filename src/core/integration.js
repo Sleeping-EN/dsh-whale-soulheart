@@ -200,6 +200,45 @@ export const INTEGRATION_CAPABILITIES = deepFreeze([
       en: 'Consumes existing A internal opportunities and is separately authorized in the life panel. It creates no scheduler; this guide never enables it.',
     },
   },
+  {
+    id: 'sleep-dream',
+    module: 'B',
+    delivery: 'add-card',
+    requires: [],
+    separateAuthorization: false,
+    backgroundActivity: false,
+    label: { zh: '睡眠与梦', en: 'Sleep & dreams' },
+    detail: {
+      zh: '随包提供，按需添加到总览。睡眠、梦境与“今晚不记梦”都是本地手动记录；不创建定时任务、不调用模型，也不写入或迁移旧 rhythm.json 字段。',
+      en: 'Included and optionally added to the overview. Sleep, dreams and “no dream tonight” are local manual records; they create no timer, call no model and never write or migrate legacy rhythm.json fields.',
+    },
+  },
+  {
+    id: 'day-plan',
+    module: 'D',
+    delivery: 'add-card',
+    requires: [],
+    separateAuthorization: false,
+    backgroundActivity: false,
+    label: { zh: '小日子与日常计划', en: 'Small days & daily plans' },
+    detail: {
+      zh: '随包提供，按需添加。计划只是本地安排；不自动执行、不创建调度，也不读取或改写旧 today_plan / pending。',
+      en: 'Included and optionally added. Plans are local arrangements only; they are never executed or scheduled automatically and do not read or rewrite legacy today_plan / pending.',
+    },
+  },
+  {
+    id: 'dates',
+    module: 'E',
+    delivery: 'add-card',
+    requires: [],
+    separateAuthorization: false,
+    backgroundActivity: false,
+    label: { zh: '纪念日', en: 'Dates' },
+    detail: {
+      zh: '随包提供，按需添加。纪念日是本地记录与日期预览；G 提醒仍需 G 单独授权，未授权时只保留日期，不自动发送或创建调度。',
+      en: 'Included and optionally added. Anniversaries are local records and date previews; G reminders still require separate G authorization, and without it only the dates are retained — nothing is sent or scheduled automatically.',
+    },
+  },
 ]);
 
 export const ONBOARDING_SCENARIOS = deepFreeze([
@@ -471,6 +510,13 @@ function shiftClock(value, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function firstCleanText(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 function parseShift(text) {
   const match = text.match(/(晚|推迟|延后|提前|早)(?:一点|一些|稍晚|稍早)?\s*(\d+)?\s*(分钟|分|小时|钟头)?/);
   if (!match) return null;
@@ -490,6 +536,38 @@ function pushClarification(list, entry) {
   if (!list.some((item) => item.id === entry.id)) list.push(entry);
 }
 
+function explicitSubject(section, flat) {
+  if (section?.subject !== undefined && section?.subject !== null) return section.subject;
+  if (flat !== undefined && flat !== null) return flat;
+  return null;
+}
+
+function dreamPauseSubjectFromText(text) {
+  const segments = text.split(/[，,。；;！!？?\n]/);
+  const subjects = [];
+  for (const segment of segments) {
+    if (!/(?:(?:今晚|今夜|今天)[^，。；;]{0,8}(?:不|别|不要|不用|无需|不想)\s*记梦)|(?:(?:不|别|不要|不用|无需)\s*记梦)/.test(segment)) continue;
+    if (/我/.test(segment)) subjects.push('user');
+    else if (/(?:她|鱼)/.test(segment)) subjects.push('agent');
+    else subjects.push(null);
+  }
+  return subjects.length > 0 && subjects.every((subject) => subject === 'agent') ? 'agent' : null;
+}
+
+function planMoveSubjectFromText(text) {
+  const subjects = [];
+  for (const match of text.matchAll(/计划/g)) {
+    const before = text.slice(Math.max(0, match.index - 16), match.index);
+    const markers = [...before.matchAll(/我|她|鱼/g)];
+    if (markers.length === 0) {
+      subjects.push(null);
+      continue;
+    }
+    subjects.push(markers.at(-1)[0] === '我' ? 'user' : 'agent');
+  }
+  return subjects.length > 0 && subjects.every((subject) => subject === 'agent') ? 'agent' : null;
+}
+
 /**
  * Deterministic short-sentence parser for the explicitly documented 4.12
  * phrases. A model-backed Host may explain broader language and call the
@@ -504,10 +582,18 @@ export function parseIntegrationWish(textInput, { answers = {}, currentRoutine =
   const clarifications = [];
   const routineClause = /(作息|睡觉|起床|睡眠)/.test(text);
   const personaClause = /(表达|说话|语气|回复|人设)/.test(text);
-  if (!routineClause && !personaClause) return { ok: false, code: 'wish-not-understood' };
+  const dreamPauseClause = /(?:(?:今晚|今夜|今天)[^。；;]{0,8}(?:不|别|不要|不用|无需|不想)\s*记梦)|(?:(?:不|别|不要|不用|无需)\s*记梦)/.test(text);
+  const planMoveClause = /计划/.test(text) && /(?:推到|推迟到|挪到|改到|延到)[^。；;]{0,8}明天/.test(text);
+  const anniversaryClause = /满月/.test(text) && /(?:记住|记得|记下|记录|今天是|今天)/.test(text);
+  if (!routineClause && !personaClause && !dreamPauseClause && !planMoveClause && !anniversaryClause) {
+    return { ok: false, code: 'wish-not-understood' };
+  }
 
   let routine = null;
   let persona = null;
+  let dreamPause = null;
+  let planMove = null;
+  let anniversary = null;
 
   if (routineClause) {
     let subject = input.routineSubject ?? null;
@@ -613,6 +699,126 @@ export function parseIntegrationWish(textInput, { answers = {}, currentRoutine =
     };
   }
 
+  if (dreamPauseClause) {
+    const explicitZone = firstCleanText(
+      input.dreamPause?.timeZone, input.dreamPause?.timezone, input.dreamPause?.startTimeZone,
+      input.dreamPauseTimeZone, input.dreamPause_timezone,
+      input.timeZone, timeZone,
+    );
+    const resolvedZone = explicitZone
+      || (typeof currentRoutine?.timeZone === 'string' && currentRoutine.timeZone.trim()
+        ? currentRoutine.timeZone.trim() : null);
+    const requestedSubject = explicitSubject(input.dreamPause, input.dreamPauseSubject);
+    const subject = requestedSubject === 'agent'
+      ? 'agent'
+      : (requestedSubject === null ? dreamPauseSubjectFromText(text) : null);
+    if (!subject) {
+      pushClarification(clarifications, {
+        id: 'dream_pause_subject', field: 'dreamPauseSubject', kind: 'choice',
+        question: {
+          zh: 'B 目前只记录心海（Agent）的“今晚不记梦”；这条是为她记录的吗？',
+          en: 'B currently records only the Agent’s “no dream tonight”; is this meant for her?',
+        },
+        options: ['agent'],
+      });
+    }
+    if (!resolvedZone) {
+      pushClarification(clarifications, {
+        id: 'dream_pause_timezone', field: 'dreamPauseTimeZone', kind: 'text',
+        question: {
+          zh: '“今晚”按哪个时区计算？请填写 IANA 时区，例如 Asia/Shanghai；当前没有可用的 A 作息时区。',
+          en: 'Which time zone defines “tonight”? Enter an IANA zone such as Asia/Shanghai; no A-routine time zone is available.',
+        },
+      });
+    }
+    dreamPause = {
+      subject, timeZone: resolvedZone,
+      needs: clarifications.filter((item) => ['dream_pause_subject', 'dream_pause_timezone'].includes(item.id)).map((item) => item.id),
+    };
+  }
+
+  if (planMoveClause) {
+    const requestedSubject = explicitSubject(input.planMove, input.planMoveSubject);
+    const subject = requestedSubject === 'agent'
+      ? 'agent'
+      : (requestedSubject === null ? planMoveSubjectFromText(text) : null);
+    if (!subject) {
+      pushClarification(clarifications, {
+        id: 'plan_move_subject', field: 'planMoveSubject', kind: 'choice',
+        question: {
+          zh: 'D 支持用户、心海（Agent）或共同的计划；这条引导许愿目前只移动心海（Agent）今天的计划。要处理她的计划吗？',
+          en: 'D supports user, Agent or joint plans; this guide wish currently moves only today’s Agent-owned plan. Use her plan instead?',
+        },
+        options: ['agent'],
+      });
+    }
+    planMove = {
+      subject,
+      planId: firstCleanText(
+        input.planMove?.planId, input.planMove?.id, input.planMove?.targetPlanId,
+        input.planMovePlanId, input.planMoveTargetId, input.planMoveTargetPlanId,
+      ),
+      needs: clarifications.filter((item) => item.id === 'plan_move_subject').map((item) => item.id),
+    };
+  }
+
+  if (anniversaryClause) {
+    const validSubjects = ['user', 'agent', 'joint', 'third-party'];
+    const hasHer = /(?:她的|她|鱼)[^，。；;]{0,8}满月/.test(text);
+    const hasMine = /(?:我的|我)[^，。；;]{0,8}满月/.test(text);
+    let subject = input.anniversary?.subject ?? input.anniversarySubject ?? null;
+    if (!subject && hasHer && !hasMine) subject = 'agent';
+    if (subject !== null && subject !== undefined && !validSubjects.includes(subject)) {
+      pushClarification(clarifications, {
+        id: 'anniversary_subject', field: 'anniversarySubject', kind: 'choice',
+        question: {
+          zh: '这条满月属于谁？请明确选择，不会从“我的”自动推断，也不会覆盖已有主体。',
+          en: 'Whose monthly milestone is this? Choose explicitly; “my” is never inferred and an existing owner is never overwritten.',
+        },
+        options: validSubjects,
+      });
+      subject = null;
+    }
+    if (!subject) {
+      pushClarification(clarifications, {
+        id: 'anniversary_subject', field: 'anniversarySubject', kind: 'choice',
+        question: {
+          zh: '这条满月属于谁？只有“她的”会被明确映射为 Agent；其他说法需要你确认。',
+          en: 'Whose monthly milestone is this? Only “hers” is explicitly mapped to the Agent; other wording needs your confirmation.',
+        },
+        options: validSubjects,
+      });
+    }
+    const explicitZone = firstCleanText(
+      input.anniversary?.timeZone, input.anniversary?.timezone, input.anniversary?.startTimeZone,
+      input.anniversaryTimeZone, input.anniversary_timezone,
+      input.timeZone, timeZone,
+    );
+    const resolvedZone = explicitZone
+      || (typeof currentRoutine?.timeZone === 'string' && currentRoutine.timeZone.trim()
+        ? currentRoutine.timeZone.trim() : null);
+    if (!resolvedZone) {
+      pushClarification(clarifications, {
+        id: 'anniversary_timezone', field: 'anniversaryTimeZone', kind: 'text',
+        question: {
+          zh: '“今天”按哪个时区计算？请填写 IANA 时区，例如 Asia/Shanghai；当前没有可用的 A 作息时区。',
+          en: 'Which time zone defines “today”? Enter an IANA zone such as Asia/Shanghai; no A-routine time zone is available.',
+        },
+      });
+    }
+    anniversary = {
+      subject,
+      timeZone: resolvedZone,
+      startDate: firstCleanText(
+        input.anniversary?.startDate, input.anniversary?.date,
+        input.anniversaryStart, input.anniversary_start,
+      ),
+      title: firstCleanText(input.anniversary?.title, input.anniversaryTitle),
+      rule: { kind: 'monthly' },
+      needs: clarifications.filter((item) => ['anniversary_subject', 'anniversary_timezone'].includes(item.id)).map((item) => item.id),
+    };
+  }
+
   return {
     ok: true,
     mode: 'deterministic-short-phrase',
@@ -621,6 +827,9 @@ export function parseIntegrationWish(textInput, { answers = {}, currentRoutine =
     ready: clarifications.length === 0,
     routine,
     persona,
+    dreamPause,
+    planMove,
+    anniversary,
   };
 }
 
@@ -676,4 +885,7 @@ export const INTEGRATION_PHRASE_EXAMPLES = deepFreeze([
   '把我的作息调晚 30 分钟。',
   '把她的表达改得温和些。',
   '把我的作息从 23:00 到 07:00。',
+  '今晚不记梦。',
+  '把她的计划推到明天。',
+  '记住今天是她的满月。',
 ]);

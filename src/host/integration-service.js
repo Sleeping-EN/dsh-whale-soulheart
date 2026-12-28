@@ -40,6 +40,13 @@ import {
   buildRoutineForecast,
   validateRoutineConfig,
 } from '../core/routine-config.js';
+import {
+  addDays,
+  addMonthsAnchored,
+  daysInMonth,
+  isValidDateString,
+} from '../core/date-occasion.js';
+import { isValidTimeZone, localDateOf } from '../core/rhythm-window.js';
 import { PERSONA_PROMPT_SECTION } from './persona-prompt.js';
 
 export const INTEGRATION_STATE_SCHEMA_VERSION = 1;
@@ -48,6 +55,13 @@ export const INTEGRATION_EXIT_PREVIEW_TTL_MS = 15 * 60 * 1000;
 export const INTEGRATION_FEEDBACK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const INTEGRATION_FEEDBACK_THRESHOLD = 2;
 const MAX_PLANS = 40;
+const BDE_ACTIONS = Object.freeze({
+  dreamPause: 'sleep.suppress-night',
+  planMove: 'day-plan.reschedule',
+  anniversary: 'dates.create-event',
+});
+const ANNIVERSARY_SUBJECTS = ['user', 'agent', 'joint', 'third-party'];
+const WISH_FORM_SELECTIONS = ['routine', 'persona', 'dream-pause', 'plan-move', 'anniversary'];
 const PLAN_TERMINAL = new Set(['applied', 'failed', 'partial', 'cancelled', 'revoked', 'superseded', 'rejected', 'withdrawn', 'expired', 'undone', 'partially-undone', 'invalidated']);
 
 const fail = (code, extra = {}) => ({ ok: false, code, ...extra });
@@ -125,6 +139,7 @@ function itemView(item) {
     authorization: item.authorization ?? 'none', baseRevision: item.baseRevision ?? null,
     attempts: item.attempts ?? 0, error: item.error ?? null,
     undoAvailable: item.status === 'success' && item.undo?.type !== 'none',
+    moduleActionId: item.moduleActionId ?? item.undo?.moduleActionId ?? null,
     ...(item.result ? { result: clone(item.result) } : {}),
   };
 }
@@ -159,6 +174,9 @@ export function createIntegrationService({
   routine = null,
   heartbeat = null,
   persona = null,
+  sleep = null,
+  dayPlan = null,
+  dateOccasion = null,
   fDiary = null,
   hMemory = null,
   gProactive = null,
@@ -307,6 +325,384 @@ export function createIntegrationService({
   async function readDataSnapshot() {
     if (!dataService) return fail('state-service-unavailable');
     try { return { ok: true, snapshot: await dataService.snapshot() }; } catch { return fail('state-service-unavailable'); }
+  }
+
+  function firstText(...values) {
+    for (const value of values) {
+      const cleaned = text(value, 2000);
+      if (cleaned) return cleaned;
+    }
+    return null;
+  }
+
+  function firstSupplied(...values) {
+    for (const value of values) {
+      if (value === undefined || value === null) continue;
+      return value;
+    }
+    return null;
+  }
+
+  function addClarification(list, entry) {
+    if (!list.some((item) => item.id === entry.id)) list.push(entry);
+  }
+
+  async function readSleepView(scope) {
+    if (!sleep) return fail('sleep-service-unavailable');
+    try {
+      const view = await sleep.view(scope);
+      if (view?.ok !== true) return fail(view?.code ?? 'sleep-unavailable');
+      return { ok: true, view, revision: view.workspaceRevision ?? view.revision ?? null };
+    } catch { return fail('sleep-unavailable'); }
+  }
+
+  async function readDayPlanView(scope, options = {}) {
+    if (!dayPlan) return fail('day-plan-service-unavailable');
+    try {
+      const view = await dayPlan.view(scope, options);
+      if (view?.ok !== true) return fail(view?.code ?? 'day-plan-unavailable');
+      return { ok: true, view, revision: view.revision ?? null };
+    } catch { return fail('day-plan-unavailable'); }
+  }
+
+  async function readDatesView(scope) {
+    if (!dateOccasion) return fail('dates-service-unavailable');
+    try {
+      const view = await dateOccasion.view(scope);
+      if (view?.ok !== true) return fail(view?.code ?? 'dates-unavailable');
+      return { ok: true, view, revision: view.revision ?? null };
+    } catch { return fail('dates-unavailable'); }
+  }
+
+  function wishSectionTimeZone(input, sectionKey, flatKey, parsed, routineSnapshot) {
+    const section = isRecord(input?.[sectionKey]) ? input[sectionKey] : {};
+    const answers = isRecord(input?.answers) ? input.answers : {};
+    const answersSection = isRecord(answers[sectionKey]) ? answers[sectionKey] : {};
+    const explicit = firstText(
+      section.timeZone, section.timezone, section.startTimeZone, input?.[flatKey],
+      answersSection.timeZone, answersSection.timezone, answersSection.startTimeZone,
+      answers[flatKey], answers.timeZone,
+      input?.timeZone,
+    );
+    if (explicit) return { timeZone: explicit, explicit: true, valid: isValidTimeZone(explicit) };
+    const routineZone = routineSnapshot?.ok ? text(routineSnapshot.config?.timeZone, 80) : '';
+    if (routineZone) return { timeZone: routineZone, explicit: false, valid: isValidTimeZone(routineZone) };
+    const parsedZone = firstText(parsed?.timeZone);
+    if (parsedZone) return { timeZone: parsedZone, explicit: false, valid: isValidTimeZone(parsedZone) };
+    return { timeZone: null, explicit: false, valid: false };
+  }
+
+  function oneMonthStartCandidates(today) {
+    if (!isValidDateString(today)) return [];
+    const previousFirst = addMonthsAnchored(`${today.slice(0, 7)}-01`, -1);
+    if (!isValidDateString(previousFirst)) return [];
+    const [year, month] = previousFirst.split('-').map(Number);
+    const candidates = [];
+    for (let day = 1; day <= daysInMonth(year, month); day += 1) {
+      const startDate = `${previousFirst.slice(0, 8)}${String(day).padStart(2, '0')}`;
+      if (addMonthsAnchored(startDate, 1) === today) candidates.push(startDate);
+    }
+    return candidates;
+  }
+
+  function planMoveCandidates(view, scope, nowMs) {
+    return (view?.plans ?? []).filter((plan) => isRecord(plan)
+      && plan.workspaceId === scope.workspaceId
+      && (plan.contextAudience ?? 'owner') === 'owner'
+      && plan.subject === 'agent'
+      && ['active', 'paused'].includes(plan.status)
+      && isValidTimeZone(plan.timeZone)
+      && plan.date === localDateOf(nowMs, plan.timeZone));
+  }
+
+  async function appendDreamPauseItem({
+    scope, input, parsed, routineSnapshot, clarifications, items, blocked, retained,
+  }) {
+    const answers = isRecord(input.answers) ? input.answers : {};
+    const answersSection = isRecord(answers.dreamPause) ? answers.dreamPause : {};
+    const requestedSubject = firstSupplied(
+      parsed?.subject, input.dreamPause?.subject, input.dreamPauseSubject,
+      answersSection.subject, answers.dreamPauseSubject,
+    );
+    if (requestedSubject !== 'agent') {
+      addClarification(clarifications, {
+        id: 'dream_pause_subject', field: 'dreamPauseSubject', kind: 'choice',
+        question: {
+          zh: 'B 目前只记录心海（Agent）的“今晚不记梦”；这条是为她记录的吗？',
+          en: 'B currently records only the Agent’s “no dream tonight”; is this meant for her?',
+        },
+        options: ['agent'],
+      });
+      return;
+    }
+    const zone = wishSectionTimeZone(input, 'dreamPause', 'dreamPauseTimeZone', parsed, routineSnapshot);
+    if (!zone.valid) {
+      addClarification(clarifications, {
+        id: 'dream_pause_timezone', field: 'dreamPauseTimeZone', kind: 'text',
+        question: {
+          zh: '“今晚”按哪个时区计算？请填写有效的 IANA 时区；当前没有可用的 A 作息时区。',
+          en: 'Which time zone defines “tonight”? Enter a valid IANA zone; no A-routine time zone is available.',
+        },
+      });
+      return;
+    }
+    const before = await readSleepView(scope);
+    if (!before.ok) {
+      blocked.push({ module: 'B', capability: 'dream-pause', reason: before.code });
+      return;
+    }
+    let preview = null;
+    try {
+      preview = await sleep.preview(scope, 'suppress-night', { subject: 'agent', timeZone: zone.timeZone });
+    } catch { preview = null; }
+    if (!preview?.ok) {
+      blocked.push({ module: 'B', capability: 'dream-pause', reason: preview?.code ?? 'dream-pause-preview-failed' });
+      return;
+    }
+    const nightDate = preview.nightDate;
+    const timeZone = preview.timeZone ?? zone.timeZone;
+    const warnings = Array.isArray(preview.preview?.warnings) ? preview.preview.warnings : [];
+    try { await sleep.cancelPreview(scope, preview.previewId); } catch { /* preview memory only */ }
+    if (typeof nightDate !== 'string' || !isValidDateString(nightDate)) {
+      blocked.push({ module: 'B', capability: 'dream-pause', reason: 'dream-pause-night-date-missing' });
+      return;
+    }
+    if (warnings.includes('suppression-already-active')) {
+      retained.push({
+        module: 'B', capability: 'dream-pause', reason: 'dream-suppression-already-active',
+        nightDate, timeZone,
+      });
+      return;
+    }
+    items.push(makeItem({
+      module: 'B', action: BDE_ACTIONS.dreamPause,
+      target: {
+        subject: 'agent', timeZone, nightDate,
+        nightBoundaryHour: preview.nightBoundaryHour ?? null,
+        resolutionSource: preview.resolutionSource ?? null,
+        timeZoneSource: preview.resolutionSource === 'open-session'
+          ? 'open-session' : (zone.explicit ? 'input' : 'a-routine'),
+      },
+      baseRevision: before.revision,
+      label: {
+        zh: `今晚（${nightDate}，${timeZone}）不记录心海的模拟梦`,
+        en: `Suppress simulated dreams for tonight (${nightDate}, ${timeZone}) for the Agent`,
+      },
+    }));
+  }
+
+  async function appendPlanMoveItem({
+    scope, input, parsed, clarifications, items, blocked,
+  }) {
+    const answers = isRecord(input.answers) ? input.answers : {};
+    const answersSection = isRecord(answers.planMove) ? answers.planMove : {};
+    const requestedSubject = firstSupplied(
+      parsed?.subject, input.planMove?.subject, input.planMoveSubject,
+      answersSection.subject, answers.planMoveSubject,
+    );
+    if (requestedSubject !== 'agent') {
+      addClarification(clarifications, {
+        id: 'plan_move_subject', field: 'planMoveSubject', kind: 'choice',
+        question: {
+          zh: 'D 支持用户、心海（Agent）或共同的计划；这条引导许愿目前只移动心海（Agent）今天的计划。要处理她的计划吗？',
+          en: 'D supports user, Agent or joint plans; this guide wish currently moves only today’s Agent-owned plan. Use her plan instead?',
+        },
+        options: ['agent'],
+      });
+      return;
+    }
+    const before = await readDayPlanView(scope);
+    if (!before.ok) {
+      blocked.push({ module: 'D', capability: 'plan-move', reason: before.code });
+      return;
+    }
+    const nowMs = now();
+    const candidates = planMoveCandidates(before.view, scope, nowMs);
+    const explicitPlanId = firstText(
+      parsed?.planId, input.planMove?.planId, input.planMove?.id, input.planMove?.targetPlanId,
+      input.planMovePlanId, input.planMoveTargetPlanId,
+      input.answers?.planMove?.planId, input.answers?.planMovePlanId, input.answers?.planMoveTargetPlanId,
+    );
+    let selected = explicitPlanId ? candidates.find((plan) => plan.planId === explicitPlanId) : null;
+    if (!selected && !explicitPlanId && candidates.length === 1) selected = candidates[0];
+    if (!selected) {
+      const planOptions = candidates.map((plan) => ({
+        planId: plan.planId, title: plan.title, date: plan.date, timeZone: plan.timeZone,
+        status: plan.status, progress: clone(plan.progress ?? null),
+      }));
+      addClarification(clarifications, {
+        id: 'plan_move_target', field: 'planMovePlanId', kind: 'choice',
+        question: candidates.length > 0
+          ? {
+              zh: '今天有多条她的可移动计划，请选择一条推到明天。',
+              en: 'Several movable Agent-owned plans are scheduled today; choose one to move to tomorrow.',
+            }
+          : {
+              zh: '今天没有可推到明天的她的计划（仅活动/暂停中的计划可移动）。',
+              en: 'No movable Agent-owned plan is scheduled for today (only active or paused plans can be moved).',
+            },
+        options: planOptions.map((plan) => plan.planId),
+        planOptions,
+        ...(explicitPlanId ? { reason: 'plan-target-not-available' } : {}),
+      });
+      return;
+    }
+    const today = localDateOf(nowMs, selected.timeZone);
+    const toDate = addDays(today, 1);
+    const fromEndDate = typeof selected.endDate === 'string' ? selected.endDate : null;
+    const toEndDate = fromEndDate ? addDays(fromEndDate, 1) : null;
+    if (!toDate || (fromEndDate && !toEndDate)) {
+      blocked.push({ module: 'D', capability: 'plan-move', reason: 'plan-move-date-unavailable' });
+      return;
+    }
+    let preview = null;
+    try {
+      preview = await dayPlan.preview(scope, 'reschedule-plan', {
+        planId: selected.planId, date: toDate,
+        ...(toEndDate ? { endDate: toEndDate } : {}),
+      });
+    } catch { preview = null; }
+    if (!preview?.ok) {
+      blocked.push({ module: 'D', capability: 'plan-move', reason: preview?.code ?? 'plan-move-preview-failed' });
+      return;
+    }
+    const after = preview.preview?.after;
+    try { await dayPlan.cancelPreview(scope, preview.previewId); } catch { /* preview memory only */ }
+    if (!after || after.planId !== selected.planId || after.date !== toDate
+      || (toEndDate && after.endDate !== toEndDate)) {
+      blocked.push({ module: 'D', capability: 'plan-move', reason: 'plan-move-preview-mismatch' });
+      return;
+    }
+    items.push(makeItem({
+      module: 'D', action: BDE_ACTIONS.planMove,
+      target: {
+        planId: selected.planId, title: selected.title, subject: 'agent',
+        timeZone: selected.timeZone, fromDate: selected.date, toDate,
+        ...(fromEndDate ? { fromEndDate, endDate: toEndDate } : {}),
+        statusBefore: selected.status, progressBefore: clone(selected.progress ?? null),
+      },
+      baseRevision: before.revision,
+      label: {
+        zh: `把她的计划「${selected.title}」从 ${selected.date} 推到 ${toDate}（${selected.timeZone}）`,
+        en: `Move her plan “${selected.title}” from ${selected.date} to ${toDate} (${selected.timeZone})`,
+      },
+    }));
+  }
+
+  async function appendAnniversaryItem({
+    scope, input, parsed, routineSnapshot, clarifications, items, blocked,
+  }) {
+    const section = isRecord(input.anniversary) ? input.anniversary : {};
+    const answers = isRecord(input.answers) ? input.answers : {};
+    const answersSection = isRecord(answers.anniversary) ? answers.anniversary : {};
+    const subject = firstText(
+      parsed?.subject, section.subject, input.anniversarySubject,
+      answersSection.subject, answers.anniversarySubject,
+    );
+    if (!subject || !ANNIVERSARY_SUBJECTS.includes(subject)) {
+      addClarification(clarifications, {
+        id: 'anniversary_subject', field: 'anniversarySubject', kind: 'choice',
+        question: {
+          zh: '这条满月属于谁？请明确选择，不会从“我的”自动推断。',
+          en: 'Whose monthly milestone is this? Choose explicitly; “my” is never inferred.',
+        },
+        options: ANNIVERSARY_SUBJECTS,
+      });
+      return;
+    }
+    const zone = wishSectionTimeZone(input, 'anniversary', 'anniversaryTimeZone', parsed, routineSnapshot);
+    if (!zone.valid) {
+      addClarification(clarifications, {
+        id: 'anniversary_timezone', field: 'anniversaryTimeZone', kind: 'text',
+        question: {
+          zh: '“今天”按哪个时区计算？请填写有效的 IANA 时区；当前没有可用的 A 作息时区。',
+          en: 'Which time zone defines “today”? Enter a valid IANA zone; no A-routine time zone is available.',
+        },
+      });
+      return;
+    }
+    const nowMs = now();
+    const today = localDateOf(nowMs, zone.timeZone);
+    if (!today) {
+      blocked.push({ module: 'E', capability: 'anniversary', reason: 'anniversary-date-unavailable' });
+      return;
+    }
+    const explicitStart = firstText(
+      parsed?.startDate, section.startDate, section.date, input.anniversaryStart, input.anniversary_start,
+      answersSection.startDate, answers.anniversaryStart, answers.anniversary_start,
+    );
+    let startDate = explicitStart;
+    if (startDate) {
+      if (!isValidDateString(startDate)) {
+        addClarification(clarifications, {
+          id: 'anniversary_start', field: 'anniversaryStart', kind: 'text',
+          question: { zh: '请填写有效的满月起算日（YYYY-MM-DD）。', en: 'Enter a valid monthly-milestone start date (YYYY-MM-DD).' },
+        });
+        return;
+      }
+    } else {
+      const candidates = oneMonthStartCandidates(today);
+      if (candidates.length === 1) startDate = candidates[0];
+      else {
+        addClarification(clarifications, {
+          id: 'anniversary_start', field: 'anniversaryStart',
+          kind: candidates.length > 1 ? 'choice' : 'text',
+          options: candidates,
+          candidates,
+          question: candidates.length > 1
+            ? {
+                zh: `按自然月锚定，今天的一个月满月可能有多个起算日：${candidates.join('、')}。请选择她的满月起算日。`,
+                en: `Under anchored calendar-month arithmetic, today’s one-month milestone can have several start dates: ${candidates.join(', ')}. Choose her start date.`,
+              }
+            : {
+                zh: '没有能按“一个自然月”得到今天的起算日，请明确填写她的满月起算日（YYYY-MM-DD）。',
+                en: 'No start date yields today under one anchored calendar month. Enter her monthly-milestone start date explicitly (YYYY-MM-DD).',
+              },
+        });
+        return;
+      }
+    }
+    const before = await readDatesView(scope);
+    if (!before.ok) {
+      blocked.push({ module: 'E', capability: 'anniversary', reason: before.code });
+      return;
+    }
+    const title = firstText(
+      parsed?.title, section.title, input.anniversaryTitle,
+      answersSection.title, answers.anniversaryTitle,
+    ) || (subject === 'agent' ? '她的满月' : '满月纪念');
+    const note = firstText(section.note, answersSection.note, answers.anniversaryNote);
+    const createInput = {
+      subject, title,
+      ...(note ? { note } : {}),
+      startDate, startTimeZone: zone.timeZone, calendar: 'gregory',
+      rule: { kind: 'monthly' },
+      reminder: { mode: 'record-only' },
+      hidden: false, silent: false,
+    };
+    let preview = null;
+    try { preview = await dateOccasion.preview(scope, 'create-event', createInput); } catch { preview = null; }
+    if (!preview?.ok) {
+      blocked.push({ module: 'E', capability: 'anniversary', reason: preview?.code ?? 'anniversary-preview-failed' });
+      return;
+    }
+    const after = preview.preview?.after;
+    const previewId = preview.previewId;
+    try { await dateOccasion.cancelPreview(scope, previewId); } catch { /* preview memory only */ }
+    if (!after || after.subject !== subject || after.startDate !== startDate
+      || after.rule?.kind !== 'monthly') {
+      blocked.push({ module: 'E', capability: 'anniversary', reason: 'anniversary-preview-mismatch' });
+      return;
+    }
+    items.push(makeItem({
+      module: 'E', action: BDE_ACTIONS.anniversary,
+      target: { ...createInput, id: after.id },
+      baseRevision: before.revision,
+      label: {
+        zh: `记住${subject === 'agent' ? '她' : '这个'}的满月：起点 ${startDate}，${zone.timeZone}，每自然月`,
+        en: `Remember ${subject === 'agent' ? 'her' : 'this'} monthly milestone: start ${startDate}, ${zone.timeZone}, anchored monthly`,
+      },
+    }));
   }
 
   function routineTargetAfter(snapshot, target) {
@@ -460,6 +856,135 @@ export function createIntegrationService({
     return false;
   }
 
+  function planModuleScope(plan) {
+    return {
+      workspaceId: plan.workspaceId,
+      sessionId: plan.sessionId,
+      contextAudience: plan.contextAudience ?? 'owner',
+    };
+  }
+
+  function itemModuleActionId(item) {
+    return firstText(item?.undo?.moduleActionId, item?.moduleActionId) || null;
+  }
+
+  function moduleServiceFor(module) {
+    if (module === 'B') return sleep;
+    if (module === 'D') return dayPlan;
+    if (module === 'E') return dateOccasion;
+    return null;
+  }
+
+  async function verifyModuleAction(module, scope, actionId) {
+    const service = moduleServiceFor(module);
+    if (!service) return { ok: false, unavailable: true, code: `${module.toLowerCase()}-service-unavailable` };
+    try { return await service.verify(scope, actionId); }
+    catch { return { ok: false, unavailable: true, code: 'module-verify-failed' }; }
+  }
+
+  function noEffectDecision(currentRevision, item) {
+    if (!Number.isFinite(item.baseRevision) || !Number.isFinite(currentRevision)) {
+      return { status: 'needs-review', reason: 'revision-unavailable' };
+    }
+    if (currentRevision === item.baseRevision) return { status: 'pending' };
+    return { status: 'conflict', reason: 'source-changed' };
+  }
+
+  async function verifiedRecovery(module, scope, actionId) {
+    const verified = await verifyModuleAction(module, scope, actionId);
+    if (verified?.ok === true && verified?.verified !== false) return { status: 'success', actionId };
+    if (verified?.unavailable) return { status: 'needs-review', reason: verified.code };
+    return { status: 'conflict', reason: verified?.code ?? 'module-verify-failed' };
+  }
+
+  async function recoverBdeItem(item, plan) {
+    const scope = planModuleScope(plan);
+    const module = item.module;
+    if (!moduleServiceFor(module)) return { status: 'needs-review', reason: `${module.toLowerCase()}-service-unavailable` };
+    const actionId = itemModuleActionId(item);
+    if (item.module === 'B') {
+      const before = await readSleepView(scope);
+      if (!before.ok) return { status: 'needs-review', reason: before.code };
+      if (actionId) return await verifiedRecovery('B', scope, actionId);
+      const target = item.target ?? {};
+      const active = Array.isArray(before.view.activeSuppressions) ? before.view.activeSuppressions : [];
+      const directive = active.find((entry) => entry?.kind === 'dream-suppression'
+        && entry.status === 'active'
+        && entry.nightDate === target.nightDate
+        && entry.timeZone === target.timeZone);
+      if (directive) {
+        const foundActionId = firstText(
+          directive.createdByActionId,
+          (before.view.actions ?? []).find((entry) => entry?.action === 'suppress-night'
+            && entry.status === 'applied' && entry.target?.id === directive.id)?.actionId,
+        );
+        if (!foundActionId) return { status: 'conflict', reason: 'undo-reference-missing' };
+        return await verifiedRecovery('B', scope, foundActionId);
+      }
+      return noEffectDecision(before.revision, item);
+    }
+    if (item.module === 'D') {
+      const before = await readDayPlanView(scope, { includeActions: true });
+      if (!before.ok) return { status: 'needs-review', reason: before.code };
+      if (actionId) return await verifiedRecovery('D', scope, actionId);
+      const target = item.target ?? {};
+      const plan = (before.view.plans ?? []).find((entry) => entry.planId === target.planId);
+      const hasEndDate = Object.prototype.hasOwnProperty.call(target, 'endDate');
+      const effectPresent = Boolean(plan && plan.date === target.toDate
+        && (!hasEndDate || plan.endDate === target.endDate));
+      if (effectPresent) {
+        const matches = (before.view.actions ?? []).filter((entry) => entry?.action === 'reschedule-plan'
+          && entry.status === 'applied'
+          && (entry.changes ?? []).some((change) => change?.kind === 'plans'
+            && change.id === target.planId && change.after
+            && change.after.date === target.toDate
+            && (!hasEndDate || change.after.endDate === target.endDate)));
+        matches.sort((left, right) => (right.appliedAtUtcMs ?? 0) - (left.appliedAtUtcMs ?? 0));
+        if (!matches[0]?.actionId) return { status: 'conflict', reason: 'undo-reference-missing' };
+        return await verifiedRecovery('D', scope, matches[0].actionId);
+      }
+      return noEffectDecision(before.revision, item);
+    }
+    if (item.module === 'E') {
+      const before = await readDatesView(scope);
+      if (!before.ok) return { status: 'needs-review', reason: before.code };
+      if (actionId) return await verifiedRecovery('E', scope, actionId);
+      const target = item.target ?? {};
+      const event = (before.view.events ?? []).find((entry) => entry.id === target.id);
+      if (event) {
+        const action = (before.view.actions ?? []).find((entry) => entry?.action === 'create-event'
+          && entry.status === 'applied' && entry.recordId === target.id);
+        if (!action?.actionId) return { status: 'conflict', reason: 'undo-reference-missing' };
+        return await verifiedRecovery('E', scope, action.actionId);
+      }
+      return noEffectDecision(before.revision, item);
+    }
+    return { status: 'conflict', reason: 'unsupported-module' };
+  }
+
+  function applyBdeRecovery(item, result) {
+    if (result.status === 'success') {
+      item.status = 'success';
+      item.error = null;
+      item.moduleActionId = result.actionId;
+      item.undo = { type: 'module-action', moduleActionId: result.actionId };
+      item.result = { ...(item.result ?? {}), recovered: true, moduleActionId: result.actionId };
+      return;
+    }
+    if (result.status === 'pending') {
+      item.status = 'pending';
+      item.error = null;
+      return;
+    }
+    if (result.status === 'needs-review') {
+      item.status = 'needs-review';
+      item.error = result.reason ?? 'module-recovery-unavailable';
+      return;
+    }
+    item.status = 'conflict';
+    item.error = result.reason ?? 'module-recovery-conflict';
+  }
+
   async function reconcileItem(draft, plan, item) {
     if (item.status === 'success' || item.status === 'reverted') return;
     if (item.module === 'A') {
@@ -514,6 +1039,11 @@ export function createIntegrationService({
       item.error = 'source-changed-or-written-item-missing';
       return;
     }
+    if (['B', 'D', 'E'].includes(item.module)) {
+      const recovered = await recoverBdeItem(item, plan);
+      applyBdeRecovery(item, recovered);
+      return;
+    }
     item.status = 'conflict';
     item.error = 'unsupported-module';
   }
@@ -521,6 +1051,7 @@ export function createIntegrationService({
   async function executeItem(draft, plan, item) {
     item.attempts = (item.attempts ?? 0) + 1;
     item.error = null;
+    const scope = planModuleScope(plan);
     if (item.module === 'A') {
       const before = await readRoutineSnapshot();
       if (!before.ok) { item.status = 'failed'; item.error = before.code; return; }
@@ -601,6 +1132,184 @@ export function createIntegrationService({
         return;
       }
       item.error = applied?.code ?? 'persona-apply-failed';
+      item.status = 'needs-review';
+      await reconcileItem(draft, plan, item);
+      return;
+    }
+    if (item.module === 'B') {
+      if (!sleep) { item.status = 'failed'; item.error = 'sleep-service-unavailable'; return; }
+      const before = await readSleepView(scope);
+      if (!before.ok) { item.status = 'failed'; item.error = before.code; return; }
+      if (item.baseRevision !== null && item.baseRevision !== undefined && before.revision !== item.baseRevision) {
+        item.status = 'conflict'; item.error = 'source-changed'; return;
+      }
+      let preview = null;
+      try {
+        preview = await sleep.preview(scope, 'suppress-night', {
+          subject: 'agent', timeZone: item.target?.timeZone,
+        });
+      } catch { preview = null; }
+      if (!preview?.ok) {
+        item.status = 'failed'; item.error = preview?.code ?? 'dream-pause-preview-failed'; return;
+      }
+      const warnings = Array.isArray(preview.preview?.warnings) ? preview.preview.warnings : [];
+      if (preview.nightDate !== item.target?.nightDate
+        || (preview.timeZone ?? item.target?.timeZone) !== item.target?.timeZone) {
+        try { await sleep.cancelPreview(scope, preview.previewId); } catch { /* memory only */ }
+        item.status = 'conflict'; item.error = 'night-date-changed'; return;
+      }
+      if (warnings.includes('suppression-already-active')) {
+        try { await sleep.cancelPreview(scope, preview.previewId); } catch { /* memory only */ }
+        item.status = 'conflict'; item.error = 'dream-suppression-already-active'; return;
+      }
+      item.status = 'executing';
+      try { await commitOrThrow(draft); } catch (error) { item.status = 'failed'; item.error = error.code; return; }
+      let applied = null;
+      try {
+        applied = await sleep.apply(scope, preview.previewId, {
+          confirmationToken: preview.confirmationToken, confirm: true,
+        });
+      } catch { applied = null; }
+      if (applied?.actionId) {
+        item.moduleActionId = applied.actionId;
+        item.undo = { type: 'module-action', moduleActionId: applied.actionId };
+      }
+      if (applied?.ok && applied.actionId) {
+        let verified = null;
+        try { verified = await sleep.verify(scope, applied.actionId); } catch { verified = null; }
+        if (verified?.ok) {
+          item.status = 'success';
+          item.result = {
+            nightDate: preview.nightDate, timeZone: preview.timeZone ?? item.target?.timeZone,
+            moduleActionId: applied.actionId,
+          };
+          return;
+        }
+        item.error = verified?.code ?? 'dream-suppression-verify-failed';
+      } else {
+        item.error = applied?.code ?? 'dream-suppression-apply-failed';
+      }
+      item.status = 'needs-review';
+      await reconcileItem(draft, plan, item);
+      return;
+    }
+    if (item.module === 'D') {
+      if (!dayPlan) { item.status = 'failed'; item.error = 'day-plan-service-unavailable'; return; }
+      const before = await readDayPlanView(scope);
+      if (!before.ok) { item.status = 'failed'; item.error = before.code; return; }
+      if (item.baseRevision !== null && item.baseRevision !== undefined && before.revision !== item.baseRevision) {
+        item.status = 'conflict'; item.error = 'source-changed'; return;
+      }
+      const target = item.target ?? {};
+      const moveInput = {
+        planId: target.planId, date: target.toDate,
+        ...(target.endDate ? { endDate: target.endDate } : {}),
+      };
+      let preview = null;
+      try { preview = await dayPlan.preview(scope, 'reschedule-plan', moveInput); } catch { preview = null; }
+      if (!preview?.ok) {
+        if (preview?.code === 'no-change' || preview?.code === 'stale-preview') {
+          item.status = 'conflict'; item.error = preview.code;
+        } else {
+          item.status = 'failed'; item.error = preview?.code ?? 'plan-move-preview-failed';
+        }
+        return;
+      }
+      const after = preview.preview?.after;
+      if (!after || after.planId !== target.planId || after.date !== target.toDate
+        || (target.endDate && after.endDate !== target.endDate)) {
+        try { await dayPlan.cancelPreview(scope, preview.previewId); } catch { /* memory only */ }
+        item.status = 'conflict'; item.error = 'plan-move-preview-mismatch'; return;
+      }
+      item.status = 'executing';
+      try { await commitOrThrow(draft); } catch (error) { item.status = 'failed'; item.error = error.code; return; }
+      let applied = null;
+      try {
+        applied = await dayPlan.apply(scope, preview.previewId, {
+          confirmationToken: preview.confirmationToken, confirm: true,
+        });
+      } catch { applied = null; }
+      if (applied?.actionId) {
+        item.moduleActionId = applied.actionId;
+        item.undo = { type: 'module-action', moduleActionId: applied.actionId };
+      }
+      if (applied?.ok && applied.actionId) {
+        let verified = null;
+        try { verified = await dayPlan.verify(scope, applied.actionId); } catch { verified = null; }
+        if (verified?.ok) {
+          item.status = 'success';
+          item.result = {
+            planId: target.planId, title: target.title,
+            fromDate: target.fromDate, toDate: target.toDate,
+            ...(target.endDate ? { endDate: target.endDate } : {}),
+            moduleActionId: applied.actionId,
+          };
+          return;
+        }
+        item.error = verified?.code ?? 'plan-move-verify-failed';
+      } else {
+        item.error = applied?.code ?? 'plan-move-apply-failed';
+      }
+      item.status = 'needs-review';
+      await reconcileItem(draft, plan, item);
+      return;
+    }
+    if (item.module === 'E') {
+      if (!dateOccasion) { item.status = 'failed'; item.error = 'dates-service-unavailable'; return; }
+      const before = await readDatesView(scope);
+      if (!before.ok) { item.status = 'failed'; item.error = before.code; return; }
+      if (item.baseRevision !== null && item.baseRevision !== undefined && before.revision !== item.baseRevision) {
+        item.status = 'conflict'; item.error = 'source-changed'; return;
+      }
+      const target = item.target ?? {};
+      if ((before.view.events ?? []).some((event) => event.id === target.id)) {
+        item.status = 'executing';
+        await reconcileItem(draft, plan, item);
+        return;
+      }
+      let preview = null;
+      try { preview = await dateOccasion.preview(scope, 'create-event', target); } catch { preview = null; }
+      if (!preview?.ok) {
+        if (preview?.code === 'id-exists') {
+          item.status = 'executing';
+          await reconcileItem(draft, plan, item);
+          return;
+        }
+        item.status = 'failed'; item.error = preview?.code ?? 'anniversary-preview-failed'; return;
+      }
+      const after = preview.preview?.after;
+      if (!after || after.id !== target.id || after.subject !== target.subject
+        || after.startDate !== target.startDate || after.rule?.kind !== 'monthly') {
+        try { await dateOccasion.cancelPreview(scope, preview.previewId); } catch { /* memory only */ }
+        item.status = 'conflict'; item.error = 'anniversary-preview-mismatch'; return;
+      }
+      item.status = 'executing';
+      try { await commitOrThrow(draft); } catch (error) { item.status = 'failed'; item.error = error.code; return; }
+      let applied = null;
+      try {
+        applied = await dateOccasion.apply(scope, preview.previewId, {
+          confirmationToken: preview.confirmationToken, confirm: true,
+        });
+      } catch { applied = null; }
+      if (applied?.actionId) {
+        item.moduleActionId = applied.actionId;
+        item.undo = { type: 'module-action', moduleActionId: applied.actionId };
+      }
+      if (applied?.ok && applied.actionId) {
+        let verified = null;
+        try { verified = await dateOccasion.verify(scope, applied.actionId); } catch { verified = null; }
+        if (verified?.ok) {
+          item.status = 'success';
+          item.result = {
+            eventId: target.id, title: target.title, startDate: target.startDate,
+            timeZone: target.startTimeZone, moduleActionId: applied.actionId,
+          };
+          return;
+        }
+        item.error = verified?.code ?? 'anniversary-verify-failed';
+      } else {
+        item.error = applied?.code ?? 'anniversary-apply-failed';
+      }
       item.status = 'needs-review';
       await reconcileItem(draft, plan, item);
       return;
@@ -797,7 +1506,7 @@ export function createIntegrationService({
     });
   }
 
-  async function inspectUndo(item) {
+  async function inspectUndo(item, scope = null) {
     if (item.status === 'reverted') return { status: 'already-reverted' };
     if (item.status !== 'success') return { status: 'not-applied', reason: `item-${item.status}` };
     if (item.module === 'A') {
@@ -824,6 +1533,37 @@ export function createIntegrationService({
         return { status: 'available', preview: { willRestore: null, willRemove: { type: 'source', label: existing.label } } };
       }
       return { status: 'available', preview: { willRestore: null, willRemove: { type: 'preference', text: item.target.text } } };
+    }
+    if (['B', 'D', 'E'].includes(item.module)) {
+      const actionId = itemModuleActionId(item);
+      if (!actionId) return { status: 'conflict', reason: 'undo-reference-missing' };
+      if (!scope) return { status: 'conflict', reason: 'scope-unavailable' };
+      const checked = await verifyModuleAction(item.module, scope, actionId);
+      if (checked?.unavailable) return { status: 'conflict', reason: checked.code };
+      if (checked?.ok === true && checked?.verified !== false) {
+        if (item.module === 'B') {
+          return {
+            status: 'available',
+            preview: { willRestore: null, willRemove: {
+              type: 'dream-suppression', nightDate: item.target?.nightDate ?? null, timeZone: item.target?.timeZone ?? null,
+            } },
+          };
+        }
+        if (item.module === 'D') {
+          return {
+            status: 'available',
+            preview: { willRestore: { planId: item.target?.planId ?? null, date: item.target?.fromDate ?? null }, willRemove: null },
+          };
+        }
+        return {
+          status: 'available',
+          preview: { willRestore: null, willRemove: { type: 'date-event', id: item.target?.id ?? null } },
+        };
+      }
+      if (['action-undone', 'action-already-undone', 'already-undone'].includes(checked?.code)) {
+        return { status: 'already-reverted' };
+      }
+      return { status: 'conflict', reason: checked?.code ?? 'module-verify-failed' };
     }
     return { status: 'conflict', reason: 'unsupported-module' };
   }
@@ -856,7 +1596,7 @@ export function createIntegrationService({
       if (!chosen.ok) return chosen;
       const rows = [];
       for (const item of chosen.items) {
-        const checked = await inspectUndo(item);
+        const checked = await inspectUndo(item, checkedScope);
         rows.push({
           itemId: item.id, module: item.module, action: item.action, label: item.label, target: clone(item.target),
           status: checked.status, reason: checked.reason ?? null, preview: checked.preview ?? null,
@@ -875,8 +1615,9 @@ export function createIntegrationService({
     });
   }
 
-  async function undoItem(draft, plan, item) {
-    const checked = await inspectUndo(item);
+  async function undoItem(draft, plan, item, scope = null) {
+    const effectiveScope = scope ?? planModuleScope(plan);
+    const checked = await inspectUndo(item, effectiveScope);
     if (checked.status === 'conflict') return { itemId: item.id, status: 'conflict', reason: checked.reason };
     if (checked.status === 'already-reverted') return { itemId: item.id, status: 'already-reverted' };
     if (checked.status !== 'available') return { itemId: item.id, status: checked.status, reason: checked.reason ?? null };
@@ -925,14 +1666,44 @@ export function createIntegrationService({
       item.undoError = reason;
       return { itemId: item.id, status: 'conflict', reason };
     }
+    if (['B', 'D', 'E'].includes(item.module)) {
+      const actionId = itemModuleActionId(item);
+      if (!actionId) {
+        item.undoError = 'undo-reference-missing';
+        return { itemId: item.id, status: 'conflict', reason: 'undo-reference-missing' };
+      }
+      const service = moduleServiceFor(item.module);
+      if (!service) {
+        const reason = `${item.module.toLowerCase()}-service-unavailable`;
+        item.undoError = reason;
+        return { itemId: item.id, status: 'conflict', reason };
+      }
+      let result = null;
+      try { result = await service.undo(effectiveScope, actionId, { confirm: true }); } catch { result = null; }
+      if (result?.ok) {
+        item.status = 'reverted';
+        item.revertedAt = iso(now());
+        item.undo = { ...(item.undo ?? {}), moduleActionId: actionId, revertedAt: item.revertedAt };
+        item.undoError = null;
+        return { itemId: item.id, status: 'reverted' };
+      }
+      if (['action-undone', 'action-already-undone', 'already-undone'].includes(result?.code)) {
+        item.status = 'reverted';
+        item.revertedAt = iso(now());
+        return { itemId: item.id, status: 'already-reverted' };
+      }
+      const reason = result?.code ?? 'undo-failed';
+      item.undoError = reason;
+      return { itemId: item.id, status: 'conflict', reason };
+    }
     return { itemId: item.id, status: 'conflict', reason: 'unsupported-module' };
   }
 
-  async function undoPlanInternal(draft, plan, itemIds = null) {
+  async function undoPlanInternal(draft, plan, itemIds = null, scope = null) {
     const chosen = undoSelection(plan, itemIds ?? undefined);
     if (!chosen.ok) return chosen;
     const rows = [];
-    for (const item of chosen.items) rows.push(await undoItem(draft, plan, item));
+    for (const item of chosen.items) rows.push(await undoItem(draft, plan, item, scope ?? planModuleScope(plan)));
     const applied = plan.items.filter((item) => item.status === 'success' || item.status === 'reverted');
     const remaining = applied.filter((item) => item.status === 'success');
     if (applied.length > 0 && remaining.length === 0) {
@@ -964,7 +1735,7 @@ export function createIntegrationService({
       if (!plan) return fail('plan-not-found');
       if (!sameScope(plan, checkedScope)) return fail('plan-scope-changed');
       if (plan.status === 'previewed' || plan.status === 'pending-owner') return fail('plan-not-applied');
-      const result = await undoPlanInternal(draft, plan, itemIds ?? null);
+      const result = await undoPlanInternal(draft, plan, itemIds ?? null, checkedScope);
       if (!result.ok && result.code === 'undo-item-not-found') return result;
       trimPlans(draft);
       const saved = await commit(draft);
@@ -1002,6 +1773,8 @@ export function createIntegrationService({
         const next = clone(item);
         next.dependsOn = (next.dependsOn ?? []).filter((id) => itemIds.includes(id));
         delete next.modulePlanId;
+        delete next.moduleActionId;
+        delete next.modulePreviewId;
         delete next.createdId;
         delete next.plannedAfterRevision;
         delete next.undo;
@@ -1661,7 +2434,8 @@ export function createIntegrationService({
       .map((capability) => ({ capability: capability.id, module: capability.module, reason: 'separate-explicit-authorization-required' }));
   }
 
-  async function buildWishFromText(input = {}) {
+  async function buildWishFromText(input = {}, scopeOverride = null) {
+    const scope = cleanScope(scopeOverride) ?? cleanScope(input.scope);
     const routineSnapshot = await readRoutineSnapshot();
     const currentRoutine = routineSnapshot.ok ? routineSnapshot.config : null;
     const parsed = parseIntegrationWish(input.text, {
@@ -1686,6 +2460,9 @@ export function createIntegrationService({
       items: [],
     };
     if (!parsed.ready) return { ok: true, ...base };
+    if ((parsed.dreamPause || parsed.planMove || parsed.anniversary) && !scope) {
+      return fail('integration-scope-required');
+    }
     const items = [];
     const blocked = [];
     if (parsed.routine) {
@@ -1726,38 +2503,72 @@ export function createIntegrationService({
         }
       }
     }
+    if (parsed.dreamPause) {
+      await appendDreamPauseItem({
+        scope, input, parsed: parsed.dreamPause, routineSnapshot,
+        clarifications: base.clarifications, items, blocked, retained: base.retained,
+      });
+    }
+    if (parsed.planMove) {
+      await appendPlanMoveItem({
+        scope, input, parsed: parsed.planMove, clarifications: base.clarifications,
+        items, blocked,
+      });
+    }
+    if (parsed.anniversary) {
+      await appendAnniversaryItem({
+        scope, input, parsed: parsed.anniversary, routineSnapshot,
+        clarifications: base.clarifications, items, blocked,
+      });
+    }
     base.items = items;
     base.blocked = blocked;
+    base.ready = base.clarifications.length === 0;
+    base.summary = base.ready
+      ? { zh: '一个方案、分项选择；确认前不写模块状态。', en: 'One plan with per-item selection; no module state is written before confirmation.' }
+      : { zh: '需要先确认影响结果的关键问题；未确认前不写入。', en: 'Answer the key questions that affect the result; nothing is written before confirmation.' };
     if (items.length === 0) {
       if (blocked.length > 0) return fail('no-available-items', base);
+      if (base.clarifications.length > 0) return { ok: true, ...base, items: [], ready: false };
       return { ok: true, noChange: true, ...base };
     }
     return {
       ok: true,
       ...base,
-      summary: {
-        zh: `共 ${items.length} 项可编辑写入；作息保存不授权心跳，表达偏好不授予后台、工具或模型权限。`,
-        en: `${items.length} editable write item(s); saving a routine grants no heartbeat, and an expression preference grants no background, tool or model permission.`,
-      },
+      summary: base.ready
+        ? (items.some((item) => ['B', 'D', 'E'].includes(item.module))
+          ? {
+              zh: `共 ${items.length} 项可编辑写入；B/D/E 只写各自的本地记录，不自动执行、不创建调度、不授予 G 提醒或外部送达；A 作息不授权心跳，I 表达偏好不授予后台、工具或模型权限。`,
+              en: `${items.length} editable write item(s); B/D/E write only their own local records and grant no automatic execution, schedule, G reminder or external delivery; a routine grants no heartbeat, and an expression preference grants no background, tool or model permission.`,
+            }
+          : {
+              zh: `共 ${items.length} 项可编辑写入；作息保存不授权心跳，表达偏好不授予后台、工具或模型权限。`,
+              en: `${items.length} editable write item(s); saving a routine grants no heartbeat, and an expression preference grants no background, tool or model permission.`,
+            })
+        : base.summary,
     };
   }
 
   async function wishPreview(input = {}) {
     return await createGuardedPreview({
       kind: 'wish', group: 'wish', origin: 'user-text', scope: input.scope,
-      builder: async () => await buildWishFromText(input),
+      builder: async ({ scope }) => await buildWishFromText(input, scope),
     });
   }
 
-  async function buildWishForm(input = {}) {
+  async function buildWishForm(input = {}, scopeOverride = null) {
+    const scope = cleanScope(scopeOverride) ?? cleanScope(input.scope);
     const selected = Array.isArray(input.selectedModules)
       ? [...new Set(input.selectedModules)]
       : Array.isArray(input.selectedCapabilities) ? [...new Set(input.selectedCapabilities)] : ['routine', 'persona'];
     if (selected.length === 0) return fail('selected-items-required');
-    if (selected.some((id) => !['routine', 'persona'].includes(id))) return fail('invalid-wish-module');
+    if (selected.some((id) => !WISH_FORM_SELECTIONS.includes(id))) return fail('invalid-wish-module');
     const items = [];
     const blocked = [];
     const retained = [];
+    const clarifications = [];
+    const routineSnapshot = selected.some((id) => ['dream-pause', 'anniversary'].includes(id))
+      ? await readRoutineSnapshot() : null;
     if (selected.includes('routine')) {
       const snapshot = await readRoutineSnapshot();
       if (!snapshot.ok) blocked.push({ module: 'A', capability: 'routine', reason: snapshot.code });
@@ -1796,23 +2607,47 @@ export function createIntegrationService({
         }
       }
     }
-    if (items.length === 0) {
-      if (blocked.length > 0) return fail('no-available-items', { blocked, retained });
-      return { ok: true, noChange: true, items, blocked, retained };
+    if (selected.includes('dream-pause')) {
+      if (!scope) return fail('integration-scope-required');
+      await appendDreamPauseItem({
+        scope, input, parsed: null, routineSnapshot,
+        clarifications, items, blocked, retained,
+      });
     }
-    return {
-      ok: true, items, blocked, retained, ready: true, clarifications: [],
+    if (selected.includes('plan-move')) {
+      if (!scope) return fail('integration-scope-required');
+      await appendPlanMoveItem({
+        scope, input, parsed: null, clarifications, items, blocked,
+      });
+    }
+    if (selected.includes('anniversary')) {
+      if (!scope) return fail('integration-scope-required');
+      await appendAnniversaryItem({
+        scope, input, parsed: null, routineSnapshot, clarifications, items, blocked,
+      });
+    }
+    const ready = clarifications.length === 0;
+    const base = {
+      items, blocked, retained, ready, clarifications,
       title: { zh: '手动许愿预览', en: 'Manual wish preview' },
-      summary: { zh: '结构表单预览；所有写入都需一次明确确认。', en: 'Structured form preview; every write still needs one explicit confirmation.' },
+      summary: ready
+        ? { zh: '结构表单预览；所有写入都需一次明确确认。', en: 'Structured form preview; every write still needs one explicit confirmation.' }
+        : { zh: '需要先确认影响结果的关键问题；未确认前不写入。', en: 'Answer the key questions that affect the result; nothing is written before confirmation.' },
       unauthorized: wishUnauthorizedSummary(),
       requestText: text(input.text, 2000) || null, mode: 'structured-form',
     };
+    if (items.length === 0) {
+      if (blocked.length > 0) return fail('no-available-items', base);
+      if (clarifications.length > 0) return { ok: true, ...base };
+      return { ok: true, noChange: true, ...base };
+    }
+    return { ok: true, ...base };
   }
 
   async function wishFormPreview(input = {}) {
     return await createGuardedPreview({
       kind: 'wish', group: 'wish', origin: 'user-form', scope: input.scope,
-      builder: async () => await buildWishForm(input),
+      builder: async ({ scope }) => await buildWishForm(input, scope),
     });
   }
 
@@ -1927,6 +2762,13 @@ export function createIntegrationService({
         else {
           for (const reminder of g.reminders ?? []) {
             if (!['stored-local', 'channel-accepted', 'delivered'].includes(reminder.status)) continue;
+            // E date reminders may carry a redacted title, but their source can
+            // still be a sensitive anniversary. Do not copy them into generic
+            // feedback history or expose them through this unrelated surface.
+            if (reminder.kind === 'date-reminder'
+              || (Array.isArray(reminder.sourceRefs) && reminder.sourceRefs.some((ref) => ref?.kind === 'dates-occasion'))) {
+              continue;
+            }
             const label = text(reminder.title, 160) || { zh: 'G 本地提醒', en: 'G local reminder' };
             candidates.push({
               id: `g-reminder:${reminder.id}`, objectId: reminder.id, type: 'g-reminder', module: 'G',
@@ -2230,6 +3072,50 @@ export function createIntegrationService({
           push({ id: 'h-memory', module: 'H', ok: view?.ok === true, status: view?.ok ? 'ready' : 'unreadable', code: view?.ok ? null : (view?.code ?? 'h-unavailable'), summary: view?.ok ? { summary: clone(view.summary ?? null), autoInject: view.autoInject === true } : null });
         } catch { push({ id: 'h-memory', module: 'H', ok: false, status: 'unreadable', code: 'h-unavailable' }); }
       } else push({ id: 'h-memory', module: 'H', ok: false, status: 'unavailable', code: 'h-service-unavailable' });
+      if (sleep) {
+        try {
+          const view = await sleep.view(scope);
+          push({
+            id: 'sleep-dream', module: 'B', ok: view?.ok === true,
+            status: view?.ok ? 'ready' : 'unreadable', code: view?.ok ? null : (view?.code ?? 'sleep-unavailable'),
+            summary: view?.ok ? {
+              dreamCount: view.dreams?.length ?? 0,
+              sessionCount: view.sessions?.length ?? 0,
+              activeSuppressionCount: view.activeSuppressions?.length ?? 0,
+              tonightNightDate: view.tonight?.nightDate ?? null,
+            } : null,
+          });
+        } catch { push({ id: 'sleep-dream', module: 'B', ok: false, status: 'unreadable', code: 'sleep-unavailable' }); }
+      } else push({ id: 'sleep-dream', module: 'B', ok: false, status: 'unavailable', code: 'sleep-service-unavailable' });
+      if (dayPlan) {
+        try {
+          const view = await dayPlan.view(scope);
+          const plans = Array.isArray(view?.plans) ? view.plans : [];
+          push({
+            id: 'day-plan', module: 'D', ok: view?.ok === true,
+            status: view?.ok ? 'ready' : 'unreadable', code: view?.ok ? null : (view?.code ?? 'day-plan-unavailable'),
+            summary: view?.ok ? {
+              planCount: plans.length,
+              activePlanCount: plans.filter((plan) => plan.status === 'active').length,
+              pausedPlanCount: plans.filter((plan) => plan.status === 'paused').length,
+            } : null,
+          });
+        } catch { push({ id: 'day-plan', module: 'D', ok: false, status: 'unreadable', code: 'day-plan-unavailable' }); }
+      } else push({ id: 'day-plan', module: 'D', ok: false, status: 'unavailable', code: 'day-plan-service-unavailable' });
+      if (dateOccasion) {
+        try {
+          const view = await dateOccasion.view(scope);
+          push({
+            id: 'dates', module: 'E', ok: view?.ok === true,
+            status: view?.ok ? 'ready' : 'unreadable', code: view?.ok ? null : (view?.code ?? 'dates-unavailable'),
+            summary: view?.ok ? {
+              eventCount: view.events?.length ?? 0,
+              hiddenCount: view.hiddenCount ?? 0,
+              legacyAvailable: view.legacy?.available === true,
+            } : null,
+          });
+        } catch { push({ id: 'dates', module: 'E', ok: false, status: 'unreadable', code: 'dates-unavailable' }); }
+      } else push({ id: 'dates', module: 'E', ok: false, status: 'unavailable', code: 'dates-service-unavailable' });
       if (gProactive) {
         try {
           const view = await gProactive.view(scope);
@@ -2280,6 +3166,7 @@ export function createIntegrationService({
     const moduleCard = {
       routine: 'routine', persona: 'persona', mood: 'c-mood', diary: 'f-diary', memory: 'h-memory',
       knowledge: 'j-knowledge', heartbeat: 'heartbeat', proactive: 'g-proactive', autonomy: 'autonomy', life: 'life',
+      'sleep-dream': 'sleep-dream', 'day-plan': 'day-plan', dates: 'dates',
     };
     return capabilityCatalogView().map((capability) => {
       const card = byId.get(moduleCard[capability.id]);
@@ -2356,6 +3243,9 @@ export function createIntegrationService({
       { id: 'routine', label: { zh: 'A 作息与撤销历史', en: 'A routine and undo history' }, policy: 'retained' },
       { id: 'persona', label: { zh: 'I 人设、表达偏好与版本历史', en: 'I persona, expression preferences and version history' }, policy: 'retained' },
       { id: 'diary-memory-knowledge', label: { zh: 'F 日记、H 记忆、J 资料与学习笔记', en: 'F diary, H memories, J material and learning notes' }, policy: 'retained' },
+      { id: 'sleep-dream', label: { zh: 'B 睡眠与梦记录', en: 'B sleep and dream records' }, policy: 'retained' },
+      { id: 'day-plan', label: { zh: 'D 小日子与日常计划', en: 'D small days and daily plans' }, policy: 'retained' },
+      { id: 'dates', label: { zh: 'E 纪念日记录', en: 'E anniversary records' }, policy: 'retained' },
       { id: 'continuity-life', label: { zh: '个体连续性、独立经历与自主生活历史', en: 'Individual continuity, independent experiences and life history' }, policy: 'retained' },
       { id: 'integration', label: { zh: '引导方案与退出记录', en: 'Guide plans and exit receipts' }, policy: 'retained' },
     ];
@@ -2377,7 +3267,7 @@ export function createIntegrationService({
     for (const plan of plans) {
       const items = [];
       for (const item of plan.items.filter((entry) => entry.status === 'success')) {
-        const checked = await inspectUndo(item);
+        const checked = await inspectUndo(item, scope);
         items.push({
           itemId: item.id, action: item.action, status: checked.status,
           reason: checked.reason ?? null, preview: checked.preview ?? null,
@@ -2562,6 +3452,9 @@ export function createIntegrationService({
       try { return JSON.parse(value.content); } catch { return { content: value.content, count: value.count ?? null }; }
     });
     if (hMemory) await collect('hMemory', () => hMemory.exportScope({ workspaceId: scope.workspaceId }));
+    if (sleep) await collect('sleep', () => sleep.exportScope(scope));
+    if (dayPlan) await collect('dayPlan', () => dayPlan.exportScope(scope));
+    if (dateOccasion) await collect('dateOccasion', () => dateOccasion.exportScope(scope));
     if (gProactive) await collect('gProactive', () => gProactive.view(scope));
     if (autonomy) await collect('autonomy', () => autonomy.viewState());
     if (life) await collect('life', () => life.viewState(scope));
@@ -2673,7 +3566,7 @@ export function createIntegrationService({
             });
             continue;
           }
-          const restored = await undoPlanInternal(draft, plan, null);
+          const restored = await undoPlanInternal(draft, plan, null, checkedScope);
           restores.push({
             planId: plan.id, ok: restored.ok, ...(restored.code ? { code: restored.code } : {}),
             reverted: restored.reverted ?? 0, conflicts: restored.conflicts ?? 0,

@@ -23,7 +23,7 @@ test('4.12 UI entry: Start CTA and permanent bilingual Guide tab', () => {
   assert.match(source, /id: 'soulheart-tab-button-guide'/);
   assert.match(source, /h\(GuidePanel, \{ t, lang, data, call, onGo: setTab \}\)/);
   assert.match(source, /const order = \['start', 'guide',/);
-  assert.match(bundle, /const VERSION = "4\.12\.0"/);
+  assert.match(bundle, /const VERSION = "4\.13\.0"/);
 });
 
 test('Guide exposes four sections, native controls, keyboard-safe form fields and no K module', () => {

@@ -58,7 +58,10 @@ export function validateGPolicy(input, expectedScope = null) {
   if (!G_CHANNELS.includes(channel)) return fail('invalid-channel');
   if (!isValidTimeZone(input.timeZone)) return fail('invalid-timezone');
   if (!record(input.sources) || typeof input.sources.timedReview !== 'boolean') return fail('invalid-sources');
+  if (input.sources.dates !== undefined && typeof input.sources.dates !== 'boolean') return fail('invalid-sources');
   const source = { timedReview: input.sources.timedReview };
+  // Optional for backward compatibility: a policy without `dates` is F-only.
+  if (input.sources.dates !== undefined) source.dates = input.sources.dates;
   const paceMode = input.paceMode ?? 'fixed';
   if (!G_PACE_MODES.includes(paceMode)) return fail('invalid-pace-mode');
   const defer = input.defer ?? 'delay';
@@ -194,12 +197,16 @@ export function describeGPolicy(policy) {
   const weekly = limits.weekly === null ? '不限' : String(limits.weekly);
   const quiet = policy.quiet.mode === 'none' ? '不设静默'
     : `${policy.quiet.mode}：${policy.quiet.windows.map((w) => `${w.start}–${w.end}`).join('、')}`;
-  return [
+  const lines = [
     `目标 ${policy.workspaceId} / ${policy.sessionId} · 受众 ${policy.contextAudience} · 通道 ${policy.channel}`,
     `时区 ${policy.timeZone} · 允许时段 ${gAllowedWindowText(policy)} · 静默 ${quiet}`,
     `每日上限 ${daily} · 每周上限 ${weekly} · 最短间隔 ${limits.minIntervalMs}ms · 节奏 ${policy.paceMode} · 延后策略 ${policy.defer}`,
     `到期窗口 ${policy.dueWindowMinutes} 分钟 · ${policy.includeExistingTimedReviews ? '包含' : '不包含'}旧预约 · 本地提醒中心（仅打开/刷新可见，不保证后台送达）`,
-  ].join('。');
+  ];
+  if (policy.sources && Object.prototype.hasOwnProperty.call(policy.sources, 'dates')) {
+    lines.push(`日期/纪念日提醒来源：${policy.sources.dates === true ? '已启用' : '未启用'}`);
+  }
+  return lines.join('。');
 }
 
 const ZH_NUMBER = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -273,14 +280,15 @@ function normalizedCandidate(candidate, policy, index) {
   const id = text(candidate.id ?? candidate.candidateId, 120) ?? `candidate-${index}`;
   if (!record(candidate.source) && typeof candidate.source !== 'string') return { ok: false, code: 'invalid-source-type' };
   const source = typeof candidate.source === 'string' ? candidate.source : candidate.source?.type;
-  if (!['delegated-timed-review', 'autonomous-synthetic', 'autonomous-share', 'local-advice'].includes(source)) return { ok: false, code: 'invalid-source-type' };
+  if (!['delegated-timed-review', 'autonomous-synthetic', 'autonomous-share', 'local-advice', 'dates-occasion'].includes(source)) return { ok: false, code: 'invalid-source-type' };
   if (candidate.workspaceId !== policy.workspaceId || candidate.sessionId !== policy.sessionId
     || candidate.contextAudience !== policy.contextAudience) return { ok: false, code: 'target-scope-mismatch' };
   if (candidate.channel !== policy.channel) return { ok: false, code: 'channel-mismatch' };
   if (typeof candidate.eventId !== 'string' || !candidate.eventId.trim()) return { ok: false, code: 'event-id-required' };
   if (!Number.isFinite(candidate.dueAtUtcMs) || !Number.isFinite(candidate.expiresAtUtcMs)) return { ok: false, code: 'invalid-window' };
   if (candidate.expiresAtUtcMs < candidate.dueAtUtcMs) return { ok: false, code: 'invalid-window' };
-  const category = text(candidate.category, 80) ?? (source === 'delegated-timed-review' ? 'timed-review' : 'synthetic-share');
+  const category = text(candidate.category, 80)
+    ?? (source === 'delegated-timed-review' ? 'timed-review' : source === 'dates-occasion' ? 'dates-occasion' : 'synthetic-share');
   const mergeGroup = text(candidate.mergeGroup, 120) ?? null;
   return { ok: true, candidate: { ...candidate, id, source, category, mergeGroup } };
 }
@@ -320,6 +328,10 @@ export function evaluateGProactive({ candidates = [], policy = null, context = {
     if (authorizationStatus !== 'active') { emit('block', authorizationStatus === 'paused' ? 'paused' : authorizationStatus === 'stopped' ? 'stopped' : 'unauthorized'); continue; }
     if (stopBarrier) { emit('block', 'stop-pending'); continue; }
     if (!Number.isInteger(candidate.authorizationVersion) || candidate.authorizationVersion !== authorizationVersion) { emit('block', 'authorization-version-mismatch'); continue; }
+    // The dates source is separately authorized and defaults to off. Check the
+    // live policy here as well as during service-side candidate generation, so
+    // a direct core caller cannot deliver a date reminder without the toggle.
+    if (candidate.source === 'dates-occasion' && policy.sources?.dates !== true) { emit('block', 'source-disabled'); continue; }
     if (candidate.sourceValid === false) { emit('block', 'source-invalid'); continue; }
     if (context.sourceValid === false) { emit('block', 'source-invalid'); continue; }
     if (cancelled.has(candidate.eventId)) { emit('block', 'source-cancelled'); continue; }

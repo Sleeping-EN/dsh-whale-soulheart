@@ -168,7 +168,44 @@ function jStatuses(jKnowledge) {
   };
 }
 
-export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null, gProactive = null, hMemory = null, jKnowledge = null } = {}) {
+function bdeStatuses(view, kind) {
+  if (!view || typeof view !== 'object') {
+    return { enablement: 'unknown', authorization: 'per-action', runtime: 'unknown' };
+  }
+  if (view.ok !== true) {
+    return {
+      enablement: 'unknown', authorization: 'per-action', runtime: 'attention',
+      failureCode: typeof view.code === 'string' ? view.code : `${kind}-unavailable`,
+    };
+  }
+  const details = kind === 'sleep' ? {
+    sleepTrackingEnabled: view.sleepTrackingEnabled === true,
+    currentSleepStatus: view.currentSession?.status ?? 'none',
+    savedDreamCount: Number.isInteger(view.savedDreamCount) ? view.savedDreamCount : null,
+    lifeDreamCount: Number.isInteger(view.lifeDreamCount) ? view.lifeDreamCount : null,
+    suppressionActive: view.tonight?.suppressionActive === true,
+  } : kind === 'day' ? {
+    planCount: Number.isInteger(view.planCount) ? view.planCount : null,
+    activePlanCount: Number.isInteger(view.activePlanCount) ? view.activePlanCount : null,
+    pausedPlanCount: Number.isInteger(view.pausedPlanCount) ? view.pausedPlanCount : null,
+    draftProposalCount: Number.isInteger(view.draftProposalCount) ? view.draftProposalCount : null,
+    interestCount: Number.isInteger(view.interestCount) ? view.interestCount : null,
+  } : {
+    eventCount: Number.isInteger(view.eventCount) ? view.eventCount : null,
+    hiddenCount: Number.isInteger(view.hiddenCount) ? view.hiddenCount : null,
+    candidateCount: Number.isInteger(view.candidateCount) ? view.candidateCount : null,
+    reminderEligibleCount: Number.isInteger(view.reminderEligibleCount) ? view.reminderEligibleCount : null,
+  };
+  return {
+    enablement: 'local-manual', authorization: 'per-action', runtime: 'local-ready', ...details,
+  };
+}
+
+export function buildModuleStatusSnapshot({
+  heartbeatRuntime = null, cMood = null, persona = null, fDiary = null, autonomy = null,
+  gProactive = null, hMemory = null, jKnowledge = null,
+  sleepDream = null, dayPlan = null, dateOccasion = null,
+} = {}) {
   const out = {};
   for (const module of MODULES) {
     const stage = moduleCapabilityStage(module)?.id ?? 'unknown';
@@ -179,6 +216,9 @@ export function buildModuleStatusSnapshot({ heartbeatRuntime = null, cMood = nul
     else if (module.id === 'H') out.H = { id: 'H', capabilityStage: stage, ...hStatuses(hMemory) };
     else if (module.id === 'J') out.J = { id: 'J', capabilityStage: stage, ...jStatuses(jKnowledge) };
     else if (module.id === 'I') out.I = { id: 'I', capabilityStage: stage, ...iStatuses(persona) };
+    else if (module.id === 'B') out.B = { id: 'B', capabilityStage: stage, ...bdeStatuses(sleepDream, 'sleep') };
+    else if (module.id === 'D') out.D = { id: 'D', capabilityStage: stage, ...bdeStatuses(dayPlan, 'day') };
+    else if (module.id === 'E') out.E = { id: 'E', capabilityStage: stage, ...bdeStatuses(dateOccasion, 'dates') };
     else out[module.id] = { id: module.id, capabilityStage: stage, enablement: 'not-exposed', authorization: 'not-applicable', runtime: 'not-applicable' };
   }
   // A missing or unreadable heartbeat view must not make A look disabled.

@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -529,6 +529,66 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 previewToken: typeof payload.previewToken === 'string' ? payload.previewToken : null,
               }));
               handlers['integration.exitResume'] = withIntegrationScope(async (scope, payload) => await integration.exitResume({ scope, confirm: payload.confirm }));
+            }
+            if (bde && (bde.sleep || bde.dayPlan || bde.dateOccasion)) {
+              const resolveBdeScope = async (payload) => {
+                if (!payload || typeof payload.workspaceId !== 'string' || typeof payload.sessionId !== 'string'
+                  || !payload.workspaceId || !payload.sessionId) {
+                  return { ok: false, code: 'bde-scope-required' };
+                }
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'bde-scope-unavailable' };
+                const checked = await diaryScope({
+                  workspaceId: payload.workspaceId, sessionId: payload.sessionId, contextAudience: 'owner',
+                });
+                return checked?.ok ? checked : { ok: false, code: checked?.code ?? 'bde-scope-denied' };
+              };
+              const withBdeScope = (work) => async (payload) => {
+                const checked = await resolveBdeScope(payload);
+                if (!checked.ok) return checked;
+                return await work(checked.scope, payload ?? {});
+              };
+              if (bde.sleep) {
+                handlers['sleep.view'] = withBdeScope(async (scope, payload) => await bde.sleep.view(scope, payload.options ?? {}));
+                handlers['sleep.preview'] = withBdeScope(async (scope, payload) => await bde.sleep.preview(scope, payload.action, payload.input ?? {}));
+                handlers['sleep.apply'] = withBdeScope(async (scope, payload) => await bde.sleep.apply(scope, payload.previewId, {
+                  confirmationToken: payload.confirmationToken, confirm: payload.confirm === true,
+                }));
+                handlers['sleep.cancelPreview'] = withBdeScope(async (scope, payload) => await bde.sleep.cancelPreview(scope, payload.previewId));
+                handlers['sleep.undo'] = withBdeScope(async (scope, payload) => await bde.sleep.undo(scope, payload.actionId, { confirm: payload.confirm === true }));
+                handlers['sleep.verify'] = withBdeScope(async (scope, payload) => await bde.sleep.verify(scope, payload.actionId));
+                handlers['sleep.export'] = withBdeScope(async (scope) => await bde.sleep.exportScope(scope));
+              }
+              if (bde.dayPlan) {
+                handlers['dayplan.view'] = withBdeScope(async (scope, payload) => await bde.dayPlan.view(scope, payload.options ?? {}));
+                handlers['dayplan.preview'] = withBdeScope(async (scope, payload) => await bde.dayPlan.preview(scope, payload.action, payload.input ?? {}));
+                handlers['dayplan.apply'] = withBdeScope(async (scope, payload) => await bde.dayPlan.apply(scope, payload.previewId, {
+                  confirmationToken: payload.confirmationToken, confirm: payload.confirm === true,
+                }));
+                handlers['dayplan.cancelPreview'] = withBdeScope(async (scope, payload) => await bde.dayPlan.cancelPreview(scope, payload.previewId));
+                handlers['dayplan.undo'] = withBdeScope(async (scope, payload) => await bde.dayPlan.undo(scope, payload.actionId, { confirm: payload.confirm === true }));
+                handlers['dayplan.verify'] = withBdeScope(async (scope, payload) => await bde.dayPlan.verify(scope, payload.actionId));
+                handlers['dayplan.export'] = withBdeScope(async (scope) => await bde.dayPlan.exportScope(scope));
+                handlers['dayplan.acceptProposal'] = withBdeScope(async (scope, payload) => await bde.dayPlan.acceptProposal(scope, payload.proposalId, { confirm: payload.confirm === true }));
+                handlers['dayplan.rejectProposal'] = withBdeScope(async (scope, payload) => await bde.dayPlan.rejectProposal(scope, payload.proposalId, {
+                  confirm: payload.confirm === true, reason: payload.reason,
+                }));
+              }
+              if (bde.dateOccasion) {
+                handlers['dates.view'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.view(scope, payload.options ?? {}));
+                handlers['dates.preview'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.preview(scope, payload.action, payload.input ?? {}));
+                handlers['dates.apply'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.apply(scope, payload.previewId, {
+                  confirmationToken: payload.confirmationToken, confirm: payload.confirm === true,
+                }));
+                handlers['dates.cancelPreview'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.cancelPreview(scope, payload.previewId));
+                handlers['dates.undo'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.undo(scope, payload.actionId, { confirm: payload.confirm === true }));
+                handlers['dates.verify'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.verify(scope, payload.actionId));
+                handlers['dates.export'] = withBdeScope(async (scope) => await bde.dateOccasion.exportScope(scope));
+                handlers['dates.listCandidates'] = withBdeScope(async (scope, payload) => bde.dateOccasion.listCandidates(scope, payload.options ?? {}));
+                handlers['dates.acceptCandidate'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.acceptCandidate(scope, payload.candidateId, { confirm: payload.confirm === true }));
+                handlers['dates.rejectCandidate'] = withBdeScope(async (scope, payload) => await bde.dateOccasion.rejectCandidate(scope, payload.candidateId, {
+                  confirm: payload.confirm === true, reason: payload.reason,
+                }));
+              }
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

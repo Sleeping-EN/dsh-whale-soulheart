@@ -236,6 +236,9 @@ export function lifePolicyView(policy) {
 export function parseLifeWishText(textInput, scopeInput, { timeZone = 'UTC' } = {}) {
   if (typeof textInput !== 'string' || !textInput.trim()) return fail('life-wish-text-required');
   const text = textInput.trim().slice(0, 2000);
+  const negatedDream = /(今晚不记梦|不记梦|不记录梦|别记梦|不要记梦|不做梦|别做梦|不想做梦)/.test(text);
+  const otherActivity = /(学习|学摄影|研究|探索知识|了解一下|回顾|复习|温习|日记|草稿|分享|告诉|说说)/.test(text);
+  if (negatedDream && !otherActivity) return fail('life-wish-dream-suppression-is-b-related');
   const matched = [];
   const activities = { learning: false, review: false, diaryDraft: false, share: false, dream: false };
   const context = { agentMood: false, memorySummary: false, personaSummary: false };
@@ -246,7 +249,7 @@ export function parseLifeWishText(textInput, scopeInput, { timeZone = 'UTC' } = 
   hit('review', /(回顾|复习|温习)/, activities, 'review');
   hit('diary-draft', /(日记|草稿)/, activities, 'diaryDraft');
   hit('share', /(分享|告诉|说说)/, activities, 'share');
-  hit('dream', /(梦)/, activities, 'dream');
+  if (!negatedDream) hit('dream', /(梦)/, activities, 'dream');
   hit('agent-mood', /(Agent.{0,6}(心情|状态|能量)|(心情|能量).{0,6}Agent)/i, context, 'agentMood');
   hit('memory-summary', /(记忆|经历)/, context, 'memorySummary');
   hit('persona-summary', /(人设|偏好|性格)/, context, 'personaSummary');

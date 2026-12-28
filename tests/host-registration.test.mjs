@@ -594,7 +594,9 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       })).preview.channel.available, false, 'native capability is not claimed on a Host without DSH services');
 
       const policy = {
-        channel: 'local-reminder-center', sources: { greeting: true },
+        channel: 'local-reminder-center', sources: {
+          greeting: true, hMemory: true, bDreams: true, jLearning: true, cAgentState: true,
+        },
         templates: [{ id: 'host-greeting', text: 'Host local greeting preview', label: 'user-template' }],
         timeZone: 'UTC', quiet: { mode: 'none', windows: [], exceptions: [] },
         limits: { daily: null, weekly: null, minIntervalMs: 0 }, model: { enabled: false },
@@ -620,6 +622,72 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       assert.equal(exitPreviewForContact.ok, true, JSON.stringify(exitPreviewForContact));
       assert.equal(exitPreviewForContact.actions.some((item) => item.id === 'stop-g-contact'), true,
         'proactive contact is included in the exit stop preview');
+
+      const dreamPreview = await call('sleep.preview', {
+        ...scope, action: 'save-dream', input: { text: 'SQA simulated dream about a quiet sea', simulated: true },
+      });
+      assert.equal(dreamPreview.ok, true, JSON.stringify(dreamPreview));
+      const dreamApplied = await call('sleep.apply', {
+        ...scope, previewId: dreamPreview.previewId, confirmationToken: dreamPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(dreamApplied.ok, true, JSON.stringify(dreamApplied));
+      const dreamId = dreamApplied.result?.dream?.id;
+      assert.ok(dreamId);
+      const bCandidatePreview = await call('gContact.previewCandidate', {
+        ...scope, source: 'b-simulated-dream', sourceRef: { dreamId },
+      });
+      assert.equal(bCandidatePreview.ok, true, JSON.stringify(bCandidatePreview));
+      assert.equal(bCandidatePreview.preview.candidate.labels.sourceModule, 'B');
+      assert.equal(bCandidatePreview.preview.candidate.labels.simulated, true);
+      assert.equal(bCandidatePreview.preview.candidate.labels.isDream, true);
+      assert.equal(bCandidatePreview.preview.candidate.labels.contentIsReality, false);
+      assert.match(bCandidatePreview.preview.candidate.content, /SQA simulated dream/);
+
+      const noteAdded = await call('j.learningNoteAdd', {
+        ...scope, title: 'SQA learning note', content: 'SQA learning content with provenance', kind: 'learning-note',
+      });
+      assert.equal(noteAdded.ok, true, JSON.stringify(noteAdded));
+      const jCandidatePreview = await call('gContact.previewCandidate', {
+        ...scope, source: 'j-learning-share', sourceRef: { noteId: noteAdded.noteId },
+      });
+      assert.equal(jCandidatePreview.ok, true, JSON.stringify(jCandidatePreview));
+      assert.equal(jCandidatePreview.preview.candidate.labels.sourceModule, 'J');
+      assert.equal(jCandidatePreview.preview.candidate.labels.provenance, 'learning-note');
+      assert.match(jCandidatePreview.preview.candidate.content, /SQA learning content/);
+
+      const moodPreview = await call('mood.preview', {
+        workspaceId: scope.workspaceId, action: 'agent-enable', input: {},
+      });
+      assert.equal(moodPreview.ok, true, JSON.stringify(moodPreview));
+      const moodApplied = await call('mood.apply', {
+        workspaceId: scope.workspaceId, planId: moodPreview.planId, confirmationToken: moodPreview.confirmationToken,
+      });
+      assert.equal(moodApplied.ok, true, JSON.stringify(moodApplied));
+      const cCandidatePreview = await call('gContact.previewCandidate', {
+        ...scope, source: 'c-agent-state', sourceRef: {},
+      });
+      assert.equal(cCandidatePreview.ok, true, JSON.stringify(cCandidatePreview));
+      assert.equal(cCandidatePreview.preview.candidate.labels.sourceModule, 'C');
+      assert.equal(cCandidatePreview.preview.candidate.labels.agentOnly, true);
+      assert.equal(cCandidatePreview.preview.candidate.labels.simulated, true);
+      assert.equal(cCandidatePreview.preview.candidate.labels.userMoodIncluded, false);
+      assert.match(cCandidatePreview.preview.candidate.content, /C 模拟状态/);
+
+      const memoryAdded = await call('h.add', {
+        ...scope, content: 'SQA memory for proactive contact', idempotencyKey: 'host-g-h-1',
+      });
+      assert.equal(memoryAdded.ok, true, JSON.stringify(memoryAdded));
+      const memoryConfirmed = await call('h.confirm', { ...scope, memoryId: memoryAdded.memoryId });
+      assert.equal(memoryConfirmed.ok, true, JSON.stringify(memoryConfirmed));
+      const hCandidatePreview = await call('gContact.previewCandidate', {
+        ...scope, source: 'h-memory', sourceRef: { memoryId: memoryAdded.memoryId },
+      });
+      assert.equal(hCandidatePreview.ok, true, JSON.stringify(hCandidatePreview));
+      assert.equal(hCandidatePreview.preview.candidate.contentSource, 'source-content');
+      assert.equal(hCandidatePreview.preview.candidate.labels.sourceModule, 'H');
+      assert.match(hCandidatePreview.preview.candidate.content, /SQA memory for proactive contact/);
+      assert.equal((await call('gContact.view', scope)).candidates.length, 0,
+        'previewing an H source candidate writes nothing');
 
       const rejectedPreview = await call('gContact.previewCandidate', {
         ...scope, source: 'greeting', preferTemplate: true,

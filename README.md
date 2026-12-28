@@ -9,17 +9,13 @@
 
 Soulheart（心海）是以 DSH 原生插件为核心的本地优先陪伴连续性方案：让作息、心情、日记、记忆与日常记录有处安放，每次写入都先预览、由你确认。
 
-简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.13/4.13.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
+简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.14/4.14.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.14.0
 ```
 
-当前公开稳定版 **4.13.0**（2026-12-28） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.13.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.13.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)
-
-<!-- candidate-status:start -->
-> **开发状态：4.14.0 本地候选，尚未正式发布。** 本页的稳定版入口、安装命令与 4.13.0 能力摘要保持不变。候选实现包括工作区与会话确认、G 主动联系默认关闭且须单独授权、H 记忆的主体与视角治理，以及 F 日记的来源标注。功能 QA 已在隔离环境完成：V01、V03、V04、V10、V11 通过，其中 V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 两版本上均由真实 A 心跳向目标会话写入恰好一条来源为 `soulheart-proactive` 的原生会话通知（user-role 上下文/回合触发），不是助手气泡，助手回复由目标模型另行产生；`flush` 只证明收件箱持久化，无已读回执、无撤回保证。V05/V06/V07 为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V11 含正式化后文档离线渲染（93/93 grouped、272/272 raw、55 张截图、0 失败）与插件本地 UI 通过。GitHub 线上页面、外部 HTTPS 与 Q510 真实模型措辞/压缩尚未验证。详见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md) 与 [Release Notes（候选）](docs/4.14/4.14.0-release-notes.md)。
-<!-- candidate-status:end -->
+当前公开稳定版 **4.14.0**（2026-12-28） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.14.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.14.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.14.0 Release Notes](docs/4.14/4.14.0-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -33,7 +29,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
 
 ![Soulheart 4.2.2 作息页的只读预测：23:00–07:00 静默，自 22:30 起每 60 分钟；18:46 时下一次预计心跳为 22:30](.github/assets/readme/soulheart-routine-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 4.13.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 4.14.0 用户指南为准。
 
 </details>
 
@@ -42,7 +38,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
 
 ![Soulheart 4.3.1 的 C 心情页：上下分区展示用户自述与 Agent 自身模拟状态，包含记录修订、衰减贡献和事件](.github/assets/readme/soulheart-mood-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 4.13.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 4.14.0 用户指南为准。
 
 </details>
 
@@ -51,9 +47,9 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
 
 ### 在 DSH 里使用插件版
 
-把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 4.13.0**（英文界面为 **Stable · 4.13.0**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md)。
+把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 4.14.0**（英文界面为 **Stable · 4.14.0**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[4.14.0 用户指南](docs/4.14/4.14.0-user-guide.md)。
 
-DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保留支持但未重跑，其他 0.4 版本不在声明内。真实 Host/UI 验证范围与未验证项见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
+DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保留支持但未重跑，其他 0.4 版本不在声明内。真实 Host/UI 验证范围与未验证项见 [4.14.0 验证记录](docs/4.14/4.14.0-verification.md)。
 
 ### 在 DSH 里使用文档版
 
@@ -61,7 +57,7 @@ DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保
 
 ### 可选的本地文件工具
 
-准备 Node.js 22 或更高版本；需要时下载 [v4.13.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.13.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本；需要时下载 [v4.14.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.14.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -75,9 +71,11 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 **实现阶段**：A、C、F、I 已实现；B、D、E、G、H、J 部分实现。实现阶段不等于启用、授权或正在运行；完整阶段、入口、默认值、授权与限制见 [A–J 模块状态](docs/a-h-module-status.md)。
 
+**工作区与会话**：F、G、H、J、自主生活、B/D/E 等使用你明确确认的已登记工作区和必要会话；选择只是定位，不是授权，失效后需要重新确认。
+
 ### 先让日常安稳下来
 
-- **A 作息与心跳**：独立作息配置支持预览、确认保存与撤销；可选内部心跳默认关闭、单独授权并绑定宿主会话，只产生内部节律事件。
+- **A 作息与心跳**：独立作息配置支持预览、确认保存与撤销；可选内部心跳默认关闭、单独授权并绑定宿主会话，只产生内部节律事件；在没有明确委托回调时可向 G 提供一次联系机会，不新建第二心跳或调度器。
 - **C 心情**：用户自述与 Agent 自身模拟状态使用两本独立账本，互不写入；Agent 动态默认关闭，写入先预览再确认，旧 `rhythm.json.mood` 只标“主体未确认”且不迁移。
 - **I 人设与表达**：只使用你选择并确认的人设来源、长期偏好与锁定段落，支持版本回滚与脱敏导出；确认后才通过 Host 挂接运行提示。
 
@@ -86,14 +84,14 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 - **B 梦与睡眠**：本地手动记录入睡、醒来、可选主观质量与梦境，可纠正、归档并准备仅本地分享草稿；不做睡眠监测，不自动生成梦。
 - **D 小日子与日常计划**：创建分主体计划、兴趣与暂停，分别记录尝试、结果、模拟与人工确认；Agent 只留待确认提案，不自动执行。
 - **E 纪念日**：为显式主体保存公历固定日、周年、满月、百日或自定义间隔与本地草稿；可选提醒只在 G 单独授权并显式开启日期来源时显示。
-- **F 日记**：本地日记支持预览确认、修订、搜索、删除、导出、受众隔离与按受众过滤的定时回顾；自主草稿确认后才落账，不自动写入 H。
-- **H 记忆管理与长期理解**：本地 SQLite 记忆支持显式查询、独立授权、受控加强、保护性删除/恢复与旧副本导入；自动注入、模型调用和主动投递默认关闭，完整知识库未接入。
+- **F 日记**：本地日记支持预览确认、修订、搜索、删除、导出、受众隔离与按受众过滤的定时回顾；自主草稿确认后才落账，不自动写入 H；可为条目保存受控的 H 来源引用，并在读取/导出时标注来源为最新、已纠正、已删除、不可用或未知。
+- **H 记忆管理与长期理解**：本地 SQLite 记忆支持显式查询、独立授权、受控加强、保护性删除/恢复与旧副本导入；4.14.0 增加稳定人物与别名、显式主人/Agent 绑定、原话/主张、多视角、预览确认纠正与版本历史、陈旧合成抑制及来源/撤权失效；自动注入、模型调用和主动投递默认关闭，完整知识库未接入，真实模型措辞、跨会话采样与真实上下文压缩尚未验证。
 - **J 知识、按需核实与自主学习**：独立本地知识库支持受控导入、检索、原文核实、带出处的学习方向与笔记；默认不自动注入、不联网、不调用付费模型。
 
 ### 本地提醒与共同边界
 
-- **G 主动沟通**：默认关闭；在插件内本地提醒中心显示已授权的 F 定时回顾、J 学习分享候选与 E 日期节点，支持静默、频率上限、最短间隔、去重与暂停/停止；只有打开或刷新后可见，不发送外部消息。
-- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；真实上下文压缩与真实跨模型效果仍未验证。
+- **G 主动联系**：主动联系默认关闭，须单独授权；可在插件内本地提醒中心显示已授权的 F 定时回顾、J 学习分享候选与 E 日期节点，也可通过 DSH 公共 Host Agent API 向已确认绑定的会话写入带插件来源的 user-role 上下文/回合触发的原生会话通知并唤醒目标 Agent。它不是助手回复或人类输入；`flush` 仅证明收件箱持久化，无已读回执、无撤回保证，目标回复仍需目标模型；普通分享/联系路径采用统一仲裁，明确委托的 F 定时回顾与到期 E 日期提醒使用独立 protected 用量；QQ、微信、飞书等外部通道不接入。
+- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权；本版不新增 K 模块、第二调度器或全局业务账本。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；真实模型措辞、跨会话采样与真实上下文压缩尚未验证；V05–V07 仍有未完成的实机范围，详见 [4.14.0 验证记录](docs/4.14/4.14.0-verification.md)。
 - **路线与协议**：后续方向见[发展路线](ROADMAP.md)，模块与共享字段见[开放协议](protocol/README.md)；历史版本与完整变更见 [CHANGELOG.md](CHANGELOG.md) 和[文档目录](docs/README.md)。
 
 <!-- soulheart:module-status:v1

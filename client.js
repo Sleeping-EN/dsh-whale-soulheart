@@ -157,8 +157,8 @@ window.__ModuleLoader__.load({
       "en": "Diary"
     },
     "summary": {
-      "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。自主生活日记草稿确认后才经 F 落账，不增加第二份回顾预约。4.14 候选新增受控 H sourceRefs 与只读来源状态（最新/已纠正/已删除/不可用/未知）；引用不是日记血缘、不扩大访问，也不自动调用模型或写入 H。",
-      "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. Autonomy diary drafts are written through F only after owner confirmation, with no second review appointment. The 4.14 candidate adds bounded H sourceRefs and read-only source status (fresh, corrected, deleted, unavailable, unknown); references are not diary ancestry, do not widen access, and do not call a model or write H automatically."
+      "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。自主生活日记草稿确认后才经 F 落账，不增加第二份回顾预约。4.14.0 正式版新增受控 H sourceRefs 与只读来源状态（最新/已纠正/已删除/不可用/未知）；引用不是日记血缘、不扩大访问，也不自动调用模型或写入 H。",
+      "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. Autonomy diary drafts are written through F only after owner confirmation, with no second review appointment. The 4.14.0 release adds bounded H sourceRefs and read-only source status (fresh, corrected, deleted, unavailable, unknown); references are not diary ancestry, do not widen access, and do not call a model or write H automatically."
     },
     "state": "documented",
     "capabilityStage": "implemented",
@@ -183,8 +183,8 @@ window.__ModuleLoader__.load({
       "en": "Proactive communication"
     },
     "summary": {
-      "zh": "原有本地提醒中心默认关闭，读取已确认的 F 定时回顾元数据、J 学习分享候选与 E 日期节点，支持授权、静默、日周上限、最短间隔、去重、暂停与停止；只在打开或刷新后可见，不外部投递或调用生产模型。4.14 候选另设独立 g-contact 策略与候选账本：在单独授权后可选插件内本地提醒中心或原生 DSH 会话通知（带插件来源的 user-role 上下文/回合触发，唤醒目标 Agent；不是助手回复、不是人类输入，flush 只证明收件箱持久化，无已读回执或撤回保证，目标回复仍需目标模型）；支持受限来源开关、有限短句/表单、隐藏决策与规则回退、候选/回执/未知状态；旧授权不迁移；V03 已在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过，V04 仅在 0.4 以合成隐藏 QA provider 通过，V05–V07 为限定通过。",
-      "en": "The legacy local-reminder centre is off by default and reads confirmed F timed-review metadata, J learning-share candidates and E date nodes, with authorization, quiet modes, daily/weekly caps, minimum interval, dedupe, pause and stop; it is visible only on open/refresh, with no external delivery or production-model calls. The 4.14 candidate adds a separate g-contact policy and candidate ledger: after separate authorization it can choose the in-plugin local reminder centre or a native DSH session notice (plugin-sourced user-role context/turn trigger that wakes the target Agent; not an assistant reply or human input, flush only proves inbox persistence, no read receipt or retraction guarantee, and the reply still needs the target model); bounded source toggles, finite phrases/forms, hidden decisions with rules fallback, and candidate/receipt/unknown states are supported. Old grants are not migrated; V03 passed on the real Host in both DSH 0.4.0-rc.1 and 0.3.0-rc.5, V04 passed only on 0.4 with a synthetic hidden QA provider, and V05–V07 are qualified passes."
+      "zh": "原有本地提醒中心默认关闭，读取已确认的 F 定时回顾元数据、J 学习分享候选与 E 日期节点，支持授权、静默、日周上限、最短间隔、去重、暂停与停止；只在打开或刷新后可见，不外部投递或调用生产模型。4.14.0 正式版另设独立 g-contact 策略与候选账本：在单独授权后可选插件内本地提醒中心或原生 DSH 会话通知（带插件来源的 user-role 上下文/回合触发，唤醒目标 Agent；不是助手回复、不是人类输入，flush 只证明收件箱持久化，无已读回执或撤回保证，目标回复仍需目标模型）；支持受限来源开关、有限短句/表单、隐藏决策与规则回退、候选/回执/未知状态；旧授权不迁移；V03 已在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过，V04 仅在 0.4 以合成隐藏 QA provider 通过，V05–V07 为限定通过。",
+      "en": "The legacy local-reminder centre is off by default and reads confirmed F timed-review metadata, J learning-share candidates and E date nodes, with authorization, quiet modes, daily/weekly caps, minimum interval, dedupe, pause and stop; it is visible only on open/refresh, with no external delivery or production-model calls. The 4.14.0 release adds a separate g-contact policy and candidate ledger: after separate authorization it can choose the in-plugin local reminder centre or a native DSH session notice (plugin-sourced user-role context/turn trigger that wakes the target Agent; not an assistant reply or human input, flush only proves inbox persistence, no read receipt or retraction guarantee, and the reply still needs the target model); bounded source toggles, finite phrases/forms, hidden decisions with rules fallback, and candidate/receipt/unknown states are supported. Old grants are not migrated; V03 passed on the real Host in both DSH 0.4.0-rc.1 and 0.3.0-rc.5, V04 passed only on 0.4 with a synthetic hidden QA provider, and V05–V07 are qualified passes."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -205,8 +205,8 @@ window.__ModuleLoader__.load({
       "en": "Memory management & long-term understanding"
     },
     "summary": {
-      "zh": "原生本地 SQLite 记忆（schema v1，增量表）默认不自动注入、模型调用或主动投递；提供手动管理、显式查询、独立授权与真实 grants、受控加强、删除/恢复、旧副本导入及批次撤销，H-0/H-1 为包外研究原型，完整知识库未接入。4.14 候选新增稳定人物/别名、显式主人/Agent 绑定、原话/主张角色、多视角（中性/回忆/日记/引用）、预览确认纠正与版本历史、合成陈旧抑制及来源/撤权失效；旧摘要保持主体待确认，不自动回填；真实模型措辞、跨会话采样与真实上下文压缩尚未验证。",
-      "en": "Native local SQLite memory (schema v1 with additive tables) has automatic injection, model calls and proactive delivery off by default; it provides manual management, explicit queries, separate authorization and real grants, controlled reinforcement, deletion/recovery, legacy copy import and batch undo, with H-0/H-1 as out-of-package research prototypes and no complete knowledge base connected. The 4.14 candidate adds stable people/aliases, explicit owner/Agent bindings, utterances/claim roles, multiple perspectives (neutral/recall/diary/quote), preview-confirmed corrections and version history, stale-synthesis suppression, and source/revocation invalidation; legacy summaries remain subject-unconfirmed and are not backfilled, and real-model phrasing, cross-session sampling and real context compaction are unverified."
+      "zh": "原生本地 SQLite 记忆（schema v1，增量表）默认不自动注入、模型调用或主动投递；提供手动管理、显式查询、独立授权与真实 grants、受控加强、删除/恢复、旧副本导入及批次撤销，H-0/H-1 为包外研究原型，完整知识库未接入。4.14.0 正式版新增稳定人物/别名、显式主人/Agent 绑定、原话/主张角色、多视角（中性/回忆/日记/引用）、预览确认纠正与版本历史、合成陈旧抑制及来源/撤权失效；旧摘要保持主体待确认，不自动回填；真实模型措辞、跨会话采样与真实上下文压缩尚未验证。",
+      "en": "Native local SQLite memory (schema v1 with additive tables) has automatic injection, model calls and proactive delivery off by default; it provides manual management, explicit queries, separate authorization and real grants, controlled reinforcement, deletion/recovery, legacy copy import and batch undo, with H-0/H-1 as out-of-package research prototypes and no complete knowledge base connected. The 4.14.0 release adds stable people/aliases, explicit owner/Agent bindings, utterances/claim roles, multiple perspectives (neutral/recall/diary/quote), preview-confirmed corrections and version history, stale-synthesis suppression, and source/revocation invalidation; legacy summaries remain subject-unconfirmed and are not backfilled, and real-model phrasing, cross-session sampling and real context compaction are unverified."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
   }
 ];
 const VERSION = "4.14.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -285,7 +285,7 @@ const RELEASE_STAGE = "candidate";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.13 系列',
+        'header.kicker': 'DSH 原生插件 · 4.14 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -457,7 +457,7 @@ const RELEASE_STAGE = "candidate";
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.14 候选版为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '4.14.0 正式版为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -1151,7 +1151,7 @@ const RELEASE_STAGE = "candidate";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.13 series',
+        'header.kicker': 'Native DSH plugin · 4.14 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',
@@ -1323,7 +1323,7 @@ const RELEASE_STAGE = "candidate";
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The 4.14 candidate gives H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'The 4.14.0 release gives H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',

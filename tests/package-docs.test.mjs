@@ -53,7 +53,7 @@ test('package manifest uses an explicit docs allowlist and check includes the pa
   assert.equal(pkg.scripts['package:docs:check'], 'node scripts/check-package-docs.mjs');
 });
 
-test('package docs: 4.14 candidate documents are shipped; the maintenance template stays repository-only', () => {
+test('package docs: 4.14 release documents are shipped; the maintenance template stays repository-only', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const current = [
     'docs/4.14/4.14.0-release-notes.md', 'docs/4.14/4.14.0-release-notes.en.md',

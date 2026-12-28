@@ -9,17 +9,13 @@
 
 Soulheart is a local-first continuity companion built around a native DSH plugin: routines, mood, diaries, memories and everyday records kept together, with every write previewed and confirmed by you.
 
-English · [简体中文](README.md)　｜　[Installation guide](docs/4.13/4.13.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
+English · [简体中文](README.md)　｜　[Installation guide](docs/4.14/4.14.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.14.0
 ```
 
-Current public stable **4.13.0** (2026-12-28) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.13.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.13.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.en.md)
-
-<!-- candidate-status:start -->
-> **Development status: 4.14.0 local candidate, not yet published.** Stable links, install and the 4.13.0 capability summary stay unchanged. Candidate work adds workspace/session confirmation, H memory perspective, and F provenance labels; G proactive contact is off by default and separately authorized: its native session notice writes a plugin-sourced user-role context/turn-trigger into a confirmed bound DSH session and wakes the target Agent; it is not an assistant reply, has no read receipt or retraction guarantee, and the reply needs the target model. Functional QA: V01, V03, V04, V10 and V11 passed; V03 passed on DSH 0.4.0-rc.1 and 0.3.0-rc.5 with exactly one `soulheart-proactive` user-role notice in the target, zero in the control; `flush` proves inbox persistence only. V05/V06/V07 remain qualified (no real-browser Q501 apply, real-Host fault-injection/restart reliability run, or real-browser candidate submission); V11 covers the post-formalization render (93/93 grouped, 272/272 raw, 55 screenshots, 0 failures) and plugin UI. GitHub live, external HTTPS and Q510 real-model phrasing/compaction are unverified. See the [4.14.0 candidate verification](docs/4.14/4.14.0-verification.en.md) and [Release Notes (candidate)](docs/4.14/4.14.0-release-notes.en.md).
-<!-- candidate-status:end -->
+Current public stable **4.14.0** (2026-12-28) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.14.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.14.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.14.0 Release Notes](docs/4.14/4.14.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -33,7 +29,7 @@ With quiet hours 23:00–07:00 and a 60-minute cadence from 22:30, a preview at 
 
 ![Soulheart 4.2.2 routine prediction: quiet 23:00–07:00, every 60 minutes from 22:30; at 18:46 the next predicted heartbeat is 22:30](.github/assets/readme/soulheart-routine-preview.png)
 
-Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference only; current behaviour is documented in the 4.13.0 user guide.
+Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference only; current behaviour is documented in the 4.14.0 user guide.
 
 </details>
 
@@ -42,7 +38,7 @@ Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference 
 
 ![Soulheart 4.3.1 C mood page: user self-reports and the Agent’s own simulated state in two sections, with record revisions, decay contributions and events](.github/assets/readme/soulheart-mood-preview.png)
 
-Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference only; current behaviour is documented in the 4.13.0 user guide.
+Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference only; current behaviour is documented in the 4.14.0 user guide.
 
 </details>
 
@@ -51,9 +47,9 @@ Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference 
 
 ### Native plugin in DSH
 
-Replace `<profile>` with your DSH profile name and run the installation command at the top of this page. After enabling, Soulheart appears in the sidebar and the header should show **Stable · 4.13.0** (Chinese: **正式版 · 4.13.0**). New users can open Start and choose scenarios or presets item by item. Existing companions do not need to be reinitialised: existing routines, confirmed persona and older records are preserved. See the [4.13.0 user guide](docs/4.13/4.13.0-user-guide.en.md) for upgrade, backup and rollback.
+Replace `<profile>` with your DSH profile name and run the installation command at the top of this page. After enabling, Soulheart appears in the sidebar and the header should show **Stable · 4.14.0** (Chinese: **正式版 · 4.14.0**). New users can open Start and choose scenarios or presets item by item. Existing companions do not need to be reinitialised: existing routines, confirmed persona and older records are preserved. See the [4.14.0 user guide](docs/4.14/4.14.0-user-guide.en.md) for upgrade, backup and rollback.
 
-DSH compatibility remains **0.3.0-rc.4 / 0.3.0-rc.5** and **0.4.0-rc.1**; rc.4 support is retained but was not re-run, and other 0.4 versions are outside the claim. See the [4.13.0 verification record](docs/4.13/4.13.0-verification.en.md) for tested scope and remaining limits.
+DSH compatibility remains **0.3.0-rc.4 / 0.3.0-rc.5** and **0.4.0-rc.1**; rc.4 support is retained but was not re-run, and other 0.4 versions are outside the claim. See the [4.14.0 verification record](docs/4.14/4.14.0-verification.en.md) for tested scope and remaining limits.
 
 ### Document Mode in DSH
 
@@ -61,7 +57,7 @@ Give your DSH assistant the [full configuration prompt](docs/document-mode.md) a
 
 ### Optional local file tools
 
-Use Node.js 22 or newer. If needed, download the [v4.13.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.13.0.zip); install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Use Node.js 22 or newer. If needed, download the [v4.14.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.14.0.zip); install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -75,9 +71,11 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 **Implementation stages**: A, C, F and I are implemented; B, D, E, G, H and J are partially implemented. A stage is not enablement, authorization or runtime; see [A–J module status](docs/a-h-module-status.md) for full entry points, defaults, authorization and limits.
 
+**Workspace and session**: F, G, H, J, autonomous life, B/D/E and other paths use a registered workspace and, where needed, a session that you explicitly confirm; the choice is only a locator, not authorization, and a stale binding needs reconfirmation.
+
 ### Start with everyday steadiness
 
-- **A Routines & heartbeat**: independent routine configuration with preview, confirmed save and undo; the optional internal heartbeat is off by default, separately authorized and bound to a Host session, and records internal rhythm events only.
+- **A Routines & heartbeat**: independent routine configuration with preview, confirmed save and undo; the optional internal heartbeat is off by default, separately authorized and bound to a Host session, and records internal rhythm events only; when there is no explicit delegated callback it can offer G one opportunity, without creating a second heartbeat or scheduler.
 - **C Mood**: user self-reports and the Agent’s own simulated state use two separate ledgers that never write to each other. Agent dynamics are off by default, writes are previewed and confirmed, and legacy `rhythm.json.mood` stays “subject unconfirmed” and is never migrated.
 - **I Persona & expression**: use only the sources, long-term preferences and locked sections you choose and confirm, with version rollback and redacted export; runtime prompt attachment happens through the Host only after confirmation.
 
@@ -86,14 +84,14 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 - **B Dreams & sleep**: manually record sleep start/wake, optional subjective quality and dreams locally, with correction, archiving and a local-only share draft. There is no sleep monitoring and no automatic dream generation.
 - **D Small days & daily plans**: create owned plans and interests with pausing, and record attempts, actual results, simulation and manual confirmation separately. The Agent can only leave pending proposals; nothing executes automatically.
 - **E Anniversaries**: save Gregorian fixed dates, yearly dates, monthly milestones, hundred-day marks or custom intervals and local drafts for explicit subjects. Optional reminders appear only through separately authorised G with its dates source explicitly enabled.
-- **F Diary**: local diary entries support preview-confirmed add, revise, search, delete, export, audience isolation and audience-filtered timed reviews. Autonomous drafts are written only after confirmation and never automatically to H.
-- **H Memory management & long-term understanding**: a local SQLite store with explicit queries, separate authorization, controlled reinforcement, guarded deletion/recovery and legacy copy import. Automatic injection, model calls and proactive delivery are off by default, and the complete knowledge base is not connected.
+- **F Diary**: local diary entries support preview-confirmed add, revise, search, delete, export, audience isolation and audience-filtered timed reviews. Autonomous drafts are written only after confirmation and never automatically to H; entries can store controlled H source references and label source status as fresh, corrected, deleted, unavailable or unknown.
+- **H Memory management & long-term understanding**: a local SQLite store with explicit queries, independent authorization, controlled reinforcement, guarded deletion/recovery and legacy copy import; 4.14.0 adds stable people and aliases, explicit owner/Agent bindings, utterances and claims, multiple perspective views, preview-confirmed corrections and version history, stale-synthesis suppression and source/revocation invalidation. Automatic injection, model calls and proactive delivery are off by default, the complete knowledge base is not connected, and real-model phrasing, cross-session sampling and real context compaction are unverified.
 - **J Knowledge, on-demand verification & self-directed learning**: an independent local knowledge store with controlled import, search, source verification and sourced learning directions/notes. It does not inject automatically, use the network or call paid models by default.
 
 ### Local reminders and shared limits
 
-- **G Proactive communication**: off by default. It shows separately authorised F timed-review metadata, J learning share candidates and E date nodes in the in-plugin local reminder centre, with quiet rules, frequency caps, minimum interval, dedupe and pause/stop. It is visible only after opening or refreshing and sends no external messages.
-- **Shared limits**: each module keeps its own ledger and authorization; default-off entries never enable themselves or grant permission. H-0/H-1 remain research prototypes outside the package. Permanent deletion does not clear existing backups or exported copies, and offline copies cannot be guaranteed remotely erased. Real context compaction and real cross-model effects remain unverified.
+- **G Proactive contact**: proactive contact is off by default and requires separate authorization. It can show separately authorized F timed-review metadata, J learning share candidates and E date nodes in the in-plugin local reminder centre, and can also send a native session notice through the DSH public Host Agent API: a plugin-sourced user-role context/turn trigger written into a confirmed bound session that wakes the target Agent. It is not an assistant reply or human input; `flush` proves inbox persistence only, with no read receipt or retraction guarantee, and the reply still needs the target model. Ordinary share/contact paths use shared arbitration, while explicit delegated F timed-review and due E date reminders keep independent protected usage. QQ, WeChat, Feishu and other external channels are not connected.
+- **Shared limits**: each module keeps its own ledger and authorization; default-off entries never enable themselves or grant permission; this release adds no K module, second scheduler or global business ledger. H-0/H-1 remain research prototypes outside the package. Permanent deletion does not clear existing backups or exported copies, and offline copies cannot be guaranteed remotely erased. Real-model phrasing, cross-session sampling and real context compaction remain unverified; V05–V07 still have unfinished real-device scope (see the [4.14.0 verification record](docs/4.14/4.14.0-verification.en.md)).
 - **Direction and protocol**: see the [roadmap](ROADMAP.md) for direction and the [open protocol](protocol/README.md) for shared fields; history is in the [documentation index](docs/README.md), and complete changes are in the [changelog](CHANGELOG.md).
 
 <!-- soulheart:module-status:v1

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createConsoleViewService, CONSOLE_CARD_IDS } from '../src/host/console-view-service.js';
 import { layoutScope } from '../src/host/console-layout-service.js';
+import { parseConsoleCommand } from '../src/core/console-commands.js';
 
 const A = `ws_${'a'.repeat(32)}`;
 const B = `ws_${'b'.repeat(32)}`;
@@ -76,6 +77,12 @@ function serviceFor(env, options = {}) {
     unreadProvider: options.unreadProvider,
     now: options.now ?? (() => Date.parse('2026-12-29T00:00:00Z')),
   });
+}
+
+function parsedCommand(text, lang = 'zh') {
+  const parsed = parseConsoleCommand(text, { lang });
+  assert.equal(parsed.ok, true, JSON.stringify(parsed));
+  return parsed.command;
 }
 
 test('Q528/V10 migration: old layout becomes 总览-1, other layouts stay pending, bytes stay untouched and restart is stable', async () => {
@@ -570,6 +577,211 @@ test('R1-03: wish preview binds initiating view, target and binding revision whi
     assert.equal(staleLayout.ok, false);
     assert.equal(staleLayout.code, 'preview-stale');
     assert.equal((await svc.layout(vA)).selectedCardIds.includes('dates'), false);
+  } finally { await env.cleanup(); }
+});
+
+test('R2-01: exact names win over grammar suffixes for wishes and forms, shared commands keep exact targets, and current-page words remain current', async () => {
+  const env = await tempEnv();
+  try {
+    const svc = serviceFor(env);
+    const initial = await svc.catalog();
+    const vForeground = initial.views[0].viewId;
+    await svc.setDisplay({ viewId: vForeground, scope: 'view', fields: { label: '前台' } });
+    const addLabeled = async (label) => {
+      const added = await svc.addView({
+        target: { workspaceId: B, sessionId: 'sess-b' }, label, sameFishConfirmed: true,
+      });
+      assert.equal(added.ok, true, JSON.stringify(added));
+      return added.view.viewId;
+    };
+    const vWorkPage = await addLabeled('工作页');
+    const vWork = await addLabeled('工作');
+    const vWorkOverview = await addLabeled('工作总览');
+    const vWorkView = await addLabeled('工作视图');
+    const vWorkPageEn = await addLabeled('Work Page');
+    const vWorkEn = await addLabeled('Work');
+    const vCurrentLabel = await addLabeled('当前页');
+    const selected = await svc.select(vForeground);
+    assert.equal(selected.ok, true, JSON.stringify(selected));
+    const viewRevision = selected.targetRevision;
+    const previewWish = async (text, lang = 'zh') => await svc.commandPreview({
+      command: parsedCommand(text, lang), source: 'wish', viewId: vForeground, viewRevision,
+    });
+    const previewForm = async (command) => await svc.commandPreview({
+      command, source: 'form', viewId: vForeground, viewRevision,
+    });
+    const apply = async (preview) => await svc.commandApply({
+      previewId: preview.previewId, confirm: true, viewId: vForeground, viewRevision,
+    });
+
+    const zhPage = await previewWish('把日记卡加到工作页');
+    assert.equal(zhPage.ok, true, JSON.stringify(zhPage));
+    assert.equal(zhPage.command.viewId, vWorkPage, 'the complete custom label must win over the "工作" base');
+    assert.equal((await apply(zhPage)).ok, true);
+    assert.ok((await svc.layout(vWorkPage)).selectedCardIds.includes('f-diary-summary'));
+    assert.equal((await svc.layout(vWork)).selectedCardIds.includes('f-diary-summary'), false, 'non-target base must stay unchanged');
+
+    const enPage = await previewWish('Add the heartbeat card to Work Page', 'en');
+    assert.equal(enPage.ok, true, JSON.stringify(enPage));
+    assert.equal(enPage.command.viewId, vWorkPageEn, 'the complete English label must win over "Work"');
+    assert.equal((await apply(enPage)).ok, true);
+    assert.ok((await svc.layout(vWorkPageEn)).selectedCardIds.includes('heartbeat'));
+    assert.equal((await svc.layout(vWorkEn)).selectedCardIds.includes('heartbeat'), false, 'English non-target base must stay unchanged');
+
+    const exactWishCases = [
+      ['把日记卡加到工作总览', vWorkOverview],
+      ['把日记卡加到工作视图', vWorkView],
+      ['把日记卡加到「工作页」', vWorkPage],
+      ['把日记卡加到“工作总览”', vWorkOverview],
+      ['给工作页加一张日记卡', vWorkPage],
+      ['Add the diary card to "Work Page"', vWorkPageEn, 'en'],
+      ["Add the diary card to 'Work Page'", vWorkPageEn, 'en'],
+      ['Add the diary card to the Work Page', vWorkPageEn, 'en'],
+      ['Add the diary card to Work', vWorkEn, 'en'],
+    ];
+    for (const [text, expectedView, lang = 'zh'] of exactWishCases) {
+      const preview = await previewWish(text, lang);
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.command.viewId, expectedView, text);
+    }
+
+    const formCases = [
+      [{ type: 'add-card', targetName: '工作页', cardId: 'dates' }, vWorkPage],
+      [{ type: 'add-card', targetName: 'Work Page', cardId: 'dates' }, vWorkPageEn],
+      [{ type: 'rename-view', targetName: '工作页', label: '新名字' }, vWorkPage],
+      [{ type: 'move-view', targetName: '工作页', position: 'down' }, vWorkPage],
+      [{ type: 'hide-view', targetName: '工作页' }, vWorkPage],
+      [{ type: 'restore-view', targetName: '工作页' }, vWorkPage],
+      [{ type: 'remove-card', targetName: '工作页', cardId: 'source' }, vWorkPage],
+    ];
+    for (const [command, expectedView] of formCases) {
+      const preview = await previewForm(command);
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.command.viewId, expectedView, JSON.stringify(command));
+    }
+    const copy = await previewForm({ type: 'copy-layout', sourceName: '工作页', targetName: 'Work Page' });
+    assert.equal(copy.ok, true, JSON.stringify(copy));
+    assert.equal(copy.command.sourceViewId, vWorkPage);
+    assert.equal(copy.command.targetViewId, vWorkPageEn);
+
+    // "当前页" and "current page" keep their grammar meaning even when a
+    // view literally carries the custom label 当前页.
+    const currentZh = await previewWish('把心跳卡加到当前页');
+    assert.equal(currentZh.ok, true, JSON.stringify(currentZh));
+    assert.equal(currentZh.command.viewId, vForeground);
+    assert.notEqual(currentZh.command.viewId, vCurrentLabel);
+    assert.equal((await apply(currentZh)).ok, true);
+    assert.ok((await svc.layout(vForeground)).selectedCardIds.includes('heartbeat'));
+    assert.equal((await svc.layout(vCurrentLabel)).selectedCardIds.includes('heartbeat'), false);
+    const currentEn = await previewWish('Add the diary card to the current page', 'en');
+    assert.equal(currentEn.ok, true, JSON.stringify(currentEn));
+    assert.equal(currentEn.command.viewId, vForeground);
+  } finally { await env.cleanup(); }
+});
+
+test('R2-01: suffix fallback happens only after an exact miss, rejects unknown and ambiguous bases, and is limited to wish grammar', async () => {
+  const env = await tempEnv();
+  try {
+    const svc = serviceFor(env);
+    const initial = await svc.catalog();
+    const vForeground = initial.views[0].viewId;
+    await svc.setDisplay({ viewId: vForeground, scope: 'view', fields: { label: '前台' } });
+    const addLabeled = async (label) => {
+      const added = await svc.addView({
+        target: { workspaceId: B, sessionId: 'sess-b' }, label, sameFishConfirmed: true,
+      });
+      assert.equal(added.ok, true, JSON.stringify(added));
+      return added.view.viewId;
+    };
+    const vWork = await addLabeled('工作');
+    const vWorkEn = await addLabeled('Work');
+    const selected = await svc.select(vForeground);
+    assert.equal(selected.ok, true, JSON.stringify(selected));
+    const viewRevision = selected.targetRevision;
+    const previewWish = async (text, lang = 'zh') => await svc.commandPreview({
+      command: parsedCommand(text, lang), source: 'wish', viewId: vForeground, viewRevision,
+    });
+    const previewForm = async (command) => await svc.commandPreview({
+      command, source: 'form', viewId: vForeground, viewRevision,
+    });
+    const apply = async (preview) => await svc.commandApply({
+      previewId: preview.previewId, confirm: true, viewId: vForeground, viewRevision,
+    });
+    const snapshots = async (ids) => await Promise.all(ids.map(async (id) => ({ id, cards: (await svc.layout(id)).selectedCardIds })));
+    const ids = [vForeground, vWork, vWorkEn];
+
+    const zhFallback = await previewWish('把日记卡加到工作页');
+    assert.equal(zhFallback.ok, true, JSON.stringify(zhFallback));
+    assert.equal(zhFallback.command.viewId, vWork, 'no exact 工作页 exists, so the 页 suffix may fall back to 工作');
+    assert.equal((await apply(zhFallback)).ok, true);
+    assert.ok((await svc.layout(vWork)).selectedCardIds.includes('f-diary-summary'));
+    assert.equal((await svc.layout(vForeground)).selectedCardIds.includes('f-diary-summary'), false);
+    const zhOverview = await previewWish('把心跳卡加到工作总览');
+    const zhView = await previewWish('把纪念日卡加到工作视图');
+    const zhAlternative = await previewWish('给工作页加一张日记卡');
+    for (const preview of [zhOverview, zhView, zhAlternative]) {
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.command.viewId, vWork);
+    }
+
+    const enFallback = await previewWish('Add the heartbeat card to Work Page', 'en');
+    assert.equal(enFallback.ok, true, JSON.stringify(enFallback));
+    assert.equal(enFallback.command.viewId, vWorkEn, 'no exact Work Page exists, so the page suffix may fall back to Work');
+    assert.equal((await apply(enFallback)).ok, true);
+    assert.ok((await svc.layout(vWorkEn)).selectedCardIds.includes('heartbeat'));
+    assert.equal((await svc.layout(vWork)).selectedCardIds.includes('heartbeat'), false, 'the base 工作 view must remain the non-target');
+    const enExactWork = await previewWish('Add the diary card to Work', 'en');
+    assert.equal(enExactWork.ok, true, JSON.stringify(enExactWork));
+    assert.equal(enExactWork.command.viewId, vWorkEn);
+    const zhExactWork = await previewWish('把日记卡加到工作');
+    assert.equal(zhExactWork.ok, true, JSON.stringify(zhExactWork));
+    assert.equal(zhExactWork.command.viewId, vWork);
+
+    // The same resolver path is used by the other parsed target commands and
+    // copy-layout; a wish may use a grammar suffix, while full names still win.
+    const sharedWishCases = [
+      ['把工作页改名为工作二', 'viewId', vWork],
+      ['把工作页移到最前', 'viewId', vWork],
+      ['隐藏工作页', 'viewId', vWork],
+      ['恢复工作页', 'viewId', vWork],
+    ];
+    for (const [text, field, expected] of sharedWishCases) {
+      const preview = await previewWish(text);
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.command[field], expected, text);
+    }
+    const copyWish = await previewWish('只复制工作页的布局给 Work');
+    assert.equal(copyWish.ok, true, JSON.stringify(copyWish));
+    assert.equal(copyWish.command.sourceViewId, vWork);
+    assert.equal(copyWish.command.targetViewId, vWorkEn);
+
+    // A form target is a literal full name, not a grammar string: a missing
+    // suffixed name must not silently select a different base view.
+    const formStrict = await previewForm({ type: 'add-card', targetName: '工作页', cardId: 'dream' });
+    assert.equal(formStrict.ok, false);
+    assert.equal(formStrict.code, 'unknown-target');
+
+    const beforeUnknown = JSON.stringify(await snapshots(ids));
+    for (const [text, lang] of [['把梦卡加到不存在页', 'zh'], ['Add the dream card to Missing Page', 'en']]) {
+      const preview = await previewWish(text, lang);
+      assert.equal(preview.ok, false, text);
+      assert.equal(preview.code, 'unknown-target', text);
+    }
+    assert.equal(JSON.stringify(await snapshots(ids)), beforeUnknown, 'unknown targets must not change any layout');
+
+    // Once the base name itself is duplicated, suffix fallback must clarify
+    // rather than pick one of the matching views.
+    const duplicateWork = await addLabeled('工作');
+    const duplicateWorkEn = await addLabeled('Work');
+    const ambiguousIds = [...ids, duplicateWork, duplicateWorkEn];
+    const beforeAmbiguous = JSON.stringify(await snapshots(ambiguousIds));
+    for (const [text, lang] of [['把梦卡加到工作页', 'zh'], ['Add the dream card to Work Page', 'en']]) {
+      const preview = await previewWish(text, lang);
+      assert.equal(preview.ok, false, text);
+      assert.equal(preview.code, 'ambiguous-view', text);
+      assert.equal(preview.candidates.length, 2, text);
+    }
+    assert.equal(JSON.stringify(await snapshots(ambiguousIds)), beforeAmbiguous, 'ambiguous suffixes must not change any layout');
   } finally { await env.cleanup(); }
 });
 

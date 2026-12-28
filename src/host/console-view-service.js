@@ -1464,6 +1464,15 @@ export function createConsoleViewService({
     return { ok: true, matches };
   }
 
+  function suffixStrippedViewName(name) {
+    const normalized = String(name ?? '').replace(/[「」“”"'《》]/g, '').trim();
+    const stripped = normalized
+      .replace(/(?:页|总览|视图)$/u, '')
+      .replace(/\s+page$/iu, '')
+      .trim();
+    return stripped && stripped !== normalized ? stripped : null;
+  }
+
   function numberOf(text) {
     if (/^\d+$/.test(text)) return Number(text);
     const digits = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -1509,7 +1518,7 @@ export function createConsoleViewService({
     return { ok: true, fishId, workspaceId, sessionId, views, matchedView };
   }
 
-  function resolveSingleView(cat, name, preferredViewId = null) {
+  function resolveSingleViewExact(cat, name, preferredViewId = null) {
     const named = resolveNamedView(cat, name);
     if (!named.ok) return named;
     if (named.matches.length === 0) {
@@ -1524,11 +1533,26 @@ export function createConsoleViewService({
     return { ok: true, view: named.matches[0], viaFish: false };
   }
 
+  function resolveSingleView(cat, name, preferredViewId = null, options = {}) {
+    // R2-01: try the complete target first. Only when no full view/fish target
+    // exists may wish grammar strip a trailing 页/总览/视图/page and retry.
+    const exact = resolveSingleViewExact(cat, name, preferredViewId);
+    if (exact.ok || exact.code !== 'unknown-target' || options.allowSuffix !== true) return exact;
+    const base = suffixStrippedViewName(name);
+    if (!base) return exact;
+    return resolveSingleViewExact(cat, base, preferredViewId);
+  }
+
   async function commandPreview(payload = {}) {
     const source = payload.command && typeof payload.command === 'object' ? payload.command : null;
     if (!source) return fail('command-required');
     const cat = await catalog();
     if (!cat.ok) return cat;
+    const sourceKind = payload.source === 'form' ? 'form' : 'wish';
+    // Published wish grammar may use 页/总览/视图/page as a suffix. Form
+    // targets are literal names, so the suffix fallback is opt-in only for
+    // the one-sentence command path.
+    const allowTargetSuffix = sourceKind === 'wish';
     // The actual foreground view, supplied by the window that initiated the
     // wish. A fixed home is only a startup/default selection and must never
     // replace the view the owner is currently operating on.
@@ -1557,7 +1581,7 @@ export function createConsoleViewService({
         return found ? { ok: true, view: found, explicit: true } : fail('view-not-found');
       }
       if (typeof input.targetName === 'string' && input.targetName.trim()) {
-        const resolved = resolveSingleView(cat, input.targetName, currentView?.viewId ?? null);
+        const resolved = resolveSingleView(cat, input.targetName, currentView?.viewId ?? null, { allowSuffix: allowTargetSuffix });
         if (!resolved.ok) return resolved;
         return { ok: true, view: resolved.view, explicit: true };
       }
@@ -1603,7 +1627,7 @@ export function createConsoleViewService({
         actualSource = cat.views.find((view) => view.viewId === source.sourceViewId) ?? null;
         if (!actualSource) return fail('view-not-found');
       } else if (typeof source.sourceName === 'string' && source.sourceName.trim()) {
-        const resolved = resolveSingleView(cat, source.sourceName, null);
+        const resolved = resolveSingleView(cat, source.sourceName, null, { allowSuffix: allowTargetSuffix });
         if (!resolved.ok) return resolved;
         actualSource = resolved.view;
       }
@@ -1612,7 +1636,7 @@ export function createConsoleViewService({
         actualTarget = cat.views.find((view) => view.viewId === source.targetViewId) ?? null;
         if (!actualTarget) return fail('view-not-found');
       } else if (typeof source.targetName === 'string' && source.targetName.trim()) {
-        const resolved = resolveSingleView(cat, source.targetName, null);
+        const resolved = resolveSingleView(cat, source.targetName, null, { allowSuffix: allowTargetSuffix });
         if (!resolved.ok) return resolved;
         actualTarget = resolved.view;
       }
@@ -1667,7 +1691,7 @@ export function createConsoleViewService({
         viewId: preview.originViewId, viewRevision: preview.originViewRevision,
         targets: clone(targets), enforced: originExplicit,
       },
-      source: payload.source === 'form' ? 'form' : 'wish',
+      source: sourceKind,
     };
   }
 

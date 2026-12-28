@@ -181,7 +181,9 @@ export function parseConsoleCommand(input, options = {}) {
   if ((match = /^(?:请)?把\s*(.+?)\s*卡(?:片)?\s*(?:加到|添加到|加入|放进)\s*(.+)$/u.exec(text))) {
     const card = cardFrom(match[1]);
     if (!card.ok) return card;
-    return { ok: true, lang, command: { type: 'add-card', cardId: card.cardId, targetName: currentOrName(match[2].replace(/(?:页|总览|视图)$/u, '')) } };
+    // Keep the complete target text. The Host tries the full target first and
+    // only then treats a trailing page word as grammar (R2-01).
+    return { ok: true, lang, command: { type: 'add-card', cardId: card.cardId, targetName: currentOrName(match[2]) } };
   }
   if ((match = /^(?:请)?给\s*(当前(?:页|总览|视图)?|.+?)\s*(?:加|添加)(?:一张|一个)?\s*(.+?)\s*卡(?:片)?$/u.exec(text))) {
     const card = cardFrom(match[2]);
@@ -191,7 +193,7 @@ export function parseConsoleCommand(input, options = {}) {
   if ((match = /^(?:please\s+)?add\s+(?:the\s+)?(.+?)\s+card\s+to\s+(?:the\s+)?(.+?)$/iu.exec(text))) {
     const card = cardFrom(match[1]);
     if (!card.ok) return card;
-    return { ok: true, lang, command: { type: 'add-card', cardId: card.cardId, targetName: currentOrName(match[2].replace(/\s+page$/iu, '')) } };
+    return { ok: true, lang, command: { type: 'add-card', cardId: card.cardId, targetName: currentOrName(match[2]) } };
   }
 
   return { ok: false, code: 'wish-unparsed' };

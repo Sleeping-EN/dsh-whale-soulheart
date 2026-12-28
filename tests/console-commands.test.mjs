@@ -15,7 +15,7 @@ test('Q525 published Chinese templates cover add/rename/move/hide/restore/copy/c
   assert.deepEqual(parseConsoleCommand('恢复工作页').command, { type: 'restore-view', targetName: '工作页' });
   assert.deepEqual(parseConsoleCommand('只复制鱼鱼的卡片布局给鲸鲸').command, { type: 'copy-layout', sourceName: '鱼鱼', targetName: '鲸鲸' });
   assert.deepEqual(parseConsoleCommand('把日记卡加到当前页').command, { type: 'add-card', cardId: 'f-diary-summary', targetName: null });
-  assert.deepEqual(parseConsoleCommand('把心跳卡加到鱼鱼页').command, { type: 'add-card', cardId: 'heartbeat', targetName: '鱼鱼' });
+  assert.deepEqual(parseConsoleCommand('把心跳卡加到鱼鱼页').command, { type: 'add-card', cardId: 'heartbeat', targetName: '鱼鱼页' });
 });
 
 test('Q525 English templates are real and fail closed for unsupported prose', () => {
@@ -45,4 +45,35 @@ test('card aliases are explicit and coverage is published without claiming full 
   assert.ok(coverage.cases.includes('copy-layout'));
   assert.ok(coverage.examples.zh.some((line) => line.includes('日记')));
   assert.ok(coverage.examples.en.some((line) => /copy/i.test(line)));
+});
+
+test('R2-01: add-card keeps complete custom names, quotes, suffixes and current-page words in both languages', () => {
+  const zhCases = [
+    ['把日记卡加到工作页', '工作页'],
+    ['把日记卡加到工作总览', '工作总览'],
+    ['把日记卡加到工作视图', '工作视图'],
+    ['把日记卡加到「工作页」', '工作页'],
+    ['把日记卡加到“工作总览”', '工作总览'],
+    ['给工作页加一张日记卡', '工作页'],
+    ['把日记卡加到当前页', null],
+  ];
+  for (const [text, targetName] of zhCases) {
+    assert.deepEqual(parseConsoleCommand(text).command, {
+      type: 'add-card', cardId: 'f-diary-summary', targetName,
+    }, text);
+  }
+  const enCases = [
+    ['Add the diary card to Work Page', 'Work Page'],
+    ['Add the diary card to the Work Page', 'Work Page'],
+    ['Add the diary card to "Work Page"', 'Work Page'],
+    ["Add the diary card to 'Work Page'", 'Work Page'],
+    ['Add the diary card to Work', 'Work'],
+    ['Add the diary card to the current page', null],
+    ['Add the diary card to current page', null],
+  ];
+  for (const [text, targetName] of enCases) {
+    assert.deepEqual(parseConsoleCommand(text, { lang: 'en' }).command, {
+      type: 'add-card', cardId: 'f-diary-summary', targetName,
+    }, text);
+  }
 });

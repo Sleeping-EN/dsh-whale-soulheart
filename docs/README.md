@@ -1,12 +1,12 @@
 # Soulheart 文档导航
 
-**当前公开稳定版：4.12.0（2026-12-28，单 PA 引导整合，R1 四项 P1 已关闭）。4.13.0 是本地候选，尚未正式发布，待独立专项复审（B/D/E 手动基础体验，三项均为部分实现；真实 Host、真实 UI 与最终包验收待补验）。上一正式版：4.11.1（DSH 0.3 / 0.4.0-rc.1 双版本兼容专项，仅增加兼容适配）。更早正式版：4.11.0（个体连续性、成长证据与模型迁移第一阶段，部分实现）、4.10.0（自主生活与跨模块协同第一阶段，部分实现）、4.9.1（文档一致性补丁）、4.9.0（J 知识第一阶段）、4.8.0（H 记忆第一阶段）、4.7.2、4.7.1、4.7.0、4.6.0、4.5.0 等。** **旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。**
+**当前公开稳定版：4.12.0（2026-12-28，单 PA 引导整合，R1 四项 P1 已关闭）。4.13.0 是本地候选，尚未正式发布，待独立专项复审（B/D/E 手动基础体验，三项均为部分实现；RC2 真实 Host/UI QA 已在 Windows x64 的 DSH 0.4.0-rc.1 主流程与 0.3.0-rc.5 短链完成，V02/V03/V11 部分通过并披露限制；最终本地候选打包身份与记录以包外回执为准）。上一正式版：4.11.1（DSH 0.3 / 0.4.0-rc.1 双版本兼容专项，仅增加兼容适配）。更早正式版：4.11.0（个体连续性、成长证据与模型迁移第一阶段，部分实现）、4.10.0（自主生活与跨模块协同第一阶段，部分实现）、4.9.1（文档一致性补丁）、4.9.0（J 知识第一阶段）、4.8.0（H 记忆第一阶段）、4.7.2、4.7.1、4.7.0、4.6.0、4.5.0 等。** **旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。**
 
 ## 快速开始
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、最快安装路径与能力概览。
 - [4.13.0 用户指南（本地候选，尚未正式发布）](4.13/4.13.0-user-guide.md) · [English](4.13/4.13.0-user-guide.en.md) — 睡眠与梦、小日子计划、纪念日的手动基础体验；旧数据只读、导出/导入与升级回退。
-- [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) · [English](4.13/4.13.0-release-notes.en.md) · [验证记录](4.13/4.13.0-verification.md) · [English](4.13/4.13.0-verification.en.md) — 候选变化、证据类别与全部待补验的 V01–V12。
+- [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) · [English](4.13/4.13.0-release-notes.en.md) · [验证记录](4.13/4.13.0-verification.md) · [English](4.13/4.13.0-verification.en.md) — 候选变化、验证方法、最终 V01–V12 结果（V02/V03/V11 部分通过）与包外打包回执说明。
 - [4.12.0 用户指南（公开稳定版）](4.12/4.12.0-user-guide.md) · [English](4.12/4.12.0-user-guide.en.md) — 四段引导、保护旧鱼、许愿/分步回退、反馈与完整退出。
 - [4.12.0 Release Notes](4.12/4.12.0-release-notes.md) · [English](4.12/4.12.0-release-notes.en.md) · [验证记录](4.12/4.12.0-verification.md) — 公开稳定版的变化、证据与未测边界。
 - [4.11.1 用户指南](4.11/4.11.1-user-guide.md) · [English](4.11/4.11.1-user-guide.en.md) — DSH 0.3→0.4 升级、备份与回退，以及继承的个体档案、成长、快照/导出、应用/回滚和应急恢复。
@@ -28,7 +28,7 @@
 
 - [4.13.0 用户指南（本地候选，尚未正式发布）](4.13/4.13.0-user-guide.md) / [English](4.13/4.13.0-user-guide.en.md) — 手动睡眠与梦、小日子计划、纪念日、Guide 三条短句与表单、旧数据只读及 4.12.0 回退安全。
 - [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) / [English](4.13/4.13.0-release-notes.en.md) — 候选变化、兼容边界与候选发布状态。
-- [4.13.0 验证记录](4.13/4.13.0-verification.md) / [English](4.13/4.13.0-verification.en.md) — 证据类别、已有服务/合成测试、V01–V12 待补验与待填实测结果。
+- [4.13.0 验证记录](4.13/4.13.0-verification.md) / [English](4.13/4.13.0-verification.en.md) — 验证方法、自动化与 RC2 真实 Host/UI 结果、缺陷关闭、V02/V03/V11 部分通过限制与最终打包回执说明。
 - [4.12.0 用户指南（公开稳定版）](4.12/4.12.0-user-guide.md) / [English](4.12/4.12.0-user-guide.en.md) — 一个入口四段体验：初次使用、增量接入、许愿与反悔、退出；V01–V11 证据见验证记录。
 - [4.12.0 Release Notes](4.12/4.12.0-release-notes.md) / [English](4.12/4.12.0-release-notes.en.md) — 公开稳定版变化、兼容边界与发布状态。
 - [4.12.0 验证记录](4.12/4.12.0-verification.md) / [English](4.12/4.12.0-verification.en.md) — 自动化、隔离 Host、UI、最终包证据与未验项。

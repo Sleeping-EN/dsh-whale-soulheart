@@ -6,7 +6,7 @@
 
 ## [4.13.0] - 2026-12-28
 
-> **本地候选，尚未正式发布，待独立专项复审。公开稳定版仍是 4.12.0。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**；真实 Host、真实 UI 与最终包验收待补验。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
+> **本地候选，尚未正式发布，待独立专项复审。公开稳定版仍是 4.12.0。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**。RC2 真实 Host/UI QA 已完成（Windows x64；DSH 0.4.0-rc.1 主流程、0.3.0-rc.5 短链；V02/V03/V11 部分通过并披露限制），最终本地候选打包身份与记录以包外回执为准。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
 
 ### Added
 
@@ -14,7 +14,7 @@
 - **D 小日子与日常计划（Q461–Q470）**：独立 `day-plan-state.json`。创建/编辑分主体（用户/Agent/共同）计划，支持休息、发呆/留白、回顾、学习等活动类型；跨日/跨周稳定 ID、暂停/恢复/改期/取消/归档、进度与中断原因；独立兴趣记录可编辑标签、暂停/继续并显示中断前进度。尝试、实际结果、模拟、人工确认与 J 本地回读核验分列，模拟永不算成功，人工确认显示确认人，J 本地回读核验通过才计成功、失败或不可核验记为未知，life 的 `acted` 不算 D 成功。Agent 只能列摘要并留下待确认提案；关联 J 只保存引用；关联已有 life 活动只观察已有条目（口径待负责人确认）、按 occurrence + 来源事件 ID 去重，不触发或消费心跳机会。旧 `today_plan`/`pending`/`next_question` 只读保留，不自动导入或覆盖。不创建 DSH 定时任务、不自动执行、不启动 J 学习。面板新建表单暂无结束日期/时间字段。
 - **E 纪念日（Q471–Q480）**：独立 `date-occasion-state.json`。显式主体与出处；公历固定日/周年/满月/百日/自定义间隔，按保存起点锚定自然月、不逐月漂移；事件时区、自然日期与具体时刻分开；百日区分含起始日第 100 天与满 100 天；闰日周年可选 2 月 28 日、3 月 1 日或仅闰年；面板支持标题/备注编辑、静默切换、提醒调整、隐藏/暂停/归档、忽略本次、本地草稿、导出/导入、改起点预览与撤销；同日多条独立存在，相同纪念日不去重；规则创建后不可在界面修改（需要时新建）。可选提前/当天提醒仅在 G 单独授权、显式开启独立 `sources.dates` 来源后经插件内提醒中心可见，节点去重且不补发。旧 `dates` 只读显示主体未确认，不自动迁移。
 - **共用交互**：B/D/E 各有直接页签与可选总览卡；三模块支持本机导出/导入预览和显式确认。4.12 使用引导扩展“今晚不记梦”“把她的计划推到明天”“记住今天是她的满月”三条确定性短句与结构化表单，复用引导的预览、确认、回读与分项撤销；B/D 文本只处理心海（Agent）记录，无主体时先询问，`她的…` 直接解析为 Agent，`我/我的…` 继续询问，表单勾选 B/D 时显式提供 Agent 主体而无需补答这次主体澄清；主体、目标计划或满月起算日有歧义时先问，不写默认答案。Agent 只能留下 D/E 待确认提案。
-- **新增测试与工具**：`src/core/sleep-dream.js`、`src/core/day-plan.js`、`src/core/date-occasion.js`、对应 host 服务与 `src/host/bde-tools.js`；新增 `sleep-dream`（20）、`day-plan-413`（16）、`date-occasion`（19）、`g-proactive-dates`（11）、`integration-bde`（14）、`bde-rpc`（1）、`bde-tools`（4）、`bde-ui`（10，静态/运行时）、`life-dream-suppression`（3）等测试。
+- **新增测试与工具**：`src/core/sleep-dream.js`、`src/core/day-plan.js`、`src/core/date-occasion.js`、对应 host 服务与 `src/host/bde-tools.js`；新增 `sleep-dream`（20）、`day-plan-413`（16）、`date-occasion`（20，含并发读取回归）、`g-proactive-dates`（11）、`integration-bde`（14）、`bde-rpc`（1）、`bde-tools`（4）、`bde-ui`（10，静态/运行时）、`module-capabilities`（7）、`life-dream-suppression`（3）等测试。
 
 ### Changed
 
@@ -24,8 +24,9 @@
 
 ### Verification
 
-- 实现/UI 方在最终修复后报告的自动化结果（见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：全量 `node --test` **690/690 pass**；UI/console/integration-ui **22/22**；BDE 后端 **77/77**；G 测试 **27/27**；integration/Guide **38/38**；构建版本 **4.13.0**。此前文档同步阶段在最终修复前局部运行 10 个文件 95/95、14 个文件 114/114（旧计数，已被最终源码用例数取代）。**未运行全量 `npm run check`、`npm run build`、全量 `npm test`、真实 Host、真实 UI 或最终打包**；自动化报告不等于 `npm run check` 或真实验收通过。
-- V01–V12 当前全部为待补验；真实 Host 结果、最终 tgz 哈希与发布前确认尚不存在。本版未推送、未打标签、未发布 npm/GitHub Release、未修改远端 Wiki，也不声称已正式发布或经最终 Host 验证。
+- 自动化（见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：在代码提交 `9f7ae53` 上运行完整仓库 `npm run check`，**691/691 tests，0 fail**；build:check、schema、模块状态、包文档与发布元数据均通过（`evidence/qc2-check.log`）。`date-occasion` 现有 20 项（新增并发读取回归）；10 个 B/D/E 目标测试文件共 106 项。
+- RC2 真实 Host/UI QA：Windows x64，DSH 0.4.0-rc.1 主流程与 0.3.0-rc.5 短链；33 个证据输入、253/253 assertions passed，所有 orchestrator 步骤 exit 0。V01/V04–V10 通过（V04/V05/V09 在合并证据后为通过），V02/V03/V11 部分通过并披露限制（自然跨午夜未等待；V03 隔离恢复使用已安装候选服务、真实 life 来源复制未在真实 Host 演练；V11 同工作区另一会话/第二受信工作区未在真实 Host 演练）。V10 的 4.12 阶段只读旧的 rhythm/persona/A 作息与真实 4.12 集成方案；新的 B/D/E 状态文件在 4.12 阶段留在磁盘、重新升级后才读取。发现于 DE01 候选的 D verifier provenance 与 E 并发读取缺陷已在 RC2 修复并复验。
+- RC2 QA 候选 tarball `rc2/dsh-whale-soulheart-4.13.0.tgz`，SHA-256 `98967733b9bd1ed4ac7747b0d2262c9b3c7c7556f0d469a9c3e10f7d053061a1`，2,421,849 字节，266 文件，仓库提交 `9f7ae533131e1fedcd0690f6694b58910bb8d341`；RC2 不是最终 tgz。V12 的本地候选打包身份、最终 check/pack/publish dry-run 与包身份/条目/隐私检查记录以包外回执为准。本版未推送、未打标签、未发布 npm/GitHub Release、未修改远端 Wiki，也不声称已正式发布。
 
 ## [4.12.0] - 2026-12-28
 

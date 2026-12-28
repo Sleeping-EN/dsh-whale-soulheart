@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
   }
 ];
 const VERSION = "4.12.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {

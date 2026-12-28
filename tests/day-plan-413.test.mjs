@@ -555,7 +555,11 @@ test('results matrix: attempted, failed, unknown, simulated, manual and verified
   const verifier = {
     calls: 0,
     answers: {
-      'note-good': { ok: true, verified: true, noteId: 'note-good' },
+      'note-good': {
+        ok: true, verified: true, service: 'j', noteId: 'note-good',
+        directionId: 'jdir-good', sourceIds: 2, readAtUtcMs: 1_800_000_000_000,
+        content: 'verifier must not leak this',
+      },
       'note-bad': { ok: true, verified: false, invalidated: true, code: 'source-revoked' },
     },
   };
@@ -585,6 +589,12 @@ test('results matrix: attempted, failed, unknown, simulated, manual and verified
   assert.equal(success.applied.result.verified, true);
   assert.equal(success.applied.result.outcome, 'succeeded');
   assert.equal(success.applied.result.evidence.content, undefined);
+  assert.equal(success.applied.result.verification.service, 'j');
+  assert.equal(success.applied.result.verification.noteId, 'note-good');
+  assert.equal(success.applied.result.verification.directionId, 'jdir-good');
+  assert.equal(success.applied.result.verification.sourceIds, 2);
+  assert.equal(success.applied.result.verification.readAtUtcMs, 1_800_000_000_000);
+  assert.equal(success.applied.result.verification.content, undefined);
   const successActionId = success.applied.actionId;
   assert.ok(verifier.calls >= 2, 'local verifier is called by preview and apply');
   view = await h.service.view(OWNER);

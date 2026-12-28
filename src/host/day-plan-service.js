@@ -176,13 +176,26 @@ function normalizeVerification(raw) {
   const verified = !explicitFalse && (explicitTrue || (raw.ok === true
     && raw.verified === undefined && raw.valid === undefined && raw.confirmed === undefined
     && raw.invalidated === undefined && raw.invalid === undefined && raw.available === undefined));
-  return {
+  const verification = {
     ok: verified,
     verified,
     code: limitedText(raw.code, 120) || (verified ? 'verified' : 'not-verified'),
     reason: limitedText(firstText(raw.reason, raw.message) ?? '', 300) || null,
     invalidated: raw.invalidated === true || raw.invalid === true,
   };
+  // A successful local read-back must keep a minimal, content-free pointer to
+  // what was checked. Titles, note bodies, source text and arbitrary verifier
+  // fields stay out of D's result record.
+  const service = limitedText(firstText(raw.service, raw.kind), 80);
+  const noteId = limitedText(firstText(raw.noteId, raw.refId), 240);
+  const directionId = limitedText(raw.directionId, 240);
+  if (service) verification.service = service;
+  if (noteId) verification.noteId = noteId;
+  if (directionId) verification.directionId = directionId;
+  if (Number.isFinite(raw.sourceIds) && raw.sourceIds >= 0) verification.sourceIds = raw.sourceIds;
+  else if (Array.isArray(raw.sourceIds)) verification.sourceIds = raw.sourceIds.length;
+  if (Number.isFinite(raw.readAtUtcMs)) verification.readAtUtcMs = raw.readAtUtcMs;
+  return verification;
 }
 
 function normalizeLegacyResult(raw) {

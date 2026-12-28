@@ -300,6 +300,53 @@ test('E service: concurrent confirmed writes are serialized and one stale plan c
   assert.equal(h.service.view(SCOPE).events.length, 2);
 });
 
+test('E service: a concurrent read during this instance’s atomic commit does not poison the instance', async (t) => {
+  const h = await makeFixture(t);
+  const { applied: created } = await createEvent(h.service, SCOPE, eventInput({ title: '并发读取前' }));
+  const id = created.result.id;
+  const preview = h.service.preview(SCOPE, 'edit-event', { id, title: '提交中的并发读取' });
+  assert.equal(preview.ok, true);
+
+  const originalRename = fsp.rename;
+  let markRenamed;
+  const renamed = new Promise((resolve) => { markRenamed = resolve; });
+  let releaseRename;
+  const holdRename = new Promise((resolve) => { releaseRename = resolve; });
+  fsp.rename = async (...args) => {
+    const result = await originalRename(...args);
+    markRenamed();
+    await holdRename;
+    return result;
+  };
+  let pending = null;
+  try {
+    pending = h.service.apply(SCOPE, preview.previewId, {
+      confirmationToken: preview.confirmationToken,
+      confirm: true,
+    });
+    await Promise.race([
+      renamed,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('E apply did not reach atomic rename')), 2000)),
+    ]);
+    // The file is now at revision N+1, but persist has not yet adopted it in
+    // memory. A refresh in another tab performs exactly this read.
+    const during = h.service.view(SCOPE);
+    assert.equal(during.ok, true, JSON.stringify(during));
+    assert.equal(during.revision, created.revision + 1);
+    assert.equal(during.events[0].title, '提交中的并发读取');
+    releaseRename();
+    const confirmed = await pending;
+    assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+    const after = h.service.view(SCOPE);
+    assert.equal(after.ok, true, JSON.stringify(after));
+    assert.equal(after.events[0].title, '提交中的并发读取');
+  } finally {
+    releaseRename();
+    if (pending) await pending.catch(() => {});
+    fsp.rename = originalRename;
+  }
+});
+
 test('E service: hide, silence, draft, quiet, pause and archive states behave independently', async (t) => {
   const h = await makeFixture(t);
   const { applied: created } = await createEvent(h.service, SCOPE, monthlyInput({

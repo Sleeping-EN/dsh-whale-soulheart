@@ -303,6 +303,7 @@ export function createDateOccasionService({
   let state = emptyState();
   let loadError = null;
   let stateStale = false;
+  let activeWrites = 0;
   const previews = new Map();
 
   function readStateSync(filePath = absolutePath) {
@@ -395,8 +396,21 @@ export function createDateOccasionService({
         }
         return null;
       }
-      const raw = JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
-      if (!Number.isInteger(raw?.revision) || raw.revision !== state.revision) {
+      const loaded = readStateSync();
+      if (!loaded.ok) {
+        stateStale = true;
+        return failure('state-changed');
+      }
+      if (loaded.state.revision !== state.revision) {
+        // The atomic write has published the new file but this instance has
+        // not yet adopted it. A concurrent tab/refresh must not latch the
+        // service as stale for a change that is our own commit in progress.
+        if (activeWrites > 0) {
+          state = loaded.state;
+          stateStale = false;
+          previews.clear();
+          return null;
+        }
         stateStale = true;
         return failure('state-changed');
       }
@@ -435,28 +449,35 @@ export function createDateOccasionService({
   }
 
   async function persist(next) {
-    const outcome = await withStateFileLock(absolutePath, async (canonical) => {
-      const loaded = readStateSync(canonical);
-      if (!loaded.ok) return loaded;
-      if (loaded.state.revision !== next.revision - 1) {
-        // A concurrent caller committed first.  Keep the service usable by
-        // adopting the committed state, but never overwrite it with the
-        // caller's stale plan.
-        state = loaded.state;
-        return failure('revision-conflict', {
-          stale: true, expectedRevision: next.revision - 1, currentRevision: loaded.state.revision,
-        });
-      }
-      const written = await writeStateAtomicAsync(canonical, next);
-      if (!written.ok) return written;
-      const readBack = readStateSync(canonical);
-      if (!readBack.ok || readBack.state.revision !== next.revision) {
-        return failure('readback-failed', { persisted: true });
-      }
-      state = readBack.state;
-      return { ok: true };
-    });
-    return outcome.ok ? null : outcome;
+    activeWrites += 1;
+    try {
+      const outcome = await withStateFileLock(absolutePath, async (canonical) => {
+        const loaded = readStateSync(canonical);
+        if (!loaded.ok) return loaded;
+        if (loaded.state.revision !== next.revision - 1) {
+          // A concurrent caller committed first.  Keep the service usable by
+          // adopting the committed state, but never overwrite it with the
+          // caller's stale plan.
+          state = loaded.state;
+          stateStale = false;
+          return failure('revision-conflict', {
+            stale: true, expectedRevision: next.revision - 1, currentRevision: loaded.state.revision,
+          });
+        }
+        const written = await writeStateAtomicAsync(canonical, next);
+        if (!written.ok) return written;
+        const readBack = readStateSync(canonical);
+        if (!readBack.ok || readBack.state.revision !== next.revision) {
+          return failure('readback-failed', { persisted: true });
+        }
+        state = readBack.state;
+        stateStale = false;
+        return { ok: true };
+      });
+      return outcome.ok ? null : outcome;
+    } finally {
+      activeWrites -= 1;
+    }
   }
 
   async function proposeEvent(scopeInput, actorId, input = {}) {

@@ -36,7 +36,10 @@ import { createAutonomyService } from './autonomy-service.js';
 import { createGProactiveService } from './g-proactive-service.js';
 import { createGContactService } from './g-contact-service.js';
 import { createGBehaviorEvaluationService } from './g-behavior-evaluation-service.js';
-import { createGChannelRegistry, createLocalReminderCenterAdapter, createDshSessionNoticeAdapter } from './g-channel-adapters.js';
+import {
+  createGChannelRegistry, createLocalReminderCenterAdapter, createDshSessionNoticeAdapter,
+  resolveDshHostServices,
+} from './g-channel-adapters.js';
 import { createHMemoryService } from './h-memory-service.js';
 import { createSoulheartHMemoryTools } from './h-memory-tools.js';
 import { createJKnowledgeService } from './j-knowledge-service.js';
@@ -53,6 +56,7 @@ import { createDayPlanBookService } from './day-plan-service.js';
 import { createDateOccasionService } from './date-occasion-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 import { pickHostTimer } from './host-timer.js';
+import { offerHeartbeatOpportunity } from './proactive-opportunity.js';
 
 export const name = 'soulheart-prototype';
 
@@ -135,39 +139,13 @@ export function apply(ctx) {
     isSessionValid: hostSessions.isSessionValid,
     listSessions: hostSessions.listSessions,
     readCMoodState: () => readCMoodStateForHeartbeat(),
-    onInternalEvent: async (event) => {
-      if (autonomousLifeService) {
-        let lifeHandled = false;
-        try {
-          lifeHandled = (await autonomousLifeService.onHeartbeatOpportunity(event))?.handled === true;
-        } catch { return; /* fail closed; never retry the same A opportunity through the legacy J path */ }
-      }
-      const callbacks = (event?.decisions ?? []).filter((decision) => typeof decision?.callbackId === 'string' && decision.callbackId);
-      if (!lifeHandled && jKnowledgeService && event?.sessionId) {
-        for (const decision of callbacks) {
-          try {
-            jKnowledgeService.learningOpportunity({ sessionId: event.sessionId, eventId: decision.callbackId, atUtcMs: event.atUtcMs });
-          } catch { /* keep the legacy J opportunity best-effort; G has its own ledger */ }
-        }
-      }
-      // Life/J own the internal activity slot (at most one of them). G is a
-      // separate communication decision: it may choose silence after an
-      // internal activity, and its own ledger enforces quiet/caps/dedupe.
-      if (!gContactService || !event?.sessionId) return;
-      try {
-        const active = await scopeBindingService.activeBinding();
-        if (!active.ok || !active.binding?.sessionId || active.binding.sessionId !== event.sessionId) return;
-        const resolved = await resolveDiaryScope({
-          workspaceId: active.binding.workspaceId, sessionId: active.binding.sessionId, contextAudience: 'owner',
-        });
-        if (!resolved.ok) return;
-        await gContactService.runOpportunity(resolved.scope, {
-          opportunityId: `a-heartbeat:${event.atUtcMs}:${active.binding.sessionId}:${resolved.bindingRevision}`,
-          source: 'greeting',
-          trigger: 'a-heartbeat',
-        });
-      } catch { /* G failure must not alter A heartbeat processing */ }
-    },
+    onInternalEvent: async (event) => await offerHeartbeatOpportunity(event, {
+      life: autonomousLifeService,
+      jKnowledge: jKnowledgeService,
+      gContact: gContactService,
+      activeBinding: () => scopeBindingService.activeBinding(),
+      resolveScope: resolveDiaryScope,
+    }),
   });
   const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx, {
     bindingsPath: path.join(changeHistoryDir, 'workspace-bindings.json'),
@@ -465,9 +443,29 @@ export function apply(ctx) {
   function contactSourceRef(ref) {
     return ref && typeof ref === 'object' && !Array.isArray(ref) ? { ...ref } : {};
   }
+  function nativeHostServices() {
+    const services = resolveDshHostServices(ctx);
+    const registry = services.workspaceRegistry;
+    if (!registry || typeof registry.resolveBySession === 'function') return services;
+    // DSH 0.3 has no workspaceRegistry.resolveBySession. Its membership truth
+    // is the workspace's sessionIds/canonical directory, which the existing
+    // c-mood workspace adapter already validates. Expose only that public
+    // resolution as the capability the native adapter expects; archive
+    // access and all Session/Agent services remain the Host's own objects.
+    return {
+      ...services,
+      workspaceRegistry: {
+        resolveBySession: async (sessionId) => {
+          const workspace = await cMoodWorkspaces.forSession({ id: sessionId });
+          return workspace?.registryId ? { id: workspace.registryId } : undefined;
+        },
+        get archivedSessionIds() { return registry.archivedSessionIds; },
+      },
+    };
+  }
   const contactChannelRegistry = createGChannelRegistry({
     local: createLocalReminderCenterAdapter({ now: () => Date.now() }),
-    native: createDshSessionNoticeAdapter({ ctx, now: () => Date.now() }),
+    native: createDshSessionNoticeAdapter({ getServices: async () => nativeHostServices(), now: () => Date.now() }),
   });
   function currentContactProviders() {
     try {

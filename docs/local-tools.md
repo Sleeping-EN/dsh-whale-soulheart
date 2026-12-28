@@ -73,6 +73,6 @@ node scripts/check-extension.mjs .\my-extension.json
 ## 边界
 
 - 本地工具提供 **JSON 文件 + CLI + 本地 Web 图形入口**。图形入口覆盖初始化、常用字段编辑与备份恢复；`import / export` 等仍用 CLI。不要公开本机 `rhythm.json` 或带随机访问地址的 UI 链接。
-- 不修改 A–H 业务、不执行自定义模块、不接触 DSH 宿主任务或 Session/记忆。Phase 0 仍保持关闭。
+- 不修改 A–J 模块业务、不执行自定义模块、不接触 DSH 宿主任务或 Session/记忆。
 - `set` 是显式的用户操作，不是自动心跳或 Agent 自行修改。`read` 输出含用户数据，请勿把私人文件贴进 Issue。
 - 已知别名/外部编辑边界见[并发安全边界（仓库历史）](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/candidate-4.0-write-and-rpc-boundary.md)与[Release Readiness 报告（仓库历史）](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/candidate-4.0.0-release-readiness.md)，需联网。

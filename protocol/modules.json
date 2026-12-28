@@ -153,8 +153,8 @@
         "en": "Diary"
       },
       "summary": {
-        "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。4.10新增自主生活日记草稿：先保存在草稿区，用户确认后才经 F 落账，不增加第二份回顾预约。 4.11.0 仅可按用户选择引用日记，不默认复制；适配回滚不删除迁移后新增的日记。",
-        "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. The 4.10 release adds life diary drafts: kept as a draft first and written through F only after owner confirmation, with no second review appointment. The 4.11.0 release may reference diary entries only when the user selects them; nothing is copied by default and adaptation rollback never deletes diaries added after the migration."
+        "zh": "本地 F 日记：预览确认的新增、修订、追加理解、查询、删除、导出与受众隔离；手动入口离线可用，模型与自主入口默认关闭且需单独授权。自主生活日记草稿确认后才经 F 落账，不增加第二份回顾预约。4.14 候选新增受控 H sourceRefs 与只读来源状态（最新/已纠正/已删除/不可用/未知）；引用不是日记血缘、不扩大访问，也不自动调用模型或写入 H。",
+        "en": "Local F diary: previewed/confirmed add, revise, append understanding, query, delete, export and audience isolation; the manual path works offline, while model and autonomous entry points are off by default and separately authorized. Autonomy diary drafts are written through F only after owner confirmation, with no second review appointment. The 4.14 candidate adds bounded H sourceRefs and read-only source status (fresh, corrected, deleted, unavailable, unknown); references are not diary ancestry, do not widen access, and do not call a model or write H automatically."
       },
       "state": "documented",
       "capabilityStage": "implemented",
@@ -179,8 +179,8 @@
         "en": "Proactive communication"
       },
       "summary": {
-        "zh": "第一阶段本地提醒（默认关闭）：只读取用户已确认的 F 定时回顾元数据并在插件内提醒中心显示；支持用户授权、静默、日周上限、最短间隔、延后/丢弃与去重，提供合成候选的本地决策接口；仅打开/刷新可见，无外部送达、后台唤醒或生产模型调用。4.10接收带来源的 J 学习分享候选，仍走同一本地提醒中心与静默/频率/去重规则；来源撤回可撤下候选。 4.11.0 迁移不恢复主动沟通授权、频率规则或队列。",
-        "en": "Phase 1 local reminders (off by default): reads only metadata of confirmed F timed reviews for the in-plugin reminder centre; supports explicit authorization, quiet modes, daily/weekly caps, minimum interval, delay/drop and dedupe, plus a local synthetic-candidate decision interface. Visible only on open/refresh; no external delivery, background wake or production model call. The 4.10 release accepts sourced J-learning share candidates through the same local reminder centre and quiet/pacing/dedupe rules; revoked sources can withdraw them. 4.11.0 migration never restores proactive-communication authorization, frequency rules or queues."
+        "zh": "原有本地提醒中心默认关闭，读取已确认的 F 定时回顾元数据、J 学习分享候选与 E 日期节点，支持授权、静默、日周上限、最短间隔、去重、暂停与停止；只在打开或刷新后可见，不外部投递或调用生产模型。4.14 候选另设独立 g-contact 策略与候选账本：在单独授权后可选插件内本地提醒中心或原生 DSH 会话通知（带插件来源的 user-role 上下文/回合触发，唤醒目标 Agent；不是助手回复、不是人类输入，flush 只证明收件箱持久化，无已读回执或撤回保证，目标回复仍需目标模型）；支持受限来源开关、有限短句/表单、隐藏决策与规则回退、候选/回执/未知状态；旧授权不迁移，V03 等真实 Host 验收待 QA。",
+        "en": "The legacy local-reminder centre is off by default and reads confirmed F timed-review metadata, J learning-share candidates and E date nodes, with authorization, quiet modes, daily/weekly caps, minimum interval, dedupe, pause and stop; it is visible only on open/refresh, with no external delivery or production-model calls. The 4.14 candidate adds a separate g-contact policy and candidate ledger: after separate authorization it can choose the in-plugin local reminder centre or a native DSH session notice (plugin-sourced user-role context/turn trigger that wakes the target Agent; not an assistant reply or human input, flush only proves inbox persistence, no read receipt or retraction guarantee, and the reply still needs the target model); bounded source toggles, finite phrases/forms, hidden decisions with rules fallback, and candidate/receipt/unknown states are supported. Old grants are not migrated, and real-Host acceptance such as V03 is pending QA."
       },
       "state": "documented",
       "capabilityStage": "partial",
@@ -201,8 +201,8 @@
         "en": "Memory management & long-term understanding"
       },
       "summary": {
-        "zh": "4.8.0 H 第一阶段（部分实现）：原生 H 离线管理、显式查询、独立授权、受控加强与用户选定旧副本导入；自动注入、模型调用与主动投递默认关闭，实时同步与完整知识库未接入。4.10只允许在单独许可下读取摘要作为选择上下文，不复制正文、不自动写入或删除。 4.11.0 允许用户在明确授权下选择已确认记忆作为个体档案样本，并沿用工作区、主体、受众、历史、墓碑与恢复约束；不迁移 H 授权，旧快照不复活删除或撤权内容。",
-        "en": "4.8.0 H phase 1 (partial): native H offline management, explicit query, separate authorization, controlled reinforcement and user-selected legacy copy import; automatic injection, model calls and proactive delivery are off by default, and live sync and a complete knowledge base are not connected. The 4.10 release may read a summary as optional selection context only under separate consent; no body copy and no automatic write/delete. The 4.11.0 release lets the user select confirmed memories as individual-archive samples under explicit authorization, preserving workspace, subject, audience, history, tombstone and recovery constraints; H grants are never migrated and old snapshots never resurrect deleted or revoked content."
+        "zh": "原生本地 SQLite 记忆（schema v1，增量表）默认不自动注入、模型调用或主动投递；提供手动管理、显式查询、独立授权与真实 grants、受控加强、删除/恢复、旧副本导入及批次撤销，H-0/H-1 为包外研究原型，完整知识库未接入。4.14 候选新增稳定人物/别名、显式主人/Agent 绑定、原话/主张角色、多视角（中性/回忆/日记/引用）、预览确认纠正与版本历史、合成陈旧抑制及来源/撤权失效；旧摘要保持主体待确认，不自动回填；真实模型措辞、跨会话采样与真实上下文压缩尚未验证。",
+        "en": "Native local SQLite memory (schema v1 with additive tables) has automatic injection, model calls and proactive delivery off by default; it provides manual management, explicit queries, separate authorization and real grants, controlled reinforcement, deletion/recovery, legacy copy import and batch undo, with H-0/H-1 as out-of-package research prototypes and no complete knowledge base connected. The 4.14 candidate adds stable people/aliases, explicit owner/Agent bindings, utterances/claim roles, multiple perspectives (neutral/recall/diary/quote), preview-confirmed corrections and version history, stale-synthesis suppression, and source/revocation invalidation; legacy summaries remain subject-unconfirmed and are not backfilled, and real-model phrasing, cross-session sampling and real context compaction are unverified."
       },
       "state": "documented",
       "capabilityStage": "partial",

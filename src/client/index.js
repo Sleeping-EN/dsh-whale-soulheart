@@ -195,12 +195,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'error.settings-update-failed': '无法更新 Soulheart 设置。',
         'error.generic': '操作没有完成。',
         'scope.title': '现在可以做什么',
-        'scope.one': '查看真实作息、心跳、C 心情与 A–H 模块状态',
-        'scope.two': '在预览与确认后保存作息、心情等设置，并保留可撤销的历史',
+        'scope.one': '查看真实作息、心跳、C 心情、A–J 模块与 H/F 的显式状态',
+        'scope.two': '在预览与确认后保存作息、心情、H/F/G 等显式设置，并保留可撤销的历史',
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '不接真实 H 记忆、F 日记正文或 G 主动消息',
+        'limits.two': '4.14 候选版为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -1061,12 +1061,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'error.settings-update-failed': 'The Soulheart settings could not be updated.',
         'error.generic': 'The action did not complete.',
         'scope.title': 'What you can do now',
-        'scope.one': 'Inspect real routine, heartbeat, C mood and A–H module status',
-        'scope.two': 'Preview and confirm routine and mood changes, keeping reversible history',
+        'scope.one': 'Inspect real routine, heartbeat, C mood, A–J modules and explicit H/F state',
+        'scope.two': 'Preview and confirm routine, mood and explicit H/F/G settings, keeping reversible history',
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'No real H memory, F diary body or G proactive messages',
+        'limits.two': 'The 4.14 candidate gives H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',
@@ -1882,6 +1882,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 .soulheart-guide-subhead{margin:16px 0 6px;font-size:14px;line-height:1.4;font-weight:650}
 .soulheart-guide-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;line-height:1.55}
 .soulheart-guide-textarea{width:100%;min-height:96px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:9px 11px;font:inherit;font-size:12px;line-height:1.55;resize:vertical}
+.soulheart-scope-banner{margin:18px 0 0}
+.soulheart-scope-picker{margin-top:10px}
+.soulheart-source-badge{align-items:center;margin:0 6px 0 0}
+.soulheart-source-corrected,.soulheart-source-deleted{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary)}
+.soulheart-source-unavailable,.soulheart-source-unknown{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary)}
+.soulheart-source-fresh{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary)}
 @media (max-width:480px){.soulheart-guide-banner{align-items:stretch}.soulheart-guide-sections{gap:4px}.soulheart-guide-sections button{flex:1 1 auto}.soulheart-guide-row>.soulheart-input{flex-basis:100%}}
 `;
 
@@ -4778,6 +4784,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [editingId, setEditingId] = React.useState('');
       const [reflectId, setReflectId] = React.useState('');
       const [timedMinutes, setTimedMinutes] = React.useState(30);
+      const [query, setQuery] = React.useState('');
+      const [searchResults, setSearchResults] = React.useState(null);
       async function load(next = audience) {
         setLoading(true); setError('');
         try {
@@ -4789,7 +4797,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
         finally { setLoading(false); }
       }
-      React.useEffect(() => { void load(audience); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
+      React.useEffect(() => { setSearchResults(null); void load(audience); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
       async function run(task) {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -4902,6 +4910,34 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           await load(audience);
         });
       }
+      async function searchDiary() {
+        await run(async () => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          if (!query.trim()) { setSearchResults(null); setNotice(L('请输入搜索关键词。', 'Enter a search keyword.')); return; }
+          const result = await call('diary.search', { ...fields, query: query.trim() });
+          if (!result?.ok) { setSearchResults(null); setError(result?.code || 'diary-search-failed'); return; }
+          setSearchResults(Array.isArray(result.matches) ? result.matches : []);
+          setNotice(L(`当前受众命中 ${result.matches?.length ?? 0} 条。`, `${result.matches?.length ?? 0} match(es) for this audience.`));
+        });
+      }
+      const sourceStatusNotices = {
+        fresh: L('来源有效', 'Source valid'),
+        corrected: L('来源已修正，请核对', 'Source was corrected; please verify'),
+        deleted: L('来源已删除', 'Source was deleted'),
+        unavailable: L('来源当前不可用', 'Source is currently unavailable'),
+        unknown: L('无法核对', 'Source cannot be verified'),
+      };
+      function sourceStatusBadge(entry) {
+        const refs = Array.isArray(entry?.sourceRefs) ? entry.sourceRefs : [];
+        if (refs.length === 0) return null;
+        const status = Object.prototype.hasOwnProperty.call(sourceStatusNotices, entry?.sourceStatus) ? entry.sourceStatus : 'unknown';
+        return h('div', { className: 'soulheart-source-footnote', 'data-source-status': status },
+          h('span', { className: `soulheart-pill soulheart-source-badge soulheart-source-${status}` }, sourceStatusNotices[status]),
+          h('details', null,
+            h('summary', null, L(`来源引用（${refs.length} 条）`, `Source references (${refs.length})`)),
+            ...refs.map((ref, index) => h('p', { key: index, className: 'soulheart-source-footnote' },
+              `${ref?.kind ?? L('未知来源类型', 'unknown kind')}${ref?.id ? ` · ${L('标识', 'id')} ${ref.id}` : ''}${ref?.versionNo !== undefined ? ` · ${L('版本', 'version')} ${ref.versionNo}` : ''}${ref?.contentHash ? ` · ${L('内容摘要', 'content hash')} ${String(ref.contentHash).slice(0, 12)}…` : ''}`))));
+      }
       const entries = view?.entries ?? [];
       return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-diary', 'aria-labelledby': 'soulheart-tab-button-diary' },
         h('h2', { className: 'soulheart-section-title' }, L('F 日记', 'F diary')),
@@ -4910,7 +4946,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         h('section', { className: 'soulheart-source-card' },
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
-          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); } }),
+          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); setSearchResults(null); } }),
           h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
             ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`)
             : noScope),
@@ -4940,7 +4976,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         review ? h('section', { className: 'soulheart-source-card', role: 'status' },
           h('h3', { className: 'soulheart-source-title' }, L('只回顾（未写入）', 'Review only (not written)')),
           h('p', { className: 'soulheart-source-copy' }, review.body),
-          h('p', { className: 'soulheart-source-footnote' }, `${review.perspective} · ${review.author} · rev ${review.revision}`)) : null,
+          h('p', { className: 'soulheart-source-footnote' }, `${review.perspective} · ${review.author} · rev ${review.revision}`),
+          sourceStatusBadge(review)) : null,
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('定时回顾（单列授权）', 'Timed review (separate authorization)')),
           h('p', { className: 'soulheart-source-copy' }, L('只保存到点提醒；不会自动写正文，也不会唤醒模型。到期提醒只在本 Host 作用域可见。', 'Only a due-time reminder is saved; nothing is written automatically and no model is woken. The reminder is visible only in this Host scope.')),
@@ -4958,12 +4995,23 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: exportBackup }, L('导出备份', 'Export backup')),
             h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-backup-file' }, L('选择备份文件恢复…', 'Choose backup file to restore…'))),
           h('input', { id: 'soulheart-diary-backup-file', type: 'file', accept: '.json,application/json', className: 'soulheart-input', onChange: previewBackupRestore })),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('显式搜索（当前受众）', 'Explicit search (current audience)')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-query' }, L('关键词', 'Query')),
+          h('div', { className: 'soulheart-actions' },
+            h('input', { id: 'soulheart-diary-query', className: 'soulheart-input', value: query, onChange: (e) => setQuery(e.target.value) }),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: searchDiary }, L('搜索当前受众日记', 'Search this audience’s diary'))),
+          ...(Array.isArray(searchResults) ? searchResults.map((entry) => h('article', { key: `search-${entry.id}`, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, entry.body),
+            h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision}`),
+            sourceStatusBadge(entry))) : [])),
         h('h3', { className: 'soulheart-source-title' }, L('当前受众可读的日记', 'Diary entries visible to this audience')),
         loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取…', 'Loading…')) : null,
         !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,
         ...entries.map((entry) => h('article', { className: 'soulheart-source-card', key: entry.id },
           h('p', { className: 'soulheart-source-copy' }, entry.body),
           h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${entry.audience.join(', ')}${entry.parentId ? ' · ↳ ' + entry.parentId : ''}`),
+          sourceStatusBadge(entry),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => reviewEntry(entry) }, L('只回顾（不写）', 'Review only (no write)')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setEditingId(entry.id); setReflectId(''); setPerspective(entry.perspective); setBody(entry.body); setPreview(null); setReview(null); setNotice(L('正在修订；确认前不会写盘。', 'Revising; nothing is written until confirm.')); } }, L('修订…', 'Revise…')),
@@ -5136,6 +5184,260 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     function gClockText(value) {
       const match = /^(\d{1,2}):(\d{2})$/.exec(String(value).trim());
       return match && Number(match[1]) <= 23 && Number(match[2]) <= 59 ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
+    }
+
+    function scopeLivenessLabel(value, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      switch (value) {
+        case 'live': return L('live（在线）', 'live');
+        case 'persisted': return L('saved（已保存）', 'saved (persisted)');
+        case 'missing': return L('missing（缺失）', 'missing');
+        case 'unavailable': return L('unavailable（不可用）', 'unavailable');
+        case 'unknown': return L('unknown（未知）', 'unknown');
+        default: return L('unknown（未知）', 'unknown');
+      }
+    }
+
+    function scopeFailureTitle(code, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const map = {
+        'scope-unbound': L('尚未确认工作区绑定', 'No confirmed workspace binding'),
+        'scope-required': L('缺少工作区或会话', 'Workspace or session is required'),
+        'scope-stale': L('已确认的绑定已失效', 'The confirmed binding is stale'),
+        'workspace-not-registered': L('工作区未登记', 'Workspace is not registered'),
+        'session-not-registered': L('会话不属于该工作区', 'Session is not registered to this workspace'),
+        'session-unavailable': L('会话当前不可用', 'Session is unavailable'),
+        'binding-changed': L('绑定的作用域已改变', 'The binding changed'),
+        'registry-unavailable': L('Host 工作区注册表不可用', 'The Host workspace registry is unavailable'),
+        'bindings-invalid': L('本地绑定记录无效，未被采用', 'Stored binding state is invalid and is not used'),
+        'multiple-scopes': L('存在多个可用工作区或会话', 'Multiple valid scopes exist'),
+        'selection-write-failed': L('绑定写入失败，原绑定保持不变', 'The binding could not be saved; the old binding is unchanged'),
+        'workspace-directory-unmatched': L('Host 默认目录不对应任何已登记工作区', 'The Host default directory matches no registered workspace'),
+        'current-context-mismatch': L('Host 当前上下文与已确认绑定不同', 'The Host current context differs from the confirmed binding'),
+      };
+      return map[code] ?? L('作用域操作失败', 'Scope operation failed');
+    }
+
+    function scopeFailureReason(code, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const map = {
+        'confirmation-required': L('需要你明确选择并确认', 'requires your explicit choice and confirmation'),
+        'multiple-valid-scopes': L('多个有效选择需要手动挑选', 'multiple valid choices must be selected manually'),
+        'no-registered-workspace': L('没有已登记的工作区', 'no registered workspace'),
+        'no-selection': L('尚未选择', 'nothing selected'),
+        'selection-required': L('尚未选择工作区', 'no workspace selected'),
+        'session-missing': L('会话缺失', 'the session is missing'),
+        'session-not-bound': L('未绑定会话', 'no session is bound'),
+        'session-unavailable': L('会话不可用', 'the session is unavailable'),
+        'current-context-mismatch': L('仅提示差异，不会自动切换', 'difference noted only; nothing switches automatically'),
+        'default-directory-unmatched': L('默认目录未匹配到工作区', 'the default directory did not match a workspace'),
+        'default-directory-unregistered': L('默认目录未登记', 'the default directory is unregistered'),
+        'default-directory-unresolved': L('默认目录无法解析', 'the default directory could not be resolved'),
+        'default-directory-workspace-unmapped': L('默认目录没有工作区映射', 'the default directory has no workspace mapping'),
+      };
+      return map[code] ?? code ?? '';
+    }
+
+    function scopeNextActionLabel(action, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const map = {
+        redetect: L('重新检测', 're-detect'),
+        'choose-workspace': L('选择工作区', 'choose a workspace'),
+        'choose-session': L('选择会话', 'choose a session'),
+        'confirm-binding': L('确认绑定', 'confirm the binding'),
+        'register-workspace': L('先在 DSH 注册工作区', 'register a workspace in DSH first'),
+        'repair-registry': L('修复工作区注册表/绑定文件后重试', 'repair the workspace registry/bindings and retry'),
+        retry: L('稍后重试', 'retry later'),
+      };
+      return map[action] ?? String(action);
+    }
+
+    function ScopeBanner({ t, lang, data, call, onSnapshot, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const WORKSPACE_ONLY = '__soulheart_workspace_only__';
+      const status = data?.scopeStatus ?? null;
+      const revision = status?.revision ?? null;
+      const candidates = Array.isArray(status?.candidates) ? status.candidates : [];
+      const warnings = Array.isArray(status?.warnings) ? status.warnings : [];
+      const binding = status?.binding ?? null;
+      const failure = status?.failure ?? null;
+      const needsAttention = Boolean(status) && (status.status !== 'bound' || Boolean(failure) || warnings.length > 0);
+      const [workspaceId, setWorkspaceId] = React.useState('');
+      const [sessionChoice, setSessionChoice] = React.useState('');
+      const [pickerOpen, setPickerOpen] = React.useState(false);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [detectMessage, setDetectMessage] = React.useState('');
+      const [unbindArm, setUnbindArm] = React.useState(false);
+      const seqRef = React.useRef(0);
+      const revisionRef = React.useRef(revision);
+      revisionRef.current = revision;
+      React.useEffect(() => {
+        // A changed binding revision invalidates any in-flight picker action and
+        // any selection that was only valid for the previous snapshot. Nothing
+        // is auto-selected.
+        seqRef.current += 1;
+        setWorkspaceId(''); setSessionChoice(''); setUnbindArm(false);
+        setError(''); setBusy(false);
+      }, [revision]);
+      React.useEffect(() => {
+        if (workspaceId && !candidates.some((item) => item?.workspaceId === workspaceId)) {
+          setWorkspaceId(''); setSessionChoice('');
+        }
+      }, [revision, workspaceId]);
+      if (!data) return null;
+      if (!status) {
+        return h('section', { id: 'soulheart-scope-banner', className: 'soulheart-source-card soulheart-scope-banner', role: 'region', 'aria-label': L('可信工作区绑定', 'Trusted workspace binding') },
+          h('h2', { className: 'soulheart-source-title' }, L('可信作用域绑定', 'Trusted scope binding')),
+          h('p', { className: 'soulheart-source-copy', role: 'status' }, L('此 Host 没有返回作用域绑定状态；不能假定已绑定，也不会回退到 4.13 的默认目录。请刷新或检查 Host。', 'This Host did not report scope-binding status. A binding is not assumed and there is no fallback to the 4.13 default directory. Refresh or check the Host.')),
+          typeof onRefresh === 'function' ? h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: () => onRefresh() }, L('刷新', 'Refresh'))) : null);
+      }
+      const selectedWorkspace = candidates.find((item) => item?.workspaceId === workspaceId) ?? null;
+      const sessions = Array.isArray(selectedWorkspace?.sessions) ? selectedWorkspace.sessions : [];
+      const selectableSessions = sessions.filter((item) => item?.selectable === true || (item?.selectable === undefined && !item?.failure));
+      const workspaceOnlyAllowed = Boolean(selectedWorkspace) && selectableSessions.length === 0;
+      const canConfirm = Boolean(selectedWorkspace) && Boolean(sessionChoice)
+        && (sessionChoice !== WORKSPACE_ONLY || workspaceOnlyAllowed);
+      async function refreshSnapshot() {
+        const snapshot = await call('snapshot');
+        if (snapshot) onSnapshot(snapshot);
+      }
+      async function run(task) {
+        if (busy) return;
+        const seq = seqRef.current;
+        setBusy(true); setError(''); setNotice(''); setDetectMessage('');
+        try { await task(seq); } catch (err) {
+          if (seq === seqRef.current) setError(err instanceof Error ? err.message : String(err));
+        } finally { if (seq === seqRef.current) setBusy(false); }
+      }
+      async function redetect() {
+        await run(async (seq) => {
+          const result = await call('scope.detect', {});
+          if (seq !== seqRef.current) return;
+          if (result?.ok) {
+            const suggestion = result.suggestion ?? null;
+            setDetectMessage(suggestion
+              ? L(`重新检测完成。Host 建议：${suggestion.workspaceName || L('未命名工作区', 'unnamed workspace')}${suggestion.sessionName ? ` / ${suggestion.sessionName}` : ''}。请在下方手动选择并确认；不会自动绑定。`, `Re-detected. Host suggestion: ${suggestion.workspaceName || 'unnamed workspace'}${suggestion.sessionName ? ` / ${suggestion.sessionName}` : ''}. Choose it manually below and confirm; nothing is auto-bound.`)
+              : L('重新检测完成。请从下方手动选择并确认；不会自动绑定。', 'Re-detected. Choose manually below and confirm; nothing is auto-bound.'));
+          } else {
+            const code = result?.failure?.code ?? result?.code;
+            const reason = result?.failure?.reason;
+            setError(`${scopeFailureTitle(code, lang)} · ${scopeFailureReason(reason, lang)}${code ? `（${code}${reason ? ` / ${reason}` : ''}）` : ''}`);
+          }
+          await refreshSnapshot();
+        });
+      }
+      async function confirmScope() {
+        if (!selectedWorkspace || !sessionChoice) return;
+        if (sessionChoice === WORKSPACE_ONLY && !workspaceOnlyAllowed) return;
+        await run(async (seq) => {
+          const payload = sessionChoice === WORKSPACE_ONLY
+            ? { workspaceId: selectedWorkspace.workspaceId }
+            : { workspaceId: selectedWorkspace.workspaceId, sessionId: sessionChoice.slice('session:'.length) };
+          const result = await call('scope.confirm', payload);
+          if (seq !== seqRef.current) return;
+          if (!result?.ok) {
+            const code = result?.failure?.code ?? result?.code;
+            const reason = result?.failure?.reason;
+            setError(`${scopeFailureTitle(code, lang)} · ${scopeFailureReason(reason, lang)}${code ? `（${code}${reason ? ` / ${reason}` : ''}）` : ''}`);
+            return;
+          }
+          setNotice(sessionChoice === WORKSPACE_ONLY
+            ? L('已确认仅工作区绑定。绑定只解决定位，不授予任何权限，也不会删除数据。', 'Workspace-only binding confirmed. A binding only locates a target; it grants no permission and deletes no data.')
+            : L('已确认工作区与会话绑定。绑定只解决定位，不授予任何权限，也不会删除数据。', 'Workspace and session binding confirmed. A binding only locates a target; it grants no permission and deletes no data.'));
+          await refreshSnapshot();
+        });
+      }
+      async function unbindScope() {
+        if (!unbindArm) { setUnbindArm(true); return; }
+        await run(async (seq) => {
+          const result = await call('scope.unbind', {});
+          if (seq !== seqRef.current) return;
+          if (!result?.ok) {
+            const code = result?.failure?.code ?? result?.code;
+            setError(`${scopeFailureTitle(code, lang)}${code ? `（${code}）` : ''}`);
+            return;
+          }
+          setUnbindArm(false);
+          setNotice(L('已解除作用域绑定。绑定只是定位；不会删除日记、记忆、候选或任何数据。请重新选择并确认后才能使用依赖会话的功能。', 'Scope binding removed. A binding is only a locator; no diary, memory, candidate or other data is deleted. Session-scoped features need a fresh selection and confirmation.'));
+          await refreshSnapshot();
+        });
+      }
+      const bindingWorkspace = binding?.workspaceName || binding?.title || L('未命名工作区', 'unnamed workspace');
+      const bindingSession = binding?.sessionBound || binding?.sessionId
+        ? `${binding.sessionName || binding.sessionLabel || L('会话名称未提供', 'session name not provided')} · ${scopeLivenessLabel(binding.sessionAvailability ?? 'unknown', lang)}`
+        : L('仅工作区（未绑定会话）', 'workspace only (no session bound)');
+      const showPicker = !binding || needsAttention || pickerOpen;
+      return h('section', {
+        id: 'soulheart-scope-banner', className: 'soulheart-source-card soulheart-scope-banner', role: 'region',
+        'aria-label': L('可信工作区绑定', 'Trusted workspace binding'), 'data-scope-status': status.status ?? 'unknown',
+      },
+        h('div', { className: 'soulheart-source-head' },
+          h('h2', { className: 'soulheart-source-title' }, L('可信作用域绑定（Q498）', 'Trusted scope binding (Q498)')),
+          h('span', { className: 'soulheart-pill' }, status.status === 'bound' && !failure ? L('已绑定', 'bound') : L('需要处理', 'needs attention'))),
+        h('p', { className: 'soulheart-source-copy' },
+          binding
+            ? L(`当前绑定：工作区「${bindingWorkspace}」 · 会话「${bindingSession}」`, `Current binding: workspace “${bindingWorkspace}” · session “${bindingSession}”`)
+            : L('当前没有已确认的作用域绑定。不会猜默认目录、不会自动选第一项，也不会回退到 4.13 的默认目录；请重新检测并手动确认。', 'No confirmed scope binding. The default directory is not guessed, the first candidate is not auto-picked, and there is no 4.13 default-directory fallback; re-detect and confirm manually.')),
+        binding && binding.valid === false
+          ? h('p', { className: 'soulheart-source-copy', role: 'alert' }, L('当前绑定已失效，不能继续用于读取或提交；请重新检测并确认。', 'The current binding is stale and cannot be used for reading or submitting; re-detect and confirm.'))
+          : null,
+        failure ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' },
+          `${scopeFailureTitle(failure.code, lang)} · ${scopeFailureReason(failure.reason, lang)}${failure.code ? `（${failure.code}${failure.reason ? ` / ${failure.reason}` : ''}）` : ''}`) : null,
+        failure && Array.isArray(failure.nextActions) && failure.nextActions.length > 0
+          ? h('p', { className: 'soulheart-source-footnote' }, L('下一步：', 'Next actions: ') + failure.nextActions.map((action) => scopeNextActionLabel(action, lang)).join(' → '))
+          : null,
+        ...warnings.map((warning, index) => h('p', { key: `scope-warning-${index}`, className: 'soulheart-source-footnote', role: 'status' },
+          `${scopeFailureTitle(warning.code, lang)}（${warning.code || 'warning'}${warning.reason ? ` / ${warning.reason}` : ''}）${Array.isArray(warning.nextActions) && warning.nextActions.length ? ' · ' + L('下一步：', 'Next: ') + warning.nextActions.map((action) => scopeNextActionLabel(action, lang)).join(' → ') : ''}`)),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        detectMessage ? h('div', { className: 'soulheart-message', role: 'status' }, detectMessage) : null,
+        h('p', { className: 'soulheart-source-footnote' }, L('绑定只解决定位，不授予权限；读取与提交时 Host 会再次复核工作区成员关系与会话归属。更改绑定后，依赖该作用域的预览、草稿和结果会被清除。', 'A binding only locates a target and grants no permission; the Host re-checks workspace membership and session ownership on every read and submit. Changing the binding clears dependent previews, drafts and results.')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-scope-redetect', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: redetect }, L('重新检测', 'Re-detect')),
+          !needsAttention && binding ? h('button', { type: 'button', id: 'soulheart-scope-change', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPickerOpen((open) => !open) }, pickerOpen ? L('收起更改绑定', 'Hide binding choices') : L('更改绑定…', 'Change binding…')) : null,
+          binding ? (unbindArm
+            ? h('span', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-scope-unbind-confirm', className: 'soulheart-button', disabled: busy, onClick: unbindScope }, L('确认解除绑定', 'Confirm remove binding')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setUnbindArm(false) }, L('取消', 'Cancel')))
+            : h('button', { type: 'button', id: 'soulheart-scope-unbind', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: unbindScope }, L('解除绑定…', 'Remove binding…'))
+          ) : null),
+        showPicker ? h('div', { id: 'soulheart-scope-picker', className: 'soulheart-scope-picker' },
+          h('div', { className: 'soulheart-grid' },
+            h('div', null,
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-workspace' }, L('选择已登记的工作区（不会自动选中）', 'Choose a registered workspace (never auto-selected)')),
+              h('select', {
+                id: 'soulheart-scope-workspace', className: 'soulheart-input', value: workspaceId, disabled: busy,
+                onChange: (event) => { const value = event.target.value; setWorkspaceId(value); setSessionChoice(''); setNotice(''); setError(''); setDetectMessage(''); setUnbindArm(false); },
+              },
+                h('option', { value: '' }, candidates.length > 0 ? L('请选择工作区…', 'Choose a workspace…') : L('没有可选的已登记工作区', 'No registered workspace to choose')),
+                ...candidates.map((workspace) => h('option', { key: workspace.workspaceId, value: workspace.workspaceId },
+                  workspace.workspaceName || workspace.title || L('未命名工作区', 'unnamed workspace')))),
+              candidates.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('Host 未列出任何已登记工作区。请先在 DSH 注册工作区，再点“重新检测”确认；不会使用默认目录代替。', 'The Host listed no registered workspaces. Register one in DSH, then re-detect and confirm; the default directory is never used as a substitute.')) : null),
+            h('div', null,
+              h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-session' }, L('选择该工作区的会话', 'Choose a session in this workspace')),
+              h('select', {
+                id: 'soulheart-scope-session', className: 'soulheart-input', value: sessionChoice, disabled: busy || !selectedWorkspace,
+                onChange: (event) => { setSessionChoice(event.target.value); setNotice(''); setError(''); setDetectMessage(''); setUnbindArm(false); },
+              },
+                h('option', { value: '' }, selectedWorkspace ? L('请选择会话…', 'Choose a session…') : L('先选择工作区', 'Choose a workspace first')),
+                ...sessions.map((session) => h('option', {
+                  key: session.sessionId, value: `session:${session.sessionId}`, disabled: session.selectable === false,
+                }, `${session.label || session.sessionName || L('会话', 'Session')} · ${scopeLivenessLabel(session.availability, lang)}${session.selectable === false ? ` · ${L('不可选', 'not selectable')}` : ''}`)),
+                workspaceOnlyAllowed ? h('option', { value: WORKSPACE_ONLY }, L('仅工作区（无会话，no session）', 'Workspace only (no session)')) : null),
+              selectedWorkspace && sessions.length === 0
+                ? h('p', { className: 'soulheart-source-footnote' }, L('该工作区没有已登记会话（或没有可选会话）；如需仅工作区绑定，请在上方显式选择“仅工作区（无会话）”。', 'This workspace has no registered (or no selectable) session. To bind workspace-only, explicitly choose “Workspace only (no session)” above.'))
+                : selectedWorkspace && sessions.length > 0 && selectableSessions.length === 0
+                  ? h('p', { className: 'soulheart-source-footnote' }, L('该工作区的会话当前都不可选；如需仅工作区绑定，请显式选择“仅工作区（无会话）”。', 'No session in this workspace is selectable. To bind workspace-only, explicitly choose “Workspace only (no session)”.'))
+                  : null),
+          ),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-scope-confirm', className: 'soulheart-button', disabled: busy || !canConfirm, onClick: confirmScope }, L('确认并保存绑定', 'Confirm and save binding')),
+            h('span', { className: 'soulheart-source-footnote' }, canConfirm
+              ? L('将只保存工作区与会话的定位；不会启用 G/H 或授予任何权限。', 'Only the workspace/session locator is saved; it enables nothing in G/H and grants no permission.')
+              : L('必须显式选择工作区与会话（或显式选择“仅工作区”）后，确认按钮才可用。', 'Choose a workspace and session (or explicitly choose workspace-only) before confirming.'))) ) : null);
     }
 
     function GProactivePanel({ t, lang, data, call, onRefresh, onGo }) {
@@ -5375,7 +5677,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setStopArm(true) }, L('立即停止 G…', 'Stop G now…'))) : null),
           stopArm ? h('p', { className: 'soulheart-source-copy' }, L('停止会撤销 G 的授权、隐藏旧提醒并让排队项作废；不会取消你在 F 里的预约。', 'Stopping revokes G authorization, hides old reminders and invalidates queued items; it does not cancel F appointments.')) : null) : null,
         h('section', { className: 'soulheart-source-card' },
-          h('h3', { className: 'soulheart-source-title' }, L('本地提醒中心', 'Local reminder centre')),
+          h('h3', { className: 'soulheart-source-title' }, L('旧版 G 本地提醒中心（F 定时回顾 / 日期纪念日）', 'Legacy G local reminder centre (F timed review / dates)')),
           h('p', { className: 'soulheart-source-copy' }, L('只显示最小提醒：F 日记回顾到期元数据，以及已单独授权的日期/纪念日提醒。不复制日记正文；日期提醒只使用来源给出的安全标题与摘要，隐藏事件只显示通用“纪念日提醒”。打开或刷新才会出现；当前没有后台或系统通知通道。', 'Shows only minimal reminders: F diary review due metadata and separately authorized date/anniversary reminders. Diary bodies are never copied; date reminders use only the safe source title/summary, and hidden events show only the generic “Anniversary reminder” text. It appears only after opening/refreshing; there is no background or desktop notification channel.')),
           reminders.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无本地提醒。', 'No local reminders right now.')) : null,
           ...reminders.map((reminder) => {
@@ -5442,7 +5744,1167 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           events.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无结果记录。', 'No results recorded yet.')) : null,
           ...events.map((item, index) => h('p', { key: `${item.atUtcMs}-${index}`, className: 'soulheart-source-footnote' },
             `${formatDateTime(item.atUtcMs, lang)} · ${outcomeLabels[item.outcome] || item.outcome || '—'} · ${item.reason || '—'}${Number.isFinite(item.retryAtUtcMs) ? ' · ' + L('下次可重试 ', 'next retry ') + formatDateTime(item.retryAtUtcMs, lang) : ''}`)),
-          view?.summary ? h('p', { className: 'soulheart-source-footnote' }, view.summary) : null));
+          view?.summary ? h('p', { className: 'soulheart-source-footnote' }, view.summary) : null),
+        h(GContactPanel, { t, lang, data, call, onRefresh }),
+        h(GEvaluationPanel, { t, lang, data, call, onRefresh }));
+    }
+
+    function gContactDraftFromPolicy(policy, lang) {
+      const sources = policy?.sources && typeof policy.sources === 'object' ? policy.sources : {};
+      const schedule = policy?.schedule && typeof policy.schedule === 'object' ? policy.schedule : {};
+      const quiet = schedule.quiet && typeof schedule.quiet === 'object' ? schedule.quiet : {};
+      const limits = policy?.limits && typeof policy.limits === 'object' ? policy.limits : {};
+      const model = policy?.model && typeof policy.model === 'object' ? policy.model : {};
+      const fallbackZone = (typeof Intl !== 'undefined' && Intl.DateTimeFormat) ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+      const ttlSeconds = Number.isFinite(policy?.candidateTtlMs) ? Math.round(policy.candidateTtlMs / 1000) : 600;
+      return {
+        channel: policy?.channel === 'dsh-session-notice' ? 'dsh-session-notice' : 'local-reminder-center',
+        sources: {
+          greeting: sources.greeting === true, jLearning: sources.jLearning === true,
+          bDreams: sources.bDreams === true, cAgentState: sources.cAgentState === true, hMemory: sources.hMemory === true,
+        },
+        templates: (Array.isArray(policy?.templates) ? policy.templates : []).map((tpl) => ({
+          id: typeof tpl?.id === 'string' ? tpl.id : '',
+          text: typeof tpl?.text === 'string' ? tpl.text : '',
+          label: tpl?.label === 'static-template' ? 'static-template' : 'user-template',
+        })),
+        timeZone: schedule.timeZone || policy?.timeZone || fallbackZone || 'UTC',
+        quietMode: ['none', 'absolute', 'conditional', 'flexible'].includes(quiet.mode) ? quiet.mode : 'none',
+        quietWindows: (Array.isArray(quiet.windows) ? quiet.windows : []).map((item) => `${item?.start ?? ''}-${item?.end ?? ''}`).join(', '),
+        quietExceptions: (Array.isArray(quiet.exceptions) ? quiet.exceptions : []).join(', '),
+        daily: limits.daily === null || limits.daily === undefined ? '' : String(limits.daily),
+        weekly: limits.weekly === null || limits.weekly === undefined ? '' : String(limits.weekly),
+        minIntervalMinutes: String((Number.isFinite(limits.minIntervalMs) ? limits.minIntervalMs : 0) / 60000),
+        modelEnabled: model.enabled === true,
+        modelMaxCalls: model.maxCallsPerDay === null || model.maxCallsPerDay === undefined ? '' : String(model.maxCallsPerDay),
+        modelMaxTokens: model.maxTokensPerDay === null || model.maxTokensPerDay === undefined ? '' : String(model.maxTokensPerDay),
+        modelMaxCost: model.maxCostMicrosPerDay === null || model.maxCostMicrosPerDay === undefined ? '' : String(model.maxCostMicrosPerDay),
+        modelTimeoutMs: String(Number.isFinite(model.timeoutMs) ? model.timeoutMs : 5000),
+        candidateTtlSeconds: String(ttlSeconds),
+      };
+    }
+
+    function gContactValidTimeZone(value) {
+      const zone = String(value ?? '').trim();
+      if (!zone) return false;
+      try { new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(new Date(0)); return true; } catch { return false; }
+    }
+
+    function gContactParseIntegerText(value, min, max) {
+      const text = String(value ?? '').trim();
+      if (!/^\d+$/.test(text)) return { ok: false };
+      const number = Number(text);
+      return Number.isInteger(number) && number >= min && number <= max ? { ok: true, value: number } : { ok: false };
+    }
+
+    function gContactParseCap(value) {
+      const text = String(value ?? '').trim();
+      if (text === '') return { ok: true, value: null };
+      return gContactParseIntegerText(text, 0, 100000);
+    }
+
+    function gContactPhaseLabel(phase, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      return ({ off: L('未启用', 'off'), active: L('已启用', 'active'), paused: L('已暂停', 'paused'), stopped: L('已停止', 'stopped') })[phase]
+        ?? phase ?? L('未知', 'unknown');
+    }
+
+    function gContactCandidateStatusLabel(status, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      return ({
+        pending: L('待处理', 'pending'), waiting: L('等待', 'waiting'), dispatching: L('投递中', 'dispatching'),
+        submitted: L('已提交（未确认 inbox 持久化）', 'submitted (inbox persistence unconfirmed)'),
+        delivered: L('已确认进入 inbox（不是已读）', 'delivered to inbox (not read)'),
+        unknown: L('结果未知', 'unknown'), failed: L('明确失败', 'failed'), cancelled: L('已取消', 'cancelled'),
+        'stored-local': L('已存入插件本地提醒（不是原生投递）', 'stored in plugin-local reminders (not native delivery)'),
+        expired: L('已过期', 'expired'), abandoned: L('已放弃', 'abandoned'),
+      })[status] ?? status ?? L('未知', 'unknown');
+    }
+
+    function gContactContentSourceLabel(value, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      return ({
+        model: L('模型生成', 'model-generated'), 'static-template': L('静态模板', 'static template'),
+        'user-template': L('用户模板', 'user template'), 'source-content': L('来源内容', 'source content'),
+      })[value] ?? value ?? L('未知', 'unknown');
+    }
+
+    function gContactChannelLabel(name, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      return ({
+        'local-reminder-center': L('插件本地提醒中心', 'plugin-local reminder centre'),
+        'dsh-session-notice': L('DSH 会话通知', 'DSH Session notice'),
+      })[name] ?? name ?? L('未知通道', 'unknown channel');
+    }
+
+    function gContactControlActionLabel(action, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      return ({
+        'temporary-pause': L('临时暂停（到下一个本地日零点自动到期）', 'temporary pause (expires at the next local-day boundary)'),
+        'local-only': L('只保留本地提醒（关闭原生会话通知）', 'local reminders only (native Session notice off)'),
+        'contact-stop-keep-learning-heartbeat': L('停止 G 联系，保留学习和心跳', 'stop G contact; keep learning and heartbeat'),
+        'restore-settings': L('恢复之前的联系设置（仅设置，不恢复授权）', 'restore previous contact settings (settings only; no authorization restored)'),
+      })[action] ?? action ?? L('未知', 'unknown');
+    }
+
+    function gContactReceiptMeaning(receipt, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      if (!receipt) return '';
+      if (receipt.meaning === 'inbox-persisted') return L('inbox 已持久化：只表示通知进入目标会话 inbox，不是已读、执行或助手回复', 'inbox-persisted: only means the notice entered the target inbox; not read, execution or an assistant reply');
+      if (receipt.meaning === 'stored-in-local-reminder-store') return L('仅存入插件本地提醒：插件打开时可见，不是原生投递', 'stored in the plugin-local reminder store: visible only when the plugin is open; not native delivery');
+      if (receipt.kind === 'submitted') return L('已提交，尚未确认 inbox 持久化', 'submitted; inbox persistence not confirmed');
+      if (receipt.kind === 'unknown') return L('结果未知', 'result unknown');
+      return typeof receipt.meaning === 'string' && receipt.meaning ? receipt.meaning : '';
+    }
+
+    function gContactOutcomeText(result, lang) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const map = {
+        'contact-delivered': L('通道回执显示已进入 inbox（delivered）。这不是已读、已执行或已回复；助手回复取决于目标模型。', 'The channel receipt reports inbox acceptance (delivered). This is not read, execution or a reply; an assistant reply depends on the target model.'),
+        'contact-stored-local': L('已存入插件本地提醒（stored-local），仅打开插件时可见；不是原生投递，也不是已读。', 'Stored as a plugin-local reminder (stored-local), visible only when the plugin is open; not native delivery and not read.'),
+        'contact-submitted': L('通道已提交（submitted），但没有确认 inbox 持久化；结果不等同于送达。', 'Submitted to the channel (submitted) without confirmed inbox persistence; this is not delivery.'),
+        'contact-unknown': L('投递结果未知（unknown）。不会自动重发；可先回读核验。', 'Delivery result is unknown. Nothing is auto-resent; use readback to verify first.'),
+        'contact-failed': L('投递明确失败（failed），未送达。', 'Delivery explicitly failed; nothing was delivered.'),
+        'contact-blocked': L('未发送：被授权、静默、限额、来源或通道等系统条件拦截。', 'Not sent: blocked by authorization, quiet mode, limits, source or channel conditions.'),
+        'contact-disabled': L('未发送：G 联系尚未启用。', 'Not sent: G contact is not enabled.'),
+        duplicate: L('重复候选：未再次发送。', 'Duplicate candidate: nothing was sent again.'),
+        'invalid-decision': L('决策无效：未发送。', 'Invalid decision: nothing was sent.'),
+        'no-content-source': L('没有可用内容来源：未发送。', 'No content source: nothing was sent.'),
+        'voluntary-rest': L('自主选择休息：未发送。', 'Voluntary rest: nothing was sent.'),
+        'voluntary-defer': L('自主选择推迟：未发送。', 'Voluntary defer: nothing was sent.'),
+        'voluntary-keep-thought': L('自主选择保留想法：未发送。', 'Voluntary keep-thought: nothing was sent.'),
+        'voluntary-abandon': L('自主选择放弃表达：未发送。', 'Voluntary abandon: nothing was sent.'),
+      };
+      const base = map[result?.outcome] ?? L(`提交结果：${result?.outcome || '未知'}。`, `Submit outcome: ${result?.outcome || 'unknown'}.`);
+      return `${base}${result?.candidate?.status ? ` [${result.candidate.status}]` : ''}${result?.reasonCode ? ` · ${result.reasonCode}` : ''}`;
+    }
+
+    function GContactPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const scopeFields = () => diaryContext?.workspaceId && diaryContext?.sessionId
+        ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: 'owner' } : null;
+      const noScope = L('当前没有可信的 Host 工作区/会话作用域。请先在上方“可信作用域绑定”选择会话并确认；不会回退到 4.13 默认目录。', 'No trusted Host workspace/session scope. Choose a session in “Trusted scope binding” above and confirm; there is no 4.13 default-directory fallback.');
+      const scopeKeyNow = () => scopeFields() ? `${diaryContext.workspaceId}\u0000${diaryContext.sessionId}` : '';
+      const scopeKeyRef = React.useRef(scopeKeyNow());
+      scopeKeyRef.current = scopeKeyNow();
+      const snapshotStatus = data?.gContactStatus;
+      const initialStatus = snapshotStatus?.ok === true && snapshotStatus?.scope?.workspaceId === diaryContext?.workspaceId
+        && snapshotStatus?.scope?.sessionId === diaryContext?.sessionId ? snapshotStatus : null;
+      const [view, setView] = React.useState(null);
+      const [status, setStatus] = React.useState(initialStatus);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [draft, setDraft] = React.useState(() => gContactDraftFromPolicy(null, lang));
+      const [policyPreview, setPolicyPreview] = React.useState(null);
+      const [controlText, setControlText] = React.useState('');
+      const [controlFormAction, setControlFormAction] = React.useState('temporary-pause');
+      const [controlPreview, setControlPreview] = React.useState(null);
+      const [phaseArm, setPhaseArm] = React.useState('');
+      const [briefOpen, setBriefOpen] = React.useState(false);
+      const [candidateSource, setCandidateSource] = React.useState('greeting');
+      const [greetingTemplateChoice, setGreetingTemplateChoice] = React.useState('__first__');
+      const [greetingContent, setGreetingContent] = React.useState('');
+      const [hItems, setHItems] = React.useState([]);
+      const [hSelected, setHSelected] = React.useState('');
+      const [hMode, setHMode] = React.useState('neutral');
+      const [hLoading, setHLoading] = React.useState(false);
+      const [bDreams, setBDreams] = React.useState([]);
+      const [bSelected, setBSelected] = React.useState('');
+      const [bLoading, setBLoading] = React.useState(false);
+      const [jNotes, setJNotes] = React.useState([]);
+      const [jSelected, setJSelected] = React.useState('');
+      const [jLoading, setJLoading] = React.useState(false);
+      const [cConfirmed, setCConfirmed] = React.useState(false);
+      const [candidatePreview, setCandidatePreview] = React.useState(null);
+      const [candidateOutcome, setCandidateOutcome] = React.useState(null);
+      const [cancelArm, setCancelArm] = React.useState('');
+      const loadSeq = React.useRef(0);
+      const tplSeqRef = React.useRef(0);
+      async function load() {
+        const fields = scopeFields();
+        const seq = ++loadSeq.current;
+        const requestedScope = scopeKeyRef.current;
+        setLoading(true); setError('');
+        if (!fields) { setView(null); setStatus(null); setError(noScope); setLoading(false); return; }
+        try {
+          const [viewResult, statusResult] = await Promise.all([
+            call('gContact.view', fields), call('gContact.status', fields),
+          ]);
+          if (seq !== loadSeq.current || scopeKeyRef.current !== requestedScope) return;
+          if (!viewResult?.ok) {
+            setView(null); setError(viewResult?.code || 'gContact-view-failed');
+          } else if (viewResult.scope?.workspaceId !== fields.workspaceId
+            || viewResult.scope?.sessionId !== fields.sessionId
+            || viewResult.scope?.contextAudience !== fields.contextAudience) {
+            setView(null); setError('g-contact-scope-mismatch');
+          } else {
+            setView(viewResult);
+            setDraft(gContactDraftFromPolicy(viewResult.policy, lang));
+          }
+          if (statusResult?.ok) setStatus(statusResult);
+          else { setStatus(null); if (viewResult?.ok) setError(statusResult?.code || 'g-contact-status-failed'); }
+        } catch (err) {
+          if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) {
+            setView(null); setError(err instanceof Error ? err.message : String(err));
+          }
+        } finally {
+          if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) setLoading(false);
+        }
+      }
+      React.useEffect(() => {
+        loadSeq.current += 1;
+        setView(null); setStatus(null); setDraft(gContactDraftFromPolicy(null, lang));
+        setPolicyPreview(null); setControlPreview(null); setPhaseArm(''); setBriefOpen(false);
+        setCandidatePreview(null); setCandidateOutcome(null); setCancelArm('');
+        setHItems([]); setHSelected(''); setBDreams([]); setBSelected(''); setJNotes([]); setJSelected('');
+        setCConfirmed(false); setCandidateSource('greeting'); setGreetingTemplateChoice('__first__'); setGreetingContent('');
+        setControlText(''); setError(''); setNotice('');
+        void load();
+      }, [diaryContext?.workspaceId, diaryContext?.sessionId]);
+      React.useEffect(() => {
+        const snapshotStatus = data?.gContactStatus;
+        if (snapshotStatus?.ok === true && diaryContext
+          && snapshotStatus?.scope?.workspaceId === diaryContext.workspaceId
+          && snapshotStatus?.scope?.sessionId === diaryContext.sessionId) {
+          setStatus(snapshotStatus);
+        }
+      }, [data?.gContactStatus, diaryContext?.workspaceId, diaryContext?.sessionId]);
+      async function run(task) {
+        if (busy) return;
+        const startedScope = scopeKeyRef.current;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(startedScope); } catch (err) {
+          if (scopeKeyRef.current === startedScope) setError(err instanceof Error ? err.message : String(err));
+        } finally { if (scopeKeyRef.current === startedScope) setBusy(false); }
+      }
+      function parseWindows() {
+        return String(draft.quietWindows || '').split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean).map((token) => {
+          const match = /^([0-9]{1,2}:[0-9]{2})\s*(?:-|–|—|~|到)\s*([0-9]{1,2}:[0-9]{2})$/.exec(token);
+          if (!match) return null;
+          const start = gClockText(match[1]); const end = gClockText(match[2]);
+          return start && end ? { start, end } : null;
+        });
+      }
+      function buildPolicy() {
+        const fields = scopeFields(); if (!fields) return { error: noScope };
+        const timeZone = String(draft.timeZone || '').trim();
+        if (!gContactValidTimeZone(timeZone)) {
+          return { error: L('时区无效：请填写 IANA 时区名（例如 Asia/Shanghai）。', 'Invalid time zone: enter an IANA name such as Asia/Shanghai.') };
+        }
+        const windows = parseWindows();
+        if (windows.includes(null)) return { error: L('静默时段格式无效：请使用 HH:MM-HH:MM，以逗号分隔。', 'Invalid quiet window: use HH:MM-HH:MM, separated by commas.') };
+        if (draft.quietMode === 'none' && windows.length > 0) return { error: L('静默模式为“不设静默”时不要填写静默时段。', 'Do not enter quiet windows while quiet mode is “none”.') };
+        if (draft.quietMode !== 'none' && windows.length === 0) return { error: L('启用静默时至少需要一个静默时段。', 'At least one quiet window is required when quiet mode is enabled.') };
+        const daily = gContactParseCap(draft.daily); const weekly = gContactParseCap(draft.weekly);
+        if (!daily.ok || !weekly.ok) return { error: L('每日/每周上限必须为留空（不限）或 0–100000 的整数（0 表示禁止）。', 'Daily/weekly caps must be blank (unlimited) or an integer 0–100000 (0 blocks).') };
+        const minInterval = gContactParseIntegerText(draft.minIntervalMinutes, 0, 44640);
+        if (!minInterval.ok) return { error: L('最短间隔必须为 0–44640 分钟。', 'Minimum interval must be 0–44640 minutes.') };
+        const ttlSeconds = gContactParseIntegerText(draft.candidateTtlSeconds, 1, 86400);
+        if (!ttlSeconds.ok) return { error: L('候选有效期必须为 1–86400 秒。', 'Candidate TTL must be 1–86400 seconds.') };
+        let modelCalls = null; let modelTokens = null; let modelCost = null;
+        if (draft.modelEnabled) {
+          const calls = gContactParseIntegerText(draft.modelMaxCalls, 1, 1000);
+          if (!calls.ok) return { error: L('启用模型时，每日模型调用上限必填，且为 1–1000 的整数。', 'When the model is enabled, a daily model-call cap of 1–1000 is required.') };
+          modelCalls = calls.value;
+          const tokens = String(draft.modelMaxTokens ?? '').trim() === '' ? { ok: true, value: null }
+            : gContactParseIntegerText(draft.modelMaxTokens, 0, 1000000000000);
+          const cost = String(draft.modelMaxCost ?? '').trim() === '' ? { ok: true, value: null }
+            : gContactParseIntegerText(draft.modelMaxCost, 0, 1000000000000);
+          if (!tokens.ok || !cost.ok) return { error: L('模型 token / 费用上限必须留空或为非负整数。', 'Model token/cost caps must be blank or non-negative integers.') };
+          modelTokens = tokens.value; modelCost = cost.value;
+        }
+        const timeout = gContactParseIntegerText(draft.modelTimeoutMs, 100, 120000);
+        if (!timeout.ok) return { error: L('模型超时必须为 100–120000 毫秒。', 'Model timeout must be 100–120000 ms.') };
+        const templates = [];
+        const seen = new Set();
+        for (const tpl of draft.templates) {
+          if (typeof tpl.id !== 'string' || !tpl.id || seen.has(tpl.id)) return { error: L('模板内部标识缺失或重复，请移除后重新添加。', 'A template id is missing or duplicated; remove it and add it again.') };
+          seen.add(tpl.id);
+          if (typeof tpl.text !== 'string' || !tpl.text.trim()) return { error: L('模板文本不能为空。', 'Template text cannot be empty.') };
+          templates.push({ id: tpl.id, text: tpl.text.trim(), label: tpl.label === 'static-template' ? 'static-template' : 'user-template' });
+        }
+        const exceptions = (draft.quietMode === 'conditional' || draft.quietMode === 'flexible')
+          ? String(draft.quietExceptions || '').split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean) : [];
+        return { policy: {
+          ...fields, channel: draft.channel,
+          sources: {
+            greeting: draft.sources.greeting === true, jLearning: draft.sources.jLearning === true,
+            bDreams: draft.sources.bDreams === true, cAgentState: draft.sources.cAgentState === true, hMemory: draft.sources.hMemory === true,
+          },
+          templates, timeZone,
+          quiet: { mode: draft.quietMode, windows: draft.quietMode === 'none' ? [] : windows, exceptions },
+          limits: { daily: daily.value, weekly: weekly.value, minIntervalMs: minInterval.value * 60000 },
+          model: {
+            enabled: draft.modelEnabled === true,
+            maxCallsPerDay: draft.modelEnabled ? modelCalls : null,
+            maxTokensPerDay: draft.modelEnabled ? modelTokens : null,
+            maxCostMicrosPerDay: draft.modelEnabled ? modelCost : null,
+            timeoutMs: timeout.value,
+          },
+          candidateTtlMs: ttlSeconds.value * 1000,
+        } };
+      }
+      async function previewPolicy() {
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const built = buildPolicy(); if (built.error) { setError(built.error); return; }
+          const result = await call('gContact.policyPreview', { ...fields, policy: built.policy });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setPolicyPreview(null); setError(result?.code || 'gContact-policy-preview-failed'); await load(); return; }
+          setPolicyPreview(result);
+          setNotice(L('已生成授权预览；尚未保存、未授权、未发送。请核对目标、来源、时段、频率、费用和停止办法后再确认。', 'Authorization preview created; nothing is saved, authorized or sent. Check target, sources, schedule, frequency, cost and stop methods before confirming.'));
+        });
+      }
+      async function applyPolicy() {
+        if (!policyPreview) return;
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.policyApply', {
+            ...fields, previewId: policyPreview.previewId, confirmationToken: policyPreview.confirmationToken, confirm: true,
+          });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setError(result?.code || 'gContact-policy-apply-failed'); setPolicyPreview(null); await load(); return; }
+          setPolicyPreview(null); setCandidatePreview(null); setCandidateOutcome(null);
+          setNotice(L('G 主动联系授权已保存。默认不会立即发送任何消息；机会只由 Host 心跳或显式测试触发。', 'G contact authorization saved. Nothing is sent immediately; opportunities come only from the Host heartbeat or explicit tests.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      function controlFormPayload() {
+        if (controlFormAction === 'temporary-pause') {
+          const zone = view?.policy?.schedule?.timeZone || draft.timeZone || 'UTC';
+          return { action: 'temporary-pause', until: 'next-local-day', timeZone: String(zone).trim() };
+        }
+        return { action: controlFormAction };
+      }
+      async function previewControlText(text) {
+        const phrase = typeof text === 'string' ? text.trim() : '';
+        if (!phrase) { setError(L('请输入受支持的短句。', 'Enter a supported short phrase.')); return; }
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.previewControl', { ...fields, text: phrase });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setControlPreview(null); setError(result?.code || 'gContact-control-preview-failed'); return; }
+          setControlPreview(result);
+          setNotice(L('已生成联系控制预览；尚未生效，请核对效果与到期时间后确认。', 'Contact-control preview created; nothing is applied. Check the effect and expiry before confirming.'));
+        });
+      }
+      async function previewControlForm() {
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.previewControl', { ...fields, form: controlFormPayload() });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setControlPreview(null); setError(result?.code || 'gContact-control-preview-failed'); return; }
+          setControlPreview(result);
+          setNotice(L('已生成联系控制预览；尚未生效，请核对效果与到期时间后确认。', 'Contact-control preview created; nothing is applied. Check the effect and expiry before confirming.'));
+        });
+      }
+      async function applyControl() {
+        if (!controlPreview) return;
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.applyControl', {
+            ...fields, previewId: controlPreview.previewId, confirmationToken: controlPreview.confirmationToken, confirm: true,
+          });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setControlPreview(null); setError(result?.code || 'gContact-control-apply-failed'); await load(); return; }
+          setControlPreview(null); setCandidatePreview(null); setCandidateOutcome(null);
+          setNotice(L(`联系控制已应用：${gContactControlActionLabel(result.action?.action ?? controlPreview.action?.action, lang)}。`, `Contact control applied: ${gContactControlActionLabel(result.action?.action ?? controlPreview.action?.action, lang)}.`));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function phaseAction(action) {
+        if (phaseArm !== action) { setPhaseArm(action); return; }
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const payload = { ...fields, confirm: true };
+          if (action === 'pause') payload.expectedVersion = status?.authorization?.version ?? view?.policy?.authorization?.version;
+          const result = await call(`gContact.${action}`, payload);
+          if (scopeKeyRef.current !== startedScope) return;
+          setPhaseArm('');
+          if (!result?.ok) { setError(result?.code || `gContact-${action}-failed`); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
+          setCandidatePreview(null); setCandidateOutcome(null);
+          setNotice(action === 'pause' ? L('联系已暂停。', 'Contact paused.') : L('联系已恢复。', 'Contact resumed.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function loadHMemories() {
+        const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+        const startedScope = scopeKeyRef.current;
+        setHLoading(true); setError(''); setNotice('');
+        try {
+          const result = await call('h.view', fields);
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setHItems([]); setError(result?.code || 'h-view-failed'); return; }
+          const all = Array.isArray(result.items) ? result.items : [];
+          const active = all.filter((item) => item.status === 'active' && item.stale !== true && item.usableAsCurrent !== false).slice(0, 20);
+          const detailed = await Promise.all(active.map(async (item, index) => {
+            try {
+              const detail = await call('h.detail', { ...fields, memoryId: item.id });
+              const content = typeof detail?.memory?.content === 'string' ? detail.memory.content : '';
+              return {
+                id: item.id,
+                label: content
+                  ? `${content.slice(0, 80)}${content.length > 80 ? '…' : ''}`
+                  : L(`H 记忆（${item.kind || '记录'}，第 ${index + 1} 条）`, `H memory (${item.kind || 'record'}, item ${index + 1})`),
+              };
+            } catch { return null; }
+          }));
+          if (scopeKeyRef.current !== startedScope) return;
+          const items = detailed.filter(Boolean);
+          setHItems(items); setHSelected('');
+          setNotice(items.length > 0
+            ? L(`已显式读取 ${items.length} 条 H 活跃记忆（最多显示 20 条）。请选择一条作为候选来源；不会自动扫描或发送。`, `Explicitly read ${items.length} active H memories (max 20 shown). Choose one as a candidate source; nothing is auto-scanned or sent.`)
+            : L('当前工作区没有可用的 H 活跃记忆。', 'No active H memory is available in this workspace.'));
+        } catch (err) { if (scopeKeyRef.current === startedScope) setError(err instanceof Error ? err.message : String(err)); }
+        finally { if (scopeKeyRef.current === startedScope) setHLoading(false); }
+      }
+      async function loadDreams() {
+        const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+        const startedScope = scopeKeyRef.current;
+        setBLoading(true); setError(''); setNotice('');
+        try {
+          const result = await call('sleep.view', fields);
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setBDreams([]); setError(result?.code || 'sleep-view-failed'); return; }
+          const dreams = (Array.isArray(result.savedDreams) ? result.savedDreams : [])
+            .filter((dream) => dream?.status === 'active' && typeof dream?.text === 'string')
+            .slice(0, 20)
+            .map((dream) => ({ id: dream.id, label: `${dream.text.slice(0, 80)}${dream.text.length > 80 ? '…' : ''}` }));
+          setBDreams(dreams); setBSelected('');
+          setNotice(dreams.length > 0
+            ? L(`已显式读取 ${dreams.length} 条已保存的梦。梦境/模拟内容不是现实事实；请选择一条并预览。`, `Explicitly read ${dreams.length} saved dreams. Dream/simulated content is not a reality fact; choose one and preview.`)
+            : L('还没有可用的已保存梦境。', 'No active saved dreams are available.'));
+        } catch (err) { if (scopeKeyRef.current === startedScope) setError(err instanceof Error ? err.message : String(err)); }
+        finally { if (scopeKeyRef.current === startedScope) setBLoading(false); }
+      }
+      async function loadLearningNotes() {
+        const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+        const startedScope = scopeKeyRef.current;
+        setJLoading(true); setError(''); setNotice('');
+        try {
+          const result = await call('j.learningNotes', fields);
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setJNotes([]); setError(result?.code || 'j-learning-notes-failed'); return; }
+          const notes = (Array.isArray(result.items) ? result.items : [])
+            .filter((note) => note?.status === 'active' && note.invalidated !== true && typeof note?.content === 'string')
+            .slice(0, 20)
+            .map((note) => ({
+              id: note.id, directionId: typeof note.directionId === 'string' ? note.directionId : '',
+              label: `${note.title ? `${note.title} · ` : ''}${note.content.slice(0, 80)}${note.content.length > 80 ? '…' : ''}`,
+            }));
+          setJNotes(notes); setJSelected('');
+          setNotice(notes.length > 0
+            ? L(`已显式读取 ${notes.length} 条 J 学习笔记。请选择一条作为候选来源；会保留出处，不会自动扫描全部内容。`, `Explicitly read ${notes.length} J learning notes. Choose one as a candidate source; provenance is kept and nothing is auto-scanned.`)
+            : L('还没有可用的 J 活跃学习笔记。', 'No active J learning notes are available.'));
+        } catch (err) { if (scopeKeyRef.current === startedScope) setError(err instanceof Error ? err.message : String(err)); }
+        finally { if (scopeKeyRef.current === startedScope) setJLoading(false); }
+      }
+      async function previewCandidate() {
+        if (candidateSource === 'c-agent-state' && !cConfirmed) {
+          setError(L('请先勾选确认：只预览 C 的 Agent 自身状态。', 'Confirm first: preview C agent-only state only.'));
+          return;
+        }
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const request = { source: candidateSource };
+          if (candidateSource === 'greeting') {
+            const content = greetingContent.trim();
+            if (content) {
+              request.content = content; request.contentSource = 'user-template'; request.contentLabel = 'user-template';
+            } else if (greetingTemplateChoice === '__first__') {
+              request.preferTemplate = true;
+            } else if (greetingTemplateChoice === '__none__') {
+              request.preferTemplate = false;
+            } else {
+              request.templateId = greetingTemplateChoice;
+            }
+          } else if (candidateSource === 'h-memory') {
+            if (!hSelected) { setError(L('请先加载并选择一条 H 记忆。', 'Load and choose an H memory first.')); return; }
+            request.sourceRef = { memoryId: hSelected, ...(hMode && hMode !== 'neutral' ? { mode: hMode } : {}) };
+          } else if (candidateSource === 'b-simulated-dream') {
+            if (!bSelected) { setError(L('请先加载并选择一条已保存的梦。', 'Load and choose a saved dream first.')); return; }
+            request.sourceRef = { dreamId: bSelected };
+          } else if (candidateSource === 'j-learning-share') {
+            const note = jNotes.find((item) => item.id === jSelected);
+            if (!note) { setError(L('请先加载并选择一条 J 学习笔记。', 'Load and choose a J learning note first.')); return; }
+            request.sourceRef = { noteId: note.id, ...(note.directionId ? { directionId: note.directionId } : {}) };
+          }
+          const result = await call('gContact.previewCandidate', { ...fields, ...request });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setCandidatePreview(null); setCandidateOutcome(null); setError(result?.code || 'gContact-candidate-preview-failed'); return; }
+          setCandidatePreview(result); setCandidateOutcome(null);
+          setNotice(L('候选预览已生成；尚未提交、尚未发送。提交后服务仍会重新核对授权、来源和通道。', 'Candidate preview created; nothing is submitted or sent. On submit the service re-checks authorization, source and channel.'));
+        });
+      }
+      async function submitCandidate() {
+        if (!candidatePreview) return;
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.submitCandidate', {
+            ...fields, previewId: candidatePreview.previewId, confirmationToken: candidatePreview.confirmationToken, confirm: true,
+          });
+          if (scopeKeyRef.current !== startedScope) return;
+          setCandidatePreview(null);
+          if (!result?.ok) { setError(result?.code || 'gContact-submit-failed'); await load(); if (typeof onRefresh === 'function') onRefresh(); return; }
+          setCandidateOutcome(result);
+          setNotice(gContactOutcomeText(result, lang));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function rejectCandidatePreview() {
+        if (!candidatePreview) return;
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.rejectCandidatePreview', {
+            ...fields, previewId: candidatePreview.previewId, confirmationToken: candidatePreview.confirmationToken,
+            confirm: true, reason: 'user-rejected',
+          });
+          if (scopeKeyRef.current !== startedScope) return;
+          setCandidatePreview(null);
+          if (!result?.ok) { setError(result?.code || 'gContact-reject-failed'); return; }
+          setNotice(L('已拒绝该候选预览；未提交、未发送。', 'Candidate preview rejected; nothing was submitted or sent.'));
+        });
+      }
+      async function readbackCandidate(candidateId) {
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.readbackCandidate', { ...fields, candidateId });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setError(result?.code || 'gContact-readback-failed'); await load(); return; }
+          setNotice(result.changed
+            ? L('回读更新了候选状态；请查看最新状态（unknown 不会自动重发）。', 'Readback updated the candidate status; see the latest state (unknown is never auto-resent).')
+            : L('回读未改变候选状态。', 'Readback did not change the candidate status.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function cancelCandidate(candidateId) {
+        if (cancelArm !== candidateId) { setCancelArm(candidateId); return; }
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gContact.cancelCandidate', { ...fields, candidateId, confirm: true });
+          if (scopeKeyRef.current !== startedScope) return;
+          setCancelArm('');
+          if (!result?.ok) { setError(result?.code || 'gContact-cancel-failed'); await load(); return; }
+          setNotice(result.retracted === true
+            ? L('候选已取消，并已尝试从通道撤回。', 'Candidate cancelled and channel retraction attempted.')
+            : L('候选已取消。', 'Candidate cancelled.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      function addTemplate() {
+        let next = tplSeqRef.current + 1;
+        let id = `ui-template-${next}`;
+        while (draft.templates.some((tpl) => tpl.id === id)) { next += 1; id = `ui-template-${next}`; }
+        tplSeqRef.current = next;
+        setDraft({ ...draft, templates: [...draft.templates, { id, text: '', label: 'user-template' }] });
+      }
+      const field = (id, label, value, setter, type = 'text', hint = null) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('input', { id, type, className: 'soulheart-input', value, onChange: (event) => setter(event.target.value) }),
+        hint ? h('p', { className: 'soulheart-source-footnote' }, hint) : null);
+      const selectField = (id, label, value, setter, options) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('select', { id, className: 'soulheart-input', value, onChange: (event) => setter(event.target.value) },
+          ...options.map((option) => h('option', { key: option.value, value: option.value }, option.label))));
+      const capabilities = Array.isArray(status?.capabilities) ? status.capabilities : [];
+      const capabilityFor = (name) => capabilities.find((item) => item?.name === name) ?? null;
+      const localCapability = capabilityFor('local-reminder-center');
+      const nativeCapability = capabilityFor('dsh-session-notice');
+      const capabilityText = (cap) => cap
+        ? (cap.available === true ? L('可用', 'available') : `${L('不可用', 'unavailable')}${cap.reason ? `（${cap.reason}）` : ''}`)
+        : L('能力未知', 'capability unknown');
+      const channelOptions = [
+        { value: 'local-reminder-center', label: `${L('本地提醒中心（插件内）', 'Local reminder centre (plugin-only)')} · ${capabilityText(localCapability)}` },
+        { value: 'dsh-session-notice', label: `${L('DSH 会话通知（唤醒目标会话）', 'DSH Session notice (wakes target Session)')} · ${capabilityText(nativeCapability)}` },
+      ];
+      const sourceLabels = {
+        greeting: L('问候（模板/自定义内容）', 'Greeting (template/custom content)'),
+        jLearning: L('J 学习分享', 'J learning share'),
+        bDreams: L('B 模拟梦', 'B simulated dream'),
+        cAgentState: L('C 的 Agent 自身状态', 'C agent-only state'),
+        hMemory: L('H 记忆', 'H memory'),
+      };
+      const phase = status?.phase || view?.policy?.authorization?.status || 'off';
+      const authVersion = status?.authorization?.version ?? view?.policy?.authorization?.version ?? 0;
+      const configured = status?.configured === true || view?.policy?.configured === true;
+      const temporaryPause = status?.temporaryPause
+        ?? (view?.policy?.schedule?.temporaryPause?.active ? view.policy.schedule.temporaryPause : null);
+      const counts = status?.counts ?? null;
+      const candidatesList = Array.isArray(view?.candidates) ? view.candidates.slice().reverse() : [];
+      const localReminders = Array.isArray(view?.localReminders) ? view.localReminders : [];
+      const decisions = Array.isArray(view?.decisions) ? view.decisions.slice(-10).reverse() : [];
+      const policyTemplates = Array.isArray(view?.policy?.templates) ? view.policy.templates : [];
+      const preview = policyPreview?.preview ?? null;
+      const previewCandidateData = candidatePreview?.preview?.candidate ?? null;
+      const previewTarget = candidatePreview?.preview?.target ?? null;
+      const controlAction = controlPreview?.action ?? null;
+      const controlPreviewData = controlPreview?.preview ?? null;
+      const sourceOptions = [
+        { value: 'greeting', label: sourceLabels.greeting },
+        { value: 'h-memory', label: L('H 记忆（显式选择一条）', 'H memory (choose one explicitly)') },
+        { value: 'b-simulated-dream', label: L('B 已保存的梦（模拟/梦境）', 'B saved dream (simulated/dream)') },
+        { value: 'c-agent-state', label: L('C 的 Agent 自身状态（仅模拟）', 'C agent-only state (simulated)') },
+        { value: 'j-learning-share', label: L('J 学习笔记（保留出处）', 'J learning note (keeps provenance)') },
+      ];
+      const controlPhrases = [
+        { id: 'soulheart-gcontact-phrase-pause', zh: '今晚别主动找我', en: "don't contact me tonight" },
+        { id: 'soulheart-gcontact-phrase-local', zh: '只留本地提醒', en: 'local reminders only' },
+        { id: 'soulheart-gcontact-phrase-stop', zh: '停止联系，保留学习和心跳', en: 'stop contact, keep learning and heartbeat' },
+        { id: 'soulheart-gcontact-phrase-restore', zh: '恢复之前的联系设置', en: 'restore previous contact settings' },
+      ];
+      const stopPhrase = lang === 'zh' ? '停止联系，保留学习和心跳' : 'stop contact, keep learning and heartbeat';
+      return h('section', {
+        className: 'soulheart-source-card', id: 'soulheart-gcontact-panel',
+        'aria-label': L('4.14 G 主动联系（扩展）', '4.14 G proactive contact (extension)'),
+      },
+        h('h3', { className: 'soulheart-source-title' }, L('4.14 G 主动联系（扩展，独立于旧版 G）', '4.14 G proactive contact (extension, separate from legacy G)')),
+        h('p', { className: 'soulheart-source-copy' }, L(
+          '默认关闭。可在授权预览中分别选择插件本地提醒中心或 DSH 会话通知，并按来源单独开关。本地提醒只在本插件读取时可见；原生会话通知是插件来源的用户角色上下文/自动化通知，会唤醒目标 Agent，不是助手气泡、不是人类消息；通知进入 inbox 不等于已读或已回复，也不存在人工已读回执。助手是否回复取决于目标模型。',
+          'Off by default. An authorization preview lets you choose the plugin-local reminder centre or the DSH Session notice and toggle each source separately. A local reminder is visible only when this plugin reads it. A native Session notice is plugin-sourced user-role context/automation notice that wakes the target Agent; it is not an assistant bubble and not a human message. Inbox persistence is not read or reply, no human read receipt exists, and an assistant reply depends on the target model.')),
+        h('p', { className: 'soulheart-source-footnote' }, L(
+          '本页 view/status 只读，不发送、不生成、不唤醒 Agent。真正的联系机会只由 Host 心跳或显式测试触发；页面只能预览并确认候选或控制，不提供直接发送入口。Host 的“输入中/思考中”信号不可观测，未用于联系决定。上方旧版 G 本地提醒与这里的扩展本地提醒相互独立。',
+          'view/status on this page are read-only: no send, generation or Agent wakeup. Real contact opportunities are triggered only by the Host heartbeat or explicit tests; this page can only preview and confirm candidates or controls, with no raw send entry. Host “typing/thinking” signals are not observable here and are not used for contact decisions. The legacy G local reminders above stay separate from this extension’s local reminders.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !scopeFields() ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'status' }, noScope) : null,
+        loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取 G 联系状态…', 'Loading G contact state…')) : null,
+        h('div', { className: 'soulheart-grid' },
+          h('div', null,
+            h('h4', { className: 'soulheart-source-title' }, L('授权与当前状态', 'Authorization and current state')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('阶段', 'Phase')}: ${gContactPhaseLabel(phase, lang)} · ${L('授权版本', 'authorization version')} ${authVersion} · ${configured ? L('已配置', 'configured') : L('尚未配置', 'not configured')}`),
+            h('p', { className: 'soulheart-source-copy' }, temporaryPause
+              ? L(`临时暂停中，至 ${temporaryPause.local ?? temporaryPause.untilLocal ?? L('时间未提供', 'time not provided')}（时区 ${temporaryPause.timeZone ?? L('未提供', 'not provided')}）`, `Temporarily paused until ${temporaryPause.local ?? temporaryPause.untilLocal ?? 'time not provided'} (time zone ${temporaryPause.timeZone ?? 'not provided'})`)
+              : L('当前没有临时暂停。', 'No temporary pause is active.')),
+            status?.quietNow?.active ? h('p', { className: 'soulheart-source-footnote' }, L('当前处于静默时段；非例外类别不会主动联系。', 'Quiet hours are active now; non-exception categories will not contact.')) : null,
+            counts ? h('p', { className: 'soulheart-source-copy' }, `${L('候选', 'Candidates')}: ${counts.total ?? 0} · ${L('待处理', 'pending')} ${counts.pending ?? 0} · ${L('已提交', 'submitted')} ${counts.submitted ?? 0} · ${L('已确认入 inbox', 'delivered')} ${counts.delivered ?? 0} · ${L('结果未知', 'unknown')} ${counts.unknown ?? 0} · ${L('失败', 'failed')} ${counts.failed ?? 0} · ${L('已取消', 'cancelled')} ${counts.cancelled ?? 0} · ${L('插件本地', 'stored-local')} ${counts.storedLocal ?? 0}`) : null,
+            status?.lastDelivery ? h('p', { className: 'soulheart-source-footnote' }, `${L('最近回执', 'Latest receipt')}: ${gContactReceiptMeaning(status.lastDelivery, lang)}${status.lastDelivery.status ? ` · ${status.lastDelivery.status}` : ''} · ${L('已读', 'read')}: ${L('否', 'no')} · ${L('助手回复', 'assistant reply')}: ${L('取决于目标模型', 'depends on target model')}`) : null,
+            h('p', { className: 'soulheart-source-footnote' }, L('停止方法：暂停联系；输入“今晚别主动找我”临时暂停到下一个本地日零点；输入“停止联系，保留学习和心跳”停止 G 主动联系（A 心跳与 life 学习保持独立）；“恢复之前的联系设置”只恢复设置，绝不重新授权；解除工作区绑定只影响定位，不删除数据。', 'How to stop: pause contact; “don’t contact me tonight” temporarily pauses until the next local-day boundary; “stop contact, keep learning and heartbeat” stops G contact (A heartbeat and life learning stay independent); “restore previous contact settings” restores settings only and never re-grants authorization; removing the workspace binding only changes location and deletes no data.')),
+            h('div', { className: 'soulheart-actions' },
+              phase === 'active' ? (phaseArm === 'pause'
+                ? h('span', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'soulheart-gcontact-pause-confirm', className: 'soulheart-button', disabled: busy, onClick: () => phaseAction('pause') }, L('确认暂停联系', 'Confirm pause contact')),
+                  h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPhaseArm('') }, L('取消', 'Cancel')))
+                : h('button', { type: 'button', id: 'soulheart-gcontact-pause', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => phaseAction('pause') }, L('暂停联系…', 'Pause contact…'))) : null,
+              phase === 'paused' ? (phaseArm === 'resume'
+                ? h('span', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: 'soulheart-gcontact-resume-confirm', className: 'soulheart-button', disabled: busy, onClick: () => phaseAction('resume') }, L('确认恢复联系', 'Confirm resume contact')),
+                  h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPhaseArm('') }, L('取消', 'Cancel')))
+                : h('button', { type: 'button', id: 'soulheart-gcontact-resume', className: 'soulheart-button', disabled: busy, onClick: () => phaseAction('resume') }, L('恢复联系…', 'Resume contact…'))) : null,
+              phase === 'stopped' ? h('p', { className: 'soulheart-source-footnote', role: 'status' }, L('已停止：恢复联系需要重新预览并确认授权设置。', 'Stopped: resuming needs a fresh authorization preview and confirmation.')) : null,
+              h('button', {
+                type: 'button', id: 'soulheart-gcontact-stop', className: 'soulheart-button soulheart-button-quiet',
+                disabled: busy || !configured, onClick: () => { setControlText(stopPhrase); void previewControlText(stopPhrase); },
+              }, L('停止联系（先预览）…', 'Stop contact (preview first)…'))),
+          ),
+          h('div', null,
+            h('h4', { className: 'soulheart-source-title' }, L('通道能力（来自 Host describeAll）', 'Channel capabilities (from Host describeAll)')),
+            capabilities.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('Host 没有返回通道能力；不能假定本地或原生通道可用。', 'The Host returned no channel capabilities; neither local nor native availability is assumed.')) : null,
+            ...capabilities.map((cap) => h('div', { key: cap.name ?? 'channel', className: 'soulheart-source-footnote' },
+              h('p', { className: 'soulheart-source-copy' }, `${gContactChannelLabel(cap.name, lang)}: ${cap.available === true ? L('可用', 'available') : L('不可用', 'unavailable')}${cap.reason ? ` · ${cap.reason}` : ''}`),
+              Array.isArray(cap.missing) && cap.missing.length > 0 ? h('p', null, `${L('缺少要求', 'Missing requirements')}: ${cap.missing.join(', ')}`) : null,
+              cap.semantics ? h('p', null, `${L('语义', 'Semantics')}: ${[
+                cap.semantics.writes, cap.semantics.wakesAgent === true ? L('唤醒 Agent', 'wakes Agent') : L('不唤醒 Agent', 'does not wake Agent'),
+                cap.semantics.assistantReply === true ? L('产生助手回复', 'assistant reply') : L('不产生助手回复', 'no assistant reply'),
+                cap.semantics.readReceipt === true ? L('有已读回执', 'read receipt') : L('无已读回执', 'no read receipt'),
+                cap.semantics.receiptMeaning,
+              ].filter(Boolean).join(' · ')}`) : null,
+              cap.cost ? h('p', null, `${L('费用', 'Cost')}: ${cap.cost.kind ?? ''}${cap.cost.note ? ` · ${cap.cost.note}` : ''}`) : null,
+              Array.isArray(cap.limitations) && cap.limitations.length > 0 ? h('p', null, `${L('限制', 'Limitations')}: ${cap.limitations.join(' / ')}`) : null)),
+          ),
+        ),
+        h('section', { className: 'soulheart-source-card' },
+          h('div', { className: 'soulheart-source-head' },
+            h('h4', { className: 'soulheart-source-title' }, L('简短状态（Q503/Q504，按需查看）', 'Brief status (Q503/Q504, on demand)')),
+            h('button', { type: 'button', id: 'soulheart-gcontact-brief-toggle', className: 'soulheart-button soulheart-button-quiet', 'aria-expanded': briefOpen, onClick: () => setBriefOpen((open) => !open) }, briefOpen ? L('收起简短状态', 'Hide brief status') : L('查看简短状态', 'Show brief status'))),
+          briefOpen ? h('div', { id: 'soulheart-gcontact-brief', role: 'status' },
+            h('p', { className: 'soulheart-source-copy' }, L('仅在你主动展开时显示；不会主动发到聊天里，也不会强制生成解释或保存私人想法。', 'Shown only when you expand it; it is never pushed into chat, and no explanation or private thought is forced or saved.')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('阶段', 'Phase')}: ${gContactPhaseLabel(phase, lang)} · ${L('临时暂停', 'temporary pause')}: ${temporaryPause ? `${temporaryPause.local ?? temporaryPause.untilLocal ?? '—'} (${temporaryPause.timeZone ?? '—'})` : L('无', 'none')}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('待处理', 'pending')} ${counts?.pending ?? 0} · ${L('结果未知', 'unknown')} ${counts?.unknown ?? 0} · ${L('已确认入 inbox', 'delivered')} ${counts?.delivered ?? 0} · ${L('插件本地', 'stored-local')} ${counts?.storedLocal ?? 0}`),
+            status?.lastDecision ? h('p', { className: 'soulheart-source-footnote' }, `${L('最近决定', 'Last decision')}: ${status.lastDecision.decision ?? '—'} · ${status.lastDecision.reasonCode ?? '—'} · ${status.lastDecision.reasonClass ?? '—'}`) : null,
+            h('p', { className: 'soulheart-source-footnote' }, L('Host 的“输入中/思考中”不可观测；这里不显示、也不推断。', 'Host typing/thinking signals are not observable; they are not shown or inferred here.')),
+          ) : null),
+        h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('主动联系授权设置（先预览后确认）', 'Contact authorization settings (preview then confirm)')),
+          h('p', { className: 'soulheart-source-copy' }, L('安全默认：插件本地提醒中心、所有来源关闭、UTC、静默关闭、不限频、模型关闭、候选 10 分钟。保存前必须先生成预览并明确确认；预览不写盘、不授权、不发送。', 'Safe defaults: plugin-local reminder centre, all sources off, UTC, quiet off, no frequency caps, model off, candidate TTL 10 minutes. Saving requires a preview and explicit confirmation; a preview writes nothing, authorizes nothing and sends nothing.')),
+          h('div', { className: 'soulheart-grid' },
+            selectField('soulheart-gcontact-channel', L('通道', 'Channel'), draft.channel, (value) => setDraft({ ...draft, channel: value }), channelOptions),
+            field('soulheart-gcontact-timezone', L('时区（IANA，如 Asia/Shanghai）', 'Time zone (IANA, e.g. Asia/Shanghai)'), draft.timeZone, (value) => setDraft({ ...draft, timeZone: value })),
+            selectField('soulheart-gcontact-quiet-mode', L('静默模式', 'Quiet mode'), draft.quietMode, (value) => setDraft({ ...draft, quietMode: value }), [
+              { value: 'none', label: L('不设静默', 'None') }, { value: 'absolute', label: L('绝对静默', 'Absolute') },
+              { value: 'conditional', label: L('条件静默（可列例外）', 'Conditional (exceptions allowed)') },
+              { value: 'flexible', label: L('柔性静默（可列例外）', 'Flexible (exceptions allowed)') },
+            ]),
+            field('soulheart-gcontact-quiet-windows', L('静默时段（HH:MM-HH:MM，逗号分隔）', 'Quiet windows (HH:MM-HH:MM, comma separated)'), draft.quietWindows, (value) => setDraft({ ...draft, quietWindows: value })),
+            field('soulheart-gcontact-quiet-exceptions', L('条件/柔性静默例外类别（可留空）', 'Conditional/flexible quiet exceptions (optional)'), draft.quietExceptions, (value) => setDraft({ ...draft, quietExceptions: value }), 'text', L('可用类别：greeting / j-learning-share / b-simulated-dream / c-agent-state / h-memory', 'Categories: greeting / j-learning-share / b-simulated-dream / c-agent-state / h-memory')),
+            field('soulheart-gcontact-daily', L('每日上限（留空=不限；0=禁止）', 'Daily cap (blank=unlimited; 0=blocks)'), draft.daily, (value) => setDraft({ ...draft, daily: value })),
+            field('soulheart-gcontact-weekly', L('每周上限（留空=不限；0=禁止）', 'Weekly cap (blank=unlimited; 0=blocks)'), draft.weekly, (value) => setDraft({ ...draft, weekly: value })),
+            field('soulheart-gcontact-min-interval', L('最短间隔（分钟，0=不限）', 'Minimum interval (minutes, 0=unlimited)'), draft.minIntervalMinutes, (value) => setDraft({ ...draft, minIntervalMinutes: value })),
+            field('soulheart-gcontact-ttl', L('候选有效期（秒，1–86400，默认 600）', 'Candidate TTL (seconds, 1–86400, default 600)'), draft.candidateTtlSeconds, (value) => setDraft({ ...draft, candidateTtlSeconds: value })),
+          ),
+          h('div', { className: 'soulheart-grid' },
+            ...Object.keys(sourceLabels).map((key) => h('label', { key, className: 'soulheart-check-row', htmlFor: `soulheart-gcontact-source-${key}` },
+              h('input', { id: `soulheart-gcontact-source-${key}`, type: 'checkbox', checked: draft.sources[key] === true, onChange: (event) => setDraft({ ...draft, sources: { ...draft.sources, [key]: event.target.checked } }) }),
+              h('span', null, sourceLabels[key]))),
+          ),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-model-enabled' }, L('模型内容生成（默认关闭）', 'Model content generation (off by default)')),
+          h('label', { className: 'soulheart-check-row', htmlFor: 'soulheart-gcontact-model-enabled' },
+            h('input', { id: 'soulheart-gcontact-model-enabled', type: 'checkbox', checked: draft.modelEnabled, onChange: (event) => setDraft({ ...draft, modelEnabled: event.target.checked }) }),
+            h('span', null, draft.modelEnabled
+              ? L('启用（可能调用隐藏模型生成问候内容，产生费用/消耗 token；无可用模型时不会伪装成模型生成）', 'Enabled (may call a hidden model to generate greeting content and consume tokens; with no model available it is never shown as model-generated)')
+              : L('关闭：只用静态/用户模板或来源内容', 'Off: only static/user templates or source content'))),
+          draft.modelEnabled ? h('div', { className: 'soulheart-grid' },
+            field('soulheart-gcontact-model-calls', L('每日模型调用上限（必填，1–1000）', 'Daily model-call cap (required, 1–1000)'), draft.modelMaxCalls, (value) => setDraft({ ...draft, modelMaxCalls: value })),
+            field('soulheart-gcontact-model-tokens', L('每日 token 上限（可留空）', 'Daily token cap (optional)'), draft.modelMaxTokens, (value) => setDraft({ ...draft, modelMaxTokens: value })),
+            field('soulheart-gcontact-model-cost', L('每日费用上限（微单位，可留空）', 'Daily cost cap (micros, optional)'), draft.modelMaxCost, (value) => setDraft({ ...draft, modelMaxCost: value })),
+          ) : null,
+          h('div', { className: 'soulheart-grid' },
+            field('soulheart-gcontact-model-timeout', L('模型超时（毫秒，100–120000）', 'Model timeout (ms, 100–120000)'), draft.modelTimeoutMs, (value) => setDraft({ ...draft, modelTimeoutMs: value })),
+          ),
+          h('p', { className: 'soulheart-field-label' }, L(`问候模板（${draft.templates.length}/20；可选，无原始 ID 输入）`, `Greeting templates (${draft.templates.length}/20; optional, no raw ID input)`)),
+          ...draft.templates.map((tpl, index) => h('div', { key: tpl.id || `template-${index}`, className: 'soulheart-actions' },
+            h('label', { className: 'soulheart-field-label', htmlFor: `soulheart-gcontact-template-text-${index}` }, L(`模板 ${index + 1} 文本`, `Template ${index + 1} text`)),
+            h('input', {
+              id: `soulheart-gcontact-template-text-${index}`, className: 'soulheart-input', value: tpl.text,
+              onChange: (event) => setDraft({ ...draft, templates: draft.templates.map((item, at) => at === index ? { ...item, text: event.target.value } : item) }),
+            }),
+            h('button', { type: 'button', id: `soulheart-gcontact-template-remove-${index}`, className: 'soulheart-button soulheart-button-quiet', onClick: () => setDraft({ ...draft, templates: draft.templates.filter((_, at) => at !== index) }) }, L('移除模板', 'Remove template')))),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-gcontact-template-add', className: 'soulheart-button soulheart-button-quiet', disabled: draft.templates.length >= 20, onClick: addTemplate }, L('添加用户模板', 'Add user template')),
+            h('button', { type: 'button', id: 'soulheart-gcontact-policy-preview', className: 'soulheart-button', disabled: busy, onClick: previewPolicy }, L('预览授权设置（不保存）', 'Preview authorization (does not save)')),
+            h('button', {
+              type: 'button', id: 'soulheart-gcontact-policy-apply', className: 'soulheart-button',
+              disabled: busy || !policyPreview, onClick: applyPolicy,
+            }, L('确认授权并保存', 'Confirm authorization and save')),
+            policyPreview ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPolicyPreview(null); setNotice(''); } }, L('丢弃预览', 'Discard preview')) : null),
+          policyPreview && preview ? h('div', { id: 'soulheart-gcontact-policy-preview', role: 'status', className: 'soulheart-source-card' },
+            h('h5', { className: 'soulheart-source-title' }, L('授权预览（尚未保存、未授权）', 'Authorization preview (not saved, not authorized)')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('目标工作区', 'Target workspace')}: ${preview.target?.workspaceName || L('名称未提供', 'name not provided')} · ${L('目标会话', 'Target session')}: ${preview.target?.sessionName || L('名称未提供', 'name not provided')}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('受众（本地上下文标签）', 'Audience (local-context label)')}: ${preview.audience?.context ?? '—'} · ${preview.audience?.note ?? ''}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('通道', 'Channel')}: ${gContactChannelLabel(preview.channel?.name, lang)} · ${preview.channel?.available === true ? L('可用', 'available') : L('不可用', 'unavailable')}${preview.channel?.reason ? `（${preview.channel.reason}）` : ''}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('开启来源', 'Enabled sources')}: ${Object.entries(preview.sources ?? {}).filter(([, value]) => value === true).map(([key]) => sourceLabels[key] || key).join(' / ') || L('无', 'none')}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('模板', 'Templates')}: ${(preview.templates ?? []).map((tpl) => tpl.text).join(' ｜ ') || L('无', 'none')}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('时段/时区', 'Schedule/time zone')}: ${preview.schedule?.timeZone ?? '—'} · ${L('静默', 'quiet')} ${preview.schedule?.quiet?.mode ?? 'none'}${preview.schedule?.allowedWindowText ? ` · ${preview.schedule.allowedWindowText}` : ''}${Array.isArray(preview.schedule?.windows) && preview.schedule.windows.length ? ` · ${preview.schedule.windows.map((w) => `${w.start}-${w.end}`).join(', ')}` : ''}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('频率上限', 'Frequency limits')}: ${L('每日', 'daily')} ${preview.frequency?.daily === null || preview.frequency?.daily === undefined ? L('不限', 'unlimited') : preview.frequency.daily} · ${L('每周', 'weekly')} ${preview.frequency?.weekly === null || preview.frequency?.weekly === undefined ? L('不限', 'unlimited') : preview.frequency.weekly} · ${L('最短间隔', 'min interval')} ${preview.frequency?.minIntervalMs ?? 0} ms`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('费用估计', 'Cost estimate')}: ${preview.cost?.modelEnabled ? L('可能调用模型，消耗目标会话/隐藏模型的 token；', 'may call a model and consume tokens; ') : L('不调用模型（静态/用户模板或来源内容），', 'no model call (static/user template or source content), ')}${preview.cost?.channelCost?.note ?? preview.cost?.note ?? ''}`),
+            ...(Array.isArray(preview.channel?.limitations) ? preview.channel.limitations : []).map((item, index) => h('p', { key: `limitation-${index}`, className: 'soulheart-source-footnote' }, item)),
+            h('p', { className: 'soulheart-source-copy' }, L('停止办法（保存后仍可随时使用）：', 'Stop methods (always available after saving): ')),
+            ...Object.values(preview.stop ?? {}).map((item, index) => h('p', { key: `stop-${index}`, className: 'soulheart-source-footnote' },
+              `${item?.action ?? ''}${item?.phrase ? `（${item.phrase}）` : ''}: ${item?.effect ?? ''}`)),
+            ...(Array.isArray(preview.prerequisites) ? preview.prerequisites : []).map((item, index) => h('p', { key: `prereq-${index}`, className: 'soulheart-source-footnote' }, `· ${item}`)),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('授权通道', 'Granted channel')}: ${(preview.grants ?? []).join(', ') || '—'} · ${L('下次授权版本', 'next auth version')} ${preview.nextAuthorizationVersion ?? '—'}${preview.previous ? ` · ${L('此前', 'previous')}: ${preview.previous.status} v${preview.previous.version}` : ''}`)) : null,
+        ),
+        h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('联系控制（Q492/Q499：短句或等价表单，先预览后确认）', 'Contact controls (Q492/Q499: short phrase or equivalent form, preview then confirm)')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-control-text' }, L('受支持的短句', 'Supported short phrase')),
+          h('input', {
+            id: 'soulheart-gcontact-control-text', className: 'soulheart-input', value: controlText,
+            placeholder: lang === 'zh' ? '例如：今晚别主动找我 / 只留本地提醒 / 停止联系，保留学习和心跳 / 恢复之前的联系设置' : "e.g. don't contact me tonight / local reminders only / stop contact, keep learning and heartbeat / restore previous contact settings",
+            onChange: (event) => { setControlText(event.target.value); setControlPreview(null); },
+          }),
+          h('div', { className: 'soulheart-actions' },
+            ...controlPhrases.map((item) => h('button', {
+              key: item.id, type: 'button', id: item.id, className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+              onClick: () => { setControlText(lang === 'zh' ? item.zh : item.en); setControlPreview(null); },
+            }, lang === 'zh' ? item.zh : item.en)),
+            h('button', { type: 'button', id: 'soulheart-gcontact-control-preview-text', className: 'soulheart-button', disabled: busy || !controlText.trim(), onClick: () => previewControlText(controlText) }, L('预览短句控制', 'Preview phrase control'))),
+          h('p', { className: 'soulheart-source-copy' }, L('短句只支持以上有限表达；其他句子会被拒绝，不会猜测你的意思。也可使用等价表单：', 'Only the finite phrases above are understood; other sentences are rejected instead of guessed. Equivalent form:')),
+          h('div', { className: 'soulheart-grid' },
+            selectField('soulheart-gcontact-control-action', L('控制动作（等价表单）', 'Control action (equivalent form)'), controlFormAction, (value) => { setControlFormAction(value); setControlPreview(null); }, [
+              { value: 'temporary-pause', label: L('临时暂停到下一个本地日零点', 'Temporary pause until the next local-day boundary') },
+              { value: 'local-only', label: L('只留本地提醒', 'Local reminders only') },
+              { value: 'contact-stop-keep-learning-heartbeat', label: L('停止联系，保留学习和心跳', 'Stop contact, keep learning and heartbeat') },
+              { value: 'restore-settings', label: L('恢复之前的联系设置（仅设置）', 'Restore previous contact settings (settings only)') },
+            ]),
+            h('div', null, h('span', { className: 'soulheart-field-label' }, ' '),
+              h('button', { type: 'button', id: 'soulheart-gcontact-control-preview-form', className: 'soulheart-button', disabled: busy || !configured, onClick: previewControlForm }, L('预览表单控制', 'Preview form control')))),
+          h('p', { className: 'soulheart-source-footnote' }, L('“恢复之前的联系设置”只恢复时区/静默/限额/模板/候选有效期等设置，绝不恢复旧的授权状态、通道授权、来源开关或模型许可；恢复后若需要重新联系，必须再走一次授权预览与确认。', '“Restore previous contact settings” restores only settings such as time zone, quiet, limits, templates and candidate TTL. It never restores old authorization status, channel grants, source toggles or model permission; contacting again needs a fresh authorization preview and confirmation.')),
+          h('p', { className: 'soulheart-source-footnote' }, L('暂停与撤权立即生效；临时暂停会显示结束时间与时区；恢复旧设置不会重新授予旧权限。', 'Pause and revocation take effect immediately; a temporary pause shows its end time and time zone; restoring old settings never re-grants old permission.')),
+          controlPreview && controlAction ? h('div', { id: 'soulheart-gcontact-control-preview', role: 'status', className: 'soulheart-source-card' },
+            h('h5', { className: 'soulheart-source-title' }, L('控制预览（尚未生效）', 'Control preview (not applied)')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('动作', 'Action')}: ${gContactControlActionLabel(controlAction.action, lang)}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('输入方式', 'Input kind')}: ${controlPreview.preview?.inputKind === 'phrase' ? L('短句', 'phrase') : L('表单', 'form')} · ${L('需要确认', 'requires confirmation')}: ${controlAction.requiresConfirmation === true ? L('是', 'yes') : L('否', 'no')}`),
+            controlAction.action === 'temporary-pause' ? h('p', { className: 'soulheart-source-copy' }, L(`到期：${controlAction.expiresAtLocal ?? L('未提供', 'not provided')}（时区 ${controlAction.timeZone ?? '—'}，UTC 偏移 ${controlAction.utcOffset ?? '—'}）；非任务主动联系暂停，自动到期，保留学习和心跳。`, `Expires: ${controlAction.expiresAtLocal ?? 'not provided'} (time zone ${controlAction.timeZone ?? '—'}, UTC offset ${controlAction.utcOffset ?? '—'}); non-task proactive contact pauses, auto-expires, learning and heartbeat stay.`)) : null,
+            controlAction.action === 'local-only' ? h('p', { className: 'soulheart-source-copy' }, L('只保留插件本地提醒；关闭原生会话通知；取消待处理的原生候选；不会恢复旧通道授权。', 'Keeps only plugin-local reminders; turns off native Session notices; cancels pending native candidates; old channel grants are not restored.')) : null,
+            controlAction.action === 'contact-stop-keep-learning-heartbeat' ? h('p', { className: 'soulheart-source-copy' }, L('停止 G 主动联系；取消待发联系；A 心跳和 J/life 学习继续独立运行；不会自动恢复旧授权。', 'Stops G contact; cancels pending contact; A heartbeat and J/life learning continue independently; old authorization is not restored.')) : null,
+            controlAction.action === 'restore-settings' ? h('div', null,
+              h('p', { className: 'soulheart-source-copy' }, L('只恢复设置：授权状态、通道授权、来源开关和模型许可都不会被恢复。', 'Settings only: authorization status, channel grants, source toggles and model permission are not restored.')),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('设置差异', 'Settings diff')}: ${(controlPreviewData?.settingsDiff ?? []).map((item) => item.field).join(', ') || L('无差异', 'no differences')}`)) : null,
+            h('p', { className: 'soulheart-source-footnote' }, `${L('待处理候选', 'Pending candidates')}: ${controlPreviewData?.pendingContactCandidates ?? 0} · ${L('待处理原生候选', 'pending native')}: ${controlPreviewData?.pendingNativeCandidates ?? 0}`),
+            ...(Array.isArray(controlPreviewData?.notes) ? controlPreviewData.notes : []).map((item, index) => h('p', { key: `control-note-${index}`, className: 'soulheart-source-footnote' }, item)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gcontact-control-apply', className: 'soulheart-button', disabled: busy, onClick: applyControl }, L('确认应用此控制', 'Confirm and apply this control')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setControlPreview(null); setNotice(''); } }, L('丢弃预览', 'Discard preview')))) : null,
+        ),
+        h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('候选预览（显式选择来源，不自动扫描、不直接发送）', 'Candidate preview (explicit source choice, no auto-scan, no direct send)')),
+          h('p', { className: 'soulheart-source-copy' }, L('只有你在下方选择来源、预览并确认提交后，服务才会为该来源构建候选并可能按已授权通道处理；预览本身不提交、不发送。原生通道是否会真正唤醒目标会话取决于 Host 能力与授权。', 'Only after you choose a source, preview and confirm submit does the service build a candidate for that source and possibly process it through the authorized channel; the preview itself neither submits nor sends. Whether a native notice wakes the target depends on Host capability and authorization.')),
+          h('div', { className: 'soulheart-grid' },
+            selectField('soulheart-gcontact-candidate-source', L('候选来源', 'Candidate source'), candidateSource, (value) => { setCandidateSource(value); setCandidatePreview(null); setCandidateOutcome(null); setCConfirmed(false); }, sourceOptions),
+          ),
+          candidateSource === 'greeting' ? h('div', null,
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-greeting-content' }, L('显式问候内容（留空则使用模板）', 'Explicit greeting content (blank uses a template)')),
+            h('textarea', { id: 'soulheart-gcontact-greeting-content', className: 'soulheart-input', rows: 2, value: greetingContent, onChange: (event) => setGreetingContent(event.target.value) }),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-greeting-template' }, L('模板选择（来自当前已保存设置）', 'Template choice (from current saved settings)')),
+            h('select', { id: 'soulheart-gcontact-greeting-template', className: 'soulheart-input', value: greetingTemplateChoice, onChange: (event) => setGreetingTemplateChoice(event.target.value) },
+              h('option', { value: '__first__' }, policyTemplates.length > 0 ? L('使用第一个模板（preferTemplate）', 'Use the first template (preferTemplate)') : L('无模板可用（preferTemplate）', 'No template available (preferTemplate)')),
+              ...policyTemplates.map((tpl) => h('option', { key: tpl.id, value: tpl.id }, (tpl.text || '').slice(0, 80))),
+              h('option', { value: '__none__' }, L('不使用模板（自定义内容，或启用模型时由模型生成）', 'No template (custom content, or model-generated when the model is enabled)')))) : null,
+          candidateSource === 'h-memory' ? h('div', null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gcontact-load-h', className: 'soulheart-button soulheart-button-quiet', disabled: busy || hLoading, onClick: loadHMemories }, hLoading ? L('正在读取 H 记忆…', 'Loading H memories…') : L('显式加载 H 活跃记忆', 'Explicitly load active H memories')),
+              selectField('soulheart-gcontact-h-mode', L('H 视角模式', 'H perspective mode'), hMode, setHMode, [
+                { value: 'neutral', label: L('客观摘要', 'Neutral summary') }, { value: 'recall', label: L('向对方回忆', 'Recall to addressee') },
+                { value: 'diary', label: L('日记口吻', 'Diary') }, { value: 'quote', label: L('原话引用', 'Quote') },
+              ])),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-h-memory' }, L('H 记忆（仅列出活跃且未过期的条目）', 'H memory (active, non-stale entries only)')),
+            h('select', { id: 'soulheart-gcontact-h-memory', className: 'soulheart-input', value: hSelected, onChange: (event) => setHSelected(event.target.value) },
+              h('option', { value: '' }, hItems.length > 0 ? L('请选择一条 H 记忆…', 'Choose an H memory…') : L('请先显式加载 H 记忆', 'Load H memories explicitly first')),
+              ...hItems.map((item) => h('option', { key: item.id, value: item.id }, item.label)))) : null,
+          candidateSource === 'b-simulated-dream' ? h('div', null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gcontact-load-b', className: 'soulheart-button soulheart-button-quiet', disabled: busy || bLoading, onClick: loadDreams }, bLoading ? L('正在读取已保存的梦…', 'Loading saved dreams…') : L('显式加载 B 已保存的梦', 'Explicitly load B saved dreams'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-b-dream' }, L('B 梦境（模拟/想象内容，不是现实事实）', 'B dream (simulated/imagined, not a reality fact)')),
+            h('select', { id: 'soulheart-gcontact-b-dream', className: 'soulheart-input', value: bSelected, onChange: (event) => setBSelected(event.target.value) },
+              h('option', { value: '' }, bDreams.length > 0 ? L('请选择一条已保存的梦…', 'Choose a saved dream…') : L('请先显式加载已保存的梦', 'Load saved dreams explicitly first')),
+              ...bDreams.map((dream) => h('option', { key: dream.id, value: dream.id }, dream.label)))) : null,
+          candidateSource === 'c-agent-state' ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, L('只读取 C 的 Agent 自身模拟状态（agentOnly，不含用户心情）。只有在下面明确勾选并点击预览时才会读取；预览不等于发送。', 'Reads only C agent-only simulated state (agentOnly, no user mood). It is read only after you tick the box and click preview; preview is not sending.')),
+            h('label', { className: 'soulheart-check-row', htmlFor: 'soulheart-gcontact-c-confirm' },
+              h('input', { id: 'soulheart-gcontact-c-confirm', type: 'checkbox', checked: cConfirmed, onChange: (event) => setCConfirmed(event.target.checked) }),
+              h('span', null, L('我确认只预览 C 的 Agent 自身状态（不包含用户心情，不提交）', 'I confirm this previews C agent-only state only (no user mood, no submit)')))) : null,
+          candidateSource === 'j-learning-share' ? h('div', null,
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gcontact-load-j', className: 'soulheart-button soulheart-button-quiet', disabled: busy || jLoading, onClick: loadLearningNotes }, jLoading ? L('正在读取 J 学习笔记…', 'Loading J learning notes…') : L('显式加载 J 学习笔记', 'Explicitly load J learning notes'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-gcontact-j-note' }, L('J 学习笔记（活跃，保留出处）', 'J learning note (active, keeps provenance)')),
+            h('select', { id: 'soulheart-gcontact-j-note', className: 'soulheart-input', value: jSelected, onChange: (event) => setJSelected(event.target.value) },
+              h('option', { value: '' }, jNotes.length > 0 ? L('请选择一条 J 学习笔记…', 'Choose a J learning note…') : L('请先显式加载 J 学习笔记', 'Load J learning notes explicitly first')),
+              ...jNotes.map((note) => h('option', { key: note.id, value: note.id }, note.label)))) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', {
+              type: 'button', id: 'soulheart-gcontact-candidate-preview', className: 'soulheart-button', disabled: busy || !scopeFields() || (candidateSource === 'c-agent-state' && !cConfirmed),
+              onClick: previewCandidate,
+            }, L('预览候选（不提交）', 'Preview candidate (does not submit)')),
+            candidatePreview ? h('span', { className: 'soulheart-source-footnote' }, L('预览已生成；尚未提交或发送。', 'Preview created; nothing submitted or sent yet.')) : null),
+          candidatePreview && previewCandidateData ? h('div', { id: 'soulheart-gcontact-candidate-preview', role: 'status', className: 'soulheart-source-card' },
+            h('h5', { className: 'soulheart-source-title' }, L('候选预览（尚未提交，未发送）', 'Candidate preview (not submitted, not sent)')),
+            h('p', { className: 'soulheart-source-copy' }, previewCandidateData.contentPendingModel === true
+              ? L('内容：提交时由模型生成（当前预览没有正文）。', 'Content: generated by the model at submit (no text in this preview yet).')
+              : `${L('内容', 'Content')}: ${previewCandidateData.content ?? '—'}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('内容来源', 'Content source')}: ${gContactContentSourceLabel(previewCandidateData.contentSource, lang)}${previewCandidateData.contentLabel ? ` · ${previewCandidateData.contentLabel}` : ''} · ${L('类别', 'category')}: ${previewCandidateData.category ?? '—'} · ${L('来源', 'source')}: ${previewCandidateData.source ?? '—'}`),
+            h('p', { className: 'soulheart-source-copy' }, ((previewCandidateData.labels?.sourceModule === 'B' || previewCandidateData.source === 'b-simulated-dream')
+              ? L('B 模拟梦境：内容是梦境/想象，不是现实事实（simulated/imagination，contentIsReality=false）。', 'B simulated dream: the content is a dream/imagination, not a reality fact (simulated/imagination, contentIsReality=false). ')
+              : '') + ((previewCandidateData.labels?.agentOnly === true || previewCandidateData.source === 'c-agent-state')
+              ? L('C agentOnly：只含 C 的 Agent 自身模拟状态，不含用户心情。', 'C agentOnly: only C agent-only simulated state, no user mood. ')
+              : '') + (previewCandidateData.labels?.sourceModule === 'H' || previewCandidateData.source === 'h-memory'
+              ? L(`H 视角：${previewCandidateData.labels?.perspective?.mode ?? previewCandidateData.labels?.perspective?.renderedMode ?? 'neutral'} · 身份：${previewCandidateData.labels?.identityStatus ?? L('未提供', 'not provided')}。`, `H perspective: ${previewCandidateData.labels?.perspective?.mode ?? previewCandidateData.labels?.perspective?.renderedMode ?? 'neutral'} · identity: ${previewCandidateData.labels?.identityStatus ?? 'not provided'}. `)
+              : '') + (previewCandidateData.labels?.sourceModule === 'J' || previewCandidateData.source === 'j-learning-share'
+              ? L('J 学习笔记：保留出处（provenance=learning-note）。', 'J learning note: provenance kept (provenance=learning-note).') : '')),
+            h('p', { className: 'soulheart-source-copy' }, `${L('目标', 'Target')}: ${previewTarget?.workspaceName || L('名称未提供', 'name not provided')} / ${previewTarget?.sessionName || L('名称未提供', 'name not provided')} · ${L('受众', 'audience')}: ${previewTarget?.contextAudience ?? '—'}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('通道', 'Channel')}: ${gContactChannelLabel(candidatePreview.preview?.channel?.name, lang)} · ${candidatePreview.preview?.channel?.available === true ? L('可用', 'available') : L('不可用', 'unavailable')}${candidatePreview.preview?.channel?.reason ? `（${candidatePreview.preview.channel.reason}）` : ''}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('当前可提交', 'sendable')}: ${candidatePreview.preview?.sendable === true ? L('是', 'yes') : L('否', 'no')} · ${L('当前符合条件', 'eligibleNow')}: ${candidatePreview.preview?.eligibleNow === true ? L('是', 'yes') : L('否', 'no')}${candidatePreview.preview?.blockedReason ? ` · ${candidatePreview.preview.blockedReason}` : ''}${candidatePreview.preview?.retryAtUtcMs ? ` · ${L('下次可重试', 'next retry')} ${formatDateTime(candidatePreview.preview.retryAtUtcMs, lang)}` : ''}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('决策', 'Decision')}: ${candidatePreview.preview?.decision?.note ?? ''} · ${L('策略阶段', 'policy phase')}: ${gContactPhaseLabel(candidatePreview.preview?.policy?.phase, lang)} · v${candidatePreview.preview?.policy?.authorizationVersion ?? '—'}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('提交后仍可能因授权、来源变化、静默、限额、通道不可用或模型决策而不发送；不会自动改用其他通道或目标。', 'Even after submit, authorization, source changes, quiet mode, limits, channel unavailability or a model decision may prevent sending; no other channel or target is substituted.')),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gcontact-candidate-submit', className: 'soulheart-button', disabled: busy, onClick: submitCandidate }, L('确认提交此候选', 'Confirm and submit this candidate')),
+              h('button', { type: 'button', id: 'soulheart-gcontact-candidate-reject', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: rejectCandidatePreview }, L('拒绝此候选预览', 'Reject this candidate preview')))) : null,
+          candidateOutcome ? h('div', { id: 'soulheart-gcontact-candidate-outcome', role: 'status', className: 'soulheart-message' },
+            h('p', { className: 'soulheart-source-copy' }, gContactOutcomeText(candidateOutcome, lang)),
+            candidateOutcome.candidate ? h('p', { className: 'soulheart-source-footnote' },
+              `${L('候选状态', 'Candidate status')}: ${gContactCandidateStatusLabel(candidateOutcome.candidate.status, lang)}${candidateOutcome.candidate.receipt ? ` · ${gContactReceiptMeaning(candidateOutcome.candidate.receipt, lang)}` : ''}${candidateOutcome.reasonCode ? ` · ${candidateOutcome.reasonCode}` : ''}`) : null) : null,
+        ),
+        h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('候选记录与回执（稳定标识）', 'Candidate ledger and receipts (stable IDs)')),
+          h('p', { className: 'soulheart-source-copy' }, L('候选状态会如实保留：待处理/已提交/已确认进入 inbox/明确失败/结果未知/已取消/仅插件本地。提交成功不等于已读；没有人工已读回执，也不保证助手回复。结果未知先回读，不盲发；可在明确未送达且仍有效时取消。', 'Candidate states are kept honestly: pending/submitted/inbox-delivered/definitely failed/unknown/cancelled/plugin-local. Submission success is not read; there is no human read receipt and no assistant-reply guarantee. Unknown results are read back first rather than blindly resent; cancellation is available only while not delivered and still valid.')),
+          candidatesList.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有候选记录。', 'No candidates yet.')) : null,
+          ...candidatesList.slice(0, 30).map((candidate) => h('article', { key: candidate.id, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, `${L('候选', 'Candidate')} ${candidate.id} · ${gContactCandidateStatusLabel(candidate.status, lang)} · ${gContactChannelLabel(candidate.channel, lang)}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('来源', 'Source')}: ${candidate.source ?? '—'}${candidate.sourceRef ? ` · ${candidate.sourceRef.kind ?? ''}${candidate.sourceRef.id ? ` / ${candidate.sourceRef.id}` : ''}` : ''} · ${L('内容来源', 'content')}: ${gContactContentSourceLabel(candidate.contentSource, lang)}${candidate.contentRedacted ? ` · ${L('正文已清除', 'content redacted')}` : ''}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('创建', 'created')} ${formatDateTime(candidate.createdAtUtcMs, lang)}${candidate.sentAtUtcMs ? ` · ${L('发送', 'sent')} ${formatDateTime(candidate.sentAtUtcMs, lang)}` : ''}${candidate.reason ? ` · ${candidate.reason}` : ''}${candidate.reasonClass ? ` (${candidate.reasonClass})` : ''}`),
+            candidate.receipt ? h('p', { className: 'soulheart-source-footnote' }, `${L('回执', 'Receipt')}: ${gContactReceiptMeaning(candidate.receipt, lang)}${candidate.receipt.messageId ? ` · ${L('消息标识', 'message id')} ${candidate.receipt.messageId}` : ''}`) : null,
+            candidate.attempts?.length ? h('p', { className: 'soulheart-source-footnote' }, `${L('尝试', 'Attempts')}: ${candidate.attempts.map((attempt) => `${attempt.attemptNo ?? ''}:${attempt.status ?? '—'}`).join(' / ')}`) : null,
+            h('div', { className: 'soulheart-actions' },
+              ['submitted', 'unknown', 'failed'].includes(candidate.status) ? h('button', {
+                type: 'button', id: `soulheart-gcontact-readback-${candidate.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy,
+                onClick: () => readbackCandidate(candidate.id),
+              }, L('回读此候选', 'Read back this candidate')) : null,
+              ['pending', 'waiting', 'failed'].includes(candidate.status) ? (cancelArm === candidate.id
+                ? h('span', { className: 'soulheart-actions' },
+                  h('button', { type: 'button', id: `soulheart-gcontact-cancel-confirm-${candidate.id}`, className: 'soulheart-button', disabled: busy, onClick: () => cancelCandidate(candidate.id) }, L('确认取消候选', 'Confirm cancel candidate')),
+                  h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setCancelArm('') }, L('保留', 'Keep')))
+                : h('button', { type: 'button', id: `soulheart-gcontact-cancel-${candidate.id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => cancelCandidate(candidate.id) }, L('取消候选…', 'Cancel candidate…'))) : null))),
+        ),
+        h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('4.14 G 本地提醒（仅插件内可见，不是原生投递）', '4.14 G local reminders (plugin-only, not native delivery)')),
+          h('p', { className: 'soulheart-source-copy' }, L('仅由“本地提醒中心”通道存入；只有打开或刷新本插件时才可见，不触发系统通知、不唤醒 Agent、不是已读，也不会产生助手回复。它们与上方旧版 G 本地提醒中心的记录完全分开。', 'Stored only by the “local reminder centre” channel; visible only when this plugin is opened or refreshed, with no system notification, no Agent wakeup, no read state and no assistant reply. They are completely separate from the legacy G local reminder centre above.')),
+          localReminders.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无 4.14 本地提醒。', 'No 4.14 local reminders right now.')) : null,
+          ...localReminders.slice(-20).reverse().map((reminder) => h('article', { key: reminder.id, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, reminder.content || L('（内容已清除）', '(content redacted)')),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('本地提醒', 'local reminder')} ${reminder.id} · ${gContactCandidateStatusLabel(reminder.status, lang)} · ${formatDateTime(reminder.createdAtUtcMs, lang)}${reminder.candidateId ? ` · ${L('候选', 'candidate')} ${reminder.candidateId}` : ''}`)))),
+        decisions.length > 0 ? h('section', { className: 'soulheart-source-card' },
+          h('h4', { className: 'soulheart-source-title' }, L('最近决策（只读）', 'Recent decisions (read-only)')),
+          ...decisions.map((decision) => h('p', { key: decision.id, className: 'soulheart-source-footnote' },
+            `${formatDateTime(decision.atUtcMs, lang)} · ${decision.source ?? '—'} · ${decision.decision ?? L('无决策', 'no decision')} · ${decision.reasonCode ?? '—'} · ${decision.reasonClass ?? '—'} · ${decision.decisionSource ?? '—'}`))) : null,
+      );
+    }
+
+    function GEvaluationPanel({ t, lang, data, call, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const diaryContext = data?.diaryContext ?? null;
+      const scopeFields = () => diaryContext?.workspaceId && diaryContext?.sessionId
+        ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: 'owner' } : null;
+      const noScope = L('当前没有可信的 Host 工作区/会话作用域。请先在上方“可信作用域绑定”选择会话并确认。', 'No trusted Host workspace/session scope. Choose a session in “Trusted scope binding” above and confirm.');
+      const scopeKeyNow = () => scopeFields() ? `${diaryContext.workspaceId}\u0000${diaryContext.sessionId}` : '';
+      const scopeKeyRef = React.useRef(scopeKeyNow());
+      scopeKeyRef.current = scopeKeyNow();
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [enabled, setEnabled] = React.useState(false);
+      const [rows, setRows] = React.useState([]);
+      const [preview, setPreview] = React.useState(null);
+      const [revokeArm, setRevokeArm] = React.useState(false);
+      const [behavior, setBehavior] = React.useState('proactive-greeting');
+      const [assessment, setAssessment] = React.useState('positive');
+      const [magnitude, setMagnitude] = React.useState('1');
+      const [classification, setClassification] = React.useState('voluntary-choice');
+      const [executionRef, setExecutionRef] = React.useState('');
+      const [reasonCode, setReasonCode] = React.useState('');
+      const loadSeq = React.useRef(0);
+      const behaviorLabels = {
+        'proactive-greeting': L('主动问候', 'proactive greeting'),
+        'proactive-share': L('主动分享', 'proactive share'),
+        'learning-share': L('学习分享', 'learning share'),
+        'diary-draft': L('日记草稿', 'diary draft'),
+        'quiet-choice': L('安静/不联系的选择', 'quiet choice'),
+      };
+      const directionLabels = { positive: L('正向', 'positive'), negative: L('负向', 'negative'), neutral: L('中性', 'neutral') };
+      const classificationLabels = {
+        'voluntary-choice': L('自愿选择', 'voluntary choice'),
+        'completed-action': L('已完成动作', 'completed action'),
+        'explicit-user-feedback': L('用户明确反馈', 'explicit user feedback'),
+      };
+      const records = Array.isArray(view?.recentRecords) ? view.recentRecords : [];
+      const examples = {
+        positive: { enabled: true, rows: [{ behavior: 'proactive-greeting', direction: 'positive', magnitude: '2', exceptions: '' }] },
+        negative: { enabled: true, rows: [{ behavior: 'learning-share', direction: 'negative', magnitude: '1', exceptions: 'user-requested-immediate' }] },
+        neutral: { enabled: false, rows: [] },
+      };
+      function rowsFromPolicy(policy) {
+        return (Array.isArray(policy?.behaviors) ? policy.behaviors : []).map((item) => ({
+          behavior: Object.prototype.hasOwnProperty.call(behaviorLabels, item?.behavior) ? item.behavior : 'proactive-greeting',
+          direction: ['positive', 'negative', 'neutral'].includes(item?.direction) ? item.direction : 'neutral',
+          magnitude: String(item?.magnitude ?? 1),
+          exceptions: Array.isArray(item?.exceptions) ? item.exceptions.join(', ') : '',
+        }));
+      }
+      async function load() {
+        const fields = scopeFields();
+        const seq = ++loadSeq.current;
+        const requestedScope = scopeKeyRef.current;
+        setLoading(true); setError('');
+        if (!fields) { setView(null); setError(noScope); setLoading(false); return; }
+        try {
+          const result = await call('gEvaluation.view', fields);
+          if (seq !== loadSeq.current || scopeKeyRef.current !== requestedScope) return;
+          if (!result?.ok) { setView(null); setError(result?.code || 'gEvaluation-view-failed'); return; }
+          setView(result);
+          setEnabled(result.policy?.enabled === true);
+          setRows(rowsFromPolicy(result.policy));
+        } catch (err) {
+          if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) {
+            setView(null); setError(err instanceof Error ? err.message : String(err));
+          }
+        } finally { if (seq === loadSeq.current && scopeKeyRef.current === requestedScope) setLoading(false); }
+      }
+      React.useEffect(() => {
+        loadSeq.current += 1;
+        setView(null); setPreview(null); setRevokeArm(false); setEnabled(false); setRows([]);
+        setBehavior('proactive-greeting'); setAssessment('positive'); setMagnitude('1');
+        setClassification('voluntary-choice'); setExecutionRef(''); setReasonCode('');
+        setError(''); setNotice('');
+        void load();
+      }, [diaryContext?.workspaceId, diaryContext?.sessionId]);
+      async function run(task) {
+        if (busy) return;
+        const startedScope = scopeKeyRef.current;
+        setBusy(true); setError(''); setNotice('');
+        try { await task(startedScope); } catch (err) {
+          if (scopeKeyRef.current === startedScope) setError(err instanceof Error ? err.message : String(err));
+        } finally { if (scopeKeyRef.current === startedScope) setBusy(false); }
+      }
+      function applyExample(name) {
+        const example = examples[name];
+        setEnabled(example.enabled);
+        setRows(example.rows.map((row) => ({ ...row })));
+        setPreview(null); setError('');
+        setNotice(L('示例已填入表单（仅表单，尚未保存）。请先预览再确认。', 'Example loaded into the form only (not saved yet). Preview, then confirm.'));
+      }
+      function updateRow(index, patch) {
+        setRows(rows.map((row, at) => at === index ? { ...row, ...patch } : row));
+        setPreview(null);
+      }
+      function buildPolicy() {
+        const fields = scopeFields(); if (!fields) return { error: noScope };
+        const behaviors = [];
+        for (const row of rows) {
+          const direction = ['positive', 'negative', 'neutral'].includes(row.direction) ? row.direction : null;
+          if (!direction) return { error: L('评价方向无效。', 'Invalid evaluation direction.') };
+          const number = direction === 'neutral' ? 0 : Number(row.magnitude);
+          if (!Number.isInteger(number) || number < 0 || number > 3 || (direction !== 'neutral' && number === 0)) {
+            return { error: L('幅度必须为 1–3（中性为 0）。', 'Magnitude must be 1–3 (0 for neutral).') };
+          }
+          const exceptions = String(row.exceptions || '').split(/[,，;；\n]+/).map((item) => item.trim()).filter(Boolean);
+          if (exceptions.length > 10) return { error: L('每条行为最多 10 个例外标签。', 'At most 10 exception labels per behavior.') };
+          behaviors.push({ behavior: row.behavior, direction, magnitude: number, exceptions });
+        }
+        if (!enabled && behaviors.some((item) => item.direction !== 'neutral')) {
+          return { error: L('关闭评价时所有行为必须为中性（或全部移除）。', 'When evaluation is off, every row must be neutral (or removed).') };
+        }
+        return { policy: { enabled, behaviors } };
+      }
+      async function previewPolicy() {
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const built = buildPolicy(); if (built.error) { setError(built.error); return; }
+          const result = await call('gEvaluation.policyPreview', { ...fields, policy: built.policy });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setPreview(null); setError(result?.code || 'g-evaluation-preview-failed'); return; }
+          setPreview(result);
+          setNotice(L('已生成评价设置预览；尚未保存，不影响授权、好感度或权限。', 'Evaluation preview created; nothing is saved and permissions/affection are unaffected.'));
+        });
+      }
+      async function applyPolicy() {
+        if (!preview) return;
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gEvaluation.policyApply', {
+            ...fields, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setPreview(null); setError(result?.code || 'g-evaluation-apply-failed'); await load(); return; }
+          setPreview(null);
+          setNotice(L('评价设置已保存（仅本地、可选、可撤销）。它不影响 G 许可/好感度或任何访问权限。', 'Evaluation settings saved (local, optional, revocable). They do not affect G permission/affection or any access.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function revokePolicy() {
+        if (!revokeArm) { setRevokeArm(true); return; }
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const result = await call('gEvaluation.revoke', { ...fields, confirm: true });
+          if (scopeKeyRef.current !== startedScope) return;
+          setRevokeArm(false);
+          if (!result?.ok) { setError(result?.code || 'g-evaluation-revoke-failed'); await load(); return; }
+          setPreview(null);
+          setNotice(L(`评价策略已撤销/关闭；真实执行记录保留（${result.recordsRetained ?? 0} 条）。`, `Evaluation policy revoked/off; real execution records are retained (${result.recordsRetained ?? 0}).`));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function recordEvaluation() {
+        await run(async (startedScope) => {
+          const fields = scopeFields(); if (!fields) { setError(noScope); return; }
+          const number = assessment === 'neutral' ? 0 : Number(magnitude);
+          if (!Number.isInteger(number) || number < 0 || number > 3 || (assessment !== 'neutral' && number === 0)) {
+            setError(L('幅度必须为 1–3（中性为 0）。', 'Magnitude must be 1–3 (0 for neutral).')); return;
+          }
+          const payload = { ...fields, behavior, assessment, magnitude: number, classification };
+          if (executionRef.trim()) payload.executionRef = executionRef.trim();
+          if (reasonCode.trim()) payload.reasonCode = reasonCode.trim();
+          const result = await call('gEvaluation.record', payload);
+          if (scopeKeyRef.current !== startedScope) return;
+          if (!result?.ok) { setError(result?.code || 'g-evaluation-record-failed'); return; }
+          setExecutionRef(''); setReasonCode('');
+          setNotice(L('已记录一条显式评价（仅本地保存）；不会影响许可/好感度。', 'One explicit evaluation recorded (local only); permission/affection are unaffected.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      const field = (id, label, value, setter, hint = null) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('input', { id, className: 'soulheart-input', value, onChange: (event) => setter(event.target.value) }),
+        hint ? h('p', { className: 'soulheart-source-footnote' }, hint) : null);
+      const selectField = (id, label, value, setter, options) => h('div', { key: id },
+        h('label', { className: 'soulheart-field-label', htmlFor: id }, label),
+        h('select', { id, className: 'soulheart-input', value, onChange: (event) => setter(event.target.value) },
+          ...options.map((option) => h('option', { key: option.value, value: option.value }, option.label))));
+      const policy = view?.policy ?? null;
+      return h('section', {
+        className: 'soulheart-source-card', id: 'soulheart-gevaluation-panel',
+        'aria-label': L('Q501 本地行为评价', 'Q501 local behavior evaluation'),
+      },
+        h('h4', { className: 'soulheart-source-title' }, L('Q501 本地行为评价（可选、默认中性/关闭、可撤销）', 'Q501 local behavior evaluation (optional, neutral/off by default, revocable)')),
+        h('p', { className: 'soulheart-source-copy' }, L(
+          '只作用于你明确选定的本地行为评价，默认中性/关闭。它不新增强制好感度体系，不影响 G 的联系许可、授权或任何访问权限，也不是 A 心跳决策的替代。故障、无候选、被拦截等系统原因不计作自主拒绝；只有显式/自愿分类才能记录。关闭或撤销后，真实执行记录仍保留，历史事实不被改写。',
+          'Only applies to explicitly selected local behavior evaluations, neutral/off by default. It adds no forced affection system, does not affect G contact permission, authorization or any access, and is not a substitute for A heartbeat decisions. System causes such as faults, no candidate or blocks are not counted as autonomous refusal; only explicit/voluntary classifications can be recorded. After off/revoke, real execution records remain and history is not rewritten.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        !scopeFields() ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'status' }, noScope) : null,
+        loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取评价状态…', 'Loading evaluation state…')) : null,
+        policy ? h('p', { className: 'soulheart-source-copy' }, `${L('当前策略', 'Current policy')}: ${policy.enabled === true ? L('已启用', 'enabled') : L('中性/关闭', 'neutral/off')} · ${L('版本', 'version')} ${policy.version ?? 0} · ${L('保留记录', 'records retained')} ${view?.recordsRetained ?? 0}`) : null,
+        policy?.behaviors?.length ? h('p', { className: 'soulheart-source-footnote' }, policy.behaviors.map((item) => `${behaviorLabels[item.behavior] || item.behavior}=${directionLabels[item.direction] || item.direction}${item.direction === 'neutral' ? '' : `/${item.magnitude}`}${item.exceptions?.length ? `（${item.exceptions.join(', ')}）` : ''}`).join(' · ')) : null,
+        h('p', { className: 'soulheart-field-label' }, L('已知示例（点击只填入表单，不保存）', 'Known examples (click fills the form only; never saves)')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-gevaluation-example-positive', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => applyExample('positive') }, L('正向示例：主动问候 +2', 'Positive example: proactive greeting +2')),
+          h('button', { type: 'button', id: 'soulheart-gevaluation-example-negative', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => applyExample('negative') }, L('负向示例：学习分享 -1（例外）', 'Negative example: learning share -1 (exception)')),
+          h('button', { type: 'button', id: 'soulheart-gevaluation-example-neutral', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => applyExample('neutral') }, L('恢复中性/关闭', 'Reset to neutral/off'))),
+        h('label', { className: 'soulheart-check-row', htmlFor: 'soulheart-gevaluation-enabled' },
+          h('input', { id: 'soulheart-gevaluation-enabled', type: 'checkbox', checked: enabled, onChange: (event) => { setEnabled(event.target.checked); setPreview(null); } }),
+          h('span', null, L('启用本地行为评价（关闭时所有行为必须为中性或空）', 'Enable local behavior evaluation (when off, all rows must be neutral or empty)'))),
+        ...rows.map((row, index) => h('div', { key: `evaluation-row-${index}`, className: 'soulheart-source-card' },
+          h('div', { className: 'soulheart-grid' },
+            selectField(`soulheart-gevaluation-behavior-${index}`, L(`行为 ${index + 1}`, `Behavior ${index + 1}`), row.behavior, (value) => updateRow(index, { behavior: value }),
+              Object.keys(behaviorLabels).map((value) => ({ value, label: behaviorLabels[value] }))),
+            selectField(`soulheart-gevaluation-direction-${index}`, L('方向', 'Direction'), row.direction, (value) => updateRow(index, { direction: value, magnitude: value === 'neutral' ? '0' : (row.magnitude === '0' ? '1' : row.magnitude) }), [
+              { value: 'positive', label: directionLabels.positive }, { value: 'negative', label: directionLabels.negative }, { value: 'neutral', label: directionLabels.neutral },
+            ]),
+            selectField(`soulheart-gevaluation-magnitude-${index}`, L('幅度', 'Magnitude'), row.direction === 'neutral' ? '0' : row.magnitude, (value) => updateRow(index, { magnitude: value }), row.direction === 'neutral'
+              ? [{ value: '0', label: L('0（中性）', '0 (neutral)') }]
+              : [{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]),
+            field(`soulheart-gevaluation-exceptions-${index}`, L('例外标签（逗号分隔，可空）', 'Exception labels (comma separated, optional)'), row.exceptions, (value) => updateRow(index, { exceptions: value })),
+          ),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: `soulheart-gevaluation-remove-${index}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setRows(rows.filter((_, at) => at !== index)); setPreview(null); } }, L('移除此行为', 'Remove this behavior'))))),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-gevaluation-add-behavior', className: 'soulheart-button soulheart-button-quiet', disabled: busy || rows.length >= 5, onClick: () => { setRows([...rows, { behavior: 'proactive-greeting', direction: 'neutral', magnitude: '0', exceptions: '' }]); setPreview(null); } }, L('添加评价行为', 'Add evaluation behavior')),
+          h('button', { type: 'button', id: 'soulheart-gevaluation-policy-preview', className: 'soulheart-button', disabled: busy, onClick: previewPolicy }, L('预览评价设置（不保存）', 'Preview evaluation settings (does not save)')),
+          h('button', { type: 'button', id: 'soulheart-gevaluation-policy-apply', className: 'soulheart-button', disabled: busy || !preview, onClick: applyPolicy }, L('确认保存评价设置', 'Confirm and save evaluation settings')),
+          preview ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setPreview(null); setNotice(''); } }, L('丢弃预览', 'Discard preview')) : null),
+        preview ? h('div', { id: 'soulheart-gevaluation-policy-preview', role: 'status', className: 'soulheart-source-card' },
+          h('h5', { className: 'soulheart-source-title' }, L('评价策略预览（尚未保存）', 'Evaluation policy preview (not saved)')),
+          h('p', { className: 'soulheart-source-copy' }, `${L('将保存', 'Will save')}: ${preview.preview?.policy?.enabled === true ? L('启用', 'enabled') : L('中性/关闭', 'neutral/off')} · ${(preview.preview?.policy?.behaviors ?? []).map((item) => `${behaviorLabels[item.behavior] || item.behavior}=${directionLabels[item.direction] || item.direction}/${item.magnitude}`).join(' · ') || L('无行为', 'no behaviors')}`),
+          h('p', { className: 'soulheart-source-copy' }, `${L('此前', 'Previous')}: ${preview.preview?.previous?.enabled === true ? L('已启用', 'enabled') : L('中性/关闭', 'neutral/off')} · v${preview.preview?.previous?.version ?? 0} · ${preview.preview?.note ?? ''}`)) : null,
+        h('div', { className: 'soulheart-actions' },
+          revokeArm
+            ? h('span', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-gevaluation-revoke-confirm', className: 'soulheart-button', disabled: busy, onClick: revokePolicy }, L('确认撤销/关闭评价', 'Confirm revoke/off evaluation')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setRevokeArm(false) }, L('取消', 'Cancel')))
+            : h('button', { type: 'button', id: 'soulheart-gevaluation-revoke', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !policy?.enabled, onClick: revokePolicy }, L('撤销/关闭评价（保留记录）…', 'Revoke/off evaluation (records kept)…'))),
+        h('p', { className: 'soulheart-source-footnote' }, L('关闭/撤销后，真实执行记录仍保留；不会把故障、无候选、被拦截或模型错误记成自主拒绝。', 'After off/revoke, real execution records remain; faults, no candidate, blocks or model errors are never recorded as autonomous refusal.')),
+        h('h5', { className: 'soulheart-source-title' }, L('记录一条显式评价（仅本地）', 'Record one explicit evaluation (local only)')),
+        h('div', { className: 'soulheart-grid' },
+          selectField('soulheart-gevaluation-record-behavior', L('行为', 'Behavior'), behavior, setBehavior, Object.keys(behaviorLabels).map((value) => ({ value, label: behaviorLabels[value] }))),
+          selectField('soulheart-gevaluation-record-assessment', L('评价', 'Assessment'), assessment, setAssessment, [
+            { value: 'positive', label: directionLabels.positive }, { value: 'negative', label: directionLabels.negative }, { value: 'neutral', label: directionLabels.neutral },
+          ]),
+          selectField('soulheart-gevaluation-record-magnitude', L('幅度（中性为 0）', 'Magnitude (0 for neutral)'), assessment === 'neutral' ? '0' : magnitude, setMagnitude, assessment === 'neutral'
+            ? [{ value: '0', label: '0' }] : [{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]),
+          selectField('soulheart-gevaluation-record-classification', L('分类（仅显式/自愿类别）', 'Classification (explicit/voluntary only)'), classification, setClassification,
+            Object.keys(classificationLabels).map((value) => ({ value, label: classificationLabels[value] }))),
+          field('soulheart-gevaluation-record-execution-ref', L('执行引用（可选）', 'Execution reference (optional)'), executionRef, setExecutionRef),
+          field('soulheart-gevaluation-record-reason', L('原因码（可选）', 'Reason code (optional)'), reasonCode, setReasonCode),
+        ),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-gevaluation-record', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: recordEvaluation }, L('记录显式评价', 'Record explicit evaluation')),
+          h('span', { className: 'soulheart-source-footnote' }, L('故障、无候选、被拦截、模型错误等系统原因不可记录，也不会被计作自主拒绝。', 'System causes such as faults, no candidate, blocks or model errors cannot be recorded and are not counted as autonomous refusal.'))),
+        h('h5', { className: 'soulheart-source-title' }, L(`真实执行记录（保留 ${view?.recordsRetained ?? 0} 条）`, `Real execution records (${view?.recordsRetained ?? 0} retained)`)),
+        records.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有评价记录。', 'No evaluation records yet.')) : null,
+        ...records.slice().reverse().slice(0, 20).map((record) => h('p', { key: record.id, className: 'soulheart-source-footnote' },
+          `${formatDateTime(record.atUtcMs, lang)} · ${behaviorLabels[record.behavior] || record.behavior} · ${directionLabels[record.assessment] || record.assessment}/${record.magnitude} · ${classificationLabels[record.classification] || record.classification}${record.executionRef ? ` · ${record.executionRef}` : ''}${record.reasonCode ? ` · ${record.reasonCode}` : ''}`)),
+      );
     }
 
     function JKnowledgePanel({ t, lang, call, data, onRefresh }) {
@@ -5690,7 +7152,6 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [subjectKind, setSubjectKind] = React.useState('user');
       const [originKind, setOriginKind] = React.useState('live');
       const [epistemic, setEpistemic] = React.useState('user_stated');
-      const [subject, setSubject] = React.useState('');
       const [audience, setAudience] = React.useState('owner');
       const [query, setQuery] = React.useState('');
       const [results, setResults] = React.useState(null);
@@ -5706,6 +7167,47 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [legacySelected, setLegacySelected] = React.useState([]);
       const [legacyBatches, setLegacyBatches] = React.useState([]);
       const [legacyUndo, setLegacyUndo] = React.useState(null);
+      const [people, setPeople] = React.useState([]);
+      const [bindings, setBindings] = React.useState([]);
+      const [newPersonName, setNewPersonName] = React.useState('');
+      const [newPersonKind, setNewPersonKind] = React.useState('other');
+      const [newPersonNameKind, setNewPersonNameKind] = React.useState('display');
+      const [renamePersonId, setRenamePersonId] = React.useState('');
+      const [renamePersonName, setRenamePersonName] = React.useState('');
+      const [aliasPersonId, setAliasPersonId] = React.useState('');
+      const [aliasName, setAliasName] = React.useState('');
+      const [aliasNameKind, setAliasNameKind] = React.useState('alias');
+      const [bindRole, setBindRole] = React.useState('owner');
+      const [bindPersonId, setBindPersonId] = React.useState('');
+      const [addSubjectPersonId, setAddSubjectPersonId] = React.useState('');
+      const [addSpeakerId, setAddSpeakerId] = React.useState('');
+      const [addListenerId, setAddListenerId] = React.useState('');
+      const [addActorId, setAddActorId] = React.useState('');
+      const [addTargetId, setAddTargetId] = React.useState('');
+      const [addPredicate, setAddPredicate] = React.useState('');
+      const [addObject, setAddObject] = React.useState('');
+      const [addOccurredAt, setAddOccurredAt] = React.useState('');
+      const [addQuotePolicy, setAddQuotePolicy] = React.useState('reference-only');
+      const [addRawQuote, setAddRawQuote] = React.useState('');
+      const [renderMode, setRenderMode] = React.useState('neutral');
+      const [renderViewerId, setRenderViewerId] = React.useState('');
+      const [renderAddresseeId, setRenderAddresseeId] = React.useState('');
+      const [renderScene, setRenderScene] = React.useState('');
+      const [renderResult, setRenderResult] = React.useState(null);
+      const [corrSubjectId, setCorrSubjectId] = React.useState('');
+      const [corrSpeakerId, setCorrSpeakerId] = React.useState('');
+      const [corrListenerId, setCorrListenerId] = React.useState('');
+      const [corrActorId, setCorrActorId] = React.useState('');
+      const [corrTargetId, setCorrTargetId] = React.useState('');
+      const [corrPredicate, setCorrPredicate] = React.useState('');
+      const [corrObject, setCorrObject] = React.useState('');
+      const [corrOccurredAt, setCorrOccurredAt] = React.useState('');
+      const [corrReason, setCorrReason] = React.useState('');
+      const [correctionPreview, setCorrectionPreview] = React.useState(null);
+      const [synthIds, setSynthIds] = React.useState([]);
+      const [synthContent, setSynthContent] = React.useState('');
+      const [synthPreview, setSynthPreview] = React.useState(null);
+
       async function load() {
         setLoading(true); setError('');
         try {
@@ -5713,28 +7215,27 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           const result = await call('h.view', scope);
           setView(result ?? null);
           if (!result?.ok) setError(result?.code || 'h-view-failed');
-          const batches = await call('h.legacyBatches', scope);
+          const [personResult, bindingResult, batches] = await Promise.all([
+            call('h.personList', scope), call('h.identityBindings', scope), call('h.legacyBatches', scope),
+          ]);
+          setPeople(personResult?.ok ? (personResult.items ?? []) : []);
+          setBindings(bindingResult?.ok ? (bindingResult.items ?? []) : []);
           if (batches?.ok) setLegacyBatches(batches.items ?? []);
         } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setLoading(false); }
       }
-      React.useEffect(() => { void load(); }, [hctx?.workspaceId, hctx?.sessionId]);
+      React.useEffect(() => {
+        setDetail(null); setResults(null); setCorrectionPreview(null); setRenderResult(null);
+        setRenderMode('neutral'); setRenderViewerId(''); setRenderAddresseeId(''); setRenderScene('');
+        setSynthIds([]); setSynthPreview(null); setSynthContent(''); setDelPreview(null);
+        setError(''); setNotice('');
+        void load();
+      }, [hctx?.workspaceId, hctx?.sessionId]);
       async function run(task) {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
         try { await task(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
-      }
-      async function addCandidate() {
-        await run(async () => {
-          const scope = fields(); if (!scope) return;
-          const payload = { ...scope, content, kind, subjectKind, originKind, epistemic, subject: subject || undefined,
-            audience: audience.split(',').map((x) => x.trim()).filter(Boolean) };
-          const result = await call('h.add', payload);
-          if (!result?.ok) { setError(result?.code || 'h-add-failed'); return; }
-          setContent(''); setNotice(L('已保存为待确认候选；尚未进入当前检索，也未修改 I 或 C。', 'Saved as a candidate; not searchable yet and I/C were not changed.'));
-          await load(); if (typeof onRefresh === 'function') onRefresh();
-        });
       }
       async function runAction(method, payload, done, reload = true) {
         await run(async () => {
@@ -5746,21 +7247,290 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           return result;
         });
       }
+      function applyDetailDefaults(result) {
+        setDetail(result); setCorrection(result.memory?.content ?? ''); setCorrectionPreview(null);
+        const structured = result.structured ?? {};
+        const claim = (structured.claims ?? [])[0] ?? null;
+        const utterance = (structured.utterances ?? [])[0] ?? null;
+        const roleId = (roleName) => (claim?.roles ?? []).find((role) => role.role === roleName)?.personId ?? '';
+        setCorrSubjectId('');
+        setCorrSpeakerId(utterance?.speakerPersonId ?? '');
+        setCorrListenerId(utterance?.listenerPersonId ?? '');
+        setCorrActorId(roleId('actor')); setCorrTargetId(roleId('target'));
+        setCorrPredicate(claim?.predicate ?? ''); setCorrObject(claim?.objectText ?? '');
+        setCorrOccurredAt(claim?.occurredAt ?? utterance?.occurredAt ?? '');
+        setCorrReason('');
+        setRenderMode('neutral'); setRenderViewerId(''); setRenderAddresseeId(''); setRenderScene('');
+        setRenderResult(result.neutralView ?? null);
+      }
+      const personKindLabels = { user: L('用户', 'User'), agent: L('Agent', 'Agent'), other: L('其他', 'Other'), group: L('群体', 'Group'), unknown: L('未知', 'Unknown') };
+      const nameKindLabels = { display: L('显示名', 'Display'), alias: L('别名', 'Alias'), nickname: L('昵称', 'Nickname'), title: L('称谓', 'Title') };
+      const roleLabels = { actor: L('行为人', 'Actor'), target: L('对象', 'Target'), speaker: L('说话者', 'Speaker'), listener: L('听者', 'Listener'), mentioned: L('提及', 'Mentioned') };
+      const resolutionLabels = { resolved: L('已确定', 'Resolved'), unresolved: L('待确认', 'Unresolved'), ambiguous: L('同名待选', 'Ambiguous'), group: L('群体', 'Group'), unknown: L('未知', 'Unknown') };
+      const modeLabels = { neutral: L('客观摘要', 'Neutral summary'), recall: L('向对方回忆', 'Recall to addressee'), diary: L('日记口吻', 'Diary'), quote: L('原话引用', 'Quote') };
+      const identityStatusLabels = { resolved: L('已确定', 'Resolved'), partial: L('部分确定', 'Partial'), unresolved: L('待确认 / 主体待确认', 'Unresolved / identity pending') };
+      const subjectKindFor = (personKind) => personKind === 'user' ? 'user' : personKind === 'agent' ? 'agent' : 'other';
+      const personNameFromMap = (personId, map) => {
+        if (!personId) return L('未指定', 'Unspecified');
+        const mapped = map?.[personId];
+        const live = people.find((person) => person.id === personId);
+        return live?.displayName || mapped?.displayName || personId;
+      };
+      const personSelect = (id, value, onChange, blankLabel, disabled = false) => h('select', {
+        id, className: 'soulheart-input', value, disabled,
+        onChange: (e) => onChange(e.target.value),
+      }, h('option', { value: '' }, blankLabel || L('未指定', 'Unspecified')),
+      ...people.map((person) => h('option', { key: person.id, value: person.id }, `${person.displayName || person.id} · ${person.kind} · ${String(person.id).slice(-4)}`)));
+      function structuredVersionSummary(structured) {
+        if (!structured) return L('未结构化（主体待确认）', 'Unstructured (identity pending)');
+        const map = structured.persons || {};
+        const name = (id) => map[id]?.displayName || id || L('未指定', 'Unspecified');
+        const parts = [];
+        for (const claim of (structured.claims ?? []).slice(0, 2)) {
+          const roles = (claim.roles ?? []).map((role) => `${roleLabels[role.role] || role.role}:${role.personId ? name(role.personId) : (resolutionLabels[role.resolution] || role.resolution || 'unknown')}`).join(' / ');
+          parts.push(`${claim.layer ? `[L${claim.layer}] ` : ''}${claim.reported ? L('转述', 'Reported') + ' ' : ''}${roles}${claim.predicate ? ` · ${claim.predicate}` : ''}${claim.objectText ? ` ${claim.objectText}` : ''}`);
+        }
+        for (const utterance of (structured.utterances ?? []).slice(0, 1)) {
+          parts.push(`${roleLabels.speaker}:${name(utterance.speakerPersonId)} → ${roleLabels.listener}:${name(utterance.listenerPersonId)} · ${utterance.quotePolicy}`);
+        }
+        if (structured.derivations?.length) parts.push(L(`派生自 ${structured.derivations.length} 条`, `derived from ${structured.derivations.length}`));
+        return parts.join(' | ') || L('未结构化（主体待确认）', 'Unstructured (identity pending)');
+      }
+      function buildCorrectionPatch() {
+        if (!detail) return { error: 'h-detail-required' };
+        const patch = {};
+        if (correction !== (detail.memory?.content ?? '')) patch.content = correction;
+        if (corrSubjectId) patch.subjectPersonId = corrSubjectId;
+        const structured = detail.structured ?? {};
+        const claims = Array.isArray(structured.claims) ? structured.claims : [];
+        const existing = claims.length === 1 ? claims[0] : null;
+        const claimEditorDisabled = claims.length > 1;
+        if (!claimEditorDisabled) {
+          const existingRole = (roleName) => (existing?.roles ?? []).find((role) => role.role === roleName) ?? null;
+          const existingActor = existingRole('actor')?.personId ?? '';
+          const existingTarget = existingRole('target')?.personId ?? '';
+          const actorTargetChosen = Boolean(corrActorId || corrTargetId);
+          if (actorTargetChosen) {
+            if (!corrActorId || !corrTargetId) return { error: L('请同时选择行为人和对象，或都留空。', 'Select both actor and target, or leave both empty.') };
+            if (!corrPredicate.trim()) return { error: L('修改角色时请填写谓词。', 'Enter a predicate when editing roles.') };
+            const claimChanged = !existing || existingActor !== corrActorId || existingTarget !== corrTargetId
+              || (existing.predicate ?? '') !== corrPredicate.trim()
+              || (existing.objectText ?? '') !== corrObject.trim()
+              || (existing.occurredAt ?? '') !== corrOccurredAt.trim();
+            if (claimChanged) {
+              const cleaned = (role) => ({
+                role: role.role, personId: role.personId ?? null, surfaceText: role.surfaceText ?? null,
+                resolution: role.resolution, certainty: role.certainty, ordinal: role.ordinal,
+              });
+              const keep = (existing?.roles ?? []).filter((role) => !['actor', 'target'].includes(role.role)).map(cleaned);
+              const actorRole = existingActor === corrActorId && existingRole('actor')
+                ? cleaned(existingRole('actor')) : { role: 'actor', personId: corrActorId, surfaceText: null, resolution: 'resolved', certainty: 'medium', ordinal: 0 };
+              const targetRole = existingTarget === corrTargetId && existingRole('target')
+                ? cleaned(existingRole('target')) : { role: 'target', personId: corrTargetId, surfaceText: null, resolution: 'resolved', certainty: 'medium', ordinal: 0 };
+              patch.claims = [{
+                ...(existing ? { id: existing.id, utteranceId: existing.utteranceId ?? null, parentClaimId: existing.parentClaimId ?? null } : {}),
+                predicate: corrPredicate.trim(), objectText: corrObject.trim(),
+                occurredAt: corrOccurredAt.trim() || undefined,
+                certainty: existing?.certainty ?? 'medium', reported: existing?.reported === true, layer: existing?.layer ?? 0,
+                roles: [...keep, actorRole, targetRole],
+              }];
+            }
+          } else if (existing && ((existing.predicate ?? '') !== corrPredicate.trim()
+            || (existing.objectText ?? '') !== corrObject.trim() || (existing.occurredAt ?? '') !== corrOccurredAt.trim())) {
+            return { error: L('修改声明时请保留行为人和对象选择。', 'Keep actor and target selected when editing a claim.') };
+          }
+        }
+        const utterance = (structured.utterances ?? [])[0] ?? null;
+        if (utterance) {
+          if ((utterance.speakerPersonId ?? '') !== corrSpeakerId || (utterance.listenerPersonId ?? '') !== corrListenerId) {
+            patch.utterance = { id: utterance.id, speakerPersonId: corrSpeakerId || null, listenerPersonId: corrListenerId || null };
+          }
+        } else if (corrSpeakerId || corrListenerId) {
+          patch.utterance = { quotePolicy: 'reference-only', speakerPersonId: corrSpeakerId || null, listenerPersonId: corrListenerId || null };
+        }
+        return { patch };
+      }
+      async function addCandidate() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const subjectPerson = addSubjectPersonId ? people.find((person) => person.id === addSubjectPersonId) : null;
+          const payload = {
+            ...scope, content, kind, subjectKind: subjectPerson ? subjectKindFor(subjectPerson.kind) : subjectKind,
+            originKind, epistemic, audience: audience.split(',').map((x) => x.trim()).filter(Boolean),
+          };
+          if (subjectPerson?.displayName) payload.subject = subjectPerson.displayName;
+          if (addActorId || addTargetId) {
+            if (!addActorId || !addTargetId) { setError(L('请同时选择行为人和对象，或都留空。', 'Select both actor and target, or leave both empty.')); return; }
+            if (!addPredicate.trim()) { setError(L('填写谓词后才能保存角色。', 'Enter a predicate before saving roles.')); return; }
+            payload.claims = [{
+              predicate: addPredicate.trim(), objectText: addObject.trim(),
+              ...(addOccurredAt.trim() ? { occurredAt: addOccurredAt.trim() } : {}),
+              certainty: 'medium', reported: false,
+              roles: [
+                { role: 'actor', personId: addActorId, resolution: 'resolved' },
+                { role: 'target', personId: addTargetId, resolution: 'resolved' },
+              ],
+            }];
+          }
+          const hasUtterance = Boolean(addSpeakerId || addListenerId || addQuotePolicy === 'stored');
+          if (hasUtterance) {
+            if (addQuotePolicy === 'stored' && !addRawQuote.trim()) { setError(L('保存原文时请填写原话。', 'Enter raw quote text when storing a quote.')); return; }
+            payload.utterance = {
+              quotePolicy: addQuotePolicy,
+              ...(addQuotePolicy === 'stored' ? { rawText: addRawQuote } : {}),
+              ...(addSpeakerId ? { speakerPersonId: addSpeakerId } : {}),
+              ...(addListenerId ? { listenerPersonId: addListenerId } : {}),
+              ...(addOccurredAt.trim() ? { occurredAt: addOccurredAt.trim() } : {}),
+              scene: 'manual',
+            };
+          }
+          const result = await call('h.add', payload);
+          if (!result?.ok) { setError(result?.code || 'h-add-failed'); return; }
+          setContent(''); setAddSubjectPersonId(''); setAddSpeakerId(''); setAddListenerId('');
+          setAddActorId(''); setAddTargetId(''); setAddPredicate(''); setAddObject('');
+          setAddOccurredAt(''); setAddQuotePolicy('reference-only'); setAddRawQuote('');
+          setNotice(L('已保存为待确认候选；尚未进入当前检索，也未修改 I 或 C。', 'Saved as a candidate; not searchable yet and I/C were not changed.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
       async function showDetail(memoryId) {
         await run(async () => {
           const scope = fields(); if (!scope) return;
           const result = await call('h.detail', { ...scope, memoryId });
           if (!result?.ok) { setError(result?.code || 'h-detail-failed'); return; }
-          setDetail(result); setCorrection(result.memory.content); setDelPreview(null);
+          applyDetailDefaults(result); setDelPreview(null);
         });
       }
-      async function saveCorrection() {
+      async function addPerson() {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          if (!newPersonName.trim()) { setError(L('请填写人物显示名。', 'Enter a display name.')); return; }
+          const result = await call('h.personAdd', { ...scope, displayName: newPersonName, kind: newPersonKind, nameKind: newPersonNameKind });
+          if (!result?.ok) { setError(result?.code || 'h-person-add-failed'); return; }
+          setNewPersonName('');
+          setNotice(L('已添加人物。身份仅由这个稳定人物 ID 表示，名称以后可变。', 'Person added. Identity is the stable person ID; the name can change later.'));
+          await load();
+        });
+      }
+      async function renamePerson() {
+        await run(async () => {
+          const scope = fields(); if (!scope || !renamePersonId || !renamePersonName.trim()) { if (!renamePersonId || !renamePersonName.trim()) setError(L('请选择人物并填写新显示名。', 'Choose a person and enter a new display name.')); return; }
+          const result = await call('h.personRename', { ...scope, personId: renamePersonId, name: renamePersonName });
+          if (!result?.ok) { setError(result?.code || 'h-person-rename-failed'); return; }
+          setRenamePersonName(''); setRenamePersonId('');
+          setNotice(L('已改名；同一人物身份、旧版本与旧记录不变，别名可继续用于检索。', 'Renamed; person identity, old versions and old records stay unchanged, and old names remain searchable aliases.'));
+          await load();
+        });
+      }
+      async function addAlias() {
+        await run(async () => {
+          const scope = fields(); if (!scope || !aliasPersonId || !aliasName.trim()) { if (!aliasPersonId || !aliasName.trim()) setError(L('请选择人物并填写别名。', 'Choose a person and enter an alias.')); return; }
+          const result = await call('h.personAliasAdd', { ...scope, personId: aliasPersonId, name: aliasName, nameKind: aliasNameKind });
+          if (!result?.ok) { setError(result?.code || 'h-person-alias-failed'); return; }
+          setAliasName(''); setAliasPersonId('');
+          setNotice(L('已添加别名。不会合并其他同名人物。', 'Alias added. Other people with the same name are not merged.'));
+          await load();
+        });
+      }
+      async function bindIdentity() {
+        await run(async () => {
+          const scope = fields(); if (!scope || !bindPersonId) { if (!bindPersonId) setError(L('请选择要绑定的人物。', 'Choose a person to bind.')); return; }
+          const result = await call('h.identityBind', { ...scope, role: bindRole, personId: bindPersonId });
+          if (!result?.ok) { setError(result?.code || 'h-identity-bind-failed'); return; }
+          setBindPersonId('');
+          setNotice(L('身份绑定已确认。它只影响视角表达，不授予权限，也不会从登录名自动推断。', 'Identity binding confirmed. It only affects perspective wording, grants no permission, and is never inferred from a login.'));
+          await load();
+        });
+      }
+      async function unbindIdentity(role) {
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.identityUnbind', { ...scope, role });
+          if (!result?.ok) { setError(result?.code || 'h-identity-unbind-failed'); return; }
+          setNotice(L('已清除身份绑定。', 'Identity binding cleared.'));
+          await load();
+        });
+      }
+      async function previewPerspective() {
         if (!detail) return;
-        await runAction('h.correct', { memoryId: detail.memory.id, content: correction, reason: 'user-corrected' },
-          L('已保存新版本，旧版本仍保留。', 'New version saved; the old version remains.'), false);
-        const refreshed = await call('h.detail', { ...fields(), memoryId: detail.memory.id });
-        if (refreshed?.ok) { setDetail(refreshed); setCorrection(refreshed.memory.content); }
-        await load();
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const payload = { ...scope, memoryId: detail.memory.id, mode: renderMode, language: lang };
+          if (renderViewerId) payload.viewerPersonId = renderViewerId;
+          if (renderAddresseeId) payload.addresseePersonId = renderAddresseeId;
+          if (renderScene.trim()) payload.scene = renderScene.trim();
+          try {
+            if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+              const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+              if (timeZone) payload.timeZone = timeZone;
+            }
+          } catch { /* time words are omitted without a zone */ }
+          const result = await call('h.render', payload);
+          if (!result?.ok) { setError(result?.code || 'h-render-failed'); return; }
+          setRenderResult(result);
+        });
+      }
+      async function previewCorrection() {
+        if (!detail) return;
+        const built = buildCorrectionPatch();
+        if (built.error) { setError(built.error); return; }
+        if (!built.patch || Object.keys(built.patch).length === 0) { setError(L('没有可预览的改动。', 'No changes to preview.')); return; }
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.correctPreview', {
+            ...scope, memoryId: detail.memory.id, patch: built.patch,
+            reason: corrReason.trim() || 'user-corrected',
+          });
+          if (!result?.ok) { setCorrectionPreview(null); setError(result?.code || 'h-correct-preview-failed'); return; }
+          setCorrectionPreview(result);
+          setNotice(L('纠正预览已生成；尚未写入。确认前请核对前后内容、主体与受影响范围。', 'Correction preview created; nothing written. Review before/after, identity and affected scope before confirming.'));
+        });
+      }
+      async function confirmCorrection() {
+        if (!detail || !correctionPreview) return;
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.correctApply', {
+            ...scope, previewId: correctionPreview.previewId,
+            confirmationToken: correctionPreview.confirmationToken, confirm: true,
+            reason: corrReason.trim() || 'user-corrected',
+          });
+          if (!result?.ok) {
+            setError(result?.code || 'h-correct-apply-failed');
+            if (['preview-expired', 'preview-not-found', 'preview-scope-mismatch', 'revision-conflict', 'confirmation-token-invalid'].includes(result?.code)) setCorrectionPreview(null);
+            return;
+          }
+          const refreshed = await call('h.detail', { ...scope, memoryId: detail.memory.id });
+          if (refreshed?.ok) applyDetailDefaults(refreshed);
+          setCorrectionPreview(null);
+          setNotice(L('已写入新版本并回读；旧版本保留在修订历史中。', 'New version saved and read back; old versions remain in revision history.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewSynthesis() {
+        if (synthIds.length === 0) { setError(L('请至少选择一条记忆。', 'Select at least one memory.')); return; }
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const payload = { ...scope, memoryIds: synthIds, language: lang };
+          if (synthContent.trim()) payload.content = synthContent.trim();
+          const result = await call('h.synthesisPreview', payload);
+          if (!result?.ok) { setSynthPreview(null); setError(result?.code || 'h-synthesis-preview-failed'); return; }
+          setSynthPreview(result);
+          setNotice(L('已生成确定性合成预览；尚未写入。', 'Deterministic synthesis preview created; nothing written.'));
+        });
+      }
+      async function confirmSynthesis() {
+        if (!synthPreview) return;
+        await run(async () => {
+          const scope = fields(); if (!scope) return;
+          const result = await call('h.synthesisApply', {
+            ...scope, previewId: synthPreview.previewId, confirmationToken: synthPreview.confirmationToken, confirm: true,
+          });
+          if (!result?.ok) { setError(result?.code || 'h-synthesis-apply-failed'); if (['preview-expired', 'preview-not-found', 'preview-scope-mismatch', 'source-changed', 'confirmation-token-invalid'].includes(result?.code)) setSynthPreview(null); return; }
+          setSynthPreview(null); setSynthIds([]); setSynthContent('');
+          setNotice(L('已创建合成摘要候选；请在条目列表中确认后才会成为当前事实。', 'Synthesis summary candidate created; confirm it in the entries list before it becomes current.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
       }
       async function search() {
         await run(async () => {
@@ -5861,6 +7631,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       }
       const items = Array.isArray(view?.items) ? view.items : [];
       const counts = view?.summary?.counts ?? null;
+      const synthCandidates = items.filter((item) => item.status === 'active' && !item.stale);
+      const detailStructured = detail?.structured ?? null;
+      const claimCount = Array.isArray(detailStructured?.claims) ? detailStructured.claims.length : 0;
+      const claimEditorDisabled = claimCount > 1;
       if (!hctx) return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-h', 'aria-labelledby': 'soulheart-tab-button-h' },
         h('h2', { className: 'soulheart-section-title' }, t('tab.h')), h('p', { className: 'soulheart-source-copy' }, noScope));
       const scopeReady = Boolean(fields());
@@ -5871,15 +7645,47 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         error ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('p', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         !scopeReady ? h('p', { className: 'soulheart-source-copy' }, noScope) : null,
+        h('p', { className: 'soulheart-source-footnote' }, L('本页只调用本地 H 服务做确定性视角渲染与合成；真实模型措辞与真实上下文压缩未在此验证。', 'This page only calls the local H service for deterministic perspective rendering and synthesis; real model phrasing and real context compression are not verified here.')),
         view?.ok ? h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('当前工作区状态', 'Current workspace status')),
-          counts ? h('p', { className: 'soulheart-source-copy' }, `${L('活跃', 'Active')} ${counts.active} · ${L('待确认', 'Candidates')} ${counts.candidate} · ${L('归档', 'Archived')} ${counts.archived} · ${L('锁定', 'Locked')} ${counts.locked}`) : null,
+          counts ? h('p', { className: 'soulheart-source-copy' }, `${L('活跃', 'Active')} ${counts.active} · ${L('待确认', 'Candidates')} ${counts.candidate} · ${L('归档', 'Archived')} ${counts.archived} · ${L('锁定', 'Locked')} ${counts.locked}${counts.staleDerived ? ' · ' + L('过期派生', 'stale derived') + ' ' + counts.staleDerived : ''}`) : null,
           h('p', { className: 'soulheart-source-footnote' }, `${L('最后变更', 'Last changed')}: ${view.summary?.lastChangedAt || '—'} · ${L('自动注入', 'Auto inject')}: ${L('关闭', 'off')}`),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: () => runAction('h.grantSession', { actions: ['read', 'context'] }, L('已授权本 DSH 会话显式查询 read/context；不会授予写权限，也不会自动注入。', 'This DSH session may now explicitly query read/context only; no write grant and no automatic injection.'), false) }, L('允许本会话显式查询（read/context）', 'Allow this session to query explicitly (read/context)')))) : null,
         h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('人物、别名与身份绑定', 'People, aliases and identity bindings')),
+          h('p', { className: 'soulheart-source-copy' }, L('身份由稳定人物记录表示，显示名/别名可改而身份不变。同名两人保持独立，不按名称自动合并；不从登录名、昵称或当前会话推断谁是谁。', 'Identity is a stable person record; display names and aliases can change without changing identity. Two people with the same name remain separate and are never merged by name; the current login, nickname or session never infers who is who.')),
+          people.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有人物。可先添加人物，再在候选或纠正中选用。', 'No people yet. Add one before choosing people in candidates or corrections.')) : null,
+          ...people.map((person) => h('article', { key: person.id, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-copy' }, `${person.displayName || person.id} · ${personKindLabels[person.kind] || person.kind}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${person.id}${Array.isArray(person.names) && person.names.length > 1 ? ' · ' + L('别名/历史名', 'aliases/history') + ': ' + person.names.filter((name) => !name.isPrimary).map((name) => name.name).join('、') : ''}`))),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-name' }, L('新人物显示名', 'New person display name'), h('input', { id: 'soulheart-h-person-name', className: 'soulheart-input', value: newPersonName, onChange: (e) => setNewPersonName(e.target.value) })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-kind' }, L('人物类型', 'Person kind'), h('select', { id: 'soulheart-h-person-kind', className: 'soulheart-input', value: newPersonKind, onChange: (e) => setNewPersonKind(e.target.value) }, ...['user', 'agent', 'other', 'group', 'unknown'].map((value) => h('option', { key: value, value }, personKindLabels[value])))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-name-kind' }, L('名称类型', 'Name kind'), h('select', { id: 'soulheart-h-person-name-kind', className: 'soulheart-input', value: newPersonNameKind, onChange: (e) => setNewPersonNameKind(e.target.value) }, ...['display', 'alias', 'nickname', 'title'].map((value) => h('option', { key: value, value }, nameKindLabels[value]))))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !newPersonName.trim(), onClick: addPerson }, L('添加人物', 'Add person'))),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-rename-target' }, L('要改名的人物', 'Person to rename'), personSelect('soulheart-h-person-rename-target', renamePersonId, setRenamePersonId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-rename-name' }, L('新显示名', 'New display name'), h('input', { id: 'soulheart-h-person-rename-name', className: 'soulheart-input', value: renamePersonName, onChange: (e) => setRenamePersonName(e.target.value) }))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !renamePersonId || !renamePersonName.trim(), onClick: renamePerson }, L('改名（身份不变）', 'Rename (same identity)'))),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-alias-target' }, L('要加别名的人物', 'Person for alias'), personSelect('soulheart-h-person-alias-target', aliasPersonId, setAliasPersonId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-alias-name' }, L('别名/昵称', 'Alias/nickname'), h('input', { id: 'soulheart-h-person-alias-name', className: 'soulheart-input', value: aliasName, onChange: (e) => setAliasName(e.target.value) })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-person-alias-kind' }, L('别名类型', 'Alias kind'), h('select', { id: 'soulheart-h-person-alias-kind', className: 'soulheart-input', value: aliasNameKind, onChange: (e) => setAliasNameKind(e.target.value) }, ...['alias', 'nickname', 'title', 'display'].map((value) => h('option', { key: value, value }, nameKindLabels[value]))))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !aliasPersonId || !aliasName.trim(), onClick: addAlias }, L('添加别名', 'Add alias'))),
+          h('h4', { className: 'soulheart-source-title' }, L('显式身份绑定', 'Explicit identity bindings')),
+          h('p', { className: 'soulheart-source-copy' }, L('主人/Agent 当前视角只来自用户在这里的明确绑定，不按昵称或登录用户推断。绑定只影响视角表达，不授予权限。', 'Owner/Agent current perspective comes only from the explicit binding here, never inferred from nicknames or the logged-in user. A binding affects wording only and grants no permission.')),
+          bindings.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('尚未绑定。未绑定时视角回退为中性姓名表达。', 'No bindings yet. Without a binding, perspective falls back to neutral names.')) : null,
+          ...bindings.map((binding) => h('p', { key: binding.role, className: 'soulheart-source-copy' }, `${binding.role === 'owner' ? L('主人', 'Owner') : L('Agent（鱼鱼自身）', 'Agent (the companion)')}: ${binding.displayName || binding.personId} · ${binding.role}`)),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-binding-role' }, L('绑定角色', 'Binding role'), h('select', { id: 'soulheart-h-binding-role', className: 'soulheart-input', value: bindRole, onChange: (e) => setBindRole(e.target.value) }, ...['owner', 'agent'].map((role) => h('option', { key: role, value: role }, role === 'owner' ? L('主人', 'Owner') : L('Agent（鱼鱼自身）', 'Agent (the companion)'))))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-binding-person' }, L('绑定人物', 'Binding person'), personSelect('soulheart-h-binding-person', bindPersonId, setBindPersonId))),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !bindPersonId, onClick: bindIdentity }, L('确认绑定', 'Confirm binding')),
+            ...bindings.map((binding) => h('button', { key: `unbind-${binding.role}`, type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => unbindIdentity(binding.role) }, L(`清除 ${binding.role === 'owner' ? '主人' : 'Agent'} 绑定`, `Clear ${binding.role === 'owner' ? 'owner' : 'agent'} binding`))))),
+        h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('手动添加（候选）', 'Add manually (candidate)')),
-          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-content' }, L('内容', 'Content')),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-content' }, L('内容（派生摘要）', 'Content (derived summary)')),
           h('textarea', { id: 'soulheart-h-content', className: 'soulheart-input', rows: 2, value: content, onChange: (e) => setContent(e.target.value) }),
           h('div', { className: 'soulheart-grid' },
             h('label', { className: 'soulheart-field-label' }, L('类别', 'Kind'), h('select', { className: 'soulheart-input', 'aria-label': 'H kind', value: kind, onChange: (e) => setKind(e.target.value) }, ...['event', 'fact', 'preference', 'state', 'goal', 'rule', 'summary'].map((x) => h('option', { value: x }, x)))),
@@ -5887,8 +7693,20 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('label', { className: 'soulheart-field-label' }, L('来源', 'Origin'), h('select', { className: 'soulheart-input', 'aria-label': 'H origin', value: originKind, onChange: (e) => setOriginKind(e.target.value) }, ...['live', 'simulation', 'dream'].map((x) => h('option', { value: x }, x)))),
             h('label', { className: 'soulheart-field-label' }, L('认知性质', 'Epistemic'), h('select', { className: 'soulheart-input', 'aria-label': 'H epistemic', value: epistemic, onChange: (e) => setEpistemic(e.target.value) }, ...['user_stated', 'observed', 'inferred'].map((x) => h('option', { value: x }, x))))),
           h('div', { className: 'soulheart-grid' },
-            h('label', { className: 'soulheart-field-label' }, L('主体 ID（可空）', 'Subject ID (optional)'), h('input', { id: 'soulheart-h-subject', className: 'soulheart-input', value: subject, onChange: (e) => setSubject(e.target.value) })),
-            h('label', { className: 'soulheart-field-label' }, L('受众（逗号分隔）', 'Audience (comma separated)'), h('input', { id: 'soulheart-h-audience', className: 'soulheart-input', value: audience, onChange: (e) => setAudience(e.target.value) }))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-subject-person' }, L('主体人物（可选）', 'Subject person (optional)'), personSelect('soulheart-h-subject-person', addSubjectPersonId, (value) => { setAddSubjectPersonId(value); const person = people.find((item) => item.id === value); if (person) setSubjectKind(subjectKindFor(person.kind)); })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-audience' }, L('受众（逗号分隔）', 'Audience (comma separated)'), h('input', { id: 'soulheart-h-audience', className: 'soulheart-input', value: audience, onChange: (e) => setAudience(e.target.value) }))),
+          h('h4', { className: 'soulheart-source-title' }, L('人物、角色与原话（可选）', 'People, roles and quote (optional)')),
+          h('p', { className: 'soulheart-source-copy' }, L('用下拉选择人物，无需填写原始 ID。角色会随候选保存并驱动视角；不填则保持旧式纯文本记录。原话默认只保存来源引用；“保存原文”时才逐字保存原话。', 'Choose people from the lists; no raw IDs. Roles are stored with the candidate and drive perspective views; leave empty for a legacy plain record. By default only a source reference is kept; verbatim raw text is stored only when "store raw text" is selected.')),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-speaker' }, L('说话者（可选）', 'Speaker (optional)'), personSelect('soulheart-h-add-speaker', addSpeakerId, setAddSpeakerId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-listener' }, L('听者（可选）', 'Listener (optional)'), personSelect('soulheart-h-add-listener', addListenerId, setAddListenerId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-actor' }, L('行为人（可选）', 'Actor (optional)'), personSelect('soulheart-h-add-actor', addActorId, setAddActorId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-target' }, L('对象（可选）', 'Target (optional)'), personSelect('soulheart-h-add-target', addTargetId, setAddTargetId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-predicate' }, L('谓词（如 夸）', 'Predicate (e.g. praised)'), h('input', { id: 'soulheart-h-add-predicate', className: 'soulheart-input', value: addPredicate, onChange: (e) => setAddPredicate(e.target.value) })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-object' }, L('对象内容（如 好看）', 'Object text (e.g. looks lovely)'), h('input', { id: 'soulheart-h-add-object', className: 'soulheart-input', value: addObject, onChange: (e) => setAddObject(e.target.value) })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-occurred' }, L('发生时间（ISO，可空）', 'Occurred time (ISO, optional)'), h('input', { id: 'soulheart-h-add-occurred', className: 'soulheart-input', value: addOccurredAt, onChange: (e) => setAddOccurredAt(e.target.value) })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-quote-policy' }, L('原话保存策略', 'Quote policy'), h('select', { id: 'soulheart-h-add-quote-policy', className: 'soulheart-input', value: addQuotePolicy, onChange: (e) => setAddQuotePolicy(e.target.value) }, h('option', { value: 'reference-only' }, L('仅来源引用（不存原文）', 'Reference only (no raw text)')), h('option', { value: 'stored' }, L('保存原文（逐字）', 'Store raw text (verbatim)'))))),
+          addQuotePolicy === 'stored' ? h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-add-raw-quote' }, L('原话（逐字保存，最多 4000 字）', 'Raw quote (verbatim, max 4000 chars)'), h('textarea', { id: 'soulheart-h-add-raw-quote', className: 'soulheart-input', rows: 2, value: addRawQuote, onChange: (e) => setAddRawQuote(e.target.value) })) : null,
           h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !scopeReady || !content.trim(), onClick: addCandidate }, L('保存为待确认候选', 'Save as candidate')))),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('显式搜索', 'Explicit search')),
@@ -5902,25 +7720,91 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('h3', { className: 'soulheart-source-title' }, L(`当前工作区条目（${items.length}）· 默认只显示元数据`, `Workspace entries (${items.length}) · metadata only by default`)),
           items.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('暂无 H 记忆。可以先手动添加一条候选。', 'No H memory yet. Add a candidate manually.')) : null,
           ...items.map((item) => h('article', { key: item.id, className: 'soulheart-source-card' },
-            h('p', { className: 'soulheart-source-copy' }, `${item.kind} · ${item.status} · ${item.epistemic} · ${item.subjectKind}/${item.originKind} · ${L('权重', 'weight')} ${item.recallWeight}`),
+            h('p', { className: 'soulheart-source-copy' }, `${item.kind} · ${item.status} · ${item.epistemic} · ${item.subjectKind}/${item.originKind} · ${L('权重', 'weight')} ${item.recallWeight}${item.stale ? ' · ' + L('派生已过期（仅历史）', 'stale derived (history only)') : ''}`),
             h('p', { className: 'soulheart-source-footnote' }, `${item.id}${item.locked ? ' · ' + L('已锁定', 'locked') : ''}`),
             h('div', { className: 'soulheart-actions' },
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => showDetail(item.id) }, L('查看来源/详情', 'View sources/details')),
               item.status === 'candidate' ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => runAction('h.confirm', { memoryId: item.id }, L('已确认并进入当前离线检索。', 'Confirmed and now current-searchable.')) }, L('确认', 'Confirm')) : null,
               item.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runAction('h.archive', { memoryId: item.id, archive: true }, L('已归档；正文与历史仍在。', 'Archived; body and history remain.')) }, L('归档', 'Archive')) : null,
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => run(async () => { const scope = fields(); if (!scope) return; const r = await call('h.deletePreview', { ...scope, memoryId: item.id }); if (!r?.ok) setError(r?.code || 'h-delete-preview-failed'); else { setDelPreview(r); setDetail(null); } }) }, L('删除预览', 'Delete preview'))))),
+        h('section', { className: 'soulheart-source-card' },
+          h('h3', { className: 'soulheart-source-title' }, L('确定性合成摘要（先预览后确认）', 'Deterministic synthesis (preview then confirm)')),
+          h('p', { className: 'soulheart-source-copy' }, L('仅拼接当前有效的结构化/中性摘要，不调用模型。确认后先生成候选；合成候选仍需在条目列表中确认才成为当前事实。来源变化后会过期。', 'Composes only current active structured/neutral summaries and calls no model. Confirmation creates a candidate first; confirm it in the entries list before it becomes current. A source change makes it stale.')),
+          synthCandidates.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('没有可用于合成的当前有效记忆。', 'No current active memories available for synthesis.')) : null,
+          ...synthCandidates.map((item) => h('label', { key: `synth-${item.id}`, className: 'soulheart-source-copy' },
+            h('input', { id: `soulheart-h-synth-${item.id}`, type: 'checkbox', checked: synthIds.includes(item.id), onChange: (e) => { setSynthIds(e.target.checked ? [...new Set([...synthIds, item.id])] : synthIds.filter((id) => id !== item.id)); setSynthPreview(null); } }),
+            ` ${item.kind} · ${item.subject || L('无主体', 'no subject')} · ${item.id}`)),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-synth-content' }, L('可选：手动指定合成文本（留空则确定性拼接）', 'Optional: explicit synthesis text (blank = deterministic composition)')),
+          h('textarea', { id: 'soulheart-h-synth-content', className: 'soulheart-input', rows: 2, value: synthContent, onChange: (e) => { setSynthContent(e.target.value); setSynthPreview(null); } }),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || synthIds.length === 0, onClick: previewSynthesis }, L('预览合成', 'Preview synthesis'))),
+          synthPreview ? h('div', { role: 'status' },
+            h('p', { className: 'soulheart-source-copy' }, `${L('合成内容', 'Synthesis content')}: ${synthPreview.content}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('受众', 'Audience')}: ${(synthPreview.audience ?? []).join(', ')} · ${L('来源', 'Sources')}: ${synthPreview.sourceCount}`),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: confirmSynthesis }, L('确认创建合成候选', 'Confirm synthesis candidate')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setSynthPreview(null) }, L('取消', 'Cancel')))) : null),
         detail ? h('section', { className: 'soulheart-source-card' },
-          h('h3', { className: 'soulheart-source-title' }, L('详情与来源', 'Details and sources')),
+          h('h3', { className: 'soulheart-source-title' }, L('详情、主体与来源', 'Details, identity and sources')),
           h('p', { className: 'soulheart-source-copy' }, detail.memory?.content ?? ''),
           h('p', { className: 'soulheart-source-footnote' }, `${detail.memory?.id} · ${detail.memory?.status} · ${detail.memory?.epistemic} · ${detail.memory?.origin_kind} · ${L('权重', 'weight')} ${detail.memory?.recall_weight}`),
+          detail.stale ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('该派生摘要因来源变化已过期，仅作历史，不按当前事实使用。', 'This derived summary is stale because a source changed; history only, not a current fact.')) : null,
+          h('p', { className: 'soulheart-source-copy' }, `${L('主体状态', 'Identity status')}: ${identityStatusLabels[detail.structured?.identityStatus] || detail.structured?.identityStatus || identityStatusLabels.unresolved} · ${L('版本', 'Version')} v${detail.revisionToken?.versionNo ?? '—'}`),
+          detailStructured?.legacy ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L('主体待确认：旧记录没有结构化主体/角色，不会自动给“他/我/你”分配身份；可在下方纠正中人工补充。', 'Identity pending: this legacy record has no structured people/roles; “he/I/you” are not assigned automatically. You can supplement it manually below.')) : null,
+          ...(detailStructured?.claims ?? []).slice(0, 6).map((claim) => h('p', { key: `claim-${claim.id}`, className: 'soulheart-source-footnote' },
+            `${claim.layer || claim.reported ? L('转述', 'Reported') + ' · ' : ''}${L('层', 'layer')} ${claim.layer} · ${(claim.roles ?? []).map((role) => `${roleLabels[role.role] || role.role}: ${role.personId ? personNameFromMap(role.personId, detailStructured.persons) : (resolutionLabels[role.resolution] || role.resolution)}`).join(' / ')} · ${claim.predicate || '—'}${claim.objectText ? ' ' + claim.objectText : ''}`)),
+          ...(detailStructured?.utterances ?? []).slice(0, 3).map((utterance) => h('p', { key: `utt-${utterance.id}`, className: 'soulheart-source-footnote' },
+            `${roleLabels.speaker}: ${personNameFromMap(utterance.speakerPersonId, detailStructured.persons)} → ${roleLabels.listener}: ${personNameFromMap(utterance.listenerPersonId, detailStructured.persons)} · ${utterance.quotePolicy} · ${utterance.quoteAvailable ? L('原话可用', 'quote available') : L('原话不可用', 'quote unavailable')}${utterance.quoteAvailable ? ` · “${utterance.rawQuote}”` : ''}`)),
           ...(detail.evidence ?? []).map((src) => h('p', { key: src.sourceId, className: 'soulheart-source-footnote' }, `${L('来源', 'Source')} ${src.sourceId} · ${src.sourceKind} · ${src.available ? L('可用', 'available') : L('已撤权/清除', 'revoked/purged')}${src.available ? ' · ' + String(src.content ?? '').slice(0, 300) : ''}`)),
-          ...(detail.history ?? []).map((v) => h('p', { key: v.versionId, className: 'soulheart-source-footnote' }, `v${v.versionNo} · ${v.reason} · ${v.createdAt} · ${String(v.snapshot?.status ?? '')}`)),
+          h('h4', { className: 'soulheart-source-title' }, L('视角预览（确定性）', 'Perspective preview (deterministic)')),
+          h('p', { className: 'soulheart-source-footnote' }, L('例如同一事件在不同说话者/接收者下可显示“你夸我”或“我夸你”；人称由角色与当前说话者/接收者计算，不是对摘要做全局“我/你”替换；引号内的原话不改写。', 'For example, the same event can read "you praised me" or "I praised you" under different speaker/addressee choices; person references are computed from roles and the current speaker/addressee, not by a global I/you replacement of the summary; text inside quotes is never rewritten.')),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-perspective-mode' }, L('视角模式', 'View mode'), h('select', { id: 'soulheart-h-perspective-mode', className: 'soulheart-input', value: renderMode, onChange: (e) => setRenderMode(e.target.value) }, ...['neutral', 'recall', 'diary', 'quote'].map((mode) => h('option', { key: mode, value: mode }, modeLabels[mode])))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-perspective-viewer' }, L('当前说话者（viewer）', 'Current viewer/speaker'), personSelect('soulheart-h-perspective-viewer', renderViewerId, setRenderViewerId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-perspective-addressee' }, L('当前接收者（addressee）', 'Current addressee'), personSelect('soulheart-h-perspective-addressee', renderAddresseeId, setRenderAddresseeId)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-perspective-scene' }, L('场景（可选）', 'Scene (optional)'), h('input', { id: 'soulheart-h-perspective-scene', className: 'soulheart-input', value: renderScene, onChange: (e) => setRenderScene(e.target.value) }))),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewPerspective }, L('预览视角', 'Preview perspective'))),
+          renderResult ? h('div', { id: 'soulheart-h-perspective-result', role: 'status' },
+            h('p', { className: 'soulheart-source-copy' }, renderResult.text || L('（空）', '(empty)')),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('模式', 'Mode')}: ${modeLabels[renderResult.mode] || renderResult.mode} · ${L('主体状态', 'Identity status')}: ${identityStatusLabels[renderResult.identityStatus] || renderResult.identityStatus}${renderResult.fallback ? ' · ' + L('回退', 'fallback') + ' ' + renderResult.fallback : ''}${renderResult.notice ? ' · ' + renderResult.notice : ''}`),
+            (renderResult.mode === 'quote' || renderResult.quote?.available) ? h('p', { className: 'soulheart-source-footnote' }, renderResult.quote?.available ? `${L('原话可用（逐字）', 'Quote available (verbatim)')}: ${(renderResult.quote.texts ?? []).join(' / ')}` : `${L('原话不可用', 'Quote unavailable')}: ${renderResult.quote?.why || '—'}${renderResult.quote?.citationText ? ' · ' + L('引用', 'Citation') + ': ' + renderResult.quote.citationText : ''}`) : null,
+            renderResult.usedPronouns?.length ? h('p', { className: 'soulheart-source-footnote' }, `${L('使用的人称', 'Pronouns used')}: ${renderResult.usedPronouns.map((item) => item.text).join(' / ')}`) : null,
+            renderResult.unresolved?.length ? h('p', { className: 'soulheart-source-footnote' }, `${L('待确认', 'Needs confirmation')}: ${renderResult.unresolved.map((item) => `${item.role}${item.reason ? '(' + item.reason + ')' : ''}`).join(', ')}`) : null) : null,
+          h('h4', { className: 'soulheart-source-title' }, L('纠正（先预览后确认）', 'Correction (preview then confirm)')),
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction' }, L('纠正内容', 'Correct content')),
-          h('textarea', { id: 'soulheart-h-correction', className: 'soulheart-input', rows: 2, value: correction, onChange: (e) => setCorrection(e.target.value) }),
+          h('textarea', { id: 'soulheart-h-correction', className: 'soulheart-input', rows: 2, value: correction, onChange: (e) => { setCorrection(e.target.value); setCorrectionPreview(null); } }),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-subject' }, L('主体人物（可选，补充旧记录主体）', 'Subject person (optional, resolve legacy identity)'), personSelect('soulheart-h-correction-subject', corrSubjectId, (value) => { setCorrSubjectId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-reason' }, L('纠正原因（可选）', 'Correction reason (optional)'), h('input', { id: 'soulheart-h-correction-reason', className: 'soulheart-input', value: corrReason, onChange: (e) => { setCorrReason(e.target.value); setCorrectionPreview(null); } }))),
+          claimEditorDisabled ? h('p', { className: 'soulheart-source-footnote' }, L('此记录含多条/嵌套声明；为避免覆盖，下方人物/角色表单不改写声明，仍可修正内容与主体。', 'This record has multiple/nested claims. To avoid overwriting them, the people/role form below does not replace claims; content and subject can still be corrected.')) : null,
+          h('h4', { className: 'soulheart-source-title' }, L('第一条/唯一声称的人物与角色', 'People and roles of the first/only claim')),
+          h('div', { className: 'soulheart-grid' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-speaker' }, L('说话者', 'Speaker'), personSelect('soulheart-h-correction-speaker', corrSpeakerId, (value) => { setCorrSpeakerId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-listener' }, L('听者', 'Listener'), personSelect('soulheart-h-correction-listener', corrListenerId, (value) => { setCorrListenerId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-actor' }, L('行为人', 'Actor'), personSelect('soulheart-h-correction-actor', corrActorId, (value) => { setCorrActorId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'), claimEditorDisabled)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-target' }, L('对象', 'Target'), personSelect('soulheart-h-correction-target', corrTargetId, (value) => { setCorrTargetId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'), claimEditorDisabled)),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-predicate' }, L('谓词', 'Predicate'), h('input', { id: 'soulheart-h-correction-predicate', className: 'soulheart-input', value: corrPredicate, disabled: claimEditorDisabled, onChange: (e) => { setCorrPredicate(e.target.value); setCorrectionPreview(null); } })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-object' }, L('对象内容', 'Object text'), h('input', { id: 'soulheart-h-correction-object', className: 'soulheart-input', value: corrObject, disabled: claimEditorDisabled, onChange: (e) => { setCorrObject(e.target.value); setCorrectionPreview(null); } })),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-occurred' }, L('发生时间（ISO，可空）', 'Occurred time (ISO, optional)'), h('input', { id: 'soulheart-h-correction-occurred', className: 'soulheart-input', value: corrOccurredAt, disabled: claimEditorDisabled, onChange: (e) => { setCorrOccurredAt(e.target.value); setCorrectionPreview(null); } }))),
+          h('p', { className: 'soulheart-source-footnote' }, L('此处不改写原话文本；若记录没有言语记录，指定说话者/听者只会创建一条 reference-only 记录，原话需在新增候选时显式保存。', 'Raw quote text is never rewritten here. If the record has no utterance, choosing speaker/listener only creates a reference-only record; store raw quotes explicitly when adding a candidate.')),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !correction.trim() || correction === detail.memory?.content, onClick: saveCorrection }, L('保存纠正（保留旧版本）', 'Save correction (keep old version)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewCorrection }, L('预览纠正（尚未写入）', 'Preview correction (not written)')),
+            h('button', { type: 'button', id: 'soulheart-h-correction-confirm', className: 'soulheart-button', disabled: busy || !correctionPreview, onClick: confirmCorrection }, L('确认写入纠正', 'Confirm correction')),
+            correctionPreview ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setCorrectionPreview(null) }, L('取消预览', 'Cancel preview')) : null),
+          correctionPreview ? h('div', { role: 'status', className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-footnote' }, `${L('预览：尚未写入', 'Preview: nothing written')} · v${correctionPreview.baseVersionNo} · ${L('变更', 'changed')} ${correctionPreview.changed}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('原内容', 'Before')}: ${correctionPreview.before?.content ?? ''}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('拟改为', 'After')}: ${correctionPreview.after?.content ?? ''}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('中性摘要前后', 'Neutral before/after')}: ${correctionPreview.before?.neutralText ?? ''} → ${correctionPreview.after?.neutralText ?? ''}`),
+            ((correctionPreview.after?.neutralText ?? '').includes('某人') || (correctionPreview.after?.neutralText ?? '').includes('主体待确认')) ? h('p', { className: 'soulheart-source-footnote', role: 'status' }, L('预览中仍有未确定主体（某人/主体待确认）；请先补充人物角色，或保留为未解决后再确认。', 'The preview still contains unresolved people (某人/identity pending); add person roles or keep it explicitly unresolved before confirming.')) : null,
+            h('p', { className: 'soulheart-source-footnote' }, (correctionPreview.affectedMemoryIds?.length ?? 0) > 0 ? L(`确认后有 ${correctionPreview.affectedMemoryIds.length} 条派生摘要将失效`, `${correctionPreview.affectedMemoryIds.length} derived summary(ies) will become stale after confirm`) : L('没有受影响的派生摘要。', 'No derived summaries affected.'))) : null,
+          h('div', { className: 'soulheart-actions' },
             detail.memory?.status === 'active' ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => runAction('h.lock', { memoryId: detail.memory.id, locked: !detail.memory.locked }, detail.memory.locked ? L('已解锁。', 'Unlocked.') : L('已锁定；读取无变化。', 'Locked; reads unchanged.')) }, detail.memory.locked ? L('解除锁定', 'Unlock') : L('锁定保护', 'Lock protection')) : null,
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setDetail(null) }, L('关闭详情', 'Close details')))) : null,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setDetail(null) }, L('关闭详情', 'Close details'))),
+          h('h4', { className: 'soulheart-source-title' }, L('修订历史（旧版本不是当前事实）', 'Revision history (old versions are not current facts)')),
+          ...(detail.history ?? []).slice(-20).map((version) => h('article', { key: version.versionId, className: 'soulheart-source-card' },
+            h('p', { className: 'soulheart-source-footnote' }, `v${version.versionNo} · ${version.reason || '—'} · ${version.createdAt} · ${String(version.snapshot?.status ?? '')}`),
+            h('p', { className: 'soulheart-source-copy' }, `${L('历史内容', 'Historical content')}: ${String(version.snapshot?.content ?? '').slice(0, 180)}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('结构化历史', 'Structured history')}: ${structuredVersionSummary(version.snapshot?.structured)}`)))) : null,
         delPreview ? h('section', { className: 'soulheart-source-card', role: 'alertdialog', 'aria-label': L('删除预览', 'Delete preview') },
           h('h3', { className: 'soulheart-source-title' }, L('删除预览（尚未删除）', 'Delete preview (not deleted)')),
           h('p', { className: 'soulheart-source-copy' }, `${L('独占 H 来源', 'Exclusive H sources')} ${delPreview.exclusiveSources?.length ?? 0} · ${L('共享来源', 'Shared sources')} ${delPreview.sharedSources?.length ?? 0} · ${L('原来源不由 H 管理', 'module-owned originals are outside H')}`),
@@ -9777,6 +11661,15 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       const isContinuity = activeTab === 'continuity';
+      // Scope-dependent panels remount whenever the confirmed binding revision
+      // or the Host-issued diary context changes. This drops stale previews,
+      // drafts and in-flight results without touching durable data. The C mood
+      // panel is intentionally not keyed here: its own workspace selector stays
+      // independent from Q498 binding.
+      const scopeStatus = data?.scopeStatus ?? null;
+      const scopeRevision = scopeStatus?.revision ?? 'none';
+      const scopeKey = `${scopeRevision}|${data?.diaryContext?.workspaceId ?? ''}|${data?.diaryContext?.sessionId ?? ''}|${data?.diaryContext?.contextAudience ?? ''}|${data?.workspaceContext?.workspaceId ?? ''}`;
+      const scoped = (name, panel) => h(React.Fragment, { key: `${name}:${scopeKey}` }, panel);
       function handleTabKeyDown(event) {
         const order = ['start', 'guide', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'sleep', 'days', 'dates', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
         const id = typeof event.target?.id === 'string' ? event.target.id.replace('soulheart-tab-button-', '') : '';
@@ -9802,6 +11695,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
       h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
+          h(ScopeBanner, { t, lang, data, call, onSnapshot, onRefresh }),
           h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria'), onKeyDown: handleTabKeyDown },
             h('button', {
               type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab',
@@ -9894,7 +11788,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
           isGuide
-            ? h(GuidePanel, { t, lang, data, call, onGo: setTab })
+            ? scoped('guide', h(GuidePanel, { t, lang, data, call, onGo: setTab }))
             : isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
@@ -9904,25 +11798,25 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                 : isMood
                   ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })
                   : isDiary
-                    ? h(DiaryPanel, { t, lang, call, data, onRefresh })
+                    ? scoped('diary', h(DiaryPanel, { t, lang, call, data, onRefresh }))
                     : isAutonomy
-                      ? h(AutonomyPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('autonomy', h(AutonomyPanel, { t, lang, data, call, onRefresh }))
                     : isLife
-                      ? h(LifePanel, { t, lang, data, call, onRefresh })
+                      ? scoped('life', h(LifePanel, { t, lang, data, call, onRefresh }))
                     : isSleep
-                      ? h(SleepPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('sleep', h(SleepPanel, { t, lang, data, call, onRefresh }))
                     : isDays
-                      ? h(DaysPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('days', h(DaysPanel, { t, lang, data, call, onRefresh }))
                     : isDates
-                      ? h(DatesPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('dates', h(DatesPanel, { t, lang, data, call, onRefresh }))
                     : isContinuity
-                      ? h(ContinuityPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('continuity', h(ContinuityPanel, { t, lang, data, call, onRefresh }))
                     : isG
-                      ? h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab })
+                      ? scoped('g', h(GProactivePanel, { t, lang, data, call, onRefresh, onGo: setTab }))
                     : isH
-                      ? h(HMemoryPanel, { t, lang, data, call, onRefresh })
+                      ? scoped('h', h(HMemoryPanel, { t, lang, data, call, onRefresh }))
                     : isJ
-                      ? h(JKnowledgePanel, { t, lang, data, call, onRefresh })
+                      ? scoped('j', h(JKnowledgePanel, { t, lang, data, call, onRefresh }))
                   : isPersona
                     ? h(PersonaPanel, { t, lang, call })
                   : isSource

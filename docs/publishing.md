@@ -24,10 +24,10 @@
 
 ### 当前版本入口检查（4.3.1 发布的教训）
 
-- 当前版本的指南、Release Notes、安装命令、源码链接和 Release/npm 链接必须由 `package.json.version` 经 `scripts/lib/release-info.mjs` 派生；不要把旧版用户指南（如 `docs/4.2/4.2.0-user-guide.md`）写进 README 或当前入口检查器。旧指南仍保留原名，但明确标为历史资料。
+- 发布资料（当前包的指南、Release Notes、源码链接、安装命令与版本化 Release/npm 地址）继续由 `package.json.version` 经 `scripts/lib/release-info.mjs` 派生。README 的公开稳定入口另由同一库从双语 Release Notes 的 `released` 状态解析 `publicStableVersion`：候选期 README 的 Release/npm、安装命令、源码 zip、安装指南与当前稳定版指南链接都绑定该公开稳定版；正式化后才切换到包版本。不要把旧版用户指南（如 `docs/4.2/4.2.0-user-guide.md`）写进 README 或当前入口检查器。旧指南仍保留原名，但明确标为历史资料。
 - 历史记录与当前入口分开维护：不要全局替换旧版本号、旧 Release Notes、已发布 tag 或旧用户指南；只改当前版本入口，同时新增当前版双语文档。
-- 候选与正式状态使用同一版 Release Notes 的中英状态，并由 `scripts/check-release-status.mjs` / `npm run check` 校验。**正式化文案必须是功能验收后的独立一步（见上面的固定流程第 2 步），而且必须在最终打包之前完成**：把当前 README、用户指南、Release Notes、docs 导航、ROADMAP、模块状态和 Wiki 源快照切换成正式发布文案并清除当前入口的候选措辞，再跑 released 模式的全量检查；候选期的通过不代表 released 模式通过。
-- 每次改版本入口检查，都新增反向测试：旧安装命令、旧源码 zip、错误的当前指南链接、版本号变化后的动态期望、正式发布后仍残留候选措辞。测试用临时 fixture，不修改真实发布记录。
+- 候选与正式状态使用同一版 Release Notes 的中英状态，并由 `scripts/check-readme.mjs`、`scripts/check-release-status.mjs` / `npm run check` 校验。**正式化文案必须是功能验收后的独立一步（见上面的固定流程第 2 步），而且必须在最终打包之前完成**：把当前 README 的稳定入口切到包版本、清除当前入口的候选措辞，并同步用户指南、Release Notes、docs 导航、ROADMAP、模块状态和 Wiki 源快照，再跑 released 模式的全量检查；候选期的通过不代表 released 模式通过。候选缺少公开稳定版记录时检查必须失败，不得静默回退。
+- 每次改版本入口检查，都新增反向测试：旧安装命令、旧源码 zip、错误的当前指南链接、候选 README 误装包版本、候选 README 误链候选指南、released 后仍用旧稳定入口、正式发布后仍残留候选措辞。测试用临时 fixture，不修改真实发布记录。
 - 发布候选用独立的 `DSH_HOME`、全新 profile 和空 workspace 从 README 当前入口 → 当前用户指南 → 候选 tar 走一遍新用户流程：安装、初始化、C 用户自述新增/预览/确认、Agent 动态开关；只使用合成数据并核对磁盘回读。
 - 正式发布后先用 GitHub API/publish 结果和 npm registry 复核 main、annotated tag、Release（非草稿）、附件 SHA-256、npm latest 与 tarball SHA-256，并等待 main CI 的 Linux/Windows 全部成功；再用全新隔离 profile 从公开 npm 版本安装并核对文件/功能。Wiki 导航和 Scope 快照也要在发布后同步公开版本。
 - 任何检查器如果重写已发布状态，都需要在正式化提交上再次运行 `npm run check`、重新打包并核对最终 tar 的 SHA-256；不要复用候选期的 tar 哈希作为已发布哈希。
@@ -37,7 +37,7 @@
 按本次变更更新以下文件：
 
 - `package.json` 的 `version`；
-- README.md 与 README.en.md 顶部的当前版本、Release/npm 入口与安装示例（按 [主页维护规范](maintenance/readme-style.md) 同步中英文）；
+- `README.md` 与 `README.en.md` 的公开稳定入口：候选期保持上一公开稳定版，正式化时才切换到包版本（按 [主页维护规范](maintenance/readme-style.md) 同步中英文）；
 - `docs/README.md`、`docs/versioning.md` 等文档中的当前版本；
 - [CHANGELOG.md](../CHANGELOG.md)：将 `[Unreleased]` 的内容归入新版本标题与日期；若该节为空，按本次实际变更填写。
 

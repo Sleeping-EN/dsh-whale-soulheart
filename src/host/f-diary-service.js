@@ -15,7 +15,11 @@ export const F_DIARY_SCHEMA_VERSION = 1;
 export const F_DIARY_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const F_DIARY_PERSPECTIVES = Object.freeze(['fact', 'observation', 'inference', 'feeling']);
 export const F_DIARY_SOURCE_KINDS = Object.freeze(['manual', 'timed', 'autonomous', 'review', 'import', 'migration']);
-export const F_DIARY_LIMITS = Object.freeze({ bodyMax: 20000, workspaceMax: 200, sessionMax: 200 });
+export const F_DIARY_SOURCE_STATUSES = Object.freeze(['fresh', 'corrected', 'deleted', 'unavailable', 'unknown']);
+export const F_DIARY_LIMITS = Object.freeze({
+  bodyMax: 20000, workspaceMax: 200, sessionMax: 200,
+  sourceRefsMax: 16, sourceRefIdMax: 200, sourceRefKindMax: 32, sourceRefTokenMax: 256, sourceRefHashMax: 128,
+});
 
 function nowMs(value) {
   return Number.isFinite(value) ? value : Date.now();
@@ -35,8 +39,93 @@ function checkedText(value, max, code) {
   return { ok: true, text };
 }
 function validTime(value) { return typeof value === 'string' && Number.isFinite(Date.parse(value)); }
-function publicEntry(entry) {
-  return clone({
+const SOURCE_REF_FIELDS = new Set(['kind', 'id', 'versionNo', 'revisionToken', 'contentHash']);
+const SOURCE_REF_KIND = /^[a-z][a-z0-9._-]*$/;
+const SOURCE_REF_VALUE = /^[^\s\u0000-\u001f\u007f]+$/u;
+function invalidSourceRef(index, field) { return fail('invalid-source-ref', `sourceRefs[${index}].${field}`); }
+function normalizeSourceRef(value, index) {
+  if (!isRecord(value)) return fail('invalid-source-ref', `sourceRefs[${index}]`);
+  for (const field of Object.keys(value)) {
+    if (!SOURCE_REF_FIELDS.has(field)) return fail('invalid-source-ref', `sourceRefs[${index}].${field} is not allowed`);
+  }
+  const kind = value.kind;
+  if (typeof kind !== 'string' || kind.length < 1 || kind.length > F_DIARY_LIMITS.sourceRefKindMax || !SOURCE_REF_KIND.test(kind)) {
+    return invalidSourceRef(index, 'kind');
+  }
+  const sourceId = value.id;
+  if (typeof sourceId !== 'string' || sourceId.length < 1 || sourceId.length > F_DIARY_LIMITS.sourceRefIdMax
+    || !SOURCE_REF_VALUE.test(sourceId)) return invalidSourceRef(index, 'id');
+  const ref = { kind, id: sourceId };
+  if (value.versionNo !== undefined) {
+    if (!Number.isSafeInteger(value.versionNo) || value.versionNo < 1) return invalidSourceRef(index, 'versionNo');
+    ref.versionNo = value.versionNo;
+  }
+  if (value.revisionToken !== undefined) {
+    if (typeof value.revisionToken !== 'string' || value.revisionToken.length < 1
+      || value.revisionToken.length > F_DIARY_LIMITS.sourceRefTokenMax || !SOURCE_REF_VALUE.test(value.revisionToken)) {
+      return invalidSourceRef(index, 'revisionToken');
+    }
+    ref.revisionToken = value.revisionToken;
+  }
+  if (value.contentHash !== undefined) {
+    if (typeof value.contentHash !== 'string' || value.contentHash.length < 1
+      || value.contentHash.length > F_DIARY_LIMITS.sourceRefHashMax || !SOURCE_REF_VALUE.test(value.contentHash)) {
+      return invalidSourceRef(index, 'contentHash');
+    }
+    ref.contentHash = value.contentHash;
+  }
+  return { ok: true, ref };
+}
+function normalizeSourceRefs(value) {
+  if (value === undefined) return { ok: true, refs: [], present: false };
+  if (!Array.isArray(value)) return fail('invalid-source-refs', 'sourceRefs must be an array');
+  if (value.length > F_DIARY_LIMITS.sourceRefsMax) return fail('invalid-source-refs', `sourceRefs must contain at most ${F_DIARY_LIMITS.sourceRefsMax} items`);
+  const refs = [];
+  for (let index = 0; index < value.length; index += 1) {
+    if (!(index in value)) return fail('invalid-source-ref', `sourceRefs[${index}]`);
+    const checked = normalizeSourceRef(value[index], index);
+    if (!checked.ok) return checked;
+    refs.push(checked.ref);
+  }
+  return { ok: true, refs, present: true };
+}
+function perRefStatusList(value, count) {
+  if (!Array.isArray(value) || value.length !== count) return null;
+  const statuses = [];
+  for (let index = 0; index < count; index += 1) {
+    if (!(index in value)) return null;
+    const item = value[index];
+    const status = typeof item === 'string' ? item : isRecord(item) ? item.status : null;
+    if (typeof status !== 'string' || !F_DIARY_SOURCE_STATUSES.includes(status)) return null;
+    statuses.push(status);
+  }
+  return statuses;
+}
+function aggregateSourceStatus(statuses) {
+  for (const candidate of ['deleted', 'corrected', 'unavailable', 'unknown']) {
+    if (statuses.includes(candidate)) return candidate;
+  }
+  return statuses.length > 0 ? 'fresh' : 'unknown';
+}
+function classifySourceFreshness(raw, count) {
+  if (raw === undefined || raw === null) return 'unknown';
+  if (typeof raw === 'string') return F_DIARY_SOURCE_STATUSES.includes(raw) ? raw : 'unavailable';
+  if (typeof raw === 'object' && typeof raw.then === 'function') return 'unavailable';
+  if (Array.isArray(raw)) {
+    const statuses = perRefStatusList(raw, count);
+    return statuses ? aggregateSourceStatus(statuses) : 'unavailable';
+  }
+  if (!isRecord(raw)) return 'unavailable';
+  if (raw.ok === false) return 'unavailable';
+  if (raw.statuses !== undefined || raw.refs !== undefined) {
+    const statuses = perRefStatusList(raw.statuses !== undefined ? raw.statuses : raw.refs, count);
+    return statuses ? aggregateSourceStatus(statuses) : 'unavailable';
+  }
+  if (typeof raw.status === 'string' && F_DIARY_SOURCE_STATUSES.includes(raw.status)) return raw.status;
+  return 'unavailable';
+}
+function publicEntry(entry, statusFor = null) {
+  const out = clone({
     id: entry.id, kind: entry.kind, author: entry.author,
     createdAt: entry.createdAt, updatedAt: entry.updatedAt, occurredAt: entry.occurredAt,
     workspaceId: entry.workspaceId, sessionId: entry.sessionId,
@@ -45,6 +134,11 @@ function publicEntry(entry) {
     parentId: entry.parentId ?? null, derivedFrom: entry.derivedFrom ?? [],
     revision: entry.revision,
   });
+  if (Array.isArray(entry.sourceRefs) && entry.sourceRefs.length > 0) {
+    out.sourceRefs = clone(entry.sourceRefs);
+    out.sourceStatus = typeof statusFor === 'function' ? statusFor(entry) : 'unknown';
+  }
+  return out;
 }
 function isVisible(entry, scope, revoked = []) {
   return entry.audienceState === 'verified'
@@ -86,7 +180,35 @@ function descendantClosure(entries, seedIds) {
   return closed;
 }
 
-export function createFDiaryService({ statePath, now = () => Date.now(), allowAutonomousWrite = null } = {}) {
+/**
+ * Optional source references (4.14.0, additive to schema version 1).
+ *
+ * add/revise/reflect accept `sourceRefs`: an array of at most
+ * F_DIARY_LIMITS.sourceRefsMax refs shaped
+ * `{ kind, id, versionNo?, revisionToken?, contentHash? }`. `kind` is a bounded
+ * lowercase token (`h-memory` today); `id` and the optional strings are opaque,
+ * non-empty values with length limits; `versionNo` is a positive safe integer.
+ * References are provenance only: they are never written to `derivedFrom` and
+ * never participate in diary delete/restore/revocation closure.
+ *
+ * `checkSourceFreshness(refs, context)` is optional and synchronous. It receives
+ * a defensive copy of one entry's refs plus
+ * `{ entryId, kind, revision, workspaceId, sessionId, contextAudience }` and may
+ * return a status string (`fresh|corrected|deleted|unavailable|unknown`), a
+ * per-ref array of status strings/`{ status }`, or `{ status }` / `{ refs }` /
+ * `{ statuses }`. Per-ref results are aggregated with precedence
+ * deleted > corrected > unavailable > unknown > fresh.
+ *
+ * view/review/search/export annotate each entry that has refs with `sourceRefs`
+ * and `sourceStatus`. Entries without refs keep their old shape. Annotations are
+ * never persisted and never rewrite body/perspective/revisions/timestamps or
+ * audience state. Without a checker the status is `unknown`; a thrown, rejected,
+ * or malformed checker result fails safe to `unavailable`.
+ */
+export function createFDiaryService({
+  statePath, now = () => Date.now(), allowAutonomousWrite = null, checkSourceFreshness = null,
+  verifyPreviewScope = null,
+} = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createFDiaryService requires statePath');
   const absolute = path.resolve(statePath);
   const guardPath = `${absolute}.revocation-guard.json`;
@@ -112,6 +234,21 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
   } catch { /* a malformed guard file is ignored; the persisted state still contains prior revocations */ }
   const previews = new Map();
   const clock = () => nowMs(now());
+
+  function sourceStatusFor(entry, scope) {
+    const checked = normalizeSourceRefs(entry.sourceRefs);
+    if (!checked.ok || checked.refs.length === 0) return 'unavailable';
+    if (typeof checkSourceFreshness !== 'function') return 'unknown';
+    const context = {
+      entryId: entry.id, kind: entry.kind, revision: entry.revision,
+      workspaceId: entry.workspaceId, sessionId: entry.sessionId,
+      contextAudience: scope?.contextAudience ?? null,
+    };
+    let raw;
+    try { raw = checkSourceFreshness(clone(checked.refs), context); } catch { return 'unavailable'; }
+    const status = classifySourceFreshness(raw, checked.refs.length);
+    return F_DIARY_SOURCE_STATUSES.includes(status) ? status : 'unavailable';
+  }
 
   function save(next) {
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
@@ -197,6 +334,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     }
     const occurredAt = input.occurredAt === undefined ? new Date(clock()).toISOString() : input.occurredAt;
     if (!validTime(occurredAt)) return fail('invalid-occurred-at');
+    const refs = normalizeSourceRefs(input.sourceRefs); if (!refs.ok) return refs;
     let allowed = [ctx.audiences[0]];
     if (input.audience !== undefined) {
       const explicit = normalizeAudience(input.audience);
@@ -204,19 +342,24 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       if (!explicit.audiences.includes(ctx.audiences[0])) return fail('audience-denied');
       allowed = explicit.audiences;
     }
-    return { ok: true, draft: { contextAudience: ctx.audiences[0], workspaceId: workspace.text, sessionId: session.text, author, perspective: input.perspective, body: input.body, occurredAt, sourceKind, audience: allowed } };
+    return { ok: true, draft: { contextAudience: ctx.audiences[0], workspaceId: workspace.text, sessionId: session.text, author, perspective: input.perspective, body: input.body, occurredAt, sourceKind, audience: allowed, sourceRefs: refs.refs } };
   }
 
   function buildAdd(input) {
     const v = validateDraft(input); if (!v.ok) return v;
-    const d = v.draft; const at = clock();
-    return { ok: true, nextState: null, entry: {
-      id: id('fd'), kind: 'diary', author: d.author, createdAt: new Date(at).toISOString(), updatedAt: new Date(at).toISOString(),
+    const d = v.draft; const at = clock(); const iso = new Date(at).toISOString();
+    const entry = {
+      id: id('fd'), kind: 'diary', author: d.author, createdAt: iso, updatedAt: iso,
       occurredAt: d.occurredAt, workspaceId: d.workspaceId, sessionId: d.sessionId, source: { kind: d.sourceKind },
       perspective: d.perspective, body: d.body, audience: d.audience, audienceState: 'verified',
       parentId: null, derivedFrom: [], revision: 1,
-      revisions: [{ revision: 1, at: new Date(at).toISOString(), body: d.body, perspective: d.perspective, author: d.author, source: { kind: d.sourceKind }, audience: d.audience }],
-    }, summary: `新增日记（${d.perspective}），保存前不会写盘` };
+      revisions: [{ revision: 1, at: iso, body: d.body, perspective: d.perspective, author: d.author, source: { kind: d.sourceKind }, audience: d.audience }],
+    };
+    if (d.sourceRefs.length > 0) {
+      entry.sourceRefs = clone(d.sourceRefs);
+      entry.revisions[0].sourceRefs = clone(d.sourceRefs);
+    }
+    return { ok: true, nextState: null, entry, summary: `新增日记（${d.perspective}），保存前不会写盘` };
   }
 
   function buildRevise(input) {
@@ -226,10 +369,17 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     if (!canSeeEntry(target, ctx.scope)) return fail('audience-denied');
     if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
     if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
+    const refs = normalizeSourceRefs(input.sourceRefs); if (!refs.ok) return refs;
     const at = new Date(clock()).toISOString();
     const next = clone(target);
     next.body = input.body; next.perspective = input.perspective; next.updatedAt = at; next.revision += 1;
-    next.revisions.push({ revision: next.revision, at, body: next.body, perspective: next.perspective, author: next.author, source: clone(next.source), audience: [...next.audience] });
+    if (refs.present) {
+      if (refs.refs.length > 0) next.sourceRefs = clone(refs.refs);
+      else delete next.sourceRefs;
+    }
+    const revision = { revision: next.revision, at, body: next.body, perspective: next.perspective, author: next.author, source: clone(next.source), audience: [...next.audience] };
+    if (Array.isArray(next.sourceRefs) && next.sourceRefs.length > 0) revision.sourceRefs = clone(next.sourceRefs);
+    next.revisions.push(revision);
     return { ok: true, target, next, summary: `修订日记 ${target.id}（保留旧版本）` };
   }
 
@@ -240,6 +390,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     if (!canSeeEntry(parent, ctx.scope)) return fail('audience-denied');
     if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
     if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
+    const refs = normalizeSourceRefs(input.sourceRefs); if (!refs.ok) return refs;
     let allowed = [...parent.audience];
     if (input.audience !== undefined) {
       const merged = intersectAudiences([parent.audience, input.audience]);
@@ -256,6 +407,10 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       parentId: parent.id, derivedFrom: [parent.id], revision: 1,
       revisions: [{ revision: 1, at: iso, body: input.body, perspective: input.perspective, author: input.author === 'agent' ? 'agent' : 'user', source: { kind: 'manual' }, audience: allowed }],
     };
+    if (refs.refs.length > 0) {
+      entry.sourceRefs = clone(refs.refs);
+      entry.revisions[0].sourceRefs = clone(refs.refs);
+    }
     if (entry.source.kind === 'autonomous' && (typeof allowAutonomousWrite !== 'function' || allowAutonomousWrite() !== true)) return fail('autonomous-write-unauthorized');
     return { ok: true, entry, summary: `为 ${parent.id} 追加理解（原记录保留）` };
   }
@@ -312,6 +467,10 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
       if (deleted.has(entry.id)) { reject(entry, 'deleted-tombstone'); continue; }
       if (entry.audience.some((audience) => revoked.includes(audience))) { reject(entry, 'audience-revoked'); continue; }
       if (state.entries.some((current) => current.id === entry.id)) { reject(entry, 'already-present'); continue; }
+      if (entry.sourceRefs !== undefined) {
+        const refs = normalizeSourceRefs(entry.sourceRefs);
+        if (!refs.ok) { reject(entry, 'invalid-source-refs'); continue; }
+      }
       candidates.push(entry);
     }
     const referencesOf = (entry) => [...new Set([entry.parentId, ...(Array.isArray(entry.derivedFrom) ? entry.derivedFrom : [])].filter((ref) => typeof ref === 'string' && ref))];
@@ -383,7 +542,11 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     else return fail('unknown-action');
     if (!built.ok) return built;
     const previewId = id('fdp'); const confirmationToken = token(); const expiresAtUtcMs = clock() + F_DIARY_PREVIEW_TTL_MS;
-    previews.set(previewId, { action, input: clone(input), built, baseRevision: state.revision, confirmationToken, expiresAtUtcMs });
+    const bindingScope = scopeFor(input);
+    previews.set(previewId, {
+      action, input: clone(input), built, baseRevision: state.revision, confirmationToken, expiresAtUtcMs,
+      bindingScope: bindingScope.ok ? clone(bindingScope.scope) : null,
+    });
     const preview = built.entry ? clone(built.entry) : built.next ? clone(built.next)
       : built.plan ? clone(built.plan)
       : built.accepted ? { acceptedCount: built.accepted.length, rejected: clone(built.rejected) }
@@ -399,6 +562,38 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     if (pending.confirmationToken !== confirmationToken) return fail('confirmation-token-invalid');
     if (clock() > pending.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
     if (pending.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
+    function runVerified() {
+      // Membership may change while the Host checks the trusted binding. Re-read
+      // the preview and timing after that asynchronous step before writing.
+      const latest = previews.get(previewId);
+      if (!latest || latest !== pending) return fail('preview-not-found');
+      if (clock() > pending.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
+      if (pending.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
+      return runApply(previewId);
+    }
+    function verifiedOrFailure(verified) {
+      if (verified && verified.ok === true) return runVerified();
+      previews.delete(previewId);
+      return verified && typeof verified === 'object' ? verified : fail('scope-check-failed');
+    }
+    if (typeof verifyPreviewScope === 'function' && pending.bindingScope) {
+      let verified;
+      try { verified = verifyPreviewScope(clone(pending.bindingScope)); }
+      catch { previews.delete(previewId); return fail('scope-check-failed'); }
+      if (verified && typeof verified.then === 'function') {
+        return Promise.resolve(verified).then(verifiedOrFailure).catch(() => {
+          previews.delete(previewId);
+          return fail('scope-check-failed');
+        });
+      }
+      return verifiedOrFailure(verified);
+    }
+    return runVerified();
+  }
+
+  function runApply(previewId) {
+    const pending = previews.get(previewId);
+    if (!pending) return fail('preview-not-found');
     let next = clone(state); let result = {};
     if (pending.action === 'add') {
       next.entries.push(clone(pending.built.entry)); result = { entry: clone(pending.built.entry) };
@@ -428,7 +623,7 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
   function view(input = {}) {
     const bad = invalid(); if (bad) return bad;
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
-    const entries = visibleEntries(ctx.scope).map(publicEntry);
+    const entries = visibleEntries(ctx.scope).map((entry) => publicEntry(entry, (item) => sourceStatusFor(item, ctx.scope)));
     const quarantinedCount = quarantinedCountFor(ctx.scope);
     const mine = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
       && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience);
@@ -463,7 +658,13 @@ export function createFDiaryService({ statePath, now = () => Date.now(), allowAu
     if (format === 'json') return { ok: true, format, count: v.entries.length, content: JSON.stringify({ contextAudience: v.contextAudience, entries: v.entries }, null, 2) };
     if (format === 'markdown') {
       const lines = [`# F diary export (${v.contextAudience})`, ''];
-      for (const e of v.entries) lines.push(`## ${e.occurredAt} · ${e.perspective} · ${e.author}`, '', e.body, '', `Audience: ${e.audience.join(', ')} · revision ${e.revision}`, '');
+      for (const e of v.entries) {
+        lines.push(`## ${e.occurredAt} · ${e.perspective} · ${e.author}`, '', e.body, '', `Audience: ${e.audience.join(', ')} · revision ${e.revision}`);
+        if (Array.isArray(e.sourceRefs) && e.sourceRefs.length > 0) {
+          lines.push(`Source refs: ${JSON.stringify(e.sourceRefs)} · sourceStatus: ${e.sourceStatus}`);
+        }
+        lines.push('');
+      }
       return { ok: true, format, count: v.entries.length, content: lines.join('\n') };
     }
     return fail('invalid-export-format');

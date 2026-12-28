@@ -9,6 +9,10 @@ import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION, H_MEMORY_KINDS, H_MEMORY_EPI
 import crypto from 'node:crypto';
 import { normalizeAudience, audienceAllows } from '../core/audience.js';
 import { verificationAssessment } from '../core/h-memory-extensions.js';
+import {
+  renderPerspective, H_PERSPECTIVE_MODES, H_PERSON_KINDS, H_NAME_KINDS, H_QUOTE_POLICIES,
+  H_CLAIM_ROLES, H_ROLE_RESOLUTIONS, H_CLAIM_CERTAINTIES, normalizePersonName,
+} from '../core/h-memory-perspective.js';
 import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, undoRangeOf, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
 
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
@@ -24,6 +28,12 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   const legacyUndoPreviews = new Map();
   const LEGACY_PREVIEW_TTL_MS = 10 * 60 * 1000;
   const LEGACY_UNDO_PREVIEW_TTL_MS = 10 * 60 * 1000;
+  const correctionPreviews = new Map();
+  const synthesisPreviews = new Map();
+  const CORRECTION_PREVIEW_TTL_MS = 10 * 60 * 1000;
+  const SYNTHESIS_PREVIEW_TTL_MS = 10 * 60 * 1000;
+  const H_RAW_QUOTE_MAX = 4000;
+  const changeListeners = new Set();
   const nowMs = () => now();
   try {
     store = openStore({ rootDir: dataDir, now, capacity, reinforcementPolicy });
@@ -38,6 +48,81 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   const orderedEpistemics = new Set(H_MEMORY_EPISTEMICS);
   const orderedSubjects = new Set(H_MEMORY_SUBJECT_KINDS);
   const orderedOrigins = new Set(H_MEMORY_ORIGIN_KINDS);
+  const orderedPersonKinds = new Set(H_PERSON_KINDS);
+  const orderedNameKinds = new Set(H_NAME_KINDS);
+  const orderedQuotePolicies = new Set(H_QUOTE_POLICIES);
+  const orderedClaimRoles = new Set(H_CLAIM_ROLES);
+  const orderedRoleResolutions = new Set(H_ROLE_RESOLUTIONS);
+  const orderedClaimCertainties = new Set(H_CLAIM_CERTAINTIES);
+
+  function onChange(listener) {
+    if (typeof listener !== 'function') return () => {};
+    changeListeners.add(listener);
+    return () => changeListeners.delete(listener);
+  }
+  function emitChange(event) {
+    for (const listener of [...changeListeners]) {
+      try { listener(event); } catch { /* consumers must not break H writes */ }
+    }
+  }
+  function derivedDependents(memoryId) {
+    try { return store.listDerivedMemories(memoryId); } catch { return []; }
+  }
+  function personAffectedMemories(workspaceId, personId) {
+    const direct = store.listMemoriesForPerson(workspaceId, personId);
+    const affected = new Set(direct);
+    for (const memoryId of direct) for (const derivedId of derivedDependents(memoryId)) affected.add(derivedId);
+    return [...affected];
+  }
+  function sha256Text(value) { return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex'); }
+  function subjectKindForPersonKind(kind) {
+    if (kind === 'user') return 'user';
+    if (kind === 'agent') return 'agent';
+    if (kind === 'group') return 'other';
+    return 'other';
+  }
+  function memoryAudienceList(memory) {
+    try {
+      const parsed = JSON.parse(memory?.audience || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+  function intersectHAudiences(lists) {
+    const sets = [];
+    for (const list of lists) {
+      const aud = normalizeAudience(list);
+      if (!aud.ok) return aud;
+      if (aud.audiences.includes('*')) continue;
+      sets.push(new Set(aud.audiences));
+    }
+    if (sets.length === 0) return { ok: true, audiences: ['*'] };
+    let current = sets[0];
+    for (const next of sets.slice(1)) current = new Set([...current].filter((item) => next.has(item)));
+    if (current.size === 0) return { ok: false, code: 'empty-audience-intersection' };
+    return { ok: true, audiences: [...current].sort() };
+  }
+  function renderRecordFor(memory, structured, view = {}) {
+    return renderPerspective({
+      memoryId: memory?.id ?? null, content: memory?.content ?? '',
+      legacy: structured?.legacy, identityStatus: structured?.identityStatus,
+      claims: structured?.claims ?? [], utterances: structured?.utterances ?? [],
+      persons: structured?.persons ?? {}, occurredAt: memory?.valid_from ?? null,
+    }, view);
+  }
+  function neutralViewFor(memory, structured, extra = {}) {
+    return renderRecordFor(memory, structured, {
+      mode: 'neutral', language: extra.language ?? 'zh',
+      narrationAtUtcMs: Number.isFinite(extra.nowUtcMs) ? extra.nowUtcMs : nowMs(),
+      timeZone: extra.timeZone ?? null,
+    });
+  }
+  function memoryScoped(scope, memoryId) {
+    const workspaceId = scopeIdOf(scope);
+    if (!workspaceId) return fail('h-scope-required');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    return { ok: true, workspaceId, memory };
+  }
 
   function view(scope) {
     const missing = requireStore(); if (missing) return missing;
@@ -49,6 +134,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!list.ok) return list;
     return {
       ok: true, storage: 'sqlite', schemaVersion: H_MEMORY_SCHEMA_VERSION,
+      identitySchemaVersion: store.meta('identity_schema') ?? null,
       workspaceId, summary, items: list.items,
       policy: store.policy(),
       autoInject: false, modelCall: false, externalDelivery: false,
@@ -61,7 +147,8 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const query = typeof input.query === 'string' ? input.query.trim() : '';
     if (!query) return { ok: true, items: [], total: 0 };
-    return store.searchMemory({ actor: workspaceId, query, scopeId: workspaceId, limit: input.limit ?? 20, includeReferences: input.includeReferences === true });
+    return store.searchMemory({ actor: workspaceId, query, scopeId: workspaceId, limit: input.limit ?? 20,
+      includeReferences: input.includeReferences === true, includeHistory: input.includeHistory === true });
   }
 
   function detail(scope, memoryId) {
@@ -72,7 +159,11 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (memory.memory.scope_id !== workspaceId) return fail('not-found');
     const history = store.getHistory({ memoryId, actor: workspaceId });
     const reinforcements = store.listReinforcements({ memoryId, actor: workspaceId });
-    return { ...memory, history: history.ok ? history.versions : [], reinforcements: reinforcements.ok ? reinforcements.items : [] };
+    return {
+      ...memory, history: history.ok ? history.versions : [],
+      reinforcements: reinforcements.ok ? reinforcements.items : [],
+      neutralView: neutralViewFor(memory.memory, memory.structured),
+    };
   }
 
   function addCandidate(scope, input = {}) {
@@ -86,11 +177,78 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!store.hasCapacity()) return fail('memory-capacity-full', { capacity: store.capacity });
     const audience = Array.isArray(input.audience)
       ? input.audience : [typeof scope?.contextAudience === 'string' && scope.contextAudience ? scope.contextAudience : '*'];
-    const source = store.recordSource({
-      scopeId: workspaceId, actor: workspaceId, kind: 'user_statement', module: 'manual', ref: input.sourceRef ?? null,
-      content: input.content.trim(), occurredAt: input.occurredAt ?? null, idempotencyKey: input.idempotencyKey ?? null,
-      sensitivity: input.sensitivity ?? 'normal',
-    });
+    if (input.utterance !== undefined && input.utterance !== null
+      && (typeof input.utterance !== 'object' || Array.isArray(input.utterance))) return fail('invalid-utterance');
+    const utteranceInput = input.utterance && typeof input.utterance === 'object' && !Array.isArray(input.utterance)
+      ? input.utterance : null;
+    if (input.claims !== undefined && !Array.isArray(input.claims)) return fail('invalid-structured-claims');
+    const claimsInput = Array.isArray(input.claims) ? input.claims : [];
+    let source = null;
+    let sourceCreated = false;
+    let structured = null;
+    if (utteranceInput) {
+      const quotePolicy = utteranceInput.quotePolicy === undefined ? 'reference-only' : utteranceInput.quotePolicy;
+      if (!orderedQuotePolicies.has(quotePolicy)) return fail('invalid-quote-policy');
+      const sourceKind = utteranceInput.sourceKind ?? (quotePolicy === 'stored' ? 'utterance' : 'utterance-reference');
+      const sourceModule = utteranceInput.sourceModule ?? 'manual';
+      const sourceRef = utteranceInput.originRef ?? input.sourceRef ?? null;
+      const occurredAt = utteranceInput.occurredAt ?? input.occurredAt ?? null;
+      const capturedAt = utteranceInput.capturedAt ?? null;
+      const sourceIdem = utteranceInput.idempotencyKey ?? (input.idempotencyKey ? `${input.idempotencyKey}:utterance` : null);
+      const rawText = typeof utteranceInput.rawText === 'string' ? utteranceInput.rawText : '';
+      const explicitSourceId = typeof utteranceInput.sourceId === 'string' && utteranceInput.sourceId ? utteranceInput.sourceId : null;
+      if (rawText.length > H_RAW_QUOTE_MAX) return fail('raw-quote-too-long');
+      if (explicitSourceId) {
+        if (rawText) return fail('utterance-source-or-raw-text');
+        const row = store.sourceRow(explicitSourceId);
+        if (!row || row.scope_id !== workspaceId || row.revoked_at || row.purged_at) return fail('invalid-or-revoked-source');
+        if (quotePolicy === 'stored' && (typeof row.content !== 'string' || !row.content)) return fail('raw-quote-unavailable');
+        source = { ok: true, sourceId: explicitSourceId };
+      } else if (quotePolicy === 'stored') {
+        if (!rawText) return fail('raw-quote-required');
+        source = store.recordSource({
+          scopeId: workspaceId, actor: workspaceId, kind: sourceKind, module: sourceModule, ref: sourceRef,
+          content: rawText, capturedAt, occurredAt, idempotencyKey: sourceIdem, sensitivity: input.sensitivity ?? 'normal',
+        });
+        sourceCreated = source.ok;
+      } else {
+        source = store.recordSourceReference({
+          scopeId: workspaceId, actor: workspaceId, kind: sourceKind, module: sourceModule, ref: sourceRef,
+          occurredAt, capturedAt, idempotencyKey: sourceIdem, sensitivity: input.sensitivity ?? 'normal',
+          digest: typeof utteranceInput.digest === 'string' ? utteranceInput.digest : null,
+        });
+        sourceCreated = source.ok;
+      }
+      if (!source.ok) return source;
+      structured = {
+        utterances: [{
+          id: utteranceInput.id, sourceId: source.sourceId, speakerPersonId: utteranceInput.speakerPersonId ?? null,
+          listenerPersonId: utteranceInput.listenerPersonId ?? null, occurredAt, capturedAt,
+          scene: utteranceInput.scene ?? null, sessionId: utteranceInput.sessionId ?? null,
+          originModule: utteranceInput.originModule ?? sourceModule, originRef: utteranceInput.originRef ?? sourceRef,
+          quotePolicy, rawQuoteSha256: utteranceInput.rawQuoteSha256 ?? null,
+        }],
+        claims: claimsInput,
+      };
+    } else if (input.structured !== undefined && input.structured !== null) {
+      source = store.recordSource({
+        scopeId: workspaceId, actor: workspaceId, kind: 'user_statement', module: 'manual', ref: input.sourceRef ?? null,
+        content: input.content.trim(), occurredAt: input.occurredAt ?? null, idempotencyKey: input.idempotencyKey ?? null,
+        sensitivity: input.sensitivity ?? 'normal',
+      });
+      if (!source.ok) return source;
+      sourceCreated = true;
+      structured = input.structured;
+    } else {
+      source = store.recordSource({
+        scopeId: workspaceId, actor: workspaceId, kind: 'user_statement', module: 'manual', ref: input.sourceRef ?? null,
+        content: input.content.trim(), occurredAt: input.occurredAt ?? null, idempotencyKey: input.idempotencyKey ?? null,
+        sensitivity: input.sensitivity ?? 'normal',
+      });
+      if (!source.ok) return source;
+      sourceCreated = true;
+      if (claimsInput.length > 0) structured = { claims: claimsInput };
+    }
     if (!source.ok) return source;
     const created = store.createMemory({
       scopeId: workspaceId, actor: workspaceId, kind: input.kind ?? 'event', content: input.content.trim(),
@@ -98,12 +256,20 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       audience, epistemic: input.epistemic ?? 'user_stated', confidence: input.confidence ?? 'confirmed',
       importance: input.importance ?? 'normal', status: 'candidate', sourceIds: [source.sourceId],
       idempotencyKey: input.idempotencyKey ?? null, validFrom: input.validFrom ?? null, validTo: input.validTo ?? null,
-      sensitivity: input.sensitivity ?? 'normal', reason: 'manual-candidate',
+      sensitivity: input.sensitivity ?? 'normal', reason: 'manual-candidate', structured,
+      derivations: input.derivations ?? null,
     });
     if (!created.ok) {
-      try { store.revokeSource({ sourceId: source.sourceId, actor: workspaceId, reason: 'candidate-create-failed' }); } catch { /* best effort; the memory was not created */ }
+      if (sourceCreated) {
+        try { store.revokeSource({ sourceId: source.sourceId, actor: workspaceId, reason: 'candidate-create-failed' }); } catch { /* best effort; the memory was not created */ }
+      }
       return { ...created, sourceId: source.sourceId };
     }
+    emitChange({
+      type: 'memory-changed', workspaceId, memoryId: created.memoryId, change: 'candidate-created',
+      reason: 'manual-candidate', versionNo: 1, revisionToken: created.revisionToken ?? null,
+      affectedMemoryIds: [], derivedDependents: [], sourceId: source.sourceId,
+    });
     return { ...created, sourceId: source.sourceId };
   }
 
@@ -112,7 +278,14 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.confirmMemory({ memoryId, actor: workspaceId });
+    const result = store.confirmMemory({ memoryId, actor: workspaceId });
+    if (result.ok) emitChange({
+      type: 'memory-changed', workspaceId, memoryId, change: 'confirmed', reason: 'user-confirmed',
+      versionNo: result.versionNo ?? store.memoryRevisionToken(memoryId)?.versionNo ?? null,
+      revisionToken: result.revisionToken ?? store.memoryRevisionToken(memoryId)?.token ?? null,
+      affectedMemoryIds: derivedDependents(memoryId), derivedDependents: derivedDependents(memoryId),
+    });
+    return result;
   }
 
   function correct(scope, memoryId, input = {}) {
@@ -120,8 +293,14 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.correctMemory({ memoryId, actor: workspaceId, content: input.content, reason: input.reason ?? 'user-corrected',
+    const result = store.correctMemory({ memoryId, actor: workspaceId, content: input.content, reason: input.reason ?? 'user-corrected',
       epistemic: input.epistemic, confidence: input.confidence, importance: input.importance });
+    if (result.ok) emitChange({
+      type: 'memory-changed', workspaceId, memoryId, change: 'corrected', reason: input.reason ?? 'user-corrected',
+      versionNo: result.versionNo, revisionToken: result.revisionToken ?? null,
+      affectedMemoryIds: derivedDependents(memoryId), derivedDependents: derivedDependents(memoryId),
+    });
+    return result;
   }
 
   function archive(scope, memoryId, archiveValue = true) {
@@ -129,7 +308,14 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.archiveMemory({ memoryId, actor: workspaceId, archive: archiveValue });
+    const result = store.archiveMemory({ memoryId, actor: workspaceId, archive: archiveValue });
+    if (result.ok) emitChange({
+      type: 'memory-changed', workspaceId, memoryId, change: archiveValue ? 'archived' : 'unarchived',
+      reason: 'user-archive', versionNo: store.memoryRevisionToken(memoryId)?.versionNo ?? null,
+      revisionToken: store.memoryRevisionToken(memoryId)?.token ?? null,
+      affectedMemoryIds: derivedDependents(memoryId), derivedDependents: derivedDependents(memoryId),
+    });
+    return result;
   }
 
   function setLocked(scope, memoryId, locked) {
@@ -137,7 +323,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.setMemoryLocked({ memoryId, actor: workspaceId, locked: Boolean(locked) });
+    const result = store.setMemoryLocked({ memoryId, actor: workspaceId, locked: Boolean(locked) });
+    if (result.ok) emitChange({ type: 'memory-changed', workspaceId, memoryId, change: Boolean(locked) ? 'locked' : 'unlocked',
+      reason: 'user-lock', revisionToken: store.memoryRevisionToken(memoryId)?.token ?? null, affectedMemoryIds: [] });
+    return result;
   }
 
   function reinforce(scope, memoryId, input = {}) {
@@ -145,9 +334,13 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.reinforceMemory({ memoryId, actor: workspaceId, evidenceEventId: input.evidenceEventId,
+    const result = store.reinforceMemory({ memoryId, actor: workspaceId, evidenceEventId: input.evidenceEventId,
       source: input.source ?? 'user-explicit', kind: input.kind ?? 'explicit', reason: input.reason ?? 'user-request',
       confirm: input.confirm === true });
+    if (result.ok) emitChange({ type: 'memory-changed', workspaceId, memoryId, change: 'reinforced',
+      reason: input.reason ?? 'user-request', revisionToken: store.memoryRevisionToken(memoryId)?.token ?? null,
+      affectedMemoryIds: [] });
+    return result;
   }
 
   function revokeReinforcement(scope, eventId) {
@@ -157,7 +350,11 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!row) return fail('not-found');
     const memory = store.memoryRow(row.memory_id);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.revokeReinforcement({ eventId, actor: workspaceId });
+    const result = store.revokeReinforcement({ eventId, actor: workspaceId });
+    if (result.ok) emitChange({ type: 'memory-changed', workspaceId, memoryId: memory.id, change: 'reinforcement-revoked',
+      reason: 'user-revoked-reinforcement', revisionToken: store.memoryRevisionToken(memory.id)?.token ?? null,
+      affectedMemoryIds: [] });
+    return result;
   }
 
   function deletePreview(scope, memoryId) {
@@ -175,8 +372,14 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
-    return store.deleteMemory({ memoryId, actor: workspaceId, confirm: input.confirm === true,
+    const dependents = derivedDependents(memoryId);
+    const result = store.deleteMemory({ memoryId, actor: workspaceId, confirm: input.confirm === true,
       purgeSourceCopies: input.purgeSourceCopies === true, reason: input.reason ?? 'user-delete' });
+    if (result.ok) emitChange({
+      type: 'memory-changed', workspaceId, memoryId, change: 'deleted', reason: input.reason ?? 'user-delete',
+      versionNo: null, revisionToken: null, affectedMemoryIds: dependents, derivedDependents: dependents,
+    });
+    return result;
   }
 
   function grant(scope, input = {}) {
@@ -228,12 +431,18 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   function setMark(scope, memoryId, mark) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
-    return store.setMemoryMark({ memoryId, actor: workspaceId, mark });
+    const result = store.setMemoryMark({ memoryId, actor: workspaceId, mark });
+    if (result.ok) emitChange({ type: 'memory-changed', workspaceId, memoryId, change: 'marked', reason: mark,
+      revisionToken: store.memoryRevisionToken(memoryId)?.token ?? null, affectedMemoryIds: [] });
+    return result;
   }
   function clearMark(scope, memoryId, mark) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
-    return store.clearMemoryMark({ memoryId, actor: workspaceId, mark });
+    const result = store.clearMemoryMark({ memoryId, actor: workspaceId, mark });
+    if (result.ok) emitChange({ type: 'memory-changed', workspaceId, memoryId, change: 'mark-cleared', reason: mark,
+      revisionToken: store.memoryRevisionToken(memoryId)?.token ?? null, affectedMemoryIds: [] });
+    return result;
   }
   function registerReference(scope, input = {}) {
     const missing = requireStore(); if (missing) return missing;
@@ -267,6 +476,16 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       reinforcementEvents: (t.reinforcementEvents ?? []).filter((ev) => ids.has(ev.memory_id)),
       tombstones: (t.tombstones ?? []).filter(filterTomb),
       referenceSources: (t.referenceSources ?? []).filter((r) => r.scope_id === workspaceId),
+      persons: (t.persons ?? []).filter((p) => p.workspace_id === workspaceId),
+      personNames: (t.personNames ?? []).filter((n) => n.workspace_id === workspaceId),
+      utteranceEvents: (t.utteranceEvents ?? []).filter((u) => u.workspace_id === workspaceId),
+      claims: (t.claims ?? []).filter((c) => c.workspace_id === workspaceId),
+      claimRoles: (() => {
+        const claimIds = new Set((t.claims ?? []).filter((c) => c.workspace_id === workspaceId).map((c) => c.id));
+        return (t.claimRoles ?? []).filter((r) => claimIds.has(r.claim_id));
+      })(),
+      memoryDerivations: (t.memoryDerivations ?? []).filter((d) => ids.has(d.derived_memory_id)),
+      identityBindings: (t.identityBindings ?? []).filter((b) => b.workspace_id === workspaceId),
     } };
     return { ok: true, package: out, counts: store.exportCounts(out) };
   }
@@ -279,7 +498,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   }
   function importApply(scope, pkg, options = {}) {
     const missing = requireStore(); if (missing) return missing;
-    return store.acceptImport(pkg, options);
+    const workspaceId = scopeIdOf(scope);
+    const result = store.acceptImport(pkg, options);
+    if (result.ok && workspaceId) emitChange({ type: 'scope-imported', workspaceId, reason: 'snapshot-imported' });
+    return result;
   }
 
   function rebuildIndex(scope) {
@@ -327,7 +549,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       return fail('file-digest-required');
     }
     const result = commitLegacyImport(store, entry.plan, { actor: workspaceId, now: nowMs() });
-    if (result.ok) legacyPreviews.delete(input.previewId);
+    if (result.ok) {
+      legacyPreviews.delete(input.previewId);
+      emitChange({ type: 'legacy-imported', workspaceId, batchId: result.batchId });
+    }
     return result;
   }
 
@@ -363,12 +588,606 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const result = applyLegacyUndo(store, { batchId: entry.batchId, workspaceId, actor: workspaceId, confirm: true, now: nowMs(),
       expectedRange: entry.range, allowedDeletionMemoryIds: entry.allowedDeletionMemoryIds });
     entry.used = true;
+    if (result.ok) emitChange({ type: 'legacy-undone', workspaceId, batchId: entry.batchId });
     return result;
   }
   function legacyBatches(scope) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
     return listLegacyBatches(store, { workspaceId });
+  }
+
+  /* ---------------------------------------------------------------------
+   * 4.14 identity, structure, perspective and correction APIs (no RPC/UI
+   * wiring in this file; the Host/lead wires these methods explicitly).
+   * ------------------------------------------------------------------- */
+  function persons(scope) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.listPersons({ scopeId: workspaceId, actor: workspaceId });
+  }
+  function personAdd(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const kind = input.kind ?? 'other';
+    if (!orderedPersonKinds.has(kind)) return fail('invalid-person-kind');
+    const nameKind = input.nameKind ?? 'display';
+    if (!orderedNameKinds.has(nameKind)) return fail('invalid-name-kind');
+    const result = store.createPerson({ scopeId: workspaceId, actor: workspaceId, kind, displayName: input.displayName ?? input.name, nameKind });
+    if (result.ok) emitChange({ type: 'person-changed', workspaceId, personId: result.personId, change: 'created', affectedMemoryIds: [] });
+    return result;
+  }
+  function personRename(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const personId = input.personId;
+    if (typeof personId !== 'string' || !personId) return fail('person-id-required');
+    const row = store.personRow(personId);
+    if (!row || row.workspace_id !== workspaceId) return fail('not-found');
+    const result = store.renamePerson({ personId, actor: workspaceId, name: input.name, reason: input.reason ?? 'person-renamed' });
+    if (!result.ok) return result;
+    const affectedMemoryIds = personAffectedMemories(workspaceId, personId);
+    emitChange({ type: 'person-changed', workspaceId, personId, change: 'renamed',
+      previousDisplayName: result.previousDisplayName, displayName: result.person?.displayName ?? null, affectedMemoryIds });
+    return { ...result, affectedMemoryIds };
+  }
+  function personAliasAdd(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const personId = input.personId;
+    if (typeof personId !== 'string' || !personId) return fail('person-id-required');
+    const row = store.personRow(personId);
+    if (!row || row.workspace_id !== workspaceId) return fail('not-found');
+    const nameKind = input.nameKind ?? 'alias';
+    if (!orderedNameKinds.has(nameKind)) return fail('invalid-name-kind');
+    const result = store.addPersonName({ personId, actor: workspaceId, name: input.name, nameKind,
+      validFrom: input.validFrom ?? null, validTo: input.validTo ?? null, sourceId: input.sourceId ?? null,
+      primary: input.primary === true });
+    if (!result.ok) return result;
+    const affectedMemoryIds = personAffectedMemories(workspaceId, personId);
+    emitChange({ type: 'person-changed', workspaceId, personId, change: 'alias-added',
+      nameKind, affectedMemoryIds });
+    return { ...result, affectedMemoryIds };
+  }
+  function personResolve(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return store.resolvePersonByName({ scopeId: workspaceId, name: input.name });
+  }
+  function identityBind(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const result = store.setIdentityBinding({ workspaceId, role: input.role, personId: input.personId, actor: workspaceId });
+    if (result.ok) emitChange({ type: 'identity-binding-changed', workspaceId, role: input.role, personId: input.personId, change: 'bound' });
+    return result;
+  }
+  function identityUnbind(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const role = typeof input === 'string' ? input : input?.role;
+    const result = store.clearIdentityBinding({ workspaceId, role, actor: workspaceId });
+    if (result.ok) emitChange({ type: 'identity-binding-changed', workspaceId, role, personId: null, change: 'unbound' });
+    return result;
+  }
+  function identityBindings(scope) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    return { ok: true, workspaceId, items: store.listIdentityBindings(workspaceId) };
+  }
+
+  function utteranceAdd(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (typeof input.memoryId !== 'string' || !input.memoryId) return fail('memory-id-required');
+    const memory = store.memoryRow(input.memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    const quotePolicy = input.quotePolicy === undefined ? 'reference-only' : input.quotePolicy;
+    if (!orderedQuotePolicies.has(quotePolicy)) return fail('invalid-quote-policy');
+    const rawText = typeof input.rawText === 'string' ? input.rawText : '';
+    if (rawText.length > H_RAW_QUOTE_MAX) return fail('raw-quote-too-long');
+    let sourceId = typeof input.sourceId === 'string' && input.sourceId ? input.sourceId : null;
+    let sourceCreated = false;
+    if (sourceId) {
+      if (rawText) return fail('utterance-source-or-raw-text');
+      const row = store.sourceRow(sourceId);
+      if (!row || row.scope_id !== workspaceId || row.revoked_at || row.purged_at) return fail('invalid-or-revoked-source');
+      if (quotePolicy === 'stored' && (typeof row.content !== 'string' || !row.content)) return fail('raw-quote-unavailable');
+    } else if (quotePolicy === 'stored') {
+      if (!rawText) return fail('raw-quote-required');
+      const source = store.recordSource({
+        scopeId: workspaceId, actor: workspaceId, kind: input.sourceKind ?? 'utterance',
+        module: input.sourceModule ?? 'manual', ref: input.originRef ?? null, content: rawText,
+        capturedAt: input.capturedAt ?? null, occurredAt: input.occurredAt ?? null,
+        idempotencyKey: input.idempotencyKey ?? null, sensitivity: input.sensitivity ?? 'normal',
+      });
+      if (!source.ok) return source;
+      sourceId = source.sourceId;
+      sourceCreated = true;
+    } else {
+      const source = store.recordSourceReference({
+        scopeId: workspaceId, actor: workspaceId, kind: input.sourceKind ?? 'utterance-reference',
+        module: input.sourceModule ?? 'manual', ref: input.originRef ?? null, occurredAt: input.occurredAt ?? null,
+        capturedAt: input.capturedAt ?? null, idempotencyKey: input.idempotencyKey ?? null,
+        sensitivity: input.sensitivity ?? 'normal', digest: input.digest ?? null,
+      });
+      if (!source.ok) return source;
+      sourceId = source.sourceId;
+      sourceCreated = true;
+    }
+    const result = store.recordUtterance({
+      scopeId: workspaceId, actor: workspaceId, memoryId: input.memoryId, sourceId,
+      speakerPersonId: input.speakerPersonId ?? null, listenerPersonId: input.listenerPersonId ?? null,
+      occurredAt: input.occurredAt ?? null, capturedAt: input.capturedAt ?? null, scene: input.scene ?? null,
+      sessionId: input.sessionId ?? null, originModule: input.originModule ?? input.sourceModule ?? null,
+      originRef: input.originRef ?? null, quotePolicy,
+    });
+    if (!result.ok) {
+      if (sourceCreated) { try { store.revokeSource({ sourceId, actor: workspaceId, reason: 'utterance-add-failed' }); } catch { /* best effort */ } }
+      return result;
+    }
+    emitChange({ type: 'memory-changed', workspaceId, memoryId: input.memoryId, change: 'utterance-added',
+      versionNo: result.versionNo, revisionToken: result.revisionToken?.token ?? null,
+      affectedMemoryIds: derivedDependents(input.memoryId), derivedDependents: derivedDependents(input.memoryId) });
+    return { ...result, sourceId };
+  }
+
+  function claimAdd(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (typeof input.memoryId !== 'string' || !input.memoryId) return fail('memory-id-required');
+    const memory = store.memoryRow(input.memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    const cause = input.certainty ?? 'medium';
+    if (!orderedClaimCertainties.has(cause)) return fail('invalid-certainty');
+    const roles = Array.isArray(input.roles) ? input.roles : [];
+    for (const role of roles) {
+      if (!role || !orderedClaimRoles.has(role.role)) return fail('invalid-claim-role');
+      if (role.resolution !== undefined && !orderedRoleResolutions.has(role.resolution)) return fail('invalid-role-resolution');
+      if (role.certainty !== undefined && !orderedClaimCertainties.has(role.certainty)) return fail('invalid-role-certainty');
+      if (role.personId && (!store.personRow(role.personId) || store.personRow(role.personId).workspace_id !== workspaceId)) return fail('invalid-person');
+      if ((role.resolution ?? (role.personId ? 'resolved' : 'unresolved')) === 'resolved' && !role.personId) return fail('resolved-role-requires-person');
+    }
+    const result = store.addClaim({
+      scopeId: workspaceId, actor: workspaceId, memoryId: input.memoryId, utteranceId: input.utteranceId ?? null,
+      parentClaimId: input.parentClaimId ?? null, layer: input.layer ?? null, predicate: input.predicate ?? null,
+      objectText: input.objectText ?? null, occurredAt: input.occurredAt ?? null, certainty: cause,
+      reported: input.reported === true, roles, id: input.id ?? null,
+    });
+    if (!result.ok) return result;
+    emitChange({ type: 'memory-changed', workspaceId, memoryId: input.memoryId, change: 'claim-added',
+      versionNo: result.versionNo, revisionToken: result.revisionToken?.token ?? null,
+      affectedMemoryIds: derivedDependents(input.memoryId), derivedDependents: derivedDependents(input.memoryId) });
+    return result;
+  }
+
+  function render(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (typeof input.memoryId !== 'string' || !input.memoryId) return fail('memory-id-required');
+    const loaded = store.getMemory({ memoryId: input.memoryId, actor: workspaceId, purpose: null });
+    if (!loaded.ok) return loaded;
+    if (loaded.memory.scope_id !== workspaceId) return fail('not-found');
+    const mode = H_PERSPECTIVE_MODES.includes(input.mode) ? input.mode : 'neutral';
+    const view = renderRecordFor(loaded.memory, loaded.structured, {
+      mode, viewerPersonId: input.viewerPersonId ?? null, addresseePersonId: input.addresseePersonId ?? null,
+      scene: input.scene ?? null, language: input.language === 'en' ? 'en' : 'zh',
+      narrationAtUtcMs: Number.isFinite(input.nowUtcMs) ? input.nowUtcMs : nowMs(),
+      timeZone: typeof input.timeZone === 'string' ? input.timeZone : null,
+    });
+    return { ...view, ok: true, memoryId: input.memoryId, revisionToken: loaded.revisionToken,
+      stale: loaded.stale, derivedStatus: loaded.derivedStatus };
+  }
+  function memoryRevision(scope, memoryId) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    const revisionToken = store.memoryRevisionToken(memoryId);
+    const derivedStatus = store.derivedStatus(memoryId);
+    return { ok: true, memoryId, revisionToken, derivedStatus, stale: derivedStatus.isDerived && derivedStatus.stale };
+  }
+
+  function candidateForG(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (typeof scope?.sessionId !== 'string' || !scope.sessionId
+      || typeof scope?.contextAudience !== 'string' || !scope.contextAudience) return fail('g-scope-required');
+    if (typeof input.memoryId !== 'string' || !input.memoryId) return fail('memory-id-required');
+    const loaded = store.getMemory({ memoryId: input.memoryId, actor: workspaceId, purpose: null });
+    if (!loaded.ok) return loaded;
+    if (loaded.memory.scope_id !== workspaceId) return fail('not-found');
+    if (loaded.memory.status !== 'active') return fail('active-required', { status: loaded.memory.status });
+    if (loaded.stale) return fail('stale-derived', { derivedStatus: loaded.derivedStatus });
+    if (!store.memoryAudienceAllows(loaded.memory, scope.contextAudience)) return fail('audience-denied');
+    const mode = H_PERSPECTIVE_MODES.includes(input.mode) ? input.mode : 'neutral';
+    const view = renderRecordFor(loaded.memory, loaded.structured, {
+      mode, viewerPersonId: input.viewerPersonId ?? null, addresseePersonId: input.addresseePersonId ?? null,
+      scene: input.scene ?? null, language: input.language === 'en' ? 'en' : 'zh',
+      narrationAtUtcMs: Number.isFinite(input.nowUtcMs) ? input.nowUtcMs : nowMs(),
+      timeZone: typeof input.timeZone === 'string' ? input.timeZone : null,
+    });
+    const summary = String(view.text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    if (!summary) return fail('empty-candidate-summary');
+    const token = loaded.revisionToken?.token ?? null;
+    const nowAt = Number.isFinite(input.nowUtcMs) ? input.nowUtcMs : nowMs();
+    const dueAtUtcMs = Number.isFinite(input.dueAtUtcMs) ? input.dueAtUtcMs : nowAt;
+    const expiresAtUtcMs = Number.isFinite(input.expiresAtUtcMs) ? input.expiresAtUtcMs : dueAtUtcMs + 24 * 60 * 60 * 1000;
+    if (!token) return fail('revision-unavailable');
+    const id = `gcand_h_${sha256Text([workspaceId, scope.sessionId, scope.contextAudience, input.memoryId, token].join('|')).slice(0, 24)}`;
+    const candidate = {
+      id, source: 'h-memory', eventId: `h:${input.memoryId}:${token}`, kind: input.kind ?? 'memory-recall',
+      category: 'h-memory', mergeGroup: null, workspaceId, sessionId: scope.sessionId,
+      contextAudience: scope.contextAudience, channel: input.channel ?? 'local-reminder-center',
+      dueAtUtcMs, expiresAtUtcMs, createdAtUtcMs: nowAt, sourceRevision: token,
+      sourceRef: { kind: 'h-memory', id: input.memoryId, versionNo: loaded.revisionToken.versionNo,
+        revisionToken: token, contentHash: loaded.revisionToken.contentHash },
+      summary, perspective: { mode, viewerPersonId: input.viewerPersonId ?? null,
+        addresseePersonId: input.addresseePersonId ?? null, scene: input.scene ?? null,
+        language: input.language === 'en' ? 'en' : 'zh' },
+    };
+    if (input.title) candidate.title = String(input.title).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+    const authVersion = Number.isInteger(input.authorizationVersion) ? input.authorizationVersion
+      : (Number.isInteger(scope?.authorizationVersion) ? scope.authorizationVersion : null);
+    if (authVersion !== null) candidate.authorizationVersion = authVersion;
+    return { ok: true, previewOnly: true, written: false, sent: false, memoryId: input.memoryId,
+      revisionToken: loaded.revisionToken, candidate, view: { mode: view.mode, renderedMode: view.renderedMode,
+        text: view.text, quote: view.quote, identityStatus: view.identityStatus, fallback: view.fallback } };
+  }
+
+  function validateCandidateForG(scopeOrInput, maybeInput) {
+    const missing = requireStore(); if (missing) return missing;
+    let input = maybeInput && typeof maybeInput === 'object' ? maybeInput : (scopeOrInput && typeof scopeOrInput === 'object' ? scopeOrInput : {});
+    const workspaceId = scopeIdOf(scopeOrInput) ?? (typeof input.workspaceId === 'string' ? input.workspaceId : null);
+    if (!workspaceId) return fail('h-scope-required');
+    const sourceRef = input.sourceRef && typeof input.sourceRef === 'object' ? input.sourceRef : {};
+    const memoryId = typeof input.memoryId === 'string' && input.memoryId ? input.memoryId
+      : (typeof sourceRef.id === 'string' && sourceRef.id ? sourceRef.id : null);
+    if (!memoryId) return { ok: false, valid: false, code: 'memory-id-required' };
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return { ok: false, valid: false, code: 'source-missing' };
+    const current = store.memoryRevisionToken(memoryId);
+    if (memory.status !== 'active') return { ok: false, valid: false, code: 'source-not-active', status: memory.status, current };
+    const expectedToken = input.revisionToken ?? sourceRef.revisionToken ?? null;
+    const expectedVersion = input.versionNo ?? sourceRef.versionNo;
+    const expectedHash = input.contentHash ?? sourceRef.contentHash;
+    if (expectedVersion !== undefined && expectedVersion !== null && Number(expectedVersion) !== current.versionNo) {
+      return { ok: false, valid: false, code: 'source-changed', reason: 'version-no-changed', current };
+    }
+    if (expectedHash && expectedHash !== current.contentHash) {
+      return { ok: false, valid: false, code: 'source-changed', reason: 'content-changed', current };
+    }
+    if (expectedToken && expectedToken !== current.token) {
+      return { ok: false, valid: false, code: 'source-changed', reason: 'revision-changed', current };
+    }
+    const derivedStatus = store.derivedStatus(memoryId);
+    if (derivedStatus.isDerived && derivedStatus.stale) {
+      return { ok: false, valid: false, code: 'source-stale', derivedStatus, current };
+    }
+    const contextAudience = typeof input.contextAudience === 'string' ? input.contextAudience.trim()
+      : (typeof input.sourceRef?.contextAudience === 'string' ? input.sourceRef.contextAudience.trim() : '');
+    if (contextAudience && !store.memoryAudienceAllows(memory, contextAudience)) {
+      return { ok: false, valid: false, code: 'audience-denied', current };
+    }
+    return { ok: true, valid: true, memoryId, current, derivedStatus };
+  }
+
+  function revokeSource(scope, sourceId, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const source = store.sourceRow(sourceId);
+    if (!source || source.scope_id !== workspaceId) return fail('not-found');
+    const memoryIds = store.sourceDeleteInfo(sourceId);
+    const result = store.revokeSource({ sourceId, actor: workspaceId, reason: input.reason ?? 'user-revoked-source' });
+    if (result.ok) emitChange({ type: 'source-changed', workspaceId, sourceId, change: 'revoked',
+      memoryIds, reason: input.reason ?? 'user-revoked-source' });
+    return result;
+  }
+
+  function buildCorrectionTarget(scope, memory, patch = {}) {
+    const workspaceId = scopeIdOf(scope);
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return fail('invalid-correction');
+    const allowed = new Set(['content', 'subjectPersonId', 'subject', 'subjectKind', 'kind', 'audience',
+      'epistemic', 'confidence', 'importance', 'validFrom', 'validTo', 'claims', 'utterance', 'utterances', 'reason']);
+    for (const key of Object.keys(patch)) if (!allowed.has(key)) return fail('invalid-correction-field', { field: key });
+    const target = {
+      content: memory.content, subject: memory.subject, subjectKind: memory.subject_kind, kind: memory.kind,
+      audience: memoryAudienceList(memory), epistemic: memory.epistemic, confidence: memory.confidence,
+      importance: memory.importance, validFrom: memory.valid_from, validTo: memory.valid_to,
+    };
+    if (patch.content !== undefined) {
+      if (typeof patch.content !== 'string' || !patch.content.trim()) return fail('empty-memory-content');
+      target.content = patch.content;
+    }
+    if (patch.kind !== undefined) {
+      if (!orderedKinds.has(patch.kind)) return fail('invalid-kind');
+      target.kind = patch.kind;
+    }
+    if (patch.epistemic !== undefined) {
+      if (!orderedEpistemics.has(patch.epistemic)) return fail('invalid-epistemic');
+      target.epistemic = patch.epistemic;
+    }
+    if (patch.confidence !== undefined) {
+      if (!['confirmed', 'medium', 'low'].includes(patch.confidence)) return fail('invalid-confidence');
+      target.confidence = patch.confidence;
+    }
+    if (patch.importance !== undefined) {
+      if (!['core', 'important', 'normal', 'low'].includes(patch.importance)) return fail('invalid-importance');
+      target.importance = patch.importance;
+    }
+    if (patch.audience !== undefined) {
+      const aud = normalizeAudience(patch.audience);
+      if (!aud.ok) return fail('invalid-audience');
+      target.audience = aud.audiences;
+    }
+    if (patch.validFrom !== undefined) {
+      if (patch.validFrom !== null && typeof patch.validFrom !== 'string') return fail('invalid-valid-from');
+      target.validFrom = patch.validFrom;
+    }
+    if (patch.validTo !== undefined) {
+      if (patch.validTo !== null && typeof patch.validTo !== 'string') return fail('invalid-valid-to');
+      target.validTo = patch.validTo;
+    }
+    if (patch.subjectPersonId !== undefined && patch.subjectPersonId !== null) {
+      if (typeof patch.subjectPersonId !== 'string' || !patch.subjectPersonId) return fail('invalid-person');
+      const person = store.personView(patch.subjectPersonId, workspaceId);
+      if (!person || person.status !== 'active' || !person.displayName) return fail('invalid-person');
+      target.subject = person.displayName;
+      target.subjectKind = subjectKindForPersonKind(person.kind);
+    } else if (patch.subjectPersonId === null) {
+      target.subject = null;
+    } else if (patch.subject !== undefined) {
+      if (patch.subject !== null && typeof patch.subject !== 'string') return fail('invalid-subject');
+      if (typeof patch.subject === 'string' && patch.subject.length > 300) return fail('invalid-subject');
+      target.subject = patch.subject;
+    }
+    if (patch.subjectKind !== undefined) {
+      if (!orderedSubjects.has(patch.subjectKind)) return fail('invalid-subject-kind');
+      target.subjectKind = patch.subjectKind;
+    }
+    let normalizedStructured = null;
+    let structuredChanged = false;
+    if (patch.claims !== undefined || patch.utterance !== undefined || patch.utterances !== undefined) {
+      const current = store.getStructured(memory.id);
+      const currentSpec = store.writableStructuredFromView(current);
+      let claims = currentSpec.claims;
+      if (patch.claims !== undefined) {
+        if (!Array.isArray(patch.claims)) return fail('invalid-structured-claims');
+        claims = patch.claims;
+      }
+      let utterances = [...currentSpec.utterances];
+      const utteranceFields = ['id', 'sourceId', 'speakerPersonId', 'listenerPersonId', 'occurredAt', 'capturedAt',
+        'scene', 'sessionId', 'originModule', 'originRef', 'quotePolicy', 'rawQuoteSha256'];
+      const applyUtterance = (raw) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('invalid-utterance');
+        if (raw.rawText !== undefined) return fail('raw-quote-immutable');
+        const picked = {};
+        for (const field of utteranceFields) if (raw[field] !== undefined) picked[field] = raw[field];
+        const index = typeof raw.id === 'string' && raw.id ? utterances.findIndex((u) => u.id === raw.id) : -1;
+        if (index >= 0) utterances[index] = { ...utterances[index], ...picked };
+        else utterances = [...utterances, picked];
+        return null;
+      };
+      if (patch.utterance !== undefined) {
+        const error = applyUtterance(patch.utterance); if (error) return error;
+      }
+      if (patch.utterances !== undefined) {
+        if (!Array.isArray(patch.utterances)) return fail('invalid-structured-utterances');
+        for (const raw of patch.utterances) { const error = applyUtterance(raw); if (error) return error; }
+      }
+      const normalized = store.normalizeStructured({
+        scopeId: workspaceId, memoryId: memory.id, actor: workspaceId,
+        structured: { utterances, claims },
+      });
+      if (!normalized.ok) return normalized;
+      normalizedStructured = normalized.structured;
+      structuredChanged = true;
+    }
+    const changed = target.content !== memory.content || target.subject !== memory.subject
+      || target.subjectKind !== memory.subject_kind || target.kind !== memory.kind
+      || target.epistemic !== memory.epistemic || target.confidence !== memory.confidence
+      || target.importance !== memory.importance || target.validFrom !== memory.valid_from
+      || target.validTo !== memory.valid_to
+      || JSON.stringify([...target.audience].sort()) !== JSON.stringify([...memoryAudienceList(memory)].sort())
+      || structuredChanged;
+    return { ok: true, target, changed, structuredChanged, normalizedStructured };
+  }
+
+  function correctPreview(scope, memoryId, patch = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    if (memory.status !== 'active') return fail('active-required', { status: memory.status });
+    const built = buildCorrectionTarget(scope, memory, patch);
+    if (!built.ok) return built;
+    if (!built.changed) return fail('no-changes', { memoryId });
+    const revision = store.memoryRevisionToken(memoryId);
+    if (!revision) return fail('revision-unavailable');
+    const currentStructured = store.getStructured(memoryId);
+    const afterStructured = built.structuredChanged
+      ? store.structuredViewForSpec({ scopeId: workspaceId, memoryId, structured: built.normalizedStructured })
+      : currentStructured;
+    let afterMemory = {
+      ...memory, content: built.target.content, subject: built.target.subject, subject_kind: built.target.subjectKind,
+      kind: built.target.kind, audience: JSON.stringify(built.target.audience), epistemic: built.target.epistemic,
+      confidence: built.target.confidence, importance: built.target.importance,
+      valid_from: built.target.validFrom, valid_to: built.target.validTo,
+    };
+    let afterNeutral = neutralViewFor(afterMemory, afterStructured).text;
+    if (built.structuredChanged && patch.content === undefined && afterNeutral) {
+      // A confirmed structure correction regenerates the derived neutral
+      // summary rather than leaving an old name/direction in content.
+      built.target.content = afterNeutral;
+      afterMemory = { ...afterMemory, content: afterNeutral };
+      afterNeutral = neutralViewFor(afterMemory, afterStructured).text;
+    }
+    const previewId = `hcp_${crypto.randomUUID()}`;
+    const confirmationToken = crypto.randomBytes(24).toString('base64url');
+    const expiresAtUtcMs = nowMs() + CORRECTION_PREVIEW_TTL_MS;
+    correctionPreviews.set(previewId, {
+      workspaceId, memoryId, actor: workspaceId, baseVersionNo: revision.versionNo,
+      baseContentHash: revision.contentHash, baseRevisionToken: revision.token,
+      confirmationToken, expiresAtUtcMs, used: false,
+      target: built.target, structuredChanged: built.structuredChanged,
+      normalizedStructured: built.normalizedStructured,
+      reason: typeof patch.reason === 'string' ? patch.reason : 'user-corrected',
+    });
+    const beforeNeutral = neutralViewFor(memory, currentStructured).text;
+    return {
+      ok: true, previewId, confirmationToken, expiresAtUtcMs, memoryId, baseVersionNo: revision.versionNo,
+      changed: true, writes: false,
+      before: { content: memory.content, subject: memory.subject, subjectKind: memory.subject_kind,
+        kind: memory.kind, audience: memoryAudienceList(memory), epistemic: memory.epistemic,
+        confidence: memory.confidence, importance: memory.importance, neutralText: beforeNeutral },
+      after: { content: built.target.content, subject: built.target.subject, subjectKind: built.target.subjectKind,
+        kind: built.target.kind, audience: built.target.audience, epistemic: built.target.epistemic,
+        confidence: built.target.confidence, importance: built.target.importance, neutralText: afterNeutral },
+      affectedMemoryIds: derivedDependents(memoryId), derivedDependents: derivedDependents(memoryId),
+    };
+  }
+
+  function correctApply(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (input.confirm !== true) return fail('confirmation-required');
+    if (typeof input.previewId !== 'string' || !input.previewId) return fail('preview-not-found');
+    const entry = correctionPreviews.get(input.previewId);
+    if (!entry) return fail('preview-not-found');
+    if (entry.used) return fail('preview-used');
+    if (entry.workspaceId !== workspaceId) return fail('preview-scope-mismatch');
+    if (nowMs() > entry.expiresAtUtcMs) { correctionPreviews.delete(input.previewId); return fail('preview-expired'); }
+    if (typeof input.confirmationToken !== 'string' || input.confirmationToken !== entry.confirmationToken) {
+      return fail('confirmation-token-invalid');
+    }
+    const memory = store.memoryRow(entry.memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    if (memory.status !== 'active') return fail('active-required', { status: memory.status });
+    const current = store.memoryRevisionToken(entry.memoryId);
+    if (!current || current.versionNo !== entry.baseVersionNo || current.contentHash !== entry.baseContentHash
+      || current.token !== entry.baseRevisionToken) {
+      correctionPreviews.delete(input.previewId);
+      return fail('revision-conflict', { requiresRepreview: true, current });
+    }
+    const target = entry.target;
+    const result = store.correctMemory({
+      memoryId: entry.memoryId, actor: workspaceId, content: target.content,
+      reason: typeof input.reason === 'string' ? input.reason : entry.reason,
+      epistemic: target.epistemic, confidence: target.confidence, importance: target.importance,
+      subject: target.subject, subjectKind: target.subjectKind, kind: target.kind, audience: target.audience,
+      validFrom: target.validFrom, validTo: target.validTo,
+      structured: entry.structuredChanged ? entry.normalizedStructured : undefined,
+    });
+    if (!result.ok) return result;
+    entry.used = true;
+    correctionPreviews.delete(input.previewId);
+    const dependents = derivedDependents(entry.memoryId);
+    emitChange({
+      type: 'memory-changed', workspaceId, memoryId: entry.memoryId, change: 'corrected',
+      reason: typeof input.reason === 'string' ? input.reason : entry.reason, versionNo: result.versionNo,
+      revisionToken: result.revisionToken ?? null, affectedMemoryIds: dependents, derivedDependents: dependents,
+      structuredChanged: entry.structuredChanged,
+    });
+    return result;
+  }
+
+  function synthesisPreview(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (!Array.isArray(input.memoryIds) || input.memoryIds.length === 0) return fail('memory-ids-required');
+    const ids = [...new Set(input.memoryIds.filter((id) => typeof id === 'string' && id))];
+    if (ids.length === 0 || ids.length !== input.memoryIds.length) return fail('invalid-memory-ids');
+    if (input.content !== undefined && (typeof input.content !== 'string' || !input.content.trim())) return fail('empty-synthesis-content');
+    if (typeof input.content === 'string' && input.content.length > 20000) return fail('synthesis-content-too-long');
+    const language = input.language === 'en' ? 'en' : 'zh';
+    const sources = [];
+    const audiences = [];
+    const parts = [];
+    const sourceIds = [];
+    for (const id of ids) {
+      const memory = store.memoryRow(id);
+      if (!memory || memory.scope_id !== workspaceId) return fail('not-found', { memoryId: id });
+      if (memory.status !== 'active') return fail('source-not-active', { memoryId: id, status: memory.status });
+      const derived = store.derivedStatus(id);
+      if (derived.isDerived && derived.stale) return fail('source-stale-derived', { memoryId: id, derivedStatus: derived });
+      const revision = store.memoryRevisionToken(id);
+      const structured = store.getStructured(id);
+      const neutral = neutralViewFor(memory, structured, { language }).text || memory.content;
+      parts.push(neutral.replace(/[。.!！?？\s]+$/u, ''));
+      sources.push({ memoryId: id, versionNo: revision?.versionNo ?? 0, revisionToken: revision?.token ?? null,
+        contentHash: revision?.contentHash ?? null, content: memory.content });
+      audiences.push(memoryAudienceList(memory));
+      const linkIds = new Set([...store.sourceLinkIds(id), ...(memory.current_source_id ? [memory.current_source_id] : [])]);
+      for (const sourceId of linkIds) {
+        const source = store.sourceRow(sourceId);
+        if (source && source.scope_id === workspaceId && !source.revoked_at && !source.purged_at) sourceIds.push(sourceId);
+      }
+    }
+    const audience = intersectHAudiences(audiences);
+    if (!audience.ok) return fail(audience.code ?? 'empty-audience-intersection');
+    const uniqueSourceIds = [...new Set(sourceIds)];
+    if (uniqueSourceIds.length === 0) return fail('source-required');
+    const content = typeof input.content === 'string'
+      ? input.content.trim()
+      : `${parts.filter(Boolean).join(language === 'en' ? '; ' : '；')}${language === 'en' ? '.' : '。'}`;
+    if (!content) return fail('empty-synthesis-content');
+    const previewId = `hsp_${crypto.randomUUID()}`;
+    const confirmationToken = crypto.randomBytes(24).toString('base64url');
+    const expiresAtUtcMs = nowMs() + SYNTHESIS_PREVIEW_TTL_MS;
+    synthesisPreviews.set(previewId, {
+      workspaceId, actor: workspaceId, sources, content, audience: audience.audiences,
+      sourceIds: uniqueSourceIds, language, confirmationToken, expiresAtUtcMs, used: false,
+    });
+    return {
+      ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false, content,
+      audience: audience.audiences, sources, sourceCount: sources.length,
+    };
+  }
+
+  function synthesisApply(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (input.confirm !== true) return fail('confirmation-required');
+    if (typeof input.previewId !== 'string' || !input.previewId) return fail('preview-not-found');
+    const entry = synthesisPreviews.get(input.previewId);
+    if (!entry) return fail('preview-not-found');
+    if (entry.used) return fail('preview-used');
+    if (entry.workspaceId !== workspaceId) return fail('preview-scope-mismatch');
+    if (nowMs() > entry.expiresAtUtcMs) { synthesisPreviews.delete(input.previewId); return fail('preview-expired'); }
+    if (typeof input.confirmationToken !== 'string' || input.confirmationToken !== entry.confirmationToken) {
+      return fail('confirmation-token-invalid');
+    }
+    for (const source of entry.sources) {
+      const memory = store.memoryRow(source.memoryId);
+      if (!memory || memory.scope_id !== workspaceId || memory.status !== 'active') {
+        synthesisPreviews.delete(input.previewId);
+        return fail('source-changed', { requiresRepreview: true, memoryId: source.memoryId });
+      }
+      const revision = store.memoryRevisionToken(source.memoryId);
+      if (!revision || revision.versionNo !== source.versionNo
+        || (source.revisionToken && revision.token !== source.revisionToken)) {
+        synthesisPreviews.delete(input.previewId);
+        return fail('source-changed', { requiresRepreview: true, memoryId: source.memoryId });
+      }
+    }
+    const created = store.createMemory({
+      scopeId: workspaceId, actor: workspaceId, kind: 'summary', content: entry.content,
+      subject: input.subject ?? null, subjectKind: input.subjectKind ?? 'other', originKind: 'live',
+      audience: entry.audience, epistemic: 'inferred', confidence: 'low', importance: 'normal',
+      status: 'candidate', sourceIds: entry.sourceIds, idempotencyKey: `synthesis:${input.previewId}`,
+      sensitivity: 'normal', reason: 'synthesis-candidate',
+      derivations: entry.sources.map((source) => ({
+        sourceMemoryId: source.memoryId, sourceVersionNo: source.versionNo, relation: 'summarizes',
+      })),
+    });
+    if (!created.ok) return created;
+    entry.used = true;
+    synthesisPreviews.delete(input.previewId);
+    emitChange({
+      type: 'memory-changed', workspaceId, memoryId: created.memoryId, change: 'synthesis-candidate',
+      reason: 'synthesis-candidate', versionNo: 1, revisionToken: created.revisionToken ?? null,
+      affectedMemoryIds: [], derivedDependents: [], sourceMemoryIds: entry.sources.map((source) => source.memoryId),
+    });
+    return { ...created, status: 'candidate', versionNo: 1, sources: entry.sources, audience: entry.audience };
   }
 
   /*
@@ -394,6 +1213,8 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       let audience;
       try { audience = JSON.parse(row.audience || '[]'); } catch { continue; }
       if (!audienceAllows(audience, contextAudience)) continue;
+      const derivedStatus = store.derivedStatus(row.id);
+      if (derivedStatus.isDerived && derivedStatus.stale) continue;
       items.push({
         id: row.id, kind: row.kind, content: row.content, subject: row.subject,
         subjectKind: row.subject_kind, audience, epistemic: row.epistemic,
@@ -447,5 +1268,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     setMark, clearMark, registerReference, listReferences,
     verificationBrief,
     continuityCandidates, continuityLookup, continuityMemoryById, continuityTombstone,
+    onChange,
+    persons, personList: persons, personAdd, personRename, personAliasAdd, personResolve,
+    identityBind, identityUnbind, identityBindings,
+    utteranceAdd, claimAdd, render, memoryRevision, candidateForG, validateCandidateForG,
+    correctPreview, correctApply, synthesisPreview, synthesisApply, revokeSource,
   };
 }

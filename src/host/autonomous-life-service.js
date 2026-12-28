@@ -437,6 +437,20 @@ export function createAutonomousLifeService({
     }
     return marked.map((target) => target.eventId);
   }
+  /**
+   * Contact stop hook: withdraw pending/delivered life share candidates while
+   * leaving learning, policy and heartbeat untouched. Bindings and G state are
+   * still revalidated by the caller before this runs.
+   */
+  async function withdrawPendingShares(scopeInput, reason = 'contact-stopped') {
+    if (disposed) return fail('life-disposed');
+    const bad = requireState(); if (bad) return bad;
+    const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    return exclusive(async () => {
+      const withdrawn = await withdrawAllShares(scope.scope, reason);
+      return { ok: true, withdrawnEventIds: withdrawn, count: withdrawn.length, learningPreserved: true };
+    });
+  }
   async function pause(scopeInput, { confirm } = {}) {
     return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
@@ -998,6 +1012,6 @@ export function createAutonomousLifeService({
   return {
     statePath: absolute, viewState, dreamsForReview, activityForReview, previewPolicy, previewWishText, applyPolicyPreview, cancelPreview,
     pause, resume, cancel, undoLastChange, proposeWish, wishDecide,
-    onHeartbeatOpportunity, reconcileShares, confirmDraft, cancelDraft, dispose,
+    onHeartbeatOpportunity, reconcileShares, withdrawPendingShares, confirmDraft, cancelDraft, dispose,
   };
 }

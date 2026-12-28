@@ -5,13 +5,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkModuleStatus, extractModuleStatus } from '../scripts/check-module-status.mjs';
+import { checkModuleStatus, checkModuleStatusDocument, extractModuleStatus } from '../scripts/check-module-status.mjs';
 import { checkReleaseMetadata } from '../scripts/check-release-metadata.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+const CURRENT_WIKI_SNAPSHOT = `docs/${PACKAGE_VERSION.split('.').slice(0, 2).join('.')}/wiki-scope-and-status.md`;
 const SOURCE_FILES = [
   'protocol/modules.json', 'README.md', 'README.en.md', 'docs/a-h-module-status.md',
-  'docs/4.13/wiki-scope-and-status.md', 'src/client/index.js', 'package.json',
+  CURRENT_WIKI_SNAPSHOT, 'src/client/index.js', 'package.json',
   'locale/en.json', 'locale/zh.json', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.png', 'icon.png',
   'src/client/index.js', 'scripts/document-mode-mood-ui.mjs',
 ];
@@ -45,6 +47,72 @@ test('module status marker rejects a missing or duplicated block', () => {
   assert.equal(extractModuleStatus('<!-- soulheart:module-status:v1\nA=implemented\n-->\n<!-- soulheart:module-status:v1\nB=partial\n-->').ok, false);
 });
 
+test('module status document requires one continuous A–J table with three columns and manifest stages', () => {
+  const expected = checkModuleStatus().expected;
+  const original = fs.readFileSync(path.join(ROOT, 'docs/a-h-module-status.md'), 'utf8');
+  assert.equal(checkModuleStatusDocument(original, expected).ok, true, checkModuleStatusDocument(original, expected).issues.join('\n'));
+
+  const lines = original.split('\n');
+  const moduleRow = (id) => lines.findIndex((line) => line.startsWith(`| **${id}.`));
+  const jRow = lines[moduleRow('J')];
+  const detached = `${lines.slice(0, moduleRow('J')).join('\n')}\n\n${lines.slice(moduleRow('J')).join('\n')}`;
+  const detachedResult = checkModuleStatusDocument(detached, expected);
+  assert.equal(detachedResult.ok, false);
+  assert.ok(detachedResult.issues.some((issue) => issue.includes('表格连续')), detachedResult.issues.join('\n'));
+
+  const duplicate = [
+    ...lines.slice(0, moduleRow('J') + 1),
+    jRow,
+    ...lines.slice(moduleRow('J') + 1),
+  ].join('\n');
+  assert.equal(checkModuleStatusDocument(duplicate, expected).ok, false);
+
+  const swapped = [...lines];
+  const first = moduleRow('A');
+  const second = moduleRow('B');
+  [swapped[first], swapped[second]] = [swapped[second], swapped[first]];
+  const swappedResult = checkModuleStatusDocument(swapped.join('\n'), expected);
+  assert.equal(swappedResult.ok, false);
+  assert.ok(swappedResult.issues.some((issue) => issue.includes('顺序')), swappedResult.issues.join('\n'));
+
+  const wrongColumns = original.replace(/^(\| \*\*A\..*\|)$/m, '$1 extra |');
+  const columnResult = checkModuleStatusDocument(wrongColumns, expected);
+  assert.equal(columnResult.ok, false);
+  assert.ok(columnResult.issues.some((issue) => issue.includes('3 列')), columnResult.issues.join('\n'));
+
+  const wrongStage = original.replace(
+    '| **J. 知识、按需核实与自主学习** | **部分实现** |',
+    '| **J. 知识、按需核实与自主学习** | **已实现** |',
+  );
+  const stageResult = checkModuleStatusDocument(wrongStage, expected);
+  assert.equal(stageResult.ok, false);
+  assert.ok(stageResult.issues.some((issue) => issue.includes('J 阶段')), stageResult.issues.join('\n'));
+
+  const fencedExample = [
+    '```markdown',
+    '| 模块 | 实现阶段 | 简短能力 |',
+    '| --- | --- | --- |',
+    '| **A. 示例** | **已实现** | 示例 |',
+    '| **A. 重复** | **已实现** | 示例 |',
+    '```',
+    '',
+    original,
+  ].join('\n');
+  assert.equal(checkModuleStatusDocument(fencedExample, expected).ok, true);
+
+  const missingLabel = original.replace(/^- \*\*授权\*\*：.*\n/m, '');
+  const labelResult = checkModuleStatusDocument(missingLabel, expected);
+  assert.equal(labelResult.ok, false);
+  assert.ok(labelResult.issues.some((issue) => issue.includes('缺少非空的「授权」标签')), labelResult.issues.join('\n'));
+});
+
+test('module status template follows the same continuous table, stages and detail labels', () => {
+  const expected = checkModuleStatus().expected;
+  const template = fs.readFileSync(path.join(ROOT, 'docs/maintenance/module-status-template.md'), 'utf8');
+  const result = checkModuleStatusDocument(template, expected);
+  assert.equal(result.ok, true, result.issues.join('\n'));
+});
+
 test('release metadata check passes without spawning npm pack; check pipeline permanently includes both checks', () => {
   const result = checkReleaseMetadata({ runPack: false });
   assert.equal(result.ok, true, result.issues.join('\n'));
@@ -52,4 +120,19 @@ test('release metadata check passes without spawning npm pack; check pipeline pe
   for (const command of ['check-module-status.mjs', 'check-release-metadata.mjs']) assert.ok(scripts.check.includes(command));
   assert.ok(scripts['module:status:check'].includes('check-module-status.mjs'));
   assert.ok(scripts['release:metadata:check'].includes('check-release-metadata.mjs'));
+});
+
+test('4.14 contact metadata is honest about the native notice, default-off grants and unverified model limits', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/zh.json'), 'utf8')).meta;
+  const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/en.json'), 'utf8')).meta;
+  assert.equal(pkg.description, zh.description);
+  for (const phrase of ['主动联系默认关闭', '原生会话通知', '无已读回执', '视角', '尚未验证']) {
+    assert.ok(zh.description.includes(phrase), `zh description lacks ${phrase}`);
+  }
+  for (const phrase of ['proactive contact is off by default', 'native session notice', 'no read receipt', 'perspective', 'unverified']) {
+    assert.ok(en.description.includes(phrase), `en description lacks ${phrase}`);
+  }
+  assert.equal(zh.description.includes('不发送主动消息'), false);
+  assert.equal(en.description.includes('sends no external proactive messages'), false);
 });

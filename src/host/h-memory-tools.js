@@ -78,6 +78,13 @@ export function createSoulheartHMemoryTools({ hMemory, moodWorkspaces }) {
         contextAudience: scope.contextAudience });
       if (!memory.ok) return memory;
       if (memory.memory.scope_id !== scope.scopeId) return fail('not-found');
+      if (memory.stale === true) {
+        return fail('stale-derived', {
+          memoryId: memory.memory.id,
+          derivedStatus: memory.derivedStatus,
+          message: 'This derived summary is stale because a source changed. It is not a current fact; use explicit H review/correction on the owner side.',
+        });
+      }
       return memory;
     }),
   });

@@ -6,9 +6,9 @@
 
 ## 提交前
 
-- 请先阅读 [4.4.1 用户指南](docs/4.4/4.4.1-user-guide.md) 与 [文档导航](docs/README.md)，确认问题不属于已知行为；历史 3.x 手册只在[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)保留。
+- 请先阅读当前公开稳定版的 [4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [文档导航](docs/README.md)，确认问题不属于已知行为；旧版本资料按导航的历史归档保留，历史 3.x 手册只在[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)保留。
 - 请检索现有的 [Issues](https://github.com/Sleeping-EN/dsh-whale-soulheart/issues) 与 [Discussions](https://github.com/Sleeping-EN/dsh-whale-soulheart/discussions)，避免重复。
-- 当前公开版本与功能范围以 [README](README.md) 和 [A–H 模块状态](docs/a-h-module-status.md) 为准。提交 Issue 时，请注明涉及版本、DSH 版本、平台，以及问题属于文档、示例还是插件。
+- 当前公开版本与功能范围以 [README](README.md) 和 [A–J 模块状态](docs/a-h-module-status.md) 为准。提交 Issue 时，请注明涉及版本、DSH 版本、平台，以及问题属于文档、示例还是插件。
 - **请勿在公开页面发布私人信息。** 任务 id、QQ 号、会话记录、记忆全文、真实日记、真实 `rhythm.json`、密钥及含个人信息的截图，均不应公开。需要举例时，可使用 `<助手名>`、`<主人>`、`<你的定时任务 id>`，或自行构造虚构数据。
 
 ## 可贡献的内容
@@ -39,7 +39,7 @@
 ## 修改文档或示例
 
 1. Fork 本仓库并新建分支，例如 `docs/fix-sleep-window`。
-2. 完成改动。仅修改文字时无需自行递增版本号；维护者会在发布前更新 [CHANGELOG.md](CHANGELOG.md) 的 Unreleased 与版本号。
+2. 完成改动。仅修改文字时无需自行递增版本号；维护者会在发布前更新 [CHANGELOG.md](CHANGELOG.md) 与版本号。
 3. 如新增了模块、字段、提示词段落或示例，请同步更新对应文档，并确认未选中模块仍不会默认写入。
 4. 在本地运行检查（仅需 Node.js）：
 

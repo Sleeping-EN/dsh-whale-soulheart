@@ -33,7 +33,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}, scopeBinding = null, gContact = null, gEvaluation = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -78,6 +78,26 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               'backups.list': () => dataService.listBackups(),
               'backups.restore': (payload) => dataService.restoreBackup(payload),
             };
+            if (scopeBinding) {
+              handlers['scope.status'] = async () => await scopeBinding.status();
+              handlers['scope.candidates'] = async () => await scopeBinding.listChoices();
+              handlers['scope.detect'] = async () => await scopeBinding.detect();
+              handlers['scope.confirm'] = async (payload) => await scopeBinding.confirmSelection({
+                workspaceId: payload?.workspaceId,
+                ...(payload?.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),
+              });
+              handlers['scope.unbind'] = async () => await scopeBinding.unbind();
+              handlers['scope.verify'] = async (payload) => {
+                const raw = payload?.scope && typeof payload.scope === 'object' ? payload.scope : (payload ?? {});
+                const workspaceId = typeof raw.workspaceId === 'string' ? raw.workspaceId : undefined;
+                const sessionId = typeof raw.sessionId === 'string' && raw.sessionId ? raw.sessionId : undefined;
+                const expectedRevision = Number.isInteger(payload?.expectedRevision) ? payload.expectedRevision : undefined;
+                return await scopeBinding.verifyScope({ workspaceId, sessionId }, {
+                  needSession: sessionId !== undefined,
+                  ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+                });
+              };
+            }
     if (changeService) handlers['changes.undo'] = (payload) => changeService.undo(payload.planId, payload);
     if (changeService) handlers['changes.resetHistory'] = (payload) => changeService.resetHistory(payload);
     if (changeService) handlers['changes.clearHistory'] = (payload) => changeService.clearHistory(payload);
@@ -293,11 +313,160 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 return await gProactive.syntheticPreview(scope.scope, payload ?? {});
               };
             }
+            if (gContact) {
+              const resolveContactScope = async (payload) => {
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'diary-scope-unavailable' };
+                return await diaryScope(payload ?? {});
+              };
+              const pickContactFields = (value, fields) => {
+                const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+                const out = {};
+                for (const field of fields) if (Object.prototype.hasOwnProperty.call(source, field)) out[field] = source[field];
+                return out;
+              };
+              // Only the documented, non-scope fields of a source reference are
+              // forwarded. A raw payload (or scope object) is never used as a
+              // source ref, so a caller cannot smuggle its own workspace id in.
+              const CONTACT_SOURCE_REF_ALIASES = Object.freeze({
+                greeting: 'greeting', template: 'greeting', 'greeting-template': 'greeting', 'autonomous-greeting': 'greeting',
+                jshare: 'j-learning-share', 'j-sharing-note': 'j-learning-share', 'j-learning-share': 'j-learning-share', 'j-learning': 'j-learning-share',
+                bdreams: 'b-simulated-dream', 'b-simulated-dream': 'b-simulated-dream', 'b-dream': 'b-simulated-dream',
+                cagentstate: 'c-agent-state', 'c-agent-state': 'c-agent-state', 'c-state': 'c-agent-state',
+                hmemory: 'h-memory', 'h-memory': 'h-memory', 'h-recall': 'h-memory',
+              });
+              const CONTACT_SOURCE_REF_FIELDS = Object.freeze({
+                greeting: ['kind', 'id'],
+                'h-memory': ['memoryId', 'id', 'mode', 'viewerPersonId', 'addresseePersonId', 'scene', 'language',
+                  'nowUtcMs', 'timeZone', 'dueAtUtcMs', 'expiresAtUtcMs', 'title', 'kind', 'channel'],
+                'j-learning-share': ['noteId', 'id', 'directionId'],
+                'b-simulated-dream': ['dreamId', 'id'],
+                'c-agent-state': ['kind', 'id'],
+              });
+              const canonicalContactSource = (source) => typeof source === 'string'
+                ? (CONTACT_SOURCE_REF_ALIASES[source.trim().toLowerCase()] ?? null) : null;
+              const pickContactSourceRef = (source, ref) => {
+                if (!ref || typeof ref !== 'object' || Array.isArray(ref)) return null;
+                const canonical = canonicalContactSource(source);
+                if (!canonical) return null;
+                const picked = pickContactFields(ref, CONTACT_SOURCE_REF_FIELDS[canonical] ?? []);
+                return Object.keys(picked).length > 0 ? picked : null;
+              };
+              const pickContactCandidateRequest = (payload) => {
+                const source = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+                const request = {};
+                if (typeof source.source === 'string' && source.source.trim()) request.source = source.source;
+                const sourceRef = pickContactSourceRef(request.source, source.sourceRef);
+                if (sourceRef) request.sourceRef = sourceRef;
+                const ref = pickContactSourceRef(request.source, source.ref);
+                if (ref) request.ref = ref;
+                if (typeof source.templateId === 'string') request.templateId = source.templateId;
+                if (typeof source.preferTemplate === 'boolean') request.preferTemplate = source.preferTemplate;
+                if (typeof source.content === 'string') request.content = source.content;
+                if (typeof source.contentSource === 'string') request.contentSource = source.contentSource;
+                if (typeof source.contentLabel === 'string') request.contentLabel = source.contentLabel;
+                if (typeof source.sourceVersion === 'string') request.sourceVersion = source.sourceVersion;
+                if (typeof source.trigger === 'string') request.trigger = source.trigger;
+                if (source.target && typeof source.target === 'object' && !Array.isArray(source.target)) {
+                  request.target = pickContactFields(source.target, ['workspaceId', 'sessionId', 'contextAudience', 'hostWorkspaceId']);
+                }
+                return request;
+              };
+              const withContactScope = (work) => async (payload) => {
+                const scope = await resolveContactScope(payload);
+                if (!scope?.ok) return scope ?? { ok: false, code: 'diary-scope-unavailable' };
+                return await work(scope.scope, payload ?? {});
+              };
+              handlers['gContact.view'] = withContactScope(async (scope) => await gContact.view(scope));
+              handlers['gContact.status'] = withContactScope(async (scope) => await gContact.status(scope));
+              handlers['gContact.policyPreview'] = withContactScope(async (scope, payload) =>
+                await gContact.previewPolicy(scope, payload?.policy ?? payload ?? {}));
+              handlers['gContact.policyApply'] = withContactScope(async (scope, payload) =>
+                await gContact.applyPolicyPreview({
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+                }));
+              handlers['gContact.pause'] = withContactScope(async (scope, payload) =>
+                await gContact.pause(scope, {
+                  confirm: payload?.confirm === true,
+                  expectedVersion: payload?.expectedVersion ?? payload?.authorizationVersion,
+                }));
+              handlers['gContact.resume'] = withContactScope(async (scope, payload) =>
+                await gContact.resume(scope, { confirm: payload?.confirm === true }));
+              handlers['gContact.previewCandidate'] = withContactScope(async (scope, payload) =>
+                await gContact.previewCandidate(scope, pickContactCandidateRequest(payload)));
+              handlers['gContact.rejectCandidatePreview'] = withContactScope(async (scope, payload) =>
+                await gContact.rejectCandidatePreview(scope, {
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken,
+                  confirm: true, reason: payload?.reason,
+                }));
+              handlers['gContact.submitCandidate'] = withContactScope(async (scope, payload) =>
+                await gContact.submitCandidate(scope, {
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+                }));
+              handlers['gContact.readbackCandidate'] = withContactScope(async (scope, payload) =>
+                await gContact.readbackCandidate(scope, payload?.candidateId));
+              handlers['gContact.cancelCandidate'] = withContactScope(async (scope, payload) =>
+                await gContact.cancelCandidate(scope, payload?.candidateId, { confirm: payload?.confirm === true }));
+              handlers['gContact.previewControl'] = withContactScope(async (scope, payload) => {
+                const request = typeof payload?.text === 'string' && payload.text.trim()
+                  ? { text: payload.text }
+                  : { form: payload?.form };
+                return await gContact.previewContactControl(scope, request);
+              });
+              handlers['gContact.applyControl'] = withContactScope(async (scope, payload) =>
+                await gContact.applyContactControl(scope, {
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+                }));
+              // runOpportunity and raw channel sends are deliberately not exposed
+              // over RPC: only the Host heartbeat/tests trigger a real opportunity.
+            }
+            if (gEvaluation) {
+              const resolveEvaluationScope = async (payload) => {
+                if (typeof diaryScope !== 'function') return { ok: false, code: 'diary-scope-unavailable' };
+                return await diaryScope(payload ?? {});
+              };
+              const pickEvaluationFields = (value, fields) => {
+                const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+                const out = {};
+                for (const field of fields) if (Object.prototype.hasOwnProperty.call(source, field)) out[field] = source[field];
+                return out;
+              };
+              const withEvaluationScope = (work) => async (payload) => {
+                const scope = await resolveEvaluationScope(payload);
+                if (!scope?.ok) return scope ?? { ok: false, code: 'diary-scope-unavailable' };
+                return await work(scope.scope, payload ?? {});
+              };
+              handlers['gEvaluation.view'] = withEvaluationScope(async (scope) => await gEvaluation.view(scope));
+              handlers['gEvaluation.status'] = withEvaluationScope(async (scope) => await gEvaluation.status(scope));
+              handlers['gEvaluation.policyPreview'] = withEvaluationScope(async (scope, payload) =>
+                await gEvaluation.previewPolicy(scope, payload?.policy ?? payload ?? {}));
+              handlers['gEvaluation.policyApply'] = withEvaluationScope(async (scope, payload) =>
+                await gEvaluation.applyPolicyPreview({
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
+                }));
+              handlers['gEvaluation.revoke'] = withEvaluationScope(async (scope, payload) =>
+                await gEvaluation.revoke(scope, { confirm: payload?.confirm === true }));
+              handlers['gEvaluation.record'] = withEvaluationScope(async (scope, payload) =>
+                await gEvaluation.recordEvaluation(scope, pickEvaluationFields(payload, [
+                  'behavior', 'assessment', 'magnitude', 'classification', 'executionRef', 'reasonCode',
+                ])));
+            }
             if (hMemory) {
               const resolveHScope = async (payload) => {
                 if (typeof diaryScope !== 'function') return { ok: false, code: 'h-scope-unavailable' };
                 return await diaryScope(payload ?? {});
               };
+              const pickFields = (value, fields) => {
+                const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+                const out = {};
+                for (const field of fields) if (Object.prototype.hasOwnProperty.call(source, field)) out[field] = source[field];
+                return out;
+              };
+              const pickCorrectionPatch = (payload) => pickFields(
+                payload && typeof payload.patch === 'object' && payload.patch !== null && !Array.isArray(payload.patch) ? payload.patch : (payload ?? {}),
+                ['content', 'subjectPersonId', 'subject', 'subjectKind', 'kind', 'audience', 'epistemic', 'confidence',
+                  'importance', 'validFrom', 'validTo', 'claims', 'utterance', 'utterances', 'reason'],
+              );
+              const pickCandidateRef = (value) => pickFields(value, ['kind', 'id', 'versionNo', 'revisionToken', 'contentHash']);
               handlers['h.view'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.view(scope.scope) : scope; };
               handlers['h.search'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.search(scope.scope, payload ?? {}) : scope; };
               handlers['h.detail'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.detail(scope.scope, payload?.memoryId) : scope; };
@@ -336,6 +505,102 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['h.referenceRegister'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.registerReference(scope.scope, payload ?? {}) : scope; };
               handlers['h.referenceList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.listReferences(scope.scope) : scope; };
               handlers['h.verificationBrief'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.verificationBrief(scope.scope, payload?.memoryId) : scope; };
+              handlers['h.personList'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.persons(scope.scope) : scope; };
+              handlers['h.people'] = handlers['h.personList'];
+              handlers['h.personAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.personAdd(scope.scope, pickFields(payload, ['kind', 'displayName', 'name', 'nameKind']));
+              };
+              handlers['h.personRename'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.personRename(scope.scope, pickFields(payload, ['personId', 'name', 'reason']));
+              };
+              handlers['h.personAliasAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.personAliasAdd(scope.scope, pickFields(payload, ['personId', 'name', 'nameKind', 'validFrom', 'validTo', 'sourceId', 'primary']));
+              };
+              handlers['h.personResolve'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.personResolve(scope.scope, pickFields(payload, ['name']));
+              };
+              handlers['h.identityBind'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.identityBind(scope.scope, pickFields(payload, ['role', 'personId']));
+              };
+              handlers['h.identityUnbind'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.identityUnbind(scope.scope, pickFields(payload, ['role']));
+              };
+              handlers['h.identityBindings'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.identityBindings(scope.scope);
+              };
+              handlers['h.utteranceAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.utteranceAdd(scope.scope, {
+                  ...pickFields(payload, ['memoryId', 'quotePolicy', 'rawText', 'sourceId', 'sourceRef', 'originRef',
+                    'sourceModule', 'originModule', 'sourceKind', 'speakerPersonId', 'listenerPersonId', 'occurredAt',
+                    'capturedAt', 'scene', 'sessionId', 'idempotencyKey', 'digest', 'sensitivity']),
+                  sessionId: scope.scope.sessionId,
+                });
+              };
+              handlers['h.claimAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.claimAdd(scope.scope, pickFields(payload, ['memoryId', 'utteranceId', 'parentClaimId', 'layer',
+                  'predicate', 'objectText', 'occurredAt', 'certainty', 'reported', 'roles', 'id']));
+              };
+              handlers['h.render'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.render(scope.scope, pickFields(payload, ['memoryId', 'mode', 'viewerPersonId',
+                  'addresseePersonId', 'scene', 'language', 'nowUtcMs', 'timeZone']));
+              };
+              handlers['h.memoryRevision'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.memoryRevision(scope.scope, payload?.memoryId);
+              };
+              handlers['h.correctPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const patch = pickCorrectionPatch(payload);
+                if (patch.reason === undefined && typeof payload?.reason === 'string') patch.reason = payload.reason;
+                return hMemory.correctPreview(scope.scope, payload?.memoryId, patch);
+              };
+              handlers['h.correctApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.correctApply(scope.scope, {
+                  previewId: payload?.previewId, confirmationToken: payload?.confirmationToken,
+                  confirm: payload?.confirm === true, reason: payload?.reason,
+                });
+              };
+              handlers['h.synthesisPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.synthesisPreview(scope.scope, pickFields(payload, ['memoryIds', 'content', 'language']));
+              };
+              handlers['h.synthesisApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.synthesisApply(scope.scope, {
+                  ...pickFields(payload, ['previewId', 'confirmationToken', 'subject', 'subjectKind']),
+                  confirm: payload?.confirm === true,
+                });
+              };
+              handlers['h.candidateForG'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                return hMemory.candidateForG(scope.scope, pickFields(payload, ['memoryId', 'mode', 'viewerPersonId',
+                  'addresseePersonId', 'scene', 'language', 'nowUtcMs', 'dueAtUtcMs', 'expiresAtUtcMs',
+                  'authorizationVersion', 'title', 'channel', 'kind']));
+              };
+              handlers['h.validateCandidateForG'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const candidate = payload?.candidate && typeof payload.candidate === 'object' && !Array.isArray(payload.candidate)
+                  ? payload.candidate : {};
+                const sourceRef = candidate.sourceRef && typeof candidate.sourceRef === 'object' && !Array.isArray(candidate.sourceRef)
+                  ? pickCandidateRef(candidate.sourceRef) : pickCandidateRef(payload?.sourceRef);
+                return hMemory.validateCandidateForG(scope.scope, {
+                  ...pickFields(payload, ['memoryId', 'revisionToken', 'versionNo', 'contentHash']),
+                  ...pickFields(candidate, ['memoryId', 'revisionToken', 'versionNo', 'contentHash']),
+                  sourceRef,
+                  contextAudience: scope.scope.contextAudience,
+                });
+              };
             }
             if (jKnowledge) {
               const resolveJScope = async (payload) => {

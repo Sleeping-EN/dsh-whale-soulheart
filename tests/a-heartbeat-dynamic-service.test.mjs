@@ -389,6 +389,13 @@ test('4.5 one-shot: when enqueue succeeds but the full schedule-state write fail
     };
     try {
       await h.clock.advance(65 * 60000); // the first new period uses +15; the next state write fails after enqueue
+      // advance() resolves after timer callbacks are invoked, but the service
+      // continues asynchronous ledger/state writes after that callback. Keep
+      // the injected failure in place until both renames have happened instead
+      // of restoring the real rename during a loaded CI run.
+      for (let wait = 0; wait < 100 && dynamicRenames < 2; wait += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
     } finally {
       fs.renameSync = originalRenameSync;
     }

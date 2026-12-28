@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = fs.readFileSync(path.join(root, 'src/client/index.js'), 'utf8');
 const bundle = fs.readFileSync(path.join(root, 'client.js'), 'utf8');
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 function between(startToken, endToken) {
   const start = source.indexOf(startToken);
@@ -23,7 +24,7 @@ test('4.12 UI entry: Start CTA and permanent bilingual Guide tab', () => {
   assert.match(source, /id: 'soulheart-tab-button-guide'/);
   assert.match(source, /h\(GuidePanel, \{ t, lang, data, call, onGo: setTab \}\)/);
   assert.match(source, /const order = \['start', 'guide',/);
-  assert.match(bundle, /const VERSION = "4\.13\.0"/);
+  assert.ok(bundle.includes(`const VERSION = "${version}"`), 'built client must embed the package version');
 });
 
 test('Guide exposes four sections, native controls, keyboard-safe form fields and no K module', () => {

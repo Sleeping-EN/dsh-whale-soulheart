@@ -17,6 +17,7 @@ const stalePhrases = [
   '心跳只读', 'Heartbeat is read-only', 'A–H 与记忆未接入', 'A–H and memory are not connected',
   'B–H 与记忆未接入', '专用心情流程仍在规划中', 'a dedicated mood workflow is still planned',
   '文档协议 · 未接入', 'Documented · not connected',
+  '不发送主动消息', 'sends no external proactive messages',
 ];
 
 function pngSize(file) {
@@ -61,8 +62,8 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
   const en = JSON.parse(read('locale/en.json')).meta;
   if (pkg.description !== zh.description) issues.push('package.json description must equal locale/zh.json meta.description');
   for (const [name, meta, required] of [
-    ['zh', zh, ['本地优先', 'DSH 长提示词文档模式', 'DSH 原生插件模式', 'C 心情', '双主体', '独立账本', 'A 模块', '内部心跳', 'H 记忆第一阶段', '完整知识库未接入', 'J 知识', '不发送主动消息']],
-    ['en', en, ['local-first', 'Document Mode', 'native plugin', 'C mood', 'dual-subject', 'separate ledgers', 'internal heartbeat', 'H memory phase 1', 'complete knowledge base', 'J knowledge', 'proactive messages']],
+    ['zh', zh, ['本地优先', 'DSH 长提示词文档模式', 'DSH 原生插件模式', 'C 心情', '双主体', '独立账本', 'A 模块', '内部心跳', 'H 记忆', '视角', '完整知识库未接入', 'J 知识', '主动联系默认关闭', '原生会话通知', '无已读回执', '尚未验证', '不迁移旧授权']],
+    ['en', en, ['local-first', 'Document Mode', 'native plugin', 'C mood', 'dual-subject', 'separate ledgers', 'internal heartbeat', 'H memory', 'perspective', 'complete knowledge base', 'J knowledge', 'proactive contact is off by default', 'native session notice', 'no read receipt', 'unverified', 'legacy grants are not migrated']],
   ]) {
     if (meta?.title !== 'Soulheart') issues.push(`locale/${name}.json meta.title must be Soulheart`);
     if (typeof meta?.description !== 'string') issues.push(`locale/${name}.json meta.description missing`);
@@ -76,8 +77,13 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
     const text = read(file);
     for (const phrase of stalePhrases) if (text.includes(phrase)) issues.push(`${file} still contains stale phrase: ${phrase}`);
   }
-  for (const [file, phrase] of [['README.md', '独立账本'], ['README.en.md', 'separate ledgers']]) {
-    if (!read(file).includes(phrase)) issues.push(`${file} capability text does not mention C: ${phrase}`);
+  for (const [file, phrases] of [
+    ['README.md', ['独立账本', '主动联系默认关闭', '原生会话通知', '视角']],
+    ['README.en.md', ['separate ledgers', 'proactive contact is off by default', 'native session notice', 'perspective']],
+  ]) {
+    for (const phrase of phrases) {
+      if (!read(file).includes(phrase)) issues.push(`${file} capability text does not mention: ${phrase}`);
+    }
   }
   const client = read('src/client/index.js');
   if (!client.includes("'module.field.runtime'") || !client.includes('module.capabilityStage')) {

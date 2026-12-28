@@ -2,7 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { releaseInfo, installCommandVersions, sourceZipVersions, userGuideLinks } from './lib/release-info.mjs';
+import {
+  releaseInfo,
+  readmeEntryContext,
+  installCommandVersions,
+  sourceZipVersions,
+  userGuideLinks,
+} from './lib/release-info.mjs';
+import { checkReadmeProse } from './lib/readme-quality.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -67,7 +74,12 @@ const version = pkg.version;
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
   fail('package.json', `version 不是可用的发布版本：${version}`);
 }
-const info = releaseInfo(version);
+const packageInfo = releaseInfo(version);
+const readmeEntry = readmeEntryContext({ root, packageVersion: version });
+for (const issue of readmeEntry.issues) fail('README.md', `公开稳定版入口无法确定：${issue}`);
+const readmeVersion = readmeEntry.entryVersion ?? version;
+const info = releaseInfo(readmeVersion);
+const changelogArchiveUrl = 'https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md';
 
 const sections = [
   {
@@ -91,32 +103,36 @@ const sections = [
     en: 'Starting with one heartbeat',
     level: 2,
     label: '实际体验',
-    links: [['.github/assets/readme/soulheart-routine-preview.png', '实机截图']],
+    links: [
+      ['.github/assets/readme/soulheart-routine-preview.png', '4.2.2 作息历史截图'],
+      ['.github/assets/readme/soulheart-mood-preview.png', '4.3.1 心情历史截图'],
+    ],
   },
   {
     id: 'quickstart',
-    zh: '选一种方式开始',
-    en: 'Choose how to begin',
+    zh: '第一次使用',
+    en: 'First steps',
     level: 2,
     label: '快速开始',
     links: [
-      [info.userGuide, '当前版本完整安装、升级与回退指南'],
+      [info.userGuide, '公开稳定版完整安装、升级与回退指南'],
       ['docs/document-mode.md', 'Document Mode 指南'],
+      ['docs/dual-modes.md', '双模式定位与边界'],
+      ['docs/local-tools.md', '本地状态工具说明'],
     ],
   },
   {
     id: 'capabilities',
-    zh: '今天能做什么，接下来想做什么',
-    en: 'What works today, and what comes next',
+    zh: '想从哪里开始',
+    en: 'Where to begin',
     level: 2,
     label: '能力与路线',
     links: [
-      ['docs/a-h-module-status.md', 'A–I 模块状态'],
+      ['docs/a-h-module-status.md', 'A–J 模块状态'],
       ['ROADMAP.md', 'Roadmap'],
       ['protocol/README.md', '开放协议'],
       ['docs/README.md', '文档目录'],
       ['CHANGELOG.md', '版本历史'],
-      ['.github/assets/readme/soulheart-mood-preview.png', 'C 心情实机截图'],
     ],
   },
   {
@@ -130,6 +146,7 @@ const sections = [
       ['https://github.com/Haixing-Xiaoxi', '海星链接'],
       ['docs/credits.md', '完整 Credits 入口'],
       ['CHANGELOG.md', '历史入口'],
+      [changelogArchiveUrl, '从第一版看起（完整历史归档）'],
     ],
   },
   {
@@ -199,6 +216,12 @@ for (const lang of languageDocs) {
     blocks[id] = text.slice(start, end);
   }
   docs[lang.key] = { file: lang.file, raw, text, ids, blocks };
+  const prose = checkReadmeProse(raw, {
+    language: lang.key,
+    packageVersion: version,
+    stableVersion: readmeVersion,
+  });
+  for (const issue of prose.issues) fail(lang.file, `第 ${issue.line} 行 ${issue.message}`);
 }
 
 function headings(block) {
@@ -240,7 +263,7 @@ for (const lang of languageDocs) {
       const guideLinks = userGuideLinks(block);
       const wrongGuides = guideLinks.filter((link) => link !== info.userGuide && link !== info.userGuideEn);
       if (wrongGuides.length > 0) {
-        fail(doc.file, `章节 ${section.id} 的用户指南入口必须是当前版本 ${info.userGuide}；实际指向 ${JSON.stringify([...new Set(wrongGuides)])}`);
+        fail(doc.file, `章节 ${section.id} 的用户指南入口必须是公开稳定版 ${info.userGuide}；实际指向 ${JSON.stringify([...new Set(wrongGuides)])}`);
       }
     }
 
@@ -260,18 +283,18 @@ for (const lang of languageDocs) {
 
   const identity = doc.blocks.identity ?? '';
   const identityLinks = markdownLinks(identity).map(canonicalLink);
-  const releaseUrl = `https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v${version}`;
-  const npmUrl = `https://www.npmjs.com/package/dsh-whale-soulheart/v/${version}`;
+  const releaseUrl = `https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v${readmeVersion}`;
+  const npmUrl = `https://www.npmjs.com/package/dsh-whale-soulheart/v/${readmeVersion}`;
   const releaseLinks = identityLinks.filter((target) => /\/releases\/tag\/v\d/.test(target));
   const npmLinks = identityLinks.filter((target) => target.includes('npmjs.com/package/dsh-whale-soulheart/v/'));
   if (releaseLinks.length !== 1 || releaseLinks[0] !== releaseUrl) {
-    fail(doc.file, `项目标识应只有当前版本 Release 链接 ${releaseUrl}；实际为 ${JSON.stringify(releaseLinks)}`);
+    fail(doc.file, `项目标识应只有公开稳定版 Release 链接 ${releaseUrl}；实际为 ${JSON.stringify(releaseLinks)}`);
   }
   if (npmLinks.length !== 1 || npmLinks[0] !== npmUrl) {
-    fail(doc.file, `项目标识应只有当前版本 npm 链接 ${npmUrl}；实际为 ${JSON.stringify(npmLinks)}`);
+    fail(doc.file, `项目标识应只有公开稳定版 npm 链接 ${npmUrl}；实际为 ${JSON.stringify(npmLinks)}`);
   }
-  if (!doc.raw.includes(`**${version}**`)) {
-    fail(doc.file, `顶部当前版本缺少加粗版本号 **${version}**`);
+  if (!doc.raw.includes(`**${readmeVersion}**`)) {
+    fail(doc.file, `顶部公开稳定版缺少加粗版本号 **${readmeVersion}**`);
   }
 
   const quickstartSource = doc.raw;
@@ -282,19 +305,19 @@ for (const lang of languageDocs) {
       /无需 DSH 的独立使用方式|不连接 DSH、不需要安装插件/.test(prompt)) {
     fail(doc.file, 'Document Mode 需要直接交给 DSH 的配置提示词、预览和新会话验证说明');
   }
-  if (!quickstartSource.includes(`dsh plugin --profile <profile> add dsh-whale-soulheart@${version}`)) {
-    fail(doc.file, `快速开始的 DSH 安装示例没有使用当前版本 dsh-whale-soulheart@${version}`);
+  if (!quickstartSource.includes(`dsh plugin --profile <profile> add dsh-whale-soulheart@${readmeVersion}`)) {
+    fail(doc.file, `DSH 安装示例没有使用公开稳定版 dsh-whale-soulheart@${readmeVersion}`);
   }
-  const wrongInstallVersions = [...new Set(installCommandVersions(quickstartSource).filter((v) => v !== version))];
+  const wrongInstallVersions = [...new Set(installCommandVersions(quickstartSource).filter((v) => v !== readmeVersion))];
   if (wrongInstallVersions.length > 0) {
-    fail(doc.file, `包含非当前版本的 DSH 安装命令：${JSON.stringify(wrongInstallVersions)}`);
+    fail(doc.file, `包含非公开稳定版的 DSH 安装命令：${JSON.stringify(wrongInstallVersions)}`);
   }
-  if (!quickstartSource.includes(`archive/refs/tags/v${version}.zip`)) {
-    fail(doc.file, `快速开始的源码 zip 链接没有使用当前版本 v${version}`);
+  if (!quickstartSource.includes(`archive/refs/tags/v${readmeVersion}.zip`)) {
+    fail(doc.file, `源码 zip 链接没有使用公开稳定版 v${readmeVersion}`);
   }
-  const wrongZipVersions = [...new Set(sourceZipVersions(quickstartSource).filter((v) => v !== version))];
+  const wrongZipVersions = [...new Set(sourceZipVersions(quickstartSource).filter((v) => v !== readmeVersion))];
   if (wrongZipVersions.length > 0) {
-    fail(doc.file, `包含非当前版本的源码 zip 链接：${JSON.stringify(wrongZipVersions)}`);
+    fail(doc.file, `包含非公开稳定版的源码 zip 链接：${JSON.stringify(wrongZipVersions)}`);
   }
   const startBlock = quickstartSource.split('<!-- readme:section quickstart -->')[1]?.split('<!-- readme:section')[0] ?? '';
   if (!/\]\(docs\/document-mode\.md\)/.test(startBlock) || !/提示词|configuration prompt/i.test(startBlock) || !/预览|preview/i.test(startBlock) || !/DSH/.test(startBlock)) {
@@ -340,7 +363,7 @@ if (version) {
     const releaseNotes = `docs/${majorMinor}/${version}-release-notes${suffix}`;
     if (!exists(releaseNotes)) fail(releaseNotes, '缺少当前版本的 Release Notes 候选');
   }
-  for (const guide of [info.userGuide, info.userGuideEn]) {
+  for (const guide of [packageInfo.userGuide, packageInfo.userGuideEn]) {
     if (!exists(guide)) fail(guide, '缺少当前版本的用户指南');
   }
   let changelog = '';
@@ -361,4 +384,4 @@ if (errors.length > 0) {
 }
 
 const imageCount = Object.values(docs).reduce((sum, doc) => sum + [...doc.text.matchAll(/!\[([^\]\n]*)\]\(([^)\s]+)/g)].length, 0);
-process.stdout.write(`README 检查通过：2 个语言版本，${sections.length} 个固定章节，版本 ${version}，${imageCount} 张图片。\n`);
+process.stdout.write(`README 检查通过：2 个语言版本，${sections.length} 个固定章节，公开稳定版 ${readmeVersion}（包版本 ${version}，${readmeEntry.stage ?? 'unknown'}），${imageCount} 张图片。\n`);

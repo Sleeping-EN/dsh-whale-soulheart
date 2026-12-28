@@ -8,9 +8,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compare as compareSemver } from 'semver';
 import {
   releaseInfoFromRoot,
   classifyReleaseStage,
+  findPublicStableRelease,
   staleCandidateHits,
   installCommandVersions,
   sourceZipVersions,
@@ -35,6 +37,13 @@ export function checkReleaseStatus({ root = ROOT, readFile = (file) => fs.readFi
   const notesEn = readFile(relEn);
   const stage = classifyReleaseStage(notesZh, notesEn);
   if (!stage) issues.push('current Release Notes do not have matching zh/en candidate or released status');
+  let readmeInfo = info;
+  if (stage === 'candidate') {
+    const stable = findPublicStableRelease({ root, readFile, exists });
+    if (!stable) issues.push(`candidate version ${info.version} requires a released public stable Release Notes pair`);
+    else if (compareSemver(stable.version, info.version) >= 0) issues.push(`candidate version ${info.version} must be newer than public stable ${stable.version}`);
+    else readmeInfo = stable.info;
+  }
   const currentDocs = [
     ...globalDocs,
     info.releaseNotes, info.releaseNotesEn, info.userGuide, info.userGuideEn,
@@ -66,15 +75,17 @@ export function checkReleaseStatus({ root = ROOT, readFile = (file) => fs.readFi
     // version. The user guide intentionally includes old-version rollback
     // commands, so there we require the current command without forbidding
     // those historical rollback examples.
-    if (file === 'README.md' || file === 'README.en.md') {
-      const wrongInstall = installCommandVersions(text).filter((v) => v !== info.version);
-      if (wrongInstall.length > 0) issues.push(`${file}: installation command points at non-current version(s) ${JSON.stringify([...new Set(wrongInstall)])}`);
+    const isReadme = file === 'README.md' || file === 'README.en.md';
+    const expected = isReadme ? readmeInfo : info;
+    if (isReadme) {
+      const wrongInstall = installCommandVersions(text).filter((v) => v !== expected.version);
+      if (wrongInstall.length > 0) issues.push(`${file}: installation command points at non-stable-readme version(s) ${JSON.stringify([...new Set(wrongInstall)])}`);
     }
-    const wrongZip = sourceZipVersions(text).filter((v) => v !== info.version);
-    if (wrongZip.length > 0) issues.push(`${file}: source zip link points at non-current version(s) ${JSON.stringify([...new Set(wrongZip)])}`);
+    const wrongZip = sourceZipVersions(text).filter((v) => v !== expected.version);
+    if (wrongZip.length > 0) issues.push(`${file}: source zip link points at ${isReadme ? 'a non-stable-readme' : 'a non-current'} version(s) ${JSON.stringify([...new Set(wrongZip)])}`);
     const guideLinks = userGuideLinks(text);
-    const wrongGuides = guideLinks.filter((link) => link !== info.userGuide && link !== info.userGuideEn);
-    if (wrongGuides.length > 0) issues.push(`${file}: links a non-current user guide ${JSON.stringify([...new Set(wrongGuides)])}`);
+    const wrongGuides = guideLinks.filter((link) => link !== expected.userGuide && link !== expected.userGuideEn);
+    if (wrongGuides.length > 0) issues.push(`${file}: links a ${isReadme ? 'non-stable' : 'non-current'} user guide ${JSON.stringify([...new Set(wrongGuides)])}`);
     if (file === info.userGuide && !text.includes(info.installCommand)) issues.push(`${file}: missing current DSH install command`);
     if (file === info.userGuideEn && !text.includes(info.installCommand)) issues.push(`${file}: missing current DSH install command`);
   }
@@ -88,6 +99,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const issue of result.issues) console.error('- ' + issue);
     process.exitCode = 1;
   } else {
-    console.log(`release status/version-entry consistency: ${result.info.version} ${result.stage}; current guide ${result.info.userGuide}; install commands, source zips and candidate wording are consistent.`);
+    console.log(`release status/version-entry consistency: package ${result.info.version} ${result.stage}; current guide ${result.info.userGuide}; README stable entry, install commands, source zips and candidate wording are consistent.`);
   }
 }

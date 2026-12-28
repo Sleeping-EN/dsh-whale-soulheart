@@ -13,7 +13,22 @@ async function withTempDir(run) {
   }
 }
 
-async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false }) {
+async function confirmTestScope(call) {
+  const status = await call('scope.status');
+  assert.equal(status.ok, false);
+  const candidate = status.candidates?.[0];
+  assert.ok(candidate, JSON.stringify(status));
+  const session = candidate.sessions?.find((item) => item.sessionId === 'host-session');
+  assert.ok(session, JSON.stringify(candidate));
+  const confirmed = await call('scope.confirm', {
+    workspaceId: candidate.workspaceId,
+    sessionId: session.sessionId,
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  return confirmed;
+}
+
+async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false, registryRows = null, workingDirectory = dir }) {
   const { apply } = await import('../src/host/index.js');
   const previous = process.env.SOULHEART_CONFIG_FILE;
   process.env.SOULHEART_CONFIG_FILE = path.join(dir, 'settings.json');
@@ -34,14 +49,22 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
       if (typeof dispose === 'function') cleanups.push(dispose);
     },
   };
-  const registryRow = { id: 'registry-host-ws', path: dir, title: 'host-workspace', sessionIds: ['host-session'] };
+  const rows = Array.isArray(registryRows)
+    ? registryRows
+    : [{ id: 'registry-host-ws', path: dir, title: 'host-workspace', sessionIds: ['host-session'] }];
   const ctx = {
     get(name) {
-      if (name === 'workingDirectory') return { defaultDirectory: dir };
+      if (name === 'workingDirectory') return { defaultDirectory: workingDirectory };
       if (name === 'soulheartHeartbeat' && existingHeartbeat) return { viewState: async () => ({ phase: 'active' }) };
       if (name === 'workspaceRegistry' && withWorkspaceContext) return {
-        list: () => [registryRow],
-        resolveByPath: async (target) => { try { return path.resolve(target) === path.resolve(dir) ? registryRow : undefined; } catch { return undefined; } },
+        list: () => rows,
+        resolveByPath: async (target) => {
+          try {
+            return path.resolve(target) === path.resolve(dir)
+              ? rows.find((row) => path.resolve(row.path) === path.resolve(dir)) : undefined;
+          } catch { return undefined; }
+        },
+        resolveBySession: (sessionId) => rows.find((row) => Array.isArray(row.sessionIds) && row.sessionIds.includes(sessionId)),
       };
       return undefined;
     },
@@ -69,7 +92,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
   try {
     apply(ctx);
     return {
-      registeredTools, stats, cleanups, rpcRegistrations,
+      registeredTools, stats, cleanups, rpcRegistrations, registryRows: rows,
       injected,
       disposeAll: async () => {
         for (const dispose of cleanups) await dispose();
@@ -181,6 +204,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
       assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
       return envelope.result.value;
     }
+    await confirmTestScope(call);
     const diaryContext = (await call('snapshot')).diaryContext;
     assert.ok(diaryContext?.workspaceId && diaryContext?.sessionId, 'host must issue a workspace/session diary context');
     const diaryScope = { ...diaryContext, contextAudience: 'owner' };
@@ -189,7 +213,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     assert.equal(missingScope.code, 'diary-scope-required');
     const forgedScope = await call('diary.view', { ...diaryScope, workspaceId: 'not-a-host-workspace' });
     assert.equal(forgedScope.ok, false);
-    assert.equal(forgedScope.code, 'diary-scope-denied');
+    assert.equal(forgedScope.code, 'scope-required');
     const preview = await call('diary.preview', { ...diaryScope, action: 'add', input: {
       ...diaryScope, author: 'user',
       perspective: 'observation', body: 'Host 4.6 日记读回', occurredAt: '2026-12-26T08:00:00.000Z', sourceKind: 'manual',
@@ -254,6 +278,7 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
       assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
       return envelope.result.value;
     }
+    await confirmTestScope(call);
     const snapshot0 = await call('snapshot');
     assert.equal(snapshot0.gProactive.ok, true);
     assert.equal(snapshot0.gProactive.phase, 'off');
@@ -263,7 +288,7 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
     const diaryContext = snapshot0.diaryContext;
     const scope = { ...diaryContext, contextAudience: 'owner' };
     assert.equal((await call('g.view', { contextAudience: 'owner' })).code, 'diary-scope-required');
-    assert.equal((await call('g.view', { ...scope, workspaceId: 'not-a-host-workspace' })).code, 'diary-scope-denied');
+    assert.equal((await call('g.view', { ...scope, workspaceId: 'not-a-host-workspace' })).code, 'scope-required');
     const draft = {
       ...scope, sources: { timedReview: true }, channel: 'local-reminder-center', timeZone: 'UTC',
       quiet: { mode: 'none', windows: [], exceptions: [] },
@@ -318,7 +343,7 @@ const preview = await call('g.policyPreview', { ...scope, policy: draft });
   });
 });
 
-test('4.10 Host RPC: life scope is Host-derived, presets preview without granting, confirmation applies and pause/resume/cancel are explicit', async () => {
+test('4.10 Host RPC: life scope is user-confirmed, presets preview without granting, confirmation applies and pause/resume/cancel are explicit', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
     const fetchRpc = run.rpcRegistrations[0].fetch;
@@ -333,6 +358,7 @@ test('4.10 Host RPC: life scope is Host-derived, presets preview without grantin
       return envelope.result.value;
     }
     try {
+      await confirmTestScope(call);
       const snapshot = await call('snapshot');
       assert.ok(snapshot.autonomousLife?.ok, 'snapshot exposes autonomousLife');
       assert.equal(snapshot.autonomousLife.phase, 'off');
@@ -340,7 +366,7 @@ test('4.10 Host RPC: life scope is Host-derived, presets preview without grantin
       const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
       assert.equal((await call('life.view', { scope })).ok, true);
       assert.equal((await call('life.policyPreview', { preset: 'explore' })).code, 'life-scope-required');
-      assert.equal((await call('life.policyPreview', { scope: { ...scope, workspaceId: 'not-a-host-workspace' }, preset: 'explore' })).code, 'diary-scope-denied');
+      assert.equal((await call('life.policyPreview', { scope: { ...scope, workspaceId: 'not-a-host-workspace' }, preset: 'explore' })).code, 'scope-required');
       const preview = await call('life.policyPreview', { scope, preset: 'quiet-companion' });
       assert.equal(preview.ok, true, JSON.stringify(preview));
       assert.ok(preview.preview.permissions.includes('f:review'));
@@ -357,7 +383,7 @@ test('4.10 Host RPC: life scope is Host-derived, presets preview without grantin
   });
 });
 
-test('4.11 Host RPC: continuity scope is Host-derived; baseline, snapshot, apply, synthetic compare and rollback work through the page channel', async () => {
+test('4.11 Host RPC: continuity scope is user-confirmed; baseline, snapshot, apply, synthetic compare and rollback work through the page channel', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
     const fetchRpc = run.rpcRegistrations[0].fetch;
@@ -372,6 +398,7 @@ test('4.11 Host RPC: continuity scope is Host-derived; baseline, snapshot, apply
       return envelope.result.value;
     }
     try {
+      await confirmTestScope(call);
       const snapshot = await call('snapshot');
       assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
       assert.equal(snapshot.continuitySummary?.ok, true, JSON.stringify(snapshot.continuitySummary));
@@ -385,7 +412,7 @@ test('4.11 Host RPC: continuity scope is Host-derived; baseline, snapshot, apply
         manualItems: [{ group: 'expression', key: 'x', text: 'x', sampleKind: 'summary', subject: 'agent', audience: ['owner'] }],
         authorize: { sample: true, sendToModel: true, apply: true },
       });
-      assert.equal(denied.code, 'diary-scope-denied');
+      assert.equal(denied.code, 'scope-required');
       const preview = await call('continuity.previewBaseline', {
         ...scope, individualLabel: 'RPC 个体', authorize: { read: true, sample: true, export: true, sendToModel: true, apply: true },
         manualItems: [{ group: 'expression', key: 'first-conversation', label: '第一句话', text: '第一句话是：“我在，慢慢来。”', sampleKind: 'verbatim', subject: 'agent', audience: ['owner'] }],
@@ -433,6 +460,247 @@ test('4.11 Host RPC: continuity scope is Host-derived; baseline, snapshot, apply
       const after = await call('continuity.view', scope);
       assert.equal(after.adaptations.find((entry) => entry.adaptationId === adaptation.adaptationId).status, 'rolled-back');
       assert.equal(after.baselines.find((entry) => entry.id === baselineId).items.length, 1);
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.14 Host scope: no default guess, explicit confirm, workspace-only binding, stale recovery, unbind and F preview revalidation', async () => {
+  await withTempDir(async (dir) => {
+    const alphaDir = path.join(dir, 'alpha');
+    const betaDir = path.join(dir, 'beta');
+    await fsp.mkdir(alphaDir);
+    await fsp.mkdir(betaDir);
+    const rows = [
+      { id: 'registry-alpha', path: alphaDir, title: 'Alpha workspace', sessionIds: ['target-session'] },
+      { id: 'registry-beta', path: betaDir, title: 'Beta workspace', sessionIds: [] },
+    ];
+    const run = await callApply(dir, {
+      withTools: true, withWorkspaceContext: true, registryRows: rows, workingDirectory: alphaDir,
+    });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-4.14-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      const initial = await call('snapshot');
+      assert.equal(initial.diaryContext, null, 'a matching default directory is not a user-confirmed binding');
+      assert.equal(initial.workspaceContext, null);
+      const initialScope = await call('scope.status');
+      assert.equal(initialScope.ok, false);
+      assert.equal(initialScope.status, 'needs-selection');
+      assert.equal(initialScope.candidates.length, 2);
+      const alpha = initialScope.candidates.find((item) => item.workspaceName === 'Alpha workspace');
+      const beta = initialScope.candidates.find((item) => item.workspaceName === 'Beta workspace');
+      assert.ok(alpha?.workspaceId && beta?.workspaceId);
+      assert.deepEqual(alpha.sessions.map((item) => item.sessionId), ['target-session']);
+
+      const confirmed = await call('scope.confirm', { workspaceId: alpha.workspaceId, sessionId: 'target-session' });
+      assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+      assert.equal(confirmed.status, 'bound');
+      const bound = await call('snapshot');
+      assert.equal(bound.diaryContext.workspaceId, alpha.workspaceId);
+      assert.equal(bound.diaryContext.sessionId, 'target-session');
+      assert.equal(bound.workspaceContext.workspaceId, alpha.workspaceId);
+      assert.equal(bound.scopeStatus.status, 'bound');
+      const alphaScope = { ...bound.diaryContext, contextAudience: 'owner' };
+      const preview = await call('diary.preview', {
+        ...alphaScope, action: 'add', input: {
+          ...alphaScope, author: 'user', perspective: 'observation',
+          body: 'scope guard entry', occurredAt: '2026-12-28T09:00:00.000Z', sourceKind: 'manual',
+        },
+      });
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      const previewBefore = await call('diary.view', alphaScope);
+      assert.equal(previewBefore.entries.length, 0);
+
+      const workspaceOnly = await call('scope.confirm', { workspaceId: beta.workspaceId });
+      assert.equal(workspaceOnly.ok, true, JSON.stringify(workspaceOnly));
+      const betaBound = await call('snapshot');
+      assert.equal(betaBound.diaryContext, null, 'a workspace-only binding is not a session target');
+      assert.equal(betaBound.workspaceContext.workspaceId, beta.workspaceId);
+      assert.equal(betaBound.hMemorySummary.ok, true, 'workspace-scoped H can read under a workspace-only binding');
+      const stalePreview = await call('diary.apply', {
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+      assert.equal(stalePreview.ok, false, 'a preview from another workspace must not apply');
+      assert.ok(['binding-changed', 'scope-stale', 'scope-required'].includes(stalePreview.code), JSON.stringify(stalePreview));
+      assert.equal((await call('diary.view', alphaScope)).ok, false);
+
+      const back = await call('scope.confirm', { workspaceId: alpha.workspaceId, sessionId: 'target-session' });
+      assert.equal(back.ok, true);
+      assert.ok(back.revision > confirmed.revision);
+      const afterFailedApply = await call('diary.view', alphaScope);
+      assert.equal(afterFailedApply.entries.length, 0, 'the rejected cross-scope preview never wrote');
+      assert.equal((await call('diary.apply', {
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      })).ok, false, 'the old preview was discarded');
+
+      rows.length = 0;
+      const stale = await call('snapshot');
+      assert.equal(stale.diaryContext, null);
+      assert.equal(stale.workspaceContext, null);
+      assert.equal(stale.scopeStatus.ok, false);
+      assert.equal(stale.scopeStatus.status, 'stale');
+      assert.equal(stale.scopeStatus.binding.workspaceId, alpha.workspaceId, 'the stored locator is reported, never silently replaced');
+      assert.equal(stale.hMemorySummary.ok, false);
+
+      rows.push({ id: 'registry-alpha', path: alphaDir, title: 'Alpha workspace', sessionIds: ['target-session'] });
+      const recovered = await call('snapshot');
+      assert.equal(recovered.scopeStatus.status, 'bound');
+      assert.equal(recovered.diaryContext.sessionId, 'target-session');
+      const unbound = await call('scope.unbind');
+      assert.equal(unbound.ok, true);
+      assert.equal(unbound.status, 'unbound');
+      const afterUnbind = await call('snapshot');
+      assert.equal(afterUnbind.diaryContext, null);
+      assert.equal(afterUnbind.scopeStatus.status, 'needs-selection');
+      assert.equal(afterUnbind.workspaceContext, null);
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delivery, honest controls, evaluation default neutral', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    const fetchRpc = run.rpcRegistrations[0].fetch;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await fetchRpc(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-g-contact-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      await confirmTestScope(call);
+      const snapshot = await call('snapshot');
+      const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
+      assert.equal(snapshot.gContactStatus.ok, true, JSON.stringify(snapshot.gContactStatus));
+      assert.equal(snapshot.gContactStatus.phase, 'off');
+      assert.equal(snapshot.gEvaluationStatus.ok, true, JSON.stringify(snapshot.gEvaluationStatus));
+      assert.equal((await call('gContact.view', { contextAudience: 'owner' })).ok, false, 'G contact requires a confirmed scope');
+      assert.equal((await call('gContact.view', { ...scope, workspaceId: 'not-a-confirmed-workspace' })).ok, false);
+      assert.equal((await call('gContact.policyPreview', {
+        ...scope, policy: { channel: 'dsh-session-notice', sources: { greeting: true } },
+      })).preview.channel.available, false, 'native capability is not claimed on a Host without DSH services');
+
+      const policy = {
+        channel: 'local-reminder-center', sources: { greeting: true },
+        templates: [{ id: 'host-greeting', text: 'Host local greeting preview', label: 'user-template' }],
+        timeZone: 'UTC', quiet: { mode: 'none', windows: [], exceptions: [] },
+        limits: { daily: null, weekly: null, minIntervalMs: 0 }, model: { enabled: false },
+        candidateTtlMs: 600000,
+      };
+      const policyPreview = await call('gContact.policyPreview', { ...scope, policy });
+      assert.equal(policyPreview.ok, true, JSON.stringify(policyPreview));
+      assert.equal(policyPreview.preview.target.workspaceId, scope.workspaceId);
+      assert.equal(policyPreview.preview.target.sessionId, scope.sessionId);
+      assert.equal(policyPreview.preview.channel.name, 'local-reminder-center');
+      assert.equal(policyPreview.preview.oldGrantsMigrated, false);
+      assert.ok(policyPreview.preview.frequency && policyPreview.preview.schedule && policyPreview.preview.cost && policyPreview.preview.stop);
+      assert.equal((await call('gContact.status', scope)).phase, 'off', 'preview and candidate preview grant nothing');
+      const applied = await call('gContact.policyApply', {
+        ...scope, previewId: policyPreview.previewId, confirmationToken: policyPreview.confirmationToken, confirm: false,
+      });
+      assert.equal(applied.ok, false, 'explicit confirmation is required');
+      const enabled = await call('gContact.policyApply', {
+        ...scope, previewId: policyPreview.previewId, confirmationToken: policyPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(enabled.ok, true, JSON.stringify(enabled));
+      const exitPreviewForContact = await call('integration.exitPreview', { ...scope, restoreConfig: false });
+      assert.equal(exitPreviewForContact.ok, true, JSON.stringify(exitPreviewForContact));
+      assert.equal(exitPreviewForContact.actions.some((item) => item.id === 'stop-g-contact'), true,
+        'proactive contact is included in the exit stop preview');
+
+      const rejectedPreview = await call('gContact.previewCandidate', {
+        ...scope, source: 'greeting', preferTemplate: true,
+      });
+      assert.equal(rejectedPreview.ok, true, JSON.stringify(rejectedPreview));
+      assert.equal(rejectedPreview.preview.candidate.content, 'Host local greeting preview');
+      assert.equal(rejectedPreview.preview.candidate.contentSource, 'user-template');
+      assert.equal((await call('gContact.rejectCandidatePreview', {
+        ...scope, previewId: rejectedPreview.previewId, confirmationToken: rejectedPreview.confirmationToken, confirm: true,
+      })).ok, true);
+      assert.equal((await call('gContact.status', scope)).counts.total, 0, 'rejecting a preview creates no candidate');
+
+      const candidatePreview = await call('gContact.previewCandidate', { ...scope, source: 'greeting', preferTemplate: true });
+      assert.equal(candidatePreview.preview.channel.name, 'local-reminder-center');
+      assert.equal(candidatePreview.preview.channel.semantics.assistantReply, false);
+      const submitted = await call('gContact.submitCandidate', {
+        ...scope, previewId: candidatePreview.previewId, confirmationToken: candidatePreview.confirmationToken, confirm: true,
+      });
+      assert.equal(submitted.ok, true, JSON.stringify(submitted));
+      assert.equal(submitted.candidate.status, 'stored-local');
+      assert.equal(submitted.candidate.channel, 'local-reminder-center');
+      const viewAfterSend = await call('gContact.view', scope);
+      assert.equal(viewAfterSend.ok, true);
+      assert.equal(viewAfterSend.candidates.length, 1);
+      assert.equal(viewAfterSend.candidates[0].receipt.kind, 'stored-local');
+      assert.equal(viewAfterSend.candidates[0].receipt.meaning, 'stored-in-local-reminder-store');
+      assert.equal(viewAfterSend.candidates[0].receipt.messageId, null, 'local storage has no native message id');
+      assert.equal(viewAfterSend.localReminders.length, 1);
+      assert.equal(viewAfterSend.localReminders[0].content, 'Host local greeting preview');
+      const statusAfterSend = await call('gContact.status', scope);
+      assert.equal(statusAfterSend.counts.storedLocal, 1);
+      assert.equal(statusAfterSend.counts.delivered, 0);
+      assert.equal(statusAfterSend.lastDelivery.receiptKind, 'stored-local');
+
+      const controlPreview = await call('gContact.previewControl', { ...scope, text: '只留本地提醒' });
+      assert.equal(controlPreview.ok, true, JSON.stringify(controlPreview));
+      const controlApplied = await call('gContact.applyControl', {
+        ...scope, previewId: controlPreview.previewId, confirmationToken: controlPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(controlApplied.ok, true, JSON.stringify(controlApplied));
+      const stopPreview = await call('gContact.previewControl', { ...scope, text: '停止联系，保留学习和心跳' });
+      assert.equal(stopPreview.ok, true, JSON.stringify(stopPreview));
+      assert.equal(stopPreview.action.action, 'contact-stop-keep-learning-heartbeat');
+      const stopApplied = await call('gContact.applyControl', {
+        ...scope, previewId: stopPreview.previewId, confirmationToken: stopPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(stopApplied.ok, true, JSON.stringify(stopApplied));
+      assert.equal(stopApplied.keepsLearningAndHeartbeat, true);
+      assert.equal((await call('gContact.status', scope)).phase, 'stopped');
+      const hiddenView = await call('gContact.view', scope);
+      assert.equal(hiddenView.localReminders.some((item) => item.content === 'Host local greeting preview'), false,
+        'stopping contact hides old local reminder content');
+
+      const evaluationDefault = await call('gEvaluation.status', scope);
+      assert.equal(evaluationDefault.ok, true, JSON.stringify(evaluationDefault));
+      assert.equal(evaluationDefault.evaluationPolicy.enabled, false);
+      const positive = {
+        enabled: true,
+        behaviors: [{ behavior: 'proactive-greeting', direction: 'positive', magnitude: 2, exceptions: ['late-night'] }],
+      };
+      const evaluationPreview = await call('gEvaluation.policyPreview', { ...scope, policy: positive });
+      assert.equal(evaluationPreview.ok, true, JSON.stringify(evaluationPreview));
+      assert.equal(evaluationPreview.preview.neutralDefault, true);
+      assert.equal((await call('gEvaluation.status', scope)).evaluationPolicy.enabled, false, 'evaluation preview changes nothing');
+      const evaluationApplied = await call('gEvaluation.policyApply', {
+        ...scope, previewId: evaluationPreview.previewId, confirmationToken: evaluationPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(evaluationApplied.ok, true, JSON.stringify(evaluationApplied));
+      assert.equal((await call('gEvaluation.status', scope)).evaluationPolicy.enabled, true);
+      assert.equal((await call('gContact.status', scope)).phase, 'stopped', 'Q501 never changes G permissions');
+      const recorded = await call('gEvaluation.record', {
+        ...scope, behavior: 'proactive-greeting', assessment: 'positive', magnitude: 2,
+        classification: 'voluntary-choice', executionRef: 'host-local-self-test', reasonCode: 'qa',
+      });
+      assert.equal(recorded.ok, true, JSON.stringify(recorded));
+      const revoked = await call('gEvaluation.revoke', { ...scope, confirm: true });
+      assert.equal(revoked.ok, true, JSON.stringify(revoked));
+      assert.ok(revoked.recordsRetained >= 1);
+      const evaluationView = await call('gEvaluation.view', scope);
+      assert.equal(evaluationView.policy.enabled, false);
+      assert.ok(evaluationView.recentRecords.length >= 1, 'revocation keeps the real execution history');
     } finally { await run.disposeAll(); }
   });
 });

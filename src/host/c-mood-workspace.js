@@ -340,5 +340,183 @@ export function createHostCMoodWorkspaceAccess(ctx, options = {}) {
     return out;
   }
 
-  return { list, defaultWorkspace, getById, forSession, scopes };
+  /**
+   * Diagnostics for the trusted-scope resolver. This never chooses a binding
+   * and never changes the behavior above: it only reports why a workspace is
+   * unavailable, whether the default directory really maps, and whether a
+   * remembered default still matches. Callers decide what to suggest.
+   */
+  async function inspect() {
+    const reg = registry();
+    const environmentShape = usesEnvironmentWorkspaces(reg);
+    let rows = [];
+    let registryAvailable = false;
+    let registryReason = null;
+    if (!reg || typeof reg !== 'object') {
+      registryReason = 'registry-missing';
+    } else if (typeof reg.list !== 'function') {
+      registryReason = 'registry-list-unavailable';
+    } else {
+      try {
+        const listed = reg.list();
+        if (Array.isArray(listed)) {
+          registryAvailable = true;
+          rows = listed;
+        } else {
+          registryReason = 'registry-list-invalid';
+        }
+      } catch {
+        registryReason = 'registry-list-failed';
+      }
+    }
+
+    let bindingsState = 'not-required';
+    let bindingsReason = null;
+    if (environmentShape) {
+      if (ensureEnvironmentBindings()) {
+        bindingsState = 'ok';
+      } else {
+        bindingsState = 'invalid';
+        bindingsReason = 'workspace-bindings-invalid';
+      }
+    }
+
+    const directoryCounts = new Map();
+    const rowDirectories = new Map();
+    for (const row of rows) {
+      const rawDirectory = workspaceMainDirectory(reg, row);
+      const directory = rawDirectory ? canonicalWorkspaceRoot(rawDirectory) : null;
+      rowDirectories.set(row, directory);
+      if (directory) directoryCounts.set(directory, (directoryCounts.get(directory) ?? 0) + 1);
+    }
+
+    const workspaces = [];
+    for (const row of rows) {
+      const registryId = typeof row?.id === 'string' && row.id.length > 0 ? row.id : null;
+      const rawDirectory = workspaceMainDirectory(reg, row);
+      const directory = rowDirectories.get(row) ?? null;
+      const title = typeof row?.title === 'string' && row.title.length > 0 ? row.title : null;
+      const sessionIds = [];
+      for (const sessionId of Array.isArray(row?.sessionIds) ? row.sessionIds : []) {
+        if (typeof sessionId === 'string' && sessionId.length > 0 && !sessionIds.includes(sessionId)) sessionIds.push(sessionId);
+      }
+      let mapped = null;
+      let issue = null;
+      if (!registryAvailable) issue = 'registry-unavailable';
+      else if (!registryId) issue = 'registry-id-missing';
+      else if (environmentShape && bindingsState !== 'ok') issue = 'bindings-invalid';
+      else if (!rawDirectory || !directory) issue = 'workspace-directory-invalid';
+      else {
+        mapped = mapRegistryWorkspace(row);
+        if (!mapped) {
+          issue = (directoryCounts.get(directory) ?? 0) > 1 ? 'workspace-directory-duplicate' : 'workspace-unmapped';
+        }
+      }
+      workspaces.push({
+        registryId,
+        title,
+        directory,
+        root: mapped ? mapped.root : directory,
+        workspaceId: mapped ? mapped.id : null,
+        mapped: Boolean(mapped),
+        sessionIds,
+        issue,
+        duplicateDirectory: directory ? (directoryCounts.get(directory) ?? 0) > 1 : false,
+      });
+    }
+
+    const workingDirectory = get('workingDirectory');
+    const rawDefault = typeof workingDirectory?.defaultDirectory === 'string' && workingDirectory.defaultDirectory.trim().length > 0
+      ? workingDirectory.defaultDirectory : null;
+    let directoryState = 'not-configured';
+    let directoryRegistryId = null;
+    if (rawDefault !== null) {
+      if (!registryAvailable || typeof reg?.resolveByPath !== 'function') {
+        directoryState = 'unresolved';
+      } else {
+        try {
+          const resolved = await reg.resolveByPath(rawDefault);
+          const resolvedId = typeof resolved?.id === 'string' && resolved.id.length > 0 ? resolved.id : null;
+          if (resolvedId && workspaces.some((workspace) => workspace.registryId === resolvedId)) {
+            directoryState = 'registered';
+            directoryRegistryId = resolvedId;
+          } else {
+            directoryState = 'unregistered';
+          }
+        } catch {
+          directoryState = 'unresolved';
+        }
+      }
+    }
+    const directoryWorkspace = directoryRegistryId
+      ? workspaces.find((workspace) => workspace.registryId === directoryRegistryId) ?? null
+      : null;
+
+    let rememberedRegistryId = null;
+    let rememberedState = 'not-applicable';
+    let rememberedWorkspace = null;
+    if (environmentShape) {
+      rememberedRegistryId = typeof bindingState?.defaultRegistryId === 'string' && bindingState.defaultRegistryId.length > 0
+        ? bindingState.defaultRegistryId : null;
+      if (!rememberedRegistryId) {
+        rememberedState = 'not-present';
+      } else if (!registryAvailable) {
+        rememberedState = 'unavailable';
+      } else {
+        const rowExists = workspaces.some((workspace) => workspace.registryId === rememberedRegistryId);
+        rememberedWorkspace = workspaces.find((workspace) => workspace.registryId === rememberedRegistryId) ?? null;
+        rememberedState = rowExists ? 'registered' : 'unregistered';
+      }
+    }
+
+    // Mirrors what defaultWorkspace() would return, but without remembering a
+    // new default or changing a binding. A remembered default that no longer
+    // matches the configured directory is reported as stale below.
+    const effective = directoryState === 'registered' && directoryWorkspace?.mapped
+      ? directoryWorkspace
+      : (environmentShape && rememberedWorkspace?.mapped ? rememberedWorkspace : null);
+    const staleRememberedDefault = Boolean(rememberedRegistryId) && (
+      !rememberedWorkspace?.mapped
+      || (directoryState === 'registered' && directoryRegistryId !== rememberedRegistryId)
+      || directoryState === 'unregistered'
+      || directoryState === 'unresolved'
+    );
+    const directoryUnmatched = rawDefault !== null
+      && !(directoryState === 'registered' && directoryWorkspace?.mapped);
+
+    const duplicateDirectories = [];
+    for (const [root, count] of directoryCounts) {
+      if (count <= 1) continue;
+      duplicateDirectories.push({
+        root,
+        registryIds: workspaces.filter((workspace) => workspace.directory === root).map((workspace) => workspace.registryId),
+      });
+    }
+
+    return {
+      registry: {
+        available: registryAvailable,
+        shape: environmentShape ? 'environment' : (registryAvailable ? 'legacy' : 'none'),
+        reason: registryReason,
+      },
+      bindings: { state: bindingsState, reason: bindingsReason },
+      workspaces,
+      defaults: {
+        directory: rawDefault,
+        directoryState,
+        directoryRegistryId,
+        directoryWorkspaceId: directoryWorkspace?.workspaceId ?? null,
+        rememberedRegistryId,
+        rememberedState,
+        rememberedWorkspaceId: rememberedWorkspace?.workspaceId ?? null,
+        effectiveRegistryId: effective?.registryId ?? null,
+        effectiveWorkspaceId: effective?.workspaceId ?? null,
+        staleRememberedDefault,
+        directoryUnmatched,
+      },
+      duplicateDirectories,
+    };
+  }
+
+  return { list, defaultWorkspace, getById, forSession, scopes, inspect };
 }

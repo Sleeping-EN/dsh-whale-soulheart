@@ -2,10 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compare as compareSemverValues } from 'semver';
+import { readmeEntryContext } from './lib/release-info.mjs';
+import { findVersionedLinkMismatches } from './lib/readme-quality.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
 const stats = { markdown: 0, links: 0, json: 0 };
+const VERSIONED_ENTRY_DOCS = new Set([
+  'README.md', 'README.en.md', 'CONTRIBUTING.md', 'ROADMAP.md',
+  'docs/README.md', 'docs/a-h-module-status.md', 'docs/dual-modes.md',
+  'docs/versioning.md', 'docs/maintenance/readme-style.md',
+]);
 
 function rel(file) {
   return path.relative(root, file).split(path.sep).join('/');
@@ -90,6 +97,11 @@ for (const file of markdownFiles) {
       fail(relative, `本地链接目标不存在：${target}`);
     }
   }
+  if (VERSIONED_ENTRY_DOCS.has(relative)) {
+    for (const issue of findVersionedLinkMismatches(raw).issues) {
+      fail(relative, `第 ${issue.line} 行版本链接不一致：${issue.message}`);
+    }
+  }
 }
 
 let pkg;
@@ -129,8 +141,11 @@ if (!pkg) {
   }
 
   const readme = read('README.md');
-  if (!readme.includes(`**${pkg.version}**`)) {
-    fail('README.md', `没有找到当前版本 **${pkg.version}**`);
+  const readmeEntry = readmeEntryContext({ root, packageVersion: pkg.version });
+  for (const issue of readmeEntry.issues) fail('README.md', `公开稳定版入口无法确定：${issue}`);
+  const entryVersion = readmeEntry.entryVersion ?? pkg.version;
+  if (!readme.includes(`**${entryVersion}**`)) {
+    fail('README.md', `没有找到 README 公开稳定版入口 **${entryVersion}**（包版本 ${pkg.version}）`);
   }
   if (!read(`LICENSE`).includes('MIT License')) fail('LICENSE', '缺少 MIT License 标题');
   if (!read(`LICENSE`).includes('Copyright (c) 2026 晟恩')) fail('LICENSE', '版权行与确认结果不一致');

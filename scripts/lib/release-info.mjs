@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { compare as compareSemver } from 'semver';
 
 export const REPO_SLUG = 'Sleeping-EN/dsh-whale-soulheart';
 
@@ -31,6 +32,127 @@ export function releaseInfo(version) {
 export function releaseInfoFromRoot(root) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   return releaseInfo(pkg.version);
+}
+
+/**
+ * Classify the Release Notes for one version using the same zh/en status rules
+ * as check-release-status. Missing files or disagreeing statuses return null.
+ */
+export function releaseStageAtRoot({
+  root,
+  version,
+  readFile = (file) => fs.readFileSync(file, 'utf8'),
+  exists = (file) => fs.existsSync(file),
+} = {}) {
+  const info = releaseInfo(version);
+  const zh = path.join(root, info.releaseNotes);
+  const en = path.join(root, info.releaseNotesEn);
+  if (!exists(zh) || !exists(en)) return { stage: null, info, missing: true };
+  return { stage: classifyReleaseStage(readFile(zh), readFile(en)), info, missing: false };
+}
+
+/**
+ * The public stable release is the highest version whose bilingual Release
+ * Notes both say "released". This is derived from the shipped record rather
+ * than stored twice in package.json. A branch may carry a higher candidate
+ * package version while README continues to document this stable release.
+ */
+export function findPublicStableRelease({
+  root,
+  readFile = (file) => fs.readFileSync(file, 'utf8'),
+  exists = (file) => fs.existsSync(file),
+} = {}) {
+  const docs = path.join(root, 'docs');
+  if (!exists(docs)) return null;
+  const versions = new Set();
+  for (const entry of fs.readdirSync(docs, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\d+\.\d+$/.test(entry.name)) continue;
+    for (const file of fs.readdirSync(path.join(docs, entry.name), { withFileTypes: true })) {
+      if (!file.isFile()) continue;
+      const match = /^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-release-notes\.md$/.exec(file.name);
+      if (match) versions.add(match[1]);
+    }
+  }
+  let best = null;
+  for (const version of versions) {
+    const state = releaseStageAtRoot({ root, version, readFile, exists });
+    if (state.stage !== 'released') continue;
+    if (!best || compareSemver(version, best) > 0) best = version;
+  }
+  return best ? { version: best, info: releaseInfo(best) } : null;
+}
+
+/**
+ * Resolve the version that README's stable-facing links (release, npm, source
+ * zip, installation command and current guide) must use.
+ *
+ * released package -> its own version
+ * candidate package -> the derived public stable version
+ * missing/disagreeing Release Notes -> fail closed; return the package version
+ * only so later README diagnostics can still be reported.
+ */
+export function readmeEntryContext({
+  root,
+  packageVersion,
+  readFile = (file) => fs.readFileSync(file, 'utf8'),
+  exists = (file) => fs.existsSync(file),
+} = {}) {
+  const issues = [];
+  const packageInfo = releaseInfo(packageVersion);
+  const current = releaseStageAtRoot({ root, version: packageVersion, readFile, exists });
+  const stable = findPublicStableRelease({ root, readFile, exists });
+  const publicStableVersion = stable?.version ?? null;
+  if (current.missing) {
+    issues.push(`current Release Notes missing for package version ${packageVersion}`);
+  } else if (!current.stage) {
+    issues.push(`current Release Notes for ${packageVersion} do not have matching zh/en released or candidate status`);
+  }
+
+  if (current.stage === 'released') {
+    if (!stable || stable.version !== packageVersion) {
+      issues.push(`released package version ${packageVersion} is not the highest released version derived from docs (${stable?.version ?? 'none'})`);
+    }
+    return {
+      ok: issues.length === 0,
+      stage: 'released',
+      entryVersion: packageVersion,
+      entryInfo: packageInfo,
+      packageVersion,
+      packageInfo,
+      publicStableVersion,
+      issues,
+    };
+  }
+
+  if (current.stage === 'candidate') {
+    if (!stable) {
+      issues.push(`candidate package version ${packageVersion} requires a released public stable Release Notes pair`);
+    } else if (compareSemver(stable.version, packageVersion) >= 0) {
+      issues.push(`candidate package version ${packageVersion} must be newer than public stable ${stable.version}`);
+    } else {
+      return {
+        ok: issues.length === 0,
+        stage: 'candidate',
+        entryVersion: stable.version,
+        entryInfo: stable.info,
+        packageVersion,
+        packageInfo,
+        publicStableVersion,
+        issues,
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    stage: current.stage,
+    entryVersion: packageVersion,
+    entryInfo: packageInfo,
+    packageVersion,
+    packageInfo,
+    publicStableVersion,
+    issues,
+  };
 }
 
 /**

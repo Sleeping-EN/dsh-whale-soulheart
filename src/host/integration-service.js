@@ -180,6 +180,7 @@ export function createIntegrationService({
   fDiary = null,
   hMemory = null,
   gProactive = null,
+  gContact = null,
   autonomy = null,
   life = null,
   jKnowledge = null,
@@ -3141,6 +3142,23 @@ export function createIntegrationService({
             summary: view?.ok ? { phase: view.phase, reminderCount: view.reminders?.length ?? 0, pendingCount: view.pendingCount ?? 0, authorization: view.authorization?.status ?? null } : null });
         } catch { push({ id: 'g-proactive', module: 'G', ok: false, status: 'unreadable', code: 'g-unavailable' }); }
       } else push({ id: 'g-proactive', module: 'G', ok: false, status: 'unavailable', code: 'g-service-unavailable' });
+      if (gContact) {
+        try {
+          const view = await gContact.status(scope);
+          if (view?.ok === true) {
+            push({ id: 'g-contact', module: 'G', ok: true, status: view.phase ?? 'unknown', code: null,
+              summary: {
+                phase: view.phase, configured: view.configured === true,
+                authorization: view.authorization?.status ?? null,
+                pendingCount: view.counts?.pending ?? 0, submittedCount: view.counts?.submitted ?? 0,
+                unknownCount: view.counts?.unknown ?? 0, localReminderCount: view.localReminders?.length ?? 0,
+                channels: Array.isArray(view.capabilities) ? view.capabilities.map((item) => ({ name: item.name ?? null, available: item.available === true })) : [],
+              } });
+          } else {
+            push({ id: 'g-contact', module: 'G', ok: false, status: 'unreadable', code: view?.code ?? 'g-contact-unavailable' });
+          }
+        } catch { push({ id: 'g-contact', module: 'G', ok: false, status: 'unreadable', code: 'g-contact-unavailable' }); }
+      }
       if (life) {
         try {
           const view = await life.viewState(scope);
@@ -3407,6 +3425,10 @@ export function createIntegrationService({
     if (gCard?.ok && ['active', 'paused', 'stopped', 'stop-pending'].includes(gCard.summary?.phase)) {
       actions.push({ id: 'stop-g', module: 'G', action: 'stop', description: 'Stop G reminders and invalidate pending reminders.' });
     }
+    const gContactCard = health.find((item) => item.id === 'g-contact');
+    if (gContactCard?.ok && ['active', 'paused', 'stopped'].includes(gContactCard.summary?.phase)) {
+      actions.push({ id: 'stop-g-contact', module: 'G', action: 'contact-stop', description: 'Stop proactive contact candidates and hide unsent contact content while keeping learning and heartbeat.' });
+    }
     const lifeCard = health.find((item) => item.id === 'life');
     if (lifeCard?.ok && ['active', 'paused'].includes(lifeCard.summary?.phase)) {
       actions.push({ id: 'stop-life', module: 'life', action: 'cancel', description: 'Disable autonomous life and withdraw its shares.' });
@@ -3474,6 +3496,7 @@ export function createIntegrationService({
     if (dayPlan) await collect('dayPlan', () => dayPlan.exportScope(scope));
     if (dateOccasion) await collect('dateOccasion', () => dateOccasion.exportScope(scope));
     if (gProactive) await collect('gProactive', () => gProactive.view(scope));
+    if (gContact) await collect('gContact', () => gContact.view(scope));
     if (autonomy) await collect('autonomy', () => autonomy.viewState());
     if (life) await collect('life', () => life.viewState(scope));
     if (jKnowledge) await collect('jKnowledge', () => jKnowledge.exportData({ ...scope, purpose: 'owner' }));
@@ -3567,6 +3590,20 @@ export function createIntegrationService({
           && (view.reminders?.length ?? 0) === 0) return { ok: true, alreadyOff: true };
         return await gProactive.stop(checkedScope, { confirm: true, expectedVersion: view.authorization?.version });
       }));
+      if (gContact) {
+        results.push(await runExitStep('stop-g-contact', async () => {
+          const view = await gContact.status(checkedScope);
+          if (view?.ok === false) return view;
+          if (!view.configured && view.phase === 'off') return { ok: true, alreadyOff: true };
+          if (view.phase === 'stopped' && (view.counts?.pending ?? 0) === 0) return { ok: true, alreadyOff: true };
+          const preview = await gContact.previewContactControl(checkedScope, { text: '停止联系，保留学习和心跳' });
+          if (!preview?.ok) return preview;
+          const applied = await gContact.applyContactControl(checkedScope, {
+            previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+          });
+          return applied?.ok ? { ...applied, keepsLearningAndHeartbeat: true } : applied;
+        }));
+      }
       results.push(await runExitStep('stop-life', async () => {
         const view = await life.viewState(checkedScope);
         if (view?.ok === false) return view;
@@ -3626,12 +3663,24 @@ export function createIntegrationService({
       verified.push({ id: 'autonomy', ok: au?.ok !== false && ['off', 'revoked'].includes(au?.authorization?.status) && au?.timerArmed !== true, status: au?.phase ?? 'unknown', detail: { phase: au?.phase ?? 'unknown', authorization: au?.authorization?.status ?? null, timerArmed: au?.timerArmed === true } });
       let gv = null; try { gv = await gProactive.view(checkedScope); } catch { gv = null; }
       verified.push({ id: 'g-proactive', ok: gv?.ok === true && ['off', 'stopped'].includes(gv?.phase) && (gv.reminders?.length ?? 0) === 0, status: gv?.phase ?? 'unknown', detail: { phase: gv?.phase ?? 'unknown', reminders: gv?.reminders?.length ?? null } });
+      if (gContact) {
+        let gcv = null; try { gcv = await gContact.status(checkedScope); } catch { gcv = null; }
+        verified.push({
+          id: 'g-contact', ok: gcv?.ok === true && ['off', 'stopped'].includes(gcv?.phase) && (gcv?.counts?.pending ?? 0) === 0,
+          status: gcv?.phase ?? 'unknown',
+          detail: {
+            phase: gcv?.phase ?? 'unknown', pending: gcv?.counts?.pending ?? null,
+            submitted: gcv?.counts?.submitted ?? null, unknown: gcv?.counts?.unknown ?? null,
+            note: 'unknown/submitted records are reported honestly and cannot be retracted by the plugin',
+          },
+        });
+      }
       let lv = null; try { lv = await life.viewState(checkedScope); } catch { lv = null; }
       verified.push({ id: 'life', ok: lv?.ok === true && (lv?.phase === 'off' || lv?.phase === 'revoked'), status: lv?.phase ?? 'unknown', detail: { phase: lv?.phase ?? 'unknown', authorization: lv?.authorization?.status ?? null } });
       const allActionsOk = results.every((entry) => entry.ok);
       const allVerifiedOk = verified.every((entry) => entry.ok);
       const status = allActionsOk && allVerifiedOk ? 'exited' : 'needs-review';
-      const stoppedLiveActivity = results.some((entry) => ['stop-heartbeat', 'stop-autonomy', 'stop-g', 'stop-life'].includes(entry.id)
+      const stoppedLiveActivity = results.some((entry) => ['stop-heartbeat', 'stop-autonomy', 'stop-g', 'stop-g-contact', 'stop-life'].includes(entry.id)
         && entry.ok && entry.detail?.alreadyOff !== true);
       const restoredAny = restores.some((entry) => (entry.reverted ?? 0) > 0);
       const idempotent = wasExited && status === 'exited' && !stoppedLiveActivity && !restoredAny;

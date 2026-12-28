@@ -1,66 +1,32 @@
 # Soulheart 文档导航
 
-**当前正式版：4.13.0（2026-12-28，B/D/E 手动基础体验，三项均为部分实现；R1 独立专项复审已关闭 P1/P2 两项发现，正式发布经负责人授权；RC2 基线真实 Host/UI 验收 V01/V04–V10 通过，V02/V03/V11 部分通过并披露限制；最终发布包与公开制品核对见包外最终发布回执）。上一正式版：4.12.0（2026-12-28，单 PA 引导整合，R1 四项 P1 已关闭）。更早正式版：4.11.1（DSH 0.3 / 0.4.0-rc.1 双版本兼容专项，仅增加兼容适配）。更早正式版：4.11.0（个体连续性、成长证据与模型迁移第一阶段，部分实现）、4.10.0（自主生活与跨模块协同第一阶段，部分实现）、4.9.1（文档一致性补丁）、4.9.0（J 知识第一阶段）、4.8.0（H 记忆第一阶段）、4.7.2、4.7.1、4.7.0、4.6.0、4.5.0 等。** **旧版本、阶段计划、独立审查与历史截图统一从[历史档案](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)进入（仅仓库，需联网）。**
+**当前公开稳定版：4.13.0（2026-12-28）。** 上一公开稳定版：4.12.0。**4.14.0 为本地候选，尚未正式发布。** 完整变更见 [CHANGELOG](../CHANGELOG.md)；4.12.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口只指向当前公开稳定版，4.14.0 候选资料单列如下。
 
 ## 快速开始
 
-- [项目 README](../README.md) · [English](../README.en.md) — 项目定位、最快安装路径与能力概览。
-- [4.13.0 用户指南（当前正式版）](4.13/4.13.0-user-guide.md) · [English](4.13/4.13.0-user-guide.en.md) — 睡眠与梦、小日子计划、纪念日的手动基础体验；旧数据只读、导出/导入与升级回退。
-- [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) · [English](4.13/4.13.0-release-notes.en.md) · [验证记录](4.13/4.13.0-verification.md) · [English](4.13/4.13.0-verification.en.md) — 4.13.0 正式版变化、验证方法、RC2 基线结果、R1 定向修复（V02/V03/V11 仍部分通过并披露限制）与包外最终发布回执说明。
-- [4.12.0 用户指南（上一正式版）](4.12/4.12.0-user-guide.md) · [English](4.12/4.12.0-user-guide.en.md) — 四段引导、保护旧鱼、许愿/分步回退、反馈与完整退出。
-- [4.12.0 Release Notes](4.12/4.12.0-release-notes.md) · [English](4.12/4.12.0-release-notes.en.md) · [验证记录](4.12/4.12.0-verification.md) — 上一正式版的变化、证据与未测边界。
-- [4.11.1 用户指南](4.11/4.11.1-user-guide.md) · [English](4.11/4.11.1-user-guide.en.md) — DSH 0.3→0.4 升级、备份与回退，以及继承的个体档案、成长、快照/导出、应用/回滚和应急恢复。
-- [4.11.1 Release Notes](4.11/4.11.1-release-notes.md) · [English](4.11/4.11.1-release-notes.en.md) · [验证记录](4.11/4.11.1-verification.md) — 本版兼容变更、证据与边界。
-- [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 0.3.0-rc.4 / rc.5、0.4.0-rc.1 的实测范围、版本声明和平台边界。
-- [4.11.0 用户指南（更早正式版）](4.11/4.11.0-user-guide.md) · [English](4.11/4.11.0-user-guide.en.md) — 更早正式版的个体档案、成长、快照/导出、应用/回滚、应急恢复与边界。
-- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) · [English](4.11/4.11.0-release-notes.en.md) · [验证记录](4.11/4.11.0-verification.md) — 更早正式版功能、证据与边界。
-- [4.10.0 用户指南（更早正式版）](4.10/4.10.0-user-guide.md) · [English](4.10/4.10.0-user-guide.en.md) — 更早正式版的安装、自主生活/许愿/权限、J 学习与边界。
-- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) · [English](4.10/4.10.0-release-notes.en.md) · [验证记录](4.10/4.10.0-verification.md) — 更早正式版功能、证据与边界。
-- [4.9.1 用户指南（更早正式版）](4.9/4.9.1-user-guide.md) · [English](4.9/4.9.1-user-guide.en.md) — 更早正式版的安装、J 与文档修正。
-- [4.9.1 Release Notes](4.9/4.9.1-release-notes.md) · [English](4.9/4.9.1-release-notes.en.md) · [验证记录](4.9/4.9.1-verification.md) — 更早正式版资料。
-- [4.8.0 用户指南](4.8/4.8.0-user-guide.md) · [English](4.8/4.8.0-user-guide.en.md) — 更早正式版的 H 记忆用法。
-- [Document Mode](document-mode.md) — 用完整提示词配置 DSH，无需安装 Soulheart 插件；可选使用，不承诺永久维护。
-- [双模式：插件版核心与可选文档版](dual-modes.md) — 产品定位、能力差异及各自验收；文档版不承诺永久维护。
+- [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。
+- [4.13.0 用户指南（当前稳定版）](4.13/4.13.0-user-guide.md) · [English](4.13/4.13.0-user-guide.en.md) — 安装、B/D/E 手动记录、使用引导、升级与回退。
+- [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) · [English](4.13/4.13.0-release-notes.en.md) · [验证记录](4.13/4.13.0-verification.md) · [English](4.13/4.13.0-verification.en.md) — 本版变化、证据与已披露限制。
+- [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 已声明版本、实测范围与平台边界。
+- [A–J 模块状态](a-h-module-status.md) — 实现阶段、真实授权、入口、默认值与限制。
+- [Document Mode](document-mode.md) — 把完整提示词交给 DSH 的可选用法；插件是核心维护路径，文档版不承诺永久维护。
+- [双模式：插件版核心与可选文档版](dual-modes.md) — 产品定位、能力差异与各自验收。
+- [本地状态工具](local-tools.md) — 本地文件 UI 与旧命令行工具；不启动 DSH 心跳。
+- [Credits / 作者与致谢](credits.md) · [English](credits.en.md) — 完整署名与致谢全文。
 
-**新读者阅读顺序**：先看 [README](../README.md)，再看 [4.13.0 用户指南（当前正式版）](4.13/4.13.0-user-guide.md) 了解 B/D/E 手动基础体验、旧数据保护与升级回退；上一正式版为 4.12.0，其四段引导、保护旧鱼、许愿/回退与退出见 [4.12.0 用户指南](4.12/4.12.0-user-guide.md)。永久删除不会自动清除已有备份或已导出的副本；所有写入仍须预览和确认；离线导出副本不能保证远程擦除。旧版 3.x 指南不在本页列出，已在历史档案中保留。
+## 4.14.0 候选（尚未正式发布）
 
-## 使用指南
+- [4.14.0 Release Notes（候选）](4.14/4.14.0-release-notes.md) · [English](4.14/4.14.0-release-notes.en.md) — 候选范围、通道语义、验证状态与已知边界。
+- [4.14.0 候选用户指南](4.14/4.14.0-user-guide.md) · [English](4.14/4.14.0-user-guide.en.md) — 工作区/会话确认、G 主动联系、H 记忆主体与视角、F 来源标注；候选安装命令仅指向本地测试。
+- [4.14.0 候选验证记录](4.14/4.14.0-verification.md) · [English](4.14/4.14.0-verification.en.md) — V02 Host 能力实证与 Phase-A 离线渲染说明；其余 V 项待 QA 汇总。
+- [4.14.0 Wiki 源快照（候选）](4.14/wiki-scope-and-status.md) — 仓库内候选快照，未修改远端 Wiki。
 
-- [4.13.0 用户指南（当前正式版）](4.13/4.13.0-user-guide.md) / [English](4.13/4.13.0-user-guide.en.md) — 手动睡眠与梦、小日子计划、纪念日、Guide 三条短句与表单、旧数据只读及 4.12.0 回退安全。
-- [4.13.0 Release Notes](4.13/4.13.0-release-notes.md) / [English](4.13/4.13.0-release-notes.en.md) — 4.13.0 正式版变化、兼容边界与发布状态。
-- [4.13.0 验证记录](4.13/4.13.0-verification.md) / [English](4.13/4.13.0-verification.en.md) — 验证方法、自动化与 RC2 基线真实 Host/UI 结果、R1 定向修复、V02/V03/V11 部分通过限制与包外最终发布回执说明。
-- [4.12.0 用户指南（上一正式版）](4.12/4.12.0-user-guide.md) / [English](4.12/4.12.0-user-guide.en.md) — 一个入口四段体验：初次使用、增量接入、许愿与反悔、退出；V01–V11 证据见验证记录。
-- [4.12.0 Release Notes](4.12/4.12.0-release-notes.md) / [English](4.12/4.12.0-release-notes.en.md) — 上一正式版变化、兼容边界与发布状态。
-- [4.12.0 验证记录](4.12/4.12.0-verification.md) / [English](4.12/4.12.0-verification.en.md) — 自动化、隔离 Host、UI、最终包证据与未验项。
-- [4.11.1 用户指南（更早正式版，中文）](4.11/4.11.1-user-guide.md) / [English](4.11/4.11.1-user-guide.en.md) — DSH 双版本升级/回退，以及继承的个体档案、成长证据、快照、分项回滚与应急恢复。
-- [4.11.1 Release Notes](4.11/4.11.1-release-notes.md) / [English](4.11/4.11.1-release-notes.en.md) — 本版兼容变更、升级/回退与未验项。
-- [4.11.1 验证记录](4.11/4.11.1-verification.md) / [English](4.11/4.11.1-verification.en.md) — C01–C10 证据、已验证边界与未验项。
-- [4.11.0 用户指南（更早正式版，中文）](4.11/4.11.0-user-guide.md) / [English](4.11/4.11.0-user-guide.en.md) — 更早正式版的个体档案、成长证据、快照、分项回滚与应急恢复。
-- [4.11.0 Release Notes](4.11/4.11.0-release-notes.md) / [English](4.11/4.11.0-release-notes.en.md) — 更早正式版说明、升级/回退与未验项。
-- [4.11.0 验证记录](4.11/4.11.0-verification.md) / [English](4.11/4.11.0-verification.en.md) — 更早正式版 V01–V12 证据、已验证边界与未验项。
-- [4.10.0 用户指南（更早正式版，中文）](4.10/4.10.0-user-guide.md) / [English](4.10/4.10.0-user-guide.en.md) — 更早正式版的自主生活、许愿、权限、J 学习与回退。
-- [4.9.1 用户指南（更早正式版）](4.9/4.9.1-user-guide.md) / [English](4.9/4.9.1-user-guide.en.md) — 更早正式版的安装、J 与文档修正。
-- [4.10.0 Release Notes](4.10/4.10.0-release-notes.md) / [English](4.10/4.10.0-release-notes.en.md) — 更早正式版功能、证据与边界。
-- [4.10.0 验证记录](4.10/4.10.0-verification.md) / [English](4.10/4.10.0-verification.en.md) — 更早正式版 V01–V12 证据、已验证边界与未验项。
-- [4.9.1 Release Notes](4.9/4.9.1-release-notes.md) / [English](4.9/4.9.1-release-notes.en.md) · [4.9.1 验证记录](4.9/4.9.1-verification.md) — 更早正式版资料。
-- [4.9.0 用户指南](4.9/4.9.0-user-guide.md) / [English](4.9/4.9.0-user-guide.en.md) — 更早正式版的 J 功能指南。
-- [4.9.0 Release Notes](4.9/4.9.0-release-notes.md) / [English](4.9/4.9.0-release-notes.en.md) — 历史发布资料。
-- [4.9.0 验证记录](4.9/4.9.0-verification.md) / [English](4.9/4.9.0-verification.en.md) — 历史验证资料。
-- [4.8.0 用户指南（更早正式版）](4.8/4.8.0-user-guide.md) / [English](4.8/4.8.0-user-guide.en.md) — 更早正式版的 H 记忆、权限与数据回退。
-- [4.8.0 Release Notes](4.8/4.8.0-release-notes.md) / [English](4.8/4.8.0-release-notes.en.md) — 历史发布资料。
-- [4.8.0 验证记录](4.8/4.8.0-verification.md) / [English](4.8/4.8.0-verification.en.md) — 历史验证资料。
-- [4.7.2 用户指南](4.7/4.7.2-user-guide.md) · [English](4.7/4.7.2-user-guide.en.md) · [4.7.2 Release Notes](4.7/4.7.2-release-notes.md) — 历史发布资料。
-- [4.7.1 用户指南](4.7/4.7.1-user-guide.md) · [English](4.7/4.7.1-user-guide.en.md) · [4.7.1 Release Notes](4.7/4.7.1-release-notes.md) — 历史发布资料。
-- [4.7.0 用户指南](4.7/4.7.0-user-guide.md) · [English](4.7/4.7.0-user-guide.en.md) · [4.7.0 Release Notes](4.7/4.7.0-release-notes.md) — 历史发布资料。
-- [4.6.0 用户指南（更早正式版）](4.6/4.6.0-user-guide.md) · [English](4.6/4.6.0-user-guide.en.md) · [4.6.0 Release Notes](4.6/4.6.0-release-notes.md) 等历史发布资料仍保留原路径。
-- [Credits / 作者与致谢](credits.md) / [English](credits.en.md) — 贡献与署名。
-- [A–J 模块状态](a-h-module-status.md) — 实现阶段与启用、授权、运行状态的区别；H 与 J 为部分实现。
+候选文档不构成稳定版承诺；公开稳定版的安装、Release、npm 与当前稳定版指南仍指向 4.13.0。
 
 ## 数据与安全
 
-- [4.13.0 用户指南（当前正式版）](4.13/4.13.0-user-guide.md) 说明 B/D/E 手动记录、旧 `rhythm.json` 字段只读、本机导出/导入、4.12.0 升级回退安全与备份；[4.12.0 用户指南（上一正式版）](4.12/4.12.0-user-guide.md) 说明引导、保护旧鱼、许愿与分项回退、反馈和完整退出；[4.11.1 用户指南](4.11/4.11.1-user-guide.md) 说明 DSH 升级、备份、回退、工作区身份绑定，以及继承的个体档案、成长、开放导出、逐项回滚和应急恢复；[4.11.0 用户指南](4.11/4.11.0-user-guide.md) 与更早指南保留为历史资料。
-- [Document Mode](document-mode.md) — 按愿望生成运行规则并记录本轮任务归属。另见[本地状态工具](local-tools.md)。
-- [A–J 模块状态](a-h-module-status.md) — 读取失败时保留未知，不推断为未启用。
+- 所有写入都须先预览、确认；永久删除不会自动清除已有备份或已导出的副本，离线导出副本不能保证远程擦除。详见当前稳定版用户指南与模块状态页。
+- 读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权。A–J 的实现、启用、授权、运行是四个独立事实；Dashboard 只是只读摘要。
 - 本包不包含凭据、真实用户状态或 QA 私有材料；请勿把私人 `h-memory` 数据库、`rhythm.json`、任务 id、会话或密钥提交到公开位置。
 
 ## 开发者中心
@@ -68,14 +34,35 @@
 - [开放协议](../protocol/README.md) — 共享 Schema、模块定义和扩展规范。
 - [A–J 模块状态](a-h-module-status.md) · [Versioning](versioning.md) · [Publishing](publishing.md)
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
-- [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口与图片规则。
-- [4.11.1 验证记录](4.11/4.11.1-verification.md) / [English](4.11/4.11.1-verification.en.md) — 本版 C01–C10 兼容验收与边界；[4.11.0 验证记录](4.11/4.11.0-verification.md) 保留更早正式版证据。
-- [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) / [English](../maintenance/dsh-compatibility-matrix.en.md) — 各 DSH 版本的声明、真实 Host 证据与未测项。
-- [Wiki 当前快照（4.13.0 正式版）](4.13/wiki-scope-and-status.md) — 仓库内当前 Wiki 源快照（未修改远端 Wiki）；[4.12.0 上一正式版快照](4.12/wiki-scope-and-status.md)、[4.11.1 快照](4.11/wiki-scope-and-status.md)、[4.10 快照](4.10/wiki-scope-and-status.md)、[4.9 历史快照](4.9/wiki-scope-and-status.md)、[4.8 历史快照](4.8/wiki-scope-and-status.md) 与更早快照保留。
+- [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
+- [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
+- [Wiki 当前快照（4.13.0 稳定版）](4.13/wiki-scope-and-status.md) — 仓库内源快照，未修改远端 Wiki；历史版本快照保留在各自版本目录。
+- 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
+
+## 历史版本
+
+<details>
+<summary>展开 4.12.0 及更早的指南、Release Notes 与验证记录（按版本从新到旧）</summary>
+
+| 版本 | 用户指南 | Release Notes | 验证记录 |
+| --- | --- | --- | --- |
+| 4.12.0 | [中](4.12/4.12.0-user-guide.md) · [EN](4.12/4.12.0-user-guide.en.md) | [中](4.12/4.12.0-release-notes.md) · [EN](4.12/4.12.0-release-notes.en.md) | [中](4.12/4.12.0-verification.md) · [EN](4.12/4.12.0-verification.en.md) |
+| 4.11.1 | [中](4.11/4.11.1-user-guide.md) · [EN](4.11/4.11.1-user-guide.en.md) | [中](4.11/4.11.1-release-notes.md) · [EN](4.11/4.11.1-release-notes.en.md) | [中](4.11/4.11.1-verification.md) · [EN](4.11/4.11.1-verification.en.md) |
+| 4.11.0 | [中](4.11/4.11.0-user-guide.md) · [EN](4.11/4.11.0-user-guide.en.md) | [中](4.11/4.11.0-release-notes.md) · [EN](4.11/4.11.0-release-notes.en.md) | [中](4.11/4.11.0-verification.md) · [EN](4.11/4.11.0-verification.en.md) |
+| 4.10.0 | [中](4.10/4.10.0-user-guide.md) · [EN](4.10/4.10.0-user-guide.en.md) | [中](4.10/4.10.0-release-notes.md) · [EN](4.10/4.10.0-release-notes.en.md) | [中](4.10/4.10.0-verification.md) · [EN](4.10/4.10.0-verification.en.md) |
+| 4.9.1 | [中](4.9/4.9.1-user-guide.md) · [EN](4.9/4.9.1-user-guide.en.md) | [中](4.9/4.9.1-release-notes.md) · [EN](4.9/4.9.1-release-notes.en.md) | [中](4.9/4.9.1-verification.md) · [EN](4.9/4.9.1-verification.en.md) |
+| 4.9.0 | [中](4.9/4.9.0-user-guide.md) · [EN](4.9/4.9.0-user-guide.en.md) | [中](4.9/4.9.0-release-notes.md) · [EN](4.9/4.9.0-release-notes.en.md) | [中](4.9/4.9.0-verification.md) · [EN](4.9/4.9.0-verification.en.md) |
+| 4.8.0 | [中](4.8/4.8.0-user-guide.md) · [EN](4.8/4.8.0-user-guide.en.md) | [中](4.8/4.8.0-release-notes.md) · [EN](4.8/4.8.0-release-notes.en.md) | [中](4.8/4.8.0-verification.md) · [EN](4.8/4.8.0-verification.en.md) |
+| 4.7.2 | [中](4.7/4.7.2-user-guide.md) · [EN](4.7/4.7.2-user-guide.en.md) | [中](4.7/4.7.2-release-notes.md) · [EN](4.7/4.7.2-release-notes.en.md) | [中](4.7/4.7.2-verification.md) · [EN](4.7/4.7.2-verification.en.md) |
+| 4.7.1 | [中](4.7/4.7.1-user-guide.md) · [EN](4.7/4.7.1-user-guide.en.md) | [中](4.7/4.7.1-release-notes.md) · [EN](4.7/4.7.1-release-notes.en.md) | [中](4.7/4.7.1-verification.md) · [EN](4.7/4.7.1-verification.en.md) |
+| 4.7.0 | [中](4.7/4.7.0-user-guide.md) · [EN](4.7/4.7.0-user-guide.en.md) | [中](4.7/4.7.0-release-notes.md) · [EN](4.7/4.7.0-release-notes.en.md) | [中](4.7/4.7.0-verification.md) · [EN](4.7/4.7.0-verification.en.md) |
+| 4.6.0 | [中](4.6/4.6.0-user-guide.md) · [EN](4.6/4.6.0-user-guide.en.md) | [中](4.6/4.6.0-release-notes.md) · [EN](4.6/4.6.0-release-notes.en.md) | [中](4.6/4.6.0-verification.md) · [EN](4.6/4.6.0-verification.en.md) |
+| 4.5.0 | [中](4.5/4.5.0-user-guide.md) · [EN](4.5/4.5.0-user-guide.en.md) | [中](4.5/4.5.0-release-notes.md) · [EN](4.5/4.5.0-release-notes.en.md) | [中](4.5/4.5.0-verification.md) · [EN](4.5/4.5.0-verification.en.md) |
+
+</details>
 
 ## 历史档案
 
-- [历史档案索引](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)（仅仓库，需联网）— 4.4.1 及更早的指南、Release Notes、验证记录、阶段计划、独立审查与历史截图；4.4.1 仍从 [4.4 目录](4.4/4.4.1-user-guide.md)直接访问。
-- [4.3.1 及更早的完整 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）— 完整历史全文；主 [CHANGELOG](../CHANGELOG.md) 保留 4.13.0（当前正式版）、4.12.0、4.11.1、4.11.0、4.10.0、4.9.1、4.9.0、4.8.0、4.7.2 及近期记录。
-- 历史证据保留在仓库的 `docs/evidence/`；不随安装包分发。
-- 需要离线操作时，只依赖本页“快速开始 / 使用指南 / 数据与安全”列出的文档；历史档案需要网络访问。
+- [历史档案索引](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/history/README.md)（仅仓库，需联网）— 4.4.1 及更早的指南、Release Notes、验证记录、阶段计划、独立审查与历史截图；4.4.1 仍可从 [4.4 目录](4.4/4.4.1-user-guide.md) 直接访问。
+- [4.3.1 及更早的完整 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）— 完整历史全文；主 [CHANGELOG](../CHANGELOG.md) 保留 4.13.0 起的完整记录。
+- 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发；离线操作时只依赖本页“快速开始 / 数据与安全”列出的文档。

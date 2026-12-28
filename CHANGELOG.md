@@ -6,7 +6,7 @@
 
 ## [4.14.0] - 2026-12-28
 
-> **本地候选，尚未正式发布；当前公开稳定版仍为 4.13.0。** 本版候选聚焦工作区/会话确认、获得许可后的主动联系与真正可以选择不行动、记忆中的主体与视角、F 日记来源标注，以及首页和文档治理。未 push、未打 tag、未发布 npm/GitHub Release；候选能力不构成稳定版承诺。最终 QA 与正式化结果见包外回执及 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md)。
+> **本地候选，尚未正式发布；当前公开稳定版仍为 4.13.0。** 本版候选聚焦工作区/会话确认、获得许可后的主动联系与真正可以选择不行动、记忆中的主体与视角、F 日记来源标注，以及首页和文档治理。未 push、未打 tag、未发布 npm/GitHub Release；候选能力不构成稳定版承诺。功能 QA 结果见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md)；最终 docs-only 重打包、差异复审与发布回执仍待完成。
 
 ### Added
 
@@ -23,15 +23,19 @@
 
 ### Verification
 
-- V02 Host 能力已在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的隔离环境中核实（报告位于候选工作区 `research/dsh-native-040/REPORT.md`、`research/dsh-native-035/REPORT.md`）；这是 Host 能力实证，不是 V03 产品验收。
-- Phase-A 离线首页/文档渲染报告 `evidence/v11-offline-home/RENDER-REPORT.md` 为 **37/37** 通过，但快照是预 4.14 文档、当时包版本仍为 4.13.0，且不是 GitHub 线上页面；最终 4.14.0 文档需要重新渲染。
-- V01、V03–V10、V12 待 root/QA 汇总；本版本条目不提前记为通过。没有获批的免凭据本地 LLM；Q510 的真实模型回复采样、真实上下文压缩与真实跨模型迁移未验证，不使用摘要/合成夹具代替。
+- 功能 QA（2026-12-28，隔离环境）被测代码提交 `5e9e5c0`，代码制品 `dsh-whale-soulheart-4.14.0.tgz` 为 283 文件、2,650,614 字节，SHA-256 `CB7F9FCEDB28FE881B09916362F2DAC4CC3CF00B8F17E4E2554B7B488447AB5C`；完整回执为候选工作区 `qa/CANDIDATE-QA-RECEIPT.md`。该制品不是最终 docs-only 发布包；root 将在本轮文档状态回填后重新打包并生成最终回执。
+- V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过：插件页关闭、无用户先发言，真实 A 心跳后目标会话恰好一条来源为 `soulheart-proactive` 的 user-role 上下文/回合触发通知（文本 `QA heartbeat greeting`），对照会话零条；目标确定性模型单独产生助手回复 `QA_LOCAL_OK` 并单独计数；G 回执 `delivered`/`inbox-accepted`/`flushed=true`/`meaning=inbox-persisted`，只证明收件箱持久化。
+- V01 在 0.4 的真实 Host 通过（默认目录夹具报 `workspace-directory-unmatched`，该子例只由 Host 单测覆盖）；V04 仅在 0.4 以合成隐藏 QA provider 通过（`rest`/`invalid`/`blank`，`decide=1`/`generate=0`，零通知/事件/助手回复/G 投递）；V10 在 0.4 完成 4.13.0 → 候选 → 4.13.0 → 候选往返，旧记录可读、旧 G 授权不迁移、升级后新联系 `phase=off`、重新升级再次未绑定，备份恢复分支未触发，目标/对照会话计数不变且无新通知。V01/V04/V10 与 V05–V11 的 Host/UI 专项未在 0.3.0-rc.5 上单独运行（V03 两版本通过）。
+- V05/V06/V07 为限定通过：Q501 默认/正负示例/撤销/记录位于服务/Host RPC/静态 UI 测试，未做真实浏览器 Q501 应用；V06 为合成账本/服务测试，未做真实 Host 故障注入/重启可靠性运行；V07 的 B/C/H/J 来源预览经 Host RPC 实际执行并带标签、F/E 回归通过，但真实浏览器候选提交未运行，Q497 跨 lane 仲裁仍披露。V08/V09 在确定性服务/Host 范围内通过。
+- V11 本地通过：`evidence/v11-offline-home-final/RENDER-REPORT.md` 为 **77/77 grouped、224/224 raw、51 张截图、0 失败**（不是 GitHub 线上页面）；真实 Edge/CDP 在 0.4.0-rc.1 完成中英文、390px、纯键盘工作区/会话确认（Host `diaryContext` 核对）与纯键盘 Pause + Confirm（Host `gContact.status.phase=paused`），未武装原生发送；G 策略设置经 RPC，未覆盖停止联系短句。本轮状态回填后由 root 重新渲染最终文档；GitHub 线上页面未验证。
+- V12 代码制品预检完成：代码提交 `5e9e5c0` 上 `npm run check` **849/849**（`evidence/15-full-check-after-provider-fix.log`）；`npm pack --dry-run`、实际打包与 tgz `npm publish --dry-run` 退出 0。本轮仅回填文档状态；最终 docs-only 重打包、最终 tarball 身份与发布回执待 root。
+- 没有获批的免凭据本地 LLM；Q510 的真实模型回复采样、真实上下文压缩与真实跨模型迁移未验证，不使用摘要/合成夹具代替。
 
 ### Candidate limits
 
 - QQ、微信、飞书等真实外部通道未接入；原生会话通知不是助手回复，无已读回执、无撤回保证；目标侧助手回复依赖目标模型。
 - 真实隐藏模型决策/内容提供者未接入或未获批；规则回退不等同于模型自主判断。Q501 评价只收明确本地输入；Q503/Q504 不保存私人想法，未暴露的 Host 输入/思考信号无法观测。
-- H/F 的完整知识库、真实模型措辞、真实上下文压缩、云同步与远程擦除未接入或未验证；4.13.0↔4.14.0 候选的 V10 升级/回退往返尚未完成。
+- H/F 的完整知识库、真实模型措辞、真实上下文压缩、云同步与远程擦除未接入或未验证；V10 升级/回退往返只在 DSH 0.4.0-rc.1 上完成（备份恢复分支未触发），0.3.0-rc.5 未单独跑；V05–V07 保留限定通过边界。
 - DSH 兼容声明仍为 `^0.3.0-rc.4 || 0.4.0-rc.1`（Node.js ≥22）；rc.4 保留但本版未重跑，其他 0.4 版本与非 Windows 平台未验证。Q424 保持 P00；不启动 4.15 或 5.0。
 
 ## [4.13.0] - 2026-12-28

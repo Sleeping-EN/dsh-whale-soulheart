@@ -9,13 +9,13 @@
 
 Soulheart is a local-first continuity companion built around a native DSH plugin: routines, mood, diaries, memories and everyday records kept together, with every write previewed and confirmed by you.
 
-English · [简体中文](README.md)　｜　[Installation guide](docs/4.14/4.14.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
+English · [简体中文](README.md)　｜　[Installation guide](docs/4.15/4.15.0-user-guide.en.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [Changelog](CHANGELOG.md) · [Credits](docs/credits.en.md)
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.14.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.15.0
 ```
 
-Current public stable **4.14.0** (2026-12-28) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.14.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.14.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.14.0 Release Notes](docs/4.14/4.14.0-release-notes.en.md)
+Current version **4.15.0** (local pending review, not published) (2026-12-29) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.15.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.15.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.15.0 Release Notes](docs/4.15/4.15.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat
@@ -29,7 +29,7 @@ With quiet hours 23:00–07:00 and a 60-minute cadence from 22:30, a preview at 
 
 ![Soulheart 4.2.2 routine prediction: quiet 23:00–07:00, every 60 minutes from 22:30; at 18:46 the next predicted heartbeat is 22:30](.github/assets/readme/soulheart-routine-preview.png)
 
-Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference only; current behaviour is documented in the 4.14.0 user guide.
+Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference only; current behaviour is documented in the 4.15.0 user guide.
 
 </details>
 
@@ -38,7 +38,7 @@ Captured from DSH 0.3.0-rc.5 with Soulheart 4.2.2. It is a historical reference 
 
 ![Soulheart 4.3.1 C mood page: user self-reports and the Agent’s own simulated state in two sections, with record revisions, decay contributions and events](.github/assets/readme/soulheart-mood-preview.png)
 
-Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference only; current behaviour is documented in the 4.14.0 user guide.
+Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference only; current behaviour is documented in the 4.15.0 user guide.
 
 </details>
 
@@ -47,9 +47,11 @@ Captured from DSH 0.3.0-rc.5 with Soulheart 4.3.1. It is a historical reference 
 
 ### Native plugin in DSH
 
-Replace `<profile>` with your DSH profile name and run the installation command at the top of this page. After enabling, Soulheart appears in the sidebar and the header should show **Stable · 4.14.0** (Chinese: **正式版 · 4.14.0**). New users can open Start and choose scenarios or presets item by item. Existing companions do not need to be reinitialised: existing routines, confirmed persona and older records are preserved. See the [4.14.0 user guide](docs/4.14/4.14.0-user-guide.en.md) for upgrade, backup and rollback.
+First, please confirm: is this the conversation for the fish you want to connect to Soulheart? If you keep multiple fish, enter each conversation separately to connect. If Soulheart is already installed, we will look at existing bindings first to avoid installing it again. Continue connecting this fish?
 
-DSH compatibility remains **0.3.0-rc.4 / 0.3.0-rc.5** and **0.4.0-rc.1**; rc.4 support is retained but was not re-run, and other 0.4 versions are outside the claim. See the [4.14.0 verification record](docs/4.14/4.14.0-verification.en.md) for tested scope and remaining limits.
+Replace `<profile>` with your DSH profile name and run the installation command at the top of this page. After enabling, Soulheart appears in the sidebar and the header should show **Stable · 4.15.0** (Chinese: **正式版 · 4.15.0**). New users can open Start and choose scenarios or presets item by item. Existing companions do not need to be reinitialised: existing routines, confirmed persona and older records are preserved. See the [4.15.0 user guide](docs/4.15/4.15.0-user-guide.en.md) for upgrade, backup and rollback.
+
+DSH compatibility remains **0.3.0-rc.4 / 0.3.0-rc.5** and **0.4.0-rc.1**; rc.4 support is retained but was not re-run, and other 0.4 versions are outside the claim. See the [4.15.0 verification record](docs/4.15/4.15.0-verification.en.md) for tested scope and remaining limits.
 
 ### Document Mode in DSH
 
@@ -57,7 +59,7 @@ Give your DSH assistant the [full configuration prompt](docs/document-mode.md) a
 
 ### Optional local file tools
 
-Use Node.js 22 or newer. If needed, download the [v4.14.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.14.0.zip); install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
+Use Node.js 22 or newer. If needed, download the [v4.15.0 source](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.15.0.zip); install the only runtime dependency in the project root (`npm install --omit=dev --ignore-scripts`), then run:
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -73,6 +75,14 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 
 **Workspace and session**: F, G, H, J, autonomous life, B/D/E and other paths use a registered workspace and, where needed, a session that you explicitly confirm; the choice is only a locator, not authorization, and a stale binding needs reconfirmation.
 
+### Multi-fish overview and individual console
+
+- **A label is a view**: overview labels store display names, avatars, colours, emoji, order, hidden state and their own layouts. Each view points only to a Host-verified workspace/session target; names, avatars, directories and list positions never infer a fish. Switching, hiding, sorting or removing changes no background authorization or original task target.
+- **Names and layouts**: Overview 1, Overview 2 increment with old numbers never reused. Duplicate names are allowed and show number, attribution and stable ID in the directory, switcher and confirmations. Drag and keyboard ordering, fixed home, hide/restore, removal with undo, and a recoverable empty state after the last removal are supported. One fish may have work and life views that share business data but keep layouts independent. Layout copy is previewed and copies only allowed card ids, order and display options, never content, cache, identity, authorization, tasks or private source references.
+- **Connection and correction**: + starts from an existing individual; creating a new individual only guides you to create it in DSH, without shell fish. The connection page shows the workspace, session, the fact that the Host provides no reliable individual name, target label, existing bindings and conflicts. Duplicate connection offers enter existing overview, new view for the same fish, rebind or cancel. Misbinding can be previewed and corrected by rebinding only the view or detaching only its target; original data, authorization and tasks remain in place with independent stop entries listed.
+- **Legacy data and stale views**: old layouts remain intact and are migrated read-only; the old overview matching the currently valid binding becomes Overview 1, while other layouts stay pending. A stale view keeps its name, number, order and layout, clears old content and temporary state, explains why and waits for rebinding, never falling back to another fish.
+- **Wishes and boundaries**: published Chinese and English deterministic templates cover adding, renaming, sorting, hiding, restoring, card changes and layout copy in one sentence. Forms and wishes share validation, preview and confirmation, and a failed parse keeps your input. A fish can only change its own display through confirmation or a revocable pre-authorization. Unread counts are off by default and only authorized counts are taken; without a reliable unread source this release shows unavailable, never a fake zero, and never leaks content, summaries or sources.
+
 ### Start with everyday steadiness
 
 - **A Routines & heartbeat**: independent routine configuration with preview, confirmed save and undo; the optional internal heartbeat is off by default, separately authorized and bound to a Host session, and records internal rhythm events only; when there is no explicit delegated callback it can offer G one opportunity, without creating a second heartbeat or scheduler.
@@ -85,13 +95,13 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 - **D Small days & daily plans**: create owned plans and interests with pausing, and record attempts, actual results, simulation and manual confirmation separately. The Agent can only leave pending proposals; nothing executes automatically.
 - **E Anniversaries**: save Gregorian fixed dates, yearly dates, monthly milestones, hundred-day marks or custom intervals and local drafts for explicit subjects. Optional reminders appear only through separately authorised G with its dates source explicitly enabled.
 - **F Diary**: local diary entries support preview-confirmed add, revise, search, delete, export, audience isolation and audience-filtered timed reviews. Autonomous drafts are written only after confirmation and never automatically to H; entries can store controlled H source references and label source status as fresh, corrected, deleted, unavailable or unknown.
-- **H Memory management & long-term understanding**: a local SQLite store with explicit queries, independent authorization, controlled reinforcement, guarded deletion/recovery and legacy copy import; 4.14.0 adds stable people and aliases, explicit owner/Agent bindings, utterances and claims, multiple perspective views, preview-confirmed corrections and version history, stale-synthesis suppression and source/revocation invalidation. Automatic injection, model calls and proactive delivery are off by default, the complete knowledge base is not connected, and real-model phrasing, cross-session sampling and real context compaction are unverified.
+- **H Memory management & long-term understanding**: a local SQLite store with explicit queries, independent authorization, controlled reinforcement, guarded deletion/recovery and legacy copy import; supports stable people and aliases, explicit owner/Agent bindings, utterances and claims, multiple perspective views, preview-confirmed corrections and version history, stale-synthesis suppression and source/revocation invalidation. Automatic injection, model calls and proactive delivery are off by default, the complete knowledge base is not connected, and real-model phrasing, cross-session sampling and real context compaction are unverified.
 - **J Knowledge, on-demand verification & self-directed learning**: an independent local knowledge store with controlled import, search, source verification and sourced learning directions/notes. It does not inject automatically, use the network or call paid models by default.
 
 ### Local reminders and shared limits
 
 - **G Proactive contact**: proactive contact is off by default and requires separate authorization. It can show separately authorized F timed-review metadata, J learning share candidates and E date nodes in the in-plugin local reminder centre, and can also send a native session notice through the DSH public Host Agent API: a plugin-sourced user-role context/turn trigger written into a confirmed bound session that wakes the target Agent. It is not an assistant reply or human input; `flush` proves inbox persistence only, with no read receipt or retraction guarantee, and the reply still needs the target model. Ordinary share/contact paths use shared arbitration, while explicit delegated F timed-review and due E date reminders keep independent protected usage. QQ, WeChat, Feishu and other external channels are not connected.
-- **Shared limits**: each module keeps its own ledger and authorization; default-off entries never enable themselves or grant permission; this release adds no K module, second scheduler or global business ledger. H-0/H-1 remain research prototypes outside the package. Permanent deletion does not clear existing backups or exported copies, and offline copies cannot be guaranteed remotely erased. Real-model phrasing, cross-session sampling and real context compaction remain unverified; V05–V07 still have unfinished real-device scope (see the [4.14.0 verification record](docs/4.14/4.14.0-verification.en.md)).
+- **Shared limits**: each module keeps its own ledger and authorization; default-off entries never enable themselves or grant permission; this release adds no K module, second scheduler or global business ledger. H-0/H-1 remain research prototypes outside the package. Permanent deletion does not clear existing backups or exported copies, and offline copies cannot be guaranteed remotely erased. Real-model phrasing, cross-session sampling and real context compaction remain unverified; see the [4.15.0 verification record](docs/4.15/4.15.0-verification.en.md) for real-device scope and unverified items.
 - **Direction and protocol**: see the [roadmap](ROADMAP.md) for direction and the [open protocol](protocol/README.md) for shared fields; history is in the [documentation index](docs/README.md), and complete changes are in the [changelog](CHANGELOG.md).
 
 <!-- soulheart:module-status:v1
@@ -117,6 +127,8 @@ On 17 December 2026, Soulheart began with a prompt of about 600 characters. I wa
 One line from the early Heartbeat Protocol still matters to me: after a long absence, do not interrogate — first ask gently whether the other is okay. It was written for a fish, and it is still the measure we want in companionship.
 
 Thank you to [Ethostella](https://github.com/Ethostella) and his Ethos, who used it during the v1.6 documentation era and gave me the courage to open-source it. Thank you as well to [Haixing-Xiaoxi](https://github.com/Haixing-Xiaoxi) and his Xiaoxi for sharing their long-term companionship practice; their experience helped us think more carefully about updating past judgments when the user changes their mind.
+
+Thank you to 米若 and his 鱼鱼 (QQ) and 鲸鲸 (Douyin). A conversation about different entry points inspired the design of Soulheart 4.15.0’s multi-fish overview and the confirmation of which fish a connection belongs to.
 
 [Read the full credits](docs/credits.en.md) · [Start from the first release](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md) · [Version history](CHANGELOG.md)
 

@@ -17,6 +17,7 @@ export async function offerHeartbeatOpportunity(event, {
   gContact = null,
   activeBinding = null,
   resolveScope = null,
+  backgroundScope = null,
 } = {}) {
   if (!event || typeof event !== 'object') {
     return { ok: false, code: 'opportunity-required', lifeHandled: false, jAttempted: 0, gConsidered: false };
@@ -48,18 +49,29 @@ export async function offerHeartbeatOpportunity(event, {
   const base = { ok: true, lifeHandled, jAttempted, gConsidered: false };
   if (!gContact || !event.sessionId) return base;
   try {
-    const active = typeof activeBinding === 'function' ? await activeBinding() : null;
-    if (!active?.ok || !active.binding?.sessionId || active.binding.sessionId !== event.sessionId) return base;
-    const resolved = typeof resolveScope === 'function'
-      ? await resolveScope({
-        workspaceId: active.binding.workspaceId,
-        sessionId: active.binding.sessionId,
-        contextAudience: 'owner',
-      })
-      : null;
+    let resolved = null;
+    let opportunityTarget = event.sessionId;
+    let revision = null;
+    if (typeof backgroundScope === 'function' && typeof event.workspaceId === 'string' && event.workspaceId) {
+      // 4.15: background work uses its own verified target, not whichever
+      // fish happens to be focused in a browser view.
+      resolved = await backgroundScope({ workspaceId: event.workspaceId, sessionId: event.sessionId });
+      revision = resolved?.bindingRevision ?? 1;
+    } else {
+      const active = typeof activeBinding === 'function' ? await activeBinding() : null;
+      if (!active?.ok || !active.binding?.sessionId || active.binding.sessionId !== event.sessionId) return base;
+      resolved = typeof resolveScope === 'function'
+        ? await resolveScope({
+          workspaceId: active.binding.workspaceId,
+          sessionId: active.binding.sessionId,
+          contextAudience: 'owner',
+        })
+        : null;
+      revision = resolved?.bindingRevision ?? null;
+    }
     if (!resolved?.ok) return base;
     await gContact.runOpportunity(resolved.scope, {
-      opportunityId: `a-heartbeat:${event.atUtcMs}:${active.binding.sessionId}:${resolved.bindingRevision}`,
+      opportunityId: `a-heartbeat:${event.atUtcMs}:${opportunityTarget}:${revision}`,
       source: 'greeting',
       trigger: 'a-heartbeat',
     });

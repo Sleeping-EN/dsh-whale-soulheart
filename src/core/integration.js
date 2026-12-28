@@ -405,8 +405,8 @@ export const ADOPTION_RESPONSIBILITY_OPTIONS = deepFreeze([
 
 export const OFFICIAL_INSTALL_STEPS = deepFreeze({
   shortPrompt: {
-    zh: '请读 DeepSeek Harness 官方文档的插件安装说明，先用隔离 profile 检查兼容与官方安装命令，再帮我在这个 profile 安装 Soulheart。不要替换我的现有 profile，也不要删除已有数据。',
-    en: 'Read DeepSeek Harness’s official plugin installation documentation, check compatibility and the official install command in an isolated profile first, then help me install Soulheart in that profile. Do not replace my existing profile or delete existing data.',
+    zh: '请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。请读 DeepSeek Harness 官方文档的插件安装说明，先用隔离 profile 检查兼容与官方安装命令，再帮我在这个 profile 安装 Soulheart。不要替换我的现有 profile，也不要删除已有数据。',
+    en: 'First, please confirm: is this the conversation for the fish you want to connect to Soulheart? If you keep multiple fish, enter each conversation separately to connect. If Soulheart is already installed, we will look at existing bindings first to avoid installing it again. Read DeepSeek Harness’s official plugin installation documentation, check compatibility and the official install command in an isolated profile first, then help me install Soulheart in that profile. Do not replace my existing profile or delete existing data.',
   },
   postInstallPrompt: {
     zh: 'Soulheart 已安装在这个 profile。请打开 Soulheart 的“引导/开始使用”说明如何确认版本和插件已加载；我不会授权任何后台活动。',

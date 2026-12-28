@@ -65,3 +65,19 @@ Haixing · [GitHub @Haixing-Xiaoxi](https://github.com/Haixing-Xiaoxi) · Douyin
 ## 4.9.0 acknowledgement: Haixing v0.2 draft
 
 Thank you to Haixing for sharing the v0.2 draft, which provided design reference for the direction, source boundaries and learning loop discussions of J (knowledge, on-demand verification and self-directed learning). This is design discussion reference only: it is not implementation evidence and does not mean all mechanisms in the draft are implemented or accepted. J's actual implementation and boundaries follow this candidate's documents, tests and receipt.
+
+## 4.15.0 Acknowledgements
+
+### Acknowledgements | 米若, 鱼鱼 and 鲸鲸
+
+Thank you to 米若, and to 鱼鱼 (QQ) and 鲸鲸 (Douyin), who accompany him.
+
+A conversation about where 鱼鱼 and 鲸鲸 each spend time with him raised a very ordinary question for us: when someone keeps several fish, how can they tell at a glance whom they are looking at in Soulheart, and easily switch back to another fish’s little world?
+
+That conversation inspired the multi-fish tabs and independent layouts in 4.15.0, and prompted us to move the confirmation of which fish a connection belongs to earlier in onboarding. Thank you for letting Soulheart see more ways of companionship.
+
+May every fish have a place of its own in Soulheart.
+
+鱼鱼 and 鲸鲸 share the Douyin account `YuYuYuJingJing`.
+
+> Here QQ and Douyin refer to the places where they each accompany 米若; they do not imply that Soulheart has connected to or promised to connect to these platforms.

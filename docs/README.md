@@ -1,12 +1,12 @@
 # Soulheart 文档导航
 
-**当前公开稳定版：4.14.0（2026-12-28）。** 上一公开稳定版：4.13.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.13.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前公开稳定版。
+**当前版本：4.15.0（2026-12-29；本地待审，未发布）。** 上一正式版：4.14.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.14.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式化版本。
 
 ## 快速开始
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。
-- [4.14.0 用户指南（当前稳定版）](4.14/4.14.0-user-guide.md) · [English](4.14/4.14.0-user-guide.en.md) — 安装、工作区与会话确认、G 主动联系、H 记忆与 F 来源标注、升级与回退。
-- [4.14.0 Release Notes](4.14/4.14.0-release-notes.md) · [English](4.14/4.14.0-release-notes.en.md) · [验证记录](4.14/4.14.0-verification.md) · [English](4.14/4.14.0-verification.en.md) — 本版变化、证据与已披露限制。
+- [4.15.0 用户指南（当前版本）](4.15/4.15.0-user-guide.md) · [English](4.15/4.15.0-user-guide.en.md) — 多鱼总览、接入确认、同鱼多视图、误绑纠正、旧布局迁移、升级与回退。
+- [4.15.0 Release Notes](4.15/4.15.0-release-notes.md) · [English](4.15/4.15.0-release-notes.en.md) · [验证记录](4.15/4.15.0-verification.md) · [English](4.15/4.15.0-verification.en.md) — 本版变化、证据与已披露限制。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 已声明版本、实测范围与平台边界。
 - [A–J 模块状态](a-h-module-status.md) — 实现阶段、真实授权、入口、默认值与限制。
 - [Document Mode](document-mode.md) — 把完整提示词交给 DSH 的可选用法；插件是核心维护路径，文档版不承诺永久维护。
@@ -27,16 +27,17 @@
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
-- [Wiki 当前快照（4.14.0 正式版）](4.14/wiki-scope-and-status.md) — 仓库内 Wiki 源快照；远端同步记录见包外回执，历史版本快照保留在各自版本目录。
+- [Wiki 当前快照（4.15.0）](4.15/wiki-scope-and-status.md) — 仓库内 Wiki 源快照；远端未同步，交接状态为本地待审、未发布，历史版本快照保留在各自版本目录。
 - 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
 
 ## 历史版本
 
 <details>
-<summary>展开 4.13.0 及更早的指南、Release Notes 与验证记录（按版本从新到旧）</summary>
+<summary>展开 4.14.0 及更早的指南、Release Notes 与验证记录（按版本从新到旧）</summary>
 
 | 版本 | 用户指南 | Release Notes | 验证记录 |
 | --- | --- | --- | --- |
+| 4.14.0 | [中](4.14/4.14.0-user-guide.md) · [EN](4.14/4.14.0-user-guide.en.md) | [中](4.14/4.14.0-release-notes.md) · [EN](4.14/4.14.0-release-notes.en.md) | [中](4.14/4.14.0-verification.md) · [EN](4.14/4.14.0-verification.en.md) |
 | 4.13.0 | [中](4.13/4.13.0-user-guide.md) · [EN](4.13/4.13.0-user-guide.en.md) | [中](4.13/4.13.0-release-notes.md) · [EN](4.13/4.13.0-release-notes.en.md) | [中](4.13/4.13.0-verification.md) · [EN](4.13/4.13.0-verification.en.md) |
 | 4.12.0 | [中](4.12/4.12.0-user-guide.md) · [EN](4.12/4.12.0-user-guide.en.md) | [中](4.12/4.12.0-release-notes.md) · [EN](4.12/4.12.0-release-notes.en.md) | [中](4.12/4.12.0-verification.md) · [EN](4.12/4.12.0-verification.en.md) |
 | 4.11.1 | [中](4.11/4.11.1-user-guide.md) · [EN](4.11/4.11.1-user-guide.en.md) | [中](4.11/4.11.1-release-notes.md) · [EN](4.11/4.11.1-release-notes.en.md) | [中](4.11/4.11.1-verification.md) · [EN](4.11/4.11.1-verification.en.md) |

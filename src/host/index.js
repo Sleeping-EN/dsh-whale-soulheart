@@ -30,6 +30,8 @@ import { createPersonaService } from './persona-service.js';
 import { attachPersonaPrompt } from './persona-prompt.js';
 import { createSoulheartPersonaTools } from './persona-tools.js';
 import { createConsoleLayoutService } from './console-layout-service.js';
+import { createConsoleViewService } from './console-view-service.js';
+import { createSoulheartConsoleViewTools } from './console-view-tools.js';
 import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js';
 import { createSoulheartFDiaryTools } from './f-diary-tools.js';
 import { createAutonomyService } from './autonomy-service.js';
@@ -140,14 +142,22 @@ export function apply(ctx) {
     timerTimeout,
     isSessionValid: hostSessions.isSessionValid,
     listSessions: hostSessions.listSessions,
-    readCMoodState: () => readCMoodStateForHeartbeat(),
-    onInternalEvent: async (event) => await offerHeartbeatOpportunity(event, {
-      life: autonomousLifeService,
-      jKnowledge: jKnowledgeService,
-      gContact: gContactService,
-      activeBinding: () => scopeBindingService.activeBinding(),
-      resolveScope: resolveDiaryScope,
-    }),
+    readCMoodState: (sessionId) => readCMoodStateForHeartbeat(sessionId),
+    onInternalEvent: async (event) => {
+      // A heartbeat opportunity belongs to the activation's own session. It
+      // must never disappear merely because the owner is viewing another tab.
+      const workspaceId = await workspaceIdForSession(event?.sessionId);
+      const target = workspaceId && event?.sessionId ? { workspaceId, sessionId: event.sessionId } : null;
+      const resolved = target ? await resolveBackgroundDiaryScope(target) : null;
+      return await offerHeartbeatOpportunity({ ...event, ...(workspaceId ? { workspaceId } : {}) }, {
+        life: autonomousLifeService,
+        jKnowledge: jKnowledgeService,
+        gContact: gContactService,
+        backgroundScope: async () => resolved,
+        activeBinding: () => scopeBindingService.activeBinding(),
+        resolveScope: resolveDiaryScope,
+      });
+    },
   });
   const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx, {
     bindingsPath: path.join(changeHistoryDir, 'workspace-bindings.json'),
@@ -161,9 +171,18 @@ export function apply(ctx) {
     dataRoot: path.join(changeHistoryDir, 'c-mood'),
     now: () => Date.now(),
   });
-  readCMoodStateForHeartbeat = async () => {
+  readCMoodStateForHeartbeat = async (sessionId) => {
     try {
-      const workspace = await cMoodWorkspaces.defaultWorkspace();
+      if (typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'state-source-unavailable' };
+      let workspace = null;
+      const workspaceId = await workspaceIdForSession(sessionId, cMoodWorkspaces);
+      if (workspaceId) workspace = await cMoodWorkspaces.getById(workspaceId);
+      if (!workspace) {
+        // DSH 0.3 maps a session to its workspace through the Host session
+        // context rather than a sessionIds list. This still resolves the
+        // activation's own session and never guesses from the default view.
+        try { workspace = await cMoodWorkspaces.forSession({ id: sessionId }); } catch { workspace = null; }
+      }
       if (!workspace) return { ok: false, code: 'workspace-unavailable' };
       const view = await cMoodService.agentStateView(workspace);
       if (!view?.ok) return { ok: false, code: view?.code ?? 'state-source-unavailable' };
@@ -192,6 +211,97 @@ export function apply(ctx) {
     layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
     now: () => Date.now(),
   });
+  async function workspaceIdForSession(sessionId, access = cMoodWorkspaces) {
+    if (typeof sessionId !== 'string' || !sessionId) return null;
+    try {
+      const pairs = await access.scopes();
+      const pair = Array.isArray(pairs)
+        ? pairs.find((item) => item && item.sessionId === sessionId && typeof item.workspaceId === 'string')
+        : null;
+      return pair?.workspaceId ?? null;
+    } catch { return null; }
+  }
+  async function describeConsoleTasks({ previous } = {}) {
+    const tasks = [];
+    try {
+      const hb = await heartbeatService.viewState();
+      const activation = hb?.status?.activation ?? null;
+      if (activation?.status === 'active') {
+        const workspaceId = await workspaceIdForSession(activation.sessionId);
+        tasks.push({
+          taskId: activation.activationId ?? 'a-heartbeat',
+          module: 'A heartbeat',
+          scope: 'installation-global',
+          status: 'active',
+          target: { workspaceId, sessionId: activation.sessionId ?? null },
+          stop: { entry: 'heartbeat.cancel', method: 'heartbeat.cancel', scope: 'installation-global' },
+          note: 'Heartbeat authorization belongs to its original session and is stopped only by its own confirmed control.',
+        });
+      }
+    } catch { /* task discovery is best-effort and never changes state */ }
+    if (previous?.workspaceId && previous?.sessionId) {
+      const targetScope = { workspaceId: previous.workspaceId, sessionId: previous.sessionId, contextAudience: 'owner' };
+      try {
+        const autonomy = autonomyService?.viewState?.(targetScope);
+        if (autonomy?.ok && ['active', 'paused', 'resting', 'stop-pending'].includes(autonomy.phase)) {
+          tasks.push({
+            taskId: 'autonomy', module: 'Autonomy', scope: 'target', status: autonomy.phase,
+            target: { workspaceId: previous.workspaceId, sessionId: previous.sessionId },
+            stop: { entry: 'autonomy.cancel', method: 'autonomy.cancel', scope: 'target' },
+            note: 'Autonomy authorization remains in its original ledger; rebinding this view does not move or stop it.',
+          });
+        }
+      } catch { /* best effort */ }
+      try {
+        const life = autonomousLifeService?.viewState?.(targetScope);
+        if (life?.ok && ['active', 'paused', 'resting'].includes(life.phase)) {
+          tasks.push({
+            taskId: 'autonomous-life', module: 'Autonomous life', scope: 'target', status: life.phase,
+            target: { workspaceId: previous.workspaceId, sessionId: previous.sessionId },
+            stop: { entry: 'life.cancel', method: 'life.cancel', scope: 'target' },
+            note: 'Life authorization remains in its original ledger; rebinding this view does not move or stop it.',
+          });
+        }
+      } catch { /* best effort */ }
+    }
+    return tasks;
+  }
+  async function resolveBackgroundDiaryScope(target) {
+    if (!target || typeof target !== 'object') return { ok: false, code: 'diary-scope-required' };
+    if (typeof target.workspaceId !== 'string' || typeof target.sessionId !== 'string' || !target.workspaceId || !target.sessionId) {
+      return { ok: false, code: 'diary-scope-required' };
+    }
+    const verified = await scopeBindingService.verifyTarget(
+      { workspaceId: target.workspaceId, sessionId: target.sessionId }, { needSession: true },
+    );
+    if (!verified.ok) return verified;
+    const hostWorkspaceId = verified.verified?.registryId ?? null;
+    return {
+      ok: true,
+      scope: {
+        workspaceId: target.workspaceId, sessionId: target.sessionId, contextAudience: 'owner',
+        ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
+      },
+      // Background work is bound to its own durable target, never to the
+      // foreground view or the global selection revision.
+      bindingRevision: 1,
+    };
+  }
+  const consoleViewService = createConsoleViewService({
+    viewsPath: path.join(changeHistoryDir, 'console-views.json'),
+    legacyLayoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
+    now: () => Date.now(),
+    verifyTarget: (target, options) => scopeBindingService.verifyTarget(target, options),
+    verifyTargets: (targets) => scopeBindingService.verifyTargets(targets),
+    targetCatalog: async () => {
+      const [choices, status] = await Promise.all([
+        scopeBindingService.listChoices(),
+        scopeBindingService.status().catch(() => null),
+      ]);
+      return { ok: choices?.ok === true, candidates: choices?.candidates ?? [], binding: status?.binding ?? null };
+    },
+    listTasks: describeConsoleTasks,
+  });
   async function defaultDiaryScope() {
     try {
       const active = await scopeBindingService.activeBinding();
@@ -209,6 +319,36 @@ export function apply(ctx) {
   async function resolveDiaryScope(request) {
     if (!request || typeof request !== 'object') return { ok: false, code: 'diary-scope-required' };
     const { workspaceId, sessionId, contextAudience } = request;
+    if (typeof request.viewId === 'string' && request.viewId) {
+      if (typeof contextAudience !== 'string' || !contextAudience.trim()) return { ok: false, code: 'audience-required' };
+      const resolved = await consoleViewService.resolveView(request.viewId, {
+        ...(Number.isInteger(request.viewRevision) ? { targetRevision: request.viewRevision } : {}),
+      });
+      if (!resolved.ok) return resolved;
+      if (typeof workspaceId === 'string' && workspaceId && workspaceId !== resolved.workspaceId) {
+        return { ok: false, code: 'binding-changed', reason: 'view-workspace-mismatch', failure: { code: 'binding-changed', reason: 'view-workspace-mismatch' } };
+      }
+      if (typeof sessionId === 'string' && sessionId && sessionId !== resolved.sessionId) {
+        return { ok: false, code: 'binding-changed', reason: 'view-session-mismatch', failure: { code: 'binding-changed', reason: 'view-session-mismatch' } };
+      }
+      if (!resolved.sessionId) {
+        return { ok: false, code: 'scope-required', reason: 'view-session-required', failure: { code: 'scope-required', reason: 'view-session-required' } };
+      }
+      const hostWorkspaceId = resolved.verified?.verified?.registryId ?? null;
+      if (typeof request.hostWorkspaceId === 'string' && request.hostWorkspaceId
+        && hostWorkspaceId && request.hostWorkspaceId !== hostWorkspaceId) {
+        return { ok: false, code: 'binding-changed', reason: 'host-workspace-mismatch', failure: { code: 'binding-changed', reason: 'host-workspace-mismatch' } };
+      }
+      return {
+        ok: true,
+        scope: {
+          workspaceId: resolved.workspaceId, sessionId: resolved.sessionId, contextAudience: contextAudience.trim(),
+          ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
+        },
+        bindingRevision: resolved.targetRevision,
+        viewContext: { viewId: resolved.viewId, targetRevision: resolved.targetRevision },
+      };
+    }
     if (typeof workspaceId !== 'string' || !workspaceId || typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'diary-scope-required' };
     if (typeof contextAudience !== 'string' || !contextAudience.trim()) return { ok: false, code: 'audience-required' };
     const verified = await scopeBindingService.verifyScope({ workspaceId, sessionId }, {
@@ -258,11 +398,14 @@ export function apply(ctx) {
     }),
     verifyPreviewScope: async (scope) => {
       if (!scope?.workspaceId || !scope?.sessionId) return { ok: false, code: 'scope-required' };
-      const verified = await scopeBindingService.verifyScope({
+      // A preview is still bound to its durable target. Foreground RPC also
+      // checks the current view target/revision; this internal verifier must
+      // not require the target to equal the global legacy selection.
+      const verified = await scopeBindingService.verifyTarget({
         workspaceId: scope.workspaceId, sessionId: scope.sessionId,
       }, { needSession: true });
       if (!verified.ok) return { ok: false, code: verified.code, failure: verified.failure };
-      return { ok: true, bindingRevision: verified.revision };
+      return { ok: true, bindingRevision: 1 };
     },
   });
   let autonomyModelInvoke = null;
@@ -440,14 +583,15 @@ export function apply(ctx) {
   });
   async function verifyProactiveScope(scope) {
     if (!scope || typeof scope !== 'object') return { ok: false, code: 'scope-required' };
-    const checked = await resolveDiaryScope({
+    const checked = await scopeBindingService.verifyTarget({
       workspaceId: scope.workspaceId, sessionId: scope.sessionId,
-      contextAudience: scope.contextAudience,
-      ...(typeof scope.hostWorkspaceId === 'string' && scope.hostWorkspaceId
-        ? { hostWorkspaceId: scope.hostWorkspaceId } : {}),
-    });
+    }, { needSession: true });
     if (!checked.ok) return { ok: false, code: checked.code, ...(checked.failure ? { failure: checked.failure } : {}) };
-    return { ok: true, bindingRevision: checked.bindingRevision, hostWorkspaceId: checked.scope.hostWorkspaceId ?? null };
+    const hostWorkspaceId = checked.verified?.registryId ?? null;
+    if (typeof scope.hostWorkspaceId === 'string' && scope.hostWorkspaceId && hostWorkspaceId && scope.hostWorkspaceId !== hostWorkspaceId) {
+      return { ok: false, code: 'binding-changed', failure: { code: 'binding-changed', reason: 'host-workspace-mismatch' } };
+    }
+    return { ok: true, bindingRevision: 1, hostWorkspaceId };
   }
   function hashForSource(value) {
     return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -762,32 +906,71 @@ export function apply(ctx) {
   ctx.effect(() => () => dateOccasionService?.dispose?.(), 'soulheart.date-occasion-runtime');
   const rpcService = {
     ...dataService,
-    snapshot: async () => {
+    snapshot: async (payload = {}) => {
       const data = await dataService.snapshot();
       const view = changeService.viewState();
       const routine = await routineService.viewState(data);
       const heartbeatRuntime = await heartbeatService.viewState();
+      const consoleMode = payload?.consoleViews === true || (typeof payload?.viewId === 'string' && payload.viewId.length > 0);
+      let consoleDirectory = null;
+      let consoleResolution = null;
+      try { consoleDirectory = await consoleViewService.catalog(); }
+      catch { consoleDirectory = { ok: false, code: 'console-directory-failed' }; }
+      if (consoleMode) {
+        try {
+          if (typeof payload?.viewId === 'string' && payload.viewId) {
+            consoleResolution = await consoleViewService.resolveView(payload.viewId, {
+              ...(Number.isInteger(payload.viewRevision) ? { targetRevision: payload.viewRevision } : {}),
+            });
+          } else if (consoleDirectory?.ok && consoleDirectory.selection?.status === 'selected') {
+            consoleResolution = await consoleViewService.resolveView(consoleDirectory.selection.viewId, {});
+          } else {
+            consoleResolution = await consoleViewService.activeResolution({});
+          }
+        } catch { consoleResolution = { ok: false, code: 'console-resolution-failed' }; }
+      }
+      const activeView = consoleResolution?.ok ? consoleResolution : null;
       let cMoodView = null;
       let moodSummary = null;
       let consoleView = null;
       try {
-        const workspace = await cMoodWorkspaces.defaultWorkspace();
-        if (workspace) {
+        if (consoleMode && activeView) {
+          const workspace = await cMoodWorkspaces.getById(activeView.workspaceId);
+          if (!workspace) throw new Error('workspace-unavailable');
           const result = await cMoodService.view(workspace);
           if (result?.ok) {
             cMoodView = result;
             moodSummary = summarizeCMood(result);
           }
-          consoleView = await consoleLayoutService.view(workspace);
+          consoleView = await consoleViewService.layout(activeView.viewId);
+        } else if (!consoleMode) {
+          const workspace = await cMoodWorkspaces.defaultWorkspace();
+          if (workspace) {
+            const result = await cMoodService.view(workspace);
+            if (result?.ok) {
+              cMoodView = result;
+              moodSummary = summarizeCMood(result);
+            }
+            consoleView = await consoleLayoutService.view(workspace);
+          }
         }
       } catch {}
       const personaSummary = await personaService.summary();
       let scopeStatus = null;
       try { scopeStatus = await scopeBindingService.status(); }
       catch { scopeStatus = { ok: false, status: 'registry-unavailable', revision: scopeBindingService.revision(), binding: null, candidates: [] }; }
-      const workspaceScope = await defaultWorkspaceScope();
-      const workspaceContext = workspaceScope ? { ...workspaceScope, bindingRevision: scopeBindingService.revision() } : null;
-      const diaryContext = await defaultDiaryScope();
+      const workspaceScope = consoleMode
+        ? (activeView ? { workspaceId: activeView.workspaceId } : null)
+        : await defaultWorkspaceScope();
+      const workspaceContext = consoleMode
+        ? (activeView ? {
+          ...workspaceScope, bindingRevision: activeView.targetRevision,
+          viewId: activeView.viewId, viewRevision: activeView.targetRevision,
+        } : null)
+        : (workspaceScope ? { ...workspaceScope, bindingRevision: scopeBindingService.revision() } : null);
+      const diaryContext = consoleMode
+        ? (activeView?.sessionId ? { workspaceId: activeView.workspaceId, sessionId: activeView.sessionId } : null)
+        : await defaultDiaryScope();
       const fDiarySummary = diaryContext ? fDiaryService.summary({ ...diaryContext, contextAudience: 'owner' }) : { ok: false, code: 'diary-scope-unavailable' };
       let gContactStatus = { ok: false, code: 'diary-scope-unavailable' };
       let gEvaluationStatus = { ok: false, code: 'diary-scope-unavailable' };
@@ -890,6 +1073,16 @@ export function apply(ctx) {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus, scopeStatus, workspaceContext, gContactStatus, gEvaluationStatus,
   cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
   sleepSummary, dayPlanSummary, datesSummary,
+  consoleDirectory,
+  consoleContext: consoleMode && activeView ? {
+    viewId: activeView.viewId, targetRevision: activeView.targetRevision,
+    workspaceId: activeView.workspaceId, sessionId: activeView.sessionId ?? null,
+    directoryRevision: activeView.directoryRevision,
+  } : null,
+  consoleResolution: consoleMode
+    ? (consoleResolution?.ok ? { ok: true, viewId: activeView.viewId, targetRevision: activeView.targetRevision }
+      : { ok: false, code: consoleResolution?.code ?? 'console-unavailable', reason: consoleResolution?.reason ?? null, selection: consoleDirectory?.selection ?? null })
+    : null,
       };
     },
   };
@@ -898,7 +1091,7 @@ export function apply(ctx) {
     workspaces: cMoodWorkspaces,
   }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService, integrationService, {
     sleep: sleepDreamService, dayPlan: dayPlanService, dateOccasion: dateOccasionService,
-  }, scopeBindingService, gContactService, gEvaluationService);
+  }, scopeBindingService, gContactService, gEvaluationService, consoleViewService);
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -937,6 +1130,9 @@ export function apply(ctx) {
     const integrationTools = createSoulheartIntegrationTools({ integration: integrationService, moodWorkspaces: cMoodWorkspaces });
     const disposeIntegrationTools = integrationTools.register(tools);
     scope.effect(() => () => disposeIntegrationTools(), 'soulheart.integration-tools');
+    const consoleViewTools = createSoulheartConsoleViewTools({ consoleViews: consoleViewService, moodWorkspaces: cMoodWorkspaces });
+    const disposeConsoleViewTools = consoleViewTools.register(tools);
+    scope.effect(() => () => disposeConsoleViewTools(), 'soulheart.console-view-tools');
     const bdeTools = createSoulheartBdeTools({
       dayPlan: dayPlanService, dateOccasion: dateOccasionService, moodWorkspaces: cMoodWorkspaces,
     });

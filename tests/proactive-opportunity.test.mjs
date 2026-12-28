@@ -119,6 +119,36 @@ test('A heartbeat: G failures stay inside the G decision and the A callback neve
   assert.equal(result.gConsidered, false);
 });
 
+test('4.15 background target: a heartbeat opportunity uses its own verified workspace/session and ignores whichever view is currently focused', async () => {
+  const h = harness({
+    life: null,
+    activeBinding: async () => ({ ok: false, code: 'scope-unbound', binding: null }),
+    backgroundScope: async (target) => {
+      assert.deepEqual(target, { workspaceId: 'ws_background', sessionId: 'target-session' });
+      return {
+        ok: true, bindingRevision: 1,
+        scope: { workspaceId: 'ws_background', sessionId: 'target-session', contextAudience: 'owner' },
+      };
+    },
+  });
+  h.deps.backgroundScope = async (target) => {
+    h.calls.gBackground = h.calls.gBackground || [];
+    h.calls.gBackground.push(target);
+    return {
+      ok: true, bindingRevision: 1,
+      scope: { workspaceId: 'ws_background', sessionId: 'target-session', contextAudience: 'owner' },
+    };
+  };
+  const result = await offerHeartbeatOpportunity({
+    ...event, workspaceId: 'ws_background', decisions: [],
+  }, h.deps);
+  assert.equal(result.gConsidered, true);
+  assert.equal(h.calls.g.length, 1);
+  assert.deepEqual(h.calls.g[0].scope.workspaceId, 'ws_background');
+  assert.deepEqual(h.calls.gBackground, [{ workspaceId: 'ws_background', sessionId: 'target-session' }]);
+  assert.equal(h.calls.g[0].opportunity.opportunityId, `a-heartbeat:${event.atUtcMs}:target-session:1`);
+});
+
 test('A heartbeat: no G service or no callback id skips only the affected stage safely', async () => {
   const noG = harness({ life: null, jKnowledge: null, gContact: null });
   const first = await offerHeartbeatOpportunity(event, noG.deps);

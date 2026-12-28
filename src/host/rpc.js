@@ -5,6 +5,9 @@
  * dispatches the explicit Dashboard operations (one snapshot plus user-action
  * mutations that require confirmation).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { parseConsoleCommand, consoleCommandCoverage } from '../core/console-commands.js';
+
 export const SOULHEART_RPC_ENDPOINT = 'soulheart';
 
 function isRecord(value) {
@@ -33,10 +36,88 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScope = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}, scopeBinding = null, gContact = null, gEvaluation = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScopeRaw = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}, scopeBinding = null, gContact = null, gEvaluation = null, consoleViews = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
+    const requestContext = new AsyncLocalStorage();
+    const diaryScope = typeof diaryScopeRaw === 'function'
+      ? async (request) => {
+        const active = requestContext.getStore();
+        const base = request && typeof request === 'object' ? request : {};
+        return await diaryScopeRaw({
+          ...base,
+          ...(active?.viewId ? { viewId: active.viewId, ...(Number.isInteger(active.viewRevision) ? { viewRevision: active.viewRevision } : {}) } : {}),
+        });
+      }
+      : diaryScopeRaw;
+    const previewOwners = new Map();
+    const OWNER_KEYS = Object.freeze(['previewId', 'planId', 'actionId', 'draftId', 'snapshotId']);
+    function collectOwnerKeys(value, depth = 0) {
+      if (!value || typeof value !== 'object' || depth > 4) return [];
+      const found = [];
+      for (const [key, item] of Object.entries(value)) {
+        if (OWNER_KEYS.includes(key) && typeof item === 'string' && item) found.push(`${key}:${item}`);
+        else if (item && typeof item === 'object') found.push(...collectOwnerKeys(item, depth + 1));
+      }
+      return found;
+    }
+    function recordPreviewOwners(value, context, payload) {
+      if (!value || typeof value !== 'object') return;
+      const keys = collectOwnerKeys(value);
+      const legacyScope = !context?.viewId
+        && typeof payload?.workspaceId === 'string' && payload.workspaceId
+        && typeof payload?.sessionId === 'string' && payload.sessionId
+        ? { workspaceId: payload.workspaceId, sessionId: payload.sessionId } : null;
+      if (!context?.viewId && !legacyScope) return;
+      for (const key of keys) {
+        previewOwners.set(key, {
+          ...(context?.viewId ? { viewId: context.viewId, targetRevision: Number.isInteger(context.viewRevision) ? context.viewRevision : null } : {}),
+          ...(legacyScope ? { legacyScope } : {}),
+          invalidated: false, at: Date.now(),
+        });
+      }
+      while (previewOwners.size > 500) { const first = previewOwners.keys().next().value; previewOwners.delete(first); }
+    }
+    async function previewOwnerConflict(method, payload, context) {
+      if (!payload || typeof payload !== 'object') return null;
+      if (typeof method === 'string' && (method.startsWith('console.') || method.startsWith('scope.'))) return null;
+      for (const key of OWNER_KEYS) {
+        const id = payload[key];
+        if (typeof id !== 'string' || !id) continue;
+        const owner = previewOwners.get(`${key}:${id}`);
+        if (!owner) continue;
+        if (owner.invalidated) {
+          return { ok: false, code: 'binding-changed', reason: 'preview-invalidated-after-scope-change' };
+        }
+        if (owner.viewId) {
+          if (!context?.viewId || owner.viewId !== context.viewId) {
+            owner.invalidated = true;
+            return { ok: false, code: 'preview-scope-changed', reason: 'preview-was-created-for-another-view' };
+          }
+          if (owner.targetRevision !== null && Number.isInteger(context.viewRevision) && owner.targetRevision !== context.viewRevision) {
+            owner.invalidated = true;
+            return { ok: false, code: 'view-target-changed', reason: 'preview-target-changed' };
+          }
+        } else if (owner.legacyScope) {
+          if (context?.viewId) {
+            owner.invalidated = true;
+            return { ok: false, code: 'preview-scope-changed', reason: 'legacy-preview-cannot-apply-in-a-view' };
+          }
+          if (scopeBinding && typeof scopeBinding.activeBinding === 'function') {
+            let active = null;
+            try { active = await scopeBinding.activeBinding(); } catch { active = null; }
+            const binding = active?.ok ? active.binding : null;
+            if (!binding || binding.workspaceId !== owner.legacyScope.workspaceId
+              || (binding.sessionId ?? null) !== owner.legacyScope.sessionId) {
+              owner.invalidated = true;
+              return { ok: false, code: 'binding-changed', reason: 'preview-target-changed' };
+            }
+          }
+        }
+      }
+      return null;
+    }
 
     let disposed = false;
     let stop;
@@ -67,7 +148,19 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
           let result;
           try {
             const handlers = {
-              snapshot: () => dataService.snapshot(),
+              snapshot: (payload) => {
+                // Never forward filesystem-style payload fields to the
+                // snapshot service. Only the explicit console-view selector is
+                // accepted; other callers retain the zero-argument legacy path.
+                const safe = payload && typeof payload === 'object' && (
+                  payload.consoleViews === true || typeof payload.viewId === 'string' || Number.isInteger(payload.viewRevision)
+                ) ? {
+                  consoleViews: payload.consoleViews === true,
+                  ...(typeof payload.viewId === 'string' && payload.viewId ? { viewId: payload.viewId } : {}),
+                  ...(Number.isInteger(payload.viewRevision) ? { viewRevision: payload.viewRevision } : {}),
+                } : null;
+                return safe ? dataService.snapshot(safe) : dataService.snapshot();
+              },
               'source.select': (payload) => dataService.selectSource(payload),
               'source.clear': (payload) => dataService.clearSource(payload),
               'settings.reset': (payload) => dataService.resetSettings(payload),
@@ -856,6 +949,50 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 }));
               }
             }
+            if (consoleViews) {
+              handlers['console.directory'] = async () => await consoleViews.catalog();
+              handlers['console.select'] = async (payload) => await consoleViews.select(payload?.viewId, payload ?? {});
+              handlers['console.inspectTarget'] = async (payload) => await consoleViews.inspectTarget(payload ?? {});
+              handlers['console.addView'] = async (payload) => await consoleViews.addView(payload ?? {});
+              handlers['console.enterExisting'] = async (payload) => await consoleViews.enterExisting(payload ?? {});
+              handlers['console.layout'] = async (payload) => await consoleViews.layout(payload?.viewId);
+              handlers['console.layoutAction'] = async (payload) => await consoleViews.layoutAction(payload?.action, payload ?? {});
+              handlers['console.setDisplay'] = async (payload) => await consoleViews.setDisplay(payload ?? {});
+              handlers['console.resetDisplay'] = async (payload) => await consoleViews.resetDisplay(payload ?? {});
+              handlers['console.moveView'] = async (payload) => await consoleViews.moveView(payload ?? {});
+              handlers['console.hideView'] = async (payload) => await consoleViews.setHidden({ ...(payload ?? {}), hidden: true });
+              handlers['console.restoreView'] = async (payload) => await consoleViews.setHidden({ ...(payload ?? {}), hidden: false });
+              handlers['console.removeView'] = async (payload) => await consoleViews.removeView(payload ?? {});
+              handlers['console.undoRemove'] = async (payload) => await consoleViews.restoreView(payload ?? {});
+              handlers['console.setHome'] = async (payload) => await consoleViews.setHome(payload ?? {});
+              handlers['console.setPreferences'] = async (payload) => await consoleViews.setPreferences(payload ?? {});
+              handlers['console.claimLegacy'] = async (payload) => await consoleViews.claimLegacy(payload ?? {});
+              handlers['console.copyPreview'] = async (payload) => await consoleViews.copyLayoutPreview(payload ?? {});
+              handlers['console.copyApply'] = async (payload) => await consoleViews.copyLayoutApply(payload ?? {});
+              handlers['console.rebindPreview'] = async (payload) => await consoleViews.rebindPreview(payload ?? {});
+              handlers['console.rebindApply'] = async (payload) => await consoleViews.rebindApply(payload ?? {});
+              handlers['console.unbindPreview'] = async (payload) => await consoleViews.unbindPreview(payload ?? {});
+              handlers['console.unbindApply'] = async (payload) => await consoleViews.unbindApply(payload ?? {});
+              handlers['console.owner'] = async () => await consoleViews.ownerView();
+              handlers['console.decideProposal'] = async (payload) => await consoleViews.decideProposal(payload ?? {});
+              handlers['console.setDisplayGrant'] = async (payload) => await consoleViews.setDisplayGrant(payload ?? {});
+              handlers['console.unreadCounts'] = async (payload) => await consoleViews.unreadCounts(payload ?? {});
+              handlers['console.wishCoverage'] = async () => ({ ok: true, coverage: consoleCommandCoverage() });
+              handlers['console.commandPreview'] = async (payload) => {
+                const coverage = consoleCommandCoverage();
+                if (payload?.command && typeof payload.command === 'object') {
+                  return await consoleViews.commandPreview({ command: payload.command, source: 'form' });
+                }
+                if (payload?.form && typeof payload.form === 'object') {
+                  return await consoleViews.commandPreview({ command: payload.form, source: 'form' });
+                }
+                const parsed = parseConsoleCommand(payload?.text, { lang: payload?.lang });
+                if (!parsed.ok) return { ok: false, code: parsed.code, coverage, formPreserved: true };
+                const preview = await consoleViews.commandPreview({ command: parsed.command, source: 'wish' });
+                return preview.ok ? { ...preview, coverage } : { ...preview, coverage, formPreserved: true };
+              };
+              handlers['console.commandApply'] = async (payload) => await consoleViews.commandApply(payload ?? {});
+            }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {
                 if (typeof payload?.workspaceId === 'string' && payload.workspaceId.length > 0) {
@@ -900,7 +1037,15 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
             if (typeof handler !== 'function') {
               result = failure('soulheart/unknown-method', 'Unknown method.');
             } else {
-              let value = await handler(call.payload);
+              const context = typeof call.payload?.viewId === 'string' && call.payload.viewId
+                ? {
+                  viewId: call.payload.viewId,
+                  ...(Number.isInteger(call.payload.viewRevision) ? { viewRevision: call.payload.viewRevision } : {}),
+                }
+                : null;
+              const conflict = await previewOwnerConflict(call.method, call.payload, context);
+              let value = conflict ?? await requestContext.run(context ?? {}, () => handler(call.payload));
+              if (!conflict && value && typeof value === 'object' && value.ok === true) recordPreviewOwners(value, context, call.payload);
               if (changeService && value && typeof value === 'object' && value.snapshot && typeof value.snapshot === 'object') {
                 const view = typeof changeService.viewState === 'function'
                   ? changeService.viewState()

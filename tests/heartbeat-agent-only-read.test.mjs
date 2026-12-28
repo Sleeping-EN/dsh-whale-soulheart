@@ -27,7 +27,7 @@ test('Host heartbeat dynamic authorization reads only the C agent ledger while a
     let rpcId = 0;
     const ctx = {
       get(name) {
-        if (name === 'workingDirectory') return { defaultDirectory: dir };
+        if (name === 'workingDirectory') return { defaultDirectory: dir, get: () => dir };
         if (name === 'workspaceRegistry') return { resolveByPath: async (p) => path.resolve(p) === path.resolve(dir) ? { id: 'registry-ws', path: dir, title: 'Test workspace' } : null };
         if (name === 'sessions') return { list: () => [{ id: 'session-a' }], get: (id) => id === 'session-a' ? { id: 'session-a' } : undefined };
         if (name === 'timer') return { timeout: () => () => {} };

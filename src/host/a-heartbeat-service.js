@@ -317,11 +317,13 @@ export function createAHeartbeatService({
     return { status, read, health };
   }
 
-  async function readDynamicSource(plan) {
+  async function readDynamicSource(plan, sessionId = null) {
     if (!plan?.stateRule?.enabled) return null;
     if (typeof readCMoodState !== 'function') return { ok: false, code: 'state-source-unavailable' };
     try {
-      const snapshot = await readCMoodState();
+      // C mood is read for the activation's own session/workspace, never for
+      // whichever workspace happens to be the Host default.
+      const snapshot = await readCMoodState(sessionId);
       return snapshot && typeof snapshot === 'object' ? snapshot : { ok: false, code: 'state-source-invalid' };
     } catch {
       return { ok: false, code: 'state-source-failed' };
@@ -350,7 +352,7 @@ export function createAHeartbeatService({
       else if (now() >= oneShot.expiresAtUtcMs) oneShotOutcome = 'expired';
       else { oneShotOffsetMinutes = oneShot.deltaMinutes; oneShotOutcome = 'used'; }
     }
-    const source = await readDynamicSource(checked.plan);
+    const source = await readDynamicSource(checked.plan, activation.sessionId);
     const next = nextDynamicDue({
       plan: checked.plan, afterUtcMs: now(), routineConfig: read.config,
       stateSnapshot: source, rng: random, oneShotMinutes: oneShotOffsetMinutes,

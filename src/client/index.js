@@ -28,9 +28,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.14 系列',
+        'header.kicker': 'DSH 原生插件 · 4.15 系列',
         'header.title': 'Soulheart',
-        'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
+        'header.lead': '多鱼总览、双主体心情、按需卡片与本地状态。',
     'header.badge': '正式版',
     'header.badgeCandidate': '候选版',
         'notice.loadingTitle': '正在读取状态…',
@@ -200,7 +200,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.14.0 正式版为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '4.15.0 新增多鱼总览与个体控制台：标签只是视图，不改变后台授权；4.14.0 为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -894,9 +894,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.14 series',
+        'header.kicker': 'Native DSH plugin · 4.15 series',
         'header.title': 'Soulheart',
-        'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
+        'header.lead': 'Multi-fish overview, dual-subject mood, opt-in cards and local state.',
     'header.badge': 'Stable',
     'header.badgeCandidate': 'Release candidate',
         'notice.loadingTitle': 'Reading state…',
@@ -1066,7 +1066,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The 4.14.0 release gives H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'Soulheart 4.15.0 adds a multi-fish overview and individual console: labels are views and never change background authorization; the 4.14.0 release gave H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',
@@ -1888,6 +1888,36 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 .soulheart-source-corrected,.soulheart-source-deleted{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary)}
 .soulheart-source-unavailable,.soulheart-source-unknown{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary)}
 .soulheart-source-fresh{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary)}
+.soulheart-view-bar{margin:18px 0 0;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.soulheart-view-bar-row{display:flex;align-items:center;gap:8px;min-width:0}
+.soulheart-view-strip{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin}
+.soulheart-view-chip{appearance:none;display:inline-flex;align-items:center;gap:6px;flex:none;max-width:230px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;line-height:1.4;padding:7px 10px;cursor:pointer;min-height:34px;box-sizing:border-box}
+.soulheart-view-chip:hover{background:var(--dsw-alias-bg-layer-2)}
+.soulheart-view-chip[aria-current="page"]{border-color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.soulheart-view-chip:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-view-chip-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.soulheart-view-glyph{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
+.soulheart-view-glyph.soulheart-view-c-blue{background:#dbeafe;color:#1d4ed8}.soulheart-view-glyph.soulheart-view-c-teal{background:#ccfbf1;color:#0f766e}.soulheart-view-glyph.soulheart-view-c-violet{background:#ede9fe;color:#6d28d9}.soulheart-view-glyph.soulheart-view-c-amber{background:#fef3c7;color:#92400e}.soulheart-view-glyph.soulheart-view-c-rose{background:#ffe4e6;color:#9f1239}.soulheart-view-glyph.soulheart-view-c-slate{background:#e2e8f0;color:#334155}.soulheart-view-glyph.soulheart-view-c-green{background:#dcfce7;color:#166534}
+.soulheart-view-check{flex:none;font-size:11px;font-weight:700}
+.soulheart-view-badge{flex:none;font-size:10px;line-height:1.5;padding:1px 5px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}
+.soulheart-view-actions{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.soulheart-view-meta{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.soulheart-view-compact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.soulheart-view-compact-label{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:650;padding:8px 10px;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left;flex:1 1 160px;min-width:0}
+.soulheart-view-manager{margin-top:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-2);padding:16px;min-width:0}
+.soulheart-view-manager h3{margin:14px 0 6px;font-size:14px;line-height:1.45}
+.soulheart-view-manager h3:first-child{margin-top:0}
+.soulheart-view-manager-section{border-top:1px solid var(--dsw-alias-border-l1);margin-top:14px;padding-top:12px;min-width:0}
+.soulheart-view-row{display:grid;gap:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);padding:12px;margin:8px 0;min-width:0}
+.soulheart-view-row-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.soulheart-view-row-name{font-weight:650;font-size:13px;overflow-wrap:anywhere;min-width:0}
+.soulheart-view-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.soulheart-view-field{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
+.soulheart-view-field label{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.soulheart-view-field input,.soulheart-view-field select{min-width:0;max-width:100%;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:6px 8px}
+.soulheart-view-task{border:1px dashed var(--dsw-alias-border-l1);border-radius:8px;padding:8px;margin:6px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.soulheart-view-proposal{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px;margin:6px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+@media (max-width:480px){.soulheart-view-bar{padding:10px}.soulheart-view-bar-row{flex-wrap:wrap}.soulheart-view-strip{flex-basis:100%;max-width:100%}.soulheart-view-chip{max-width:min(76vw,260px)}.soulheart-view-actions{width:100%;justify-content:flex-start}.soulheart-view-manager{padding:12px}.soulheart-view-field input,.soulheart-view-field select{flex:1 1 140px}.soulheart-view-actions .soulheart-button{min-height:40px}}
 @media (max-width:480px){.soulheart-guide-banner{align-items:stretch}.soulheart-guide-sections{gap:4px}.soulheart-guide-sections button{flex:1 1 auto}.soulheart-guide-row>.soulheart-input{flex-basis:100%}}
 `;
 
@@ -2608,16 +2638,22 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [busy, setBusy] = React.useState(false);
       const [actionError, setActionError] = React.useState('');
       const [retryTick, setRetryTick] = React.useState(0);
-      React.useEffect(() => { setLayout(data?.console ?? null); }, [data?.console?.scopeKey, data?.console?.revision, data?.console?.state]);
+      React.useEffect(() => { setLayout(data?.console ?? null); }, [data?.console?.scopeKey, data?.console?.viewId, data?.console?.targetRevision, data?.console?.revision, data?.console?.state]);
       if (!call) return null;
 
       async function layoutAction(action, payload) {
         if (busy || !layout || layout.ok !== true) return;
         setBusy(true); setActionError('');
         try {
-          const value = await call(`console.${action}`, {
-            ...payload, workspaceId: layout.workspaceId, expectedRevision: layout.revision,
-          });
+          const value = layout.viewId
+            ? await call('console.layoutAction', {
+              ...payload, action, viewId: layout.viewId,
+              expectedRevision: layout.revision, expectedTargetRevision: layout.targetRevision,
+              expectedDirectoryRevision: data?.consoleDirectory?.directoryRevision,
+            })
+            : await call(`console.${action}`, {
+              ...payload, workspaceId: layout.workspaceId, expectedRevision: layout.revision,
+            });
           if (value?.ok && value.layout) { setLayout(value.layout); }
           else if (value?.current) { setLayout(value.current); setActionError(t('console.actionFailed', { reason: value.code || 'unknown' })); }
           else setActionError(t('console.actionFailed', { reason: value?.code || 'unknown' }));
@@ -2659,7 +2695,563 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             return h(ConsoleCardBoundary, { key: `${def.id}:${data?.fetchedAt || ''}:${retryTick}`, t, cardId: def.id, onRetry: retryCard },
               read.ok ? h(Renderer, { t, lang, data, loading, error, model: read.model }) : h(ConsoleCardFailure, { t, onRetry: retryCard }));
           }))
-          : null);
+            : null);
+    }
+
+    const SOULHEART_VIEW_GLYPHS = Object.freeze({ whale: '🐋', shell: '🐚', star: '⭐', bubble: '🫧', spark: '✨', wave: '🌊' });
+    const SOULHEART_VIEW_COLORS = Object.freeze(['blue', 'teal', 'violet', 'amber', 'rose', 'slate', 'green']);
+    const SOULHEART_VIEW_AVATARS = Object.freeze(['whale', 'shell', 'star', 'bubble', 'spark', 'wave']);
+    function consoleViewLabel(view, lang) {
+      if (!view) return '';
+      return view.customLabel || (view.labels && view.labels[lang === 'en' ? 'en' : 'zh']) || view.label || '';
+    }
+    function consoleViewGlyph(view) {
+      const display = view?.display || {};
+      return display.emoji || SOULHEART_VIEW_GLYPHS[display.avatar] || '🐟';
+    }
+    function consoleViewAttribution(view, lang) {
+      if (!view) return '';
+      const state = view.targetState || {};
+      const workspace = state.workspaceName || (state.valid ? state.workspaceId : lang === 'zh' ? '归属未确认' : 'Attribution unconfirmed');
+      const session = state.sessionLabel || (state.sessionId ? lang === 'zh' ? '会话' : 'session' : lang === 'zh' ? '仅工作区' : 'workspace only');
+      return `${workspace} · ${session}`;
+    }
+    function consoleReasonText(code, lang) {
+      const zh = {
+        'preferred-view-removed': '上次选中的总览已被移除，请选择要查看的总览。',
+        'preferred-view-hidden': '上次选中的总览已隐藏，请从管理总览恢复或另选一个。',
+        'no-views': '还没有总览。点击＋接入已有个体。',
+        'no-visible-views': '没有可见的总览，请从管理总览恢复。',
+        'all-views-hidden': '所有总览都已隐藏，请从管理总览恢复。',
+        'no-valid-target': '没有目标有效的总览，请查看原因并重绑。',
+        'choose-a-view': '请选择一个总览；不会自动跳到另一条鱼。',
+        'view-target-invalid': '当前总览的目标无法确认，旧内容已留空。',
+        'target-missing': '当前总览尚未绑定目标。',
+        'target-verification-unavailable': '暂时无法通过 Host 核实目标归属。',
+        'workspace-not-registered': '工作区已不在 Host 注册表。',
+        'session-not-registered': '会话已不属于这个工作区。',
+        'session-missing': '会话已缺失。',
+        'session-unavailable': '会话当前不可用。',
+        'console-empty': '还没有可查看的总览。',
+        'console-choose': '请先选择一个总览。',
+        'console-invalid': '当前总览的目标失效，请重新绑定。',
+      };
+      const en = {
+        'preferred-view-removed': 'The previously selected overview was removed. Choose an overview.',
+        'preferred-view-hidden': 'The previously selected overview is hidden. Restore or choose another in Manage overviews.',
+        'no-views': 'No overviews yet. Use + to connect an existing individual.',
+        'no-visible-views': 'No visible overviews. Restore one from Manage overviews.',
+        'all-views-hidden': 'All overviews are hidden. Restore one from Manage overviews.',
+        'no-valid-target': 'No overview has a valid target. Review the reason and rebind.',
+        'choose-a-view': 'Choose an overview; we will not silently switch to another fish.',
+        'view-target-invalid': 'The current overview target cannot be verified. Old content is cleared.',
+        'target-missing': 'The current overview has no bound target.',
+        'target-verification-unavailable': 'The Host cannot verify target attribution right now.',
+        'workspace-not-registered': 'The workspace is no longer registered in the Host.',
+        'session-not-registered': 'The session no longer belongs to this workspace.',
+        'session-missing': 'The session is missing.',
+        'session-unavailable': 'The session is unavailable.',
+        'console-empty': 'There is no overview to show yet.',
+        'console-choose': 'Choose an overview first.',
+        'console-invalid': 'The current overview target is invalid. Rebind it.',
+      };
+      return (lang === 'zh' ? zh : en)[code] || code || (lang === 'zh' ? '需要选择总览' : 'Choose an overview');
+    }
+
+    function ConsoleViewBar({ lang, data, pendingViewId, onActivateView, onManage, onDirectoryChanged, call }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const dir = data?.consoleDirectory;
+      const prefs = dir?.preferences || {};
+      const views = Array.isArray(dir?.views) ? dir.views : [];
+      const selectedId = pendingViewId || data?.consoleContext?.viewId
+        || (dir?.selection?.status === 'selected' || dir?.selection?.status === 'invalid' ? dir?.selection?.viewId : null);
+      const current = views.find((view) => view.viewId === selectedId) || null;
+      const [counts, setCounts] = React.useState(null);
+      const [localError, setLocalError] = React.useState('');
+      React.useEffect(() => {
+        let alive = true;
+        if (!prefs.unreadCountsEnabled) { setCounts(null); return () => { alive = false; }; }
+        (async () => {
+          try {
+            const result = await call('console.unreadCounts', {});
+            if (alive) setCounts(result?.ok && Array.isArray(result.counts) ? result.counts : []);
+          } catch { if (alive) setCounts([]); }
+        })();
+        return () => { alive = false; };
+      }, [prefs.unreadCountsEnabled, dir?.directoryRevision, call]);
+      if (!dir || dir.ok !== true) return null;
+      const countById = new Map((counts || []).map((entry) => [entry.viewId, entry]));
+      const fullFor = (view) => `${consoleViewLabel(view, lang)} · #${view.number} · ${consoleViewAttribution(view, lang)}${view.hidden ? L(' · 已隐藏', ' · hidden') : ''}${view.targetState?.valid === false ? L(' · 目标失效', ' · target invalid') : ''}`;
+      async function toggleBar() {
+        setLocalError('');
+        const result = await call('console.setPreferences', {
+          tabBarHidden: !prefs.tabBarHidden, expectedDirectoryRevision: dir.directoryRevision,
+        });
+        if (!result?.ok) { setLocalError(result?.code || 'preference-failed'); return; }
+        await onDirectoryChanged();
+      }
+      async function dropOn(event, targetView) {
+        event.preventDefault();
+        const sourceId = event.dataTransfer?.getData('text/plain');
+        if (!sourceId || sourceId === targetView.viewId) return;
+        setLocalError('');
+        const result = await call('console.moveView', {
+          viewId: sourceId, beforeViewId: targetView.viewId, expectedDirectoryRevision: dir.directoryRevision,
+        });
+        if (!result?.ok) { setLocalError(result?.code || 'move-failed'); return; }
+        await onDirectoryChanged();
+      }
+      const countBadge = (view) => {
+        if (!prefs.unreadCountsEnabled) return null;
+        const entry = countById.get(view.viewId);
+        if (!entry) return h('span', { className: 'soulheart-view-badge', 'aria-label': L('未读数不可用', 'Unread unavailable') }, '…');
+        if (entry.available === true) return h('span', { className: 'soulheart-view-badge', 'aria-label': L(`未读 ${entry.count}`, `Unread ${entry.count}`) }, String(entry.count));
+        return h('span', { className: 'soulheart-view-badge', 'aria-label': L('未读数不可用，不显示为零', 'Unread unavailable; never shown as zero') }, L('未读—', 'unread —'));
+      };
+      const selectionText = (() => {
+        if (current) {
+          return `${L('当前对象：', 'Current: ')}${fullFor(current)}${current.targetState?.valid === false ? ` · ${consoleReasonText(current.targetState?.reason, lang)}` : ''}`;
+        }
+        if (dir.selection?.status === 'empty') return consoleReasonText(dir.selection?.reason || 'no-views', lang);
+        return consoleReasonText(dir.selection?.reason || 'choose-a-view', lang);
+      })();
+      const unreadText = prefs.unreadCountsEnabled && current
+        ? ` · ${(() => { const entry = countById.get(current.viewId); return entry?.available === true ? L(`未读 ${entry.count}`, `Unread ${entry.count}`) : L('未读数不可用', 'Unread unavailable'); })()}`
+        : '';
+      const controls = [
+        h('button', { key: 'add', type: 'button', id: 'soulheart-view-add', className: 'soulheart-button', onClick: () => onManage('add'), 'aria-label': L('接入已有个体并添加总览', 'Connect an existing individual and add an overview') }, '＋'),
+        h('button', { key: 'manage', type: 'button', id: 'soulheart-view-manage', className: 'soulheart-button soulheart-button-quiet', onClick: () => onManage('views') }, L('管理总览', 'Manage overviews')),
+        h('button', { key: 'toggle', type: 'button', id: 'soulheart-view-hide-bar', className: 'soulheart-button soulheart-button-quiet', onClick: toggleBar }, prefs.tabBarHidden ? L('显示标签栏', 'Show view bar') : L('隐藏标签栏', 'Hide view bar')),
+      ];
+      const chips = views.filter((view) => !view.hidden).map((view) => h('button', {
+        key: view.viewId, type: 'button', id: `soulheart-view-button-${view.viewId}`,
+        className: `soulheart-view-chip${selectedId === view.viewId ? ' soulheart-view-selected' : ''}`,
+        'aria-current': selectedId === view.viewId ? 'page' : undefined,
+        'aria-label': `${fullFor(view)}${selectedId === view.viewId ? L('，当前选中', ', selected') : ''}`,
+        title: fullFor(view), draggable: true,
+        onClick: () => { if (!pendingViewId) void onActivateView(view); },
+        onDragStart: (event) => { try { event.dataTransfer.setData('text/plain', view.viewId); event.dataTransfer.effectAllowed = 'move'; } catch { /* drag may be unavailable */ } },
+        onDragOver: (event) => { event.preventDefault(); },
+        onDrop: (event) => { void dropOn(event, view); },
+      },
+      h('span', { className: `soulheart-view-glyph soulheart-view-c-${view.display?.color || 'slate'}`, 'aria-hidden': true }, consoleViewGlyph(view)),
+      h('span', { className: 'soulheart-view-chip-label' }, consoleViewLabel(view, lang)),
+      selectedId === view.viewId ? h('span', { className: 'soulheart-view-check', 'aria-hidden': true }, '✓') : null,
+      countBadge(view)));
+      return h('section', { className: 'soulheart-view-bar', id: 'soulheart-view-bar', 'aria-label': L('多鱼总览与当前对象', 'Multi-fish overviews and current object') },
+        localError ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, `${L('总览操作未完成：', 'Overview action failed: ')}${localError}`) : null,
+        prefs.tabBarHidden
+          ? h('div', { className: 'soulheart-view-compact' },
+            h('button', { type: 'button', id: 'soulheart-current-view', className: 'soulheart-view-compact-label', onClick: () => onManage('views') },
+              current ? `${consoleViewGlyph(current)} ${fullFor(current)}` : selectionText),
+            controls[0], controls[1], controls[2])
+          : h('div', { className: 'soulheart-view-bar-row' },
+            h('div', { className: 'soulheart-view-strip', role: 'navigation', 'aria-label': L('总览标签，可横向滚动和拖动排序', 'Overview views; horizontally scrollable and draggable') }, ...chips,
+              views.filter((view) => !view.hidden).length === 0 ? h('span', { className: 'soulheart-card-help' }, L('没有可见总览', 'No visible overviews')) : null),
+            h('div', { className: 'soulheart-view-actions' }, ...controls)),
+        h('p', { className: 'soulheart-view-meta', role: 'status', 'aria-live': 'polite' }, `${selectionText}${unreadText}`),
+        h('p', { className: 'soulheart-view-meta' }, L('标签只是查看对象；切换、隐藏或排序不会更改任何鱼的后台授权。拖不动时可用“管理总览”里的前移/后移按钮。', 'Views only change what you look at. Switching, hiding or sorting never changes any fish\'s background authorization. If dragging is unavailable, use the Move earlier/later buttons in Manage overviews.')));
+    }
+
+    function ConsoleWishBox({ lang, call, dir, onReloadDefault }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [text, setText] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [coverage, setCoverage] = React.useState(null);
+      const [error, setError] = React.useState('');
+      const [showForm, setShowForm] = React.useState(false);
+      const [form, setForm] = React.useState({ type: 'rename-view', targetName: '', label: '', position: 'front', sourceName: '', targetViewName: '', cardId: 'f-diary-summary' });
+      const [busy, setBusy] = React.useState(false);
+      async function previewText() {
+        setBusy(true); setError(''); setPreview(null);
+        try {
+          const result = await call('console.commandPreview', { text, lang });
+          if (result?.coverage) setCoverage(result.coverage);
+          if (!result?.ok) { setError(result?.code || 'wish-unparsed'); setShowForm(true); return; }
+          setPreview(result); setShowForm(false);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); setShowForm(true); }
+        finally { setBusy(false); }
+      }
+      async function previewForm() {
+        setBusy(true); setError(''); setPreview(null);
+        const command = { type: form.type };
+        if (form.type === 'add-view') { command.targetName = form.targetName; if (form.label.trim()) command.label = form.label.trim(); }
+        if (form.type === 'rename-view') { command.targetName = form.targetName.trim() || null; command.label = form.label; }
+        if (form.type === 'move-view') { command.targetName = form.targetName.trim() || null; command.position = form.position; }
+        if (form.type === 'hide-view' || form.type === 'restore-view') command.targetName = form.targetName.trim() || null;
+        if (form.type === 'copy-layout') { command.sourceName = form.sourceName; command.targetName = form.targetViewName; }
+        if (form.type === 'add-card') { command.targetName = form.targetName.trim() || null; command.cardId = form.cardId; }
+        try {
+          const result = await call('console.commandPreview', { form: command });
+          if (result?.coverage) setCoverage(result.coverage);
+          if (!result?.ok) { setError(result?.code || 'command-invalid'); return; }
+          setPreview(result);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function applyPreview() {
+        if (!preview) return;
+        setBusy(true); setError('');
+        try {
+          const result = await call('console.commandApply', { previewId: preview.previewId, confirm: true, expectedDirectoryRevision: dir.directoryRevision });
+          if (!result?.ok) { setError(result?.code || 'command-apply-failed'); return; }
+          setPreview(null); setText('');
+          await onReloadDefault();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const examples = coverage?.examples?.[lang] || (lang === 'zh'
+        ? ['给鲸鲸加一个总览', '把当前总览改成鲸鲸的小屋', '把第二页移到最前', '隐藏工作页', '恢复工作页', '只复制鱼鱼的卡片布局给鲸鲸', '把日记卡加到当前页']
+        : ['Add an overview for 鲸鲸', 'Rename the current overview to 鲸鲸的小屋', 'Move page 2 to the front', 'Hide 工作页', 'Show 工作页', 'Copy only the card layout from 鱼鱼 to 鲸鲸', 'Add the diary card to the current page']);
+      const field = (label, key, value) => h('label', null, label, h('input', { value: form[key] ?? '', onChange: (event) => setForm({ ...form, [key]: event.target.value }), 'aria-label': label }));
+      return h('section', { className: 'soulheart-view-manager-section' },
+        h('h3', null, L('一句话管理总览', 'Manage overviews with one sentence')),
+        h('p', { className: 'soulheart-card-help' }, L('只支持公开列出的中英文固定句式（非完整自然语言模型）。解析失败不会清空输入，并会保留/打开表单。表单与许愿共用同一套校验、预览和确认。', 'Only the published Chinese and English templates are supported (not a full natural-language model). A failed parse keeps your input and opens the form. Wishes and forms share the same validation, preview and confirmation.')),
+        h('div', { className: 'soulheart-view-field' },
+          h('input', { id: 'soulheart-console-wish-input', value: text, placeholder: lang === 'zh' ? '例如：把日记卡加到当前页' : 'e.g. Add the diary card to the current page', onChange: (event) => setText(event.target.value), 'aria-label': L('一句话管理总览', 'Overview command sentence'), style: { flex: '1 1 240px' } }),
+          h('button', { type: 'button', id: 'soulheart-console-wish-preview', className: 'soulheart-button', disabled: busy || !text.trim(), onClick: previewText }, L('预览这句话', 'Preview this sentence')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setShowForm((value) => !value), 'aria-expanded': showForm }, showForm ? L('收起表单', 'Hide form') : L('用表单填写', 'Use form'))),
+        h('p', { className: 'soulheart-card-help' }, L('可用句式示例：', 'Example templates: ') + examples.join(lang === 'zh' ? '；' : '; ')),
+        error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, `${L('没有执行：', 'Not applied: ')}${error}`) : null,
+        preview ? h('div', { className: 'soulheart-view-task' },
+          h('strong', null, preview.summary?.[lang] || preview.summary?.zh || preview.summary?.en || ''),
+          h('p', { className: 'soulheart-card-help' }, L('尚未写入；确认后才会应用。', 'Nothing written yet; it applies only after confirmation.')),
+          h('div', { className: 'soulheart-view-actions' },
+            h('button', { type: 'button', id: 'soulheart-console-wish-confirm', className: 'soulheart-button', disabled: busy, onClick: applyPreview }, L('确认执行', 'Confirm')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setPreview(null) }, L('取消', 'Cancel')))) : null,
+        showForm || error === 'wish-unparsed' ? h('div', { className: 'soulheart-view-task' },
+          h('div', { className: 'soulheart-view-field' },
+            h('label', null, L('动作', 'Action'), h('select', { value: form.type, onChange: (event) => setForm({ ...form, type: event.target.value }), 'aria-label': L('动作', 'Action') },
+              ...[['rename-view', '改名'], ['move-view', '排序'], ['hide-view', '隐藏'], ['restore-view', '恢复'], ['add-card', '加卡片'], ['add-view', '新增总览'], ['copy-layout', '复制布局']].map(([value, zh]) => h('option', { key: value, value }, lang === 'zh' ? zh : value))))),
+          form.type === 'rename-view' ? h('div', { className: 'soulheart-view-field' }, field(L('目标（留空=当前）', 'Target (blank=current)'), 'targetName', ''), field(L('新名称', 'New name'), 'label', '')) : null,
+          (form.type === 'hide-view' || form.type === 'restore-view' || form.type === 'move-view' || form.type === 'add-card') ? h('div', { className: 'soulheart-view-field' }, field(L('目标（留空=当前）', 'Target (blank=current)'), 'targetName', '')) : null,
+          form.type === 'move-view' ? h('label', null, L('位置', 'Position'), h('select', { value: form.position, onChange: (event) => setForm({ ...form, position: event.target.value }), 'aria-label': L('位置', 'Position') }, ...[['front', '最前'], ['back', '最后'], ['up', '前移'], ['down', '后移']].map(([value, zh]) => h('option', { key: value, value }, lang === 'zh' ? zh : value)))) : null,
+          form.type === 'add-card' ? h('label', null, L('卡片', 'Card'), h('select', { value: form.cardId, onChange: (event) => setForm({ ...form, cardId: event.target.value }), 'aria-label': L('卡片', 'Card') }, ...CONSOLE_CARDS.map((card) => h('option', { key: card.id, value: card.id }, card.id)))) : null,
+          form.type === 'add-view' ? h('div', { className: 'soulheart-view-field' }, field(L('已有鱼/视图名称', 'Existing fish/view name'), 'targetName', ''), field(L('新视图名称（可选）', 'New view name (optional)'), 'label', '')) : null,
+          form.type === 'copy-layout' ? h('div', { className: 'soulheart-view-field' }, field(L('来源（鱼或视图）', 'Source (fish or view)'), 'sourceName', ''), field(L('目标（鱼或视图）', 'Target (fish or view)'), 'targetViewName', '')) : null,
+          h('button', { type: 'button', id: 'soulheart-console-form-preview', className: 'soulheart-button', disabled: busy, onClick: previewForm }, L('用表单预览', 'Preview form'))) : null);
+    }
+
+    function ConsoleProposalSection({ lang, call, dir, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [owner, setOwner] = React.useState(null);
+      const [error, setError] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [fishId, setFishId] = React.useState('');
+      const [viewId, setViewId] = React.useState('');
+      const [fields, setFields] = React.useState({ label: false, color: true, avatar: true, emoji: true });
+      async function load() {
+        try { const result = await call('console.owner', {}); if (result?.ok) setOwner(result); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      React.useEffect(() => { void load(); }, []);
+      const selectedFish = dir?.fish || [];
+      async function decide(proposalId, decision) {
+        setBusy(true); setError('');
+        try {
+          const result = await call('console.decideProposal', { proposalId, decision, expectedDirectoryRevision: dir.directoryRevision });
+          if (!result?.ok) { setError(result?.code || 'proposal-failed'); return; }
+          await load(); await onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function revoke(grantId) {
+        setBusy(true); setError('');
+        try { const result = await call('console.setDisplayGrant', { grant: false, grantId, expectedDirectoryRevision: dir.directoryRevision }); if (!result?.ok) setError(result?.code || 'grant-failed'); await load(); await onRefresh(); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function grant() {
+        const chosen = Object.keys(fields).filter((key) => fields[key]);
+        if (!fishId || chosen.length === 0) { setError(L('请选择鱼和至少一个展示字段。', 'Choose a fish and at least one display field.')); return; }
+        setBusy(true); setError('');
+        try {
+          const result = await call('console.setDisplayGrant', {
+            fishId, ...(viewId ? { viewId } : {}), fields: chosen,
+            expectedDirectoryRevision: dir.directoryRevision,
+          });
+          if (!result?.ok) { setError(result?.code || 'grant-failed'); return; }
+          await load();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      return h('section', { className: 'soulheart-view-manager-section' },
+        h('h3', null, L('鱼的展示提案与预授权', 'Fish display proposals and pre-authorization')),
+        h('p', { className: 'soulheart-card-help' }, L('鱼只能提议或经预授权修改自己的名称/头像/颜色/Emoji；默认等用户确认。不能改其他鱼、真实身份、提示词、目标、布局或业务权限。', 'A fish can only propose, or apply under pre-authorization, its own label/avatar/color/emoji. The default is owner confirmation. It cannot change another fish, real identity, prompts, targets, layouts or business permissions.')),
+        error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
+        ...((owner?.proposals || []).filter((item) => item.status === 'pending-owner').map((item) => h('div', { className: 'soulheart-view-proposal', key: item.proposalId },
+          h('strong', null, `${L('待确认', 'Pending')} · ${item.proposalId.slice(-6)}`),
+          h('div', null, `${item.fields.join(', ')} · ${L('视图', 'view')}: ${item.viewId ? item.viewId.slice(-6) : L('该鱼默认', 'fish default')}`),
+          h('div', { className: 'soulheart-view-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => decide(item.proposalId, 'approve') }, L('确认应用', 'Approve')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => decide(item.proposalId, 'reject') }, L('拒绝', 'Reject')))))),
+        (owner?.proposals || []).filter((item) => item.status === 'approved' || item.status === 'auto-applied-by-grant').length > 0
+          ? h('p', { className: 'soulheart-card-help' }, L('已应用提案：', 'Applied proposals: ') + (owner.proposals.filter((item) => item.status === 'approved' || item.status === 'auto-applied-by-grant').map((item) => item.proposalId.slice(-6)).join(', '))) : null,
+        h('div', { className: 'soulheart-view-field' },
+          h('label', null, L('鱼', 'Fish'), h('select', { value: fishId, onChange: (event) => setFishId(event.target.value), 'aria-label': L('鱼', 'Fish') },
+            h('option', { value: '' }, L('请选择', 'Choose')), ...selectedFish.map((fish) => h('option', { key: fish.fishId, value: fish.fishId }, fish.workspaceNameHint || fish.fishId.slice(-6))))),
+          h('label', null, L('视图（仅该视图）', 'View (this view only)'), h('select', { value: viewId, onChange: (event) => setViewId(event.target.value), 'aria-label': L('视图', 'View') },
+            h('option', { value: '' }, L('该鱼默认', 'Fish default')),
+            ...(dir?.views || []).filter((view) => view.fishId === fishId).map((view) => h('option', { key: view.viewId, value: view.viewId }, `${consoleViewLabel(view, lang)} #${view.number}`))))),
+        h('div', { className: 'soulheart-view-field' }, ...['label', 'color', 'avatar', 'emoji'].map((field) => h('label', { key: field, className: 'soulheart-inline' },
+          h('input', { type: 'checkbox', checked: fields[field], onChange: (event) => setFields({ ...fields, [field]: event.target.checked }) }), field))),
+        h('div', { className: 'soulheart-view-actions' },
+          h('button', { type: 'button', id: 'soulheart-view-grant', className: 'soulheart-button', disabled: busy, onClick: grant }, L('预授权这些展示项', 'Pre-authorize these display fields')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => void load() }, L('刷新', 'Refresh'))),
+        ...((owner?.displayGrants || []).filter((item) => !item.revokedAt).map((item) => h('div', { className: 'soulheart-view-proposal', key: item.grantId },
+          `${L('授权', 'Grant')} ${item.grantId.slice(-6)} · ${item.fields.join(', ')} · ${L('视图', 'view')}: ${item.viewId ? item.viewId.slice(-6) : L('该鱼默认', 'fish default')}`,
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => revoke(item.grantId) }, L('撤销预授权', 'Revoke pre-authorization'))))));
+    }
+
+    function ConsoleViewManager({ lang, data, call, onClose, onActivateView, onRefresh, onReloadDefault, initialSection }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const dir = data?.consoleDirectory;
+      const views = Array.isArray(dir?.views) ? dir.views : [];
+      const currentViewId = data?.consoleContext?.viewId || dir?.selection?.viewId || null;
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [candidates, setCandidates] = React.useState([]);
+      const [workspaceChoice, setWorkspaceChoice] = React.useState('');
+      const [sessionChoice, setSessionChoice] = React.useState('__workspace_only__');
+      const [attachConfirmed, setAttachConfirmed] = React.useState(false);
+      const [inspection, setInspection] = React.useState(null);
+      const [newLabel, setNewLabel] = React.useState('');
+      const [createGuidance, setCreateGuidance] = React.useState(false);
+      const [rebindViewChoice, setRebindViewChoice] = React.useState('');
+      const [rebindPreview, setRebindPreview] = React.useState(null);
+      const [unbindPreview, setUnbindPreview] = React.useState(null);
+      const [copySource, setCopySource] = React.useState('');
+      const [copyTarget, setCopyTarget] = React.useState('');
+      const [copyPreview, setCopyPreview] = React.useState(null);
+      const [removeArmed, setRemoveArmed] = React.useState('');
+      async function loadCandidates() {
+        try { const result = await call('scope.candidates', {}); if (result?.ok && Array.isArray(result.candidates)) setCandidates(result.candidates); else setError(result?.code || 'candidates-unavailable'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      React.useEffect(() => { void loadCandidates(); }, []);
+      const chosenWorkspace = candidates.find((item) => item.workspaceId === workspaceChoice) || null;
+      const target = workspaceChoice ? { workspaceId: workspaceChoice, sessionId: sessionChoice && sessionChoice !== '__workspace_only__' ? sessionChoice : null } : null;
+      const inputValue = (id) => { try { return globalThis.document?.getElementById(id)?.value ?? ''; } catch { return ''; } };
+      async function run(work) {
+        setBusy(true); setError(''); setMessage('');
+        try { return await work(); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); return null; }
+        finally { setBusy(false); }
+      }
+      async function inspect() {
+        if (!target) { setError(L('请先手动选择工作区或会话。', 'Choose a workspace or session manually first.')); return; }
+        if (!attachConfirmed) { setError(L('请先确认，你现在打开的是想接入心海的那条鱼的对话。', 'First confirm that this is the conversation for the fish you want to connect to Soulheart.')); return; }
+        await run(async () => {
+          const result = await call('console.inspectTarget', { target });
+          if (!result?.ok) { setInspection(null); setError(result?.code || 'target-invalid'); return; }
+          setInspection(result);
+        });
+      }
+      async function add(sameFishConfirmed) {
+        if (!target) return;
+        await run(async () => {
+          const result = await call('console.addView', {
+            target, sameFishConfirmed: sameFishConfirmed === true,
+            ...(newLabel.trim() ? { label: newLabel.trim() } : {}),
+            expectedDirectoryRevision: dir.directoryRevision,
+          });
+          if (!result?.ok) { setError(result?.code || 'add-view-failed'); return; }
+          setInspection(null); setNewLabel('');
+          await onActivateView(result.view);
+          setMessage(L('已新增总览；未创建或启动任何后台业务。', 'Overview added; no business data or background task was created or started.'));
+        });
+      }
+      async function previewRebind(viewId, rebindTarget = target) {
+        if (!rebindTarget) { setError(L('请先选择目标。', 'Choose a target first.')); return; }
+        await run(async () => {
+          const result = await call('console.rebindPreview', { viewId, target: rebindTarget });
+          if (!result?.ok) { setError(result?.code || 'rebind-preview-failed'); return; }
+          setRebindViewChoice(viewId); setInspection(null); setRebindPreview(result);
+        });
+      }
+      async function applyRebind() {
+        if (!rebindPreview) return;
+        await run(async () => {
+          const result = await call('console.rebindApply', { previewId: rebindPreview.previewId, expectedDirectoryRevision: dir.directoryRevision, operationId: `rebind-${rebindPreview.previewId}` });
+          if (!result?.ok) { setError(result?.code || 'rebind-failed'); return; }
+          setRebindPreview(null);
+          await onActivateView(result.view);
+          setMessage(L('只改了这个视图的目标；原资料、授权与任务都没有迁移或停止。', 'Only this view target changed; existing data, authorizations and tasks were not moved or stopped.'));
+        });
+      }
+      async function previewUnbind(viewId) {
+        await run(async () => {
+          const result = await call('console.unbindPreview', { viewId });
+          if (!result?.ok) { setError(result?.code || 'unbind-preview-failed'); return; }
+          setUnbindPreview(result);
+        });
+      }
+      async function applyUnbind() {
+        if (!unbindPreview) return;
+        await run(async () => {
+          const result = await call('console.unbindApply', { previewId: unbindPreview.previewId, expectedDirectoryRevision: dir.directoryRevision, operationId: `unbind-${unbindPreview.previewId}` });
+          if (!result?.ok) { setError(result?.code || 'unbind-failed'); return; }
+          setUnbindPreview(null); await onReloadDefault();
+          setMessage(L('已解除该视图的目标绑定；视图和布局保留，数据与任务仍在原处。', 'The view target was detached; the view and layout remain and data/tasks stay in place.'));
+        });
+      }
+      async function directoryAction(method, payload, reloadDefault = false) {
+        await run(async () => {
+          const result = await call(method, { ...payload, expectedDirectoryRevision: dir.directoryRevision });
+          if (!result?.ok) { setError(result?.code || 'directory-action-failed'); return; }
+          if (reloadDefault) await onReloadDefault(); else await onRefresh();
+        });
+      }
+      async function stopTask(task) {
+        if (!task?.stop?.method) return;
+        if (typeof globalThis.confirm === 'function') {
+          const ok = globalThis.confirm(L(`这将独立停止原任务「${task.module}」。它可能属于安装级全局范围，请确认只停止你有意停用的任务。`, `This will independently stop the original task "${task.module}". It may be installation-global; confirm you intend to stop it.`));
+          if (!ok) return;
+        }
+        await run(async () => {
+          const result = await call(task.stop.method, { confirm: true });
+          if (!result?.ok) { setError(result?.code || 'task-stop-failed'); return; }
+          setMessage(L('已按原任务的独立入口请求停止；标签与数据未被删除。', 'The original task stop entry was invoked; no view or data was deleted.'));
+        });
+      }
+      function taskList(tasks) {
+        if (!Array.isArray(tasks) || tasks.length === 0) return h('p', { className: 'soulheart-card-help' }, L('未发现可列出的活动任务；其他授权仍留在各自原模块，可在那里独立停止。', 'No active tasks were listed; other authorizations remain in their original modules with their own independent stop controls.'));
+        return h('div', null, ...tasks.map((task, index) => h('div', { className: 'soulheart-view-task', key: `${task.module}-${task.taskId ?? index}` },
+          h('strong', null, `${task.module} · ${task.status} · ${task.scope === 'installation-global' ? L('安装级全局', 'installation-global') : L('目标级', 'target')}`),
+          h('div', null, task.note || ''),
+          task.stop?.entry ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void stopTask(task) }, L(`独立停止入口：${task.stop.entry}（需确认）`, `Independent stop entry: ${task.stop.entry} (confirmation required)`)) : null)));
+      }
+      const viewsForSelect = views.filter((view) => !view.hidden);
+      const rebindView = views.find((view) => view.viewId === rebindViewChoice) || null;
+      const selectedView = views.find((view) => view.viewId === currentViewId) || null;
+      return h('section', { className: 'soulheart-view-manager', id: 'soulheart-view-manager', 'aria-label': L('管理总览', 'Manage overviews') },
+        h('div', { className: 'soulheart-view-row-head' },
+          h('h3', null, L('管理总览', 'Manage overviews')),
+          h('div', { className: 'soulheart-view-actions' }, h('button', { type: 'button', id: 'soulheart-view-manager-close', className: 'soulheart-button soulheart-button-quiet', onClick: onClose }, L('关闭', 'Close')))),
+        error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, `${L('未完成：', 'Not completed: ')}${error}`) : null,
+        message ? h('div', { className: 'soulheart-migration-note', role: 'status' }, message) : null,
+        h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('接入已有个体 / 添加总览', 'Connect an existing individual / add an overview')),
+          h('p', { className: 'soulheart-card-help', role: 'note' }, L('请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。要继续为当前这条鱼接入吗？', 'First, please confirm: is this the conversation for the fish you want to connect to Soulheart? If you keep multiple fish, enter each conversation separately to connect. If Soulheart is already installed, we will look at existing bindings first to avoid installing it again. Continue connecting this fish?')),
+          h('label', { className: 'soulheart-inline' }, h('input', { type: 'checkbox', checked: attachConfirmed, onChange: (event) => setAttachConfirmed(event.target.checked) }), L('是，就是这个对话；下一步由 Host 核实具体工作区和会话', 'Yes, this is the conversation; next the Host verifies the exact workspace and session')),
+          h('div', { className: 'soulheart-view-field' },
+            h('label', null, L('工作区', 'Workspace'), h('select', { id: 'soulheart-view-workspace', value: workspaceChoice, onChange: (event) => { setWorkspaceChoice(event.target.value); setSessionChoice('__workspace_only__'); setInspection(null); }, 'aria-label': L('选择工作区', 'Choose workspace') },
+              h('option', { value: '' }, L('请手动选择', 'Choose manually')),
+              ...candidates.map((item) => h('option', { key: item.workspaceId, value: item.workspaceId }, `${item.workspaceName} · ${item.workspaceId.slice(-6)}`)))),
+            h('label', null, L('会话', 'Session'), h('select', { id: 'soulheart-view-session', value: sessionChoice, onChange: (event) => { setSessionChoice(event.target.value); setInspection(null); }, 'aria-label': L('选择会话', 'Choose session') },
+              h('option', { value: '__workspace_only__' }, L('仅工作区（不绑定会话）', 'Workspace only (no session)')),
+              ...(chosenWorkspace?.sessions || []).map((session) => h('option', { key: session.sessionId, value: session.sessionId, disabled: session.selectable === false }, `${session.sessionLabel || session.label || session.sessionId.slice(-6)} · ${session.availability}${session.selectable === false ? L(' · 不可用', ' · unavailable') : ''}`)))),
+            h('button', { type: 'button', id: 'soulheart-view-inspect', className: 'soulheart-button', disabled: busy || !target, onClick: inspect }, L('让 Host 核实目标', 'Verify target with Host')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void loadCandidates() }, L('刷新候选', 'Refresh candidates'))),
+          h('p', { className: 'soulheart-card-help' }, L('目标标签：新增将使用“总览-”下一序号；工作区/会话值来自 Host 候选，不按名称、头像或列表下标推断。可靠个体名：Host 未提供（明确显示，不猜测）。', 'Target label: a new view will use the next “Overview N” number; workspace/session values come from Host candidates and are never inferred from name, avatar or list order. Reliable individual name: not provided by Host (shown explicitly, never guessed).')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setCreateGuidance((value) => !value), 'aria-expanded': createGuidance }, L('创建新个体', 'Create a new individual')),
+          createGuidance ? h('div', { className: 'soulheart-view-task' }, L('仅使用 Host 支持的流程。当前 Host 没有提供创建鱼/工作区/会话的接口，因此 Soulheart 不会创建空壳假鱼。请先在 DSH 中建立工作区与对话，然后回到这里点“刷新候选”，再手动核实并接入。', 'Only Host-supported flows are used. This Host does not expose an interface to create a fish/workspace/session, so Soulheart will not create an empty shell. Create the workspace and conversation in DSH first, then return, refresh candidates, and manually verify and connect.')) : null,
+          inspection ? h('div', { className: 'soulheart-view-task' },
+            h('strong', null, L('Host 核实结果', 'Host verification')),
+            h('div', null, `${L('工作区', 'Workspace')}: ${inspection.target.workspaceName} · ${inspection.target.workspaceId}`),
+            h('div', null, `${L('会话', 'Session')}: ${inspection.target.sessionLabel || inspection.target.sessionId || L('仅工作区', 'workspace only')}`),
+            h('div', null, `${L('可靠个体名', 'Reliable individual name')}: ${L('Host 未提供；不根据名称猜测', 'Not provided by Host; not inferred from names')}`),
+            h('div', null, `${L('目标标签', 'Target label')}: ${L(`新视图将使用 总览-${dir.nextViewNumber}`, `A new view will use Overview ${dir.nextViewNumber}`)}`),
+            inspection.conflicts?.length ? h('div', null, `${L('现有绑定与冲突', 'Existing bindings and conflicts')}: ${inspection.conflicts.join(', ')}`) : null,
+            inspection.duplicate ? h('div', { className: 'soulheart-view-actions' },
+              ...inspection.existingViews.map((view) => h('button', { key: `enter-${view.viewId}`, type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void onActivateView(view) }, `${L('进入原总览', 'Enter existing overview')}: ${consoleViewLabel(view, lang)} #${view.number}`)),
+              h('button', { type: 'button', id: 'soulheart-view-add-same-fish', className: 'soulheart-button', disabled: busy, onClick: () => void add(true) }, L('新建同鱼视图', 'New view for the same fish')),
+              ...inspection.existingViews.map((view) => h('button', { key: `rebind-${view.viewId}`, type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewRebind(view.viewId, target) }, `${L('重新绑定', 'Rebind')}: ${consoleViewLabel(view, lang)} #${view.number}`)),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setInspection(null) }, L('取消', 'Cancel'))) : h('div', { className: 'soulheart-view-field' },
+              h('input', { value: newLabel, onChange: (event) => setNewLabel(event.target.value), placeholder: L('新视图名称（可选，可重名）', 'New view name (optional; duplicates allowed)'), 'aria-label': L('新视图名称', 'New view name') }),
+              h('button', { type: 'button', id: 'soulheart-view-add-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void add(false) }, L('确认添加总览', 'Confirm add overview')))) : null),
+        rebindPreview ? h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('重绑预览（尚未写入）', 'Rebind preview (not written)')),
+          h('div', { className: 'soulheart-view-task' }, `${L('原目标', 'Old target')}: ${rebindPreview.oldTarget?.workspaceId || '—'} / ${rebindPreview.oldTarget?.sessionId || L('仅工作区', 'workspace only')}`, h('br'), `${L('新目标', 'New target')}: ${rebindPreview.target?.workspaceName || rebindPreview.newTarget.workspaceId} / ${rebindPreview.target?.sessionLabel || rebindPreview.newTarget.sessionId || L('仅工作区', 'workspace only')}`),
+          h('p', { className: 'soulheart-card-help' }, L('将把这个标签改为查看新目标。原目标原有的资料、授权与后台任务仍留在原处，不会自动删除、迁移、重新授权或停止。', 'This label will point at the new target. Existing data, authorizations and background tasks at the old target stay where they are; nothing is deleted, moved, re-authorized or stopped automatically.')),
+          taskList(rebindPreview.tasks),
+          h('div', { className: 'soulheart-view-actions' },
+            h('button', { type: 'button', id: 'soulheart-view-rebind-confirm', className: 'soulheart-button', disabled: busy, onClick: applyRebind }, L('确认只重绑此视图', 'Confirm rebind this view only')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setRebindPreview(null) }, L('取消（不写入）', 'Cancel (no write)')))) : null,
+        unbindPreview ? h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('解除视图目标预览（尚未写入）', 'Detach view target preview (not written)')),
+          h('p', { className: 'soulheart-card-help' }, L('视图名称与布局保留，内容留空；不会删除鱼、资料或授权，也不会停止原任务。', 'The view name and layout remain and content is cleared. No fish, data or authorization is deleted and no original task is stopped.')),
+          taskList(unbindPreview.tasks),
+          h('div', { className: 'soulheart-view-actions' },
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyUnbind }, L('确认仅解除视图目标', 'Confirm detach view target only')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setUnbindPreview(null) }, L('取消', 'Cancel')))) : null,
+        h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('总览列表', 'Overviews')),
+          selectedView ? h('p', { className: 'soulheart-card-help' }, `${L('当前对象', 'Current')}: ${consoleViewLabel(selectedView, lang)} #${selectedView.number} · ${consoleViewAttribution(selectedView, lang)}${selectedView.targetState?.valid === false ? ` · ${consoleViewReasonText(selectedView.targetState?.reason, lang)}` : ''}`) : h('p', { className: 'soulheart-card-help' }, consoleReasonText(dir?.selection?.reason || 'choose-a-view', lang)),
+          ...views.map((view, index) => {
+            const isCurrent = currentViewId === view.viewId;
+            const safeId = view.viewId;
+            return h('article', { className: 'soulheart-view-row', key: view.viewId, 'data-view-id': view.viewId },
+              h('div', { className: 'soulheart-view-row-head' },
+                h('span', { className: `soulheart-view-glyph soulheart-view-c-${view.display?.color || 'slate'}`, 'aria-hidden': true }, consoleViewGlyph(view)),
+                h('strong', { className: 'soulheart-view-row-name' }, `${consoleViewLabel(view, lang)} #${view.number}`),
+                isCurrent ? h('span', { className: 'soulheart-view-badge' }, L('选中', 'selected')) : null,
+                view.hidden ? h('span', { className: 'soulheart-view-badge' }, L('已隐藏（未暂停）', 'hidden (not paused)')) : null,
+                view.nameConflict ? h('span', { className: 'soulheart-view-badge' }, L('重名', 'duplicate name')) : null,
+                view.targetState?.valid === false ? h('span', { className: 'soulheart-view-badge' }, L('目标失效', 'target invalid')) : null),
+              h('div', { className: 'soulheart-card-help' }, `${consoleViewAttribution(view, lang)} · ${L('稳定 ID', 'stable ID')} ${view.viewId.slice(-6)} · ${L('编号', 'number')} ${view.number}`),
+              view.targetState?.valid === false ? h('div', { className: 'soulheart-migration-note', role: 'status' }, `${L('原因', 'Reason')}: ${consoleViewReasonText(view.targetState?.reason, lang)} · ${L('名称与布局已保留，旧正文不显示。', 'Name and layout are kept; old content is not shown.')}`) : null,
+              h('div', { className: 'soulheart-view-field' },
+                h('label', null, L('名称', 'Name'), h('input', { id: `soulheart-view-label-${safeId}`, defaultValue: view.customLabel || '', placeholder: view.labels?.[lang] || '', 'aria-label': `${consoleViewLabel(view, lang)} ${L('名称', 'name')}` })),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void directoryAction('console.setDisplay', { viewId: safeId, scope: 'view', fields: { label: inputValue(`soulheart-view-label-${safeId}`) || null } }) }, L('保存名称', 'Save name')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void directoryAction('console.resetDisplay', { viewId: safeId, scope: 'view' }) }, L('恢复本视图默认', 'Reset this view'))),
+              h('div', { className: 'soulheart-view-field' },
+                h('label', null, L('颜色', 'Color'), h('select', { id: `soulheart-view-color-${safeId}`, defaultValue: view.override?.color || '', 'aria-label': `${consoleViewLabel(view, lang)} ${L('颜色', 'color')}` },
+                  h('option', { value: '' }, L('跟随默认', 'Follow default')), ...SOULHEART_VIEW_COLORS.map((color) => h('option', { key: color, value: color }, color)))),
+                h('label', null, L('头像', 'Avatar'), h('select', { id: `soulheart-view-avatar-${safeId}`, defaultValue: view.override?.avatar || '', 'aria-label': `${consoleViewLabel(view, lang)} ${L('头像', 'avatar')}` },
+                  h('option', { value: '' }, L('跟随默认', 'Follow default')), ...SOULHEART_VIEW_AVATARS.map((avatar) => h('option', { key: avatar, value: avatar }, `${SOULHEART_VIEW_GLYPHS[avatar]} ${avatar}`)))),
+                h('label', null, L('Emoji', 'Emoji'), h('input', { id: `soulheart-view-emoji-${safeId}`, defaultValue: view.override?.emoji || '', placeholder: '🐟', maxLength: 16, 'aria-label': `${consoleViewLabel(view, lang)} ${L('Emoji', 'Emoji')}` }))),
+              h('div', { className: 'soulheart-view-row-actions' },
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { const fields = { color: inputValue(`soulheart-view-color-${safeId}`) || null, avatar: inputValue(`soulheart-view-avatar-${safeId}`) || null, emoji: inputValue(`soulheart-view-emoji-${safeId}`) || null }; void directoryAction('console.setDisplay', { viewId: safeId, scope: 'view', fields }); } }, L('应用到本视图', 'Apply to this view')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { const fields = { color: inputValue(`soulheart-view-color-${safeId}`) || null, avatar: inputValue(`soulheart-view-avatar-${safeId}`) || null, emoji: inputValue(`soulheart-view-emoji-${safeId}`) || null }; void directoryAction('console.setDisplay', { viewId: safeId, scope: 'fish', fields }); } }, L('设为该鱼默认', 'Set fish default')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || index === 0, onClick: () => void directoryAction('console.moveView', { viewId: safeId, direction: 'up' }) }, L('前移', 'Move earlier')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || index >= views.length - 1, onClick: () => void directoryAction('console.moveView', { viewId: safeId, direction: 'down' }) }, L('后移', 'Move later')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void directoryAction('console.setHome', { viewId: dir.preferences.homeViewId === safeId ? null : safeId }) }, dir.preferences.homeViewId === safeId ? L('取消固定首页', 'Unfix home') : L('设为固定首页', 'Set as home')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void directoryAction(view.hidden ? 'console.restoreView' : 'console.hideView', { viewId: safeId }, isCurrent) }, view.hidden ? L('恢复显示', 'Restore') : L('隐藏', 'Hide')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { if (removeArmed === safeId) { setRemoveArmed(''); void directoryAction('console.removeView', { viewId: safeId }, isCurrent); } else setRemoveArmed(safeId); } }, removeArmed === safeId ? L('确认只移除视图', 'Confirm remove view only') : L('移除…', 'Remove…')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewRebind(safeId) }, L('重绑…', 'Rebind…')),
+                h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewUnbind(safeId) }, L('解除目标…', 'Detach target…'))),
+              removeArmed === safeId ? h('p', { className: 'soulheart-card-help' }, L('只移除这个视图，不删除鱼、资料或授权，也不停止后台任务；移除后可从“最近移除”撤销。', 'Only this view is removed. No fish, data, authorization or background task is touched; restore it from Recently removed.')) : null);
+          }),
+          h('h3', null, L('重绑到上方手动选定目标', 'Rebind a view to the manually chosen target above')),
+          h('div', { className: 'soulheart-view-field' },
+            h('label', null, L('要重绑的视图', 'View to rebind'), h('select', { value: rebindViewChoice, onChange: (event) => setRebindViewChoice(event.target.value), 'aria-label': L('要重绑的视图', 'View to rebind') },
+              h('option', { value: '' }, L('请选择', 'Choose')), ...views.map((view) => h('option', { key: view.viewId, value: view.viewId }, `${consoleViewLabel(view, lang)} #${view.number}`)))),
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !rebindViewChoice || !target, onClick: () => void previewRebind(rebindViewChoice) }, L('预览重绑（不改数据）', 'Preview rebind (no data change)'))),
+          h('h3', null, L('最近移除（可撤销）', 'Recently removed (restorable)')),
+          (dir.removedViews || []).length === 0 ? h('p', { className: 'soulheart-card-help' }, L('没有已移除的视图。', 'No removed overviews.')) : null,
+          ...(dir.removedViews || []).map((view) => h('div', { className: 'soulheart-view-task', key: view.viewId },
+            `${consoleViewLabel(view, lang)} #${view.number} · ${consoleViewAttribution(view, lang)}`,
+            h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void directoryAction('console.undoRemove', { viewId: view.viewId }, true) }, L('撤销移除', 'Undo remove'))))),
+        h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('预览并复制布局', 'Preview and copy a layout')),
+          h('p', { className: 'soulheart-card-help' }, L('只复制允许的卡片标识、顺序和显示选项；不复制内容、缓存、身份、授权、任务或私有来源引用。', 'Copies only allowed card identifiers, order and display options; never content, cache, identity, authorization, tasks or private source references.')),
+          h('div', { className: 'soulheart-view-field' },
+            h('label', null, L('来源视图', 'Source view'), h('select', { value: copySource, onChange: (event) => { setCopySource(event.target.value); setCopyPreview(null); }, 'aria-label': L('来源视图', 'Source view') },
+              h('option', { value: '' }, L('请选择', 'Choose')), ...views.map((view) => h('option', { key: view.viewId, value: view.viewId }, `${consoleViewLabel(view, lang)} #${view.number}`)))),
+            h('label', null, L('目标视图', 'Target view'), h('select', { value: copyTarget, onChange: (event) => { setCopyTarget(event.target.value); setCopyPreview(null); }, 'aria-label': L('目标视图', 'Target view') },
+              h('option', { value: '' }, L('请选择', 'Choose')), ...views.map((view) => h('option', { key: view.viewId, value: view.viewId }, `${consoleViewLabel(view, lang)} #${view.number}`)))),
+            h('button', { type: 'button', id: 'soulheart-view-copy-preview', className: 'soulheart-button', disabled: busy || !copySource || !copyTarget, onClick: () => void run(async () => { const result = await call('console.copyPreview', { sourceViewId: copySource, targetViewId: copyTarget }); if (!result?.ok) { setError(result?.code || 'copy-preview-failed'); return; } setCopyPreview(result); }) }, L('预览复制布局', 'Preview layout copy'))),
+          copyPreview ? h('div', { className: 'soulheart-view-task' },
+            h('strong', null, `${copyPreview.source.label} → ${copyPreview.target.label}`),
+            h('div', null, `${L('将复制卡片', 'Cards to copy')}: ${copyPreview.cardIds.join(', ') || '—'}`),
+            copyPreview.skippedCardIds?.length ? h('div', null, `${L('跳过未知/不允许的卡片', 'Skipped unknown/disallowed cards')}: ${copyPreview.skippedCardIds.join(', ')}`) : null,
+            h('div', null, `${L('显示选项', 'Display options')}: ${JSON.stringify(copyPreview.displayOptions)}`),
+            h('div', { className: 'soulheart-view-actions' },
+              h('button', { type: 'button', id: 'soulheart-view-copy-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('console.copyApply', { previewId: copyPreview.previewId, expectedDirectoryRevision: dir.directoryRevision }); if (!result?.ok) { setError(result?.code || 'copy-apply-failed'); return; } setCopyPreview(null); await onRefresh(); }) }, L('确认复制布局', 'Confirm layout copy')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setCopyPreview(null) }, L('取消', 'Cancel')))) : null),
+        h('section', { className: 'soulheart-view-manager-section' },
+          h('h3', null, L('本地偏好', 'Local preferences')),
+          h('label', { className: 'soulheart-inline' }, h('input', { type: 'checkbox', checked: dir.preferences.unreadCountsEnabled === true, onChange: (event) => void directoryAction('console.setPreferences', { unreadCountsEnabled: event.target.checked }) }),
+            L('显示其他鱼的未读数（默认关闭；只取允许访问的计数，绝不显示正文或摘要；没有可靠计数时显示不可用，不显示为零）', 'Show unread counts for other fish (off by default; only authorized counts, never content or summaries; unavailable is shown as unavailable, never zero)')),
+          h('p', { className: 'soulheart-card-help' }, L('当前提供方未接入可靠未读来源，因此开启后只会显示“未读数不可用”。', 'No reliable unread source is connected, so enabling this only shows “unread unavailable”.')),
+          h('p', { className: 'soulheart-card-help' }, L('旧版待确认布局：', 'Pending legacy layouts: ') + (dir.pendingLegacy?.length ? dir.pendingLegacy.map((item) => `${item.workspaceName || item.legacyScopeKey.slice(-8)} (${item.selectedCardIds.length} ${L('张卡', 'cards')})${L('', '')}`).join('; ') : L('无', 'none'))),
+          (dir.pendingLegacy || []).length > 0 ? h('div', { className: 'soulheart-view-field' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !target, onClick: () => void run(async () => { const pending = dir.pendingLegacy[0]; if (!pending || !target) { setError(L('请选择目标。', 'Choose a target.')); return; } const result = await call('console.claimLegacy', { legacyScopeKey: pending.legacyScopeKey, target, expectedDirectoryRevision: dir.directoryRevision }); if (!result?.ok) { setError(result?.code || 'claim-legacy-failed'); return; } await onActivateView(result.view); }) }, L('将第一条待确认旧布局认领到上方目标', 'Claim the first pending legacy layout with the target above')),
+            h('span', { className: 'soulheart-card-help' }, L('旧布局原样保留；归属无法通过 Host 精确核实的记录不会自动分配。', 'Legacy layouts stay intact; records whose attribution cannot be exactly verified by the Host are never auto-assigned.'))) : null),
+        h(ConsoleWishBox, { lang, call, dir, onReloadDefault }),
+        h(ConsoleProposalSection, { lang, call, dir, onRefresh }));
     }
 
     function Modules({ t, lang, data }) {
@@ -4487,6 +5079,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setPreview(false), disabled: busy }, t('start.cancel')))) : null;
 
       return h('div', props,
+        h('div', { className: 'soulheart-notice', role: 'note', id: 'soulheart-first-confirm' },
+          h('div', { className: 'soulheart-notice-main' },
+            h('div', { className: 'soulheart-notice-title' }, lang === 'zh' ? '先确认对应对话' : 'Confirm the conversation first'),
+            h('div', { className: 'soulheart-notice-body' }, lang === 'zh'
+              ? '请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。要继续为当前这条鱼接入吗？'
+              : 'First, please confirm: is this the conversation for the fish you want to connect to Soulheart? If you keep multiple fish, enter each conversation separately to connect. If Soulheart is already installed, we will look at existing bindings first to avoid installing it again. Continue connecting this fish?'))),
         h('div', { className: 'soulheart-guide-banner' },
           h('p', { className: 'soulheart-guide-banner-copy' }, lang === 'zh'
             ? '第一次使用、保护已经养了很久的鱼、许愿与反悔，或者准备退出，都可以从同一个引导入口按需进入。'
@@ -11640,9 +12238,13 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         ) : null);
     }
 
-    function Dashboard({ t, lang, data, loading, error, onRefresh, call, onSnapshot }) {
+    function Dashboard({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
       const [tab, setTab] = React.useState(null);
+      const [viewManager, setViewManager] = React.useState(null);
+      const [pendingView, setPendingView] = React.useState(null);
+      const [viewError, setViewError] = React.useState('');
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
+      const L = (zh, en) => lang === 'zh' ? zh : en;
       const isStart = activeTab === 'start';
       const isGuide = activeTab === 'guide';
       const isOverview = activeTab === 'overview';
@@ -11670,6 +12272,29 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const scopeRevision = scopeStatus?.revision ?? 'none';
       const scopeKey = `${scopeRevision}|${data?.diaryContext?.workspaceId ?? ''}|${data?.diaryContext?.sessionId ?? ''}|${data?.diaryContext?.contextAudience ?? ''}|${data?.workspaceContext?.workspaceId ?? ''}`;
       const scoped = (name, panel) => h(React.Fragment, { key: `${name}:${scopeKey}` }, panel);
+      async function activateView(view) {
+        if (!view?.viewId || pendingView) return;
+        setViewError(''); setPendingView(view);
+        try {
+          const result = await onActivateView(view);
+          if (result && result.ok === false) setViewError(lang === 'zh' ? `切换未完成（${result.code || 'unknown'}），旧内容已清空。` : `Switch not completed (${result.code || 'unknown'}); old content was cleared.`);
+        } catch (err) { setViewError(err instanceof Error ? err.message : String(err)); }
+        finally { setPendingView(null); }
+      }
+      function targetGate() {
+        const dir = data?.consoleDirectory;
+        const resolution = data?.consoleResolution;
+        const selection = dir?.selection || {};
+        const view = (dir?.views || []).find((item) => item.viewId === resolution?.viewId || item.viewId === selection.viewId) || null;
+        const reason = resolution?.reason || view?.targetState?.reason || selection.reason || 'choose-a-view';
+        return h('section', { className: 'soulheart-list-card soulheart-console-empty', id: 'soulheart-console-target-state', role: 'status', style: { marginTop: '24px' } },
+          h('h2', { className: 'soulheart-section-title' }, view ? `${consoleViewLabel(view, lang)} #${view.number}` : consoleReasonText(reason, lang)),
+          h('p', { className: 'soulheart-section-sub' }, view ? `${consoleViewAttribution(view, lang)} · ${consoleViewReasonText(reason, lang)}` : consoleReasonText(reason, lang)),
+          view?.targetState?.valid === false ? h('p', { className: 'soulheart-card-help' }, L('标签名称、编号、顺序与布局均保留；旧正文和临时状态已留空。不会自动回退到另一条鱼。', 'The label, number, order and layout are kept; old content and temporary state are blank. There is no fallback to another fish.')) : null,
+          h('div', { className: 'soulheart-view-actions', style: { marginTop: '12px' } },
+            h('button', { type: 'button', className: 'soulheart-button', onClick: () => setViewManager('views') }, L('管理总览 / 选择或重绑', 'Manage overviews / choose or rebind')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setViewManager('add') }, L('＋ 接入已有个体', '＋ Connect existing individual'))));
+      }
       function handleTabKeyDown(event) {
         const order = ['start', 'guide', 'overview', 'routine', 'mood', 'diary', 'autonomy', 'life', 'sleep', 'days', 'dates', 'continuity', 'g', 'h', 'j', 'persona', 'source', 'modules'];
         const id = typeof event.target?.id === 'string' ? event.target.id.replace('soulheart-tab-button-', '') : '';
@@ -11694,7 +12319,19 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               h('div', { className: 'soulheart-kicker' }, t('header.kicker')),
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
-      h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
+          h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
+          h(ConsoleViewBar, {
+            lang, data, call, pendingViewId: pendingView?.viewId || null,
+            onActivateView: activateView, onManage: (section) => setViewManager(section),
+            onDirectoryChanged: onRefresh,
+          }),
+          viewError ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, viewError) : null,
+          pendingView ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('正在切换总览，旧正文与临时状态已清空…', 'Switching overviews; old content and temporary state were cleared…')) : null,
+          viewManager && data?.consoleDirectory?.ok ? h(ConsoleViewManager, {
+            key: viewManager, lang, data, call, initialSection: viewManager,
+            onClose: () => setViewManager(null), onActivateView: activateView,
+            onRefresh, onReloadDefault,
+          }) : null,
           h(ScopeBanner, { t, lang, data, call, onSnapshot, onRefresh }),
           h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria'), onKeyDown: handleTabKeyDown },
             h('button', {
@@ -11787,7 +12424,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               'aria-selected': isModules, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
             }, t('tab.modules'))),
-          isGuide
+          pendingView
+            ? h('div', { role: 'tabpanel', className: 'soulheart-list-card', 'aria-live': 'polite', style: { marginTop: '24px' } }, L('正在加载选中的总览…', 'Loading the selected overview…'))
+            : data?.consoleDirectory?.ok && data?.consoleResolution?.ok === false && !['start', 'guide', 'source', 'modules'].includes(activeTab)
+              ? targetGate()
+            : isGuide
             ? scoped('guide', h(GuidePanel, { t, lang, data, call, onGo: setTab }))
             : isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
@@ -11838,64 +12479,26 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         function SoulheartPanel() {
           const active = useActiveLocale(ctx);
           const lang = typeof active === 'string' && active.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-          const [reload, setReload] = React.useState(0);
           const [data, setData] = React.useState(null);
           const [loading, setLoading] = React.useState(true);
           const [error, setError] = React.useState(null);
+          const rpcSeq = React.useRef(0);
+          const viewRef = React.useRef({ viewId: null, viewRevision: null, directoryRevision: null });
 
-          React.useEffect(() => {
-            let alive = true;
-            const controller = new AbortController();
-            setLoading(true);
-            setError(null);
-            (async () => {
-              let timeoutHandle = null;
-              try {
-                if (!ctx.connection?.rpc?.call) throw new Error('Host connection is unavailable.');
-                const timeoutPromise = new Promise((_, reject) => {
-                  timeoutHandle = setTimeout(() => {
-                    controller.abort();
-                    reject(newSoulheartHostError(lang));
-                  }, SOULHEART_RPC_TIMEOUT_MS);
-                });
-                const result = await Promise.race([
-                  ctx.connection.rpc.call('/api', 'soulheart', {
-                    method: 'snapshot', payload: {},
-                  }, controller.signal),
-                  timeoutPromise,
-                ]);
-                if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart state request failed.');
-                if (!alive) return;
-                setData(result.value);
-                setLoading(false);
-              } catch (err) {
-                if (!alive) return;
-                setData(null);
-                setError(isSoulheartHostTransportError(err) ? newSoulheartHostError(lang).message : (err instanceof Error ? err.message : String(err)));
-                setLoading(false);
-              } finally {
-                if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-              }
-            })();
-            return () => { alive = false; controller.abort(); };
-          }, [reload]);
-
-          const refresh = () => {
-            if (!loading) setReload((value) => value + 1);
-          };
-
-          const call = React.useCallback(async (method, payload = {}) => {
+          const rpcCall = React.useCallback(async (method, payload, signal) => {
             const controller = new AbortController();
             let timeoutHandle = null;
             try {
+              if (!ctx.connection?.rpc?.call) throw new Error('Host connection is unavailable.');
               const timeoutPromise = new Promise((_, reject) => {
                 timeoutHandle = setTimeout(() => {
                   controller.abort();
                   reject(newSoulheartHostError(lang));
                 }, SOULHEART_RPC_TIMEOUT_MS);
               });
+              const envelope = method === 'snapshot' ? { method: 'snapshot', payload } : { method, payload };
               const result = await Promise.race([
-                ctx.connection.rpc.call('/api', 'soulheart', { method, payload }, controller.signal),
+                ctx.connection.rpc.call('/api', 'soulheart', envelope, signal || controller.signal),
                 timeoutPromise,
               ]);
               if (!result?.ok) throw new Error(result?.error?.message || 'Soulheart request failed.');
@@ -11908,14 +12511,99 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             }
           }, [ctx, lang]);
 
-          const applySnapshot = React.useCallback((snapshot) => {
+          const adoptSnapshot = React.useCallback((snapshot) => {
             if (!snapshot) return;
+            const current = viewRef.current;
+            current.directoryRevision = snapshot.consoleDirectory?.directoryRevision ?? current.directoryRevision ?? null;
+            if (snapshot.consoleContext?.viewId) {
+              current.viewId = snapshot.consoleContext.viewId;
+              current.viewRevision = snapshot.consoleContext.targetRevision;
+            } else {
+              // Empty, choose-required and invalid-target states must not keep
+              // a foreground target that could leak into later RPC payloads.
+              current.viewId = null;
+              current.viewRevision = null;
+            }
             setData(snapshot);
-            setLoading(false);
-            setError(null);
           }, []);
 
-          return h(Dashboard, { t, lang, data, loading, error, onRefresh: refresh, call, onSnapshot: applySnapshot });
+          const loadSnapshot = React.useCallback(async ({ viewId = null, viewRevision = null } = {}) => {
+            const seq = ++rpcSeq.current;
+            setLoading(true);
+            setError(null);
+            try {
+              const payload = { consoleViews: true };
+              if (viewId) {
+                payload.viewId = viewId;
+                if (Number.isInteger(viewRevision)) payload.viewRevision = viewRevision;
+              }
+              const snapshot = await rpcCall('snapshot', payload);
+              if (seq !== rpcSeq.current) return { ok: false, code: 'stale-snapshot' };
+              adoptSnapshot(snapshot);
+              setLoading(false);
+              return { ok: true, snapshot };
+            } catch (err) {
+              if (seq === rpcSeq.current) {
+                setData(null);
+                setError(isSoulheartHostTransportError(err) ? newSoulheartHostError(lang).message : (err instanceof Error ? err.message : String(err)));
+                setLoading(false);
+              }
+              return { ok: false, code: isSoulheartHostTransportError(err) ? 'host-unreachable' : 'snapshot-failed' };
+            }
+          }, [rpcCall, adoptSnapshot, lang]);
+
+          React.useEffect(() => { void loadSnapshot({}); }, []);
+
+          const refresh = React.useCallback(async () => {
+            const current = viewRef.current;
+            return await loadSnapshot(current.viewId
+              ? { viewId: current.viewId, viewRevision: current.viewRevision }
+              : {});
+          }, [loadSnapshot]);
+
+          const reloadDefault = React.useCallback(async () => {
+            viewRef.current = { ...viewRef.current, viewId: null, viewRevision: null };
+            return await loadSnapshot({});
+          }, [loadSnapshot]);
+
+          const call = React.useCallback(async (method, payload = {}) => {
+            const enriched = { ...(payload && typeof payload === 'object' ? payload : {}) };
+            if (method === 'snapshot') enriched.consoleViews = true;
+            const current = viewRef.current;
+            if (current.viewId && enriched.viewId === undefined) enriched.viewId = current.viewId;
+            if (Number.isInteger(current.viewRevision) && enriched.viewRevision === undefined) enriched.viewRevision = current.viewRevision;
+            return await rpcCall(method, enriched);
+          }, [rpcCall]);
+
+          const activateView = React.useCallback(async (view) => {
+            if (!view?.viewId) return { ok: false, code: 'view-required' };
+            rpcSeq.current += 1;
+            const dirRev = viewRef.current.directoryRevision;
+            const selected = await rpcCall('console.select', {
+              viewId: view.viewId,
+              ...(Number.isInteger(dirRev) ? { expectedDirectoryRevision: dirRev } : {}),
+            });
+            if (!selected?.ok) return { ok: false, code: selected?.code || 'view-select-failed' };
+            const targetRevision = Number.isInteger(selected.targetRevision) ? selected.targetRevision : view.targetRevision;
+            // The next request must carry the new view's target revision, never
+            // the previously focused fish's revision.
+            viewRef.current = { ...viewRef.current, viewId: view.viewId, viewRevision: targetRevision };
+            return await loadSnapshot({ viewId: view.viewId, viewRevision: targetRevision });
+          }, [rpcCall, loadSnapshot]);
+
+          const applySnapshot = React.useCallback((snapshot) => {
+            if (!snapshot) return;
+            rpcSeq.current += 1;
+            adoptSnapshot(snapshot);
+            setLoading(false);
+            setError(null);
+          }, [adoptSnapshot]);
+
+          return h(Dashboard, {
+            t, lang, data, loading, error,
+            onRefresh: refresh, onReloadDefault: reloadDefault, call,
+            onSnapshot: applySnapshot, onActivateView: activateView,
+          });
         }
 
         ctx.effect(

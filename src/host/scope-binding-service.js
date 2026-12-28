@@ -1193,6 +1193,88 @@ export function createScopeBindingService(options = {}) {
     };
   }
 
+  /**
+   * Verify an explicitly chosen target against the live Host registry without
+   * consulting the global scope selection. View targets use this path so that
+   * changing which fish the owner is looking at never changes the background
+   * authorization target. This is a locator check only: it grants no business
+   * permission and does not write workspace-selection.json.
+   */
+  function verifyTargetFromInventory(inventory, target, options = {}) {
+    const needSession = options.needSession === true;
+    if (!isRecord(target)) return failureResult(makeFailure('scope-required', 'scope-required'));
+    const workspaceValidation = validateWorkspaceIdArg(target.workspaceId);
+    if (!workspaceValidation.ok) return failureResult(makeFailure('scope-required', workspaceValidation.reason));
+    let requestedSessionId = null;
+    if (target.sessionId !== undefined && target.sessionId !== null && target.sessionId !== '') {
+      const sessionValidation = validateSessionIdArg(target.sessionId);
+      if (!sessionValidation.ok) return failureResult(makeFailure('scope-required', sessionValidation.reason));
+      requestedSessionId = sessionValidation.id;
+    }
+    if (needSession && !requestedSessionId) return failureResult(makeFailure('scope-required', 'session-id-required'));
+    if (inventory.catalogFailure) return failureResult(inventory.catalogFailure);
+    const workspace = inventory.candidates.find((candidate) => candidate.workspaceId === workspaceValidation.id) ?? null;
+    if (!workspace) return failureResult(makeFailure('workspace-not-registered', 'workspace-not-registered'));
+    let sessionInfo = null;
+    if (requestedSessionId !== null) {
+      sessionInfo = workspace.sessions.find((session) => session.sessionId === requestedSessionId) ?? null;
+      if (!sessionInfo) return failureResult(makeFailure('session-not-registered', 'session-not-registered'));
+      if (!sessionInfo.selectable) {
+        return failureResult(sessionInfo.failure ?? makeFailure(
+          'session-unavailable',
+          sessionInfo.availability === 'missing' ? 'session-missing' : 'session-unavailable',
+        ));
+      }
+    }
+    const workspaceView = {
+      workspaceId: workspace.workspaceId,
+      workspaceName: workspace.workspaceName,
+      root: workspace.root,
+      registryId: workspace.registryId,
+    };
+    return {
+      ok: true,
+      revision,
+      verified: {
+        scope: requestedSessionId ? 'workspace-session' : 'workspace',
+        ...workspaceView,
+        sessionId: requestedSessionId,
+        sessionLabel: sessionInfo?.label ?? null,
+        sessionName: sessionInfo?.sessionName ?? null,
+        sessionAvailability: sessionInfo?.availability ?? null,
+        // Host sessions expose a title, not a reliable individual name. We
+        // report the absence explicitly instead of deriving one from a label,
+        // workspace name, directory or model-generated persona.
+        reliableIndividualName: null,
+        reliableNameSource: 'host-unavailable',
+        needSession: Boolean(requestedSessionId),
+      },
+      workspace: workspaceView,
+      binding: null,
+      failure: null,
+    };
+  }
+
+  async function verifyTarget(target, options = {}) {
+    const inventory = await buildInventory();
+    return verifyTargetFromInventory(inventory, target, options);
+  }
+
+  async function verifyTargets(targets) {
+    const inventory = await buildInventory();
+    if (inventory.catalogFailure) {
+      return { ok: false, code: inventory.catalogFailure.code, failure: inventory.catalogFailure, results: [] };
+    }
+    const list = Array.isArray(targets) ? targets : [];
+    return {
+      ok: true,
+      revision,
+      results: list.map((target) => verifyTargetFromInventory(inventory, target, {})),
+      warnings: inventory.warnings,
+      capabilities: inventory.capabilities,
+    };
+  }
+
   function verifyRevision(expectedRevision) {
     if (Number.isInteger(expectedRevision) && expectedRevision === revision) {
       return { ok: true, revision, failure: null };
@@ -1228,6 +1310,8 @@ export function createScopeBindingService(options = {}) {
     confirmSelection: serialized(confirmSelection),
     unbind: serialized(unbind),
     verifyScope: serialized(verifyScope),
+    verifyTarget: serialized(verifyTarget),
+    verifyTargets: serialized(verifyTargets),
     activeBinding: serialized(activeBinding),
     activeWorkspaceBinding: serialized(activeWorkspaceBinding),
     revision: () => revision,

@@ -278,8 +278,10 @@ test('F diary shows sourceStatus badges for entries, search and review with hone
   assert.ok(diaryPanel.includes("call('diary.search'") && diaryPanel.includes('soulheart-diary-query'));
   assert.ok(diaryPanel.includes('搜索当前受众日记') && diaryPanel.includes('Search this audience’s diary'));
   // stale meta copy must now describe the 4.14.0 release honestly.
-  assert.ok(source.includes('4.14.0 正式版为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径'));
-  assert.ok(source.includes('The 4.14.0 release gives H memory, F diary and G proactive contact explicit preview/authorization paths'));
+  assert.ok(source.includes('4.15.0 新增多鱼总览与个体控制台'));
+  assert.ok(source.includes('4.14.0 为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径'));
+  assert.ok(source.includes('Soulheart 4.15.0 adds a multi-fish overview and individual console'));
+  assert.ok(source.includes('the 4.14.0 release gave H memory, F diary and G proactive contact explicit preview/authorization paths'));
   assert.equal(source.includes('不接真实 H 记忆、F 日记正文或 G 主动消息'), false);
   assert.equal(source.includes('No real H memory, F diary body or G proactive messages'), false);
 });

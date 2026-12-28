@@ -6,7 +6,7 @@
 
 ## [4.14.0] - 2026-12-28
 
-> **本地候选，尚未正式发布；当前公开稳定版仍为 4.13.0。** 本版候选聚焦工作区/会话确认、获得许可后的主动联系与真正可以选择不行动、记忆中的主体与视角、F 日记来源标注，以及首页和文档治理。未 push、未打 tag、未发布 npm/GitHub Release；候选能力不构成稳定版承诺。功能 QA 结果见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md)；最终 docs-only 重打包、差异复审与发布回执仍待完成。
+> **本地候选，尚未正式发布；当前公开稳定版仍为 4.13.0。** 本版候选聚焦工作区/会话确认、获得许可后的主动联系与真正可以选择不行动、记忆中的主体与视角、F 日记来源标注，以及首页和文档治理。未 push、未打 tag、未发布 npm/GitHub Release；候选能力不构成稳定版承诺。功能 QA 与 R1 定向修复结果见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md)；R1 最终打包、差异复审与发布回执仍待完成。
 
 ### Added
 
@@ -23,13 +23,19 @@
 
 ### Verification
 
-- 功能 QA（2026-12-28，隔离环境）被测代码提交 `5e9e5c0`，代码制品 `dsh-whale-soulheart-4.14.0.tgz` 为 283 文件、2,650,614 字节，SHA-256 `CB7F9FCEDB28FE881B09916362F2DAC4CC3CF00B8F17E4E2554B7B488447AB5C`；完整回执为候选工作区 `qa/CANDIDATE-QA-RECEIPT.md`。该制品不是最终 docs-only 发布包；最终 docs-only 发布包与发布回执仍由 root 生成。
+- 功能 QA（2026-12-28，隔离环境）被测代码提交 `5e9e5c0`，代码制品 `dsh-whale-soulheart-4.14.0.tgz` 为 283 文件、2,650,614 字节，SHA-256 `CB7F9FCEDB28FE881B09916362F2DAC4CC3CF00B8F17E4E2554B7B488447AB5C`；完整回执为候选工作区 `qa/CANDIDATE-QA-RECEIPT.md`。该制品不是最终发布包；R1 最终 commit/tar 身份与发布回执由 R1 交付提供。
 - V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过：插件页关闭、无用户先发言，真实 A 心跳后目标会话恰好一条来源为 `soulheart-proactive` 的 user-role 上下文/回合触发通知（文本 `QA heartbeat greeting`），对照会话零条；目标确定性模型单独产生助手回复 `QA_LOCAL_OK` 并单独计数；G 回执 `delivered`/`inbox-accepted`/`flushed=true`/`meaning=inbox-persisted`，只证明收件箱持久化。
 - V01 在 0.4 的真实 Host 通过（默认目录夹具报 `workspace-directory-unmatched`，该子例只由 Host 单测覆盖）；V04 仅在 0.4 以合成隐藏 QA provider 通过（`rest`/`invalid`/`blank`，`decide=1`/`generate=0`，零通知/事件/助手回复/G 投递）；V10 在 0.4 完成 4.13.0 → 候选 → 4.13.0 → 候选往返，旧记录可读、旧 G 授权不迁移、升级后新联系 `phase=off`、重新升级再次未绑定，备份恢复分支未触发，目标/对照会话计数不变且无新通知。V01/V04/V10 与 V05–V11 的 Host/UI 专项未在 0.3.0-rc.5 上单独运行（V03 两版本通过）。
-- V05/V06/V07 为限定通过：Q501 默认/正负示例/撤销/记录位于服务/Host RPC/静态 UI 测试，未做真实浏览器 Q501 应用；V06 为合成账本/服务测试，未做真实 Host 故障注入/重启可靠性运行；V07 的 B/C/H/J 来源预览经 Host RPC 实际执行并带标签、F/E 回归通过，但真实浏览器候选提交未运行，Q497 跨 lane 仲裁仍披露。V08/V09 在确定性服务/Host 范围内通过。
+- V05/V06/V07 为限定通过：Q501 默认/正负示例/撤销/记录位于服务/Host RPC/静态 UI 测试，未做真实浏览器 Q501 应用；V06 为合成账本/服务测试，未做真实 Host 故障注入/重启可靠性运行；V07 的 B/C/H/J 来源预览经 Host RPC 实际执行并带标签、F/E 回归通过，但真实浏览器候选提交未运行。R1-02 已统一普通分享/local-advice 与新 g-contact 的普通路径，明确委托与到期提醒的 protected 用量独立；R1-01 最终内容门禁与 R1 全量 862/862 结果见本版 R1 小节。V08/V09 在确定性服务/Host 范围内通过。
 - V11 本地通过：`evidence/v11-offline-home-final-qa-status/RENDER-REPORT.md` 为 **93/93 grouped、272/272 raw、55 张截图、0 失败**（正式化后快照，源 HEAD `ddf9b40`，不是 GitHub 线上页面；10 个 zh/en 页面、221 个相对目标通过，30 个外部 HTTPS 链接未抓取）；真实 Edge/CDP 在 0.4.0-rc.1 完成中英文、390px、纯键盘工作区/会话确认（Host `diaryContext` 核对）与纯键盘 Pause + Confirm（Host `gContact.status.phase=paused`），未武装原生发送；G 策略设置经 RPC，未覆盖停止联系短句。GitHub 线上页面未验证。
-- V12 代码制品预检完成：代码提交 `5e9e5c0` 上 `npm run check` **849/849**（`evidence/15-full-check-after-provider-fix.log`）；`npm pack --dry-run`、实际打包与 tgz `npm publish --dry-run` 退出 0。本轮更新 V11 正式化后离线渲染证据；最终 docs-only 重打包、最终 tarball 身份与发布回执待 root。
+- V12 代码制品预检完成：代码提交 `5e9e5c0` 上 `npm run check` **849/849**（`evidence/15-full-check-after-provider-fix.log`）；`npm pack --dry-run`、实际打包与 tgz `npm publish --dry-run` 退出 0。R1 最终打包、最终 tarball 身份与发布回执待 root/R1 交付。
 - 没有获批的免凭据本地 LLM；Q510 的真实模型回复采样、真实上下文压缩与真实跨模型迁移未验证，不使用摘要/合成夹具代替。
+
+### R1 定向修复（未发布）
+
+- **R1-01/Q502 最终内容门禁**：最终内容校验统一用于模板、内联候选、合成模型输出与最终投递前门禁，拒绝 `（保持静默）。`、`（保持沉默）！`、`NO_REPLY。`、带其它标点/零宽字符的 NO_REPLY、仅零宽/空白、纯标点、括号动作与占位内容；空白/占位/括号动作也不得进入发送通道。正常自然语言（包括“我选择沉默，但想陪着你。”、“No reply is needed, but I wanted to say good night.”、含括号的正常句子）保持可发送。所有无效内容零发送、零 candidate/reminder 新增，失败记录为 `system/no-valid-content`。
+- **R1-02/Q497 普通主动沟通统一仲裁**：新增共享 `g-ordinary-arbiter.js`，统一旧 G 普通分享/local-advice 与新 g-contact 的普通非任务主动沟通：跨路径静默（quiet/paused/stopped/temporary pause 任一普通策略生效）、日/周频率（合并两路径 ordinary 用量）、最短间隔（跨路径最后一次 ordinary 发送）、显式 `mergeGroup` 合并（同 target/audience/channel 且窗口内；不跨 scope、不跨不同 group、窗口过期后不再吞掉后续机会）与延期（返回 `retryAt`，不发送）；持久化在途 reservation 防止两路径并发同时通过容量检查。明确委托 F timed-review 与到期 E dates-reminder 走旧 G 的 protected 用量，不参与普通仲裁；ordinary 不消耗 protected 预算，protected 也不消耗 ordinary 预算；暂停新 G 或旧 G 不会抑制既有 F 委托。
+- **验证与边界**：R1 定向修复后全量 `npm run check` **862/862** 通过（`evidence/r1-04-full-check.log`；新增 `tests/g-content-gate.test.mjs` 6 项（含本地通道适配器拒绝占位内容测试）、`tests/g-ordinary-arbitration.test.mjs` 7 项（共 13 项新测试；R0 849 → R1 862））。V07 的 Q497 普通/委托边界现由 `tests/g-ordinary-arbitration.test.mjs` 覆盖，旧缺口消除；V05 Q501 与 V06 账本/并发/未知/有限重试仍保持原服务/Host RPC/静态 UI 证据，未新增真实浏览器 Q501 应用或真实 Host 故障注入/重启专项；V07 仍无真实浏览器候选提交，V05–V07 仍为限定通过。真实模型（Q510）、GitHub 线上与外部 HTTPS 边界不变。R0 的 849/849、代码提交 `5e9e5c0` 与 tar `CB7F9F…` 保留为前一候选记录；R1 最终 commit/tar 身份与交付回执由 root 提供。
 
 ### Candidate limits
 

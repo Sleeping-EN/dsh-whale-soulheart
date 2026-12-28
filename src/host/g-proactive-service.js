@@ -19,6 +19,7 @@ import {
 export const G_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const G_PROACTIVE_STATE_SCHEMA_VERSION = 1;
 const MAX_EVENTS = 200;
+const ORDINARY_SOURCE_TYPES = new Set(['autonomous-share', 'local-advice', 'autonomous-synthetic']);
 
 function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -117,6 +118,7 @@ function eventOutcome(decision) {
 export function createGProactiveService({
   statePath, now = () => Date.now(), listTimedReviewEvents = null,
   listDateReminderEvents = null, getAutonomyView = null, deliverLocal = null,
+  ordinaryArbiter = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createGProactiveService requires statePath');
   const absolute = path.resolve(statePath);
@@ -338,15 +340,20 @@ export function createGProactiveService({
     if (event.summary) candidate.summary = event.summary;
     return candidate;
   }
-  function usageFor(scopeKey, policy, nowMs, excludeGroupId = null) {
+  function usageFor(scopeKey, policy, nowMs, excludeGroupId = null, usageLane = 'all') {
     const empty = { dailyCount: 0, weeklyCount: 0, lastDeliveredAtUtcMs: null };
     if (!policy) return empty;
     const keys = gPeriodKeys(nowMs, policy.timeZone);
     const history = Array.isArray(state.usage[scopeKey]) ? state.usage[scopeKey] : [];
+    const ordinaryGroups = new Set(state.reservations
+      .filter((item) => item.scopeKey === scopeKey && ORDINARY_SOURCE_TYPES.has(item.sourceType))
+      .map((item) => item.groupId));
     let dailyCount = 0; let weeklyCount = 0; let last = null;
     for (const item of history) {
       if (excludeGroupId && item?.groupId === excludeGroupId) continue;
       if (!Number.isFinite(item?.atUtcMs) || item.atUtcMs > nowMs) continue;
+      if (usageLane === 'protected' && ordinaryGroups.has(item.groupId)) continue;
+      if (usageLane === 'ordinary' && !ordinaryGroups.has(item.groupId)) continue;
       const itemKeys = gPeriodKeys(item.atUtcMs, policy.timeZone);
       if (itemKeys.dayKey === keys.dayKey) dailyCount += 1;
       if (itemKeys.weekKey === keys.weekKey) weeklyCount += 1;
@@ -366,7 +373,7 @@ export function createGProactiveService({
       stopBarrier: stopBarriers.has(scopeKey),
       deliveredEventIds: delivered, reservedEventIds: reserved, cancelledEventIds: cancelled,
       terminalEventIds: (Array.isArray(state.terminalDecisions) ? state.terminalDecisions : []).filter((item) => item.scopeKey === scopeKey).map((item) => item.eventId),
-      usage: usageFor(scopeKey, policy, nowMs, excludeGroupId),
+      usage: usageFor(scopeKey, policy, nowMs, excludeGroupId, options.usageLane ?? 'all'),
       autonomyResting: options.autonomyResting === true,
       capabilities: { delegatedDecision: false, quietJudgment: false },
       ...options.context,
@@ -655,7 +662,11 @@ export function createGProactiveService({
     if (!livePolicy || livePolicy.authorization.status !== 'active' || livePolicy.authorization.version !== policy.authorization.version) {
       redecided = { ok: false, decisions: groupCandidates.map((candidate) => ({ candidateId: candidate.id, outcome: 'wait', reason: 'authorization-changed' })) };
     } else {
-      const context = buildContext(key, livePolicy, atMs, { autonomyResting: restingAfter, excludeGroupId: groupId });
+      const groupIsOrdinary = groupCandidates.some((item) => ORDINARY_SOURCE_TYPES.has(item.source));
+      const context = buildContext(key, livePolicy, atMs, {
+        autonomyResting: restingAfter, excludeGroupId: groupId,
+        usageLane: groupIsOrdinary ? 'ordinary' : 'protected',
+      });
       redecided = evaluateGProactive({ candidates: groupCandidates, policy: livePolicy, context });
     }
     const decisionById = new Map((redecided.decisions ?? []).map((item) => [item.candidateId, item]));
@@ -834,7 +845,7 @@ export function createGProactiveService({
       const livePolicy = state.policies[key] ?? null;
       if (!livePolicy || phaseFor(livePolicy, key) !== 'active') break;
       const loopNow = clock();
-      const context = buildContext(key, livePolicy, loopNow, { autonomyResting: resting });
+      const context = buildContext(key, livePolicy, loopNow, { autonomyResting: resting, usageLane: 'protected' });
       const evaluation = evaluateGProactive({ candidates: remaining, policy: livePolicy, context });
       const decisions = evaluation.ok ? evaluation.decisions : [];
       const primary = decisions.find((item) => item.outcome === 'communicate');
@@ -1118,11 +1129,18 @@ export function createGProactiveService({
       const nowMs = clock();
       const dueAtUtcMs = Number.isFinite(input?.dueAtUtcMs) ? input.dueAtUtcMs : nowMs;
       const expiresAtUtcMs = Number.isFinite(input?.expiresAtUtcMs) ? input.expiresAtUtcMs : nowMs + policy.dueWindowMinutes * 60 * 1000;
+      let mergeGroup = null;
+      if (input?.mergeGroup !== undefined && input.mergeGroup !== null && input.mergeGroup !== '') {
+        if (!isText(input.mergeGroup) || input.mergeGroup.trim().length > 120 || /[\u0000-\u001f\u007f]/.test(input.mergeGroup)) {
+          return fail('g-merge-group-invalid');
+        }
+        mergeGroup = input.mergeGroup.trim();
+      }
       const candidate = {
         ...input, id: typeof input?.id === 'string' && input.id ? input.id : newId('gcand_share'),
         source: sourceKind, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
         contextAudience: scope.contextAudience, channel: policy.channel,
-        category: sourceKind === 'local-advice' ? 'feedback-suggestion' : 'autonomous-share', mergeGroup: null,
+        category: sourceKind === 'local-advice' ? 'feedback-suggestion' : 'autonomous-share', mergeGroup,
         kind: typeof input?.kind === 'string' && input.kind ? input.kind : sourceKind === 'local-advice' ? 'feedback-suggestion' : 'learning-share',
         dueAtUtcMs, expiresAtUtcMs, createdAtUtcMs: Number.isFinite(input?.createdAtUtcMs) ? input.createdAtUtcMs : nowMs,
         authorizationVersion: policy.authorization.version,
@@ -1134,7 +1152,7 @@ export function createGProactiveService({
         return { ok: true, delivered: false, decision: { candidateId: candidate.id, outcome: 'wait', reason: initialGate.reason ?? 'life-authorization-revoked' },
           reason: initialGate.reason ?? 'life-authorization-revoked', retryAtUtcMs: null, terminal: false };
       }
-      const context = buildContext(key, policy, nowMs, { autonomyResting: resting });
+      const context = buildContext(key, policy, nowMs, { autonomyResting: resting, usageLane: 'ordinary' });
       const evaluation = evaluateGProactive({ candidates: [candidate], policy, context });
       if (!evaluation.ok) return fail('g-evaluate-failed');
       const decision = evaluation.decisions[0] ?? { candidateId: candidate.id, outcome: 'block', reason: 'no-decision' };
@@ -1149,7 +1167,60 @@ export function createGProactiveService({
           retryAtUtcMs: decision.retryAtUtcMs ?? null,
           terminal: decision.outcome === 'drop' || decision.outcome === 'block' };
       }
-      const delivered = await deliverGroup(scope, key, policy, [decision], new Map([[candidate.id, candidate]]), decision, { canCommit });
+      let ordinaryReservation = null;
+      if (ordinaryArbiter && typeof ordinaryArbiter.reserve === 'function') {
+        let gate;
+        try {
+          gate = await ordinaryArbiter.reserve({ path: 'legacy', scope, candidate });
+        } catch { gate = { ok: false, code: 'g-ordinary-arbiter-unavailable', reasonClass: 'system' }; }
+        if (!gate?.ok) {
+          const merged = gate?.merged === true;
+          const hasRetry = Number.isFinite(gate?.retryAtUtcMs);
+          const gateDecision = merged
+            ? { candidateId: candidate.id, outcome: 'merge', reason: gate.code, mergeWith: gate.mergeWith ?? null }
+            : { candidateId: candidate.id, outcome: hasRetry ? 'wait' : 'block', reason: gate.code ?? 'g-ordinary-arbiter-unavailable',
+              ...(hasRetry ? { retryAtUtcMs: gate.retryAtUtcMs } : {}) };
+          const next = clone(state);
+          const changed = merged
+            ? appendEvent(next, {
+              scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id,
+              decision: 'merge', outcome: 'merged', reason: gateDecision.reason, atUtcMs: nowMs,
+            })
+            : logNoDelivery(next, key, [gateDecision], new Map([[candidate.id, candidate]]), nowMs);
+          if (changed) {
+            next.revision += 1;
+            try { persist(next); } catch (error) {
+              return { ok: false, code: persistCode(error), reason: gateDecision.reason, decision: gateDecision, delivered: false };
+            }
+          }
+          return {
+            ok: true, delivered: false, decision: gateDecision, reason: gateDecision.reason,
+            retryAtUtcMs: hasRetry ? gate.retryAtUtcMs : null, terminal: false,
+            ...(merged ? { merged: true, mergedWith: gate.mergeWith ?? null } : {}),
+          };
+        }
+        ordinaryReservation = gate;
+      }
+      const settleOrdinary = async (status) => {
+        if (!ordinaryReservation || typeof ordinaryArbiter?.settle !== 'function') return;
+        try { await ordinaryArbiter.settle(ordinaryReservation.reservationId, status); } catch { /* conservative reservation remains */ }
+      };
+      let delivered;
+      try {
+        delivered = await deliverGroup(scope, key, policy, [decision], new Map([[candidate.id, candidate]]), decision, { canCommit });
+      } catch (error) {
+        // Outcome is unknown: keep the shared reservation until its TTL rather
+        // than freeing capacity for a possibly accepted send.
+        throw error;
+      }
+      if (ordinaryReservation) {
+        const uncertainDelivery = ['stored-local', 'channel-accepted', 'delivered', 'unknown', 'submitted'].includes(delivered?.delivery);
+        if (delivered.ok) await settleOrdinary(delivered.delivery ?? 'committed');
+        else if (uncertainDelivery && delivered.persisted !== false) await settleOrdinary(delivered.delivery);
+        else if (!uncertainDelivery) await settleOrdinary('cancelled');
+        // If a delivery may have succeeded but its state write failed, leave the
+        // reservation active so capacity/merge safety errs on the cautious side.
+      }
       if (delivered.ok) return { ok: true, delivered: true, reminderId: delivered.reminderId ?? null, decision: { ...decision, outcome: 'communicate' } };
       return { ok: true, delivered: false, decision: { ...decision, outcome: decision.outcome === 'communicate' ? 'wait' : decision.outcome },
         reason: delivered.reason ?? delivered.code ?? 'g-delivery-deferred', retryAtUtcMs: delivered.retryAtUtcMs ?? null,
@@ -1187,6 +1258,33 @@ export function createGProactiveService({
       return { ok: true, changed: true, eventId };
     });
   }
+  function ordinaryUsageEvents(scopeKey, nowMs) {
+    const ordinaryGroups = new Set(state.reservations
+      .filter((item) => item.scopeKey === scopeKey && ORDINARY_SOURCE_TYPES.has(item.sourceType))
+      .map((item) => item.groupId));
+    const history = Array.isArray(state.usage[scopeKey]) ? state.usage[scopeKey] : [];
+    return history
+      .filter((item) => item && Number.isFinite(item.atUtcMs) && item.atUtcMs <= nowMs && ordinaryGroups.has(item.groupId))
+      .map((item) => ({ atUtcMs: item.atUtcMs, id: `${item.groupId}:${item.atUtcMs}` }));
+  }
+  /**
+   * Read-only ordinary-lane constraints/usage for the shared arbiter. Explicit
+   * delegated F reviews and due E reminders are excluded from usageEvents.
+   */
+  function ordinarySnapshot(scopeInput, nowMs = clock()) {
+    const scope = scopeOf(scopeInput);
+    if (!scope) return { path: 'legacy', configured: false };
+    const key = gScopeKey(scope);
+    const policy = state.policies[key] ?? null;
+    if (!policy) return { path: 'legacy', configured: false };
+    return {
+      path: 'legacy', configured: true,
+      authorizationStatus: phaseFor(policy, key),
+      quiet: clone(policy.quiet), timeZone: policy.timeZone,
+      limits: clone(policy.limits), temporaryPause: null,
+      usageEvents: ordinaryUsageEvents(key, nowMs),
+    };
+  }
   function view(scopeInput) {
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
@@ -1200,6 +1298,7 @@ export function createGProactiveService({
   function dispose() { runtime.disposed = true; previews.clear(); }
   return {
     view, previewPolicy, applyPolicyPreview, syntheticPreview, submitShareCandidate, submitLocalAdvice, withdrawShare,
+    ordinarySnapshot,
     pause: (scope, opts = {}) => statusAction(scope, 'pause', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     resume: (scope, opts = {}) => statusAction(scope, 'resume', opts?.confirm, opts?.expectedVersion ?? opts?.authorizationVersion),
     stop, dismissReminder, dispose, statePath: absolute, scopeKeyFor: gScopeKey,

@@ -366,6 +366,7 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 if (typeof source.contentLabel === 'string') request.contentLabel = source.contentLabel;
                 if (typeof source.sourceVersion === 'string') request.sourceVersion = source.sourceVersion;
                 if (typeof source.trigger === 'string') request.trigger = source.trigger;
+                if (typeof source.mergeGroup === 'string') request.mergeGroup = source.mergeGroup;
                 if (source.target && typeof source.target === 'object' && !Array.isArray(source.target)) {
                   request.target = pickContactFields(source.target, ['workspaceId', 'sessionId', 'contextAudience', 'hostWorkspaceId']);
                 }

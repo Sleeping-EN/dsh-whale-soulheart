@@ -35,6 +35,7 @@ import { createSoulheartFDiaryTools } from './f-diary-tools.js';
 import { createAutonomyService } from './autonomy-service.js';
 import { createGProactiveService } from './g-proactive-service.js';
 import { createGContactService } from './g-contact-service.js';
+import { createGOrdinaryArbiter } from './g-ordinary-arbiter.js';
 import { createGBehaviorEvaluationService } from './g-behavior-evaluation-service.js';
 import {
   createGChannelRegistry, createLocalReminderCenterAdapter, createDshSessionNoticeAdapter,
@@ -298,9 +299,19 @@ export function apply(ctx) {
       return { audience, candidates, diary };
     },
   });
+  const gOrdinaryArbiter = createGOrdinaryArbiter({
+    statePath: path.join(changeHistoryDir, 'g-ordinary-arbiter.json'),
+    now: () => Date.now(),
+    sources: {
+      legacy: async (scope, nowMs) => gProactiveService.ordinarySnapshot(scope, nowMs),
+      contact: async (scope, nowMs) => gContactService?.ordinarySnapshot?.(scope, nowMs)
+        ?? { path: 'contact', configured: false },
+    },
+  });
   const gProactiveService = createGProactiveService({
     statePath: path.join(changeHistoryDir, 'g-proactive.json'),
     now: () => Date.now(),
+    ordinaryArbiter: gOrdinaryArbiter,
     listTimedReviewEvents: (scope) => fDiaryService.timedReviewEvents(scope),
     listDateReminderEvents: (scope) => {
       if (!dateOccasionService) return { ok: false, code: 'dates-service-unavailable', events: [] };
@@ -474,6 +485,7 @@ export function apply(ctx) {
   gContactService = createGContactService({
     statePath: path.join(changeHistoryDir, 'g-contact.json'),
     now: () => Date.now(),
+    ordinaryArbiter: gOrdinaryArbiter,
     channelRegistry: contactChannelRegistry,
     verifyScope: verifyProactiveScope,
     describeScope: async (scope) => {

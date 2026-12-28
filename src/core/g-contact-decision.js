@@ -89,28 +89,57 @@ export function validateContactDecision(raw, {
 export function parseContactDecisionOutput(output, options = {}) {
   let raw = output;
   if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (!trimmed) return fail('invalid-decision', 'empty-output');
-    if (/^no[_\s-]*reply[.!]?$/i.test(trimmed)) return fail('invalid-decision', 'no-reply-placeholder');
-    if (/^```/.test(trimmed) || /```$/.test(trimmed)) return fail('invalid-decision', 'fenced-output');
-    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return fail('invalid-decision', 'not-json-object');
-    try { raw = JSON.parse(trimmed); } catch { return fail('invalid-decision', 'malformed-json'); }
+    const view = visibleValidationText(raw);
+    if (!view) return fail('invalid-decision', 'empty-output');
+    if (isNoReplyPlaceholder(view)) return fail('invalid-decision', 'no-reply-placeholder');
+    if (view.startsWith('```') || view.endsWith('```')) return fail('invalid-decision', 'fenced-output');
+    if (!view.startsWith('{') || !view.endsWith('}')) return fail('invalid-decision', 'not-json-object');
+    try { raw = JSON.parse(view); } catch { return fail('invalid-decision', 'malformed-json'); }
   }
   return validateContactDecision(raw, options);
 }
 
-function isBracketedAction(text) {
+const INVISIBLE_CHARACTERS = /[\p{Cf}\u200B-\u200D\u2060\uFEFF]/gu;
+const PLACEHOLDER_SEPARATORS = /[\p{P}\p{Z}\p{Cf}]+/gu;
+const BRACKET_GROUP = String.raw`(?:\([^()\r\n]{1,200}\)|（[^（）\r\n]{1,200}）|\[[^\[\]\r\n]{1,200}\]|【[^【】\r\n]{1,200}】)`;
+const BRACKET_ONLY = new RegExp(`^(?:${BRACKET_GROUP}[\\p{P}\\p{Z}]*)+$`, 'u');
+const MEANINGFUL_CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+const PURE_PLACEHOLDERS = new Set([
+  'noreply',
+  '保持沉默', '保持静默', '选择沉默', '选择静默', '不予回复', '无需回复', '不用回复',
+  '不要回复', '暂不回复', '不作回复', '不回复', '不回复了', '沉默', '静默',
+]);
+
+/**
+ * Validation view: remove invisible format characters (zero-width spaces,
+ * joiners, BOM and bidi controls) only for deciding whether content is empty
+ * or a placeholder. The accepted text itself is returned unchanged (apart
+ * from ordinary leading/trailing whitespace) so legitimate emoji ZWJ sequences
+ * and the original wording are preserved.
+ */
+function visibleValidationText(text) {
+  return text.replace(INVISIBLE_CHARACTERS, '').trim();
+}
+
+function comparablePlaceholderText(view) {
+  return view.replace(PLACEHOLDER_SEPARATORS, '').toLowerCase();
+}
+
+function isNoReplyPlaceholder(view) {
+  return PURE_PLACEHOLDERS.has(comparablePlaceholderText(view));
+}
+
+function isBracketedAction(view) {
   // Pure action/placeholder such as "（保持沉默）", "(stretch)" or "[silence]".
-  // A normal sentence that merely contains the word 沉默 is not affected.
-  if (text.length > 200) return false;
-  const pairs = [['(', ')'], ['（', '）'], ['[', ']'], ['【', '】']];
-  for (const [open, close] of pairs) {
-    if (text.startsWith(open) && text.endsWith(close)) {
-      const inner = text.slice(open.length, -close.length).trim();
-      if (inner && !inner.includes('\n') && !inner.includes('\r')) return true;
-    }
-  }
-  return false;
+  // Sentence punctuation or invisible padding after the closing bracket,
+  // such as "（保持静默）。", does not make it ordinary prose. A sentence that
+  // merely contains a bracketed word or the word 沉默 is not affected.
+  if (view.length > 400) return false;
+  return BRACKET_ONLY.test(view);
+}
+
+function hasMeaningfulContent(view) {
+  return MEANINGFUL_CONTENT.test(view);
 }
 
 /**
@@ -119,18 +148,19 @@ function isBracketedAction(text) {
  */
 export function validateContactContent(text, { maxLength = G_CONTACT_CONTENT_MAX_LENGTH } = {}) {
   if (typeof text !== 'string') return fail('no-valid-content', 'content-not-string');
-  const trimmed = text.trim();
-  if (!trimmed) return fail('no-valid-content', 'empty-content');
-  if (!Number.isInteger(maxLength) || maxLength < 1 || trimmed.length > maxLength) {
+  const original = text.trim();
+  const view = visibleValidationText(text);
+  if (!view) return fail('no-valid-content', 'empty-content');
+  if (!Number.isInteger(maxLength) || maxLength < 1 || original.length > maxLength || view.length > maxLength) {
     return fail('no-valid-content', 'content-too-long');
   }
-  if (/^no[_\s-]*reply[.!]?$/i.test(trimmed)) return fail('no-valid-content', 'no-reply-placeholder');
-  if (/^```/.test(trimmed) || /```$/.test(trimmed)) return fail('no-valid-content', 'fenced-content');
-  if (isBracketedAction(trimmed)) return fail('no-valid-content', 'bracketed-action');
-  if (/^\[[^\]]{1,80}\]$/.test(trimmed) || /^【[^】]{1,80}】$/.test(trimmed)) {
-    return fail('no-valid-content', 'bracketed-action');
-  }
-  return { ok: true, text: trimmed };
+  if (isNoReplyPlaceholder(view)) return fail('no-valid-content', 'no-reply-placeholder');
+  if (/^```/.test(view) || /```$/.test(view)) return fail('no-valid-content', 'fenced-content');
+  if (isBracketedAction(view)) return fail('no-valid-content', 'bracketed-action');
+  // Pure punctuation/symbol noise is not a message. Letters, numbers and
+  // pictographic emoji are meaningful; ordinary prose containing 沉默 passes.
+  if (!hasMeaningfulContent(view)) return fail('no-valid-content', 'no-meaningful-content');
+  return { ok: true, text: original };
 }
 
 export function validContentSource(value) {

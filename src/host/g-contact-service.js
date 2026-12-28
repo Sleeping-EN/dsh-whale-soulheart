@@ -431,6 +431,7 @@ export function createGContactService({
   channelRegistry = null,
   verifyScope = null, describeScope = null,
   sourceAdapters = {}, decisionProvider = null, contentProvider = null,
+  ordinaryArbiter = null,
   maxAttempts = G_CONTACT_DEFAULT_MAX_ATTEMPTS,
   previewTtlMs = G_CONTACT_PREVIEW_TTL_MS,
   onContactStopped = null,
@@ -659,6 +660,31 @@ export function createGContactService({
       if (last === null || candidate.sentAtUtcMs > last) last = candidate.sentAtUtcMs;
     }
     return { dailyCount, weeklyCount, lastSentAtUtcMs: last };
+  }
+
+  /**
+   * Read-only ordinary-lane snapshot consumed by the shared new/legacy G
+   * arbiter. This service only ever creates non-task (ordinary) candidates.
+   */
+  function ordinarySnapshot(scopeInput, nowMs = Number(now())) {
+    const scope = normalizeScope(scopeInput);
+    if (!scope) return { path: 'contact', configured: false };
+    const key = contactScopeKey(scope);
+    const policy = state.policies[key] ?? null;
+    if (!policy) return { path: 'contact', configured: false };
+    const usageEvents = [];
+    for (const candidate of state.candidates) {
+      if (candidate.scopeKey !== key || !USAGE_STATUSES.has(candidate.status)
+        || !Number.isFinite(candidate.sentAtUtcMs) || candidate.sentAtUtcMs > nowMs) continue;
+      usageEvents.push({ atUtcMs: candidate.sentAtUtcMs, id: candidate.id });
+    }
+    return {
+      path: 'contact', configured: true,
+      authorizationStatus: policy.authorization.status,
+      temporaryPause: policy.temporaryPause ? clone(policy.temporaryPause) : null,
+      quiet: clone(policy.quiet), timeZone: policy.timeZone,
+      limits: clone(policy.limits), usageEvents,
+    };
   }
 
   function syncEligibility(currentState, key, policy, nowMs, category) {
@@ -1009,6 +1035,14 @@ export function createGContactService({
         || (requestedTarget.hostWorkspaceId && expected.hostWorkspaceId
           && requestedTarget.hostWorkspaceId !== expected.hostWorkspaceId)) return fail('target-scope-mismatch');
     }
+    let mergeGroup = null;
+    if (request.mergeGroup !== undefined && request.mergeGroup !== null && request.mergeGroup !== '') {
+      if (typeof request.mergeGroup !== 'string' || !request.mergeGroup.trim()
+        || request.mergeGroup.trim().length > 120 || /[\u0000-\u001f\u007f]/.test(request.mergeGroup)) {
+        return fail('invalid-merge-group');
+      }
+      mergeGroup = request.mergeGroup.trim();
+    }
     let content = null; let contentSource = null; let contentLabel = null;
     let labels = {}; let sourceRef = null; let sourceVersion = null;
     let kind = canonical; let category = canonical; let templateId = null; let contentPendingModel = false;
@@ -1074,6 +1108,7 @@ export function createGContactService({
       draft: {
         source: canonical, requestSource, policyKey,
         sourceRef, sourceVersion, kind, category, lane: 'non-task',
+        mergeGroup,
         content, contentSource, contentLabel, labels, templateId, contentPendingModel,
       },
     };
@@ -1126,6 +1161,19 @@ export function createGContactService({
     if (!channel.ok) {
       return fail('channel-capability-unavailable', { reasonClass: 'system', capability: channel.capability });
     }
+    if (ordinaryArbiter && typeof ordinaryArbiter.peek === 'function') {
+      let gate;
+      try {
+        gate = await ordinaryArbiter.peek({
+          path: 'contact', scope: checkedScope.scope,
+          candidate: {
+            source: draft.source, category: draft.category, channel: policy.channel,
+            mergeGroup: draft.mergeGroup ?? null,
+          },
+        });
+      } catch { gate = { ok: false, code: 'ordinary-arbiter-unavailable', reasonClass: 'system' }; }
+      if (!gate.ok) return { ...gate, reasonClass: 'system' };
+    }
     const source = await verifyDraftSource(checkedScope.scope, draft, policy, nowMs);
     if (!source.ok) return { ...source, reasonClass: 'system' };
     return {
@@ -1148,6 +1196,19 @@ export function createGContactService({
     if (policy.channel !== pre.channelName) return fail('channel-changed', { reasonClass: 'system' });
     const sync = syncEligibility(state, key, policy, nowMs, draft.category);
     if (!sync.ok) return { ...sync, reasonClass: 'system' };
+    if (ordinaryArbiter && typeof ordinaryArbiter.peek === 'function') {
+      let gate;
+      try {
+        gate = await ordinaryArbiter.peek({
+          path: 'contact', scope: checkedScope.scope,
+          candidate: {
+            source: draft.source, category: draft.category, channel: policy.channel,
+            mergeGroup: draft.mergeGroup ?? null,
+          },
+        });
+      } catch { gate = { ok: false, code: 'ordinary-arbiter-unavailable', reasonClass: 'system' }; }
+      if (!gate.ok) return { ...gate, reasonClass: 'system' };
+    }
     if (!sourceToggleFor(policy, draft.source)) return fail('source-disabled', { reasonClass: 'system' });
     const channel = await describeChannel(policy.channel);
     if (!channel.ok) return fail('channel-capability-unavailable', { reasonClass: 'system' });
@@ -1222,7 +1283,7 @@ export function createGContactService({
       },
       candidate: {
         candidateId, source: draft.source, sourceRef: clone(draft.sourceRef), sourceVersion: draft.sourceVersion,
-        kind: draft.kind, category: draft.category, lane: 'non-task',
+        kind: draft.kind, category: draft.category, lane: 'non-task', mergeGroup: draft.mergeGroup ?? null,
         contentSource: draft.contentSource, contentLabel: draft.contentLabel,
         contentPresent: Boolean(draft.content && !draft.contentPendingModel), labels: clone(draft.labels),
       },
@@ -1353,7 +1414,7 @@ export function createGContactService({
       candidate: {
         source: draft.source, requestSource: draft.requestSource ?? draft.source,
         sourceRef: clone(draft.sourceRef), sourceVersion: draft.sourceVersion,
-        kind: draft.kind, category: draft.category, lane: 'non-task', contentSource: 'model',
+        kind: draft.kind, category: draft.category, lane: 'non-task', mergeGroup: draft.mergeGroup ?? null, contentSource: 'model',
       },
       decision: clone(decision), nowUtcMs: nowMs,
     };
@@ -1551,7 +1612,7 @@ export function createGContactService({
         channel: livePolicy.channel,
         source: draft.source, requestSource: draft.requestSource ?? draft.source,
         sourceRef: clone(draft.sourceRef), sourceVersion: draft.sourceVersion,
-        kind: draft.kind, category: draft.category, lane: 'non-task',
+        kind: draft.kind, category: draft.category, lane: 'non-task', mergeGroup: draft.mergeGroup ?? null,
         content: contentResolved.content, contentSource: contentResolved.contentSource,
         contentLabel: contentResolved.contentLabel, contentHash: sha256(contentResolved.content),
         contentRedacted: false, contentMeta: clone(contentResolved.contentMeta ?? null),
@@ -1655,6 +1716,13 @@ export function createGContactService({
   async function preAttemptCheck(scope, candidate, nowMs) {
     const checkedScope = await checkScope(scope);
     if (!checkedScope.ok) return { ...checkedScope, reasonClass: 'system' };
+    // Final content gate before reserving a dispatch attempt or calling a
+    // channel. This also covers a candidate restored from an older/corrupt
+    // ledger: empty, placeholder or action-only text must never be sent.
+    const contentCheck = validateContactContent(candidate.content);
+    if (!contentCheck.ok) {
+      return fail(contentCheck.code, { reasonClass: 'system', detail: contentCheck.detail });
+    }
     if (candidate.bindingRevision !== undefined && checkedScope.bindingRevision !== candidate.bindingRevision) {
       return fail('binding-changed', { reasonClass: 'system' });
     }
@@ -1689,6 +1757,21 @@ export function createGContactService({
         return fail('source-changed', { reasonClass: 'system' });
       }
     }
+    if (ordinaryArbiter && typeof ordinaryArbiter.reserve === 'function') {
+      let gate;
+      try {
+        gate = await ordinaryArbiter.reserve({
+          path: 'contact', scope: checkedScope.scope,
+          candidate: {
+            candidateId: candidate.id, eventId: candidate.opportunityId ?? candidate.id,
+            source: candidate.source, category: candidate.category,
+            channel: candidate.channel, mergeGroup: candidate.mergeGroup ?? null,
+          },
+        });
+      } catch { gate = { ok: false, code: 'ordinary-arbiter-unavailable', reasonClass: 'system' }; }
+      if (!gate.ok) return { ...gate, reasonClass: 'system' };
+      return { ok: true, ordinaryReservationId: gate.reservationId };
+    }
     return { ok: true };
   }
 
@@ -1698,7 +1781,8 @@ export function createGContactService({
       id: candidate.id, scopeKey: candidate.scopeKey,
       target: clone(candidate.target), channel: candidate.channel, source: candidate.source, sourceRef: clone(candidate.sourceRef),
       sourceVersion: candidate.sourceVersion, kind: candidate.kind, category: candidate.category,
-      lane: candidate.lane, contentSource: candidate.contentSource, contentLabel: candidate.contentLabel,
+      lane: candidate.lane, mergeGroup: candidate.mergeGroup ?? null,
+      contentSource: candidate.contentSource, contentLabel: candidate.contentLabel,
       contentHash: candidate.contentHash, contentRedacted: candidate.contentRedacted === true,
       labels: clone(candidate.labels), opportunityId: candidate.opportunityId, trigger: candidate.trigger,
       decision: clone(candidate.decision), authorizationVersion: candidate.authorizationVersion,
@@ -1782,6 +1866,11 @@ export function createGContactService({
           },
         };
       }
+      const ordinaryReservationId = check.ordinaryReservationId ?? null;
+      const settleOrdinary = async (status) => {
+        if (!ordinaryReservationId || typeof ordinaryArbiter?.settle !== 'function') return;
+        try { await ordinaryArbiter.settle(ordinaryReservationId, status); } catch { /* conservative reservation remains */ }
+      };
       const prepared = await mutateState((next) => {
         const current = next.candidates.find((item) => item.id === candidateId);
         if (!current) return { commit: false, value: { ok: false, code: 'candidate-not-found' } };
@@ -1862,8 +1951,9 @@ export function createGContactService({
           },
         };
       });
-      if (!prepared.ok) return { ok: false, code: prepared.code };
+      if (!prepared.ok) { await settleOrdinary('cancelled'); return { ok: false, code: prepared.code }; }
       if (prepared.value.ok !== true) {
+        await settleOrdinary('cancelled');
         return {
           ok: true,
           value: {
@@ -1995,6 +2085,8 @@ export function createGContactService({
         };
       });
       if (!committed.ok) {
+        // A send may have happened and no durable state exists for it. Keep the
+        // shared ordinary reservation until TTL instead of freeing capacity.
         return {
           ok: false, code: committed.code,
           delivery: { status: 'unknown', reason: 'state-commit-failed', channel, messageId: normalized.messageId, attemptNo },
@@ -2004,7 +2096,17 @@ export function createGContactService({
         return { ok: false, code: committed.value.code ?? 'candidate-disappeared', delivery: committed.value.delivery };
       }
       lastValue = committed.value;
-      if (!committed.value.retryable) return { ok: true, value: lastValue };
+      if (committed.value.retryable) {
+        await settleOrdinary('cancelled');
+        continue;
+      }
+      if (committed.value.sent === true
+        || ['contact-unknown', 'contact-delivered', 'contact-stored-local', 'contact-submitted'].includes(committed.value.outcome)) {
+        await settleOrdinary('committed');
+      } else {
+        await settleOrdinary('cancelled');
+      }
+      return { ok: true, value: lastValue };
     }
     return {
       ok: true,
@@ -2031,6 +2133,19 @@ export function createGContactService({
     const channel = await describeChannel(policy.channel);
     const target = await targetView(checkedScope.scope, policy);
     const sync = syncEligibility(state, key, policy, nowMs, draft.category);
+    let unifiedGate = null;
+    if (sync.ok && ordinaryArbiter && typeof ordinaryArbiter.peek === 'function') {
+      try {
+        unifiedGate = await ordinaryArbiter.peek({
+          path: 'contact', scope: checkedScope.scope,
+          candidate: {
+            source: draft.source, category: draft.category, channel: policy.channel,
+            mergeGroup: draft.mergeGroup ?? null,
+          },
+        });
+      } catch { unifiedGate = { ok: false, code: 'ordinary-arbiter-unavailable', reasonClass: 'system' }; }
+    }
+    const blocked = !sync.ok ? sync : (unifiedGate && !unifiedGate.ok ? unifiedGate : null);
     const previewId = newId('gcv');
     const confirmationToken = token();
     const expiresAtUtcMs = nowMs + previewTtlMs;
@@ -2044,7 +2159,7 @@ export function createGContactService({
       preview: {
         candidate: {
           source: draft.source, sourceRef: clone(draft.sourceRef), sourceVersion: draft.sourceVersion,
-          kind: draft.kind, category: draft.category, lane: 'non-task',
+          kind: draft.kind, category: draft.category, lane: 'non-task', mergeGroup: draft.mergeGroup ?? null,
           content: draft.content, contentSource: draft.contentSource, contentLabel: draft.contentLabel,
           contentPendingModel: draft.contentPendingModel === true, labels: clone(draft.labels),
           templateId: draft.templateId ?? null,
@@ -2059,11 +2174,11 @@ export function createGContactService({
           mode: policy.model?.enabled === true ? 'hidden-provider-then-rules-fallback' : 'rules',
           note: 'The voluntary decision executes at submit; preview/confirm does not guarantee contact.',
         },
-        eligibleNow: sync.ok,
-        blockedReason: sync.ok ? null : sync.code,
-        retryAtUtcMs: Number.isFinite(sync.retryAtUtcMs) ? sync.retryAtUtcMs : null,
+        eligibleNow: !blocked,
+        blockedReason: blocked ? blocked.code : null,
+        retryAtUtcMs: blocked && Number.isFinite(blocked.retryAtUtcMs) ? blocked.retryAtUtcMs : null,
         stop: { pause: 'contact.pause', stop: 'contact-stop-keep-learning-heartbeat', temporaryPause: '今晚别主动找我' },
-        sendable: sync.ok && policy.authorization.status === 'active' && channel.ok
+        sendable: !blocked && policy.authorization.status === 'active' && channel.ok
           && channel.capability?.available === true && !runtime.controlPending.has(key),
       },
     };
@@ -2674,7 +2789,7 @@ export function createGContactService({
     previewCandidate, rejectCandidatePreview, submitCandidate, runOpportunity,
     readbackCandidate, cancelCandidate,
     previewContactControl, applyContactControl,
-    view, status, dispose,
+    view, status, ordinarySnapshot, dispose,
     channelRegistry: registry,
     sources: clone(G_CONTACT_SOURCE_POLICY_KEYS),
     contentSources: clone(G_CONTACT_CONTENT_SOURCES),

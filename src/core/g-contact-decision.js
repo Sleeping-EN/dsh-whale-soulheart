@@ -100,9 +100,9 @@ export function parseContactDecisionOutput(output, options = {}) {
 }
 
 const INVISIBLE_CHARACTERS = /[\p{Cf}\u200B-\u200D\u2060\uFEFF]/gu;
-const PLACEHOLDER_SEPARATORS = /[\p{P}\p{Z}\p{Cf}]+/gu;
+const PLACEHOLDER_SEPARATORS = /[\s\p{P}\p{Z}\p{Cf}]+/gu;
 const BRACKET_GROUP = String.raw`(?:\([^()\r\n]{1,200}\)|（[^（）\r\n]{1,200}）|\[[^\[\]\r\n]{1,200}\]|【[^【】\r\n]{1,200}】)`;
-const BRACKET_ONLY = new RegExp(`^(?:${BRACKET_GROUP}[\\p{P}\\p{Z}]*)+$`, 'u');
+const BRACKET_ONLY = new RegExp(`^(?:${BRACKET_GROUP}[\\p{P}\\p{Z}\\s]*)+$`, 'u');
 const MEANINGFUL_CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 const PURE_PLACEHOLDERS = new Set([
   'noreply',
@@ -126,14 +126,30 @@ function comparablePlaceholderText(view) {
 }
 
 function isNoReplyPlaceholder(view) {
-  return PURE_PLACEHOLDERS.has(comparablePlaceholderText(view));
+  const normalized = comparablePlaceholderText(view);
+  if (!normalized) return false;
+  // Newlines, tabs, non-breaking/ideographic spaces and repeated placeholder
+  // phrases must not evade the placeholder check. Segment the normalized
+  // text with the known phrases: "NO\nREPLY" and
+  // "（保持静默）\n（不回复）" are placeholders, while prose such as
+  // "No reply is needed, ..." or "保持静默，但想陪着你。" is not.
+  const reachable = new Array(normalized.length + 1).fill(false);
+  reachable[0] = true;
+  for (let index = 0; index < normalized.length; index += 1) {
+    if (!reachable[index]) continue;
+    for (const token of PURE_PLACEHOLDERS) {
+      if (normalized.startsWith(token, index)) reachable[index + token.length] = true;
+    }
+  }
+  return reachable[normalized.length];
 }
 
 function isBracketedAction(view) {
   // Pure action/placeholder such as "（保持沉默）", "(stretch)" or "[silence]".
-  // Sentence punctuation or invisible padding after the closing bracket,
-  // such as "（保持静默）。", does not make it ordinary prose. A sentence that
-  // merely contains a bracketed word or the word 沉默 is not affected.
+  // Sentence punctuation, whitespace or line breaks between/after bracket
+  // groups, such as "（保持静默）。\n……" or "（保持静默）\n（不回复）", do not
+  // make them ordinary prose. A sentence that merely contains a bracketed
+  // word or the word 沉默 is not affected.
   if (view.length > 400) return false;
   return BRACKET_ONLY.test(view);
 }

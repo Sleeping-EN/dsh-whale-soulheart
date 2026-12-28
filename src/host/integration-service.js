@@ -9,8 +9,9 @@
  *   - exit stops injection/activity and records revocation, but never deletes
  *     user data or pretends to uninstall the Host plugin.
  *
- * Persistent state is deliberately small: onboarding choices, bounded plan
- * records / change references, explicit feedback and exit receipts.
+ * Persistent state is deliberately small: onboarding choices, bounded ordinary
+ * plan history, recovery-bearing adoption references, explicit feedback and
+ * exit receipts.
  */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -43,6 +44,7 @@ import { PERSONA_PROMPT_SECTION } from './persona-prompt.js';
 
 export const INTEGRATION_STATE_SCHEMA_VERSION = 1;
 export const INTEGRATION_PLAN_TTL_MS = 15 * 60 * 1000;
+export const INTEGRATION_EXIT_PREVIEW_TTL_MS = 15 * 60 * 1000;
 export const INTEGRATION_FEEDBACK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const INTEGRATION_FEEDBACK_THRESHOLD = 2;
 const MAX_PLANS = 40;
@@ -90,6 +92,19 @@ function cleanScope(scope) {
 function sameScope(plan, scope) {
   return Boolean(plan && scope && plan.workspaceId === scope.workspaceId && plan.sessionId === scope.sessionId
     && (plan.contextAudience ?? 'owner') === scope.contextAudience);
+}
+
+// Adoption changes only long-lived A routine / I persona configuration. Its
+// recovery basis belongs to the workspace and owner audience, not to the
+// session that happened to host the Guide when the change was confirmed.
+function sameWorkspaceAudience(plan, scope) {
+  return Boolean(plan && scope && plan.workspaceId === scope.workspaceId
+    && (plan.contextAudience ?? 'owner') === scope.contextAudience);
+}
+
+function hasAdoptionRecovery(plan) {
+  return plan?.kind === 'adoption' && (plan.items ?? []).some((item) => item.status === 'success'
+    && (item.module === 'A' || item.module === 'I'));
 }
 
 function heartConfirmation() {
@@ -222,10 +237,15 @@ export function createIntegrationService({
     }
     const activePreview = draft.plans.filter((plan) => !PLAN_TERMINAL.has(plan.status));
     const activeIds = new Set(activePreview.map((plan) => plan.id));
+    // A succeeded adoption record is an undo reference, not disposable
+    // history. Keep it until every write it made has been reverted, even when
+    // ordinary preview/cancel history later exceeds MAX_PLANS.
+    const recovery = draft.plans.filter(hasAdoptionRecovery);
+    const recoveryIds = new Set(recovery.map((plan) => plan.id));
     const terminal = draft.plans
-      .filter((plan) => !activeIds.has(plan.id))
+      .filter((plan) => !activeIds.has(plan.id) && !recoveryIds.has(plan.id))
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    const keep = new Set([...activePreview, ...terminal.slice(0, MAX_PLANS)].map((plan) => plan.id));
+    const keep = new Set([...activePreview, ...recovery, ...terminal.slice(0, MAX_PLANS)].map((plan) => plan.id));
     draft.plans = draft.plans.filter((plan) => keep.has(plan.id) || plan.status === 'previewed');
   }
 
@@ -2341,6 +2361,99 @@ export function createIntegrationService({
     ];
   }
 
+  function originalScopeOf(plan) {
+    return {
+      workspaceId: plan.workspaceId,
+      sessionId: plan.sessionId,
+      contextAudience: plan.contextAudience ?? 'owner',
+    };
+  }
+
+  async function adoptionRecoveryRecords(state, scope) {
+    const records = [];
+    const plans = state.plans
+      .filter((plan) => hasAdoptionRecovery(plan) && sameWorkspaceAudience(plan, scope))
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    for (const plan of plans) {
+      const items = [];
+      for (const item of plan.items.filter((entry) => entry.status === 'success')) {
+        const checked = await inspectUndo(item);
+        items.push({
+          itemId: item.id, action: item.action, status: checked.status,
+          reason: checked.reason ?? null, preview: checked.preview ?? null,
+        });
+      }
+      if (items.length === 0) continue;
+      records.push({
+        planId: plan.id, title: plan.title, ownership: 'workspace',
+        originalScope: originalScopeOf(plan), recoveryScope: 'current-workspace',
+        items,
+      });
+    }
+    return records;
+  }
+
+  // The token carries only the digest of the effective recovery impact and
+  // the preview expiry. Apply recomputes the digest from live services, so a
+  // later adoption, a conflicting edit, or a different restore choice cannot
+  // reuse an older confirmation. Stop activities are deliberately not bound:
+  // they are always evaluated live and may execute immediately.
+  function adoptionRecoveryDigest(records, restoreConfig) {
+    return sha(JSON.stringify({
+      version: 1,
+      restoreConfig: restoreConfig === true,
+      records: records.map((record) => ({
+        planId: record.planId,
+        ownership: record.ownership,
+        originalScope: record.originalScope,
+        items: record.items.map((item) => ({
+          itemId: item.itemId, action: item.action, status: item.status,
+          reason: item.reason ?? null, preview: item.preview ?? null,
+        })),
+      })),
+    }));
+  }
+
+  function issueExitPreviewToken(records, restoreConfig) {
+    if (restoreConfig !== true) return { previewToken: null, previewExpiresAt: null, previewExpiresAtMs: null };
+    const expiresAtMs = now() + INTEGRATION_EXIT_PREVIEW_TTL_MS;
+    return {
+      previewToken: `${adoptionRecoveryDigest(records, restoreConfig)}.${expiresAtMs}`,
+      previewExpiresAt: iso(expiresAtMs),
+      previewExpiresAtMs: expiresAtMs,
+    };
+  }
+
+  function verifyExitPreviewToken(token, records) {
+    if (typeof token !== 'string' || !token) return { ok: false, code: 'exit-preview-required' };
+    const dot = token.lastIndexOf('.');
+    if (dot <= 0) return { ok: false, code: 'exit-preview-stale' };
+    const digest = token.slice(0, dot);
+    const expiresAtMs = Number(token.slice(dot + 1));
+    if (!Number.isSafeInteger(expiresAtMs)) return { ok: false, code: 'exit-preview-stale' };
+    if (now() > expiresAtMs) return { ok: false, code: 'exit-preview-expired' };
+    if (digest !== adoptionRecoveryDigest(records, true)) return { ok: false, code: 'exit-preview-stale' };
+    return { ok: true, code: null };
+  }
+
+  function adoptionRecoveryPending(draft, records, status) {
+    const pending = [];
+    for (const record of records) {
+      const plan = findPlan(draft, record.planId);
+      if (!plan) continue;
+      for (const item of plan.items.filter((entry) => entry.status === 'success')) {
+        pending.push({
+          type: 'adoption-recovery', id: item.id, planId: plan.id, status,
+          label: item.label, originalScope: clone(record.originalScope),
+          recoveryEntry: {
+            surface: 'plan-history', planId: plan.id, scope: clone(record.originalScope),
+          },
+        });
+      }
+    }
+    return pending;
+  }
+
   async function exitUnfinished(scope, health, state) {
     const unfinished = [];
     for (const plan of state.plans.filter((item) => sameScope(item, scope))) {
@@ -2390,21 +2503,21 @@ export function createIntegrationService({
     if (lifeCard?.ok && ['active', 'paused'].includes(lifeCard.summary?.phase)) {
       actions.push({ id: 'stop-life', module: 'life', action: 'cancel', description: 'Disable autonomous life and withdraw its shares.' });
     }
-    const restorablePlans = [];
-    if (restoreConfig) {
-      for (const plan of loaded.state.plans.filter((entry) => entry.kind === 'adoption' && sameScope(entry, checkedScope)
-        && entry.items.some((item) => item.status === 'success'))) {
-        const chosen = [];
-        for (const item of plan.items.filter((entry) => entry.status === 'success')) {
-          const checked = await inspectUndo(item);
-          chosen.push({ itemId: item.id, action: item.action, status: checked.status, reason: checked.reason ?? null, preview: checked.preview ?? null });
-        }
-        restorablePlans.push({ planId: plan.id, title: plan.title, items: chosen });
-      }
-    }
+    const restorablePlans = restoreConfig ? await adoptionRecoveryRecords(loaded.state, checkedScope) : [];
+    const preview = issueExitPreviewToken(restorablePlans, restoreConfig);
     return {
       ok: true, previewOnly: true, status: loaded.state.exit.status,
       actions, restoreConfig: restoreConfig === true, restorablePlans,
+      previewToken: preview.previewToken,
+      previewExpiresAt: preview.previewExpiresAt,
+      previewExpiresAtMs: preview.previewExpiresAtMs,
+      previewImpact: {
+        restorablePlanCount: restorablePlans.length,
+        restorableItemCount: restorablePlans.reduce((count, plan) => count + plan.items.length, 0),
+        recoveryOwnership: 'workspace',
+        staleConfirmationRestoresNothing: true,
+        stopActionsAlwaysEvaluatedLive: true,
+      },
       retained: exitRetainedSummary(),
       unfinished: await exitUnfinished(checkedScope, health, loaded.state),
       exportAvailable: true,
@@ -2495,7 +2608,7 @@ export function createIntegrationService({
     return { id: step, ok: actionOk(result), code: result?.ok ? null : (result?.code ?? 'action-failed'), detail: result ?? null };
   }
 
-  async function exitApply({ scope, confirm, restoreConfig = true } = {}) {
+  async function exitApply({ scope, confirm, restoreConfig = true, previewToken = null } = {}) {
     if (confirm !== true) return fail('confirmation-required');
     const checkedScope = cleanScope(scope);
     if (!checkedScope) return fail('integration-scope-required');
@@ -2503,13 +2616,16 @@ export function createIntegrationService({
       const loaded = await loadState();
       if (!loaded.ok) return loaded;
       const draft = clone(loaded.state);
-      if (draft.exit.status === 'exited') {
-        return {
-          ok: true, idempotent: true, status: 'exited', exit: clone(draft.exit),
-          retained: exitRetainedSummary(), officialUninstall: { command: OFFICIAL_INSTALL_STEPS.uninstallCommand },
-        };
-      }
-      const startedAt = draft.exit.startedAt ?? iso(now());
+      // Never trust an earlier "exited" receipt. Every confirmation reads the
+      // live services again so a reauthorised G/heartbeat/life cannot survive
+      // behind a stale success result.
+      const wasExited = loaded.state.exit.status === 'exited';
+      const recoveryRecords = restoreConfig === true ? await adoptionRecoveryRecords(draft, checkedScope) : [];
+      const recoveryPreview = restoreConfig === true && recoveryRecords.length > 0
+        ? verifyExitPreviewToken(previewToken, recoveryRecords)
+        : { ok: true, code: null };
+      const recoverySkipped = !recoveryPreview.ok;
+      const startedAt = wasExited ? iso(now()) : (draft.exit.startedAt ?? iso(now()));
       draft.exit = {
         ...draft.exit, status: 'exiting', startedAt, completedAt: null, retryable: false,
         results: [], restoreConfig: restoreConfig === true,
@@ -2536,6 +2652,8 @@ export function createIntegrationService({
         if (view?.ok === false) return view;
         if (!view.policy && view.phase === 'off') return { ok: true, alreadyOff: true };
         if (view.policy?.authorization?.status === 'off' && view.phase === 'off') return { ok: true, alreadyOff: true };
+        if (view.phase === 'stopped' && view.policy?.authorization?.status === 'stopped'
+          && (view.reminders?.length ?? 0) === 0) return { ok: true, alreadyOff: true };
         return await gProactive.stop(checkedScope, { confirm: true, expectedVersion: view.authorization?.version });
       }));
       results.push(await runExitStep('stop-life', async () => {
@@ -2545,20 +2663,42 @@ export function createIntegrationService({
         return await life.cancel(checkedScope, { confirm: true });
       }));
       const restores = [];
-      if (restoreConfig === true) {
-        const adoptionPlans = draft.plans.filter((plan) => plan.kind === 'adoption' && sameScope(plan, checkedScope)
-          && plan.items.some((item) => item.status === 'success'))
-          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-        for (const plan of adoptionPlans) {
+      if (restoreConfig === true && !recoverySkipped) {
+        for (const record of recoveryRecords) {
+          const plan = findPlan(draft, record.planId);
+          if (!plan) {
+            restores.push({
+              planId: record.planId, ok: false, code: 'plan-not-found', reverted: 0, conflicts: 0,
+              originalScope: clone(record.originalScope), ownership: 'workspace', results: [],
+            });
+            continue;
+          }
           const restored = await undoPlanInternal(draft, plan, null);
-          restores.push({ planId: plan.id, ok: restored.ok, reverted: restored.reverted ?? 0, conflicts: restored.conflicts ?? 0, results: restored.results ?? [] });
+          restores.push({
+            planId: plan.id, ok: restored.ok, ...(restored.code ? { code: restored.code } : {}),
+            reverted: restored.reverted ?? 0, conflicts: restored.conflicts ?? 0,
+            originalScope: clone(record.originalScope), ownership: 'workspace',
+            results: restored.results ?? [],
+          });
         }
       }
+      const restoreActionCode = recoverySkipped
+        ? recoveryPreview.code
+        : restores.some((entry) => entry.conflicts > 0) ? 'some-config-preserved-due-conflict'
+          : restores.some((entry) => !entry.ok) ? 'restore-failed' : null;
       results.push({
-        id: 'restore-adoption-config', ok: restores.every((entry) => entry.ok || entry.conflicts > 0),
-        code: restores.some((entry) => entry.conflicts > 0) ? 'some-config-preserved-due-conflict' : null,
-        detail: { plans: restores, changedOnly: true },
+        id: 'restore-adoption-config',
+        ok: recoverySkipped ? false : restores.every((entry) => entry.ok || entry.conflicts > 0),
+        code: restoreActionCode,
+        detail: {
+          plans: restores, changedOnly: true,
+          ...(recoverySkipped ? { previewRequired: true, previewTokenAccepted: false } : {}),
+        },
       });
+      const pendingStatus = recoverySkipped ? recoveryPreview.code
+        : restores.some((entry) => entry.conflicts > 0) ? 'undo-conflict'
+          : restores.some((entry) => !entry.ok) ? 'restore-failed' : 'not-restored';
+      const pendingRecovery = adoptionRecoveryPending(draft, recoveryRecords, pendingStatus);
       const verified = [];
       let promptProbeResult = { available: false, injected: null, reason: 'probe-unavailable' };
       if (typeof probePrompt === 'function') {
@@ -2580,6 +2720,10 @@ export function createIntegrationService({
       const allActionsOk = results.every((entry) => entry.ok);
       const allVerifiedOk = verified.every((entry) => entry.ok);
       const status = allActionsOk && allVerifiedOk ? 'exited' : 'needs-review';
+      const stoppedLiveActivity = results.some((entry) => ['stop-heartbeat', 'stop-autonomy', 'stop-g', 'stop-life'].includes(entry.id)
+        && entry.ok && entry.detail?.alreadyOff !== true);
+      const restoredAny = restores.some((entry) => (entry.reverted ?? 0) > 0);
+      const idempotent = wasExited && status === 'exited' && !stoppedLiveActivity && !restoredAny;
       draft.exit = {
         status, startedAt, completedAt: status === 'exited' ? iso(now()) : null,
         retryable: status !== 'exited', restoreConfig: restoreConfig === true,
@@ -2589,10 +2733,18 @@ export function createIntegrationService({
       if (!saved.ok) return saved;
       const health = await moduleHealth(checkedScope);
       const retryPreview = status === 'exited' ? null : await exitPreview({ scope: checkedScope, restoreConfig: false });
+      const baseUnfinished = await exitUnfinished(checkedScope, health, draft);
+      const unfinished = [...baseUnfinished, ...pendingRecovery];
       return {
-        ok: status === 'exited', ...(status === 'exited' ? {} : { code: 'exit-needs-review' }),
-        idempotent: false, status, exit: clone(draft.exit), verification: clone(verified), restores,
-        retained: exitRetainedSummary(), unfinished: await exitUnfinished(checkedScope, health, draft),
+        ok: status === 'exited',
+        ...(status === 'exited' ? {} : { code: recoverySkipped ? recoveryPreview.code : 'exit-needs-review' }),
+        idempotent, status, exit: clone(draft.exit), verification: clone(verified), restores,
+        recovery: {
+          ownership: 'workspace', previewSkipped: recoverySkipped,
+          previewCode: recoverySkipped ? recoveryPreview.code : null,
+          pendingCount: pendingRecovery.length,
+        },
+        retained: exitRetainedSummary(), unfinished,
         officialUninstall: {
           command: OFFICIAL_INSTALL_STEPS.uninstallCommand,
           note: {
@@ -2600,7 +2752,7 @@ export function createIntegrationService({
             en: 'After activities stop, DSH Host still performs the actual uninstall. Data stays in Soulheart’s own directory and is not deleted by exit.',
           },
         },
-        manualSteps: retryPreview?.unfinished?.length > 0 ? [{
+        manualSteps: unfinished.length > 0 || (retryPreview?.unfinished?.length ?? 0) > 0 ? [{
           zh: '重新打开本页查看未完成项并重试；若仍失败，保留当前状态与日志后按官方说明由宿主卸载。',
           en: 'Reopen this page to review unfinished items and retry; if still failing, preserve state/logs and uninstall through the Host as officially documented.',
         }] : [],

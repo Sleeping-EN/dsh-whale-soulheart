@@ -524,7 +524,10 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['integration.feedbackList'] = withIntegrationScope(async (scope) => await integration.feedbackList(scope));
               handlers['integration.exitPreview'] = withIntegrationScope(async (scope, payload) => await integration.exitPreview({ scope, restoreConfig: payload.restoreConfig !== false }));
               handlers['integration.exitExport'] = withIntegrationScope(async (scope) => await integration.exitExport({ scope }));
-              handlers['integration.exitApply'] = withIntegrationScope(async (scope, payload) => await integration.exitApply({ scope, confirm: payload.confirm, restoreConfig: payload.restoreConfig !== false }));
+              handlers['integration.exitApply'] = withIntegrationScope(async (scope, payload) => await integration.exitApply({
+                scope, confirm: payload.confirm, restoreConfig: payload.restoreConfig !== false,
+                previewToken: typeof payload.previewToken === 'string' ? payload.previewToken : null,
+              }));
               handlers['integration.exitResume'] = withIntegrationScope(async (scope, payload) => await integration.exitResume({ scope, confirm: payload.confirm }));
             }
             if (consoleLayout && mood) {

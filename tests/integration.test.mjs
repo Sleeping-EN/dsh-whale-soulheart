@@ -908,7 +908,7 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   assert.equal(integration.isExitActive(), false);
   assert.equal((await probeImpl()).injected, true);
 
-  const exited = await integration.exitApply({ scope, confirm: true, restoreConfig: true });
+  const exited = await integration.exitApply({ scope, confirm: true, restoreConfig: true, previewToken: preview.previewToken });
   assert.equal(exited.ok, true, JSON.stringify(exited));
   assert.equal(exited.status, 'exited');
   assert.equal(exited.verification.find((entry) => entry.id === 'prompt-injection').ok, true);
@@ -966,6 +966,168 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   assert.equal((await h.gProactive.view(scope)).phase, 'stopped', 'resuming the guide does not restore revoked G');
   assert.equal(fakes.snapshot().heartbeat.phase, 'off');
   reloadedBridge.dispose();
+});
+
+test('R1-01 repeated complete exit rechecks live owned activities instead of trusting the previous exited status', async (t) => {
+  const fakes = exitFakes();
+  const h = await harness(t, {
+    seedRoutine: false, heartbeat: fakes.heartbeat, autonomy: fakes.autonomy, life: fakes.life,
+  });
+  const { integration, scope } = h;
+  await enableG(h);
+  const first = await integration.exitApply({ scope, confirm: true, restoreConfig: true });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.status, 'exited');
+  assert.equal((await h.gProactive.view(scope)).phase, 'stopped');
+
+  // Reauthorising G while the persisted exit intent says "exited" must not
+  // make the next complete-exit confirmation trust that stale receipt.
+  await enableG(h);
+  assert.equal((await h.gProactive.view(scope)).phase, 'active');
+  const second = await integration.exitApply({ scope, confirm: true, restoreConfig: true });
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.status, 'exited');
+  assert.equal(second.idempotent, false, 'a live activity was stopped during this recheck');
+  assert.equal(second.verification.find((entry) => entry.id === 'g-proactive').ok, true);
+  assert.equal((await h.gProactive.view(scope)).phase, 'stopped');
+});
+
+test('R1-02 applied adoption recovery survives more than the ordinary plan-history cap', async (t) => {
+  const fakes = exitFakes();
+  const h = await harness(t, {
+    seedRoutine: false, heartbeat: fakes.heartbeat, autonomy: fakes.autonomy, life: fakes.life,
+  });
+  const { integration, scope } = h;
+  const adoption = await integration.adoptionPlan({
+    scope,
+    routine: { mode: 'manual', sleepAt: '21:45', wakeAt: '05:45', timeZone: ZONE },
+    personaCandidate: {
+      preferences: [{ candidateId: 'durable-recovery-pref', text: '长期保留下来的接入恢复偏好。', scope: 'global' }],
+    },
+    selectedCandidateIds: ['durable-recovery-pref'],
+    memoryMode: 'keep-external',
+  });
+  assert.equal(adoption.ok, true, JSON.stringify(adoption));
+  const applied = await integration.planApply(adoption.plan.planId, { confirm: true, scope });
+  assert.equal(applied.ok, true, JSON.stringify(applied));
+  assert.equal(fs.existsSync(h.configPath), true);
+  assert.equal((await h.persona.view()).preferences.some((item) => item.text === '长期保留下来的接入恢复偏好。'), true);
+
+  for (let index = 0; index < 42; index += 1) {
+    h.advance(1000);
+    const temporary = await integration.wishFormPreview({
+      selectedModules: ['persona'],
+      preference: { text: `用于历史上限测试的临时许愿 ${index}。`, scope: 'global' },
+      scope,
+    });
+    assert.equal(temporary.ok, true, JSON.stringify(temporary));
+    const cancelled = await integration.planCancel(temporary.plan.planId, { scope });
+    assert.equal(cancelled.ok, true, JSON.stringify(cancelled));
+  }
+  const state = await h.readIntegration();
+  assert.ok(state.plans.some((plan) => plan.id === adoption.plan.planId && plan.kind === 'adoption'),
+    'the applied adoption recovery record must not be evicted with ordinary cancelled history');
+
+  const preview = await integration.exitPreview({ scope });
+  assert.equal(preview.restorablePlans.some((plan) => plan.planId === adoption.plan.planId), true,
+    'exit preview must still find the adoption recovery basis after long history');
+  const exited = await integration.exitApply({ scope, confirm: true, restoreConfig: true, previewToken: preview.previewToken });
+  assert.equal(exited.ok, true, JSON.stringify(exited));
+  assert.equal(exited.status, 'exited');
+  assert.equal(fs.existsSync(h.configPath), false);
+  assert.equal((await h.persona.view()).preferences.some((item) => item.text === '长期保留下来的接入恢复偏好。'), false);
+});
+
+test('R1-03 adoption recovery is workspace-owned and follows a session switch, not a workspace change', async (t) => {
+  const fakes = exitFakes();
+  const h = await harness(t, {
+    seedRoutine: false, heartbeat: fakes.heartbeat, autonomy: fakes.autonomy, life: fakes.life,
+  });
+  const { integration, scope } = h;
+  const adoption = await integration.adoptionPlan({
+    scope,
+    routine: { mode: 'manual', sleepAt: '22:05', wakeAt: '06:05', timeZone: ZONE },
+    personaCandidate: {
+      preferences: [{ candidateId: 'cross-session-pref', text: '跨会话仍可恢复的长期接入偏好。', scope: 'global' }],
+    },
+    selectedCandidateIds: ['cross-session-pref'],
+    memoryMode: 'keep-external',
+  });
+  assert.equal(adoption.ok, true, JSON.stringify(adoption));
+  assert.equal((await integration.planApply(adoption.plan.planId, { confirm: true, scope })).ok, true);
+
+  const otherSession = { ...scope, sessionId: 'session-r1-other' };
+  const otherWorkspace = { ...scope, workspaceId: 'ws-r1-foreign' };
+  const foreignPreview = await integration.exitPreview({ scope: otherWorkspace });
+  assert.equal(foreignPreview.restorablePlans.length, 0, 'a workspace exit cannot recover another workspace record');
+  const preview = await integration.exitPreview({ scope: otherSession });
+  const record = preview.restorablePlans.find((plan) => plan.planId === adoption.plan.planId);
+  assert.ok(record, 'same-workspace recovery must be visible from the second session');
+  assert.equal(record.ownership, 'workspace');
+  assert.deepEqual(record.originalScope, scope);
+  const exited = await integration.exitApply({
+    scope: otherSession, confirm: true, restoreConfig: true, previewToken: preview.previewToken,
+  });
+  assert.equal(exited.ok, true, JSON.stringify(exited));
+  assert.equal(exited.status, 'exited');
+  const restored = exited.restores.find((entry) => entry.planId === adoption.plan.planId);
+  assert.ok(restored);
+  assert.deepEqual(restored.originalScope, scope);
+  assert.equal(fs.existsSync(h.configPath), false);
+  assert.equal((await h.persona.view()).preferences.some((item) => item.text === '跨会话仍可恢复的长期接入偏好。'), false);
+});
+
+test('R1-04 exit confirmation is bound to an effective recovery preview; stale recovery is skipped while activities still stop', async (t) => {
+  const fakes = exitFakes();
+  const h = await harness(t, {
+    seedRoutine: false, heartbeat: fakes.heartbeat, autonomy: fakes.autonomy, life: fakes.life,
+  });
+  const { integration, scope } = h;
+  await enableG(h);
+  const preview = await integration.exitPreview({ scope });
+  assert.equal(preview.restorablePlans.length, 0);
+  assert.equal(typeof preview.previewToken, 'string');
+  assert.ok(preview.previewToken.length >= 16);
+
+  // The owner adds adoption configuration after seeing the zero-restore preview,
+  // then confirms the original preview. The new recovery must not run unseen.
+  const adoption = await integration.adoptionPlan({
+    scope,
+    routine: { mode: 'manual', sleepAt: '22:15', wakeAt: '06:15', timeZone: ZONE },
+    personaCandidate: {
+      preferences: [{ candidateId: 'post-preview-pref', text: '预览之后才加入的接入偏好。', scope: 'global' }],
+    },
+    selectedCandidateIds: ['post-preview-pref'],
+    memoryMode: 'keep-external',
+  });
+  assert.equal(adoption.ok, true, JSON.stringify(adoption));
+  assert.equal((await integration.planApply(adoption.plan.planId, { confirm: true, scope })).ok, true);
+
+  const stale = await integration.exitApply({
+    scope, confirm: true, restoreConfig: true, previewToken: preview.previewToken,
+  });
+  assert.equal(stale.ok, false, JSON.stringify(stale));
+  assert.equal(stale.code, 'exit-preview-stale');
+  assert.equal(stale.status, 'needs-review');
+  assert.equal(stale.restores.length, 0);
+  assert.equal(fs.existsSync(h.configPath), true, 'an unreviewed adoption routine must stay untouched');
+  assert.equal((await h.persona.view()).preferences.some((item) => item.text === '预览之后才加入的接入偏好。'), true);
+  assert.equal((await h.gProactive.view(scope)).phase, 'stopped', 'stopping activities is still allowed immediately');
+  assert.equal(stale.verification.find((entry) => entry.id === 'prompt-injection').ok, true);
+  const pending = stale.unfinished.find((entry) => entry.type === 'adoption-recovery' && entry.planId === adoption.plan.planId);
+  assert.ok(pending, 'unreviewed recovery is reported as an unfinished item');
+  assert.deepEqual(pending.originalScope, scope);
+  assert.equal(pending.recoveryEntry.surface, 'plan-history');
+
+  const fresh = await integration.exitPreview({ scope });
+  assert.equal(fresh.restorablePlans.some((plan) => plan.planId === adoption.plan.planId), true);
+  const completed = await integration.exitApply({
+    scope, confirm: true, restoreConfig: true, previewToken: fresh.previewToken,
+  });
+  assert.equal(completed.ok, true, JSON.stringify(completed));
+  assert.equal(completed.status, 'exited');
+  assert.equal(completed.restores.some((entry) => entry.planId === adoption.plan.planId && entry.reverted > 0), true);
+  assert.equal(fs.existsSync(h.configPath), false);
 });
 
 test('Q446–Q447 / V08: one failed module read stays local, other independent items remain operable, and inactivity never disables/deletes', async (t) => {

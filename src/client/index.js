@@ -7631,12 +7631,23 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         finally { setBusy(false); }
       }
       async function previewExit() {
-        await act('exitPreview', { restoreConfig: exitRestore }, '', { refresh: false, after: (result) => { if (result?.ok) setExitPreview(result); } });
+        await act('exitPreview', { restoreConfig: exitRestore }, '', { refresh: false, after: (result) => {
+          if (result?.ok) { setExitPreview(result); setExitConfirm(false); }
+        } });
       }
       async function applyExit() {
         if (!exitConfirm) { setError(L('请先勾选确认：停止后续注入与心海所属活动，且不会自动删库。', 'First confirm that future injection and Soulheart-owned activities stop without deleting data.')); return; }
-        const result = await act('exitApply', { confirm: true, restoreConfig: exitRestore }, '', { refresh: false });
+        const result = await act('exitApply', {
+          confirm: true, restoreConfig: exitRestore, previewToken: exitPreview?.previewToken ?? null,
+        }, '', { refresh: false });
         setExitConfirm(false);
+        if (result?.code && ['exit-preview-stale', 'exit-preview-required', 'exit-preview-expired'].includes(result.code)) {
+          setError('');
+          setNotice(L(
+            '所属活动已停止；预览后接入配置发生变化，本次没有恢复未经预览展示的配置。请重新查看退出影响并再次确认。',
+            'Soulheart-owned activities have stopped. Adoption configuration changed after the preview, so no unseen recovery was applied. Review the exit impact again and confirm.',
+          ));
+        }
         if (result) setExitPreview(null);
         refresh();
       }
@@ -8040,8 +8051,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               h('button', { type: 'button', id: 'guide-exit-export', className: 'soulheart-button', disabled: busy || !scope, onClick: exportExitData }, L('导出我的数据', 'Export my data')),
               view.exit.active ? h('button', { type: 'button', id: 'guide-exit-resume', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scope, onClick: resumeAfterExit }, L('重新打开引导（不恢复已撤授权）', 'Reopen guide (does not restore revoked grants)')) : null),
             h('label', { className: 'soulheart-guide-inline' },
-              h('input', { type: 'checkbox', id: 'guide-exit-restore', checked: exitRestore, disabled: busy || !scope, onChange: (event) => setExitRestore(event.target.checked) }),
+              h('input', { type: 'checkbox', id: 'guide-exit-restore', checked: exitRestore, disabled: busy || !scope, onChange: (event) => {
+                setExitRestore(event.target.checked); setExitPreview(null); setExitConfirm(false);
+              } }),
               L('恢复本次仍可安全恢复的接入配置（后改项显示冲突，不覆盖）', 'Restore adoption configuration that is still safe to revert (changed items show conflicts)')),
+            h('p', { className: 'soulheart-source-copy' }, L(
+              '退出确认绑定当前预览；若预览后新增接入配置，所属活动仍会立即停止，但不会恢复未经展示的配置，并会要求重新查看退出影响。',
+              'Exit confirmation is bound to the current preview. If adoption configuration is added afterward, owned activities still stop immediately, unseen recovery is skipped, and a fresh exit-impact preview is required.',
+            )),
             exitPreview ? h('div', { id: 'guide-exit-preview-result', className: 'soulheart-source-stack' },
               h('h4', { className: 'soulheart-guide-subhead' }, L('将要停止', 'Will stop')),
               renderList(exitPreview.actions, (action) => `${action.id} · ${action.module}`),
@@ -8050,10 +8067,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               exitPreview.restorablePlans?.length ? h('div', null,
                 h('h4', { className: 'soulheart-guide-subhead' }, L('可恢复的接入配置', 'Recoverable adoption configuration')),
                 ...exitPreview.restorablePlans.map((entry) => h('p', { key: entry.planId, className: 'soulheart-source-copy' },
-                  `${entry.title} · ${entry.items.filter((row) => row.status === 'available').length} ${L('项可恢复', 'restorable')} / ${entry.items.filter((row) => row.status === 'conflict').length} ${L('项冲突', 'conflicting')}`))) : null,
+                  `${guideLocalized(entry.title, lang)} · ${entry.items.filter((row) => row.status === 'available').length} ${L('项可恢复', 'restorable')} / ${entry.items.filter((row) => row.status === 'conflict').length} ${L('项冲突', 'conflicting')}${entry.originalScope && entry.originalScope.sessionId !== scope?.sessionId ? ` · ${L('来自原会话', 'from original session')} ${entry.originalScope.sessionId}` : ''}`))) : null,
               exitPreview.unfinished?.length ? h('div', null,
                 h('h4', { className: 'soulheart-guide-subhead' }, L('未完成项（退出后仍会保留）', 'Unfinished items (kept after exit)')),
-                h('p', { className: 'soulheart-source-copy' }, exitPreview.unfinished.map((entry) => `${entry.type}${entry.status ? `:${entry.status}` : ''}${entry.count ? `×${entry.count}` : ''}`).join('；'))) : null,
+                h('p', { className: 'soulheart-source-copy' }, exitPreview.unfinished.map((entry) => entry.type === 'adoption-recovery'
+                  ? `${L('接入恢复待处理', 'Adoption recovery pending')}:${entry.status} · ${L('原会话', 'original session')} ${entry.originalScope?.sessionId ?? '?'}`
+                  : `${entry.type}${entry.status ? `:${entry.status}` : ''}${entry.count ? `×${entry.count}` : ''}`).join('；'))) : null,
               h('p', { className: 'soulheart-source-copy' }, guideLocalized(exitPreview.officialUninstall.note, lang)),
               h('pre', { className: 'soulheart-guide-pre' }, exitPreview.officialUninstall.command),
               advanced ? h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(exitPreview, null, 2)) : null) : null,

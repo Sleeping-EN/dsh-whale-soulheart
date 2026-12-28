@@ -93,11 +93,12 @@ test('4.12 integration RPC derives scope from the Host registry, maps confirmati
   assert.equal(calls.at(-1)[1].explicit, true);
 
   await call(endpoint, 'integration.exitApply', {
-    confirm: true, workspaceId: trusted.workspaceId, sessionId: trusted.sessionId,
+    confirm: true, previewToken: 'exit-preview-token-rpc', workspaceId: trusted.workspaceId, sessionId: trusted.sessionId,
   });
   assert.equal(calls.at(-1)[0], 'exitApply');
   assert.equal(calls.at(-1)[1].confirm, true);
   assert.equal(calls.at(-1)[1].restoreConfig, true);
+  assert.equal(calls.at(-1)[1].previewToken, 'exit-preview-token-rpc');
 
   for (const method of ['integration.agentPropose', 'integration.agentWithdraw', 'integration.forceApply', 'integration.confirmWithoutScope']) {
     const response = await call(endpoint, method, { workspaceId: trusted.workspaceId, sessionId: trusted.sessionId, confirm: true });

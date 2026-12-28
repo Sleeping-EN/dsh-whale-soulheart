@@ -49,4 +49,6 @@ test('Guide exposes four sections, native controls, keyboard-safe form fields an
   assert.match(panel, /当前配置已保留，没有需要新写入的项目/);
   assert.match(panel, /Existing configuration is retained; nothing new needs to be written/);
   assert.match(panel, /这项已在当前配置中，未生成重复方案/);
+  assert.match(panel, /previewToken: exitPreview\?\.previewToken/);
+  assert.match(panel, /exit-preview-stale/);
 });

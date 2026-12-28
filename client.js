@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
       "en": "Dreams & sleep"
     },
     "summary": {
-      "zh": "4.13 候选新增本地手动睡眠与梦：可关闭新睡眠记录、入睡/醒来、纠正、重启待确认，独立保存梦境并保留来源/时间/想象标记，可复制已有 life 模拟梦与准备本地分享草稿；“今晚不记梦”可阻止自动 life 模拟梦。旧 dream/sleep_quality 只读保留；不自动写 H/I/C，不新增调度器或模型调用。",
-      "en": "The 4.13 candidate adds local manual sleep and dreams: optional sleep tracking, start/wake/correct, restart confirmation, independently saved dreams with source/time/imagination labels, explicit copies of existing life simulated dreams and a local-only share draft; “no dream tonight” suppresses automatic life simulated-dream generation. Legacy dream/sleep_quality stay read-only; no automatic H/I/C writes, scheduler or model call."
+      "zh": "4.13.0 正式版新增本地手动睡眠与梦：可关闭新睡眠记录、入睡/醒来、纠正、重启待确认，独立保存梦境并保留来源/时间/想象标记，可复制已有 life 模拟梦与准备本地分享草稿；“今晚不记梦”可阻止自动 life 模拟梦。旧 dream/sleep_quality 只读保留；不自动写 H/I/C，不新增调度器或模型调用。",
+      "en": "The 4.13.0 release adds local manual sleep and dreams: optional sleep tracking, start/wake/correct, restart confirmation, independently saved dreams with source/time/imagination labels, explicit copies of existing life simulated dreams and a local-only share draft; “no dream tonight” suppresses automatic life simulated-dream generation. Legacy dream/sleep_quality stay read-only; no automatic H/I/C writes, scheduler or model call."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -101,8 +101,8 @@ window.__ModuleLoader__.load({
       "en": "Small days"
     },
     "summary": {
-      "zh": "4.13 候选新增独立的小日子与计划账本：用户/Agent/共同主体、休息/留白等类型、稳定的跨日/跨周 ID、暂停/恢复/改期/取消、进度与中断原因、可编辑兴趣标签及暂停、尝试/实际结果/模拟/人工确认分离、Agent 待确认提案。旧 today_plan/pending/next_question 只读保留；创建计划不授予执行权、不创建调度或自动学习。",
-      "en": "The 4.13 candidate adds a separate small-days and plan ledger: user/Agent/joint ownership, rest/blank kinds, stable cross-day and cross-week IDs, pause/resume/reschedule/cancel, progress and interruption reasons, editable interest tags with pause, separate attempts/results/simulation/manual confirmation, and pending Agent proposals. Legacy today_plan/pending/next_question stay read-only; planning grants no execution, scheduling or automatic learning."
+      "zh": "4.13.0 正式版新增独立的小日子与计划账本：用户/Agent/共同主体、休息/留白等类型、稳定的跨日/跨周 ID、暂停/恢复/改期/取消、进度与中断原因、可编辑兴趣标签及暂停、尝试/实际结果/模拟/人工确认分离、Agent 待确认提案。旧 today_plan/pending/next_question 只读保留；创建计划不授予执行权、不创建调度或自动学习。",
+      "en": "The 4.13.0 release adds a separate small-days and plan ledger: user/Agent/joint ownership, rest/blank kinds, stable cross-day and cross-week IDs, pause/resume/reschedule/cancel, progress and interruption reasons, editable interest tags with pause, separate attempts/results/simulation/manual confirmation, and pending Agent proposals. Legacy today_plan/pending/next_question stay read-only; planning grants no execution, scheduling or automatic learning."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -131,8 +131,8 @@ window.__ModuleLoader__.load({
       "en": "Dates"
     },
     "summary": {
-      "zh": "4.13 候选新增独立的纪念日账本：解释主体、公历固定日/周年/满月/百日/自定义间隔、事件时区、隐藏/静默/暂停、忽略本次和本地草稿；可选提前/当天提醒仅通过 G 的独立 dates 来源与本地提醒中心，需显式开启且不外部发送。旧 dates 只读并保持主体未确认，不根据安装日期、模型版本或称呼推断起点。",
-      "en": "The 4.13 candidate adds a separate dates ledger: explicit subjects, fixed-solar/yearly/monthly/hundred-day/custom-interval rules, event time zones, hide/silent/pause, ignore-this-occurrence and local drafts; optional advance/on-day reminders use only G’s separate dates source and local reminder centre, gated by explicit opt-in with no external delivery. Legacy dates stay read-only with no inferred owner; start dates are never derived from install date, model version or a pronoun."
+      "zh": "4.13.0 正式版新增独立的纪念日账本：解释主体、公历固定日/周年/满月/百日/自定义间隔、事件时区、隐藏/静默/暂停、忽略本次和本地草稿；可选提前/当天提醒仅通过 G 的独立 dates 来源与本地提醒中心，需显式开启且不外部发送。旧 dates 只读并保持主体未确认，不根据安装日期、模型版本或称呼推断起点。",
+      "en": "The 4.13.0 release adds a separate dates ledger: explicit subjects, fixed-solar/yearly/monthly/hundred-day/custom-interval rules, event time zones, hide/silent/pause, ignore-this-occurrence and local drafts; optional advance/on-day reminders use only G’s separate dates source and local reminder centre, gated by explicit opt-in with no external delivery. Legacy dates stay read-only with no inferred owner; start dates are never derived from install date, model version or a pronoun."
     },
     "state": "documented",
     "capabilityStage": "partial",
@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
   }
 ];
 const VERSION = "4.13.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -285,7 +285,7 @@ const RELEASE_STAGE = "candidate";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.12 系列',
+        'header.kicker': 'DSH 原生插件 · 4.13 系列',
         'header.title': 'Soulheart',
         'header.lead': '双主体心情、按需卡片、待确认的人设与本地状态。',
     'header.badge': '正式版',
@@ -1151,7 +1151,7 @@ const RELEASE_STAGE = "candidate";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.12 series',
+        'header.kicker': 'Native DSH plugin · 4.13 series',
         'header.title': 'Soulheart',
         'header.lead': 'Dual-subject mood, opt-in cards, confirmed persona and local state.',
     'header.badge': 'Stable',

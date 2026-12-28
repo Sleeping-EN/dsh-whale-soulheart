@@ -2,11 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留公开稳定版 **4.12.0**、**4.13.0 本地候选**（尚未正式发布，待独立专项复审）、上一正式版 **4.11.1**、更早正式版 **4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.13.0**、上一正式版 **4.12.0**、更早正式版 **4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
 ## [4.13.0] - 2026-12-28
 
-> **本地候选，尚未正式发布，待独立专项复审。公开稳定版仍是 4.12.0。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**。RC2 真实 Host/UI QA 已完成（Windows x64；DSH 0.4.0-rc.1 主流程、0.3.0-rc.5 短链；V02/V03/V11 部分通过并披露限制）；4.13.0 R1 定向修复已纳入（B 睡眠重叠拒绝、E 满月显式起算一致性），最终 R1 包身份与最终打包记录见外部 R1 回执。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
+> **已正式发布。** 本版为“梦与睡眠（B）、小日子与日常计划（D）、纪念日（E）”基础体验（Q451–Q480），三项均为**部分实现**。R1 独立专项复审已关闭 P1/P2 两项发现，正式发布经负责人授权。RC2 真实 Host/UI QA 已完成（Windows x64；DSH 0.4.0-rc.1 主流程、0.3.0-rc.5 短链；V02/V03/V11 部分通过并披露限制）；4.13.0 R1 定向修复已纳入（B 睡眠重叠拒绝、E 满月显式起算一致性）。正式化前 R1 最终包定向上机复验在两个 DSH 环境各 46/46（合并 92/92 assertions passed，0 失败；不是全量 PA 重跑）。最终正式发布包与公开制品核对见包外最终发布回执。不新增 K、第二调度器或全局业务账本，不调用模型，不发送外部消息，不启动 4.14。详见 [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)、[4.13.0 用户指南](docs/4.13/4.13.0-user-guide.md) 与 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)。
 
 ### Added
 
@@ -18,7 +18,7 @@
 
 ### Changed
 
-- **入口、文档与版本**：README 中英文、`docs/README.md`、版本规则、模块状态、Roadmap、DSH 兼容矩阵与 Wiki 本地源快照切到 **4.13.0 本地候选**；公开稳定版仍指向 4.12.0。`package.json`/lock、插件描述、包白名单和校验脚本同步 4.13.0。模块 marker 保持 A/C/F/I 已实现、B/D/E/G/H/J 部分实现；DSH 兼容范围仍为 `^0.3.0-rc.4 || 0.4.0-rc.1`，Node.js ≥22。
+- **入口、文档与版本**：README 中英文、`docs/README.md`、版本规则、模块状态、Roadmap、DSH 兼容矩阵与 Wiki 本地源快照切到 **4.13.0 正式版**；当前正式版为 4.13.0，上一正式版为 4.12.0。`package.json`/lock、插件描述、包白名单和校验脚本同步 4.13.0。模块 marker 保持 A/C/F/I 已实现、B/D/E/G/H/J 部分实现；DSH 兼容范围仍为 `^0.3.0-rc.4 || 0.4.0-rc.1`，Node.js ≥22。
 - **旧数据与回退**：不向 `rhythm.json` 写入新字段，不自动迁移旧数据；新状态文件为 Soulheart 自有文件。4.12.0 不读取这些 4.13 独有状态，也不会主动清理；回退前先备份，不要删除新文件，以免再次升级时丢失。
 - **最终修复与界面对齐**：B 睡眠历史可展开全部；D 面板补齐计划编辑（主体不可改）、暂停/取消原因、取消/恢复/归档、J/life 引用与 J 本地回读核验（J 笔记 ID 必填、方向 ID 可选、默认核验服务 `j`；核验通过才计成功，失败或不可核验记为未知）；E 面板补齐标题/备注编辑、静默切换与提醒调整（规则创建后仍不可在界面修改，相同纪念日不去重）；Guide 的 B/D 文本短句在未指明主体时先确认心海（Agent）主体，`她的…` 直接解析，`我/我的…` 继续询问，表单显式 Agent 不需要这次澄清；关闭 G 的 `sources.dates` 会立即取消并脱敏已保存的日期提醒、取消待处理/在途日期预留且不读取 E，F 不受影响，重新开启不复活旧提醒；禁用时界面显示“未启用（未读取）”，仅有启用但不可用时显示“不可读”。
 
@@ -29,9 +29,10 @@
 
 ### Verification
 
-- 自动化（R1 当前；见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：修复前定向运行有 **4 项预期失败**（2 项 sleep、2 项 integration；`evidence/r1/before-fix-tests.log`）；修复后定向 **37/37**（`evidence/r1/after-fix-targeted-tests.log`），完整 `node --test` **694/694，0 fail**（`evidence/r1/after-fix-full-node-test.log`）。当前 10 个 B/D/E 目标测试文件合计 **109** 项；`sleep-dream` 22、`integration-bde` 15、`date-occasion` 20。R1 最终包上的 `npm run check`、build:check、pack/publish dry-run 与包身份见外部 R1 回执。
-- RC2 真实 Host/UI QA：Windows x64，DSH 0.4.0-rc.1 主流程与 0.3.0-rc.5 短链；33 个证据输入、253/253 assertions passed，所有 orchestrator 步骤 exit 0。V01/V04–V10 通过（V04/V05/V09 在合并证据后为通过），V02/V03/V11 部分通过并披露限制（自然跨午夜未等待；V03 隔离恢复使用已安装候选服务、真实 life 来源复制未在真实 Host 演练；V11 同工作区另一会话/第二受信工作区未在真实 Host 演练）。V10 的 4.12 阶段只读旧的 rhythm/persona/A 作息与真实 4.12 集成方案；新的 B/D/E 状态文件在 4.12 阶段留在磁盘、重新升级后才读取。发现于 DE01 候选的 D verifier provenance 与 E 并发读取缺陷已在 RC2 修复并复验。
-- RC2 QA 候选 tarball `rc2/dsh-whale-soulheart-4.13.0.tgz`，SHA-256 `98967733b9bd1ed4ac7747b0d2262c9b3c7c7556f0d469a9c3e10f7d053061a1`，2,421,849 字节，266 文件，仓库提交 `9f7ae533131e1fedcd0690f6694b58910bb8d341`；RC2 不是最终 tgz。4.13.0 R1 的最终提交/包身份、最终 check/pack/publish dry-run、包身份/条目/隐私核对，以及 V02/V06/V08 受影响路径的包上复验见外部 R1 回执；本版未推送、未打标签、未发布 npm/GitHub Release、未修改远端 Wiki，也不声称已正式发布。
+- 自动化（R1 修复后；见 [4.13.0 验证记录](docs/4.13/4.13.0-verification.md)）：修复前定向运行有 **4 项预期失败**（2 项 sleep、2 项 integration；`evidence/r1/before-fix-tests.log`）；修复后定向 **37/37**（`evidence/r1/after-fix-targeted-tests.log`），完整 `node --test` **694/694，0 fail**（`evidence/r1/after-fix-full-node-test.log`）。当前 10 个 B/D/E 目标测试文件合计 **109** 项；`sleep-dream` 22、`integration-bde` 15、`date-occasion` 20。最终正式发布包的 `npm run check`、build:check、`npm pack --dry-run`、actual pack、`npm publish --dry-run`、包身份/条目/隐私核对及公开制品核验记录在包外最终发布回执。
+- R1 最终包定向上机 QA（正式化前，已完成）：正式化前 R1 最终包（SHA-256 `ba835a9f2eeee8dc079d73cdcfb864130f79dd373fbb667323e183b4b56ca143`，不是最终正式发布包）在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 上分别通过 **46/46 assertions**（P1 **24/24**、P2 **22/22**），合并 **92/92 assertions passed、0 失败**；这是针对 P1/P2 的定向回归，**不是全量 PA 重跑**。完整 PA 的 33 个证据输入、253/253 assertions 仍是本轮未被 R1 定向修复触及的其他 V 项的 RC2 基线证据；V02/V06/V08 受影响路径已在该 R1 最终包上复验。
+- RC2 真实 Host/UI QA：Windows x64，DSH 0.4.0-rc.1 主流程与 0.3.0-rc.5 短链；33 个证据输入、253/253 assertions passed，所有 orchestrator 步骤 exit 0。V01/V04–V10 通过（V04/V05/V09 在合并证据后为通过），V02/V03/V11 部分通过并披露限制（自然跨午夜未等待；V03 隔离恢复使用已安装的 RC2 QA 服务、真实 life 来源复制未在真实 Host 演练；V11 同工作区另一会话/第二受信工作区未在真实 Host 演练）。V10 的 4.12 阶段只读旧的 rhythm/persona/A 作息与真实 4.12 集成方案；新的 B/D/E 状态文件在 4.12 阶段留在磁盘、重新升级后才读取。发现于 DE01 基线的 D verifier provenance 与 E 并发读取缺陷已在 RC2 修复并复验。
+- RC2 QA 基线 tarball `rc2/dsh-whale-soulheart-4.13.0.tgz`，SHA-256 `98967733b9bd1ed4ac7747b0d2262c9b3c7c7556f0d469a9c3e10f7d053061a1`，2,421,849 字节，266 文件，仓库提交 `9f7ae533131e1fedcd0690f6694b58910bb8d341`；RC2 不是最终 tgz。4.13.0 已正式发布；最终正式发布包身份、最终检查/pack/publish dry-run、包身份/条目/隐私核对与公开制品核对见包外最终发布回执；R1 独立专项复审已关闭两项发现，正式发布经负责人授权。
 
 ## [4.12.0] - 2026-12-28
 

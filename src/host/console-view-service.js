@@ -1526,17 +1526,44 @@ export function createConsoleViewService({
 
   async function commandPreview(payload = {}) {
     const source = payload.command && typeof payload.command === 'object' ? payload.command : null;
+    if (!source) return fail('command-required');
     const cat = await catalog();
     if (!cat.ok) return cat;
-    if (cat.selection.status !== 'selected' && source?.type !== 'add-view') {
-      // Commands targeting a named view/fish can still be previewed, while
-      // "current" commands require an unambiguous current view.
+    // The actual foreground view, supplied by the window that initiated the
+    // wish. A fixed home is only a startup/default selection and must never
+    // replace the view the owner is currently operating on.
+    let currentView = null;
+    let originExplicit = false;
+    if (typeof payload.viewId === 'string' && payload.viewId) {
+      originExplicit = true;
+      const viewed = cat.views.find((view) => view.viewId === payload.viewId) ?? null;
+      if (!viewed) return fail('view-not-found');
+      if (viewed.hidden) return fail('view-hidden');
+      if (!viewed.targetState?.valid) return fail('view-target-invalid', { viewId: viewed.viewId, reason: viewed.targetState?.reason ?? 'target-invalid' });
+      if (Number.isInteger(payload.viewRevision) && payload.viewRevision !== viewed.targetRevision) {
+        return fail('view-target-changed', { reason: 'current-view-target-changed', currentTargetRevision: viewed.targetRevision });
+      }
+      currentView = viewed;
+    } else if (cat.selection.status === 'selected') {
+      currentView = cat.views.find((view) => view.viewId === cat.selection.viewId) ?? null;
     }
-    if (!source) return fail('command-required');
     const command = { type: source.type };
     let targetView = null;
     let targetFish = null;
-    const currentView = cat.selection.status === 'selected' ? cat.views.find((view) => view.viewId === cat.selection.viewId) ?? null : null;
+    const resolveCommandView = (input) => {
+      if (input.viewId !== undefined && input.viewId !== null && input.viewId !== '') {
+        if (typeof input.viewId !== 'string') return fail('view-not-found');
+        const found = cat.views.find((view) => view.viewId === input.viewId) ?? null;
+        return found ? { ok: true, view: found, explicit: true } : fail('view-not-found');
+      }
+      if (typeof input.targetName === 'string' && input.targetName.trim()) {
+        const resolved = resolveSingleView(cat, input.targetName, currentView?.viewId ?? null);
+        if (!resolved.ok) return resolved;
+        return { ok: true, view: resolved.view, explicit: true };
+      }
+      if (!currentView) return fail('current-view-required');
+      return { ok: true, view: currentView, explicit: false };
+    };
     if (source.type === 'add-view') {
       const resolved = resolveFishTarget(cat, source.targetName ?? source.target, null);
       if (!resolved.ok) return resolved;
@@ -1551,79 +1578,95 @@ export function createConsoleViewService({
       // unchanged when no such sentence was given.
       command.sameFishConfirmed = cat.views.some((view) => view.fishId === resolved.fishId);
     } else if (source.type === 'rename-view') {
-      targetView = source.viewId ? cat.views.find((view) => view.viewId === source.viewId) : null;
-      if (!targetView && source.targetName) {
-        const resolved = resolveSingleView(cat, source.targetName, currentView?.viewId ?? null);
-        if (!resolved.ok) return resolved;
-        targetView = resolved.view;
-      } else if (!targetView) targetView = currentView;
-      if (!targetView) return fail('current-view-required');
+      const resolved = resolveCommandView(source);
+      if (!resolved.ok) return resolved;
+      targetView = resolved.view;
       const checked = cleanLabel(source.label ?? source.newLabel);
       if (!checked.ok) return checked;
       command.viewId = targetView.viewId; command.label = checked.value;
     } else if (source.type === 'move-view') {
-      targetView = source.viewId ? cat.views.find((view) => view.viewId === source.viewId) : null;
-      if (!targetView) {
-        if (source.targetName) {
-          const resolved = resolveSingleView(cat, source.targetName, currentView?.viewId ?? null);
-          if (!resolved.ok) return resolved;
-          targetView = resolved.view;
-        } else targetView = currentView;
-      }
-      if (!targetView) return fail('current-view-required');
+      const resolved = resolveCommandView(source);
+      if (!resolved.ok) return resolved;
+      targetView = resolved.view;
       if (!['front', 'back', 'up', 'down'].includes(source.position)) return fail('position-required');
       command.viewId = targetView.viewId; command.position = source.position;
     } else if (source.type === 'hide-view' || source.type === 'restore-view') {
-      targetView = source.viewId ? cat.views.find((view) => view.viewId === source.viewId) : null;
-      if (!targetView && source.targetName) {
-        const resolved = resolveSingleView(cat, source.targetName, currentView?.viewId ?? null);
-        if (!resolved.ok) return resolved;
-        targetView = resolved.view;
-      } else if (!targetView) targetView = currentView;
-      if (!targetView) return fail('current-view-required');
+      const resolved = resolveCommandView(source);
+      if (!resolved.ok) return resolved;
+      targetView = resolved.view;
       command.viewId = targetView.viewId;
     } else if (source.type === 'copy-layout') {
-      const src = source.sourceViewId ? cat.views.find((view) => view.viewId === source.sourceViewId) : null;
-      const dst = source.targetViewId ? cat.views.find((view) => view.viewId === source.targetViewId) : null;
-      if (!src || !dst) {
-        if (source.sourceName) {
-          const s = resolveSingleView(cat, source.sourceName, null); if (!s.ok) return s;
-          targetView = s.view;
-        }
-        if (source.targetName) {
-          const d = resolveSingleView(cat, source.targetName, null); if (!d.ok) return d;
-          targetFish = d.view;
-        }
+      let actualSource = null;
+      let actualTarget = null;
+      if (source.sourceViewId !== undefined && source.sourceViewId !== null && source.sourceViewId !== '') {
+        if (typeof source.sourceViewId !== 'string') return fail('view-not-found');
+        actualSource = cat.views.find((view) => view.viewId === source.sourceViewId) ?? null;
+        if (!actualSource) return fail('view-not-found');
+      } else if (typeof source.sourceName === 'string' && source.sourceName.trim()) {
+        const resolved = resolveSingleView(cat, source.sourceName, null);
+        if (!resolved.ok) return resolved;
+        actualSource = resolved.view;
       }
-      const actualSource = src ?? targetView;
-      const actualTarget = dst ?? targetFish;
+      if (source.targetViewId !== undefined && source.targetViewId !== null && source.targetViewId !== '') {
+        if (typeof source.targetViewId !== 'string') return fail('view-not-found');
+        actualTarget = cat.views.find((view) => view.viewId === source.targetViewId) ?? null;
+        if (!actualTarget) return fail('view-not-found');
+      } else if (typeof source.targetName === 'string' && source.targetName.trim()) {
+        const resolved = resolveSingleView(cat, source.targetName, null);
+        if (!resolved.ok) return resolved;
+        actualTarget = resolved.view;
+      }
       if (!actualSource || !actualTarget) return fail('copy-views-required');
       if (actualSource.viewId === actualTarget.viewId) return fail('copy-same-view');
       command.sourceViewId = actualSource.viewId; command.targetViewId = actualTarget.viewId;
       command.sourceLabel = actualSource.label; command.targetLabel = actualTarget.label;
     } else if (source.type === 'add-card') {
-      targetView = source.viewId ? cat.views.find((view) => view.viewId === source.viewId) : null;
-      targetView = targetView ?? currentView;
-      if (!targetView) return fail('current-view-required');
+      const resolved = resolveCommandView(source);
+      if (!resolved.ok) return resolved;
+      targetView = resolved.view;
       if (typeof source.cardId !== 'string' || !CONSOLE_CARD_IDS.includes(source.cardId)) return fail('unknown-card');
       command.viewId = targetView.viewId; command.cardId = source.cardId;
     } else if (source.type === 'remove-card') {
-      targetView = source.viewId ? cat.views.find((view) => view.viewId === source.viewId) : null;
-      targetView = targetView ?? currentView;
-      if (!targetView) return fail('current-view-required');
+      const resolved = resolveCommandView(source);
+      if (!resolved.ok) return resolved;
+      targetView = resolved.view;
       if (typeof source.cardId !== 'string' || !CONSOLE_CARD_IDS.includes(source.cardId)) return fail('unknown-card');
       command.viewId = targetView.viewId; command.cardId = source.cardId;
     } else return fail('command-unknown');
+    // Pin the concrete target snapshots as well as the initiating foreground
+    // context. This permits an explicitly named cross-view operation from the
+    // view where it was previewed, but rejects a confirmation arriving from a
+    // different view or after a target/layout/binding revision changed.
+    const targets = [];
+    const pinTarget = (viewId) => {
+      if (!viewId || targets.some((entry) => entry.viewId === viewId)) return;
+      const target = cat.views.find((view) => view.viewId === viewId) ?? null;
+      if (!target) return;
+      targets.push({
+        viewId: target.viewId, targetRevision: target.targetRevision, layoutRevision: target.layoutRevision,
+      });
+    };
+    pinTarget(command.viewId);
+    pinTarget(command.sourceViewId);
+    pinTarget(command.targetViewId);
     const previewId = newId('cmd');
     const expiresAtUtcMs = now() + PREVIEW_TTL_MS;
     const preview = {
       previewId, expiresAtUtcMs, command, directoryRevision: cat.directoryRevision,
+      originViewId: currentView?.viewId ?? null,
+      originViewRevision: currentView?.targetRevision ?? null,
+      originExplicit,
+      targets,
       summary: commandSummary(command, cat),
     };
     commandPreviews.set(previewId, preview);
     return {
       ok: true, previewId, expiresAtUtcMs, command: clone(command), summary: preview.summary,
       directoryRevision: cat.directoryRevision, wrote: false,
+      context: {
+        viewId: preview.originViewId, viewRevision: preview.originViewRevision,
+        targets: clone(targets), enforced: originExplicit,
+      },
       source: payload.source === 'form' ? 'form' : 'wish',
     };
   }
@@ -1653,6 +1696,56 @@ export function createConsoleViewService({
     if (cat.directoryRevision !== preview.directoryRevision) {
       commandPreviews.delete(preview.previewId);
       return fail('preview-stale', { reason: 'directory-changed' });
+    }
+    // Confirmation must come from the same foreground view that previewed
+    // the command. Explicit cross-view operations remain valid because their
+    // target was already resolved and pinned in `preview.targets`; what is
+    // rejected is a confirmation carried in from another view context.
+    const incomingViewId = typeof payload.viewId === 'string' && payload.viewId ? payload.viewId : null;
+    if (incomingViewId) {
+      const incoming = cat.views.find((view) => view.viewId === incomingViewId) ?? null;
+      if (!incoming) {
+        commandPreviews.delete(preview.previewId);
+        return fail('view-not-found');
+      }
+      if (incoming.hidden) {
+        commandPreviews.delete(preview.previewId);
+        return fail('preview-scope-changed', { reason: 'origin-view-hidden', expectedViewId: preview.originViewId });
+      }
+      if (preview.originViewId && incomingViewId !== preview.originViewId) {
+        commandPreviews.delete(preview.previewId);
+        return fail('preview-scope-changed', {
+          reason: 'origin-view-mismatch', expectedViewId: preview.originViewId, receivedViewId: incomingViewId,
+        });
+      }
+      if (preview.originViewId && incomingViewId === preview.originViewId) {
+        if (Number.isInteger(payload.viewRevision) && payload.viewRevision !== preview.originViewRevision) {
+          commandPreviews.delete(preview.previewId);
+          return fail('view-target-changed', { reason: 'origin-target-changed', currentTargetRevision: incoming.targetRevision });
+        }
+        if (incoming.targetRevision !== preview.originViewRevision) {
+          commandPreviews.delete(preview.previewId);
+          return fail('view-target-changed', { reason: 'origin-target-changed', currentTargetRevision: incoming.targetRevision });
+        }
+      }
+    } else if (preview.originExplicit === true) {
+      commandPreviews.delete(preview.previewId);
+      return fail('preview-scope-changed', { reason: 'origin-view-required' });
+    }
+    for (const pinned of Array.isArray(preview.targets) ? preview.targets : []) {
+      const target = cat.views.find((view) => view.viewId === pinned.viewId) ?? null;
+      if (!target) {
+        commandPreviews.delete(preview.previewId);
+        return fail('preview-stale', { reason: 'target-view-missing', targetViewId: pinned.viewId });
+      }
+      if (target.targetRevision !== pinned.targetRevision) {
+        commandPreviews.delete(preview.previewId);
+        return fail('view-target-changed', { reason: 'target-binding-changed', targetViewId: pinned.viewId });
+      }
+      if (target.layoutRevision !== pinned.layoutRevision) {
+        commandPreviews.delete(preview.previewId);
+        return fail('preview-stale', { reason: 'target-layout-changed', targetViewId: pinned.viewId });
+      }
     }
     const command = preview.command;
     const expectedDirectoryRevision = preview.directoryRevision;

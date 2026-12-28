@@ -419,6 +419,160 @@ test('Q516/Q528 robustness: many views load as metadata only, damaged legacy/new
   } finally { await env.cleanup(); }
 });
 
+test('R1-01: fixed home never replaces the actual foreground view for a current-view wish', async () => {
+  const env = await tempEnv();
+  try {
+    const svc = serviceFor(env);
+    const cat = await svc.catalog();
+    const vA = cat.views[0].viewId;
+    const added = await svc.addView({ target: { workspaceId: B, sessionId: 'sess-b' } });
+    const vB = added.view.viewId;
+    await svc.setDisplay({ viewId: vA, scope: 'view', fields: { label: '鱼鱼' } });
+    await svc.setDisplay({ viewId: vB, scope: 'view', fields: { label: '鲸鲸' } });
+    await svc.setHome({ viewId: vA });
+    const selected = await svc.select(vB);
+    const afterSelect = await svc.catalog();
+    assert.equal(afterSelect.selection.viewId, vA, 'fixed home still wins startup selection');
+    const preview = await svc.commandPreview({
+      command: { type: 'rename-view', targetName: null, label: '鲸鲸的小屋' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.equal(preview.command.viewId, vB, 'current view must be the foreground B, not fixed home A');
+    assert.equal(preview.context.viewId, vB);
+    const applied = await svc.commandApply({
+      previewId: preview.previewId, confirm: true, viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(applied.ok, true, JSON.stringify(applied));
+    assert.equal((await svc.layout(vB)).label, '鲸鲸的小屋');
+    assert.equal((await svc.layout(vA)).label, '鱼鱼', 'home A must remain untouched');
+  } finally { await env.cleanup(); }
+});
+
+test('R1-02: add-card resolves an explicit target and rejects unknown or ambiguous targets without touching current page', async () => {
+  const env = await tempEnv();
+  try {
+    const svc = serviceFor(env);
+    const cat = await svc.catalog();
+    const vA = cat.views[0].viewId;
+    const added = await svc.addView({ target: { workspaceId: B, sessionId: 'sess-b' } });
+    const vB = added.view.viewId;
+    await svc.setDisplay({ viewId: vA, scope: 'view', fields: { label: '鱼鱼' } });
+    await svc.setDisplay({ viewId: vB, scope: 'view', fields: { label: '鲸鲸' } });
+    const selected = await svc.select(vB);
+    const targetA = await svc.commandPreview({
+      command: { type: 'add-card', targetName: '鱼鱼', cardId: 'f-diary-summary' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(targetA.ok, true, JSON.stringify(targetA));
+    assert.equal(targetA.command.viewId, vA, 'explicit targetName must resolve to fish-A view');
+    const applied = await svc.commandApply({
+      previewId: targetA.previewId, confirm: true, viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(applied.ok, true, JSON.stringify(applied));
+    assert.ok((await svc.layout(vA)).selectedCardIds.includes('f-diary-summary'));
+    assert.equal((await svc.layout(vB)).selectedCardIds.includes('f-diary-summary'), false, 'current B page must stay unchanged');
+    const unknown = await svc.commandPreview({
+      command: { type: 'add-card', targetName: '不存在的鱼', cardId: 'heartbeat' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(unknown.ok, false);
+    assert.equal(unknown.code, 'unknown-target');
+    assert.equal((await svc.layout(vA)).selectedCardIds.includes('heartbeat'), false);
+    assert.equal((await svc.layout(vB)).selectedCardIds.includes('heartbeat'), false);
+    const missingId = await svc.commandPreview({
+      command: { type: 'add-card', viewId: 'vw_' + 'f'.repeat(32), cardId: 'heartbeat' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(missingId.ok, false);
+    assert.equal(missingId.code, 'view-not-found');
+    // Duplicate names must be clarified instead of falling back to current.
+    const secondB = await svc.addView({ target: { workspaceId: B, sessionId: 'sess-b' }, sameFishConfirmed: true });
+    await svc.setDisplay({ viewId: secondB.view.viewId, scope: 'view', fields: { label: '鲸鲸' } });
+    const ambiguous = await svc.commandPreview({
+      command: { type: 'add-card', targetName: '鲸鲸', cardId: 'heartbeat' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(ambiguous.ok, false);
+    assert.equal(ambiguous.code, 'ambiguous-view');
+    assert.equal(ambiguous.candidates.length, 2);
+    assert.equal((await svc.layout(vB)).selectedCardIds.includes('heartbeat'), false);
+  } finally { await env.cleanup(); }
+});
+
+test('R1-03: wish preview binds initiating view, target and binding revision while explicit cross-view operations still work', async () => {
+  const env = await tempEnv();
+  try {
+    const svc = serviceFor(env);
+    const cat = await svc.catalog();
+    const vA = cat.views[0].viewId;
+    const added = await svc.addView({ target: { workspaceId: B, sessionId: 'sess-b' } });
+    const vB = added.view.viewId;
+    await svc.setDisplay({ viewId: vA, scope: 'view', fields: { label: '鱼鱼' } });
+    await svc.setDisplay({ viewId: vB, scope: 'view', fields: { label: '鲸鲸' } });
+    const selected = await svc.select(vB);
+    const preview = await svc.commandPreview({
+      command: { type: 'rename-view', targetName: null, label: '鲸鲸的小屋' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    // Same directory revision, different foreground view: must not confirm.
+    const wrongView = await svc.commandApply({
+      previewId: preview.previewId, viewId: vA, viewRevision: selected.targetRevision, confirm: true,
+    });
+    assert.equal(wrongView.ok, false);
+    assert.equal(wrongView.code, 'preview-scope-changed');
+    assert.equal(wrongView.reason, 'origin-view-mismatch');
+    assert.equal((await svc.layout(vB)).label, '鲸鲸');
+    assert.equal((await svc.layout(vA)).label, '鱼鱼');
+    const afterConflict = await svc.commandApply({
+      previewId: preview.previewId, viewId: vB, viewRevision: selected.targetRevision, confirm: true,
+    });
+    assert.equal(afterConflict.ok, false);
+    assert.equal(afterConflict.code, 'preview-not-found', 'a cross-view confirmation attempt invalidates the preview');
+
+    const bindingPreview = await svc.commandPreview({
+      command: { type: 'rename-view', targetName: null, label: '另一名字' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    const staleBinding = await svc.commandApply({
+      previewId: bindingPreview.previewId, viewId: vB, viewRevision: selected.targetRevision + 7, confirm: true,
+    });
+    assert.equal(staleBinding.ok, false);
+    assert.equal(staleBinding.code, 'view-target-changed');
+    assert.equal((await svc.layout(vB)).label, '鲸鲸');
+
+    // Explicit cross-view operation previewed and confirmed from the same
+    // initiating view remains legitimate.
+    const explicit = await svc.commandPreview({
+      command: { type: 'add-card', targetName: '鱼鱼', cardId: 'heartbeat' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(explicit.ok, true, JSON.stringify(explicit));
+    assert.equal(explicit.command.viewId, vA);
+    const explicitApplied = await svc.commandApply({
+      previewId: explicit.previewId, viewId: vB, viewRevision: selected.targetRevision, confirm: true,
+    });
+    assert.equal(explicitApplied.ok, true, JSON.stringify(explicitApplied));
+    assert.ok((await svc.layout(vA)).selectedCardIds.includes('heartbeat'));
+    assert.equal((await svc.layout(vB)).selectedCardIds.includes('heartbeat'), false);
+
+    // A target layout change between preview and confirmation also invalidates.
+    const later = await svc.commandPreview({
+      command: { type: 'add-card', targetName: '鱼鱼', cardId: 'dates' },
+      viewId: vB, viewRevision: selected.targetRevision,
+    });
+    assert.equal(later.ok, true);
+    await svc.layoutAction('add', { viewId: vA, cardId: 'source' });
+    const staleLayout = await svc.commandApply({
+      previewId: later.previewId, viewId: vB, viewRevision: selected.targetRevision, confirm: true,
+    });
+    assert.equal(staleLayout.ok, false);
+    assert.equal(staleLayout.code, 'preview-stale');
+    assert.equal((await svc.layout(vA)).selectedCardIds.includes('dates'), false);
+  } finally { await env.cleanup(); }
+});
+
 test('allowed copy card registry is stable and every legacy card is present', () => {
   for (const id of ['source', 'rhythm', 'today', 'heartbeat', 'delivery', 'heartbeat-details', 'dream', 'legacy-mood', 'dates', 'modules', 'overview-notes']) {
     assert.ok(CONSOLE_CARD_IDS.includes(id), `missing legacy card ${id}`);

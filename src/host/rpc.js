@@ -980,15 +980,19 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['console.wishCoverage'] = async () => ({ ok: true, coverage: consoleCommandCoverage() });
               handlers['console.commandPreview'] = async (payload) => {
                 const coverage = consoleCommandCoverage();
+                const viewContext = {
+                  ...(typeof payload?.viewId === 'string' && payload.viewId ? { viewId: payload.viewId } : {}),
+                  ...(Number.isInteger(payload?.viewRevision) ? { viewRevision: payload.viewRevision } : {}),
+                };
                 if (payload?.command && typeof payload.command === 'object') {
-                  return await consoleViews.commandPreview({ command: payload.command, source: 'form' });
+                  return await consoleViews.commandPreview({ command: payload.command, source: 'form', ...viewContext });
                 }
                 if (payload?.form && typeof payload.form === 'object') {
-                  return await consoleViews.commandPreview({ command: payload.form, source: 'form' });
+                  return await consoleViews.commandPreview({ command: payload.form, source: 'form', ...viewContext });
                 }
                 const parsed = parseConsoleCommand(payload?.text, { lang: payload?.lang });
                 if (!parsed.ok) return { ok: false, code: parsed.code, coverage, formPreserved: true };
-                const preview = await consoleViews.commandPreview({ command: parsed.command, source: 'wish' });
+                const preview = await consoleViews.commandPreview({ command: parsed.command, source: 'wish', ...viewContext });
                 return preview.ok ? { ...preview, coverage } : { ...preview, coverage, formPreserved: true };
               };
               handlers['console.commandApply'] = async (payload) => await consoleViews.commandApply(payload ?? {});

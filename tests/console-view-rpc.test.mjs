@@ -249,3 +249,106 @@ test('4.15 Host RPC: view target drives data without changing global selection, 
     }
   });
 });
+
+test('4.15 R1 Host RPC: command wishes bind the actual foreground view, resolve explicit targets, and reject another view context', async () => {
+  await withTempDir(async (dir) => {
+    const alphaDir = path.join(dir, 'alpha');
+    const betaDir = path.join(dir, 'beta');
+    await fsp.mkdir(alphaDir); await fsp.mkdir(betaDir);
+    const rows = [
+      { id: 'registry-r1-alpha', path: alphaDir, title: 'R1 鱼鱼 workspace', sessionIds: ['r1-session-a'] },
+      { id: 'registry-r1-beta', path: betaDir, title: 'R1 鲸鲸 workspace', sessionIds: ['r1-session-b'] },
+    ];
+    const run = await callApply(dir, rows, alphaDir);
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await run.rpcRegistrations[0].fetch(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `r1-rpc-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      const status = await call('scope.status');
+      const alpha = status.candidates.find((item) => item.workspaceName === 'R1 鱼鱼 workspace');
+      const beta = status.candidates.find((item) => item.workspaceName === 'R1 鲸鲸 workspace');
+      assert.ok(alpha && beta);
+      assert.equal((await call('scope.confirm', { workspaceId: alpha.workspaceId, sessionId: 'r1-session-a' })).ok, true);
+      let snap = await call('snapshot', { consoleViews: true });
+      const vA = snap.consoleContext.viewId;
+      const addB = await call('console.addView', {
+        target: { workspaceId: beta.workspaceId, sessionId: 'r1-session-b' },
+        expectedDirectoryRevision: snap.consoleDirectory.directoryRevision,
+      });
+      assert.equal(addB.ok, true, JSON.stringify(addB));
+      const vB = addB.view.viewId;
+      await call('console.setDisplay', { viewId: vA, scope: 'view', fields: { label: '鱼鱼' } });
+      await call('console.setDisplay', { viewId: vB, scope: 'view', fields: { label: '鲸鲸' } });
+      let dir = await call('console.directory');
+      assert.equal((await call('console.setHome', { viewId: vA, expectedDirectoryRevision: dir.directoryRevision })).ok, true);
+      const selectedB = await call('console.select', { viewId: vB });
+      assert.equal(selectedB.ok, true, JSON.stringify(selectedB));
+      dir = await call('console.directory');
+      assert.equal(dir.selection.viewId, vA, 'fixed home remains the startup selection');
+      const contextB = { viewId: vB, viewRevision: selectedB.targetRevision };
+
+      // R1-01: current-view rename while home A and foreground B.
+      const renamePreview = await call('console.commandPreview', {
+        text: '把当前总览改成鲸鲸的小屋', lang: 'zh', ...contextB,
+      });
+      assert.equal(renamePreview.ok, true, JSON.stringify(renamePreview));
+      assert.equal(renamePreview.command.viewId, vB);
+      assert.equal(renamePreview.context.viewId, vB);
+      const renamed = await call('console.commandApply', {
+        previewId: renamePreview.previewId, confirm: true, ...contextB,
+      });
+      assert.equal(renamed.ok, true, JSON.stringify(renamed));
+      dir = await call('console.directory');
+      assert.equal(dir.views.find((view) => view.viewId === vB).customLabel, '鲸鲸的小屋');
+      assert.equal(dir.views.find((view) => view.viewId === vA).customLabel, '鱼鱼');
+
+      // R1-02: explicit target add-card, unknown target rejected, current untouched.
+      const cardPreview = await call('console.commandPreview', {
+        text: '把日记卡加到鱼鱼页', lang: 'zh', ...contextB,
+      });
+      assert.equal(cardPreview.ok, true, JSON.stringify(cardPreview));
+      assert.equal(cardPreview.command.viewId, vA);
+      const cardApplied = await call('console.commandApply', {
+        previewId: cardPreview.previewId, confirm: true, ...contextB,
+      });
+      assert.equal(cardApplied.ok, true, JSON.stringify(cardApplied));
+      assert.ok((await call('console.layout', { viewId: vA })).selectedCardIds.includes('f-diary-summary'));
+      assert.equal((await call('console.layout', { viewId: vB })).selectedCardIds.includes('f-diary-summary'), false);
+      const unknown = await call('console.commandPreview', {
+        text: '把日记卡加到不存在的鱼页', lang: 'zh', ...contextB,
+      });
+      assert.equal(unknown.ok, false);
+      assert.equal(unknown.code, 'unknown-target');
+      assert.equal((await call('console.layout', { viewId: vA })).selectedCardIds.includes('f-diary-summary'), true);
+      assert.equal((await call('console.layout', { viewId: vB })).selectedCardIds.includes('f-diary-summary'), false);
+
+      // R1-03: another foreground view cannot confirm the preview.
+      const contextAPreview = await call('console.commandPreview', {
+        command: { type: 'rename-view', targetName: null, label: '不应写入' },
+        viewId: vB, viewRevision: selectedB.targetRevision,
+      });
+      assert.equal(contextAPreview.ok, true, JSON.stringify(contextAPreview));
+      const cross = await call('console.commandApply', {
+        previewId: contextAPreview.previewId, confirm: true, viewId: vA, viewRevision: 1,
+      });
+      assert.equal(cross.ok, false);
+      assert.equal(cross.code, 'preview-scope-changed');
+      assert.equal(cross.reason, 'origin-view-mismatch');
+      assert.equal((await call('console.layout', { viewId: vB })).label, '鲸鲸的小屋');
+      const retry = await call('console.commandApply', {
+        previewId: contextAPreview.previewId, confirm: true, ...contextB,
+      });
+      assert.equal(retry.ok, false);
+      assert.equal(retry.code, 'preview-not-found');
+    } finally {
+      await run.disposeAll();
+    }
+  });
+});

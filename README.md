@@ -18,7 +18,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.13.0
 当前公开稳定版 **4.13.0**（2026-12-28） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.13.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.13.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.13.0 Release Notes](docs/4.13/4.13.0-release-notes.md)
 
 <!-- candidate-status:start -->
-> **开发状态：4.14.0 本地候选，尚未正式发布。** 本页的稳定版入口、安装命令与 4.13.0 能力摘要保持不变。候选实现包括工作区与会话确认、G 主动联系默认关闭且须单独授权、H 记忆的主体与视角治理，以及 F 日记的来源标注。功能 QA 已在隔离环境完成：V01、V03、V04、V10、V11 通过，其中 V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 两版本上均由真实 A 心跳向目标会话写入恰好一条来源为 `soulheart-proactive` 的原生会话通知（user-role 上下文/回合触发），不是助手气泡，助手回复由目标模型另行产生；`flush` 只证明收件箱持久化，无已读回执、无撤回保证。V05/V06/V07 为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V11 含最终文档离线渲染与插件本地 UI 通过。GitHub 线上页面与 Q510 真实模型措辞/压缩尚未验证。详见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md) 与 [Release Notes（候选）](docs/4.14/4.14.0-release-notes.md)。
+> **开发状态：4.14.0 本地候选，尚未正式发布。** 本页的稳定版入口、安装命令与 4.13.0 能力摘要保持不变。候选实现包括工作区与会话确认、G 主动联系默认关闭且须单独授权、H 记忆的主体与视角治理，以及 F 日记的来源标注。功能 QA 已在隔离环境完成：V01、V03、V04、V10、V11 通过，其中 V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 两版本上均由真实 A 心跳向目标会话写入恰好一条来源为 `soulheart-proactive` 的原生会话通知（user-role 上下文/回合触发），不是助手气泡，助手回复由目标模型另行产生；`flush` 只证明收件箱持久化，无已读回执、无撤回保证。V05/V06/V07 为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V11 含正式化后文档离线渲染（93/93 grouped、272/272 raw、55 张截图、0 失败）与插件本地 UI 通过。GitHub 线上页面、外部 HTTPS 与 Q510 真实模型措辞/压缩尚未验证。详见 [4.14.0 候选验证记录](docs/4.14/4.14.0-verification.md) 与 [Release Notes（候选）](docs/4.14/4.14.0-release-notes.md)。
 <!-- candidate-status:end -->
 
 <!-- readme:section experience -->

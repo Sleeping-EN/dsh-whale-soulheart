@@ -1,6 +1,6 @@
 # 功能状态与边界（4.14.0 本地候选）
 
-> **4.14.0 本地候选，尚未正式发布。当前公开稳定版仍为 4.13.0，上一稳定版为 4.12.0。** 本文件是仓库内的本地 Wiki 源快照，不是对远端 Wiki 的修改；未 push、未打 tag、未发布 npm/GitHub Release。功能 QA 结果与最终验证以 [4.14.0 验证记录](4.14.0-verification.md) 为准：V01/V03/V04/V10/V11 通过（V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 两版本通过；V01/V04/V10 与 V11 插件 UI 仅在 0.4 上跑），V05/V06/V07 为限定通过，V08/V09 在确定性服务/Host 范围内通过，V02 仍为 Host 能力实证。V12 最终文档重打包与回执待 root；GitHub 线上页面与 Q510 真实模型措辞/采样/压缩未验证。A/C/F/I 已实现，B/D/E/G/H/J 部分实现；实现阶段不等于启用、授权或运行。主仓库依据：[A–J 模块状态](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/a-h-module-status.md)。
+> **4.14.0 本地候选，尚未正式发布。当前公开稳定版仍为 4.13.0，上一稳定版为 4.12.0。** 本文件是仓库内的本地 Wiki 源快照，不是对远端 Wiki 的修改；未 push、未打 tag、未发布 npm/GitHub Release。功能 QA 结果与最终验证以 [4.14.0 验证记录](4.14.0-verification.md) 为准：V01/V03/V04/V10/V11 通过（V03 在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 两版本通过；V01/V04/V10 与 V11 插件 UI 仅在 0.4 上跑），正式化后离线渲染为 93/93 grouped、272/272 raw、55 张截图、0 失败（源 HEAD `ddf9b40`；非 GitHub 线上），V05/V06/V07 为限定通过，V08/V09 在确定性服务/Host 范围内通过，V02 仍为 Host 能力实证。V12 最终文档重打包与回执待 root；GitHub 线上页面、外部 HTTPS 与 Q510 真实模型措辞/采样/压缩未验证。A/C/F/I 已实现，B/D/E/G/H/J 部分实现；实现阶段不等于启用、授权或运行。主仓库依据：[A–J 模块状态](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/docs/a-h-module-status.md)。
 
 > **4.14.0 候选范围（尚未发布）**：用户确认的工作区/会话绑定；G 可在单独授权后使用插件内本地提醒或经 DSH 公共 Host Agent API 写入原生会话通知（user-role 上下文/回合触发，非助手气泡、非人类输入，无已读回执、无撤回保证，flush 仅证明收件箱持久化）；H 稳定人物/别名、显式绑定、原话/主张、多视角、预览确认纠正、版本历史与来源失效处理；F 日记的 H 来源新鲜度/纠正/删除/不可用标注。旧 G 授权不迁移，旧 H 摘要不自动补人物；真实模型措辞、跨会话同模型回复与真实上下文压缩仍未验证。V03 已在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过：真实 A 心跳后目标会话恰好一条来源为 `soulheart-proactive` 的 user-role 通知，对照会话零条；助手回复由目标模型另行产生并单独计数；`flush` 只证明收件箱持久化。
 
@@ -45,7 +45,7 @@ J=partial
 - **启用**：没有统一模块级开关；Dashboard 显示“未提供模块级开关”或未知，不误报为未启用。C 的 Agent 自身动态开关读取账本；B 的睡眠记录开关只控制新开始；4.14 候选的 G 联系策略与 H/G 面板授权独立于这些摘要。
 - **授权**：A 读 Host 真实心跳授权；C/F/I/B/D/E 为逐项确认；G 有独立策略状态与来源开关；H/J 有真实 grants，Dashboard 的 `authorization` 只是粗粒度摘要（通常显示 `per-action` 或 F 的 `autonomous-authorized`），不能当成完整授权记录。工作区/会话绑定只是定位，不是授权。
 - **运行**：A 读 Host `heartbeatRuntime.phase`；C 读当前账本；I 分开显示已保存/已挂接/已生效；G/H/J/F 与 B/D/E 各有本地或策略状态；读取失败显示 unknown/attention，不推断未启用。G 联系候选的 submitted/inbox-accepted/unknown/failed/cancelled 不等同于人类已读或模型已回复。
-- **候选限制**：V01/V03/V04/V10/V11 已通过，但 V05–V07 仅为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V08/V09 为确定性服务/Host 证据；V02 只证明 Host API 能力，V03 另有真实 Host 验收；V04/V01/V10/V11 未在 0.3.0-rc.5 上跑（V03 两版本均通过）；V12 最终文档重打包待 root；GitHub 线上页面与 Q510 真实模型/压缩缺口保留；不把候选能力写成稳定承诺。
+- **候选限制**：V01/V03/V04/V10/V11 已通过，但 V05–V07 仅为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V08/V09 为确定性服务/Host 证据；V02 只证明 Host API 能力，V03 另有真实 Host 验收；V04/V01/V10/V11 未在 0.3.0-rc.5 上跑（V03 两版本均通过）；V11 正式化后离线渲染证据为 `evidence/v11-offline-home-final-qa-status/RENDER-REPORT.md`（源 HEAD `ddf9b40`；10 个 zh/en 页面、221 个相对目标通过，30 个外部 HTTPS 链接未抓取）；V12 最终文档重打包待 root；GitHub 线上页面与 Q510 真实模型/压缩缺口保留；不把候选能力写成稳定承诺。
 
 ## 说明
 

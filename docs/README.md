@@ -18,7 +18,7 @@
 
 - [4.14.0 Release Notes（候选）](4.14/4.14.0-release-notes.md) · [English](4.14/4.14.0-release-notes.en.md) — 候选范围、通道语义、验证状态与已知边界。
 - [4.14.0 候选用户指南](4.14/4.14.0-user-guide.md) · [English](4.14/4.14.0-user-guide.en.md) — 工作区/会话确认、G 主动联系、H 记忆主体与视角、F 来源标注；候选安装命令仅指向本地测试。
-- [4.14.0 候选验证记录](4.14/4.14.0-verification.md) · [English](4.14/4.14.0-verification.en.md) — 功能 QA：V01/V03/V04/V10/V11 通过、V05–V07 限定通过、V08/V09 确定性范围通过；V12 重打包、真实模型与 GitHub 线上缺口。
+- [4.14.0 候选验证记录](4.14/4.14.0-verification.md) · [English](4.14/4.14.0-verification.en.md) — 功能 QA：V01/V03/V04/V10/V11 通过、V05–V07 限定通过、V08/V09 确定性范围通过；V11 正式化后离线渲染 93/93 grouped（272/272 raw、55 张截图、221 个相对目标，非 GitHub 线上）；V12 重打包，以及真实模型、GitHub 线上与外部 HTTPS 缺口。
 - [4.14.0 Wiki 源快照（候选）](4.14/wiki-scope-and-status.md) — 仓库内候选快照，未修改远端 Wiki。
 
 候选文档不构成稳定版承诺；公开稳定版的安装、Release、npm 与当前稳定版指南仍指向 4.13.0。

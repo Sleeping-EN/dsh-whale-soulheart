@@ -57,6 +57,7 @@ import { createDateOccasionService } from './date-occasion-service.js';
 import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 import { pickHostTimer } from './host-timer.js';
 import { offerHeartbeatOpportunity } from './proactive-opportunity.js';
+import { createHiddenContactProvider } from './host-contact-provider.js';
 
 export const name = 'soulheart-prototype';
 
@@ -468,36 +469,7 @@ export function apply(ctx) {
     native: createDshSessionNoticeAdapter({ getServices: async () => nativeHostServices(), now: () => Date.now() }),
   });
   function currentContactProviders() {
-    try {
-      const provider = ctx.get?.('soulheartContactProviders') ?? null;
-      if (!provider) return null;
-      return {
-        decide: provider.decision?.decide ? provider.decision : provider.decide,
-        generate: provider.content?.generate ? provider.content : provider.generate,
-      };
-    } catch { return null; }
-  }
-  function hiddenContactProvider(method) {
-    return {
-      hiddenOutput: true,
-      available: () => {
-        const instance = currentContactProviders()?.[method];
-        if (!(typeof instance === 'function' || typeof instance?.invoke === 'function')
-          || instance.hiddenOutput !== true) return false;
-        if (typeof instance.available === 'function') {
-          try { return instance.available() !== false; } catch { return false; }
-        }
-        return instance.available !== false;
-      },
-      [method]: async (context) => {
-        const instance = currentContactProviders()?.[method];
-        if (typeof instance === 'function') return await instance(context);
-        if (typeof instance?.invoke === 'function') return await instance.invoke(context);
-        const error = new Error('contact-provider-unavailable');
-        error.code = 'model-unavailable';
-        throw error;
-      },
-    };
+    try { return ctx.get?.('soulheartContactProviders') ?? null; } catch { return null; }
   }
   gContactService = createGContactService({
     statePath: path.join(changeHistoryDir, 'g-contact.json'),
@@ -510,8 +482,8 @@ export function apply(ctx) {
       if (!binding || binding.workspaceId !== scope.workspaceId || binding.sessionId !== scope.sessionId) return null;
       return { workspaceName: binding.workspaceName, sessionName: binding.sessionName ?? null };
     },
-    decisionProvider: hiddenContactProvider('decide'),
-    contentProvider: hiddenContactProvider('generate'),
+    decisionProvider: createHiddenContactProvider(currentContactProviders, 'decide'),
+    contentProvider: createHiddenContactProvider(currentContactProviders, 'generate'),
     sourceAdapters: {
       'h-memory': {
         async preview({ scope, ref }) {

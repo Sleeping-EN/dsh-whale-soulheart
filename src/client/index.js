@@ -13449,7 +13449,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         h('div', { className: 'soulheart-section-head' },
           h('h2', { className: 'soulheart-section-title' }, L('更新', 'Updates')),
           h('p', { className: 'soulheart-section-sub' }, L('只有你手动检查时才会访问 Host 的插件管理能力。更新只通过 Host 正式能力，Soulheart 不运行 npm、shell 或自己的网络请求。', 'The Host plugin manager is contacted only when you check manually. Updates go only through the Host; Soulheart runs no npm, shell or own network request.'))),
-        h('p', { className: 'soulheart-source-copy' }, L(`已装版本：${checked?.installedVersion || data?.upgrade?.status?.package?.version || VERSION}`, `Installed version: ${checked?.installedVersion || data?.upgrade?.status?.package?.version || VERSION}`)),
+        h('p', { className: 'soulheart-source-copy' }, L(`已装版本：${checked?.installedVersion || data?.upgrade?.package?.version || VERSION}`, `Installed version: ${checked?.installedVersion || data?.upgrade?.package?.version || VERSION}`)),
         serviceStatus?.lastReadback ? h('p', { className: 'soulheart-source-footnote' }, L(`最近一次回读：${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`, `Last readback: ${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`)) : null,
         h('div', { className: 'soulheart-actions' },
           h('button', { type: 'button', id: 'soulheart-update-check', className: 'soulheart-button', disabled: busy, onClick: () => void check() }, busy ? L('检查中…', 'Checking…') : L('检查更新', 'Check for updates')),
@@ -13493,7 +13493,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 
     function BackupPanel({ lang, call, data }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
-      const [status, setStatus] = React.useState(data?.upgrade?.status ?? null);
+      const [status, setStatus] = React.useState(data?.upgrade ?? null);
       const [startup, setStartup] = React.useState(data?.upgrade?.startup ?? null);
       const [latestStartup, setLatestStartup] = React.useState(data?.upgrade?.latestStartup ?? null);
       const [background, setBackground] = React.useState(data?.upgrade?.background ?? null);
@@ -13547,7 +13547,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         : background?.phase === 'starting'
           ? L('后台服务正在启动…', 'Background services are starting…')
           : background?.phase === 'failed'
-            ? L(`升级检查已通过，但后台服务启动失败（${background.lastError || 'unknown'}）；请重启 DSH 后回读。`, `Upgrade check passed, but background services failed to start (${background.lastError || 'unknown'}); restart DSH and read back.`)
+            ? (background.restartRequired
+              ? L(`升级检查已通过，但后台服务启动失败（${background.lastError || 'unknown'}）；请重启 DSH 后回读。`, `Upgrade check passed, but background services failed to start (${background.lastError || 'unknown'}); restart DSH and read back.`)
+              : L(`升级检查已通过，但后台服务启动失败（${background.lastError || 'unknown'}）；可再次点击重试，仍失败请重启 DSH 后回读。`, `Upgrade check passed, but background services failed to start (${background.lastError || 'unknown'}); retry again, or restart DSH and read back if it still fails.`))
             : latestStartup?.ok === true
               ? L('升级检查已通过，请重启 DSH 以加载后台服务。', 'Upgrade check passed; restart DSH to load background services.')
               : L('后台服务尚未启动：升级检查未通过。', 'Background services not started: the upgrade check did not pass.');

@@ -142,3 +142,7 @@ Please do not publish private state files, task ids, sessions, screenshots or ke
 **Credits**: 晟恩 — Project Planner; 大肥鱼 (DeepSeek Harness) — Co-creator & Frontend Developer; Lumen (OpenAI) — AI Technical Reviewer & Architecture Advisor.
 
 [MIT License](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · Copyright © 2026 晟恩 · [Full credits and thanks](docs/credits.en.md)
+
+<!-- candidate-status:start -->
+> **Development status: 4.16.1 is not yet published.** This local candidate focuses on carrying settings forward after upgrade, six primary sections, a control centre, centralized authorizations, a Host update entry and on-demand tool loading. The installation, Release/npm and guide entries above still point to the current public stable 4.16.0; candidate notes and the [verification record](docs/4.16/4.16.1-verification.en.md) are for local review only and are not a stable installation promise.
+<!-- candidate-status:end -->

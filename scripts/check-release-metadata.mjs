@@ -92,8 +92,8 @@ export function checkReleaseMetadata({ root = ROOT, runPack = true } = {}) {
   for (const phrase of ['这一版原型做什么', '仍未接入', 'Phase 0 的作用域与可靠性决策', 'What this phase does', 'Still not connected', 'Phase 0 scope and reliability decisions']) {
     if (client.includes(phrase)) issues.push(`Dashboard still contains stale prototype copy: ${phrase}`);
   }
-  if (!client.includes("'header.lead': '多鱼总览、双主体心情、按需卡片与本地状态。'")) issues.push('Dashboard Chinese header lead is not updated');
-  if (!client.includes("'header.lead': 'Multi-fish overview, dual-subject mood, opt-in cards and local state.'")) issues.push('Dashboard English header lead is not updated');
+  if (!client.includes("'header.lead': '当前个体、一键暂停、集中授权与按需工具，都在本地完成。'")) issues.push('Dashboard Chinese header lead is not updated');
+  if (!client.includes("'header.lead': 'Current individual, one-click pause, authorizations and on-demand tools, all local.'")) issues.push('Dashboard English header lead is not updated');
 
   if (pkg.exports?.['./icon'] !== './icon.png') issues.push('package exports ./icon must stay ./icon.png');
   if (!Array.isArray(pkg.files) || !pkg.files.includes('icon.png')) issues.push('files must include icon.png');

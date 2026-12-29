@@ -142,3 +142,7 @@ J=partial
 **署名**：晟恩 — Project Planner；大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer；Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor。
 
 [MIT License](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · Copyright © 2026 晟恩 · [完整署名与致谢](docs/credits.md)
+
+<!-- candidate-status:start -->
+> **开发状态：4.16.1 尚未正式发布。** 本地候选聚焦升级后沿用原设置、六组导航、总控台、集中授权、Host 更新入口与按需工具加载。上面的安装、Release/npm 与用户指南入口仍指向当前公开稳定版 4.16.0；候选说明与[验证记录](docs/4.16/4.16.1-verification.md)只用于本地复审，不作为稳定版安装承诺。
+<!-- candidate-status:end -->

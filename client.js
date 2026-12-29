@@ -264,8 +264,923 @@ window.__ModuleLoader__.load({
     }
   }
 ];
-const VERSION = "4.16.0";
-const RELEASE_STAGE = "released";
+    const FEATURE_DIRECTORY = {
+  "ok": true,
+  "schemaVersion": 1,
+  "groups": [
+    {
+      "id": "overview",
+      "label": {
+        "zh": "总览",
+        "en": "Overview"
+      },
+      "pages": [
+        {
+          "id": "overview",
+          "label": {
+            "zh": "总览",
+            "en": "Overview"
+          },
+          "summary": {
+            "zh": "切换个体、查看自选卡片。",
+            "en": "Switch individuals and read opt-in cards."
+          },
+          "moduleId": null
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "label": {
+        "zh": "总控台",
+        "en": "Control centre"
+      },
+      "pages": [
+        {
+          "id": "console",
+          "label": {
+            "zh": "总控台",
+            "en": "Control centre"
+          },
+          "summary": {
+            "zh": "当前个体、影响范围、待确认和快捷操作。",
+            "en": "Current individual, impact, pending items and quick actions."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "modules",
+          "label": {
+            "zh": "模块",
+            "en": "Modules"
+          },
+          "summary": {
+            "zh": "统一模块目录：名称、位置、状态和入口。",
+            "en": "Unified module catalogue: names, places, states and entries."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "permissions",
+          "label": {
+            "zh": "授权",
+            "en": "Authorizations"
+          },
+          "summary": {
+            "zh": "集中查看用途、范围、期限并撤销。",
+            "en": "Inspect purposes, scopes and expiry, and revoke."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "resources",
+          "label": {
+            "zh": "资源",
+            "en": "Resources"
+          },
+          "summary": {
+            "zh": "工具数量、定义体积与估算开销。",
+            "en": "Tool count, definition size and estimated cost."
+          },
+          "moduleId": null
+        }
+      ]
+    },
+    {
+      "id": "daily",
+      "label": {
+        "zh": "日常生活",
+        "en": "Everyday life"
+      },
+      "pages": [
+        {
+          "id": "routine",
+          "label": {
+            "zh": "A 作息与心跳",
+            "en": "A Routines & heartbeat"
+          },
+          "summary": {
+            "zh": "作息、到点与内部心跳。",
+            "en": "Routine, due times and internal heartbeat."
+          },
+          "moduleId": "A"
+        },
+        {
+          "id": "sleep",
+          "label": {
+            "zh": "B 梦与睡眠",
+            "en": "B Dreams & sleep"
+          },
+          "summary": {
+            "zh": "睡眠记录、梦境和今晚不记梦。",
+            "en": "Sleep tracking, dreams and no-dream tonight."
+          },
+          "moduleId": "B"
+        },
+        {
+          "id": "mood",
+          "label": {
+            "zh": "C 心情",
+            "en": "C Mood"
+          },
+          "summary": {
+            "zh": "双主体心情与 Agent 自身模拟状态。",
+            "en": "Dual-subject mood and the Agent-side state."
+          },
+          "moduleId": "C"
+        },
+        {
+          "id": "days",
+          "label": {
+            "zh": "D 小日子",
+            "en": "D Small days"
+          },
+          "summary": {
+            "zh": "计划、兴趣和待确认候选。",
+            "en": "Plans, interests and pending proposals."
+          },
+          "moduleId": "D"
+        },
+        {
+          "id": "dates",
+          "label": {
+            "zh": "E 纪念日",
+            "en": "E Dates"
+          },
+          "summary": {
+            "zh": "纪念日、提醒与本地草稿。",
+            "en": "Anniversaries, reminders and local drafts."
+          },
+          "moduleId": "E"
+        },
+        {
+          "id": "diary",
+          "label": {
+            "zh": "F 日记",
+            "en": "F Diary"
+          },
+          "summary": {
+            "zh": "按本人或当前会话保存的日记。",
+            "en": "Diary entries scoped to the owner or current session."
+          },
+          "moduleId": "F"
+        }
+      ]
+    },
+    {
+      "id": "autonomous",
+      "label": {
+        "zh": "自主互动",
+        "en": "Autonomous interaction"
+      },
+      "pages": [
+        {
+          "id": "g",
+          "label": {
+            "zh": "G 主动沟通",
+            "en": "G Proactive communication"
+          },
+          "summary": {
+            "zh": "联系策略、本地提醒和发送审批。",
+            "en": "Contact policy, local reminders and send approval."
+          },
+          "moduleId": "G"
+        },
+        {
+          "id": "autonomy",
+          "label": {
+            "zh": "自主行为",
+            "en": "Autonomy"
+          },
+          "summary": {
+            "zh": "自主策略、暂停与恢复。",
+            "en": "Autonomy policy, pause and resume."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "life",
+          "label": {
+            "zh": "自主生活",
+            "en": "Autonomous life"
+          },
+          "summary": {
+            "zh": "有界自主活动及结果。",
+            "en": "Bounded autonomous life and its outcomes."
+          },
+          "moduleId": null
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "label": {
+        "zh": "记忆与成长",
+        "en": "Memory & growth"
+      },
+      "pages": [
+        {
+          "id": "h",
+          "label": {
+            "zh": "H 记忆",
+            "en": "H Memory"
+          },
+          "summary": {
+            "zh": "记忆正文、来源、受众与版本。",
+            "en": "Memory records, sources, audience and versions."
+          },
+          "moduleId": "H"
+        },
+        {
+          "id": "persona",
+          "label": {
+            "zh": "I 人设",
+            "en": "I Persona"
+          },
+          "summary": {
+            "zh": "来源、锁定、确认偏好与表达。",
+            "en": "Sources, locks, confirmed preferences and expression."
+          },
+          "moduleId": "I"
+        },
+        {
+          "id": "j",
+          "label": {
+            "zh": "J 知识",
+            "en": "J Knowledge"
+          },
+          "summary": {
+            "zh": "本地知识、出处与核实。",
+            "en": "Local knowledge, sources and verification."
+          },
+          "moduleId": "J"
+        },
+        {
+          "id": "continuity",
+          "label": {
+            "zh": "个体连续性",
+            "en": "Individual continuity"
+          },
+          "summary": {
+            "zh": "时间线、经历与迁移对照。",
+            "en": "Timeline, experience and migration comparison."
+          },
+          "moduleId": null
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "label": {
+        "zh": "设置",
+        "en": "Settings"
+      },
+      "pages": [
+        {
+          "id": "start",
+          "label": {
+            "zh": "接入引导",
+            "en": "Get started"
+          },
+          "summary": {
+            "zh": "接入、选择工作区与退出路径。",
+            "en": "Onboarding, workspace choice and exit path."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "guide",
+          "label": {
+            "zh": "使用引导",
+            "en": "Guide"
+          },
+          "summary": {
+            "zh": "四段体验、许愿与反馈。",
+            "en": "Four guide sections, wishes and feedback."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "source",
+          "label": {
+            "zh": "数据源",
+            "en": "Data source"
+          },
+          "summary": {
+            "zh": "读取本地来源与备份。",
+            "en": "Read the local source and backups."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "updates",
+          "label": {
+            "zh": "更新",
+            "en": "Updates"
+          },
+          "summary": {
+            "zh": "已装版本、检查和经 Host 更新。",
+            "en": "Installed version, checks and Host-mediated updates."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "backup",
+          "label": {
+            "zh": "备份恢复",
+            "en": "Backup & restore"
+          },
+          "summary": {
+            "zh": "升级前快照、对账和失败恢复。",
+            "en": "Pre-upgrade snapshots, reconciliation and recovery."
+          },
+          "moduleId": null
+        },
+        {
+          "id": "appearance",
+          "label": {
+            "zh": "外观",
+            "en": "Appearance"
+          },
+          "summary": {
+            "zh": "简洁或专业模式、导航与卡片显示。",
+            "en": "Simple or Pro mode, navigation and card visibility."
+          },
+          "moduleId": null
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "A",
+      "slug": "rhythm",
+      "name": {
+        "zh": "作息与心跳",
+        "en": "Routines & heartbeat"
+      }
+    },
+    {
+      "id": "B",
+      "slug": "dreams",
+      "name": {
+        "zh": "梦与睡眠",
+        "en": "Dreams & sleep"
+      }
+    },
+    {
+      "id": "C",
+      "slug": "mood",
+      "name": {
+        "zh": "心情",
+        "en": "Mood"
+      }
+    },
+    {
+      "id": "D",
+      "slug": "small-days",
+      "name": {
+        "zh": "小日子",
+        "en": "Small days"
+      }
+    },
+    {
+      "id": "E",
+      "slug": "dates",
+      "name": {
+        "zh": "纪念日",
+        "en": "Dates"
+      }
+    },
+    {
+      "id": "F",
+      "slug": "diary",
+      "name": {
+        "zh": "日记",
+        "en": "Diary"
+      }
+    },
+    {
+      "id": "G",
+      "slug": "style",
+      "name": {
+        "zh": "主动沟通",
+        "en": "Proactive communication"
+      }
+    },
+    {
+      "id": "H",
+      "slug": "memory",
+      "name": {
+        "zh": "记忆管理与长期理解",
+        "en": "Memory management & long-term understanding"
+      }
+    },
+    {
+      "id": "I",
+      "slug": "persona",
+      "name": {
+        "zh": "人设与表达",
+        "en": "Persona & expression"
+      }
+    },
+    {
+      "id": "J",
+      "slug": "knowledge",
+      "name": {
+        "zh": "知识、按需核实与自主学习",
+        "en": "Knowledge, on-demand verification & self-directed learning"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "groupId": "overview",
+      "moduleId": null,
+      "label": {
+        "zh": "总览",
+        "en": "Overview"
+      },
+      "summary": {
+        "zh": "切换个体、查看自选卡片。",
+        "en": "Switch individuals and read opt-in cards."
+      },
+      "aliases": [
+        "home",
+        "cards",
+        "fish",
+        "总览",
+        "首页",
+        "切鱼",
+        "卡片"
+      ]
+    },
+    {
+      "id": "console",
+      "groupId": "console",
+      "moduleId": null,
+      "label": {
+        "zh": "总控台",
+        "en": "Control centre"
+      },
+      "summary": {
+        "zh": "当前个体、影响范围、待确认和快捷操作。",
+        "en": "Current individual, impact, pending items and quick actions."
+      },
+      "aliases": [
+        "control",
+        "dashboard",
+        "总控",
+        "控制台",
+        "快捷操作"
+      ]
+    },
+    {
+      "id": "modules",
+      "groupId": "console",
+      "moduleId": null,
+      "label": {
+        "zh": "模块",
+        "en": "Modules"
+      },
+      "summary": {
+        "zh": "统一模块目录：名称、位置、状态和入口。",
+        "en": "Unified module catalogue: names, places, states and entries."
+      },
+      "aliases": [
+        "module",
+        "catalog",
+        "模块目录",
+        "功能目录"
+      ]
+    },
+    {
+      "id": "permissions",
+      "groupId": "console",
+      "moduleId": null,
+      "label": {
+        "zh": "授权",
+        "en": "Authorizations"
+      },
+      "summary": {
+        "zh": "集中查看用途、范围、期限并撤销。",
+        "en": "Inspect purposes, scopes and expiry, and revoke."
+      },
+      "aliases": [
+        "grants",
+        "permission",
+        "auth",
+        "权限",
+        "授权清单"
+      ]
+    },
+    {
+      "id": "resources",
+      "groupId": "console",
+      "moduleId": null,
+      "label": {
+        "zh": "资源",
+        "en": "Resources"
+      },
+      "summary": {
+        "zh": "工具数量、定义体积与估算开销。",
+        "en": "Tool count, definition size and estimated cost."
+      },
+      "aliases": [
+        "resource",
+        "tools",
+        "tokens",
+        "资源",
+        "工具数",
+        "开销"
+      ]
+    },
+    {
+      "id": "routine",
+      "groupId": "daily",
+      "moduleId": "A",
+      "label": {
+        "zh": "A 作息与心跳",
+        "en": "A Routines & heartbeat"
+      },
+      "summary": {
+        "zh": "作息、到点与内部心跳。",
+        "en": "Routine, due times and internal heartbeat."
+      },
+      "aliases": [
+        "A",
+        "heartbeat",
+        "节奏",
+        "作息",
+        "心跳"
+      ]
+    },
+    {
+      "id": "sleep",
+      "groupId": "daily",
+      "moduleId": "B",
+      "label": {
+        "zh": "B 梦与睡眠",
+        "en": "B Dreams & sleep"
+      },
+      "summary": {
+        "zh": "睡眠记录、梦境和今晚不记梦。",
+        "en": "Sleep tracking, dreams and no-dream tonight."
+      },
+      "aliases": [
+        "B",
+        "dream",
+        "sleep",
+        "梦",
+        "睡眠"
+      ]
+    },
+    {
+      "id": "mood",
+      "groupId": "daily",
+      "moduleId": "C",
+      "label": {
+        "zh": "C 心情",
+        "en": "C Mood"
+      },
+      "summary": {
+        "zh": "双主体心情与 Agent 自身模拟状态。",
+        "en": "Dual-subject mood and the Agent-side state."
+      },
+      "aliases": [
+        "C",
+        "mood",
+        "心情",
+        "情绪"
+      ]
+    },
+    {
+      "id": "days",
+      "groupId": "daily",
+      "moduleId": "D",
+      "label": {
+        "zh": "D 小日子",
+        "en": "D Small days"
+      },
+      "summary": {
+        "zh": "计划、兴趣和待确认候选。",
+        "en": "Plans, interests and pending proposals."
+      },
+      "aliases": [
+        "D",
+        "day",
+        "plan",
+        "计划",
+        "小日子"
+      ]
+    },
+    {
+      "id": "dates",
+      "groupId": "daily",
+      "moduleId": "E",
+      "label": {
+        "zh": "E 纪念日",
+        "en": "E Dates"
+      },
+      "summary": {
+        "zh": "纪念日、提醒与本地草稿。",
+        "en": "Anniversaries, reminders and local drafts."
+      },
+      "aliases": [
+        "E",
+        "date",
+        "anniversary",
+        "纪念日",
+        "日期"
+      ]
+    },
+    {
+      "id": "diary",
+      "groupId": "daily",
+      "moduleId": "F",
+      "label": {
+        "zh": "F 日记",
+        "en": "F Diary"
+      },
+      "summary": {
+        "zh": "按本人或当前会话保存的日记。",
+        "en": "Diary entries scoped to the owner or current session."
+      },
+      "aliases": [
+        "F",
+        "diary",
+        "日记"
+      ]
+    },
+    {
+      "id": "g",
+      "groupId": "autonomous",
+      "moduleId": "G",
+      "label": {
+        "zh": "G 主动沟通",
+        "en": "G Proactive communication"
+      },
+      "summary": {
+        "zh": "联系策略、本地提醒和发送审批。",
+        "en": "Contact policy, local reminders and send approval."
+      },
+      "aliases": [
+        "G",
+        "proactive",
+        "contact",
+        "主动",
+        "联系",
+        "沟通"
+      ]
+    },
+    {
+      "id": "autonomy",
+      "groupId": "autonomous",
+      "moduleId": null,
+      "label": {
+        "zh": "自主行为",
+        "en": "Autonomy"
+      },
+      "summary": {
+        "zh": "自主策略、暂停与恢复。",
+        "en": "Autonomy policy, pause and resume."
+      },
+      "aliases": [
+        "autonomy",
+        "自主",
+        "自主行为"
+      ]
+    },
+    {
+      "id": "life",
+      "groupId": "autonomous",
+      "moduleId": null,
+      "label": {
+        "zh": "自主生活",
+        "en": "Autonomous life"
+      },
+      "summary": {
+        "zh": "有界自主活动及结果。",
+        "en": "Bounded autonomous life and its outcomes."
+      },
+      "aliases": [
+        "life",
+        "生活",
+        "自主生活"
+      ]
+    },
+    {
+      "id": "h",
+      "groupId": "memory",
+      "moduleId": "H",
+      "label": {
+        "zh": "H 记忆",
+        "en": "H Memory"
+      },
+      "summary": {
+        "zh": "记忆正文、来源、受众与版本。",
+        "en": "Memory records, sources, audience and versions."
+      },
+      "aliases": [
+        "H",
+        "memory",
+        "记忆"
+      ]
+    },
+    {
+      "id": "persona",
+      "groupId": "memory",
+      "moduleId": "I",
+      "label": {
+        "zh": "I 人设",
+        "en": "I Persona"
+      },
+      "summary": {
+        "zh": "来源、锁定、确认偏好与表达。",
+        "en": "Sources, locks, confirmed preferences and expression."
+      },
+      "aliases": [
+        "I",
+        "persona",
+        "人设",
+        "表达"
+      ]
+    },
+    {
+      "id": "j",
+      "groupId": "memory",
+      "moduleId": "J",
+      "label": {
+        "zh": "J 知识",
+        "en": "J Knowledge"
+      },
+      "summary": {
+        "zh": "本地知识、出处与核实。",
+        "en": "Local knowledge, sources and verification."
+      },
+      "aliases": [
+        "J",
+        "knowledge",
+        "知识"
+      ]
+    },
+    {
+      "id": "continuity",
+      "groupId": "memory",
+      "moduleId": null,
+      "label": {
+        "zh": "个体连续性",
+        "en": "Individual continuity"
+      },
+      "summary": {
+        "zh": "时间线、经历与迁移对照。",
+        "en": "Timeline, experience and migration comparison."
+      },
+      "aliases": [
+        "continuity",
+        "连续性",
+        "经历",
+        "时间线"
+      ]
+    },
+    {
+      "id": "start",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "接入引导",
+        "en": "Get started"
+      },
+      "summary": {
+        "zh": "接入、选择工作区与退出路径。",
+        "en": "Onboarding, workspace choice and exit path."
+      },
+      "aliases": [
+        "start",
+        "setup",
+        "onboarding",
+        "接入",
+        "开始",
+        "引导"
+      ]
+    },
+    {
+      "id": "guide",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "使用引导",
+        "en": "Guide"
+      },
+      "summary": {
+        "zh": "四段体验、许愿与反馈。",
+        "en": "Four guide sections, wishes and feedback."
+      },
+      "aliases": [
+        "guide",
+        "help",
+        "使用引导",
+        "帮助"
+      ]
+    },
+    {
+      "id": "source",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "数据源",
+        "en": "Data source"
+      },
+      "summary": {
+        "zh": "读取本地来源与备份。",
+        "en": "Read the local source and backups."
+      },
+      "aliases": [
+        "source",
+        "data",
+        "backup",
+        "数据源",
+        "备份"
+      ]
+    },
+    {
+      "id": "updates",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "更新",
+        "en": "Updates"
+      },
+      "summary": {
+        "zh": "已装版本、检查和经 Host 更新。",
+        "en": "Installed version, checks and Host-mediated updates."
+      },
+      "aliases": [
+        "update",
+        "upgrade",
+        "version",
+        "更新",
+        "升级",
+        "版本"
+      ]
+    },
+    {
+      "id": "backup",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "备份恢复",
+        "en": "Backup & restore"
+      },
+      "summary": {
+        "zh": "升级前快照、对账和失败恢复。",
+        "en": "Pre-upgrade snapshots, reconciliation and recovery."
+      },
+      "aliases": [
+        "backup",
+        "restore",
+        "snapshot",
+        "备份",
+        "恢复",
+        "快照"
+      ]
+    },
+    {
+      "id": "appearance",
+      "groupId": "settings",
+      "moduleId": null,
+      "label": {
+        "zh": "外观",
+        "en": "Appearance"
+      },
+      "summary": {
+        "zh": "简洁或专业模式、导航与卡片显示。",
+        "en": "Simple or Pro mode, navigation and card visibility."
+      },
+      "aliases": [
+        "appearance",
+        "display",
+        "theme",
+        "simple",
+        "外观",
+        "简洁",
+        "专业",
+        "显示"
+      ]
+    }
+  ]
+};
+    const SOULHEART_NAV_FALLBACK = Object.freeze([
+      Object.freeze({ id: 'overview', pages: ['overview'] }),
+      Object.freeze({ id: 'console', pages: ['console', 'modules', 'permissions', 'resources'] }),
+      Object.freeze({ id: 'daily', pages: ['routine', 'sleep', 'mood', 'days', 'dates', 'diary'] }),
+      Object.freeze({ id: 'autonomous', pages: ['g', 'autonomy', 'life'] }),
+      Object.freeze({ id: 'memory', pages: ['h', 'persona', 'j', 'continuity'] }),
+      Object.freeze({ id: 'settings', pages: ['start', 'guide', 'source', 'updates', 'backup', 'appearance'] }),
+    ]);
+const VERSION = "4.16.1";
+const RELEASE_STAGE = "candidate";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -285,9 +1200,9 @@ const RELEASE_STAGE = "released";
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.15 系列',
+        'header.kicker': 'DSH 原生插件 · 4.16 系列',
         'header.title': 'Soulheart',
-        'header.lead': '多鱼总览、双主体心情、按需卡片与本地状态。',
+        'header.lead': '当前个体、一键暂停、集中授权与按需工具，都在本地完成。',
     'header.badge': '正式版',
     'header.badgeCandidate': '候选版',
         'notice.loadingTitle': '正在读取状态…',
@@ -315,6 +1230,12 @@ const RELEASE_STAGE = "released";
         'tab.overview': '总览',
         'tab.source': '数据源',
         'tab.modules': '模块',
+        'tab.console': '总控台',
+        'tab.permissions': '授权',
+        'tab.resources': '资源',
+        'tab.updates': '更新',
+        'tab.backup': '备份恢复',
+        'tab.appearance': '外观',
         'overview.title': '总览',
         'overview.subtitle': '来自 Host 状态快照；模块的实现、启用、授权、运行状态分开展示，读不到时不推断为未启用；写入只发生在经确认的操作中。',
         'card.source': '数据源连接',
@@ -607,14 +1528,14 @@ const RELEASE_STAGE = "released";
     'start.historyClearCancel': '取消',
     'start.historyClearDone': '已清空保存的修改历史。当前状态数据未变。',
     'start.historyClearFailed': '清空历史失败：{reason}',
-    'tab.routine': '作息',
-        'tab.mood': '心情',
-        'tab.diary': 'F 日记',
-        'tab.autonomy': '自主',
-        'tab.life': '自主生活',
-        'tab.continuity': '个体连续性',
-        'tab.g': 'G 主动沟通',
-        'tab.h': 'H 记忆',
+    'tab.routine': 'A 作息与心跳',
+    'tab.mood': 'C 心情',
+    'tab.diary': 'F 日记',
+    'tab.autonomy': '自主行为',
+    'tab.life': '自主生活',
+    'tab.continuity': '个体连续性',
+    'tab.g': 'G 主动沟通',
+    'tab.h': 'H 记忆',
     'tab.j': 'J 知识',
     'card.jKnowledge': 'J 知识库',
     'console.card.j-knowledge.desc': 'J 的本地知识来源、学习方向与最近学习结果；默认不显示正文。',
@@ -974,7 +1895,7 @@ const RELEASE_STAGE = "released";
     'routine.aheart.dynamic.switchFixedHint': '要切回固定心跳：先暂停并取消当前动态授权，再用旧固定授权入口重新确认；旧授权不会自动复活。',
     'routine.aheart.dynamic.error': '动态心跳操作未成功：{reason}',
         'request.error': '状态读取失败',
-        'tab.persona': '人设',
+    'tab.persona': 'I 人设',
         'console.manage': '管理卡片',
         'console.manageTitle': '总览卡片',
         'console.manageHint': '总览只显示你主动添加的卡片。未添加或已移除的内容不占位，也不会触发额外读取。',
@@ -1154,9 +2075,9 @@ const RELEASE_STAGE = "released";
         'persona.importPreview': '预览导入',
         'persona.importInvalid': '导入文本不是有效的 Soulheart 人设导出。',
         'persona.previewDiff': '差异与范围',
-        'tab.sleep': '睡眠与梦',
-        'tab.days': '小日子',
-        'tab.dates': '纪念日',
+    'tab.sleep': 'B 梦与睡眠',
+    'tab.days': 'D 小日子',
+    'tab.dates': 'E 纪念日',
         'card.sleepSummary': '睡眠与梦摘要',
         'card.daySummary': '小日子与计划摘要',
         'card.datesSummary': '纪念日摘要',
@@ -1178,9 +2099,9 @@ const RELEASE_STAGE = "released";
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.15 series',
+        'header.kicker': 'Native DSH plugin · 4.16 series',
         'header.title': 'Soulheart',
-        'header.lead': 'Multi-fish overview, dual-subject mood, opt-in cards and local state.',
+        'header.lead': 'Current individual, one-click pause, authorizations and on-demand tools, all local.',
     'header.badge': 'Stable',
     'header.badgeCandidate': 'Release candidate',
         'notice.loadingTitle': 'Reading state…',
@@ -1208,6 +2129,12 @@ const RELEASE_STAGE = "released";
         'tab.overview': 'Overview',
         'tab.source': 'Data source',
         'tab.modules': 'Modules',
+        'tab.console': 'Control centre',
+        'tab.permissions': 'Authorizations',
+        'tab.resources': 'Resources',
+        'tab.updates': 'Updates',
+        'tab.backup': 'Backup & restore',
+        'tab.appearance': 'Appearance',
         'overview.title': 'Overview',
         'overview.subtitle': 'State from the Host snapshot. Implementation, enablement, authorization and runtime are shown separately; unreadable state is not inferred as disabled. Writes happen only after confirmation.',
         'card.source': 'Data source connection',
@@ -1500,15 +2427,15 @@ const RELEASE_STAGE = "released";
     'start.historyClearCancel': 'Cancel',
     'start.historyClearDone': 'Saved change history was cleared. Current state data is unchanged.',
     'start.historyClearFailed': 'Could not clear history: {reason}',
-    'tab.routine': 'Routine',
-        'tab.mood': 'Mood',
+    'tab.routine': 'A Routines & heartbeat',
+    'tab.mood': 'C Mood',
         'tab.diary': 'F diary',
         'tab.autonomy': 'Autonomy',
         'tab.life': 'Life',
         'tab.continuity': 'Continuity',
-        'tab.g': 'G proactive',
-        'tab.h': 'H memory',
-    'tab.j': 'J knowledge',
+    'tab.g': 'G Proactive communication',
+    'tab.h': 'H Memory',
+    'tab.j': 'J Knowledge',
     'card.jKnowledge': 'J knowledge',
     'console.card.j-knowledge.desc': 'Local knowledge sources, learning directions and latest learning status; no source text by default.',
     'mood.title': 'C — mood and change',
@@ -1867,7 +2794,7 @@ const RELEASE_STAGE = "released";
     'routine.aheart.dynamic.switchFixedHint': 'To return to a fixed heartbeat: pause and cancel this dynamic authorization first, then authorize fixed again below. An old revoked authorization never revives automatically.',
     'routine.aheart.dynamic.error': 'Dynamic heartbeat operation failed: {reason}',
         'request.error': 'State read failed',
-        'tab.persona': 'Persona',
+    'tab.persona': 'I Persona',
         'console.manage': 'Manage cards',
         'console.manageTitle': 'Overview cards',
         'console.manageHint': 'Overview shows only the cards you added. Unadded or removed cards take no space and trigger no extra reads.',
@@ -2047,9 +2974,9 @@ const RELEASE_STAGE = "released";
         'persona.importPreview': 'Preview import',
         'persona.importInvalid': 'That text is not a valid Soulheart persona export.',
         'persona.previewDiff': 'Difference and scope',
-        'tab.sleep': 'Sleep & dreams',
-        'tab.days': 'Small days',
-        'tab.dates': 'Anniversaries',
+    'tab.sleep': 'B Dreams & sleep',
+    'tab.days': 'D Small days',
+    'tab.dates': 'E Dates',
         'card.sleepSummary': 'Sleep & dream summary',
         'card.daySummary': 'Small days & plan summary',
         'card.datesSummary': 'Anniversary summary',
@@ -2230,6 +3157,42 @@ const RELEASE_STAGE = "released";
 .soulheart-view-proposal{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px;margin:6px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 @media (max-width:480px){.soulheart-view-bar{padding:10px}.soulheart-view-bar-row{flex-wrap:wrap}.soulheart-view-strip{flex-basis:100%;max-width:100%}.soulheart-view-chip{max-width:min(76vw,260px)}.soulheart-view-actions{width:100%;justify-content:flex-start}.soulheart-view-manager{padding:12px}.soulheart-view-field input,.soulheart-view-field select{flex:1 1 140px}.soulheart-view-actions .soulheart-button{min-height:40px}}
 @media (max-width:480px){.soulheart-guide-banner{align-items:stretch}.soulheart-guide-sections{gap:4px}.soulheart-guide-sections button{flex:1 1 auto}.soulheart-guide-row>.soulheart-input{flex-basis:100%}}
+/* 4.16.1 design tokens: 28 / 22 / 18 / 15 / 13 px expressed in rem so the
+   Host's root scaling applies. Light and dark both come from Host tokens. */
+.soulheart-panel{--sh-font-page:1.75rem;--sh-font-section:1.375rem;--sh-font-title:1.125rem;--sh-font-body:.9375rem;--sh-font-help:.8125rem;--sh-control-border:var(--dsw-alias-border-l2,var(--dsw-alias-border-l1))}
+.soulheart-title{font-size:clamp(1.5rem,1.2rem + 1vw,var(--sh-font-page));line-height:1.18}
+.soulheart-section-title{font-size:var(--sh-font-section);line-height:1.3}
+.soulheart-source-title,.soulheart-list-title,.soulheart-task-name{font-size:var(--sh-font-title)}
+.soulheart-lead,.soulheart-source-copy,.soulheart-card-value.soulheart-card-value-text,.soulheart-guide-banner-copy,.soulheart-list li{font-size:var(--sh-font-body);line-height:1.6}
+.soulheart-section-sub,.soulheart-card-help,.soulheart-source-footnote,.soulheart-field-label,.soulheart-guide-card p,.soulheart-guide-inline,.soulheart-check-row{font-size:var(--sh-font-help);line-height:1.6}
+.soulheart-field-label{font-weight:600}
+.soulheart-input,.soulheart-guide-textarea,.soulheart-view-field input,.soulheart-view-field select{min-height:2.35rem;border:1px solid var(--sh-control-border);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:var(--sh-font-help);line-height:1.45}
+.soulheart-input:hover,.soulheart-guide-textarea:hover,.soulheart-view-field input:hover,.soulheart-view-field select:hover{border-color:var(--dsw-alias-brand-primary)}
+.soulheart-input:focus-visible,.soulheart-guide-textarea:focus-visible,.soulheart-view-field input:focus-visible,.soulheart-view-field select:focus-visible,.soulheart-switch:focus-visible,.soulheart-search-result:focus-visible,.soulheart-nav-group:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.soulheart-input[aria-invalid="true"],.soulheart-guide-textarea[aria-invalid="true"],.soulheart-view-field input[aria-invalid="true"],.soulheart-view-field select[aria-invalid="true"]{border-color:var(--dsw-alias-state-error-primary);box-shadow:0 0 0 1px var(--dsw-alias-state-error-primary)}
+.soulheart-field-error{margin:4px 0 0;font-size:var(--sh-font-help);line-height:1.5;color:var(--dsw-alias-state-error-primary)}
+.soulheart-primary-nav{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 0}
+.soulheart-nav-group{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--sh-font-help);font-weight:650;line-height:1.4;padding:8px 13px;cursor:pointer}
+.soulheart-nav-group[aria-current="page"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary)}
+.soulheart-utility-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.soulheart-search-label{font-size:var(--sh-font-help);font-weight:600;color:var(--dsw-alias-label-secondary)}
+.soulheart-search-input{flex:1 1 240px;min-width:0;margin:0}
+.soulheart-mode-toggle{display:inline-flex;gap:4px;flex-wrap:wrap}
+.soulheart-mode-toggle .soulheart-button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
+.soulheart-search-results{display:flex;flex-direction:column;gap:5px;margin:10px 0 0;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
+.soulheart-search-result{appearance:none;text-align:left;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--sh-font-help);line-height:1.5;padding:7px 9px;cursor:pointer}
+.soulheart-search-result:hover{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1)}
+.soulheart-panel .soulheart-tabs{margin-top:10px;margin-bottom:18px}
+.soulheart-switch{appearance:none;display:inline-flex;align-items:center;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--sh-font-body);line-height:1.5;padding:9px 12px;cursor:pointer;text-align:left}
+.soulheart-switch-thumb{flex:none;width:34px;height:20px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);position:relative}
+.soulheart-switch-thumb::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-label-secondary);transition:left .15s ease}
+.soulheart-switch[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary)}
+.soulheart-switch[aria-checked="true"] .soulheart-switch-thumb::after{left:16px;background:var(--dsw-alias-brand-primary)}
+.soulheart-panel.soulheart-mode-simple .soulheart-advanced-only{display:none}
+.soulheart-mode-simple .soulheart-kicker{display:none}
+.soulheart-mode-simple .soulheart-source-footnote{opacity:.92}
+.soulheart-panel.soulheart-mode-pro .soulheart-advanced-only{display:block}
+@media (max-width:640px){.soulheart-primary-nav{gap:4px}.soulheart-nav-group{flex:1 1 calc(33.333% - 4px);text-align:center}.soulheart-utility-row{align-items:stretch}.soulheart-search-input{flex-basis:100%}.soulheart-header-update{margin-left:0}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -2942,7 +3905,7 @@ const RELEASE_STAGE = "released";
           h('p', { className: 'soulheart-card-help' }, t('console.restoreLegacyHint'))));
     }
 
-    function Overview({ t, lang, data, loading, error, onRefresh, call }) {
+    function Overview({ t, lang, data, loading, error, onRefresh, call, hiddenCards = [] }) {
       const notice = deriveNotice(t, data, loading, error);
       const [layout, setLayout] = React.useState(data?.console ?? null);
       const [managing, setManaging] = React.useState(false);
@@ -2982,7 +3945,9 @@ const RELEASE_STAGE = "released";
             h('button', { type: 'button', className: 'soulheart-button', onClick: () => setManaging(true) }, t('console.manage'))));
       }
 
-      const selected = layout?.ok === true ? CONSOLE_REGISTRY.resolve(layout.selectedCardIds) : [];
+      const selected = layout?.ok === true
+        ? CONSOLE_REGISTRY.resolve(layout.selectedCardIds).filter((def) => !hiddenCards.includes(def.id))
+        : [];
       function retryCard() {
         setRetryTick((value) => value + 1);
         if (typeof onRefresh === 'function') onRefresh();
@@ -6026,7 +6991,11 @@ const RELEASE_STAGE = "released";
             sourceStatusBadge(entry))) : [])),
         h('h3', { className: 'soulheart-source-title' }, L('当前受众可读的日记', 'Diary entries visible to this audience')),
         loading ? h('p', { className: 'soulheart-source-copy' }, L('正在读取…', 'Loading…')) : null,
-        !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,
+        !loading && entries.length === 0 ? h('div', { role: 'status' },
+          h('p', { className: 'soulheart-source-copy' }, L('当前受众范围没有可显示的日记记录。', 'No diary entries are visible to this audience.')),
+          h('p', { className: 'soulheart-source-footnote' }, L(
+            `正在读取的范围：${view?.contextAudience === 'owner' ? '仅本人（owner）' : '当前会话'}。空结果可能因为没有记录，也可能因为记录属于另一受众；不会显示另一受众的记录数量、存在或正文。只有保存时选择“仅本人”或“当前会话”，并按对应范围读取，才可能看到相应记录。以下说明两种范围的区别：仅本人只由 owner 读取返回；当前会话只允许当前 Host 会话读取，不共享给其他会话，也不会把 Agent 工具变成 owner 读取器。`,
+            `Reading as: ${view?.contextAudience === 'owner' ? 'owner only' : 'current session'}. An empty result may mean no entries or entries under another audience; the count, existence and text of the other audience are never shown. Entries are visible only when saved for owner or the current session and read in the matching scope. Owner-only entries are returned only to owner reads; current-session entries are readable only by that Host session, never shared with other sessions, and never make an Agent tool an owner reader.`))) : null,
         ...entries.map((entry) => h('article', { className: 'soulheart-source-card', key: entry.id },
           h('p', { className: 'soulheart-source-copy' }, entry.body),
           h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${(entry.audience ?? []).map(audienceLabel).join(', ')}${entry.parentId ? ' · ↳ ' + entry.parentId : ''}`),
@@ -6315,7 +7284,9 @@ const RELEASE_STAGE = "released";
       const warnings = Array.isArray(status?.warnings) ? status.warnings : [];
       const binding = status?.binding ?? null;
       const failure = status?.failure ?? null;
-      const needsAttention = Boolean(status) && (status.status !== 'bound' || Boolean(failure) || warnings.length > 0);
+      // A directory warning is not a stale binding. Keep the two facts
+      // separate so a valid binding does not reopen the full picker/form.
+      const needsAttention = Boolean(status) && (status.status !== 'bound' || Boolean(failure) || binding?.valid === false);
       const [workspaceId, setWorkspaceId] = React.useState('');
       const [sessionChoice, setSessionChoice] = React.useState('');
       const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -6458,8 +7429,11 @@ const RELEASE_STAGE = "released";
         'aria-label': L('可信工作区绑定', 'Trusted workspace binding'), 'data-scope-status': status.status ?? 'unknown',
       },
         h('div', { className: 'soulheart-source-head' },
-          h('h2', { className: 'soulheart-source-title' }, L('可信作用域绑定（Q498）', 'Trusted scope binding (Q498)')),
-          h('span', { className: 'soulheart-pill' }, status.status === 'bound' && !failure ? L('已绑定', 'bound') : L('需要处理', 'needs attention'))),
+          h('h2', { className: 'soulheart-source-title', title: L('可信作用域绑定（Q498）', 'Trusted scope binding (Q498)') }, L('可信作用域绑定', 'Trusted scope binding')),
+          h('span', { className: 'soulheart-pill' }, status.status === 'bound' && !failure ? L('当前绑定有效', 'binding valid') : L('需要处理', 'needs attention')),
+          warnings.length > 0 && status.status === 'bound' && !failure
+            ? h('span', { className: 'soulheart-pill' }, L('默认目录未匹配（不阻断）', 'default directory unmatched (non-blocking)'))
+            : null),
         h('p', { className: 'soulheart-source-copy' },
           binding
             ? L(`当前绑定：工作区「${bindingWorkspace}」 · 会话「${bindingSession}」`, `Current binding: workspace “${bindingWorkspace}” · session “${bindingSession}”`)
@@ -6492,7 +7466,7 @@ const RELEASE_STAGE = "released";
             h('div', null,
               h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-workspace' }, L('选择已登记的工作区（不会自动选中）', 'Choose a registered workspace (never auto-selected)')),
               h('select', {
-                id: 'soulheart-scope-workspace', className: 'soulheart-input', value: workspaceId, disabled: busy,
+                id: 'soulheart-scope-workspace', className: 'soulheart-input', value: workspaceId, disabled: busy, 'aria-invalid': error ? true : undefined,
                 onChange: (event) => { const value = event.target.value; setWorkspaceId(value); setSessionChoice(''); setNotice(''); setError(''); setDetectMessage(''); setUnbindArm(false); },
               },
                 h('option', { value: '' }, candidates.length > 0 ? L('请选择工作区…', 'Choose a workspace…') : L('没有可选的已登记工作区', 'No registered workspace to choose')),
@@ -6502,7 +7476,7 @@ const RELEASE_STAGE = "released";
             h('div', null,
               h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-session' }, L('选择该工作区的会话', 'Choose a session in this workspace')),
               h('select', {
-                id: 'soulheart-scope-session', className: 'soulheart-input', value: sessionChoice, disabled: busy || !selectedWorkspace,
+                id: 'soulheart-scope-session', className: 'soulheart-input', value: sessionChoice, disabled: busy || !selectedWorkspace, 'aria-invalid': error ? true : undefined,
                 onChange: (event) => { setSessionChoice(event.target.value); setNotice(''); setError(''); setDetectMessage(''); setUnbindArm(false); },
               },
                 h('option', { value: '' }, selectedWorkspace ? L('请选择会话…', 'Choose a session…') : L('先选择工作区', 'Choose a workspace first')),
@@ -6523,7 +7497,7 @@ const RELEASE_STAGE = "released";
           h('div', { className: 'soulheart-view-field' },
             h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-ref-input' }, L('已有完整内部 ID 或 DSH 原生 UUID？解析预览（不会自动绑定）', 'Already have a full internal id or native DSH UUID? Resolve a preview (never auto-binds)')),
             h('div', { className: 'soulheart-actions' },
-              h('input', { id: 'soulheart-scope-ref-input', className: 'soulheart-input', value: workspaceRef, disabled: busy,
+              h('input', { id: 'soulheart-scope-ref-input', className: 'soulheart-input', value: workspaceRef, disabled: busy, 'aria-invalid': error ? true : undefined,
                 placeholder: L('粘贴完整 ws_… 或 DSH 工作区 UUID', 'Paste a full ws_… or a DSH workspace UUID'),
                 onChange: (event) => { setWorkspaceRef(event.target.value); setError(''); } }),
               h('button', { type: 'button', id: 'soulheart-scope-ref-resolve', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !workspaceRef.trim(), onClick: resolveWorkspaceRef }, L('解析并预览', 'Resolve and preview'))),
@@ -8832,6 +9806,7 @@ const RELEASE_STAGE = "released";
       const [corrObject, setCorrObject] = React.useState('');
       const [corrOccurredAt, setCorrOccurredAt] = React.useState('');
       const [corrReason, setCorrReason] = React.useState('');
+      const [corrAudienceMode, setCorrAudienceMode] = React.useState('keep');
       const [correctionPreview, setCorrectionPreview] = React.useState(null);
       const [synthIds, setSynthIds] = React.useState([]);
       const [synthContent, setSynthContent] = React.useState('');
@@ -8930,6 +9905,11 @@ const RELEASE_STAGE = "released";
         const patch = {};
         if (correction !== (detail.memory?.content ?? '')) patch.content = correction;
         if (corrSubjectId) patch.subjectPersonId = corrSubjectId;
+        if (corrAudienceMode === 'owner') patch.audience = ['owner'];
+        else if (corrAudienceMode === 'current-session') {
+          if (!hctx?.sessionId) return { error: L('当前没有可核实的会话，不能设置“本人和当前会话”受众。', 'No session can be verified now; “owner and current session” cannot be selected.') };
+          patch.audience = ['owner', `session:${hctx.sessionId}`];
+        }
         const structured = detail.structured ?? {};
         const claims = Array.isArray(structured.claims) ? structured.claims : [];
         const existing = claims.length === 1 ? claims[0] : null;
@@ -9132,6 +10112,7 @@ const RELEASE_STAGE = "released";
           const refreshed = await call('h.detail', { ...scope, memoryId: detail.memory.id });
           if (refreshed?.ok) applyDetailDefaults(refreshed);
           setCorrectionPreview(null);
+          setCorrAudienceMode('keep');
           setNotice(L('已写入新版本并回读；旧版本保留在修订历史中。', 'New version saved and read back; old versions remain in revision history.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
         });
@@ -9406,6 +10387,12 @@ const RELEASE_STAGE = "released";
           h('div', { className: 'soulheart-grid' },
             h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-subject' }, L('主体人物（可选，补充旧记录主体）', 'Subject person (optional, resolve legacy identity)'), personSelect('soulheart-h-correction-subject', corrSubjectId, (value) => { setCorrSubjectId(value); setCorrectionPreview(null); }, L('不修改 / 未指定', 'No change / unspecified'))),
             h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-reason' }, L('纠正原因（可选）', 'Correction reason (optional)'), h('input', { id: 'soulheart-h-correction-reason', className: 'soulheart-input', value: corrReason, onChange: (e) => { setCorrReason(e.target.value); setCorrectionPreview(null); } }))),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-correction-audience' }, L('本条受众（与读取授权分离；不会默认共享全库）', 'Audience for this record (separate from read grants; never library-wide by default)'),
+              h('select', { id: 'soulheart-h-correction-audience', className: 'soulheart-input', value: corrAudienceMode, onChange: (e) => { setCorrAudienceMode(e.target.value); setCorrectionPreview(null); } },
+                h('option', { value: 'keep' }, L('保持当前受众（不修改）', 'Keep current audience (no change)')),
+                h('option', { value: 'owner' }, L('仅本人可见（owner）', 'Owner only (owner)')),
+                h('option', { value: 'current-session', disabled: !hctx?.sessionId }, L('本人和当前会话可读（需仍有读取授权）', 'Owner and current session (a read grant is still required)'))),
+              h('p', { className: 'soulheart-source-footnote' }, L('受众只决定“谁能读”，不等于授予读取或上下文召回。下一轮组装才会按新受众与当前授权生效；撤权同样在下一轮生效。禁止在此选择全库默认共享。', 'Audience controls who may read; it does not grant read or context recall. The next assembly applies the new audience and current grants; revocation also takes effect next round. Library-wide sharing cannot be selected here.'))),
           claimEditorDisabled ? h('p', { className: 'soulheart-source-footnote' }, L('此记录含多条/嵌套声明；为避免覆盖，下方人物/角色表单不改写声明，仍可修正内容与主体。', 'This record has multiple/nested claims. To avoid overwriting them, the people/role form below does not replace claims; content and subject can still be corrected.')) : null,
           h('h4', { className: 'soulheart-source-title' }, L('第一条/唯一声称的人物与角色', 'People and roles of the first/only claim')),
           h('div', { className: 'soulheart-grid' },
@@ -9425,6 +10412,7 @@ const RELEASE_STAGE = "released";
             h('p', { className: 'soulheart-source-footnote' }, `${L('预览：尚未写入', 'Preview: nothing written')} · v${correctionPreview.baseVersionNo} · ${L('变更', 'changed')} ${correctionPreview.changed}`),
             h('p', { className: 'soulheart-source-copy' }, `${L('原内容', 'Before')}: ${correctionPreview.before?.content ?? ''}`),
             h('p', { className: 'soulheart-source-copy' }, `${L('拟改为', 'After')}: ${correctionPreview.after?.content ?? ''}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('受众', 'Audience')}: ${JSON.stringify(correctionPreview.before?.audience ?? null)} → ${JSON.stringify(correctionPreview.after?.audience ?? null)} · ${L('读取授权不变；上下文召回仍受当前策略与授权约束，下一轮生效。', 'Read grants are unchanged; context recall remains bounded by policy and grants and takes effect next round.')}`),
             h('p', { className: 'soulheart-source-footnote' }, `${L('中性摘要前后', 'Neutral before/after')}: ${correctionPreview.before?.neutralText ?? ''} → ${correctionPreview.after?.neutralText ?? ''}`),
             ((correctionPreview.after?.neutralText ?? '').includes('某人') || (correctionPreview.after?.neutralText ?? '').includes('主体待确认')) ? h('p', { className: 'soulheart-source-footnote', role: 'status' }, L('预览中仍有未确定主体（某人/主体待确认）；请先补充人物角色，或保留为未解决后再确认。', 'The preview still contains unresolved people (某人/identity pending); add person roles or keep it explicitly unresolved before confirming.')) : null,
             h('p', { className: 'soulheart-source-footnote' }, (correctionPreview.affectedMemoryIds?.length ?? 0) > 0 ? L(`确认后有 ${correctionPreview.affectedMemoryIds.length} 条派生摘要将失效`, `${correctionPreview.affectedMemoryIds.length} derived summary(ies) will become stale after confirm`) : L('没有受影响的派生摘要。', 'No derived summaries affected.'))) : null,
@@ -12087,18 +13075,27 @@ const RELEASE_STAGE = "released";
       const [notice, setNotice] = React.useState('');
       const [preview, setPreview] = React.useState(null);
       const [timeZone, setTimeZone] = React.useState(bdeTimeZone);
-      const [dreamText, setDreamText] = React.useState('');
-      const [correctingId, setCorrectingId] = React.useState('');
-      const [correctText, setCorrectText] = React.useState('');
-      const [quality, setQuality] = React.useState('');
-      const [wakeFeeling, setWakeFeeling] = React.useState('');
+      const draftKey = soulheartDraftKey(data, 'sleep', 'form');
+      const [dreamText, setDreamText] = React.useState(() => soulheartReadDraft(`${draftKey}:dreamText`, ''));
+      const [correctingId, setCorrectingId] = React.useState(() => soulheartReadDraft(`${draftKey}:correctingId`, ''));
+      const [correctText, setCorrectText] = React.useState(() => soulheartReadDraft(`${draftKey}:correctText`, ''));
+      const [quality, setQuality] = React.useState(() => soulheartReadDraft(`${draftKey}:quality`, ''));
+      const [wakeFeeling, setWakeFeeling] = React.useState(() => soulheartReadDraft(`${draftKey}:wakeFeeling`, ''));
       const [correctSleep, setCorrectSleep] = React.useState({
         sessionId: '', start: '', startTz: '', end: '', endTz: '', quality: '', feeling: '', reason: '',
       });
-      const [shareEditor, setShareEditor] = React.useState({ dreamId: '', text: '' });
+      const [shareEditor, setShareEditor] = React.useState(() => soulheartReadDraft(`${draftKey}:shareEditor`, { dreamId: '', text: '' }));
       const [showAllSleepHistory, setShowAllSleepHistory] = React.useState(false);
       const loadSeq = React.useRef(0);
       const scopedFields = () => bdeScopeFromDiary(data);
+      React.useEffect(() => {
+        soulheartWriteDraft(`${draftKey}:dreamText`, dreamText);
+        soulheartWriteDraft(`${draftKey}:correctingId`, correctingId);
+        soulheartWriteDraft(`${draftKey}:correctText`, correctText);
+        soulheartWriteDraft(`${draftKey}:quality`, quality);
+        soulheartWriteDraft(`${draftKey}:wakeFeeling`, wakeFeeling);
+        soulheartWriteDraft(`${draftKey}:shareEditor`, shareEditor);
+      }, [draftKey, dreamText, correctingId, correctText, quality, wakeFeeling, shareEditor]);
       async function load() {
         const seq = ++loadSeq.current;
         const fields = scopedFields();
@@ -12384,18 +13381,19 @@ const RELEASE_STAGE = "released";
       const [error, setError] = React.useState('');
       const [notice, setNotice] = React.useState('');
       const [preview, setPreview] = React.useState(null);
-      const [planForm, setPlanForm] = React.useState(bdeNewPlanForm);
+      const draftKey = soulheartDraftKey(data, 'days', 'form');
+      const [planForm, setPlanForm] = React.useState(() => soulheartReadDraft(`${draftKey}:planForm`, bdeNewPlanForm()));
       const [selectedPlanId, setSelectedPlanId] = React.useState('');
       const [rescheduleDate, setRescheduleDate] = React.useState('');
       const [rescheduleTimeZone, setRescheduleTimeZone] = React.useState(bdeTimeZone());
       const [rescheduleTime, setRescheduleTime] = React.useState('');
-      const [progressText, setProgressText] = React.useState('');
+      const [progressText, setProgressText] = React.useState(() => soulheartReadDraft(`${draftKey}:progressText`, ''));
       const [attemptStatus, setAttemptStatus] = React.useState('attempted');
-      const [attemptNote, setAttemptNote] = React.useState('');
+      const [attemptNote, setAttemptNote] = React.useState(() => soulheartReadDraft(`${draftKey}:attemptNote`, ''));
       const [attemptSimulated, setAttemptSimulated] = React.useState(false);
       const [resultOutcome, setResultOutcome] = React.useState('succeeded');
       const [resultSource, setResultSource] = React.useState('manual-confirmed');
-      const [resultNote, setResultNote] = React.useState('');
+      const [resultNote, setResultNote] = React.useState(() => soulheartReadDraft(`${draftKey}:resultNote`, ''));
       const [newInterest, setNewInterest] = React.useState({ label: '', tags: '', progress: '' });
       const [editingInterestId, setEditingInterestId] = React.useState('');
       const [interestEdit, setInterestEdit] = React.useState({ label: '', tags: '', progress: '' });
@@ -12412,6 +13410,12 @@ const RELEASE_STAGE = "released";
       const [resultEvidenceService, setResultEvidenceService] = React.useState('j');
       const loadSeq = React.useRef(0);
       const scopedFields = () => bdeScopeFromDiary(data);
+      React.useEffect(() => {
+        soulheartWriteDraft(`${draftKey}:planForm`, planForm);
+        soulheartWriteDraft(`${draftKey}:progressText`, progressText);
+        soulheartWriteDraft(`${draftKey}:attemptNote`, attemptNote);
+        soulheartWriteDraft(`${draftKey}:resultNote`, resultNote);
+      }, [draftKey, planForm, progressText, attemptNote, resultNote]);
       async function load() {
         const seq = ++loadSeq.current;
         const fields = scopedFields();
@@ -12932,16 +13936,23 @@ const RELEASE_STAGE = "released";
       const [preview, setPreview] = React.useState(null);
       const [revealHidden, setRevealHidden] = React.useState(false);
       const [eventForm, setEventForm] = React.useState(bdeNewEventForm);
-      const [selectedEventId, setSelectedEventId] = React.useState('');
+      const draftKey = soulheartDraftKey(data, 'dates', 'form');
+      const [selectedEventId, setSelectedEventId] = React.useState(() => soulheartReadDraft(`${draftKey}:selectedEventId`, ''));
       const [changeStartDate, setChangeStartDate] = React.useState('');
       const [changeTimeZone, setChangeTimeZone] = React.useState(bdeTimeZone());
       const [skipDate, setSkipDate] = React.useState('');
-      const [draftText, setDraftText] = React.useState('');
-      const [editTitle, setEditTitle] = React.useState('');
-      const [editNote, setEditNote] = React.useState('');
+      const [draftText, setDraftText] = React.useState(() => soulheartReadDraft(`${draftKey}:draftText`, ''));
+      const [editTitle, setEditTitle] = React.useState(() => soulheartReadDraft(`${draftKey}:editTitle`, ''));
+      const [editNote, setEditNote] = React.useState(() => soulheartReadDraft(`${draftKey}:editNote`, ''));
       const [reminderEdit, setReminderEdit] = React.useState({ reminderMode: 'record-only', reminderAt: '09:00', offsets: '' });
       const loadSeq = React.useRef(0);
       const scopedFields = () => bdeScopeFromDiary(data);
+      React.useEffect(() => {
+        soulheartWriteDraft(`${draftKey}:selectedEventId`, selectedEventId);
+        soulheartWriteDraft(`${draftKey}:draftText`, draftText);
+        soulheartWriteDraft(`${draftKey}:editTitle`, editTitle);
+        soulheartWriteDraft(`${draftKey}:editNote`, editNote);
+      }, [draftKey, selectedEventId, draftText, editTitle, editNote]);
       async function load() {
         const seq = ++loadSeq.current;
         const fields = scopedFields();
@@ -13286,11 +14297,517 @@ const RELEASE_STAGE = "released";
         ) : null);
     }
 
+    function soulheartTime(value, lang) {
+      if (!value) return '—';
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return String(value);
+      try { return date.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US'); } catch { return date.toISOString(); }
+    }
+    const SOULHEART_DRAFT_NAMESPACE = 'soulheart:draft:v1:';
+    function soulheartDraftKey(data, tab, objectId = 'form') {
+      const viewId = data?.consoleContext?.viewId || 'legacy';
+      const workspaceId = data?.diaryContext?.workspaceId || data?.workspaceContext?.workspaceId || '';
+      const sessionId = data?.diaryContext?.sessionId || '';
+      return `${SOULHEART_DRAFT_NAMESPACE}${viewId}:${workspaceId}:${sessionId}:${tab}:${objectId}`;
+    }
+    function soulheartReadDraft(key, fallback) {
+      try {
+        const raw = globalThis.sessionStorage?.getItem(key);
+        if (typeof raw !== 'string') return fallback;
+        return JSON.parse(raw)?.value ?? fallback;
+      } catch { return fallback; }
+    }
+    function soulheartWriteDraft(key, value) {
+      try { globalThis.sessionStorage?.setItem(key, JSON.stringify({ at: Date.now(), value })); } catch { /* drafts are best-effort and scoped to this browser tab */ }
+    }
+    function soulheartClearDraft(key) {
+      try { globalThis.sessionStorage?.removeItem(key); } catch { /* ignore */ }
+    }
+    function soulheartBytes(value) {
+      if (!Number.isFinite(value)) return '—';
+      if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+      if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`;
+      return `${value} B`;
+    }
+
+    function ConsoleCenterPanel({ t, lang, data, call, onRefresh, onGo, onReloadDefault, refreshToken }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [control, setControl] = React.useState(null);
+      const [owner, setOwner] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const context = data?.consoleContext ?? null;
+      const directory = data?.consoleDirectory ?? null;
+      const selectedId = context?.viewId || data?.consoleResolution?.viewId || directory?.selection?.viewId || null;
+      const views = Array.isArray(directory?.views) ? directory.views : [];
+      const currentView = views.find((view) => view.viewId === selectedId) ?? null;
+      const targetState = currentView?.targetState ?? {};
+      const currentLabel = currentView ? `${consoleViewLabel(currentView, lang)} #${currentView.number ?? ''}` : L('未选择个体', 'No individual selected');
+      const warnings = Array.isArray(data?.scopeStatus?.warnings) ? data.scopeStatus.warnings : [];
+      async function load() {
+        setError('');
+        try {
+          const [status, ownerView] = await Promise.all([
+            selectedId ? call('control.status', {}) : Promise.resolve(null),
+            call('console.owner').catch(() => null),
+          ]);
+          setControl(status);
+          setOwner(ownerView);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      React.useEffect(() => { void load(); }, [selectedId, context?.targetRevision, refreshToken]);
+      if (!call) return null;
+      const activities = Array.isArray(control?.activities) ? control.activities : [];
+      const pausable = activities.filter((item) => item.pausable === true);
+      const paused = activities.filter((item) => item.alreadyPaused === true);
+      async function pauseCurrent() {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const result = await call('control.pauseCurrent', { confirm: true });
+          if (result?.ok) {
+            setMessage(L(`已暂停 ${result.pausedCount ?? 0} 项；失败 ${result.failedCount ?? 0} 项；未暂停的全局项目不会受影响。`, `Paused ${result.pausedCount ?? 0} item(s), ${result.failedCount ?? 0} failed; global items were not touched.`));
+          } else setError(result?.code || 'pause-failed');
+          await load();
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function resumeLast() {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const result = await call('control.resumeLast', { confirm: true });
+          if (result?.ok) {
+            setMessage(L(`已恢复 ${result.resumedCount ?? 0} 项；跳过 ${result.skippedCount ?? 0} 项；失败 ${result.failedCount ?? 0} 项。只恢复本次暂停且版本未变的授权。`, `Resumed ${result.resumedCount ?? 0}, skipped ${result.skippedCount ?? 0}, failed ${result.failedCount ?? 0}. Only this batch, still at the recorded version, was resumed.`));
+          } else setError(result?.code || 'resume-failed');
+          await load();
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const anomalies = [];
+      if (data?.consoleResolution?.ok === false) anomalies.push(L(`当前目标无效：${data.consoleResolution.code || 'unknown'}`, `Current target invalid: ${data.consoleResolution.code || 'unknown'}`));
+      if (data?.scopeStatus?.status && data.scopeStatus.status !== 'bound') anomalies.push(L('作用域尚未确认绑定', 'Scope binding is not confirmed'));
+      for (const [key, label] of [['heartbeatRuntime', 'A 心跳'], ['gProactive', 'G 主动沟通'], ['gContactStatus', 'G 联系通道'], ['fDiarySummary', 'F 日记'], ['hMemorySummary', 'H 记忆'], ['jKnowledgeSummary', 'J 知识']]) {
+        if (data?.[key] && data[key].ok === false) anomalies.push(`${label}: ${data[key].code || L('不可用', 'unavailable')}`);
+      }
+      for (const warning of warnings) anomalies.push(`${warning.code || 'warning'}${warning.reason ? ` (${warning.reason})` : ''}`);
+      const pendingProposals = Array.isArray(owner?.proposals) ? owner.proposals.filter((item) => item.status === 'pending-owner') : [];
+      const pendingCount = pendingProposals.length;
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-console', 'aria-labelledby': 'soulheart-tab-button-console' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('总控台', 'Control centre')),
+          h('p', { className: 'soulheart-section-sub' }, L('先看清“我在看谁、当前在做什么、我能做什么”。暂停只作用于当前个体，不撤销授权，不删除数据。', 'See who is in focus, what is running and what you can do. Pausing affects only the current individual; it never revokes a grant or deletes data.'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('section', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('当前个体与影响范围', 'Current individual and impact')),
+          h('p', { className: 'soulheart-source-copy' }, `${currentLabel} · ${currentView ? consoleViewAttribution(currentView, lang) : L('没有可核实的归属', 'no verifiable attribution')}`),
+          h('p', { className: 'soulheart-source-footnote' }, targetState.valid === false
+            ? L('目标失效：已保留标签和布局，旧正文留空；不会回退到另一条鱼。', 'Target invalid: the label and layout remain, old content is blank, and there is no fallback to another fish.')
+            : L('当前绑定有效。默认目录是否匹配是另一条独立信息，不会阻断已确认的绑定。', 'The current binding is valid. Whether the default directory matches is separate and does not block a confirmed binding.')),
+          targetState.valid === false ? h('button', { type: 'button', className: 'soulheart-button', onClick: () => onGo('overview') }, L('去总览处理重绑', 'Fix it in Overview')) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-center-pause', className: 'soulheart-button', disabled: busy || pausable.length === 0, onClick: () => void pauseCurrent() }, busy ? L('处理中…', 'Working…') : L(`一键暂停当前个体（${pausable.length} 项可暂停）`, `Pause current individual (${pausable.length} pausable)`)),
+            h('button', { type: 'button', id: 'soulheart-center-resume', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !control?.lastPause || control.lastPause.consumed, onClick: () => void resumeLast() }, L('仅恢复本次暂停', 'Resume only this pause')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: async () => { await onRefresh?.(); await load(); } }, L('刷新真实状态', 'Refresh real state')))),
+        h('div', { className: 'soulheart-two-col' },
+          h('section', { className: 'soulheart-list-card' },
+            h('h3', { className: 'soulheart-list-title' }, L('运行状态', 'Running state')),
+            activities.length === 0 ? h('p', { className: 'soulheart-source-copy' }, control ? L('没有可列出的活动。', 'No activities listed.') : L('需要先选择当前个体，才能核实活动归属。', 'Select a current individual before activities can be verified.')) : null,
+            h('ul', { className: 'soulheart-list' }, ...activities.map((item) => h('li', { key: item.id }, `${item.label} · ${item.phase}${item.pausable ? '' : L(' · 不可暂停', ' · not pauseable')}${item.reason ? ` · ${item.reason}` : ''}`)))),
+          h('section', { className: 'soulheart-list-card' },
+            h('h3', { className: 'soulheart-list-title' }, L('异常与待确认', 'Anomalies and pending items')),
+            h('p', { className: 'soulheart-source-copy' }, anomalies.length ? anomalies.join('；') : L('当前快照未发现需要处理的异常。', 'No actionable anomaly was reported in this snapshot.')),
+            h('p', { className: 'soulheart-source-copy' }, L(`待确认提案：${pendingCount} 项。`, `Pending proposals: ${pendingCount}.`)),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => onGo('modules') }, L('模块目录', 'Module catalogue')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => onGo('permissions') }, L('集中授权', 'Authorizations')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => onGo('resources') }, L('资源统计', 'Resources'))))),
+        h('section', { className: 'soulheart-list-card', style: { marginTop: '18px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('许愿（先预览，确认前不写入）', 'Wish (preview first; nothing is written before confirmation)')),
+          directory?.ok ? h(ConsoleWishBox, { lang, call, dir: directory, onReloadDefault }) : h('p', { className: 'soulheart-source-copy' }, L('总览目录不可用，暂时不能许愿；可以先到“接入引导”处理。', 'The overview directory is unavailable, so wishes are disabled; use Get started to recover.'))),
+        control?.lastPause ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, L(`本次暂停批次：${control.lastPause.pauseId} · ${control.lastPause.itemCount} 项 · ${control.lastPause.consumed ? '已处理' : '可恢复'}。暂停记录只在当前运行内保留；重启后不会自动恢复。`, `This pause batch: ${control.lastPause.pauseId} · ${control.lastPause.itemCount} item(s) · ${control.lastPause.consumed ? 'processed' : 'resumable'}. The pause record stays only in this run; a restart never auto-resumes.`)) : null);
+    }
+
+    function ConsoleCenterPanelWithManager(props) {
+      // Kept beside the panel for a simple, dependency-free "fix in overview" jump.
+      const { onGo } = props;
+      return h(React.Fragment, null, h(ConsoleCenterPanel, { ...props, onGo }));
+    }
+
+    function PermissionsPanel({ lang, data, call, onRefresh, onGo }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [result, setResult] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [armId, setArmId] = React.useState('');
+      const context = data?.consoleContext ?? null;
+      async function load() {
+        setError('');
+        try { const value = await call('control.grants', { includeRevoked: false }); setResult(value); if (!value?.ok) setError(value?.code || 'grants-unavailable'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      React.useEffect(() => { void load(); }, [context?.viewId, context?.targetRevision]);
+      if (!call) return null;
+      async function revoke(item) {
+        if (!item.revoke) return;
+        if (armId !== item.grantId) { setArmId(item.grantId); return; }
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call(item.revoke.rpc, item.revoke.params || {});
+          if (value?.ok) setMessage(L(`撤销已提交并回读：${item.grantId}`, `Revocation submitted and read back: ${item.grantId}`));
+          else setError(`${item.revoke.rpc}: ${value?.code || 'failed'}`);
+          setArmId('');
+          await load();
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const items = Array.isArray(result?.items) ? result.items : [];
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-permissions', 'aria-labelledby': 'soulheart-tab-button-permissions' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('授权', 'Authorizations')),
+          h('p', { className: 'soulheart-section-sub' }, L('集中列出本地授权对象、用途、范围、期限和撤销入口。撤销后会立即回读；外部模型、渠道和第三方服务如何处理数据不受本插件控制。', 'Local grants are listed with object, purpose, scope, expiry and revocation. Revocation is read back immediately; external models, channels and third-party services are outside this plugin’s control.'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-permissions-refresh', className: 'soulheart-button', disabled: busy, onClick: () => void load() }, L('重新读取', 'Read again')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => onGo('h') }, L('H 记忆权限', 'H memory permissions'))),
+        items.length === 0 ? h('p', { className: 'soulheart-source-copy' }, result ? L('当前个体没有可列出的本地授权。', 'No local authorization is listed for the current individual.') : L('尚未读取授权。', 'Authorizations have not been read yet.')) : null,
+        h('div', { className: 'soulheart-source-stack' }, ...items.map((item) => h('article', { className: 'soulheart-source-card', key: item.grantId },
+          h('div', { className: 'soulheart-source-head' },
+            h('h3', { className: 'soulheart-source-title' }, `${item.module} · ${item.object}`),
+            h('span', { className: 'soulheart-pill' }, item.status)),
+          h('p', { className: 'soulheart-source-copy' }, `${L('用途', 'Purpose')}: ${item.purpose?.known ? (item.purpose.values || []).join(', ') || '—' : L('未知', 'unknown')}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${L('范围', 'Scope')}: ${item.scope?.kind || 'unknown'}${item.scope?.workspaceId ? ` · ${item.scope.workspaceId}` : ''}${item.scope?.sessionId ? ` · ${item.scope.sessionId}` : ''}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${L('期限', 'Expiry')}: ${item.expiry?.known ? (item.expiry.expiresAt || L('无期限', 'no expiry')) : L('未知', 'unknown')} · ${L('来源', 'Source')}: ${item.source}`),
+          h('div', { className: 'soulheart-actions' },
+            item.revoke ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void revoke(item) }, armId === item.grantId ? L('确认撤销', 'Confirm revoke') : L('撤销…', 'Revoke…')) : null,
+            item.revokeEntry ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => onGo(item.revokeEntry.tab) }, L('到模块处理撤销', 'Open module controls')) : null,
+            item.revoke ? h('span', { className: 'soulheart-source-footnote' }, L('撤销后立即回读 grants。', 'grants is read again after revocation.')) : null)))),
+        result?.sources ? h('details', { className: 'soulheart-advanced-only', style: { marginTop: '18px' } },
+          h('summary', null, L('来源与读取状态', 'Sources and read status')),
+          h('ul', { className: 'soulheart-list' }, ...(result.sources || []).map((source) => h('li', { key: source.source }, `${source.source}: ${source.ok ? 'ok' : source.code}`)))) : null);
+    }
+
+    function ResourcesPanel({ lang, call }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [snapshot, setSnapshot] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      async function load() {
+        if (busy) return;
+        setBusy(true); setError('');
+        try {
+          const value = await call('resources.snapshot', {});
+          if (value?.ok === false) setError(value.code || 'resources-unavailable');
+          else setSnapshot(value);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      if (!call) return null;
+      const tools = snapshot?.tools ?? null;
+      const resources = snapshot?.resources ?? null;
+      const immediate = tools?.loaderImmediate ?? null;
+      const lazy = tools?.lazy ?? null;
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-resources', 'aria-labelledby': 'soulheart-tab-button-resources' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('资源', 'Resources')),
+          h('p', { className: 'soulheart-section-sub' }, L('按需刷新，不新增常驻采样。工具定义体积为实测；Token 以字符数除以 4 粗估，不是 tokenizer 结果。', 'Refreshed on demand with no sampler. Tool definition size is measured; tokens are a ceil(characters / 4) estimate, not a tokenizer result.'))),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-resources-refresh', className: 'soulheart-button', disabled: busy, onClick: () => void load() }, busy ? L('读取中…', 'Reading…') : L('刷新资源快照', 'Refresh resource snapshot'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        snapshot ? h('div', { className: 'soulheart-grid', style: { marginTop: '16px' } },
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('工具状态（实测）', 'Tool status (measured)')), h('p', { className: 'soulheart-card-value' }, tools?.status || 'unavailable')),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('Soulheart 工具数', 'Soulheart tools')), h('p', { className: 'soulheart-card-value' }, tools?.plugin ? String(tools.plugin.count) : L('不可用', 'unavailable')), h('p', { className: 'soulheart-card-help' }, tools?.plugin ? `${L('立即暴露', 'immediate')} ${tools.plugin.immediateCount} / ${L('延迟', 'deferred')} ${tools.plugin.deferredCount}` : '')),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('工具定义体积（实测）', 'Definition size (measured)')), h('p', { className: 'soulheart-card-value' }, tools?.plugin ? `${tools.plugin.jsonCharacters} ${L('字符', 'chars')} · ${soulheartBytes(tools.plugin.jsonBytes)}` : L('不可用', 'unavailable'))),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('Token 估算（粗估）', 'Token estimate (rough)')), h('p', { className: 'soulheart-card-value' }, tools?.plugin ? `≈ ${tools.plugin.estimatedTokens}` : L('不可用', 'unavailable')), h('p', { className: 'soulheart-card-help' }, L('ceil(JSON 字符 / 4)', 'ceil(JSON chars / 4)'))),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('常驻与按需（实测）', 'Immediate and lazy (measured)')), h('p', { className: 'soulheart-card-value soulheart-card-value-text' }, immediate && lazy ? `${L('常驻', 'immediate')} ${immediate.count} · ${immediate.jsonCharacters} ${L('字符', 'chars')} / ${L('按需', 'lazy')} ${lazy.count} · ${lazy.jsonCharacters} ${L('字符', 'chars')}` : L('当前 Host 未提供区分', 'Not distinguished by this Host'))),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('进程内存（实测）', 'Process memory (measured)')), h('p', { className: 'soulheart-card-value soulheart-card-value-text' }, resources?.memory ? `RSS ${soulheartBytes(resources.memory.rssBytes ?? resources.memory.rss)} · heap ${soulheartBytes(resources.memory.heapUsedBytes ?? resources.memory.heapUsed)} / ${soulheartBytes(resources.memory.heapTotalBytes ?? resources.memory.heapTotal)}` : L('不可用', 'unavailable'))),
+          h('article', { className: 'soulheart-card' }, h('div', { className: 'soulheart-card-label' }, L('检查时间', 'Checked at')), h('p', { className: 'soulheart-card-value soulheart-card-value-text' }, soulheartTime(snapshot.checkedAt, lang)), h('p', { className: 'soulheart-card-help' }, `${L('采样', 'Sampling')}: ${snapshot.sampling || 'none'} · ${L('部分不可用', 'partial')}: ${snapshot.partial === true ? L('是', 'yes') : L('否', 'no')}`))) : h('p', { className: 'soulheart-source-copy' }, L('点击“刷新资源快照”按需读取；打开本页不会自动高频采样。', 'Use Refresh to read on demand; opening this page starts no high-frequency sampler.')),
+        tools?.lazyRegistry ? h('p', { className: 'soulheart-source-footnote' }, L(`懒加载注册表：已注册 ${tools.lazyRegistry.registered?.count ?? '—'}，当前 Agent 可见 ${tools.lazyRegistry.loaded?.count ?? '—'}。`, `Lazy registry: ${tools.lazyRegistry.registered?.count ?? '—'} registered, ${tools.lazyRegistry.loaded?.count ?? '—'} visible to this Agent.`)) : null);
+    }
+
+    function UpdatesPanel({ lang, call, data }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [checked, setChecked] = React.useState(null);
+      const [preview, setPreview] = React.useState(null);
+      const [result, setResult] = React.useState(null);
+      const [readback, setReadback] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [armUpdate, setArmUpdate] = React.useState(false);
+      const [expectedVersion, setExpectedVersion] = React.useState(null);
+      const [serviceStatus, setServiceStatus] = React.useState(null);
+      React.useEffect(() => {
+        let active = true;
+        if (typeof call === 'function') {
+          void call('update.status').then((value) => { if (active) setServiceStatus(value ?? null); }).catch(() => {});
+        }
+        return () => { active = false; };
+      }, []);
+      if (!call) return null;
+      async function check() {
+        if (busy) return;
+        setBusy(true); setError(''); setPreview(null); setArmUpdate(false);
+        try {
+          const value = await call('update.check', { language: lang });
+          setChecked(value);
+          if (value?.ok === false && !value.officialEntry) setError(`${value.status || 'unknown'}: ${value.reason || value.code || ''}`);
+          if (value?.installedVersion) setExpectedVersion(value.installedVersion);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function makePreview() {
+        const target = checked?.latestStable?.version;
+        if (!target || busy) return;
+        setBusy(true); setError(''); setArmUpdate(false);
+        try {
+          const value = await call('update.preview', { version: target, language: lang });
+          setPreview(value);
+          if (value?.ok === false) setError(`${value.status || 'unknown'}: ${value.reason || value.code || ''}`);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function applyUpdate() {
+        const target = preview?.to || preview?.version || checked?.latestStable?.version;
+        if (!target || busy) return;
+        if (!armUpdate) { setArmUpdate(true); return; }
+        setBusy(true); setError('');
+        try {
+          const value = await call('update.apply', { version: target, language: lang, confirm: true });
+          setResult(value);
+          if (value?.ok === false) setError(`${value.status || 'unknown'}: ${value.code || value.reason || 'update-failed'}`);
+          setExpectedVersion(value?.to || target);
+          setArmUpdate(false);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      async function verify() {
+        setBusy(true); setError('');
+        try {
+          const value = await call('update.readback', expectedVersion ? { expectedVersion } : {});
+          setReadback(value);
+          if (value?.ok === false) setError(`${value.status || 'unknown'}: ${value.code || value.reason || 'readback-failed'}`);
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const latest = checked?.latestStable ?? null;
+      const compatibility = checked?.compatibility?.status || (checked?.status === 'listed' ? L('未知', 'unknown') : null);
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-updates', 'aria-labelledby': 'soulheart-tab-button-updates' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('更新', 'Updates')),
+          h('p', { className: 'soulheart-section-sub' }, L('只有你手动检查时才会访问 Host 的插件管理能力。更新只通过 Host 正式能力，Soulheart 不运行 npm、shell 或自己的网络请求。', 'The Host plugin manager is contacted only when you check manually. Updates go only through the Host; Soulheart runs no npm, shell or own network request.'))),
+        h('p', { className: 'soulheart-source-copy' }, L(`已装版本：${checked?.installedVersion || data?.upgrade?.status?.package?.version || VERSION}`, `Installed version: ${checked?.installedVersion || data?.upgrade?.status?.package?.version || VERSION}`)),
+        serviceStatus?.lastReadback ? h('p', { className: 'soulheart-source-footnote' }, L(`最近一次回读：${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`, `Last readback: ${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`)) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-update-check', className: 'soulheart-button', disabled: busy, onClick: () => void check() }, busy ? L('检查中…', 'Checking…') : L('检查更新', 'Check for updates')),
+          checked?.updatable === true ? h('button', { type: 'button', id: 'soulheart-update-preview', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void makePreview() }, L('预览更新', 'Preview update')) : null,
+          preview?.ok === true ? h('button', { type: 'button', id: 'soulheart-update-apply', className: 'soulheart-button', disabled: busy, onClick: () => void applyUpdate() }, armUpdate ? L('确认通过 Host 更新', 'Confirm update via Host') : L('通过 Host 更新', 'Update via Host')) : null,
+          h('button', { type: 'button', id: 'soulheart-update-readback', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void verify() }, L('回读实际版本', 'Read back installed version'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        checked ? h('section', { className: 'soulheart-list-card', style: { marginTop: '16px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('检查结果', 'Check result')),
+          h('p', { className: 'soulheart-source-copy' }, `status: ${checked.status} · checkedAt: ${soulheartTime(checked.checkedAt, lang)}`),
+          h('p', { className: 'soulheart-source-copy' }, checked.status === 'listed'
+            ? `${latest ? L(`最新稳定版：${latest.version}`, `Latest stable: ${latest.version}`) : L('没有可用于稳定版的版本信息', 'No stable release is available')} · ${L('兼容性', 'Compatibility')}: ${compatibility} · ${checked.upToDate === true ? L('当前已是最新稳定版', 'Up to date with the latest stable release') : (checked.updateAvailable === true ? L('有可用更新', 'Update available') : L('是否最新未知', 'Up-to-date status unknown'))}`
+            : L(`无法确认最新版本（${checked.status}${checked.code ? ` / ${checked.code}` : ''}）。离线、超时、未知都不会显示“已最新”。`, `Latest version is unconfirmed (${checked.status}${checked.code ? ` / ${checked.code}` : ''}). Offline, timeout and unknown states never say “up to date”.`)),
+          checked.reason ? h('p', { className: 'soulheart-source-footnote' }, String(checked.reason)) : null,
+          checked.blockedReason ? h('p', { className: 'soulheart-source-footnote' }, `${L('阻断原因', 'Blocked by')}: ${checked.blockedReason}`) : null,
+          checked.omitted !== null && checked.omitted !== undefined ? h('p', { className: 'soulheart-source-footnote' }, L(`Host 省略了 ${checked.omitted} 个版本。`, `Host omitted ${checked.omitted} version(s).`)) : null) : null,
+        preview ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('更新预览', 'Update preview')),
+          h('p', { className: 'soulheart-source-copy' }, `${preview.from || '?'} → ${preview.to || preview.version || '?'} · ${preview.status || 'unknown'} · ${L('兼容性', 'Compatibility')}: ${preview.compatibility?.status || 'unknown'}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${L('备份要求', 'Backup requirement')}: ${preview.backup?.required === false ? L('未启用', 'disabled') : L('必须先完成升级前快照', 'a pre-upgrade snapshot is required')} · ${L('预检已配置', 'preflight configured')}: ${preview.backup?.preflightConfigured === true ? L('是', 'yes') : L('否', 'no')}`),
+          preview.reason ? h('p', { className: 'soulheart-source-footnote' }, String(preview.reason)) : null) : null,
+        result ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('更新结果', 'Update result')),
+          h('p', { className: 'soulheart-source-copy' }, `status: ${result.status || (result.ok ? 'ok' : 'failed')} · ${L('已验证', 'verified')}: ${result.verified === true ? L('是', 'yes') : L('否', 'no')}${result.restartRequired ? ` · ${L('需要重启', 'restart required')}` : ''}${result.restartReason ? ` (${result.restartReason})` : ''}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${L('备份', 'Backup')}: ${result.backup?.status || 'unknown'} · ${L('回读', 'Readback')}: ${result.readback?.status || 'not-attempted'}`),
+          result.pendingReadback ? h('p', { className: 'soulheart-source-footnote' }, L('更新结果等待重启后回读；不会报告为已验证成功。', 'The result awaits post-restart readback and is not reported as verified success.')) : null) : null,
+        readback ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('实际版本回读', 'Installed version readback')),
+          h('p', { className: 'soulheart-source-copy' }, `${readback.status} · ${L('已装版本', 'Installed')}: ${readback.installedVersion || 'unknown'}${readback.expectedVersion ? ` · ${L('期望', 'Expected')}: ${readback.expectedVersion}` : ''}`)) : null,
+        checked?.officialEntry ? h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('官方管理入口与步骤', 'Official management entry and steps')),
+          h('p', { className: 'soulheart-source-copy' }, checked.officialEntry.note || ''),
+          h('p', { className: 'soulheart-source-footnote' }, checked.officialEntry.commandHint || ''),
+          h('ol', { className: 'soulheart-list' }, ...(checked.officialEntry.steps || []).map((step) => h('li', { key: step }, step)))) : null,
+        checked?.releaseNotes?.current?.available ? h('details', { className: 'soulheart-advanced-only', style: { marginTop: '14px' } },
+          h('summary', null, L('当前版本文档（本地）', 'Current version notes (local)')),
+          h('p', { className: 'soulheart-source-footnote' }, checked.releaseNotes.current.path || ''),
+          h('pre', { className: 'soulheart-guide-pre' }, String(checked.releaseNotes.current.markdown || '').slice(0, 4000))) : null,
+        checked?.releaseNotes?.target ? h('p', { className: 'soulheart-source-footnote' }, L(`目标版本变更说明：Host 未提供（${checked.releaseNotes.target.reason || 'unavailable'}）；不会伪造。`, `Target release notes: not provided by the Host (${checked.releaseNotes.target.reason || 'unavailable'}); none are fabricated.`)) : null);
+    }
+
+    function BackupPanel({ lang, call, data }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [status, setStatus] = React.useState(data?.upgrade?.status ?? null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [reconcile, setReconcile] = React.useState(null);
+      if (!call) return null;
+      async function load() {
+        try { const value = await call('upgrade.status'); setStatus(value); if (value?.ok === false) setError(value.code || 'upgrade-status-unavailable'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+      }
+      async function run(kind) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage(''); setReconcile(null);
+        try {
+          if (kind === 'snapshot') {
+            const value = await call('upgrade.snapshot', { reason: 'manual-dashboard-snapshot' });
+            if (value?.ok) setMessage(L(`快照已创建：${value.snapshotId}`, `Snapshot created: ${value.snapshotId}`));
+            else setError(value?.code || 'snapshot-failed');
+          } else if (kind === 'reconcile') {
+            const latest = Array.isArray(status?.snapshots) && status.snapshots[0]?.snapshotId;
+            if (!latest) { setError('snapshot-not-found'); return; }
+            const value = await call('upgrade.reconcile', { snapshotId: latest });
+            setReconcile(value);
+            if (value?.ok === false) setError(value.code || 'reconcile-failed');
+          } else if (kind === 'retry') {
+            const value = await call('upgrade.retry');
+            if (value?.ok) setMessage(value.display?.[lang] || value.display?.zh || value.phase || 'ok');
+            else setError(value?.error?.code || value?.code || value?.phase || 'retry-failed');
+          }
+          await load();
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const startup = data?.upgrade?.startup ?? null;
+      const snapshots = Array.isArray(status?.snapshots) ? status.snapshots : [];
+      const preflight = status?.preflight ?? null;
+      const issues = Array.isArray(preflight?.issues) ? preflight.issues : (Array.isArray(startup?.issues) ? startup.issues : []);
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-backup', 'aria-labelledby': 'soulheart-tab-button-backup' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('备份恢复', 'Backup & restore')),
+          h('p', { className: 'soulheart-section-sub' }, L('升级前自动保存配置与 SQLite 一致性快照。这里只创建新快照、核对和重试；恢复不会用旧快照直接覆盖现状。', 'A pre-upgrade snapshot preserves configuration and a consistent SQLite copy. This page creates snapshots, reconciles and retries; recovery never overwrites current state with an old snapshot.'))),
+        startup ? h('p', { className: 'soulheart-source-copy' }, `${L('本次启动', 'This startup')}: ${startup.ok === true ? (startup.display?.[lang] || startup.display?.zh || startup.phase) : L('升级检查未完成，后台任务未启动；原数据未改动。', 'Upgrade check did not complete; background tasks were not started and original data was left unchanged.')}`) : null,
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-backup-snapshot', className: 'soulheart-button', disabled: busy, onClick: () => void run('snapshot') }, L('创建当前快照', 'Create current snapshot')),
+          h('button', { type: 'button', id: 'soulheart-backup-reconcile', className: 'soulheart-button', disabled: busy || snapshots.length === 0, onClick: () => void run('reconcile') }, L('与最新快照核对', 'Reconcile with latest snapshot')),
+          h('button', { type: 'button', id: 'soulheart-backup-retry', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void run('retry') }, L('重试升级检查', 'Retry upgrade check')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void load() }, L('刷新', 'Refresh'))),
+        preflight ? h('p', { className: 'soulheart-source-footnote' }, `${L('阶段', 'Phase')}: ${preflight.phase || 'unknown'} · ${L('旧版本', 'Old version')}: ${preflight.oldVersion?.status === 'known' ? preflight.oldVersion.version : L('未知（无可靠记录）', 'unknown (no reliable record)')} · ${L('数据根', 'Data root')}: ${preflight.dataRoot || '—'}`) : null,
+        issues.length ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, ...issues.map((issue) => h('p', { key: `${issue.code}-${issue.message}` }, `${issue.code}: ${issue.message || ''}`))) : null,
+        reconcile ? h('section', { className: 'soulheart-list-card', style: { marginTop: '14px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('核对结果', 'Reconciliation')),
+          h('p', { className: 'soulheart-source-copy' }, `ok: ${reconcile.ok === true ? L('是', 'yes') : L('否', 'no')} · ${L('未声明变化', 'undeclared changes')}: ${Array.isArray(reconcile.undeclaredChanges) ? reconcile.undeclaredChanges.length : 0}`),
+          h('pre', { className: 'soulheart-guide-pre soulheart-advanced-only' }, JSON.stringify(reconcile, null, 2).slice(0, 3500))) : null,
+        h('section', { className: 'soulheart-list-card', style: { marginTop: '14px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('快照列表', 'Snapshots')),
+          snapshots.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有升级或手动快照。', 'No upgrade or manual snapshot yet.')) : null,
+          ...snapshots.map((snap) => h('p', { key: snap.snapshotId, className: 'soulheart-source-footnote' }, `${snap.snapshotId} · ${soulheartTime(snap.createdAt, lang)} · ${soulLabel(snap.reason, lang) || snap.label || ''} · ${snap.oldVersion == null ? 'old unknown' : snap.oldVersion} → ${snap.package?.version || '?'}`))),
+        h('p', { className: 'soulheart-source-footnote' }, L('恢复边界：新版独有数据必须先保全；无法安全降级时会明确阻止。旧离线副本无法远程擦除，也不知道之后的删除；快照不是人格复现。', 'Recovery boundary: data created only by the newer version must be preserved first; unsafe downgrade is blocked. An old offline copy cannot be erased remotely and does not know later deletions; a snapshot is not personality reproduction.')));
+    }
+
+    function soulLabel(reason, lang) {
+      const map = {
+        'pre-upgrade': { zh: '升级前快照', en: 'Pre-upgrade snapshot' },
+        'manual-dashboard-snapshot': { zh: '手动快照', en: 'Manual snapshot' },
+        'pre-migration': { zh: '迁移前快照', en: 'Pre-migration snapshot' },
+      };
+      return map[reason]?.[lang] || reason || '';
+    }
+
+    function AppearancePanel({ t, lang, data, call, preferences, onPreferences, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const initial = preferences || data?.uiPreferences || { mode: 'simple', hiddenPages: [], hiddenCards: [] };
+      const [local, setLocal] = React.useState(initial);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      React.useEffect(() => { setLocal(initial); }, [initial.mode, JSON.stringify(initial.hiddenPages || []), JSON.stringify(initial.hiddenCards || [])]);
+      React.useEffect(() => {
+        let active = true;
+        if (typeof call === 'function') {
+          void call('ui.preferences').then((value) => {
+            if (active && value?.ok && value.preferences) {
+              setLocal(value.preferences);
+              if (typeof onPreferences === 'function') onPreferences(value.preferences);
+            }
+          }).catch(() => {});
+        }
+        return () => { active = false; };
+      }, []);
+      if (!call) return null;
+      const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const pages = Array.isArray(directory?.pages) ? directory.pages : [];
+      const protectedPages = new Set(['console', 'permissions', 'backup']);
+      async function save(next) {
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('ui.setPreferences', next);
+          if (value?.ok) {
+            setLocal(value.preferences);
+            if (typeof onPreferences === 'function') onPreferences(value.preferences);
+            setMessage(value.changed ? L('显示偏好已保存。不会暂停活动、不会撤销授权、不会修改业务数据。', 'Display preferences saved. No activity was paused, no grant revoked and no business data changed.') : L('没有变化。', 'No change.'));
+          } else setError(value?.code || 'preferences-save-failed');
+        } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      const pro = local.mode === 'pro';
+      const hiddenPages = Array.isArray(local.hiddenPages) ? local.hiddenPages : [];
+      const hiddenCards = Array.isArray(local.hiddenCards) ? local.hiddenCards : [];
+      return h('div', { role: 'tabpanel', id: 'soulheart-tab-appearance', 'aria-labelledby': 'soulheart-tab-button-appearance' },
+        h('div', { className: 'soulheart-section-head' },
+          h('h2', { className: 'soulheart-section-title' }, L('外观', 'Appearance')),
+          h('p', { className: 'soulheart-section-sub' }, L('只保存显示偏好。隐藏导航或卡片不会停止活动，也不会撤销授权；总控台、授权和恢复入口始终保留。', 'Only display preferences are saved. Hiding navigation or cards stops no activity and revokes no grant; the control centre, authorizations and recovery entries always remain.'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('section', { className: 'soulheart-list-card' },
+          h('h3', { className: 'soulheart-list-title' }, L('显示模式', 'Display mode')),
+          h('button', { type: 'button', id: 'soulheart-mode-pro-switch', role: 'switch', 'aria-checked': pro, className: 'soulheart-switch', disabled: busy, onClick: () => void save({ ...local, mode: pro ? 'simple' : 'pro' }) },
+            h('span', { className: 'soulheart-switch-thumb', 'aria-hidden': true }),
+            h('span', null, pro ? L('专业模式：展开技术与高级选项', 'Pro mode: technical and advanced options are shown') : L('简洁模式：一句说明、关键状态和主操作', 'Simple mode: one-line explanation, key status and main actions'))),
+          h('p', { className: 'soulheart-source-footnote' }, L('专业模式为实际持久显示偏好；切换不会写入业务配置。', 'Pro mode is a real persistent display preference; switching writes no business configuration.'))),
+        h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('导航显示', 'Navigation visibility')),
+          h('p', { className: 'soulheart-source-copy' }, L('隐藏后仍可从本页恢复。总控台、授权、备份恢复不可隐藏。', 'Hidden entries can be restored here. Control centre, authorizations and backup/recovery cannot be hidden.')),
+          h('div', { className: 'soulheart-grid' }, ...pages.filter((page) => !protectedPages.has(page.id)).map((page) => {
+            const checked = hiddenPages.includes(page.id);
+            return h('label', { key: page.id, className: 'soulheart-check-row' },
+              h('input', { type: 'checkbox', checked, disabled: busy, onChange: (event) => {
+                const next = event.target.checked ? [...new Set([...hiddenPages, page.id])] : hiddenPages.filter((id) => id !== page.id);
+                void save({ ...local, hiddenPages: next });
+              } }),
+              h('span', null, page.label?.[lang] || page.label?.en || page.id));
+          }))),
+        h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('总览卡片显示', 'Overview card visibility')),
+          h('div', { className: 'soulheart-grid' }, ...CONSOLE_CARDS.map((card) => {
+            const checked = hiddenCards.includes(card.id);
+            return h('label', { key: card.id, className: 'soulheart-check-row' },
+              h('input', { type: 'checkbox', checked, disabled: busy, onChange: (event) => {
+                const next = event.target.checked ? [...new Set([...hiddenCards, card.id])] : hiddenCards.filter((id) => id !== card.id);
+                void save({ ...local, hiddenCards: next });
+              } }),
+              h('span', null, t(card.titleKey, {})));
+          }))),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-appearance-restore', className: 'soulheart-button', disabled: busy, onClick: () => void save({ mode: local.mode, hiddenPages: [], hiddenCards: [] }) }, L('恢复全部导航与卡片', 'Restore all navigation and cards')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => onRefresh?.() }, L('刷新快照', 'Refresh snapshot'))));
+    }
+
     function Dashboard({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
       const [tab, setTab] = React.useState(null);
       const [viewManager, setViewManager] = React.useState(null);
       const [pendingView, setPendingView] = React.useState(null);
       const [viewError, setViewError] = React.useState('');
+      const [showAllTabs, setShowAllTabs] = React.useState(false);
+      const [featureSearch, setFeatureSearch] = React.useState('');
+      const [uiPrefs, setUiPrefs] = React.useState(data?.uiPreferences || { mode: 'simple', hiddenPages: [], hiddenCards: [] });
+      const [modeBusy, setModeBusy] = React.useState(false);
+      React.useEffect(() => {
+        if (data?.uiPreferences) setUiPrefs(data.uiPreferences);
+      }, [JSON.stringify(data?.uiPreferences || null)]);
       const activeTab = tab ?? (data?.state?.status === 'ok' ? 'overview' : 'start');
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const isStart = activeTab === 'start';
@@ -13311,6 +14828,50 @@ const RELEASE_STAGE = "released";
       const isPersona = activeTab === 'persona';
       const isModules = activeTab === 'modules';
       const isContinuity = activeTab === 'continuity';
+      const isConsole = activeTab === 'console';
+      const isPermissions = activeTab === 'permissions';
+      const isResources = activeTab === 'resources';
+      const isUpdates = activeTab === 'updates';
+      const isBackup = activeTab === 'backup';
+      const isAppearance = activeTab === 'appearance';
+      const navDirectory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const navGroups = Array.isArray(navDirectory?.groups) && navDirectory.groups.length ? navDirectory.groups : SOULHEART_NAV_FALLBACK;
+      const activeGroup = navGroups.find((group) => (group.pages || []).some((page) => (typeof page === 'string' ? page : page.id) === activeTab)) || navGroups[0] || { id: 'overview', pages: ['overview'] };
+      const activeGroupId = activeGroup.id;
+      const activeGroupPageIds = (activeGroup.pages || []).map((page) => typeof page === 'string' ? page : page.id);
+      const hiddenPages = Array.isArray(uiPrefs?.hiddenPages) ? uiPrefs.hiddenPages : [];
+      const hiddenCards = Array.isArray(uiPrefs?.hiddenCards) ? uiPrefs.hiddenCards : [];
+      const uiMode = uiPrefs?.mode === 'pro' ? 'pro' : 'simple';
+      const visibleInGroup = (id) => activeGroupPageIds.includes(id) && !hiddenPages.includes(id);
+      const groupLabel = (group) => L(
+        { overview: '总览', console: '总控台', daily: '日常生活', autonomous: '自主互动', memory: '记忆与成长', settings: '设置' }[group.id] || group.id,
+        { overview: 'Overview', console: 'Control centre', daily: 'Everyday life', autonomous: 'Autonomous interaction', memory: 'Memory & growth', settings: 'Settings' }[group.id] || group.id);
+      const pageLabel = (id) => {
+        const page = Array.isArray(navDirectory?.pages) ? navDirectory.pages.find((item) => item.id === id) : null;
+        return page?.label?.[lang] || page?.label?.zh || t(`tab.${id}`);
+      };
+      const searchText = featureSearch.trim().toLowerCase();
+      const searchResults = searchText && Array.isArray(navDirectory?.pages)
+        ? navDirectory.pages.filter((page) => {
+          const aliases = Array.isArray(page.aliases) ? page.aliases : [];
+          return [page.label?.[lang], page.label?.zh, page.label?.en, page.moduleId, ...aliases]
+            .filter(Boolean).some((value) => String(value).toLowerCase().includes(searchText));
+        }).slice(0, 12)
+        : [];
+      async function saveUiMode(mode) {
+        if (modeBusy || !call || mode === uiMode) return;
+        setModeBusy(true);
+        try {
+          const value = await call('ui.setPreferences', { ...uiPrefs, mode });
+          if (value?.ok) setUiPrefs(value.preferences);
+        } catch { /* the page reports transport failures on explicit refresh */ }
+        finally { setModeBusy(false); }
+      }
+      function chooseGroup(group) {
+        const pages = (group.pages || []).map((page) => typeof page === 'string' ? page : page.id).filter((id) => !hiddenPages.includes(id));
+        const target = pages[0] || (group.pages || []).map((page) => typeof page === 'string' ? page : page.id)[0];
+        if (target) setTab(target);
+      }
       // Scope-dependent panels remount whenever the confirmed binding revision
       // or the Host-issued diary context changes. This drops stale previews,
       // drafts and in-flight results without touching durable data. The C mood
@@ -13358,7 +14919,7 @@ const RELEASE_STAGE = "released";
         const button = globalThis.document?.getElementById(`soulheart-tab-button-${next}`);
         if (button && typeof button.focus === 'function') button.focus();
       }
-      return h('div', { className: 'soulheart-panel', 'aria-label': t('panel.aria') },
+      return h('div', { className: `soulheart-panel soulheart-mode-${uiMode}`, 'aria-label': t('panel.aria'), 'data-ui-mode': uiMode },
         h('style', null, STYLE),
         h('div', { className: 'soulheart-wrap' },
           h('header', { className: 'soulheart-header' },
@@ -13368,6 +14929,10 @@ const RELEASE_STAGE = "released";
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
             h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION),
+            h('button', {
+              type: 'button', id: 'soulheart-header-update', className: 'soulheart-refresh',
+              onClick: () => setTab('updates'), title: L('打开更新页并手动检查', 'Open Updates and check manually'),
+            }, `${L('检查更新', 'Check for updates')} · ${VERSION}`),
             h('button', {
               type: 'button', id: 'soulheart-refresh-all', className: 'soulheart-refresh',
               disabled: loading, onClick: onRefresh,
@@ -13385,107 +14950,166 @@ const RELEASE_STAGE = "released";
             onRefresh, onReloadDefault,
           }) : null,
           h(ScopeBanner, { t, lang, data, call, onSnapshot, onRefresh }),
+          h('nav', { className: 'soulheart-primary-nav', 'aria-label': L('六个一级入口', 'Six primary sections') },
+            ...navGroups.map((group) => h('button', {
+              key: group.id, type: 'button', id: `soulheart-nav-${group.id}`, className: 'soulheart-nav-group',
+              'aria-current': activeGroupId === group.id ? 'page' : undefined,
+              onClick: () => chooseGroup(group),
+            }, groupLabel(group)))),
+          h('div', { className: 'soulheart-utility-row' },
+            h('label', { className: 'soulheart-search-label', htmlFor: 'soulheart-feature-search' }, L('查找功能', 'Find a feature')),
+            h('input', {
+              id: 'soulheart-feature-search', type: 'search', className: 'soulheart-input soulheart-search-input',
+              value: featureSearch, onChange: (event) => setFeatureSearch(event.target.value),
+              placeholder: L('中文、英文、别名或模块字母；只搜索功能目录，不读取私人正文', 'Chinese, English, alias or module letter; searches the feature directory only, never private content'),
+            }),
+            h('div', { className: 'soulheart-mode-toggle', role: 'group', 'aria-label': L('显示模式', 'Display mode') },
+              h('button', { type: 'button', id: 'soulheart-mode-simple', className: 'soulheart-button soulheart-button-quiet', 'aria-pressed': uiMode === 'simple', disabled: modeBusy, onClick: () => void saveUiMode('simple') }, L('简洁', 'Simple')),
+              h('button', { type: 'button', id: 'soulheart-mode-pro', className: 'soulheart-button soulheart-button-quiet', 'aria-pressed': uiMode === 'pro', disabled: modeBusy, onClick: () => void saveUiMode('pro') }, L('专业', 'Pro'))),
+            h('button', { type: 'button', id: 'soulheart-show-all-features', className: 'soulheart-button soulheart-button-quiet', 'aria-expanded': showAllTabs, onClick: () => setShowAllTabs((value) => !value) }, showAllTabs ? L('收起全部旧入口', 'Hide all entries') : L('全部入口', 'All entries'))),
+          searchText ? h('div', { className: 'soulheart-search-results', role: 'region', 'aria-live': 'polite' },
+            h('p', { className: 'soulheart-source-footnote' }, searchResults.length ? L(`找到 ${searchResults.length} 个功能入口。只跳转页面，不读取 H/F/J 正文。`, `${searchResults.length} feature entry(ies) found. This only navigates; it reads no H/F/J content.`) : L('没有匹配的功能。可以换中文、英文、别名或模块字母，或打开“全部入口”。', 'No matching feature. Try Chinese, English, an alias or a module letter, or open “All entries”.')),
+            ...searchResults.map((page) => h('button', {
+              key: page.id, type: 'button', id: `soulheart-search-result-${page.id}`, className: 'soulheart-search-result',
+              onClick: () => { setTab(page.id); setFeatureSearch(''); },
+            }, `${page.moduleId ? `${page.moduleId} · ` : ''}${page.label?.[lang] || page.label?.zh || page.id} — ${page.summary?.[lang] || ''}`))) : null,
           h('div', { className: 'soulheart-tabs', role: 'tablist', 'aria-label': t('tabs.aria'), onKeyDown: handleTabKeyDown },
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-start', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('start'),
               'aria-selected': isStart, 'aria-controls': 'soulheart-tab-start',
               onClick: () => setTab('start'),
             }, t('tab.start')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-guide', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-guide', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('guide'),
               'aria-selected': isGuide, 'aria-controls': 'soulheart-tab-guide',
               onClick: () => setTab('guide'),
             }, t('tab.guide')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-overview', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-overview', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('overview'),
               'aria-selected': isOverview, 'aria-controls': 'soulheart-tab-overview',
               onClick: () => setTab('overview'),
             }, t('tab.overview')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-routine', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-routine', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('routine'),
               'aria-selected': isRoutine, 'aria-controls': 'soulheart-tab-routine',
               onClick: () => setTab('routine'),
             }, t('tab.routine')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-mood', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-mood', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('mood'),
               'aria-selected': isMood, 'aria-controls': 'soulheart-tab-mood',
               onClick: () => setTab('mood'),
             }, t('tab.mood')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-diary', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-diary', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('diary'),
               'aria-selected': isDiary, 'aria-controls': 'soulheart-tab-diary',
               onClick: () => setTab('diary'),
             }, t('tab.diary')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-autonomy', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-autonomy', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('autonomy'),
               'aria-selected': isAutonomy, 'aria-controls': 'soulheart-tab-autonomy',
               onClick: () => setTab('autonomy'),
             }, t('tab.autonomy')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-life', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-life', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('life'),
               'aria-selected': isLife, 'aria-controls': 'soulheart-tab-life',
               onClick: () => setTab('life'),
             }, t('tab.life')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-sleep', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-sleep', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('sleep'),
               'aria-selected': isSleep, 'aria-controls': 'soulheart-tab-sleep',
               onClick: () => setTab('sleep'),
             }, t('tab.sleep')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-days', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-days', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('days'),
               'aria-selected': isDays, 'aria-controls': 'soulheart-tab-days',
               onClick: () => setTab('days'),
             }, t('tab.days')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-dates', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-dates', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('dates'),
               'aria-selected': isDates, 'aria-controls': 'soulheart-tab-dates',
               onClick: () => setTab('dates'),
             }, t('tab.dates')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-continuity', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-continuity', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('continuity'),
               'aria-selected': isContinuity, 'aria-controls': 'soulheart-tab-continuity',
               onClick: () => setTab('continuity'),
             }, t('tab.continuity')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-g', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-g', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('g'),
               'aria-selected': isG, 'aria-controls': 'soulheart-tab-g',
               onClick: () => setTab('g'),
             }, t('tab.g')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-h', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-h', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('h'),
               'aria-selected': isH, 'aria-controls': 'soulheart-tab-h',
               onClick: () => setTab('h'),
             }, t('tab.h')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-j', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-j', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('j'),
               'aria-selected': isJ, 'aria-controls': 'soulheart-tab-j',
               onClick: () => setTab('j'),
             }, t('tab.j')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-persona', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('persona'),
               'aria-selected': isPersona, 'aria-controls': 'soulheart-tab-persona',
               onClick: () => setTab('persona'),
             }, t('tab.persona')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-source', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('source'),
               'aria-selected': isSource, 'aria-controls': 'soulheart-tab-source',
               onClick: () => setTab('source'),
             }, t('tab.source')),
             h('button', {
-              type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab',
+              type: 'button', id: 'soulheart-tab-button-modules', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('modules'),
               'aria-selected': isModules, 'aria-controls': 'soulheart-tab-modules',
               onClick: () => setTab('modules'),
-            }, t('tab.modules'))),
+            }, t('tab.modules')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-console', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('console'),
+              'aria-selected': isConsole, 'aria-controls': 'soulheart-tab-console', onClick: () => setTab('console'),
+            }, t('tab.console')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-permissions', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('permissions'),
+              'aria-selected': isPermissions, 'aria-controls': 'soulheart-tab-permissions', onClick: () => setTab('permissions'),
+            }, t('tab.permissions')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-resources', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('resources'),
+              'aria-selected': isResources, 'aria-controls': 'soulheart-tab-resources', onClick: () => setTab('resources'),
+            }, t('tab.resources')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-updates', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('updates'),
+              'aria-selected': isUpdates, 'aria-controls': 'soulheart-tab-updates', onClick: () => setTab('updates'),
+            }, t('tab.updates')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-backup', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('backup'),
+              'aria-selected': isBackup, 'aria-controls': 'soulheart-tab-backup', onClick: () => setTab('backup'),
+            }, t('tab.backup')),
+            h('button', {
+              type: 'button', id: 'soulheart-tab-button-appearance', role: 'tab', className: 'soulheart-tab', hidden: !showAllTabs && !visibleInGroup('appearance'),
+              'aria-selected': isAppearance, 'aria-controls': 'soulheart-tab-appearance', onClick: () => setTab('appearance'),
+            }, t('tab.appearance'))),
           pendingView
             ? h('div', { role: 'tabpanel', className: 'soulheart-list-card', 'aria-live': 'polite', style: { marginTop: '24px' } }, L('正在加载选中的总览…', 'Loading the selected overview…'))
-            : data?.consoleDirectory?.ok && data?.consoleResolution?.ok === false && !['start', 'guide', 'source', 'modules'].includes(activeTab)
+            : data?.consoleDirectory?.ok && data?.consoleResolution?.ok === false && !['start', 'guide', 'source', 'modules', 'console', 'permissions', 'resources', 'updates', 'backup', 'appearance'].includes(activeTab)
               ? targetGate()
+            : isConsole
+              ? h(ConsoleCenterPanel, { t, lang, data, call, onRefresh, onGo: setTab, onReloadDefault, refreshToken: data?.fetchedAt || '' })
+            : isPermissions
+              ? h(PermissionsPanel, { lang, data, call, onRefresh, onGo: setTab })
+            : isResources
+              ? h(ResourcesPanel, { lang, call })
+            : isUpdates
+              ? h(UpdatesPanel, { lang, call, data })
+            : isBackup
+              ? h(BackupPanel, { lang, call, data })
+            : isAppearance
+              ? h(AppearancePanel, { t, lang, data, call, preferences: uiPrefs, onPreferences: setUiPrefs, onRefresh })
             : isGuide
             ? scoped('guide', h(GuidePanel, { t, lang, data, call, onGo: setTab }))
             : isStart
             ? h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo: setTab })
             : isOverview
-              ? h(Overview, { t, lang, data, loading, error, onRefresh, call })
+              ? h(Overview, { t, lang, data, loading, error, onRefresh, call, hiddenCards })
               : isRoutine
                 ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
                 : isMood

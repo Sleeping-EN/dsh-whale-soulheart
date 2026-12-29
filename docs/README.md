@@ -2,6 +2,8 @@
 
 **当前公开稳定版：4.16.0（2026-12-29，已正式发布）。** 上一正式版：4.15.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.15.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
+> **4.16.1 尚未正式发布（本地候选）。** 候选说明仅用于本地复审，不改变上面的公开稳定版入口：[4.16.1 用户指南](4.16/4.16.1-user-guide.md) · [English](4.16/4.16.1-user-guide.en.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [English](4.16/4.16.1-release-notes.en.md) · [验证记录](4.16/4.16.1-verification.md) · [English](4.16/4.16.1-verification.en.md) · [Wiki 源稿](4.16/wiki-4.16.1-scope-and-status.md)。
+
 ## 快速开始
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。

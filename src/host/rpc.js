@@ -36,7 +36,7 @@ function parseEnvelope(message) {
   };
 }
 
-export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScopeRaw = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}, scopeBinding = null, gContact = null, gEvaluation = null, consoleViews = null) {
+export function registerSoulheartRpc(ctx, dataService, changeService = null, routineService = null, heartbeatService = null, mood = null, persona = null, consoleLayout = null, fDiary = null, autonomy = null, diaryScopeRaw = null, gProactive = null, hMemory = null, jKnowledge = null, autonomousLife = null, continuity = null, integration = null, bde = {}, scopeBinding = null, gContact = null, gEvaluation = null, consoleViews = null, next = null) {
   return ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch;
     if (typeof registry?.register !== 'function') return;
@@ -1160,6 +1160,45 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 return preview.ok ? { ...preview, coverage } : { ...preview, coverage, formPreserved: true };
               };
               handlers['console.commandApply'] = async (payload) => await consoleViews.commandApply(payload ?? {});
+            }
+            if (next?.platform) {
+              handlers['ui.preferences'] = async () => await next.platform.getPreferences();
+              handlers['ui.setPreferences'] = async (payload) => await next.platform.setPreferences(payload ?? {});
+              handlers['directory.get'] = async (payload) => ({ ok: true, directory: next.platform.featureDirectory(payload?.language === 'en' ? 'en' : 'zh') });
+            }
+            if (next?.upgrade) {
+              handlers['upgrade.status'] = async () => next.upgrade.status();
+              handlers['upgrade.preflight'] = async () => next.upgrade.preflight();
+              handlers['upgrade.snapshot'] = async (payload) => next.upgrade.snapshot({ ...(payload && typeof payload === 'object' ? payload : {}) });
+              handlers['upgrade.reconcile'] = async (payload) => next.upgrade.reconcile({ snapshotId: payload?.snapshotId });
+              handlers['upgrade.retry'] = async () => next.upgrade.runStartup();
+            }
+            if (next?.update) {
+              handlers['update.check'] = async (payload) => await next.update.check({ language: payload?.language === 'en' ? 'en' : 'zh-CN' });
+              handlers['update.preview'] = async (payload) => await next.update.previewUpdate(payload?.version, {
+                language: payload?.language === 'en' ? 'en' : 'zh-CN',
+                ...(payload?.allowPrerelease === true ? { allowPrerelease: true } : {}),
+              });
+              handlers['update.apply'] = async (payload) => payload?.confirm === true
+                ? await next.update.update(payload?.version, {
+                  language: payload?.language === 'en' ? 'en' : 'zh-CN',
+                  ...(payload?.allowPrerelease === true ? { allowPrerelease: true } : {}),
+                  ...(typeof payload?.requestId === 'string' && payload.requestId ? { requestId: payload.requestId } : {}),
+                })
+                : { ok: false, code: 'confirmation-required' };
+              handlers['update.readback'] = async (payload) => await next.update.readback({
+                ...(typeof payload?.expectedVersion === 'string' && payload.expectedVersion ? { expectedVersion: payload.expectedVersion } : {}),
+              });
+              handlers['update.status'] = async () => next.update.getStatus();
+            }
+            if (next?.resources) {
+              handlers['resources.snapshot'] = async (payload) => await next.resources.snapshot({ includeNames: payload?.includeNames === true });
+            }
+            if (next?.control) {
+              handlers['control.status'] = async (payload) => await next.control.status(payload ?? {});
+              handlers['control.pauseCurrent'] = async (payload) => await next.control.pauseCurrent(payload ?? {});
+              handlers['control.resumeLast'] = async (payload) => await next.control.resumeLast(payload ?? {});
+              handlers['control.grants'] = async (payload) => await next.control.grants(payload ?? {});
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

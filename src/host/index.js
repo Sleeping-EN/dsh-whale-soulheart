@@ -64,6 +64,13 @@ import { buildModuleStatusSnapshot } from '../core/module-capabilities.js';
 import { pickHostTimer } from './host-timer.js';
 import { offerHeartbeatOpportunity } from './proactive-opportunity.js';
 import { createHiddenContactProvider } from './host-contact-provider.js';
+import { SoulheartLazyToolRegistry } from './lazy-tool-registry.js';
+import { createSoulheartToolLoader } from './tool-loader.js';
+import { createUpgradeService } from './upgrade-service.js';
+import { createUpdateService } from './update-service.js';
+import { createResourceStatsService } from './resource-stats.js';
+import { createPlatformService } from './platform-service.js';
+import { createControlService } from './control-service.js';
 
 export const name = 'soulheart-prototype';
 
@@ -100,9 +107,33 @@ export function apply(ctx) {
   if (alreadyProvided) return;
   const env = process.env;
   const settingsPath = defaultSettingsPath({ env });
+  const dataRoot = path.dirname(settingsPath);
+  // Q619: take the upgrade preflight/snapshot before any service constructor
+  // can create or migrate a database or touch a state file.
+  const upgradeService = createUpgradeService({
+    env, settingsPath, dataRoot, packageRoot, packageMetadata,
+  });
+  const upgradeStartup = upgradeService.runStartup();
+  const platformService = createPlatformService({
+    preferencesPath: path.join(dataRoot, 'ui-preferences.json'),
+  });
+  let lazyToolsRef = null;
+  let toolsServiceRef = null;
+  const updateService = createUpdateService({
+    ctx, packageRoot, packageVersion: packageMetadata.version,
+    preflight: () => {
+      const snap = upgradeService.snapshot();
+      return snap.ok === true
+        ? { ok: true, verified: true, snapshotId: snap.snapshotId ?? null, snapshotPath: snap.snapshotPath ?? null }
+        : { ok: false, verified: false, code: snap.code ?? 'backup-snapshot-failed' };
+    },
+  });
+  const resourceStatsService = createResourceStatsService({
+    ctx, getTools: () => toolsServiceRef, getLazyRegistry: () => lazyToolsRef,
+  });
   const stateService = createStateService({ ctx, packageRoot, env, settingsPath });
   const dataService = createDataService({ ctx, packageRoot, packageMetadata, env, settingsPath, stateService });
-  const changeHistoryDir = path.dirname(settingsPath);
+  const changeHistoryDir = dataRoot;
   const setupService = createSetupPlanService({
     dataService, historyPath: path.join(changeHistoryDir, 'setup-plan-history.json'),
   });
@@ -915,6 +946,16 @@ export function apply(ctx) {
     life: autonomousLifeService, jKnowledge: jKnowledgeService, continuity: continuityService,
     cMood: cMoodService, cMoodWorkspaces, dataService, probePrompt: () => promptProbe(),
   });
+  const controlService = createControlService({
+    consoleViews: consoleViewService,
+    resolveDiaryScope,
+    gProactive: gProactiveService,
+    gContact: gContactService,
+    jKnowledge: jKnowledgeService,
+    hMemory: hMemoryService,
+    heartbeat: heartbeatService,
+  });
+  ctx.effect(() => () => controlService.dispose(), 'soulheart.control-memory');
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
   ctx.effect(() => () => autonomyService.dispose(), 'soulheart.autonomy-runtime');
@@ -1094,6 +1135,11 @@ export function apply(ctx) {
         if (summaryWorkspaceId) continuitySummary = await continuityService.summary({ workspaceId: summaryWorkspaceId });
         else continuitySummary = { ok: false, code: 'scope-unavailable' };
       } catch { continuitySummary = { ok: false, code: 'continuity-summary-unavailable' }; }
+      let uiPreferences = null;
+      try { uiPreferences = (await platformService.getPreferences()).preferences ?? null; }
+      catch { uiPreferences = null; }
+      const featureDirectory = platformService.featureDirectory('zh');
+      const upgradeView = { startup: upgradeStartup, status: upgradeService.status() };
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus, scopeStatus, workspaceContext, gContactStatus, gEvaluationStatus,
   cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
@@ -1107,7 +1153,8 @@ export function apply(ctx) {
   consoleResolution: consoleMode
     ? (consoleResolution?.ok ? { ok: true, viewId: activeView.viewId, targetRevision: activeView.targetRevision }
       : { ok: false, code: consoleResolution?.code ?? 'console-unavailable', reason: consoleResolution?.reason ?? null, selection: consoleDirectory?.selection ?? null })
-    : null,
+      : null,
+        uiPreferences, featureDirectory, upgrade: upgradeView,
       };
     },
   };
@@ -1116,7 +1163,13 @@ export function apply(ctx) {
     workspaces: cMoodWorkspaces,
   }, personaService, consoleLayoutService, fDiaryService, autonomyService, resolveDiaryScope, gProactiveService, hMemoryService, jKnowledgeService, autonomousLifeService, continuityService, integrationService, {
     sleep: sleepDreamService, dayPlan: dayPlanService, dateOccasion: dateOccasionService,
-  }, scopeBindingService, gContactService, gEvaluationService, consoleViewService);
+  }, scopeBindingService, gContactService, gEvaluationService, consoleViewService, {
+    platform: platformService,
+    upgrade: upgradeService,
+    update: updateService,
+    resources: resourceStatsService,
+    control: controlService,
+  });
 
   // Cordis may not have constructed the tools service yet while this plugin's
   // apply() is running. Register when the injected service scope is live;
@@ -1124,48 +1177,62 @@ export function apply(ctx) {
   ctx.inject(['tools'], (scope) => {
     const tools = scope.tools ?? scope.get?.('tools');
     if (!tools || typeof tools.register !== 'function') return;
+    // DSH 0.4 exposes tools.include(): definitions stay in a per-Agent source
+    // and are exposed only after the permanent Soulheart loader selects them.
+    // A Host without include keeps the old all-registered fallback.
+    const supportsLazyTools = typeof tools.include === 'function';
+    const lazyTools = supportsLazyTools ? new SoulheartLazyToolRegistry() : null;
+    const toolTarget = lazyTools ?? tools;
+    if (lazyTools) lazyToolsRef = lazyTools;
+    toolsServiceRef = tools;
     const agentTools = createSoulheartAgentTools({
       ctx, setupService, scheduleService, dailyService, routineService, heartbeatService,
     });
-    const disposeTools = agentTools.register(tools);
+    const disposeTools = agentTools.register(toolTarget);
     scope.effect(() => () => disposeTools(), 'soulheart.agent-tools');
     const moodTools = createSoulheartMoodTools({
       ctx, moodService: cMoodService, moodWorkspaces: cMoodWorkspaces,
     });
-    const disposeMoodTools = moodTools.register(tools);
+    const disposeMoodTools = moodTools.register(toolTarget);
     scope.effect(() => () => disposeMoodTools(), 'soulheart.mood-tools');
     const personaTools = createSoulheartPersonaTools({ ctx, personaService });
-    const disposePersonaTools = personaTools.register(tools);
+    const disposePersonaTools = personaTools.register(toolTarget);
     scope.effect(() => () => disposePersonaTools(), 'soulheart.persona-tools');
     const diaryTools = createSoulheartFDiaryTools({ ctx, fDiary: fDiaryService, moodWorkspaces: cMoodWorkspaces });
-    const disposeDiaryTools = diaryTools.register(tools);
+    const disposeDiaryTools = diaryTools.register(toolTarget);
     scope.effect(() => () => disposeDiaryTools(), 'soulheart.diary-tools');
     const hTools = createSoulheartHMemoryTools({ hMemory: hMemoryService, moodWorkspaces: cMoodWorkspaces });
-    const disposeHTools = hTools.register(tools);
+    const disposeHTools = hTools.register(toolTarget);
     scope.effect(() => () => disposeHTools(), 'soulheart.h-memory-tools');
     const h416Tools = createSoulheartHMemory416Tools({ hMemory: hMemoryService, moodWorkspaces: cMoodWorkspaces });
-    const disposeH416Tools = h416Tools.register(tools);
+    const disposeH416Tools = h416Tools.register(toolTarget);
     scope.effect(() => () => disposeH416Tools(), 'soulheart.h-memory-416-tools');
     const jTools = createSoulheartJKnowledgeTools({ jKnowledge: jKnowledgeService, moodWorkspaces: cMoodWorkspaces });
-    const disposeJTools = jTools.register(tools);
+    const disposeJTools = jTools.register(toolTarget);
     scope.effect(() => () => disposeJTools(), 'soulheart.j-knowledge-tools');
     const lifeTools = createSoulheartLifeTools({ autonomousLife: autonomousLifeService, moodWorkspaces: cMoodWorkspaces });
-    const disposeLifeTools = lifeTools.register(tools);
+    const disposeLifeTools = lifeTools.register(toolTarget);
     scope.effect(() => () => disposeLifeTools(), 'soulheart.autonomous-life-tools');
     const continuityTools = createSoulheartContinuityTools({ continuity: continuityService, moodWorkspaces: cMoodWorkspaces });
-    const disposeContinuityTools = continuityTools.register(tools);
+    const disposeContinuityTools = continuityTools.register(toolTarget);
     scope.effect(() => () => disposeContinuityTools(), 'soulheart.continuity-tools');
     const integrationTools = createSoulheartIntegrationTools({ integration: integrationService, moodWorkspaces: cMoodWorkspaces });
-    const disposeIntegrationTools = integrationTools.register(tools);
+    const disposeIntegrationTools = integrationTools.register(toolTarget);
     scope.effect(() => () => disposeIntegrationTools(), 'soulheart.integration-tools');
     const consoleViewTools = createSoulheartConsoleViewTools({ consoleViews: consoleViewService, moodWorkspaces: cMoodWorkspaces });
-    const disposeConsoleViewTools = consoleViewTools.register(tools);
+    const disposeConsoleViewTools = consoleViewTools.register(toolTarget);
     scope.effect(() => () => disposeConsoleViewTools(), 'soulheart.console-view-tools');
     const bdeTools = createSoulheartBdeTools({
       dayPlan: dayPlanService, dateOccasion: dateOccasionService, moodWorkspaces: cMoodWorkspaces,
     });
-    const disposeBdeTools = bdeTools.register(tools);
+    const disposeBdeTools = bdeTools.register(toolTarget);
     scope.effect(() => () => disposeBdeTools(), 'soulheart.bde-tools');
+    if (lazyTools) {
+      const disposeLoader = tools.register(createSoulheartToolLoader(lazyTools));
+      scope.effect(() => () => disposeLoader(), 'soulheart.tool-loader');
+      const disposeInclude = tools.include(lazyTools);
+      scope.effect(() => () => disposeInclude(), 'soulheart.lazy-tool-include');
+    }
   });
 
   ctx.inject(['systemPrompt'], (scope) => {
@@ -1193,7 +1260,9 @@ export function apply(ctx) {
 
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The formal heartbeat timer is disposed by the effect above.
-  void heartbeatService.start().catch(() => {});
-  void autonomyService.start().catch(() => {});
+  if (upgradeStartup?.ok === true) {
+    void heartbeatService.start().catch(() => {});
+    void autonomyService.start().catch(() => {});
+  }
   ctx.effect(() => () => {}, 'soulheart.state.read-only');
 }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { MODULES } from '../src/core/modules.js';
+import { DEFAULT_FEATURE_DIRECTORY } from '../src/core/feature-directory.js';
 import { classifyReleaseStage, releaseInfo } from './lib/release-info.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,10 +27,11 @@ const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
 const template = normalizeEol(fs.readFileSync(templatePath, 'utf8'));
 let output = template
   .replace('/*__SOULHEART_MODULES__*/[]', JSON.stringify(MODULES, null, 2))
+  .replace('/*__SOULHEART_FEATURE_DIRECTORY__*/[]', JSON.stringify(DEFAULT_FEATURE_DIRECTORY.directory(), null, 2))
   .replace('/*__SOULHEART_VERSION__*/""', JSON.stringify(packageJson.version))
   .replace('/*__SOULHEART_RELEASE_STAGE__*/""', JSON.stringify(releaseStage));
 
-if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_VERSION__') || output.includes('__SOULHEART_RELEASE_STAGE__')) {
+if (output.includes('__SOULHEART_MODULES__') || output.includes('__SOULHEART_FEATURE_DIRECTORY__') || output.includes('__SOULHEART_VERSION__') || output.includes('__SOULHEART_RELEASE_STAGE__')) {
   throw new Error('client template placeholders were not replaced');
 }
 

@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
 import { buildReadiness, collectRuntimeInfo } from '../core/readiness.js';
+import { buildHostCompatibility } from '../core/host-compatibility.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
 import {
   writeStateAtomically, writeStateTextAtomically, writeStateTextAtomicallyForRollback,
@@ -176,17 +178,41 @@ export function createDataService({
 
   async function snapshot() {
     const stateSnapshot = await stateService.snapshot();
+    const runtime = collectRuntimeInfo({ env });
     const readiness = buildReadiness({
       version: packageMetadata?.version ?? null,
       engines: packageMetadata?.engines ?? {},
       peerDependencies: packageMetadata?.peerDependencies,
-      runtime: collectRuntimeInfo({ env }),
+      runtime,
       state: stateSnapshot.state,
       modes: { document: true, plugin: true },
       suggestedPath: proposedStatePath(stateSnapshot),
       now,
     });
-    return { ...stateSnapshot, readiness };
+    let compatibilityMatrix = null;
+    let matrixError = null;
+    try {
+      const matrixPath = packageRoot ? path.join(packageRoot, 'maintenance', 'dsh-compatibility-matrix.json') : null;
+      if (!matrixPath) matrixError = 'package-root-unavailable';
+      else compatibilityMatrix = JSON.parse(fs.readFileSync(matrixPath, 'utf8'));
+    } catch (error) {
+      matrixError = error?.code === 'ENOENT' ? 'metadata-not-found' : 'metadata-unreadable';
+    }
+    let compatibilityNowMs = Date.now();
+    try {
+      const observedNow = typeof now === 'function' ? now() : now;
+      compatibilityNowMs = observedNow instanceof Date
+        ? observedNow.getTime() : (Number.isFinite(observedNow) ? observedNow : Date.now());
+    } catch { compatibilityNowMs = Date.now(); }
+    const hostCompatibility = buildHostCompatibility({
+      runtime,
+      packageVersion: packageMetadata?.version ?? null,
+      enginesDsh: packageMetadata?.engines?.dsh ?? null,
+      matrix: compatibilityMatrix,
+      matrixError,
+      now: compatibilityNowMs,
+    });
+    return { ...stateSnapshot, readiness, hostCompatibility };
   }
 
   async function snapshotAfterChange() {

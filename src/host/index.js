@@ -33,6 +33,10 @@ import { attachPersonaPrompt } from './persona-prompt.js';
 import { createSoulheartPersonaTools } from './persona-tools.js';
 import { createConsoleLayoutService } from './console-layout-service.js';
 import { createConsoleViewService } from './console-view-service.js';
+import { createIndividualConfigService } from './individual-config-service.js';
+import { attachIndividualPrompt } from './individual-prompt.js';
+import { createIndividualTemplateService } from './individual-template-service.js';
+import { buildHostCapabilities } from '../core/host-capabilities.js';
 import { createSoulheartConsoleViewTools } from './console-view-tools.js';
 import { createFDiaryService, F_DIARY_PERSPECTIVES } from './f-diary-service.js';
 import { createSoulheartFDiaryTools } from './f-diary-tools.js';
@@ -68,6 +72,7 @@ import { createHiddenContactProvider } from './host-contact-provider.js';
 import { SoulheartLazyToolRegistry } from './lazy-tool-registry.js';
 import { createSoulheartToolLoader } from './tool-loader.js';
 import { createUpgradeService } from './upgrade-service.js';
+import { individualIdentityMigration } from './individual-migration.js';
 import { createUpdateService } from './update-service.js';
 import { createResourceStatsService } from './resource-stats.js';
 import { createPlatformService } from './platform-service.js';
@@ -113,6 +118,7 @@ export function apply(ctx) {
   // can create or migrate a database or touch a state file.
   const upgradeService = createUpgradeService({
     env, settingsPath, dataRoot, packageRoot, packageMetadata,
+    migrations: [individualIdentityMigration],
   });
   const firstUpgradeStartup = upgradeService.runStartup();
   const platformService = createPlatformService({
@@ -354,6 +360,16 @@ export function apply(ctx) {
       return { ok: choices?.ok === true, candidates: choices?.candidates ?? [], binding: status?.binding ?? null };
     },
     listTasks: describeConsoleTasks,
+  });
+  const individualConfigService = createIndividualConfigService({
+    configPath: path.join(changeHistoryDir, 'individual-config.json'),
+    viewsPath: consoleViewService.path,
+    now: () => Date.now(),
+  });
+  const individualTemplateService = createIndividualTemplateService({
+    templatePath: path.join(changeHistoryDir, 'individual-config-templates.json'),
+    configService: individualConfigService,
+    now: () => Date.now(),
   });
   async function defaultDiaryScope() {
     try {
@@ -974,6 +990,25 @@ export function apply(ctx) {
   ctx.effect(() => () => autonomousLifeService?.dispose(), 'soulheart.autonomous-life-runtime');
   ctx.effect(() => () => continuityService.close(), 'soulheart.continuity-runtime');
   ctx.effect(() => () => dateOccasionService?.dispose?.(), 'soulheart.date-occasion-runtime');
+  function probeHostCapabilities() {
+    const canGet = typeof ctx.get === 'function';
+    const getService = (name) => { try { return ctx.get?.(name) ?? null; } catch { return null; } };
+    const prompt = getService('systemPrompt');
+    const tools = toolsServiceRef ?? getService('tools');
+    const connection = getService('connection');
+    const pluginManager = getService('pluginManager');
+    const timer = pickHostTimer(ctx);
+    const check = (fn) => { try { return fn() ? true : false; } catch { return null; } };
+    return buildHostCapabilities({
+      systemPromptContext: canGet ? check(() => typeof prompt?.context === 'function') : null,
+      systemPromptSection: canGet ? check(() => typeof prompt?.section === 'function') : null,
+      toolRegister: canGet ? check(() => typeof tools?.register === 'function') : null,
+      toolInclude: canGet ? check(() => typeof tools?.include === 'function') : null,
+      connectionFetchRegister: canGet ? check(() => typeof connection?.fetch?.register === 'function') : null,
+      timer: timer ? true : false,
+      pluginManager: canGet ? check(() => Boolean(pluginManager)) : null,
+    }, { now: Date.now() });
+  }
   const rpcService = {
     ...dataService,
     snapshot: async (payload = {}) => {
@@ -1149,6 +1184,7 @@ export function apply(ctx) {
       const upgradeView = await backgroundStartup.status();
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus, scopeStatus, workspaceContext, gContactStatus, gEvaluationStatus,
+  hostCapabilities: probeHostCapabilities(),
   cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
   sleepSummary, dayPlanSummary, datesSummary,
   consoleDirectory,
@@ -1178,6 +1214,8 @@ export function apply(ctx) {
     update: updateService,
     resources: resourceStatsService,
     control: controlService,
+    individualConfig: individualConfigService,
+    individualTemplates: individualTemplateService,
   });
 
   // Cordis may not have constructed the tools service yet while this plugin's
@@ -1265,6 +1303,8 @@ export function apply(ctx) {
     scope.effect(() => () => bridge.dispose(), 'soulheart.persona-prompt');
     const hBridge = attachHMemoryPrompt(prompt, hMemoryService);
     if (hBridge.attached) scope.effect(() => () => hBridge.dispose(), 'soulheart.h-memory-context-prompt');
+    const individualBridge = attachIndividualPrompt(prompt, individualConfigService);
+    if (individualBridge.attached) scope.effect(() => () => individualBridge.dispose(), 'soulheart.individual-expression-prompt');
   });
 
   // State reads are on-demand; there is no timer, file watcher or subscription

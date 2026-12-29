@@ -1160,6 +1160,11 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 return preview.ok ? { ...preview, coverage } : { ...preview, coverage, formPreserved: true };
               };
               handlers['console.commandApply'] = async (payload) => await consoleViews.commandApply(payload ?? {});
+              handlers['console.createIndividual'] = async (payload) => await consoleViews.createIndividual(payload ?? {});
+              handlers['console.setIndividualDisplay'] = async (payload) => await consoleViews.setIndividualDisplay(payload ?? {});
+              handlers['console.bindChannelPreview'] = async (payload) => await consoleViews.bindChannelPreview(payload ?? {});
+              handlers['console.bindChannelApply'] = async (payload) => await consoleViews.bindChannelApply(payload ?? {});
+              handlers['console.unbindChannel'] = async (payload) => await consoleViews.unbindChannel(payload ?? {});
             }
             if (next?.platform) {
               handlers['ui.preferences'] = async () => await next.platform.getPreferences();
@@ -1199,6 +1204,21 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['control.pauseCurrent'] = async (payload) => await next.control.pauseCurrent(payload ?? {});
               handlers['control.resumeLast'] = async (payload) => await next.control.resumeLast(payload ?? {});
               handlers['control.grants'] = async (payload) => await next.control.grants(payload ?? {});
+            }
+            if (next?.individualConfig) {
+              handlers['individualConfig.catalog'] = async () => await next.individualConfig.catalog();
+              handlers['individualConfig.resolve'] = async (payload) => await next.individualConfig.resolve(payload ?? {});
+              handlers['individualConfig.preview'] = async (payload) => await next.individualConfig.preview(payload ?? {});
+              handlers['individualConfig.apply'] = async (payload) => await next.individualConfig.apply(payload ?? {});
+              handlers['individualConfig.cancel'] = async (payload) => await next.individualConfig.cancel(payload ?? {});
+            }
+            if (next?.individualTemplates) {
+              handlers['individualTemplate.list'] = async () => await next.individualTemplates.list();
+              handlers['individualTemplate.savePreview'] = async (payload) => await next.individualTemplates.savePreview(payload ?? {});
+              handlers['individualTemplate.save'] = async (payload) => await next.individualTemplates.save(payload ?? {});
+              handlers['individualTemplate.applyPreview'] = async (payload) => await next.individualTemplates.applyPreview(payload ?? {});
+              handlers['individualTemplate.apply'] = async (payload) => await next.individualTemplates.apply(payload ?? {});
+              handlers['individualTemplate.cancel'] = async (payload) => await next.individualTemplates.cancel(payload ?? {});
             }
             if (consoleLayout && mood) {
               const consoleWorkspace = async (payload) => {

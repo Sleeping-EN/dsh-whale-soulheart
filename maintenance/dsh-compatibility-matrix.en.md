@@ -2,6 +2,13 @@
 
 Date: 2026-12-30. Subject: **Soulheart 4.16.1 public stable** (released 2026-12-30; previous official release 4.16.0). The DSH compatibility range is inherited from 4.11.1 / 4.12.0 / 4.13.0 / 4.14.0 / 4.16.0 and **unchanged in this release**. 4.15.0's isolated Windows x64 evidence for DSH **0.4.0-rc.1** and **0.3.0-rc.5** is retained. 4.16.0 is checked with a real DSH 0.4.0-rc.1 Host, real RPC/SQLite and a deterministic local model adapter in a self-created `qa` profile under a separate `DSH_HOME`, using synthetic data only. 4.16.1 uses the same isolated approach to check the release package, upgrade continuity, interface and background-start state; the real Desktop profile is exclusively managed by Electron and is unverified. See the [4.16.1 verification record](../docs/4.16/4.16.1-verification.en.md) for final release evidence. A/C/F/I are implemented; B/D/E/G/H/J remain partially implemented.
 
+## 4.17.0 local candidate (not yet published) — 2026-12-30
+
+- `engines.dsh = ^0.4.0-rc.1`: the 0.3 series is no longer accepted; acceptance by the 0.4 range is not verified compatibility.
+- Machine-readable source: `maintenance/dsh-compatibility-matrix.json` (`asOfDate` 2026-12-30; official npm registry queried at 2026-12-30T04:43:06+08:00). `dist-tags.latest = 0.4.0-rc.2` is a pre-release and no stable `0.4.0` exists; `0.4.0-rc.2` was neither installed nor run on a real Host (pending).
+- The VERIFIED record for `0.4.0-rc.1` belongs to **4.16.1** (Windows x64 isolated qa profile, web-not-desktop), not to 4.17.0. 4.17.0 has no real Host verification yet; the V08 sandbox was not run (this machine's Node 24.21.0 is below the DSH requirement `^24.22.3 || >=26.13.1`, and no stable release exists).
+- Maintenance policy: a rolling window of the two most recently verified stable series; dense patches in one series do not take an extra slot; a 7-day transition after leaving the window; pre-releases observed separately; no calendar eviction without a new verification; currently zero verified stable series.
+
 **Status:** VERIFIED = installed, started and recorded on that real Host; RETAINED = existing support and declaration checked, but not re-run on a real Host in this release; ALLOWED_UNVERIFIED = accepted by the range but not tested per version; UNSUPPORTED = rejected by the version declaration; NEEDS_EVIDENCE = insufficient evidence.
 
 ## Current declaration

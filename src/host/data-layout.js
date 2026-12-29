@@ -130,6 +130,18 @@ export const DATA_COMPONENTS = deepFreeze([
     label: label('视图目录与外观', 'View directory and appearance'),
   },
   {
+    id: 'ui-preferences', group: 'overview', kind: 'json', relativePath: 'ui-preferences.json',
+    label: label('界面导航与卡片显示偏好', 'UI navigation and card visibility preferences'),
+  },
+  {
+    id: 'individual-config', group: 'I', kind: 'json', relativePath: 'individual-config.json',
+    label: label('个体表达偏好与渠道覆盖', 'Individual expression preferences and channel overrides'),
+  },
+  {
+    id: 'individual-templates', group: 'I', kind: 'json', relativePath: 'individual-config-templates.json',
+    label: label('个体配置模板与应用记录', 'Individual configuration templates and applications'),
+  },
+  {
     id: 'persona', group: 'I', kind: 'json', relativePath: 'persona/persona-state.json',
     label: label('I 人设来源、锁定与偏好', 'I persona sources, locks and preferences'),
     authSelectors: ['sources.*.locked'],
@@ -171,6 +183,11 @@ export const DATA_COMPONENTS = deepFreeze([
   {
     id: 'g-proactive', group: 'G', kind: 'json', relativePath: 'g-proactive.json',
     label: label('G 主动沟通策略', 'G proactive communication policies'),
+  },
+  {
+    id: 'g-proactive-stop-intent', group: 'G', kind: 'json', relativePath: 'g-proactive.json.stop-intent.json',
+    label: label('G 主动沟通停止意图', 'G proactive stop intent'),
+    authSelectors: ['guards.*.authorizationVersion'],
   },
   {
     id: 'g-contact', group: 'G', kind: 'json', relativePath: 'g-contact.json',

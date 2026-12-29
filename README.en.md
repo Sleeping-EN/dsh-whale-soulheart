@@ -17,6 +17,10 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.1
 
 Current public stable **4.16.1** (2026-12-30) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.16.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.16.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.16.1 Release Notes](docs/4.16/4.16.1-release-notes.en.md)
 
+<!-- candidate-status:start -->
+> **4.17.0 is not yet published.** It is a local candidate under review; the public stable release, install command, Release/npm entry and user guide still point at 4.16.1. Candidate changes are recorded only in the [4.17.0 candidate Release Notes](docs/4.17/4.17.0-release-notes.en.md) and are not published to npm.
+<!-- candidate-status:end -->
+
 <!-- readme:section experience -->
 ## Starting with one heartbeat
 

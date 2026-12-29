@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "hostPackage": "@deepseek-ai/dsh",
+  "asOfDate": "2026-12-30",
+  "source": "Official npm registry packument for @deepseek-ai/dsh (queried 2026-12-30T04:43:06+08:00). GitHub release assets were not verified and are not used as a source here.",
+  "candidate": {
+    "soulheartVersion": "4.17.0",
+    "enginesDsh": "^0.4.0-rc.1",
+    "status": "candidate",
+    "note": "范围接受不等于实测兼容。当前没有 4.17.0 在真实 Host 上的验收记录。"
+  },
+  "policy": {
+    "maxStableSeries": 2,
+    "transitionDays": 7,
+    "prereleaseSeparate": true,
+    "calendarEvictionWithoutNewSeries": false
+  },
+  "distTagsAtQuery": {
+    "latest": "0.4.0-rc.2",
+    "next": "0.4.0-rc.2",
+    "alpha": "0.4.1-alpha.1",
+    "stage": "0.0.0-stage.1",
+    "note": "latest currently points at a pre-release; it is not a stable release."
+  },
+  "records": [
+    {
+      "version": "0.4.0-rc.1",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "verified",
+      "soulheartVersions": ["4.16.1"],
+      "verifiedAt": "2026-12-30",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz",
+        "integrity": "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ==",
+        "shasum": "2475e5f02b71d56bdaa28451397114878433368e",
+        "fileCount": 947,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": ["docs/4.16/4.16.1-verification.md"],
+      "limitations": [
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog and long-running use not verified"
+      ]
+    },
+    {
+      "version": "0.4.0-rc.2",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "pending",
+      "soulheartVersions": [],
+      "verifiedAt": null,
+      "verifiedOn": null,
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.2.tgz",
+        "integrity": "sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg==",
+        "shasum": "cba542cd39ccc41c36def240825557eb2bed5e31",
+        "fileCount": 949,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": [],
+      "limitations": ["Not installed or run on a real Host for Soulheart 4.17.0"]
+    }
+  ]
+}

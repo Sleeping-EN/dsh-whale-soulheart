@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  classifyDshVersion, evaluateEnginesRange, groupVerifiedStableSeries, evaluateMaintenanceWindow, maintenanceStatusForVersion,
+} from '../src/core/dsh-version-policy.js';
+import { buildHostCompatibility } from '../src/core/host-compatibility.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const matrix = JSON.parse(fs.readFileSync(path.join(root, 'maintenance', 'dsh-compatibility-matrix.json'), 'utf8'));
+const DAY = 24 * 60 * 60 * 1000;
+
+const stableRecords = [
+  { version: '0.5.0', verification: 'verified', verifiedAt: '2025-01-01T00:00:00.000Z' },
+  { version: '0.5.1', verification: 'verified', verifiedAt: '2025-01-10T00:00:00.000Z' },
+  { version: '0.6.0', verification: 'verified', verifiedAt: '2025-03-01T00:00:00.000Z' },
+  { version: '0.7.0', verification: 'verified', verifiedAt: '2025-04-01T00:00:00.000Z' },
+  { version: '0.7.1', verification: 'verified', verifiedAt: '2025-05-01T00:00:00.000Z' },
+  { version: '0.8.0-rc.1', verification: 'verified', verifiedAt: '2024-12-01T00:00:00.000Z' },
+];
+
+test('Q620 policy: versions classify stable/prerelease and engines acceptance is separate', () => {
+  assert.equal(classifyDshVersion('0.4.0-rc.1').prerelease, true);
+  assert.equal(classifyDshVersion('0.4.0-rc.1').majorMinor, '0.4');
+  assert.equal(classifyDshVersion('0.4.0').stable, true);
+  assert.equal(classifyDshVersion('not-a-version').ok, false);
+  assert.equal(classifyDshVersion('').ok, false);
+  assert.equal(evaluateEnginesRange('^0.4.0-rc.1', '0.3.0-rc.5').accepted, false);
+  assert.equal(evaluateEnginesRange('^0.4.0-rc.1', '0.4.0-rc.1').accepted, true);
+  assert.equal(evaluateEnginesRange('^0.4.0-rc.1', '0.4.0-rc.2').accepted, true);
+  assert.equal(evaluateEnginesRange('', '0.4.0').accepted, null);
+});
+
+test('Q620 policy: dense patches do not take a new slot and pre-releases are separate', () => {
+  const series = groupVerifiedStableSeries(stableRecords);
+  assert.deepEqual(series.map((entry) => entry.series), ['0.5', '0.6', '0.7']);
+  assert.deepEqual(series.find((entry) => entry.series === '0.7').versions, ['0.7.0', '0.7.1']);
+  const windowResult = evaluateMaintenanceWindow(stableRecords, { now: Date.parse('2025-05-15T00:00:00.000Z') });
+  assert.deepEqual(windowResult.maintained.map((entry) => entry.series), ['0.6', '0.7']);
+  assert.equal(windowResult.verifiedStableSeriesCount, 3);
+  assert.equal(maintenanceStatusForVersion(windowResult, '0.8.0-rc.1').status, 'prerelease-reference');
+  assert.equal(maintenanceStatusForVersion(windowResult, '0.7.1').status, 'maintained');
+});
+
+test('Q620 policy: an exited series has a 7-day transition with an exact boundary', () => {
+  const exitAt = Date.parse('2025-04-01T00:00:00.000Z');
+  const before = evaluateMaintenanceWindow(stableRecords, { now: exitAt + (7 * DAY) - 1 });
+  assert.equal(maintenanceStatusForVersion(before, '0.5.1').status, 'transition');
+  assert.equal(before.transitions[0].series, '0.5');
+  assert.equal(before.transitions[0].transitionUntil, '2025-04-08T00:00:00.000Z');
+  const exact = evaluateMaintenanceWindow(stableRecords, { now: exitAt + 7 * DAY });
+  assert.equal(maintenanceStatusForVersion(exact, '0.5.1').status, 'out-of-window');
+  assert.equal(exact.transitions.length, 0);
+  assert.equal(exact.exited.some((entry) => entry.series === '0.5'), true);
+});
+
+test('Q620 policy: no calendar eviction without a newly verified stable series', () => {
+  const later = evaluateMaintenanceWindow(stableRecords, { now: Date.parse('2027-01-01T00:00:00.000Z') });
+  assert.deepEqual(later.maintained.map((entry) => entry.series), ['0.6', '0.7']);
+  assert.equal(maintenanceStatusForVersion(later, '0.6.0').status, 'maintained');
+  assert.equal(maintenanceStatusForVersion(later, '0.7.1').status, 'maintained');
+  const fewer = evaluateMaintenanceWindow(stableRecords.slice(0, 1), { now: Date.parse('2027-01-01T00:00:00.000Z') });
+  assert.deepEqual(fewer.maintained.map((entry) => entry.series), ['0.5'], 'fewer than two qualified series leaves the window short, never backfilled');
+  const none = evaluateMaintenanceWindow([], { now: Date.parse('2027-01-01T00:00:00.000Z') });
+  assert.equal(none.verifiedStableSeriesCount, 0);
+  assert.equal(none.note, 'no-verified-stable-series');
+});
+
+test('Q639 compatibility: unknown host version never claims verified or latest', () => {
+  const compat = buildHostCompatibility({
+    runtime: { dshVersion: null, dshVersionSource: null, platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix, now: Date.parse('2026-12-30T00:00:00.000Z'),
+  });
+  assert.equal(compat.detected.known, false);
+  assert.equal(compat.verification, 'unknown');
+  assert.equal(compat.maintenance, 'unknown');
+  assert.equal(compat.nextStep.code, 'detect-host-version');
+  assert.equal(JSON.stringify(compat).includes('最新'), false);
+});
+
+test('Q639 compatibility: declared out-of-range is incompatible; in-range unverified rc is pending', () => {
+  const old = buildHostCompatibility({
+    runtime: { dshVersion: '0.3.0-rc.5', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix,
+  });
+  assert.equal(old.verification, 'incompatible');
+  assert.equal(old.engines.accepted, false);
+  assert.equal(old.nextStep.code, 'host-exemption-or-older-version');
+  const rc1 = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix,
+  });
+  assert.equal(rc1.verification, 'pending', 'a 4.16.1 record is not a 4.17.0 verification');
+  assert.equal(rc1.maintenance, 'prerelease-reference');
+  assert.equal(rc1.testedOn, null);
+  assert.equal(rc1.nextStep.code, 'isolated-verification-required');
+  assert.equal(rc1.verifiedStableSeriesCount, 0);
+});
+
+test('Q639 compatibility: exact version + platform + release matching yields verified/partial, missing matrix is unknown', () => {
+  const synthetic = {
+    schemaVersion: 1, asOfDate: '2026-12-30', policy: { maxStableSeries: 2, transitionDays: 7 },
+    records: [
+      { version: '0.4.0-rc.1', verification: 'verified', verifiedAt: '2026-12-30', soulheartVersions: ['4.17.0'],
+        verifiedOn: { platform: 'win32', arch: 'x64', host: 'dsh', kind: 'web-not-desktop', profile: 'isolated' },
+        evidence: ['docs/4.17/4.17.0-verification.md'], limitations: ['Desktop not verified'] },
+    ],
+  };
+  const verified = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix: synthetic,
+  });
+  assert.equal(verified.verification, 'verified');
+  assert.equal(verified.testedOn.date, '2026-12-30');
+  assert.deepEqual(verified.testedOn.limitations, ['Desktop not verified']);
+  const linux = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', platform: 'linux', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix: synthetic,
+  });
+  assert.equal(linux.verification, 'pending');
+  assert.equal(linux.verificationReason, 'environment-not-covered');
+  const partial = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1',
+    matrix: { ...synthetic, records: [{ ...synthetic.records[0], verification: 'partial' }] },
+  });
+  assert.equal(partial.verification, 'partial');
+  const missing = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix: null, matrixError: 'metadata-not-found',
+  });
+  assert.equal(missing.verification, 'unknown');
+  assert.equal(missing.nextStep.code, 'restore-compatibility-metadata');
+});
+
+test('Q638/Q639 committed matrix: rc.1 verified only for 4.16.1 and rc.2 still pending', () => {
+  assert.equal(matrix.candidate.soulheartVersion, '4.17.0');
+  assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
+  const rc1 = matrix.records.find((record) => record.version === '0.4.0-rc.1');
+  const rc2 = matrix.records.find((record) => record.version === '0.4.0-rc.2');
+  assert.equal(rc1.verification, 'verified');
+  assert.deepEqual(rc1.soulheartVersions, ['4.16.1']);
+  assert.equal(rc1.verifiedOn.platform, 'win32');
+  assert.equal(rc2.verification, 'pending');
+  assert.deepEqual(rc2.soulheartVersions, []);
+  assert.equal(matrix.distTagsAtQuery.latest, '0.4.0-rc.2');
+  assert.equal(classifyDshVersion(matrix.distTagsAtQuery.latest).prerelease, true);
+});

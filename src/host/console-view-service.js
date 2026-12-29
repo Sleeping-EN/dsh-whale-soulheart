@@ -49,6 +49,48 @@ const clone = (value) => structuredClone(value);
 const hashHex = (value, length = 32) => createHash('sha256').update(value, 'utf8').digest('hex').slice(0, length);
 export const fishIdForWorkspace = (workspaceId) => `fish_${hashHex(workspaceId, 16)}`;
 const newId = (prefix) => `${prefix}_${randomUUID().replace(/-/g, '')}`;
+const channelKey = (workspaceId, sessionId) => `${workspaceId}|${sessionId ?? ''}`;
+function channelView(channel, state) {
+  const fish = state.fish[channel.individualId] ?? null;
+  return {
+    channelId: channel.channelId,
+    individualId: channel.individualId,
+    fishId: channel.individualId,
+    workspaceId: channel.workspaceId,
+    sessionId: channel.sessionId,
+    status: channel.status,
+    source: channel.source ?? null,
+    createdAt: channel.createdAt ?? null,
+    updatedAt: channel.updatedAt ?? null,
+    revision: channel.revision ?? 0,
+    previousBindings: Array.isArray(channel.previousBindings) ? channel.previousBindings.slice(-10) : [],
+    label: fish?.label ?? null,
+    display: { color: fish?.color ?? null, avatar: fish?.avatar ?? null, emoji: fish?.emoji ?? null },
+  };
+}
+function fishSummary(fish) {
+  return {
+    individualId: fish.fishId,
+    fishId: fish.fishId,
+    workspaceId: fish.workspaceId ?? null,
+    label: fish.label ?? null,
+    display: { label: fish.label ?? null, color: fish.color ?? null, avatar: fish.avatar ?? null, emoji: fish.emoji ?? null },
+    labels: { default: null },
+    workspaceNameHint: fish.workspaceNameHint ?? null,
+    addedAt: fish.addedAt ?? null,
+    origin: fish.origin ?? null,
+  };
+}
+function fishIdForTarget(state, target) {
+  if (target && typeof target.workspaceId === 'string' && target.workspaceId
+    && typeof target.sessionId === 'string' && target.sessionId) {
+    const binding = state.channels?.[channelKey(target.workspaceId, target.sessionId)] ?? null;
+    if (binding?.status === 'active' && typeof binding.individualId === 'string' && state.fish[binding.individualId]) {
+      return binding.individualId;
+    }
+  }
+  return fishIdForWorkspace(target?.workspaceId ?? '');
+}
 
 function cleanLabel(value) {
   if (value === null || value === '') return { ok: true, value: null };
@@ -131,6 +173,8 @@ function defaultState() {
     nextViewNumber: 1,
     views: {},
     fish: {},
+    channels: {},
+    individualMigration: { version: 1, appliedAt: null, mappedFish: 0, mappedChannels: 0, pending: [] },
     accesses: {},
     preferences: {
       lastSelectedViewId: null,
@@ -156,6 +200,10 @@ function normalizeState(raw) {
   state.proposals = Array.isArray(raw.proposals) ? raw.proposals : [];
   state.displayGrants = Array.isArray(raw.displayGrants) ? raw.displayGrants : [];
   state.operations = isRecord(raw.operations) ? raw.operations : {};
+  state.channels = isRecord(raw.channels) ? raw.channels : {};
+  if (!isRecord(raw.individualMigration)) {
+    state.individualMigration = { version: 0, appliedAt: null, mappedFish: 0, mappedChannels: 0, pending: [] };
+  }
   for (const [id, view] of Object.entries(state.views)) {
     if (!VIEW_ID.test(id) || !isRecord(view) || view.viewId !== id) return null;
     if (!Number.isInteger(view.number) || view.number < 1) return null;
@@ -165,7 +213,15 @@ function normalizeState(raw) {
     if (!Number.isInteger(view.order)) return null;
   }
   for (const [id, fish] of Object.entries(state.fish)) {
-    if (!FISH_ID.test(id) || !isRecord(fish) || typeof fish.workspaceId !== 'string') return null;
+    if (!FISH_ID.test(id) || !isRecord(fish) || !(fish.workspaceId === null || typeof fish.workspaceId === 'string')) return null;
+  }
+  for (const [key, channel] of Object.entries(state.channels)) {
+    if (!isRecord(channel)) return null;
+    if (typeof channel.workspaceId !== 'string' || typeof channel.sessionId !== 'string'
+      || typeof channel.individualId !== 'string' || !FISH_ID.test(channel.individualId)) return null;
+    if (channelKey(channel.workspaceId, channel.sessionId) !== key) return null;
+    if (!['active', 'unbound'].includes(channel.status)) return null;
+    if (!state.fish[channel.individualId]) return null;
   }
   return state;
 }
@@ -324,6 +380,7 @@ export function createConsoleViewService({
       viewId: view.viewId,
       number: view.number,
       fishId: view.fishId,
+      individualId: view.fishId,
       label: effectiveZh,
       customLabel: label,
       labels,
@@ -437,8 +494,8 @@ export function createConsoleViewService({
     });
   }
 
-  function ensureFish(state, workspaceId, workspaceNameHint = null) {
-    const fishId = fishIdForWorkspace(workspaceId);
+  function ensureFish(state, workspaceId, workspaceNameHint = null, fishIdOverride = null) {
+    const fishId = fishIdOverride ?? fishIdForWorkspace(workspaceId);
     if (!state.fish[fishId]) {
       state.fish[fishId] = {
         fishId, workspaceId, workspaceNameHint: workspaceNameHint ?? null,
@@ -467,7 +524,7 @@ export function createConsoleViewService({
   }
 
   function makeView(state, target, extra = {}) {
-    const fishId = fishIdForWorkspace(target.workspaceId);
+    const fishId = extra.fishId ?? fishIdForWorkspace(target.workspaceId);
     const maxOrder = Object.values(state.views).reduce((max, view) => Math.max(max, Number.isInteger(view.order) ? view.order : 0), 0);
     const viewId = newId('vw');
     const view = {
@@ -485,7 +542,7 @@ export function createConsoleViewService({
       createdAt: stamp(),
     };
     state.nextViewNumber += 1;
-    ensureFish(state, target.workspaceId, null);
+    ensureFish(state, target.workspaceId, null, fishId);
     enterFish(state, target.workspaceId, target.sessionId ?? null);
     return view;
   }
@@ -573,11 +630,16 @@ export function createConsoleViewService({
       legacy: { ...legacyRuntime, initialized: state.legacy.initialized === true, importedCount: Object.keys(state.legacy.imported).length },
       selection,
       selectedViewId: selection.status === 'selected' ? selection.viewId : null,
-      fish: Object.values(state.fish).map((fish) => ({
-        fishId: fish.fishId, workspaceId: fish.workspaceId, label: fish.label,
-        labels: { default: null }, display: { color: fish.color, avatar: fish.avatar, emoji: fish.emoji },
-        workspaceNameHint: fish.workspaceNameHint, addedAt: fish.addedAt,
-      })),
+      fish: Object.values(state.fish).map((fish) => fishSummary(fish)),
+      individuals: Object.values(state.fish).map((fish) => fishSummary(fish)),
+      channels: Object.values(state.channels).map((channel) => channelView(channel, state)),
+      individualMigration: {
+        version: state.individualMigration?.version ?? 0,
+        appliedAt: state.individualMigration?.appliedAt ?? null,
+        mappedFish: state.individualMigration?.mappedFish ?? 0,
+        mappedChannels: state.individualMigration?.mappedChannels ?? 0,
+        pending: Array.isArray(state.individualMigration?.pending) ? state.individualMigration.pending : [],
+      },
       accesses: Object.values(state.accesses).map((access) => ({
         accessId: access.accessId, fishId: access.fishId, workspaceId: access.workspaceId,
         firstAccessedAt: access.firstAccessedAt, sessionCount: access.sessions.length,
@@ -623,6 +685,7 @@ export function createConsoleViewService({
       directoryRevision: state.directoryRevision,
       label: view.label ?? state.fish[view.fishId]?.label ?? defaultLabel(view, 'zh'),
       fishId: view.fishId,
+      individualId: view.fishId,
       hidden: view.hidden === true,
       removed: Boolean(view.removedAt),
     };
@@ -650,7 +713,7 @@ export function createConsoleViewService({
       });
     }
     return {
-      ok: true, viewId, target: clone(view.target), targetRevision: view.targetRevision,
+      ok: true, viewId, individualId: view.fishId, target: clone(view.target), targetRevision: view.targetRevision,
       workspaceId: view.target.workspaceId, sessionId: view.target.sessionId ?? null,
       directoryRevision: state.directoryRevision, summary: viewSummary(view, state, new Set(), verified),
       verified,
@@ -737,7 +800,10 @@ export function createConsoleViewService({
     if (!cat.ok) return cat;
     const canonical = canonicalTarget(verified, checked.value);
     const workspaceId = canonical.workspaceId;
-    const existingViews = cat.views.filter((view) => view.target?.workspaceId === workspaceId);
+    const activeChannel = (cat.channels ?? []).find((channel) => channel.status === 'active'
+      && channel.workspaceId === workspaceId && (channel.sessionId ?? '') === (canonical.sessionId ?? '')) ?? null;
+    const fishId = activeChannel?.individualId ?? fishIdForWorkspace(workspaceId);
+    const existingViews = cat.views.filter((view) => view.target?.workspaceId === workspaceId && view.fishId === fishId);
     const exactViews = existingViews.filter((view) => (view.target?.sessionId ?? null) === (canonical.sessionId ?? null));
     const duplicate = existingViews.length > 0;
     return {
@@ -751,6 +817,10 @@ export function createConsoleViewService({
         reliableIndividualName: null,
         reliableNameSource: 'host-unavailable',
       },
+      fishId,
+      individualId: fishId,
+      channelBound: Boolean(activeChannel),
+      channel: activeChannel ? { channelId: activeChannel.channelId, individualId: activeChannel.individualId } : null,
       duplicate,
       sameWorkspaceDifferentSession: existingViews.length > 0 && exactViews.length === 0,
       existingViews: existingViews.map((view) => ({
@@ -782,7 +852,11 @@ export function createConsoleViewService({
       const op = cleanOperationId(payload.operationId);
       const saved = storedOperation(state, op);
       if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prev };
-      const sameFish = Object.values(state.views).filter((view) => !view.removedAt && view.target?.workspaceId === canonical.workspaceId);
+      if (typeof payload.individualId === 'string' && !state.fish[payload.individualId]) return fail('fish-not-found');
+      const fishId = typeof payload.individualId === 'string' && state.fish[payload.individualId]
+        ? payload.individualId : fishIdForTarget(state, canonical);
+      const sameFish = Object.values(state.views).filter((view) => !view.removedAt
+        && view.target?.workspaceId === canonical.workspaceId && view.fishId === fishId);
       if (sameFish.length > 0 && payload.sameFishConfirmed !== true) {
         return fail('duplicate-fish', {
           duplicate: true,
@@ -793,7 +867,7 @@ export function createConsoleViewService({
           })),
         });
       }
-      const view = makeView(state, canonical, { origin: { kind: payload.origin ?? 'created' } });
+      const view = makeView(state, canonical, { origin: { kind: payload.origin ?? 'created' }, fishId });
       if (labelCheck.value.label !== undefined) view.label = labelCheck.value.label;
       state.views[view.viewId] = view;
       state.preferences.lastSelectedViewId = view.viewId;
@@ -1173,6 +1247,7 @@ export function createConsoleViewService({
     if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? 'target-invalid' });
     const canonical = canonicalTarget(verified, checked.value);
     const oldTarget = clone(view.target);
+    const resolvedFishId = fishIdForTarget(state, canonical);
     let tasks = [];
     if (typeof listTasks === 'function') {
       try { tasks = safeTaskList(await listTasks({ previous: oldTarget, next: canonical })); } catch { tasks = []; }
@@ -1182,6 +1257,7 @@ export function createConsoleViewService({
     previews.set(previewId, {
       kind: 'rebind', previewId, expiresAtUtcMs, viewId: view.viewId,
       oldTarget, newTarget: canonical, targetRevision: view.targetRevision,
+      individualId: resolvedFishId,
       directoryRevision: state.directoryRevision, tasks, verifiedTarget: {
         workspaceId: verified.verified.workspaceId, workspaceName: verified.verified.workspaceName,
         sessionId: verified.verified.sessionId ?? null, sessionLabel: verified.verified.sessionLabel ?? null,
@@ -1191,6 +1267,7 @@ export function createConsoleViewService({
       ok: true, previewId, expiresAtUtcMs, viewId: view.viewId, number: view.number,
       label: view.label ?? state.fish[view.fishId]?.label ?? defaultLabel(view, 'zh'),
       oldTarget, newTarget: canonical, target: previews.get(previewId).verifiedTarget,
+      individualId: resolvedFishId,
       targetRevision: view.targetRevision, directoryRevision: state.directoryRevision,
       tasks, noAutomaticAction: {
         dataDeleted: false, dataMoved: false, authorizationGranted: false,
@@ -1229,8 +1306,10 @@ export function createConsoleViewService({
       const previousRevision = state.directoryRevision;
       view.target = clone(preview.newTarget);
       view.targetRevision += 1;
-      view.fishId = fishIdForWorkspace(view.target.workspaceId);
-      ensureFish(state, view.target.workspaceId, verified.verified.workspaceName ?? null);
+      const resolvedFishId = typeof preview.individualId === 'string' && state.fish[preview.individualId]
+        ? preview.individualId : fishIdForTarget(state, view.target);
+      view.fishId = resolvedFishId;
+      ensureFish(state, view.target.workspaceId, verified.verified.workspaceName ?? null, resolvedFishId);
       enterFish(state, view.target.workspaceId, view.target.sessionId ?? null);
       previews.delete(preview.previewId);
       return await persist(state, previousRevision, {
@@ -1285,6 +1364,187 @@ export function createConsoleViewService({
         ok: true, changed: true, view: viewSummary(view, state, new Set(), fail('target-missing')),
         action: 'view-unbound-only', tasksStopped: 0, dataDeleted: 0,
       }, { operationId: cleanOperationId(payload.operationId), method: 'console.unbindApply' });
+    });
+  }
+
+  async function createIndividual(payload = {}) {
+    const checked = cleanDisplayPatch({
+      ...(payload.label !== undefined ? { label: payload.label } : {}),
+      ...(payload.color !== undefined ? { color: payload.color } : {}),
+      ...(payload.avatar !== undefined ? { avatar: payload.avatar } : {}),
+      ...(payload.emoji !== undefined ? { emoji: payload.emoji } : {}),
+    });
+    if (!checked.ok) return checked;
+    // 4.16.1 validates every fish.workspaceId as a string. An individual is
+    // not owned by a workspace, so use the empty string instead of null; this
+    // keeps console-views.json readable by the previous release.
+    const workspaceId = typeof payload.workspaceId === 'string' && payload.workspaceId ? payload.workspaceId : '';
+    return serialized(async () => {
+      const read = await guarded(payload.expectedDirectoryRevision);
+      if (!read.ok) return read;
+      const state = read.state;
+      const prev = state.directoryRevision;
+      const op = cleanOperationId(payload.operationId);
+      const saved = storedOperation(state, op);
+      if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prev };
+      const fishId = `fish_${hashHex(randomUUID(), 32)}`;
+      const fish = {
+        fishId, workspaceId,
+        workspaceNameHint: typeof payload.workspaceNameHint === 'string' ? payload.workspaceNameHint.slice(0, 120) : null,
+        label: checked.value.label ?? null, color: checked.value.color ?? null,
+        avatar: checked.value.avatar ?? null, emoji: checked.value.emoji ?? null,
+        addedAt: stamp(), origin: { kind: 'created-individual' },
+      };
+      state.fish[fishId] = fish;
+      return await persist(state, prev, {
+        ok: true, changed: true, individual: fishSummary(fish),
+      }, { operationId: op, method: 'console.createIndividual' });
+    });
+  }
+
+  async function setIndividualDisplay(payload = {}) {
+    const checked = cleanDisplayPatch({
+      ...(payload.label !== undefined ? { label: payload.label } : {}),
+      ...(payload.color !== undefined ? { color: payload.color } : {}),
+      ...(payload.avatar !== undefined ? { avatar: payload.avatar } : {}),
+      ...(payload.emoji !== undefined ? { emoji: payload.emoji } : {}),
+    });
+    if (!checked.ok) return checked;
+    return serialized(async () => {
+      const read = await guarded(payload.expectedDirectoryRevision);
+      if (!read.ok) return read;
+      const state = read.state;
+      const prev = state.directoryRevision;
+      const fish = state.fish[payload.individualId];
+      if (!fish) return fail('fish-not-found');
+      for (const field of CONSOLE_DISPLAY_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(checked.value, field)) fish[field] = checked.value[field];
+      }
+      return await persist(state, prev, {
+        ok: true, changed: true, individual: fishSummary(fish),
+      }, { operationId: cleanOperationId(payload.operationId), method: 'console.setIndividualDisplay' });
+    });
+  }
+
+  async function bindChannelPreview(payload = {}) {
+    const individualId = payload.individualId;
+    if (typeof individualId !== 'string' || !FISH_ID.test(individualId)) return fail('fish-not-found');
+    const checked = cleanTarget(payload.target ?? {});
+    if (!checked.ok) return checked;
+    const read = await readWithMigration();
+    if (!read.ok) return read;
+    const state = read.state;
+    if (!state.fish[individualId]) return fail('fish-not-found');
+    let verified;
+    try { verified = await verifyTarget(checked.value); }
+    catch { verified = fail('target-verification-unavailable'); }
+    if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? 'target-invalid' });
+    const canonical = canonicalTarget(verified, checked.value);
+    if (!canonical.sessionId) return fail('session-required');
+    const key = channelKey(canonical.workspaceId, canonical.sessionId);
+    const existing = state.channels[key] ?? null;
+    const conflict = existing && existing.status === 'active' && existing.individualId !== individualId;
+    const previewId = newId('bnd');
+    const expiresAtUtcMs = now() + PREVIEW_TTL_MS;
+    previews.set(previewId, {
+      kind: 'bind-channel', previewId, expiresAtUtcMs, individualId, target: canonical,
+      directoryRevision: state.directoryRevision, previous: existing ? clone(existing) : null,
+      conflict: Boolean(conflict),
+    });
+    return {
+      ok: true, previewId, expiresAtUtcMs, individualId, target: canonical,
+      existing: existing ? channelView(existing, state) : null,
+      conflict: Boolean(conflict),
+      conflictKind: conflict ? 'channel-bound-to-other-individual' : null,
+      requiresReassignConfirmation: Boolean(conflict),
+      directoryRevision: state.directoryRevision,
+      dataMoved: false, dataDeleted: false, authorizationGranted: false, tasksChanged: false,
+      notice: 'Binding a session to an individual routes only this session\'s display and per-individual settings. Records, grants and background tasks keep their own scopes and are not moved or duplicated.',
+    };
+  }
+
+  async function bindChannelApply(payload = {}) {
+    return serialized(async () => {
+      const preview = previews.get(payload.previewId);
+      if (!preview || preview.kind !== 'bind-channel') return fail('preview-not-found');
+      if (now() > preview.expiresAtUtcMs) { previews.delete(preview.previewId); return fail('preview-expired'); }
+      const read = await guarded(preview.directoryRevision);
+      if (!read.ok) {
+        previews.delete(preview.previewId);
+        return read.code === 'stale-directory' ? fail('preview-stale', { reason: 'directory-changed' }) : read;
+      }
+      const state = read.state;
+      if (!state.fish[preview.individualId]) {
+        previews.delete(preview.previewId);
+        return fail('fish-not-found');
+      }
+      const key = channelKey(preview.target.workspaceId, preview.target.sessionId);
+      const existing = state.channels[key] ?? null;
+      if (existing && existing.status === 'active' && existing.individualId !== preview.individualId && payload.reassignConfirmed !== true) {
+        return fail('channel-bound-to-other-individual', {
+          channel: channelView(existing, state), requiresReassignConfirmation: true,
+        });
+      }
+      if (existing && existing.status === 'active' && existing.individualId === preview.individualId) {
+        previews.delete(preview.previewId);
+        return { ok: true, changed: false, channel: channelView(existing, state), directoryRevision: state.directoryRevision };
+      }
+      const previousRevision = state.directoryRevision;
+      const at = stamp();
+      const previousBindings = Array.isArray(existing?.previousBindings) ? existing.previousBindings.slice(-9) : [];
+      if (existing) previousBindings.push({
+        individualId: existing.individualId, status: existing.status,
+        unboundAt: existing.status === 'unbound' ? (existing.updatedAt ?? null) : null, replacedAt: at,
+      });
+      const channel = {
+        channelId: existing?.channelId ?? newId('ch'),
+        workspaceId: preview.target.workspaceId, sessionId: preview.target.sessionId,
+        individualId: preview.individualId, status: 'active',
+        source: typeof payload.source === 'string' && payload.source ? payload.source.slice(0, 64) : 'owner-confirmed',
+        createdAt: existing?.createdAt ?? at, updatedAt: at,
+        revision: (existing?.revision ?? 0) + 1, previousBindings,
+      };
+      state.channels[key] = channel;
+      let viewsUpdated = 0;
+      for (const view of Object.values(state.views)) {
+        if (view.removedAt || !view.target) continue;
+        if (view.target.workspaceId !== channel.workspaceId) continue;
+        if ((view.target.sessionId ?? null) !== channel.sessionId) continue;
+        if (view.fishId !== preview.individualId) { view.fishId = preview.individualId; viewsUpdated += 1; }
+      }
+      previews.delete(preview.previewId);
+      return await persist(state, previousRevision, {
+        ok: true, changed: true, channel: channelView(channel, state),
+        previous: existing ? channelView(existing, state) : null,
+        viewsUpdated,
+        dataMoved: false, dataDeleted: false, tasksChanged: false,
+      }, { operationId: cleanOperationId(payload.operationId), method: 'console.bindChannelApply' });
+    });
+  }
+
+  async function unbindChannel(payload = {}) {
+    const target = cleanTarget(payload.target ?? payload);
+    if (!target.ok) return target;
+    if (!target.value.sessionId) return fail('session-required');
+    return serialized(async () => {
+      const read = await guarded(payload.expectedDirectoryRevision);
+      if (!read.ok) return read;
+      const state = read.state;
+      const key = channelKey(target.value.workspaceId, target.value.sessionId);
+      const channel = state.channels[key];
+      if (!channel) return fail('channel-not-found');
+      if (channel.status !== 'active') {
+        return { ok: true, changed: false, channel: channelView(channel, state), directoryRevision: state.directoryRevision };
+      }
+      const previousRevision = state.directoryRevision;
+      channel.status = 'unbound';
+      channel.updatedAt = stamp();
+      channel.revision = (channel.revision ?? 0) + 1;
+      return await persist(state, previousRevision, {
+        ok: true, changed: true, channel: channelView(channel, state),
+        dataMoved: false, dataDeleted: false, tasksStopped: false,
+        note: 'channel-unbound-only-records-kept',
+      }, { operationId: cleanOperationId(payload.operationId), method: 'console.unbindChannel' });
     });
   }
 
@@ -1852,6 +2112,11 @@ export function createConsoleViewService({
     rebindApply,
     unbindPreview,
     unbindApply,
+    createIndividual,
+    setIndividualDisplay,
+    bindChannelPreview,
+    bindChannelApply,
+    unbindChannel,
     proposeDisplay,
     decideProposal,
     setDisplayGrant,

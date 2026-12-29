@@ -1738,6 +1738,10 @@ function normalizeMigrations(migrations) {
       apply: migration.apply,
       declaredChanges: normalizeDeclaredChanges(migration.declaredChanges),
       label: typeof migration.label === 'string' ? migration.label : null,
+      // Only an explicitly declared idempotent step may be retried after an
+      // interrupted attempt whose write already changed data. The step itself
+      // must verify its on-disk record and turn a completed retry into a no-op.
+      idempotent: migration.idempotent === true,
     };
   });
 }
@@ -2003,7 +2007,8 @@ function continueJournal(ctx, options, pre, journal, specs, openDatabase, resume
     const noDataChanged = preVerify.summary.changedEntries === 0 && preVerify.summary.addedEntries === 0
       && preVerify.summary.missingEntries === 0 && preVerify.summary.unknownEntries === 0
       && preVerify.summary.authChanges === 0;
-    if (!noDataChanged) {
+    const allIdempotent = uncertainSteps.every((step) => specs.map.get(step.id)?.idempotent === true);
+    if (!noDataChanged && !allIdempotent) {
       journal.state = UPGRADE_JOURNAL_STATES.BLOCKED;
       journal.failure = {
         step: uncertainSteps[0].id, code: 'interrupted-migration-needs-review', retryable: false,

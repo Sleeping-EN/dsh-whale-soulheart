@@ -9,13 +9,13 @@
 
 Soulheart（心海）是以 DSH 原生插件为核心的本地优先陪伴连续性方案：让作息、心情、日记、记忆与日常记录有处安放，每次写入都先预览、由你确认。
 
-简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.16/4.16.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
+简体中文 · [English](README.en.md)　｜　[安装指南](docs/4.16/4.16.1-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.1
 ```
 
-当前公开稳定版 **4.16.0**（2026-12-29） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.16.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.16.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.16.0 Release Notes](docs/4.16/4.16.0-release-notes.md)
+当前公开稳定版 **4.16.1**（2026-12-30） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.16.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.16.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.16.1 Release Notes](docs/4.16/4.16.1-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -29,7 +29,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.0
 
 ![Soulheart 4.2.2 作息页的只读预测：23:00–07:00 静默，自 22:30 起每 60 分钟；18:46 时下一次预计心跳为 22:30](.github/assets/readme/soulheart-routine-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 4.16.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 4.16.1 用户指南为准。
 
 </details>
 
@@ -38,7 +38,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.0
 
 ![Soulheart 4.3.1 的 C 心情页：上下分区展示用户自述与 Agent 自身模拟状态，包含记录修订、衰减贡献和事件](.github/assets/readme/soulheart-mood-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 4.16.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 4.16.1 用户指南为准。
 
 </details>
 
@@ -49,9 +49,9 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@4.16.0
 
 请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。要继续为当前这条鱼接入吗？
 
-把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 4.16.0**（英文界面为 **Stable · 4.16.0**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[4.16.0 用户指南](docs/4.16/4.16.0-user-guide.md)。
+把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 4.16.1**（英文界面为 **Stable · 4.16.1**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[4.16.1 用户指南](docs/4.16/4.16.1-user-guide.md)。
 
-DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保留支持但未重跑，其他 0.4 版本不在声明内。真实 Host/UI 验证范围与未验证项见 [4.16.0 验证记录](docs/4.16/4.16.0-verification.md)。
+DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保留支持但未重跑，其他 0.4 版本不在声明内。真实 Host/UI 验证范围与未验证项见 [4.16.1 验证记录](docs/4.16/4.16.1-verification.md)。
 
 ### 在 DSH 里使用文档版
 
@@ -59,7 +59,7 @@ DSH 兼容范围保持 **0.3.0-rc.4 / 0.3.0-rc.5** 与 **0.4.0-rc.1**；rc.4 保
 
 ### 可选的本地文件工具
 
-准备 Node.js 22 或更高版本；需要时下载 [v4.16.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.16.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本；需要时下载 [v4.16.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v4.16.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -74,6 +74,13 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 **实现阶段**：A、C、F、I 已实现；B、D、E、G、H、J 部分实现。实现阶段不等于启用、授权或正在运行；完整阶段、入口、默认值、授权与限制见 [A–J 模块状态](docs/a-h-module-status.md)。
 
 **工作区与会话**：F、G、H、J、自主生活、B/D/E 等使用你明确确认的已登记工作区和必要会话；选择只是定位，不是授权，失效后需要重新确认。
+
+### 界面、升级与工具加载
+
+- **六个一级入口**：总览、总控台、日常生活、自主互动、记忆与成长、设置；旧页面 ID 保留在“全部入口”和当前组的二级页。简洁/专业模式与隐藏导航/卡片只是显示偏好，不会停掉活动或撤销授权。
+- **总控台与集中授权**：当前个体、影响范围、运行状态、异常、待确认、一键暂停/恢复与许愿集中显示。一键暂停只覆盖当前视图可核实的 G 主动沟通、G 联系通道与匹配会话的 J 学习方向，不暂停安装级心跳；集中授权列出本地对象、用途、范围、期限、状态与撤销入口，G 策略仍在 G 页使用既有预览/确认。
+- **升级沿用与备份恢复**：启动前保存一致性快照与安装标记，再打开数据库；没有可靠版本记录时标为 unknown，重复启动不重复导入或建任务。备份恢复页分开显示首次检查、最近检查和后台服务状态；启动失败保留模块与错误码，不能安全在线重试时提示重启 DSH 后回读。本版不内置业务结构迁移，也不会自动用旧快照覆盖新版数据。
+- **更新与工具加载**：更新只通过 Host 正式插件管理能力，手动检查、预览、确认后执行；离线、超时、版本未知不称“已最新”。DSH 0.4 上 71 个原有工具进入按 Agent 的按需注册表，常驻仅 loader；加载不授予权限、不绕过审批或 `tools.restrict`。没有 `include` 的宿主保留全量回退。
 
 ### 多鱼总览与个体控制台
 
@@ -101,7 +108,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 ### 本地提醒与共同边界
 
 - **G 主动联系**：主动联系默认关闭，须单独授权；可在插件内本地提醒中心显示已授权的 F 定时回顾、J 学习分享候选与 E 日期节点，也可通过 DSH 公共 Host Agent API 向已确认绑定的会话写入带插件来源的 user-role 上下文/回合触发的原生会话通知并唤醒目标 Agent。它不是助手回复或人类输入；`flush` 仅证明收件箱持久化，无已读回执、无撤回保证，目标回复仍需目标模型；普通分享/联系路径采用统一仲裁，明确委托的 F 定时回顾与到期 E 日期提醒使用独立 protected 用量；QQ、微信、飞书等外部通道不接入。
-- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权；本版不新增 K 模块、第二调度器或全局业务账本。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；真实模型措辞、跨会话采样与真实上下文压缩尚未验证；实机范围与未验证项详见 [4.16.0 验证记录](docs/4.16/4.16.0-verification.md)。
+- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权；本版不新增 K 模块、第二调度器或全局业务账本。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；真实模型措辞、跨会话采样与真实上下文压缩尚未验证；实机范围与未验证项详见 [4.16.1 验证记录](docs/4.16/4.16.1-verification.md)。
 - **路线与协议**：后续方向见[发展路线](ROADMAP.md)，模块与共享字段见[开放协议](protocol/README.md)；历史版本与完整变更见 [CHANGELOG.md](CHANGELOG.md) 和[文档目录](docs/README.md)。
 
 <!-- soulheart:module-status:v1
@@ -142,7 +149,3 @@ J=partial
 **署名**：晟恩 — Project Planner；大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer；Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor。
 
 [MIT License](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · Copyright © 2026 晟恩 · [完整署名与致谢](docs/credits.md)
-
-<!-- candidate-status:start -->
-> **开发状态：4.16.1 尚未正式发布。** 本地候选聚焦升级后沿用原设置、六组导航、总控台、集中授权、Host 更新入口与按需工具加载。上面的安装、Release/npm 与用户指南入口仍指向当前公开稳定版 4.16.0；候选说明与[验证记录](docs/4.16/4.16.1-verification.md)只用于本地复审，不作为稳定版安装承诺。
-<!-- candidate-status:end -->

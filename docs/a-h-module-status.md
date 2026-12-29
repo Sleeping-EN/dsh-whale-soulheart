@@ -1,6 +1,6 @@
 # Soulheart A–J 模块状态
 
-**当前公开稳定版：4.16.0（2026-12-29，已正式发布）；上一正式版：4.15.0。** 本页描述 4.16.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
+**当前公开稳定版：4.16.1（2026-12-30，已正式发布）；上一正式版：4.16.0。** 本页描述 4.16.1 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -44,6 +44,8 @@ J=partial
 **4.15.0 的共同变更：** 多鱼控制台新增独立视图目录（`console-views.json`），标签只保存展示与视图布局，前台目标由 Host 核实并按视图/目标修订验证；后台心跳、G 联系机会与自主生活继续使用各自原授权目标，不由当前视图或 Host 默认工作区决定。A–J 模块实现阶段不变，不新增 K、第二调度器或全局业务账本。旧布局只读迁移为「总览-1」或保留为待确认记录；失效视图清空旧正文但保留名称与布局。详细证据见 [4.15.0 验证记录](4.15/4.15.0-verification.md)。
 
 **4.16.0 正式版的共同变更：** H 按 Q575–Q600 增加旧记录 origin/未知字段/原始记录保留、多时间、可解释可关闭的历史权重映射、独立置顶/保护/锁定与情绪、策略约束的自主候选与有依据加强、复用 A 机会的幂等回顾、独立授权上下文、显式多提供者接管，以及 Q600/P000 开放档案与离线重建。所有自动能力默认关闭，策略与 grant 分离；不新建 K、第二调度器或全局业务账本，不改变 A/C/D/E/F/G/I/J 职责，不自动迁移真实私人记忆。R2-06 的 71 个工具全量注册与每请求请求体开销尚未解决，已列入 4.16.1 优先治理。详情与边界见 [4.16.0 用户指南](4.16/4.16.0-user-guide.md)、[迁出指南](4.16/4.16.0-exit-guide.md) 与 [验证记录](4.16/4.16.0-verification.md)。
+
+**4.16.1 正式版的共同变更：** 启动前保存升级快照与安装标记，重复启动不重复导入；新增六个一级入口与总控台、集中授权、Host 手动更新入口、备份恢复分开状态、简洁/专业模式与静态功能搜索；DSH 0.4 上 71 个原有工具改为按 Agent 按需加载，并补齐 H 单条记录受众、F 空结果说明与 B/E/C 草案保留。A–J 模块实现阶段、账本、权限、调度、迁移与数据结构不变，不新增 K、第二调度器或全局业务账本。Q618 仍为 P000，作者手动走查与普通用户独立试用移至 5.0 正式发布前；真实模型、QQ、审批弹窗、更新网络、Desktop、非 Windows 与长期运行仍未验证。详情见 [4.16.1 用户指南](4.16/4.16.1-user-guide.md) 与 [验证记录](4.16/4.16.1-verification.md)。
 
 **4.14.0 正式版的共同变更（历史）：** F、G、H、J、自主生活、B/D/E、个体连续性与集成路径使用用户明确确认的工作区/会话绑定；Host 不再猜默认目录或第一条记录，`workspace-selection.json` 只是定位记录，不是授权。切换工作区会清掉旧预览与缓存；I 不默认改变全局人设归属。
 
@@ -173,9 +175,10 @@ Dashboard 将 **实现、启用、授权、运行** 分开显示，四者是不�
 
 ## 相关文档
 
-- 4.16.0 正式版（当前版本）：[用户指南](4.16/4.16.0-user-guide.md) · [Release Notes](4.16/4.16.0-release-notes.md) · [验证记录](4.16/4.16.0-verification.md) · [迁出指南](4.16/4.16.0-exit-guide.md) · [Wiki 源快照](4.16/wiki-scope-and-status.md)
-- 4.15.0 上一正式版：[用户指南](4.15/4.15.0-user-guide.md) · [Release Notes](4.15/4.15.0-release-notes.md) · [验证记录](4.15/4.15.0-verification.md) · [Wiki 源快照](4.15/wiki-scope-and-status.md)
+- 4.16.1 正式版（当前版本）：[用户指南](4.16/4.16.1-user-guide.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [验证记录](4.16/4.16.1-verification.md) · [Wiki 源快照](4.16/wiki-4.16.1-scope-and-status.md)
+- 4.16.0 上一正式版：[用户指南](4.16/4.16.0-user-guide.md) · [Release Notes](4.16/4.16.0-release-notes.md) · [验证记录](4.16/4.16.0-verification.md) · [迁出指南](4.16/4.16.0-exit-guide.md) · [Wiki 源快照](4.16/wiki-scope-and-status.md)
+- 4.15.0 正式版：[用户指南](4.15/4.15.0-user-guide.md) · [Release Notes](4.15/4.15.0-release-notes.md) · [验证记录](4.15/4.15.0-verification.md) · [Wiki 源快照](4.15/wiki-scope-and-status.md)
 - 4.14.0 正式版：[用户指南](4.14/4.14.0-user-guide.md) · [Release Notes](4.14/4.14.0-release-notes.md) · [验证记录](4.14/4.14.0-verification.md) · [Wiki 源快照](4.14/wiki-scope-and-status.md)
 - [4.13.0 用户指南](4.13/4.13.0-user-guide.md) · [Release Notes](4.13/4.13.0-release-notes.md) · [验证记录](4.13/4.13.0-verification.md)
-- [当前 Wiki 源快照](4.16/wiki-scope-and-status.md)
+- [当前 Wiki 源快照](4.16/wiki-4.16.1-scope-and-status.md)
 - 历史资料：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（4.4.1 不改变模块阶段）

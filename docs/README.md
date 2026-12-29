@@ -1,14 +1,12 @@
 # Soulheart 文档导航
 
-**当前公开稳定版：4.16.0（2026-12-29，已正式发布）。** 上一正式版：4.15.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.15.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
-
-> **4.16.1 尚未正式发布（本地候选）。** 候选说明仅用于本地复审，不改变上面的公开稳定版入口：[4.16.1 用户指南](4.16/4.16.1-user-guide.md) · [English](4.16/4.16.1-user-guide.en.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [English](4.16/4.16.1-release-notes.en.md) · [验证记录](4.16/4.16.1-verification.md) · [English](4.16/4.16.1-verification.en.md) · [Wiki 源稿](4.16/wiki-4.16.1-scope-and-status.md)。
+**当前公开稳定版：4.16.1（2026-12-30，已正式发布）。** 上一正式版：4.16.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.16.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
 ## 快速开始
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。
-- [4.16.0 用户指南（当前版本）](4.16/4.16.0-user-guide.md) · [English](4.16/4.16.0-user-guide.en.md) — H 4.16 策略、作用域授权、上下文、自主候选/加强、保护、显式接管、界面修复与安全边界。
-- [4.16.0 Release Notes](4.16/4.16.0-release-notes.md) · [English](4.16/4.16.0-release-notes.en.md) · [验证记录](4.16/4.16.0-verification.md) · [English](4.16/4.16.0-verification.en.md) — 本版变化、R1/R2 修复、性能专项、证据与已披露限制。
+- [4.16.1 用户指南（当前版本）](4.16/4.16.1-user-guide.md) · [English](4.16/4.16.1-user-guide.en.md) — 升级沿用、六组导航与总控台、集中授权、更新、备份恢复、工具按需加载与安全边界。
+- [4.16.1 Release Notes](4.16/4.16.1-release-notes.md) · [English](4.16/4.16.1-release-notes.en.md) · [验证记录](4.16/4.16.1-verification.md) · [English](4.16/4.16.1-verification.en.md) — 本版变化、R1/R2 修复、证据与已披露限制。
 - [4.16.0 迁出指南](4.16/4.16.0-exit-guide.md) · [English](4.16/4.16.0-exit-guide.en.md) — Q600/P000 开放档案格式、离线读取、干净目录重建和差异对账。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 已声明版本、实测范围与平台边界。
 - [A–J 模块状态](a-h-module-status.md) — 实现阶段、真实授权、入口、默认值与限制。
@@ -30,16 +28,17 @@
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
-- [Wiki 源快照（4.16.0）](4.16/wiki-scope-and-status.md) — 已随正式发布同步远端 Wiki；[4.15.0 公开快照](4.15/wiki-scope-and-status.md) 保留为历史来源。
+- [Wiki 源快照（4.16.1）](4.16/wiki-4.16.1-scope-and-status.md) — 已随 4.16.1 正式发布同步远端 Wiki；[4.16.0 快照](4.16/wiki-scope-and-status.md) 与更早公开快照保留为历史来源。
 - 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
 
 ## 历史版本
 
 <details>
-<summary>展开 4.15.0 及更早的指南、Release Notes 与验证记录（按版本从新到旧）</summary>
+<summary>展开 4.16.0 及更早的指南、Release Notes 与验证记录（按版本从新到旧）</summary>
 
 | 版本 | 用户指南 | Release Notes | 验证记录 |
 | --- | --- | --- | --- |
+| 4.16.0 | [中](4.16/4.16.0-user-guide.md) · [EN](4.16/4.16.0-user-guide.en.md) | [中](4.16/4.16.0-release-notes.md) · [EN](4.16/4.16.0-release-notes.en.md) | [中](4.16/4.16.0-verification.md) · [EN](4.16/4.16.0-verification.en.md) |
 | 4.15.0 | [中](4.15/4.15.0-user-guide.md) · [EN](4.15/4.15.0-user-guide.en.md) | [中](4.15/4.15.0-release-notes.md) · [EN](4.15/4.15.0-release-notes.en.md) | [中](4.15/4.15.0-verification.md) · [EN](4.15/4.15.0-verification.en.md) |
 | 4.14.0 | [中](4.14/4.14.0-user-guide.md) · [EN](4.14/4.14.0-user-guide.en.md) | [中](4.14/4.14.0-release-notes.md) · [EN](4.14/4.14.0-release-notes.en.md) | [中](4.14/4.14.0-verification.md) · [EN](4.14/4.14.0-verification.en.md) |
 | 4.13.0 | [中](4.13/4.13.0-user-guide.md) · [EN](4.13/4.13.0-user-guide.en.md) | [中](4.13/4.13.0-release-notes.md) · [EN](4.13/4.13.0-release-notes.en.md) | [中](4.13/4.13.0-verification.md) · [EN](4.13/4.13.0-verification.en.md) |

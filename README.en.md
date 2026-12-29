@@ -15,7 +15,7 @@ English · [简体中文](README.md)　｜　[Installation guide](docs/4.15/4.15
 dsh plugin --profile <profile> add dsh-whale-soulheart@4.15.0
 ```
 
-Current version **4.15.0** (local pending review, not published) (2026-12-29) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.15.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.15.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.15.0 Release Notes](docs/4.15/4.15.0-release-notes.en.md)
+Current public stable **4.15.0** (2026-12-29) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.15.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.15.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.15.0 Release Notes](docs/4.15/4.15.0-release-notes.en.md)
 
 <!-- readme:section experience -->
 ## Starting with one heartbeat

@@ -15,7 +15,7 @@ Soulheart（心海）是以 DSH 原生插件为核心的本地优先陪伴连续
 dsh plugin --profile <profile> add dsh-whale-soulheart@4.15.0
 ```
 
-当前版本 **4.15.0**（本地待审，未发布）（2026-12-29） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.15.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.15.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.15.0 Release Notes](docs/4.15/4.15.0-release-notes.md)
+当前公开稳定版 **4.15.0**（2026-12-29） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v4.15.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/4.15.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [4.15.0 Release Notes](docs/4.15/4.15.0-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始

@@ -2,11 +2,11 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留当前正式化版本 **4.15.0**（本地待审，未发布）、上一正式版 **4.14.0**、更早正式版 **4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留当前正式版 **4.15.0**、上一正式版 **4.14.0**、更早正式版 **4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
 ## [4.15.0] - 2026-12-29
 
-> **本地正式化准备文本，交接状态：本地待审，未发布。** 本版为多鱼管理与个体控制台（Q511–Q536）；没有 push、合并 main、Tag、npm 发布、GitHub Release 或远端 Wiki 同步。详细证据见 [4.15.0 验证记录](docs/4.15/4.15.0-verification.md) 与本地面审压缩包。
+> **已正式发布。** 本版为多鱼管理与个体控制台（Q511–Q536）。正式发布经负责人授权；最终发布包与公开制品核验记录在包外最终发布回执。功能 QA、R1 与 R2 定向修复结果见 [4.15.0 验证记录](docs/4.15/4.15.0-verification.md)。
 
 ### Added
 

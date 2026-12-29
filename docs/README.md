@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**当前版本：4.15.0（2026-12-29；本地待审，未发布）。** 上一正式版：4.14.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.14.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式化版本。
+**当前公开稳定版：4.15.0（2026-12-29）。** 上一公开稳定版：4.14.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.14.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式化版本。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
-- [Wiki 当前快照（4.15.0）](4.15/wiki-scope-and-status.md) — 仓库内 Wiki 源快照；远端未同步，交接状态为本地待审、未发布，历史版本快照保留在各自版本目录。
+- [Wiki 当前快照（4.15.0）](4.15/wiki-scope-and-status.md) — 仓库内 Wiki 源快照；远端 Wiki 同步记录见包外最终发布回执，历史版本快照保留在各自版本目录。
 - 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
 
 ## 历史版本

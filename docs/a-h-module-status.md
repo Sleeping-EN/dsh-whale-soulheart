@@ -1,6 +1,6 @@
 # Soulheart A–J 模块状态
 
-**当前版本：4.15.0（2026-12-29；本地待审，未发布）；上一正式版：4.14.0。** 本页描述当前正式化版本的模块实现阶段、入口、默认值、授权与边界。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
+**当前版本：4.15.0（2026-12-29，已正式发布）；上一正式版：4.14.0。** 本页描述当前正式化版本的模块实现阶段、入口、默认值、授权与边界。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
 
 <!-- soulheart:module-status:v1
 A=implemented

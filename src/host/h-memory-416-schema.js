@@ -14,7 +14,8 @@ export const H416_TABLES = Object.freeze([
   'h416_events', 'h416_understandings', 'h416_conflicts', 'h416_providers',
   'h416_provider_primary',
   'h416_event_groups', 'h416_event_members',
-  'h416_takeover_events', 'h416_takeover_baseline', 'h416_preauth', 'h416_context_audit', 'h416_usage', 'h416_archive_imports',
+  'h416_takeover_events', 'h416_takeover_baseline', 'h416_takeover_deleted', 'h416_preauth', 'h416_context_audit',
+  'h416_usage', 'h416_archive_imports',
 ]);
 
 const DDL_416 = `
@@ -189,6 +190,14 @@ CREATE TABLE IF NOT EXISTS h416_takeover_baseline (
   PRIMARY KEY (workspace_id, memory_id)
 );
 CREATE INDEX IF NOT EXISTS idx_h416_takeover_baseline_event ON h416_takeover_baseline(workspace_id, takeover_event_id);
+CREATE TABLE IF NOT EXISTS h416_takeover_deleted (
+  workspace_id TEXT NOT NULL,
+  memory_id TEXT NOT NULL,
+  takeover_event_id TEXT NOT NULL,
+  deleted_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, memory_id)
+);
+CREATE INDEX IF NOT EXISTS idx_h416_takeover_deleted_event ON h416_takeover_deleted(workspace_id, takeover_event_id);
 CREATE TABLE IF NOT EXISTS h416_preauth (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
@@ -239,7 +248,14 @@ export function ensureHMemory416Schema(db) {
 }
 
 /** Remove every extension row that contains or identifies a deleted memory. */
-export function purgeHMemory416ForMemory(db, memoryId) {
+export function purgeHMemory416ForMemory(db, memoryId, deletedAt = new Date().toISOString()) {
+  const baseline = db.prepare('SELECT workspace_id,takeover_event_id FROM h416_takeover_baseline WHERE memory_id=?').get(memoryId);
+  if (baseline) {
+    // Keep only the opaque deletion identifier against the takeover baseline.
+    // No text, excerpt, subject/person or source locator is retained here.
+    db.prepare(`INSERT OR REPLACE INTO h416_takeover_deleted(workspace_id,memory_id,takeover_event_id,deleted_at)
+      VALUES (?,?,?,?)`).run(baseline.workspace_id, memoryId, baseline.takeover_event_id, deletedAt);
+  }
   db.prepare('DELETE FROM h416_memory_meta WHERE memory_id=?').run(memoryId);
   db.prepare('DELETE FROM h416_times WHERE memory_id=?').run(memoryId);
   db.prepare('DELETE FROM h416_weights WHERE memory_id=?').run(memoryId);

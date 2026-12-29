@@ -105,7 +105,7 @@ test('H panel scope effect clears detail, results, previews and synthesis select
 
 test('H panel preserves existing search/detail/add/confirm/archive/delete/export/legacy/grant flows', () => {
   for (const method of ['h.view', 'h.search', 'h.detail', 'h.add', 'h.confirm', 'h.archive', 'h.deletePreview',
-    'h.delete', 'h.export', 'h.importPreview', 'h.importApply', 'h.grantSession', 'h.legacyPreview',
+    'h.delete', 'h.export', 'h.importPreview', 'h.importApply', 'h.legacyPreview',
     'h.legacyApply', 'h.legacyUndoPreview', 'h.legacyUndoApply', 'h.legacyBatches', 'h.lock']) {
     assert.ok(panel.includes(`'${method}'`), `existing H flow missing: ${method}`);
   }
@@ -113,6 +113,8 @@ test('H panel preserves existing search/detail/add/confirm/archive/delete/export
   assert.ok(panel.includes('h.personAdd') && panel.includes('h.personRename') && panel.includes('h.personAliasAdd'));
   assert.ok(panel.includes('h.identityBind') && panel.includes('h.identityUnbind'));
   assert.ok(panel.includes('h.render'));
+  assert.ok(source.includes("'h416.grantSession'"), 'the explicit H 4.16 grant flow replaces the one-click broad grant');
+  assert.ok(source.includes("'soulheart-h416-grant-form'"));
 });
 
 test('H agent tools remain the three read-only tools; no new write tool was added by the H UI work', () => {

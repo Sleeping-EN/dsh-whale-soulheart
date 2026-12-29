@@ -485,6 +485,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   }
   function captureTakeoverBaseline(workspaceId, takeoverEventId, at, actor) {
     db.prepare('DELETE FROM h416_takeover_baseline WHERE workspace_id=?').run(workspaceId);
+    db.prepare('DELETE FROM h416_takeover_deleted WHERE workspace_id=?').run(workspaceId);
     const rows = db.prepare('SELECT id FROM memories WHERE scope_id=? ORDER BY id').all(workspaceId);
     const insert = db.prepare(`INSERT INTO h416_takeover_baseline(workspace_id,memory_id,takeover_event_id,
       snapshot_json,content_hash,captured_at,captured_by) VALUES (?,?,?,?,?,?,?)`);
@@ -739,12 +740,25 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     }
     for (const baselineRow of baselineRows) {
       if (seen.has(baselineRow.memory_id)) continue;
-      const before = safeJson(baselineRow.snapshot_json, null);
-      if (!before || typeof before !== 'object') continue;
-      changes.push({ memoryId: baselineRow.memory_id, kind: before.kind ?? null, status: 'removed',
-        subject: before.subject ?? null, change: 'removed', changedFields: ['removed'],
-        contentBefore: contentExcerpt(before.content), contentAfter: null, createdAt: null,
+      seen.add(baselineRow.memory_id);
+      changes.push({ memoryId: baselineRow.memory_id, kind: null, status: 'removed',
+        subject: null, change: 'removed', changedFields: ['removed'],
+        contentBefore: null, contentAfter: null, createdAt: null,
         updatedAt: baselineRow.captured_at, basis: basisFor(baselineRow, ['removed']) });
+    }
+    const markerRows = db.prepare(`SELECT memory_id,takeover_event_id,deleted_at FROM h416_takeover_deleted
+      WHERE workspace_id=? AND takeover_event_id=? ORDER BY memory_id`).all(workspaceId, event.id);
+    for (const marker of markerRows) {
+      if (seen.has(marker.memory_id)) continue;
+      const current = db.prepare('SELECT id FROM memories WHERE id=? AND scope_id=?').get(marker.memory_id, workspaceId);
+      if (current) continue;
+      seen.add(marker.memory_id);
+      changes.push({ memoryId: marker.memory_id, kind: null, status: 'removed', subject: null,
+        change: 'removed', changedFields: ['removed'], contentBefore: null, contentAfter: null,
+        createdAt: null, updatedAt: marker.deleted_at,
+        basis: { method: 'semantic-state-diff', baseline: { takeoverEventId: marker.takeover_event_id,
+          capturedAt: event.at, capturedBy: null }, changedFields: ['removed'],
+        note: 'H-side deletion only; no deleted content, subject or private source locator is retained. The old provider state is unknown and is not changed by H.' } });
     }
     changes.sort((left, right) => (changeOrder[left.change] ?? 9) - (changeOrder[right.change] ?? 9)
       || String(left.memoryId).localeCompare(String(right.memoryId)));
@@ -1072,12 +1086,13 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     }
     return lines.join('\n');
   }
-  function contextForSession(sessionId, query) {
-    const at = nowIso();
-    const empty = (outcome) => ({ ok: true, text: '', items: [], chars: 0, grants: [], outcome });
-    if (typeof sessionId !== 'string' || !sessionId || typeof query !== 'string' || !query.trim()) return empty('no-session-or-query');
+  // Cheap synchronous precheck for the prompt provider: it must be true before
+  // scanning the whole session history for the latest human message. It uses
+  // the same policy + active grant + purpose rules as contextForSession, so it
+  // can never authorize more than the real assembly would.
+  function eligibleContextGrants(sessionId) {
+    if (typeof sessionId !== 'string' || !sessionId) return [];
     const actor = `agent:${sessionId}`;
-    const contextAudience = `session:${sessionId}`;
     const grants = db.prepare("SELECT * FROM grants WHERE subject_id=? AND status='active' ORDER BY issued_at,id").all(actor)
       .filter((grant) => !grant.expires_at || Date.parse(grant.expires_at) > nowMs());
     const eligible = [];
@@ -1087,6 +1102,18 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       if (!store.grantAction(grant, 'context', p.contextPurpose)) continue;
       eligible.push({ grant, policy: p });
     }
+    return eligible;
+  }
+  function hasContextCandidate(sessionId) {
+    return eligibleContextGrants(sessionId).length > 0;
+  }
+  function contextForSession(sessionId, query) {
+    const at = nowIso();
+    const empty = (outcome) => ({ ok: true, text: '', items: [], chars: 0, grants: [], outcome });
+    if (typeof sessionId !== 'string' || !sessionId || typeof query !== 'string' || !query.trim()) return empty('no-session-or-query');
+    const actor = `agent:${sessionId}`;
+    const contextAudience = `session:${sessionId}`;
+    const eligible = eligibleContextGrants(sessionId);
     if (eligible.length === 0) return empty('no-context-policy-or-grant');
     const allItems = [];
     let anyGrant = false;
@@ -1247,7 +1274,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     schemaVersion: store.meta('h416_schema_version'),
     policy, setPolicy, detail, setProtection, setEventTime, setEmotionTags, setWeightMapping,
     onConfirmed, proposeCandidate, autonomousReinforce, onHeartbeatOpportunity,
-    recallMemory, contextForSession,
+    recallMemory, contextForSession, hasContextCandidate,
     providerStatus, preauthorizeTakeover, revokePreauthorization, observeProvider, takeoverPreview, takeoverApply,
     restorePreview, providerRestoreApply, recordReconciliation, markTakeoverSnapshotMismatch,
     currentPrimaryWrite, usableCopies,

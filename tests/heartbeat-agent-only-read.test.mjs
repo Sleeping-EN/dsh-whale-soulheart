@@ -28,7 +28,13 @@ test('Host heartbeat dynamic authorization reads only the C agent ledger while a
     const ctx = {
       get(name) {
         if (name === 'workingDirectory') return { defaultDirectory: dir, get: () => dir };
-        if (name === 'workspaceRegistry') return { resolveByPath: async (p) => path.resolve(p) === path.resolve(dir) ? { id: 'registry-ws', path: dir, title: 'Test workspace' } : null };
+        if (name === 'workspaceRegistry') return {
+          // R2-02 requires the Host to verify workspace ownership for a
+          // heartbeat session. This DSH 0.3-shaped fixture now exposes the
+          // registry list that carries sessionIds, as the real Host does.
+          list: () => [{ id: 'registry-ws', path: dir, title: 'Test workspace', sessionIds: ['session-a'] }],
+          resolveByPath: async (p) => path.resolve(p) === path.resolve(dir) ? { id: 'registry-ws', path: dir, title: 'Test workspace' } : null,
+        };
         if (name === 'sessions') return { list: () => [{ id: 'session-a' }], get: (id) => id === 'session-a' ? { id: 'session-a' } : undefined };
         if (name === 'timer') return { timeout: () => () => {} };
         return undefined;

@@ -421,6 +421,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'mood.eventRestore': '恢复事件',
     'mood.eventMeta': '事件 {id} · {status} · 修订 {rev}',
     'mood.settingsTitle': '客制化基线 / 强度 / 半衰期',
+    'mood.settingsShow': '展开 Agent 设置：基线 / 强度 / 半衰期',
+    'mood.settingsHide': '收起 Agent 设置',
     'mood.valence': '愉悦度',
     'mood.energy': '能量',
     'mood.tension': '紧绷度',
@@ -570,14 +572,39 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'routine.aheart.reason.session-check-mismatch': '会话校验与当前授权不匹配，心跳保持停止。',
     'routine.aheart.reason.generic': '原因：{reason}。',
     'routine.aheart.configScope': '配置范围：{zone}，{sleep} → {wake}',
-    'routine.aheart.sessionLabel': '绑定会话（来自宿主会话列表）',
+    'routine.aheart.sessionLabel': '绑定会话（来自 Host 可核实的会话候选）',
     'routine.aheart.intervalLabel': '心跳周期（分钟，1–1440）',
-    'routine.aheart.sessionHint': '会话 ID 由宿主提供，只读元数据；不读取消息正文。',
+    'routine.aheart.sessionHint': '候选来自 Host 当前可核实的会话与工作区归属；只读取会话 ID、活动/已保存状态与显示标签，不读取消息正文或会话标题。',
     'routine.aheart.noSessions': '宿主当前没有列出可用会话，暂时不能授权。',
-    'routine.aheart.sessionOption': '{id}（{kind}）',
+    'routine.aheart.noVerifiedSessions': 'Host 当前没有可核实的可绑定会话，暂时不能授权。',
+    'routine.aheart.sessionRequired': '请先从 Host 可核实的候选中明确选择一个会话。',
+    'routine.aheart.sessionChoose': '请选择可核实的会话（必选，不会默认第一条）',
+    'routine.aheart.sessionOption': '{workspace} · {name}（{kind}）',
+    'routine.aheart.sessionWorkspaceUnknown': '未命名工作区',
     'routine.aheart.sessionLive': '活动',
     'routine.aheart.sessionPersisted': '已保存',
     'routine.aheart.sessionUnknown': '可用性未明',
+    'routine.aheart.internalOnly': 'A 内部心跳只记录内部节律事件，不会向 QQ、群聊或任何会话发送对外发言，也不会唤醒 Agent 或调用模型；对外发言由 G 等单独授权管理。',
+    'routine.aheart.coexist': '既有闹钟、DSH 心跳或其他定时任务仍由宿主原功能管理；此授权不会创建、接管、停用或修改它们。',
+    'routine.aheart.sessionNoCandidatesHelp': '请刷新候选；如果会话刚打开，先在 DSH 中保持该会话活动。宿主未登记工作区归属时，先到上方的“信任工作区绑定”中核实并保存工作区与会话。已有授权但绑定会话失效时，先用“取消授权”撤销旧授权，再刷新并重新选择、确认授权；不会自动改绑、接管或停用旧任务。',
+    'routine.aheart.sessionCandidatesFailed': '无法核实会话候选：{reason}。请刷新；若仍失败，请检查宿主会话与工作区服务。',
+    'routine.aheart.sessionExcludedSummary': '另有 {total} 个会话不可选择：{details}。',
+    'routine.aheart.sessionExcludedTitle': '查看不可选择的会话（仅 ID 与原因，共 {count} 个）',
+    'routine.aheart.sessionSeparator': '；',
+    'routine.aheart.sessionRefresh': '刷新候选',
+    'routine.aheart.sessionGoScope': '前往作用域绑定',
+    'routine.aheart.sessionReason.session-missing': '宿主会话来源未列出（可能已失效）',
+    'routine.aheart.sessionReason.session-unavailable': '会话当前不可用',
+    'routine.aheart.sessionReason.session-workspace-unmapped': 'Host 无法核实工作区归属（未登记到工作区）',
+    'routine.aheart.sessionReason.session-workspace-ambiguous': '会话同时属于多个工作区，无法唯一核实',
+    'routine.aheart.sessionReason.session-not-bindable': '该会话类型不支持绑定（如子会话）',
+    'routine.aheart.sessionReason.session-sources-unavailable': '宿主会话存储当前不可用',
+    'routine.aheart.sessionReason.session-eligibility-unavailable': '宿主工作区或会话清单当前不可用',
+    'routine.aheart.sessionReason.session-eligibility-check-failed': '读取宿主工作区或会话清单失败',
+    'routine.aheart.sessionReason.session-not-available': '会话不满足绑定条件',
+    'routine.aheart.sessionReason.session-not-eligible': '会话不符合绑定条件',
+    'routine.aheart.sessionReason.session-candidates-failed': '生成会话候选失败',
+    'routine.aheart.sessionReason.unknown': '其他原因（{code}）',
     'routine.aheart.authorize': '查看授权说明',
     'routine.aheart.confirmAuthorize': '确认授权启用',
     'routine.aheart.confirmCancel': '确认',
@@ -1287,6 +1314,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'mood.eventRestore': 'Restore event',
     'mood.eventMeta': 'Event {id} · {status} · revision {rev}',
     'mood.settingsTitle': 'Customize baseline / intensity / half-life',
+    'mood.settingsShow': 'Show Agent settings: baseline / intensity / half-life',
+    'mood.settingsHide': 'Hide Agent settings',
     'mood.valence': 'Valence',
     'mood.energy': 'Energy',
     'mood.tension': 'Tension',
@@ -1436,14 +1465,39 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     'routine.aheart.reason.session-check-mismatch': 'The session check does not match the current authorization; the heartbeat stays stopped.',
     'routine.aheart.reason.generic': 'Reason: {reason}.',
     'routine.aheart.configScope': 'Configuration scope: {zone}, {sleep} → {wake}',
-    'routine.aheart.sessionLabel': 'Bound session (from the Host session list)',
+    'routine.aheart.sessionLabel': 'Bound session (verified Host candidates)',
     'routine.aheart.intervalLabel': 'Heartbeat interval (minutes, 1–1440)',
-    'routine.aheart.sessionHint': 'The Host supplies the session id as read-only metadata; message content is never read here.',
+    'routine.aheart.sessionHint': 'Candidates come from sessions and workspace ownership the Host can verify now; only the session id, live/persisted state and display label are read, never message content or session titles.',
     'routine.aheart.noSessions': 'The Host currently lists no usable session, so authorization is unavailable.',
-    'routine.aheart.sessionOption': '{id} ({kind})',
+    'routine.aheart.noVerifiedSessions': 'The Host currently has no verified bindable session, so authorization is unavailable.',
+    'routine.aheart.sessionRequired': 'Choose one session explicitly from the candidates the Host can verify.',
+    'routine.aheart.sessionChoose': 'Choose a verified session (required; the first is never preselected)',
+    'routine.aheart.sessionOption': '{workspace} · {name} ({kind})',
+    'routine.aheart.sessionWorkspaceUnknown': 'Unnamed workspace',
     'routine.aheart.sessionLive': 'live',
     'routine.aheart.sessionPersisted': 'persisted',
     'routine.aheart.sessionUnknown': 'availability unknown',
+    'routine.aheart.internalOnly': 'The A internal heartbeat only records internal rhythm events. It never speaks to QQ, groups or any conversation, wakes no Agent and calls no model; external messages are managed by separate authorizations such as G.',
+    'routine.aheart.coexist': 'Existing alarms, DSH heartbeats and other scheduled tasks remain managed by their original Host feature; this authorization never creates, takes over, stops or modifies them.',
+    'routine.aheart.sessionNoCandidatesHelp': 'Refresh the candidates; if the session was just opened, keep it live in DSH. If the Host has not registered a workspace for it, verify and save the workspace/session in the trusted workspace binding section above. If an existing authorization lost its session, cancel that authorization first, then refresh, choose again and confirm; nothing is rebound, taken over or stopped automatically.',
+    'routine.aheart.sessionCandidatesFailed': 'Session candidates could not be verified: {reason}. Refresh; if it still fails, check the Host session and workspace services.',
+    'routine.aheart.sessionExcludedSummary': '{total} other session(s) cannot be chosen: {details}.',
+    'routine.aheart.sessionExcludedTitle': 'Show sessions that cannot be chosen (ids and reasons only, {count})',
+    'routine.aheart.sessionSeparator': '; ',
+    'routine.aheart.sessionRefresh': 'Refresh candidates',
+    'routine.aheart.sessionGoScope': 'Go to workspace binding',
+    'routine.aheart.sessionReason.session-missing': 'not listed by any Host session source (it may no longer exist)',
+    'routine.aheart.sessionReason.session-unavailable': 'the session is currently unavailable',
+    'routine.aheart.sessionReason.session-workspace-unmapped': 'workspace ownership cannot be verified (not registered to a workspace)',
+    'routine.aheart.sessionReason.session-workspace-ambiguous': 'the session belongs to several workspaces and cannot be verified uniquely',
+    'routine.aheart.sessionReason.session-not-bindable': 'this session type cannot be bound (for example a child session)',
+    'routine.aheart.sessionReason.session-sources-unavailable': 'the Host session store is currently unavailable',
+    'routine.aheart.sessionReason.session-eligibility-unavailable': 'the Host workspace/session inventory is currently unavailable',
+    'routine.aheart.sessionReason.session-eligibility-check-failed': 'reading the Host workspace/session inventory failed',
+    'routine.aheart.sessionReason.session-not-available': 'the session does not meet the binding conditions',
+    'routine.aheart.sessionReason.session-not-eligible': 'the session is not eligible for binding',
+    'routine.aheart.sessionReason.session-candidates-failed': 'session candidates could not be built',
+    'routine.aheart.sessionReason.unknown': 'other reason ({code})',
     'routine.aheart.authorize': 'Review authorization',
     'routine.aheart.confirmAuthorize': 'Confirm authorization',
     'routine.aheart.confirmCancel': 'Confirm',
@@ -3858,6 +3912,13 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         });
       }
 
+      function goToScopeBinding() {
+        const target = document.getElementById('soulheart-scope-banner');
+        if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
+        const focusable = target?.querySelector?.('button:not([disabled]), select:not([disabled]), input:not([disabled])');
+        if (focusable && typeof focusable.focus === 'function') focusable.focus({ preventScroll: true });
+      }
+
       async function previewFromText() {
         invalidatePreview(false);
         if (!requestText.trim()) { setMessage(''); setActionError(t('routine.errorEmpty')); return; }
@@ -3933,12 +3994,38 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         });
       }
 
-      const heartbeatSessions = Array.isArray(heartbeat?.sessions) ? heartbeat.sessions : [];
-      const heartbeatSessionChoice = heartbeatSessions.some((entry) => entry.id === heartbeatSession)
+      const heartbeatSessions = Array.isArray(heartbeat?.sessionCandidates) ? heartbeat.sessionCandidates : [];
+      const heartbeatExcluded = Array.isArray(heartbeat?.sessionExcluded) ? heartbeat.sessionExcluded : [];
+      const heartbeatSessionChoice = heartbeatSessions.some((entry) => entry.sessionId === heartbeatSession)
         ? heartbeatSession
-        : heartbeatSessions.some((entry) => entry.id === heartbeat?.authorization?.sessionId)
+        : heartbeatSessions.some((entry) => entry.sessionId === heartbeat?.authorization?.sessionId)
           ? heartbeat.authorization.sessionId
-          : (heartbeatSessions[0]?.id ?? '');
+          : '';
+      const heartbeatSessionReasonText = (code) => {
+        const key = `routine.aheart.sessionReason.${code}`;
+        const value = t(key);
+        return value === key ? t('routine.aheart.sessionReason.unknown', { code }) : value;
+      };
+      const heartbeatSessionLabel = (entry) => {
+        const kind = entry.live === true ? 'live' : (entry.persisted === true ? 'persisted' : 'unknown');
+        return t('routine.aheart.sessionOption', {
+          workspace: entry.workspaceName || t('routine.aheart.sessionWorkspaceUnknown'),
+          name: entry.displayId || entry.shortId || entry.sessionId,
+          kind: t(`routine.aheart.session${kind === 'live' ? 'Live' : (kind === 'persisted' ? 'Persisted' : 'Unknown')}`),
+        });
+      };
+      const heartbeatExcludedText = (() => {
+        if (heartbeatExcluded.length === 0) return null;
+        const counts = new Map();
+        for (const entry of heartbeatExcluded) {
+          const code = typeof entry?.reason === 'string' && entry.reason ? entry.reason : 'unknown';
+          counts.set(code, (counts.get(code) ?? 0) + 1);
+        }
+        const details = [...counts.entries()]
+          .map(([code, count]) => `${heartbeatSessionReasonText(code)} ×${count}`)
+          .join(t('routine.aheart.sessionSeparator'));
+        return t('routine.aheart.sessionExcludedSummary', { total: heartbeatExcluded.length, details });
+      })();
       const heartbeatIntervalChoice = heartbeatInterval
         || String(heartbeat?.authorization?.intervalMinutes ?? heartbeat?.config?.previewIntervalMinutes ?? 60);
 
@@ -4067,7 +4154,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       function reviewHeartbeatAuthorize() {
         const intervalMinutes = Number(heartbeatIntervalChoice);
         if (!heartbeatSessionChoice) {
-          setActionError(t('routine.aheart.noSessions'));
+          setActionError(t('routine.aheart.sessionRequired'));
           setMessage('');
           return;
         }
@@ -4153,6 +4240,8 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         const hbLines = [
           h('h3', { key: 'title', className: 'soulheart-source-title' }, t('routine.aheart.title')),
           h('p', { key: 'subtitle', className: 'soulheart-source-copy' }, t('routine.aheart.subtitle')),
+          h('p', { key: 'internal-only', className: 'soulheart-source-copy' }, t('routine.aheart.internalOnly')),
+          h('p', { key: 'coexist', className: 'soulheart-source-copy' }, t('routine.aheart.coexist')),
           h('p', { key: 'state', className: 'soulheart-source-copy' }, t('routine.aheart.stateLine', {
             state: hbStateLabel, reason: heartbeatReasonText(t, hb.reason),
           })),
@@ -4195,7 +4284,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             })),
             h('div', { key: 'authorize-actions', className: 'soulheart-actions' },
               h('button', {
-                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                type: 'button', id: 'soulheart-aheart-authorize-confirm', className: 'soulheart-button', disabled: busyNow,
                 onClick: () => heartbeatAction('authorize', {
                   sessionId: heartbeatConfirm.sessionId, intervalMinutes: heartbeatConfirm.intervalMinutes,
                 }, 'routine.aheart.authorized'),
@@ -4209,7 +4298,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             h('p', { key: 'cancel-explain', className: 'soulheart-source-copy' }, t('routine.aheart.cancelExplain')),
             h('div', { key: 'cancel-actions', className: 'soulheart-actions' },
               h('button', {
-                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                type: 'button', id: 'soulheart-aheart-cancel-confirm', className: 'soulheart-button', disabled: busyNow,
                 onClick: () => heartbeatAction('cancel', {}, 'routine.aheart.cancelledMsg'),
               }, t('routine.aheart.confirmCancel')),
               h('button', {
@@ -4220,19 +4309,19 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           const hbActions = [];
           if (hb.phase === 'active' || (hb.phase === 'needs-attention' && hb.capabilities?.canPause)) {
             hbActions.push(h('button', {
-              key: 'pause', type: 'button', className: 'soulheart-button', disabled: busyNow,
+              key: 'pause', type: 'button', id: 'soulheart-aheart-pause', className: 'soulheart-button', disabled: busyNow,
               onClick: () => heartbeatAction('pause', {}, 'routine.aheart.pausedMsg'),
             }, t('routine.aheart.pause')));
           }
           if (hb.phase === 'paused' && hb.capabilities?.canResume) {
             hbActions.push(h('button', {
-              key: 'resume', type: 'button', className: 'soulheart-button', disabled: busyNow,
+              key: 'resume', type: 'button', id: 'soulheart-aheart-resume', className: 'soulheart-button', disabled: busyNow,
               onClick: () => heartbeatAction('resume', {}, 'routine.aheart.resumedMsg'),
             }, t('routine.aheart.resume')));
           }
           if (hb.capabilities?.canCancel) {
             hbActions.push(h('button', {
-              key: 'cancel', type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
+              key: 'cancel', type: 'button', id: 'soulheart-aheart-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busyNow,
               onClick: reviewHeartbeatCancel,
             }, t('routine.aheart.cancelAuthorization')));
           }
@@ -4240,13 +4329,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 
           if (hb.capabilities?.canAuthorize && !(hb.phase === 'paused' && hb.capabilities?.canResume)) {
             const sessionOptions = heartbeatSessions.length > 0
-              ? heartbeatSessions.map((entry) => {
-                  const kind = entry.live === true ? 'live' : (entry.persisted === true ? 'persisted' : 'unknown');
-                  return h('option', { key: entry.id, value: entry.id }, t('routine.aheart.sessionOption', {
-                    id: entry.id, kind: t(`routine.aheart.session${kind === 'live' ? 'Live' : (kind === 'persisted' ? 'Persisted' : 'Unknown')}`),
-                  }));
-                })
-              : [h('option', { key: 'none', value: '' }, t('routine.aheart.noSessions'))];
+              ? [h('option', { key: '__choose', value: '' }, t('routine.aheart.sessionChoose')),
+                ...heartbeatSessions.map((entry) => h('option', {
+                  key: entry.sessionId, value: entry.sessionId, title: entry.sessionId,
+                }, heartbeatSessionLabel(entry)))]
+              : [h('option', { key: 'none', value: '' }, t(heartbeat?.sessionCandidatesError
+                  ? 'routine.aheart.noVerifiedSessions' : 'routine.aheart.noSessions'))];
             hbLines.push(
               h('label', { key: 'session-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-session' }, t('routine.aheart.sessionLabel')),
               h('select', {
@@ -4255,6 +4343,34 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                 onChange: (event) => { setHeartbeatSession(event.target.value); setHeartbeatConfirm(null); },
               }, ...sessionOptions),
               h('p', { key: 'session-hint', className: 'soulheart-source-copy' }, t('routine.aheart.sessionHint')),
+              heartbeat?.sessionCandidatesError
+                ? h('p', { key: 'session-error', className: 'soulheart-message soulheart-message-error', role: 'status' },
+                    t('routine.aheart.sessionCandidatesFailed', {
+                      reason: heartbeatSessionReasonText(heartbeat.sessionCandidatesError),
+                    }))
+                : null,
+              heartbeatSessions.length === 0
+                ? h('p', { key: 'session-empty', className: 'soulheart-source-copy' }, t('routine.aheart.sessionNoCandidatesHelp'))
+                : null,
+              heartbeatExcludedText
+                ? h('p', { key: 'session-excluded', className: 'soulheart-source-copy' }, heartbeatExcludedText)
+                : null,
+              heartbeatExcluded.length > 0
+                ? h('details', { key: 'session-excluded-details', className: 'soulheart-source-copy' },
+                    h('summary', {}, t('routine.aheart.sessionExcludedTitle', { count: heartbeatExcluded.length })),
+                    ...heartbeatExcluded.slice(0, 60).map((entry) => h('p', {
+                      key: entry.sessionId, className: 'soulheart-source-copy',
+                    }, `${entry.shortId || entry.sessionId} · ${heartbeatSessionReasonText(entry.reason)}`)))
+                : null,
+              h('div', { key: 'session-tools', className: 'soulheart-actions' },
+                h('button', {
+                  type: 'button', id: 'soulheart-aheart-session-refresh',
+                  className: 'soulheart-button soulheart-button-quiet', disabled: busyNow, onClick: refreshRead,
+                }, t('routine.aheart.sessionRefresh')),
+                h('button', {
+                  type: 'button', id: 'soulheart-aheart-session-scope',
+                  className: 'soulheart-button soulheart-button-quiet', disabled: busyNow, onClick: goToScopeBinding,
+                }, t('routine.aheart.sessionGoScope'))),
               h('label', { key: 'interval-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-interval' }, t('routine.aheart.intervalLabel')),
               h('input', {
                 key: 'interval', id: 'soulheart-aheart-interval', type: 'number', min: 1, max: 1440, step: 1,
@@ -4263,7 +4379,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               }),
               h('div', { key: 'authorize-start', className: 'soulheart-actions' },
                 h('button', {
-                  type: 'button', className: 'soulheart-button', disabled: busyNow || heartbeatSessions.length === 0,
+                  type: 'button', id: 'soulheart-aheart-authorize', className: 'soulheart-button', disabled: busyNow || !heartbeatSessionChoice,
                   onClick: reviewHeartbeatAuthorize,
                 }, t('routine.aheart.authorize'))));
           }
@@ -4370,9 +4486,22 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           }
           if (dynamicConfirm === 'authorize' && dyn.plan) {
             const dynamicSessionOptions = heartbeatSessions.length > 0
-              ? heartbeatSessions.map((entry) => h('option', { key: entry.id, value: entry.id }, entry.id))
+              ? [h('option', { key: '__choose', value: '' }, t('routine.aheart.sessionChoose')),
+                ...heartbeatSessions.map((entry) => h('option', {
+                  key: entry.sessionId, value: entry.sessionId, title: entry.sessionId,
+                }, heartbeatSessionLabel(entry)))]
               : [h('option', { key: 'none', value: '' }, t('routine.aheart.noSessions'))];
             hbLines.push(
+              heartbeat?.sessionCandidatesError
+                ? h('p', { key: 'dynamic-session-error', className: 'soulheart-message soulheart-message-error', role: 'status' },
+                    t('routine.aheart.sessionCandidatesFailed', {
+                      reason: heartbeatSessionReasonText(heartbeat.sessionCandidatesError),
+                    }))
+                : null,
+              heartbeatSessions.length === 0
+                ? h('p', { key: 'dynamic-session-empty', className: 'soulheart-source-copy' },
+                    t('routine.aheart.sessionNoCandidatesHelp'))
+                : null,
               h('p', { key: 'dynamic-auth-explain', className: 'soulheart-source-copy' },
                 t('routine.aheart.dynamic.authorizeExplain', { session: heartbeatSessionChoice || '—', revision: dyn.revision })),
               h('label', { key: 'dynamic-session-label', className: 'soulheart-field-label', htmlFor: 'soulheart-aheart-dynamic-session' },
@@ -4397,7 +4526,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           } else if (dyn.plan && !dyn.authorizedPlanMatchesSaved) {
             hbLines.push(h('div', { key: 'dynamic-auth-start', className: 'soulheart-actions' },
               h('button', {
-                type: 'button', className: 'soulheart-button', disabled: busyNow,
+                type: 'button', className: 'soulheart-button', disabled: busyNow || heartbeatSessions.length === 0,
                 onClick: () => setDynamicConfirm('authorize'),
               }, t('routine.aheart.dynamic.authorize'))));
           }
@@ -4748,6 +4877,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [editingId, setEditingId] = React.useState('');
       const [form, setForm] = React.useState(moodBlankForm);
       const [agentFields, setAgentFields] = React.useState({ valence: '50', energy: '50', tension: '50', impactScale: '1', halfLifeMinutes: '720' });
+      const [agentSettingsOpen, setAgentSettingsOpen] = React.useState(false);
 
       function failText(result) { return t('mood.failed', { code: result?.code ?? 'error' }); }
       async function loadOverview() {
@@ -4950,12 +5080,21 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             ? h('ul', { key: 'agent-contribs', className: 'soulheart-list' }, ...agentDerived.contributions.slice(0, 5).map((item) => h('li', { key: item.eventId },
                 `${item.summary} · ${item.appraisal} · ${Math.round(item.ageMinutes)} min · ×${item.factor}`)))
             : h('p', { key: 'agent-no-contrib', className: 'soulheart-source-copy' }, t('mood.noContrib')),
-          h('details', { key: 'agent-settings', style: { marginTop: '10px' } },
-            h('summary', { className: 'soulheart-field-label' }, t('mood.settingsTitle')),
-            h('div', { style: { display: 'grid', gap: '4px' } },
+          h('button', {
+            key: 'agent-settings-toggle', type: 'button', id: 'soulheart-agent-settings-toggle',
+            className: 'soulheart-button soulheart-button-quiet',
+            'aria-expanded': agentSettingsOpen, 'aria-controls': 'soulheart-agent-settings',
+            onClick: () => setAgentSettingsOpen((open) => !open),
+          }, agentSettingsOpen ? t('mood.settingsHide') : t('mood.settingsShow')),
+          agentSettingsOpen
+            ? h('div', {
+                key: 'agent-settings', id: 'soulheart-agent-settings', role: 'group',
+                'aria-label': t('mood.settingsTitle'), style: { display: 'grid', gap: '4px', marginTop: '6px' },
+              },
               agentSettingField('valence', t('mood.valence')), agentSettingField('energy', t('mood.energy')), agentSettingField('tension', t('mood.tension')),
-              agentSettingField('impactScale', t('mood.impactScale')), agentSettingField('halfLifeMinutes', t('mood.halfLife'))),
-            h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-settings', agentSettingsInput()), disabled }, t('mood.previewSettings'))),
+              agentSettingField('impactScale', t('mood.impactScale')), agentSettingField('halfLifeMinutes', t('mood.halfLife')),
+              h('button', { type: 'button', className: 'soulheart-button', onClick: () => review('agent-settings', agentSettingsInput()), disabled }, t('mood.previewSettings')))
+            : null,
           h('p', { key: 'agent-note', className: 'soulheart-source-footnote' }, t('mood.agentEventNote')),
           h('h4', { key: 'agent-events-head', className: 'soulheart-source-title' }, t('mood.events')),
           agent?.events?.length
@@ -5366,10 +5505,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     function DiaryPanel({ t, lang, call, data, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const diaryContext = data?.diaryContext ?? null;
-      const scopeFields = (nextAudience = audience) => diaryContext?.workspaceId && diaryContext?.sessionId
+      const [audience, setAudienceState] = React.useState('owner');
+      const sessionAudience = diaryContext?.sessionId ? `session:${diaryContext.sessionId}` : null;
+      const audienceAllowed = (value) => value === 'owner' || (sessionAudience !== null && value === sessionAudience);
+      const setAudience = (value) => setAudienceState(audienceAllowed(value) ? value : 'owner');
+      const currentAudience = audienceAllowed(audience) ? audience : 'owner';
+      const scopeFields = (nextAudience = currentAudience) => diaryContext?.workspaceId && diaryContext?.sessionId
         ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: nextAudience } : null;
       const noScope = L('当前没有可信的 Host 日记作用域；请从已注册的工作区和会话打开。', 'No trusted Host diary scope is available.');
-      const [audience, setAudience] = React.useState('owner');
       const [view, setView] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
       const [error, setError] = React.useState('');
@@ -5384,7 +5527,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [timedMinutes, setTimedMinutes] = React.useState(30);
       const [query, setQuery] = React.useState('');
       const [searchResults, setSearchResults] = React.useState(null);
-      async function load(next = audience) {
+      async function load(next = currentAudience) {
         setLoading(true); setError('');
         try {
           const fields = scopeFields(next);
@@ -5395,7 +5538,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         } catch (err) { setView(null); setError(err instanceof Error ? err.message : String(err)); }
         finally { setLoading(false); }
       }
-      React.useEffect(() => { setSearchResults(null); void load(audience); }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
+      React.useEffect(() => {
+        if (!audienceAllowed(audience)) { setAudienceState('owner'); return; }
+        setSearchResults(null); void load(currentAudience);
+      }, [audience, diaryContext?.workspaceId, diaryContext?.sessionId]);
       async function run(task) {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -5437,7 +5583,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           const wasDelete = action === 'delete'; setPreview(null); setReview(null);
           if (!wasDelete && action !== 'schedule-review' && action !== 'restore') { setBody(''); if (action === 'revise' || action === 'reflect') { setEditingId(''); setReflectId(''); } }
           setNotice(action === 'delete' ? L('已删除。', 'Deleted.') : action === 'restore' ? L('已从备份恢复；仅当前作用域。', 'Backup restored for this scope only.') : action === 'schedule-review' ? L('已保存定时回顾；只提醒，不写正文，不调用模型。', 'Timed review saved; reminder only, no writing, no model call.') : L('已保存并回读。', 'Saved and read back.'));
-          await load(audience); if (typeof onRefresh === 'function') onRefresh();
+          await load(currentAudience); if (typeof onRefresh === 'function') onRefresh();
         });
       }
       async function reviewEntry(entry) {
@@ -5505,7 +5651,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           const result = await call('diary.cancelTimedReview', { ...fields, confirm: true });
           if (!result?.ok) { setError(result?.code || 'diary-timed-cancel-failed'); return; }
           setNotice(L(`已取消本作用域 ${result.removedCount ?? 0} 个定时回顾。`, `Cancelled ${result.removedCount ?? 0} timed reviews in this scope.`));
-          await load(audience);
+          await load(currentAudience);
         });
       }
       async function searchDiary() {
@@ -5537,20 +5683,35 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               `${ref?.kind ?? L('未知来源类型', 'unknown kind')}${ref?.id ? ` · ${L('标识', 'id')} ${ref.id}` : ''}${ref?.versionNo !== undefined ? ` · ${L('版本', 'version')} ${ref.versionNo}` : ''}${ref?.contentHash ? ` · ${L('内容摘要', 'content hash')} ${String(ref.contentHash).slice(0, 12)}…` : ''}`))));
       }
       const entries = view?.entries ?? [];
+      const audienceLabel = (value) => value === 'owner' ? L('仅本人可见', 'owner only')
+        : typeof value === 'string' && value.startsWith('session:') ? L(`仅此会话可读（${value.slice(8)}）`, `this session only (${value.slice(8)})`)
+        : String(value);
       return h('div', { className: 'soulheart-section', role: 'tabpanel', id: 'soulheart-tab-diary', 'aria-labelledby': 'soulheart-tab-button-diary' },
         h('h2', { className: 'soulheart-section-title' }, L('F 日记', 'F diary')),
         h('p', { className: 'soulheart-section-sub' }, L('本地手动日记可完全离线使用；每个出口都按当前受众过滤。预览不写盘。', 'The manual diary works fully offline; every read and export is filtered by the current audience. Preview writes nothing.')),
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         h('section', { className: 'soulheart-source-card' },
-          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('当前受众（本地上下文）', 'Current audience (local context)')),
-          h('input', { id: 'soulheart-diary-audience', className: 'soulheart-input', value: audience, onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); setSearchResults(null); } }),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-audience' }, L('读取与保存范围', 'Read and save scope')),
+          h('select', {
+            id: 'soulheart-diary-audience', className: 'soulheart-input', value: currentAudience,
+            onChange: (e) => { setAudience(e.target.value); setPreview(null); setReview(null); setEditingId(''); setReflectId(''); setSearchResults(null); },
+          },
+            h('option', { value: 'owner' }, L('仅本人可见（owner）', 'Owner only (owner)')),
+            sessionAudience
+              ? h('option', { value: sessionAudience }, L('当前会话可读（仅此会话）', 'Current session can read (this session only)'))
+              : null),
+          h('p', { className: 'soulheart-source-copy', id: 'soulheart-diary-audience-meaning', role: 'status' },
+            currentAudience === 'owner'
+              ? L('仅本人可见：只有以本人（owner）范围读取时返回；Agent 和其他会话看不到这些记录。', 'Owner only: returned only when reading as owner; Agents and other sessions cannot see these entries.')
+              : L(`当前会话可读：只允许当前 Host 会话（${diaryContext?.sessionId ?? '—'}）的会话范围读取；不会共享给其他会话。`, `Current session can read: only the current Host session (${diaryContext?.sessionId ?? '—'}) may read in its session scope; other sessions are never shared.`)),
+          !sessionAudience ? h('p', { className: 'soulheart-source-footnote' }, L('当前没有可信会话，不能选择“当前会话可读”。', 'No trusted session is available, so “current session can read” cannot be chosen.')) : null,
           h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
             ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`)
             : noScope),
           view && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`${view.quarantinedCount} 条被隔离；不可读取。`, `${view.quarantinedCount} entries quarantined; not readable.`)) : null,
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(audience) }, L('刷新日记', 'Refresh diary')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(currentAudience) }, L('刷新日记', 'Refresh diary')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('json') }, L('导出 JSON', 'Export JSON')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('markdown') }, L('导出 Markdown', 'Export Markdown')))),
         h('section', { className: 'soulheart-source-card' },
@@ -5560,6 +5721,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-perspective' }, L('区分：事实 / 观察 / 推断 / 感受', 'Perspective: fact / observation / inference / feeling')),
           h('select', { id: 'soulheart-diary-perspective', className: 'soulheart-input', value: perspective, onChange: (e) => setPerspective(e.target.value) },
             ...['fact', 'observation', 'inference', 'feeling'].map((item) => h('option', { key: item, value: item }, item))),
+          h('p', { className: 'soulheart-source-footnote', role: 'status' }, currentAudience === 'owner'
+            ? L('保存范围：仅本人可见（owner）。', 'Save scope: owner only (owner).')
+            : L(`保存范围：当前会话可读（仅 ${diaryContext?.sessionId ?? '—'}）。`, `Save scope: current session can read (${diaryContext?.sessionId ?? '—'} only).`)),
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-diary-body' }, L('正文', 'Text')),
           h('textarea', { id: 'soulheart-diary-body', className: 'soulheart-input', rows: 4, value: body, onChange: (e) => { setBody(e.target.value); setPreview(null); } }),
           h('div', { className: 'soulheart-actions' },
@@ -5608,7 +5772,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         !loading && entries.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有日记记录。', 'No diary entries yet.')) : null,
         ...entries.map((entry) => h('article', { className: 'soulheart-source-card', key: entry.id },
           h('p', { className: 'soulheart-source-copy' }, entry.body),
-          h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${entry.audience.join(', ')}${entry.parentId ? ' · ↳ ' + entry.parentId : ''}`),
+          h('p', { className: 'soulheart-source-footnote' }, `${entry.perspective} · ${entry.author} · rev ${entry.revision} · ${(entry.audience ?? []).map(audienceLabel).join(', ')}${entry.parentId ? ' · ↳ ' + entry.parentId : ''}`),
           sourceStatusBadge(entry),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => reviewEntry(entry) }, L('只回顾（不写）', 'Review only (no write)')),
@@ -7817,8 +7981,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         ? { workspaceId: hctx.workspaceId, sessionId: hctx.sessionId, contextAudience: 'owner' } : null;
       const [status, setStatus] = React.useState(null);
       const [grants, setGrants] = React.useState([]);
+      const [legacyBatches, setLegacyBatches] = React.useState([]);
       const [policyDraft, setPolicyDraft] = React.useState(null);
-      const [accessActions, setAccessActions] = React.useState(['read', 'context']);
+      const [accessActions, setAccessActions] = React.useState([]);
       const [purposes, setPurposes] = React.useState('chat');
       const [error, setError] = React.useState('');
       const [notice, setNotice] = React.useState('');
@@ -7854,11 +8019,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
 
       async function load() {
         const scope = fields(); if (!scope) return;
-        const [result, grantResult] = await Promise.all([call('h416.status', scope), call('h.grants', scope)]);
+        const [result, grantResult, batchResult] = await Promise.all([
+          call('h416.status', scope), call('h.grants', scope), call('h.legacyBatches', scope),
+        ]);
         setStatus(result ?? null);
         if (!result?.ok) setError(result?.code || 'h416-status-failed');
         else if (result.policy) setPolicyDraft({ ...result.policy, allowedSourcesText: (result.policy.allowedSources ?? []).join(', ') });
         setGrants(grantResult?.ok ? (grantResult.items ?? []) : []);
+        setLegacyBatches(batchResult?.ok ? (batchResult.items ?? []) : []);
       }
       React.useEffect(() => {
         setStatus(null); setEd(null); setRecallResult(null); setContextResult(null);
@@ -8132,19 +8300,72 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         });
         if (event?.target) { try { event.target.value = ''; } catch {} }
       }
+      function jumpTo(id) {
+        const node = globalThis.document?.getElementById?.(id);
+        if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' });
+      }
       if (!hctx) return null;
       const provider = status?.provider ?? null;
       const policy = policyDraft;
+      const policyNow = status?.ok ? status.policy : null;
+      const contextPurpose = typeof policyNow?.contextPurpose === 'string' ? policyNow.contextPurpose : null;
+      const sessionSubject = hctx?.sessionId ? `agent:${hctx.sessionId}` : null;
+      const nowStamp = Date.now();
+      const sessionGrants = (Array.isArray(grants) ? grants : []).filter((grant) => grant?.status === 'active'
+        && grant.subjectId === sessionSubject
+        && (!grant.expiresAt || Date.parse(grant.expiresAt) > nowStamp));
+      const grantActions = (grant) => Array.isArray(grant?.actions) ? grant.actions : [];
+      const grantPurposes = (grant) => Array.isArray(grant?.purposes) ? grant.purposes : [];
+      const readGrant = sessionGrants.find((grant) => grantActions(grant).includes('read') || grantActions(grant).includes('*'));
+      const contextGrant = contextPurpose ? sessionGrants.find((grant) => (grantActions(grant).includes('context') || grantActions(grant).includes('*'))
+        && (grantPurposes(grant).includes('*') || grantPurposes(grant).includes(contextPurpose))) : null;
+      const latestImport = Array.isArray(legacyBatches) && legacyBatches.length > 0 ? legacyBatches[0] : null;
+      const importStateText = latestImport
+        ? L(`已导入 ${latestImport.importedCount} 条（批次 ${latestImport.id}，状态 ${latestImport.status}${latestImport.appliedAt ? '，' + latestImport.appliedAt : ''}）`,
+            `Imported ${latestImport.importedCount} record(s) (batch ${latestImport.id}, status ${latestImport.status}${latestImport.appliedAt ? ', ' + latestImport.appliedAt : ''})`)
+        : L('尚无导入批次（可在下方“旧记忆副本导入”中导入）', 'No import batch yet (use the legacy copy import below)');
       const checkbox = (key, label) => policy ? h('label', { className: 'soulheart-source-copy' },
         h('input', { type: 'checkbox', checked: policy[key] === true, onChange: (e) => setPolicyDraft({ ...policy, [key]: e.target.checked }) }), ` ${label}`) : null;
       return h('div', null,
+        h('section', { className: 'soulheart-source-card', id: 'soulheart-h416-state', 'aria-label': L('H 状态核对', 'H status check') },
+          h('h3', { className: 'soulheart-source-title' }, L('四项状态分开核对（互不替代）', 'Four separate states (none implies another)')),
+          h('p', { className: 'soulheart-source-copy', role: 'status' },
+            h('strong', null, L('导入完成：', 'Import: ')), importStateText),
+          h('p', { className: 'soulheart-source-copy', role: 'status' },
+            h('strong', null, L('受众范围：', 'Audience scope: ')),
+            L(`自动上下文只考虑当前工作区中受众包含 “session:${hctx?.sessionId ?? '—'}” 的记录；本面板的 owner 读取与旧导入不会把记录共享给这个会话。`,
+              `Automatic context only considers records in this workspace whose audience includes “session:${hctx?.sessionId ?? '—'}”; the owner read and legacy import here never share records with that session.`)),
+          h('p', { className: 'soulheart-source-copy', role: 'status' },
+            h('strong', null, L('读取授权：', 'Read grant: ')),
+            readGrant
+              ? L(`当前会话有 read 授权（用途：${grantPurposes(readGrant).join('/') || '—'}）。`, `This session has a read grant (purposes: ${grantPurposes(readGrant).join('/') || '—'}).`)
+              : L('当前会话没有 read 授权；Agent 读取会被拒绝，不返回隐藏记录的存在、数量或正文。', 'This session has no read grant; Agent reads are refused and return no existence, count or text of hidden records.')),
+          h('p', { className: 'soulheart-source-copy', role: 'status' },
+            h('strong', null, L('上下文召回：', 'Context recall: ')),
+            !policyNow?.contextEnabled
+              ? L('策略未开启，不会自动注入。', 'Policy is off; nothing is injected automatically.')
+              : contextGrant
+                ? L(`策略已开启，且当前会话有匹配用途（${contextPurpose}）的 context 授权；下一轮 Host 组装时按条受众与预算决定，是否实际注入可用下方预览核对。`,
+                    `Policy is on and this session has a context grant matching purpose ${contextPurpose}; the next Host assembly decides per-record audience and budget; verify actual injection with the preview below.`)
+                : L(`策略已开启，但当前会话没有匹配用途（${contextPurpose ?? '—'}）的 context 授权，不会自动注入。`,
+                    `Policy is on, but this session has no context grant matching purpose ${contextPurpose ?? '—'}; nothing is injected automatically.`)),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => jumpTo('soulheart-h416-grant-form') },
+              L('调整读取 / 上下文授权', 'Adjust read / context grants')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => jumpTo('soulheart-h416-policy') },
+              L('调整上下文召回策略', 'Adjust context recall policy')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => jumpTo('soulheart-h-legacy') },
+              L('去导入旧记忆', 'Go to legacy import'))),
+          h('p', { className: 'soulheart-source-footnote' },
+            L('每一项都要单独调整；没有“共享全部”或自动批量授予。读取授权、受众匹配与策略开启是不同条件，须同时满足才会自动注入。',
+              'Each item is adjusted separately; there is no share-all or automatic bulk grant. A read grant, matching audience and enabled policy are separate conditions and all are required for automatic injection.'))),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('4.16 自主记忆策略与作用域授权', 'H 4.16 autonomy policy and scoped grants')),
           h('p', { className: 'soulheart-source-copy' }, L('默认全部关闭。保存策略不等于授权；自主写入/加强还需要下方独立 grant 和匹配的会话受众。外部旧提供者仍可用时，H 不会自动取代它。', 'Everything is off by default. Saving policy is not a grant; autonomous writes/reinforcement also need a separate grant and matching session audience. H does not replace an available old provider automatically.')),
           error ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
           notice ? h('p', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
           status?.ok ? h('p', { className: 'soulheart-source-footnote' }, `${L('架构 v', 'schema v')}${status.schemaVersion} · ${L('主要读', 'primary read')}: ${provider?.primaryRead ?? L('未知', 'unknown')} · ${L('主要写', 'primary write')}: ${provider?.primaryWrite ?? L('未知', 'unknown')} · ${L('可用副本', 'usable copies')} ${provider?.usableCopies ?? 0}`) : null,
-          policy ? h('div', null,
+          policy ? h('div', { id: 'soulheart-h416-policy' },
             h('div', { className: 'soulheart-grid' },
               checkbox('discoveryEnabled', L('允许按策略发现候选（关闭不采集）', 'Allow policy-based discovery (off = no collection)')),
               checkbox('autoMemoryEnabled', L('允许自主形成候选（永不自动确认事实）', 'Allow autonomous candidates (never auto-confirm facts)')),
@@ -8161,13 +8382,17 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               h('label', { className: 'soulheart-field-label' }, L('上下文字符预算', 'Context character budget'), h('input', { className: 'soulheart-input', type: 'number', min: 200, max: 8000, value: policy.contextBudgetChars, onChange: (e) => setPolicyDraft({ ...policy, contextBudgetChars: e.target.value }) })),
               h('label', { className: 'soulheart-field-label' }, L('展示淡化天数', 'Presentation fade days'), h('input', { className: 'soulheart-input', type: 'number', min: 1, max: 36500, value: policy.presentationFadeDays, onChange: (e) => setPolicyDraft({ ...policy, presentationFadeDays: e.target.value }) }))),
             h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !policy, onClick: savePolicy }, L('保存 4.16 策略（不授予会话权限）', 'Save H 4.16 policy (grants no session access)')))) : null,
-          h('h4', { className: 'soulheart-source-title' }, L('仅当前会话的独立授权', 'Independent grant for this session only')),
-          h('div', { className: 'soulheart-actions' },
-            ...['read', 'context', 'write', 'reinforce'].map((action) => h('label', { key: action, className: 'soulheart-source-copy' },
-              h('input', { type: 'checkbox', checked: accessActions.includes(action), onChange: (e) => setAccessActions(e.target.checked ? [...new Set([...accessActions, action])] : accessActions.filter((item) => item !== action)) }), ` ${action}`))),
-          h('label', { className: 'soulheart-field-label' }, L('授权用途（逗号分隔）', 'Grant purposes (comma separated)'),
-            h('input', { className: 'soulheart-input', value: purposes, onChange: (e) => setPurposes(e.target.value) })),
-          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || accessActions.length === 0, onClick: grantSession }, L('授予所选动作', 'Grant selected actions'))),
+          h('div', { id: 'soulheart-h416-grant-form' },
+            h('h4', { className: 'soulheart-source-title' }, L('仅当前会话的独立授权', 'Independent grant for this session only')),
+            h('div', { className: 'soulheart-actions' },
+              ...['read', 'context', 'write', 'reinforce'].map((action) => h('label', { key: action, className: 'soulheart-source-copy' },
+                h('input', { type: 'checkbox', checked: accessActions.includes(action), onChange: (e) => setAccessActions(e.target.checked ? [...new Set([...accessActions, action])] : accessActions.filter((item) => item !== action)) }), ` ${action}`))),
+            h('label', { className: 'soulheart-field-label' }, L('授权用途（逗号分隔）', 'Grant purposes (comma separated)'),
+              h('input', { className: 'soulheart-input', value: purposes, onChange: (e) => setPurposes(e.target.value) })),
+            h('p', { className: 'soulheart-source-footnote', role: 'status' },
+              L(`将授予：会话 agent:${hctx?.sessionId ?? '—'}（仅此会话）；动作：${accessActions.length ? accessActions.join('/') : '未选择'}；用途：${purposes.trim() || '未填写'}；不设置到期。未选动作不会授予，也不会自动注入或共享给其他会话。`,
+                `Will grant: session agent:${hctx?.sessionId ?? '—'} (this session only); actions: ${accessActions.length ? accessActions.join('/') : 'none selected'}; purposes: ${purposes.trim() || 'none'}; no expiry. Unselected actions are not granted, and nothing is injected automatically or shared with other sessions.`)),
+            h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || accessActions.length === 0 || !purposes.trim(), onClick: grantSession }, L('授予所选动作', 'Grant selected actions')))),
           ...grants.filter((grant) => grant.status === 'active').map((grant) => h('p', { key: grant.id, className: 'soulheart-source-footnote' },
             `${grant.subjectId} · ${(grant.actions ?? []).join('/')} · ${(grant.purposes ?? []).join('/')} · ${grant.expiresAt ?? L('无到期', 'no expiry')} `,
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => revokeGrant(grant.id) }, L('撤回', 'Revoke'))))),
@@ -8797,8 +9022,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('h3', { className: 'soulheart-source-title' }, L('当前工作区状态', 'Current workspace status')),
           counts ? h('p', { className: 'soulheart-source-copy' }, `${L('活跃', 'Active')} ${counts.active} · ${L('待确认', 'Candidates')} ${counts.candidate} · ${L('归档', 'Archived')} ${counts.archived} · ${L('锁定', 'Locked')} ${counts.locked}${counts.staleDerived ? ' · ' + L('过期派生', 'stale derived') + ' ' + counts.staleDerived : ''}`) : null,
           h('p', { className: 'soulheart-source-footnote' }, `${L('最后变更', 'Last changed')}: ${view.summary?.lastChangedAt || '—'} · ${L('自动上下文策略', 'Automatic context policy')}: ${view.autoInject ? L('已开启（仍需独立 grant 与会话受众）', 'enabled (still requires a separate grant and session audience)') : L('关闭', 'off')}`),
-          h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !scopeReady, onClick: () => runAction('h.grantSession', { actions: ['read', 'context'] }, L('已授予本 DSH 会话 read/context 动作；是否自动召回仍由 4.16 策略单独决定。', 'This DSH session now has read/context actions; automatic recall is still separately governed by the 4.16 policy.'), false) }, L('允许本会话显式查询（read/context）', 'Allow this session to query explicitly (read/context)')))) : null,
+          h('p', { className: 'soulheart-source-footnote' },
+            L('读取与上下文授权是独立项：请在上方 H 4.16 状态卡的“调整读取 / 上下文授权”入口选择动作与用途后再授予。本页不再提供一键授予 read/context，也不会默认共享。',
+              'Read and context grants are separate: use “Adjust read / context grants” in the H 4.16 status card above to choose actions and purposes before granting. This page no longer offers a one-click read/context grant and shares nothing by default.'))) : null,
         h(HMemory416Panel, { t, lang, data, call, onRefresh }),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('人物、别名与身份绑定', 'People, aliases and identity bindings')),
@@ -8961,7 +9187,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => run(async () => { const scope = fields(); if (!scope) return; const r = await call('h.delete', { ...scope, memoryId: delPreview.memoryId, confirm: true, purgeSourceCopies: purgeCopies }); if (!r?.ok) { setError(r?.code || 'h-delete-failed'); return; } setDelPreview(null); setDetail(null); setNotice(L('已按确认范围删除；墓碑保留，原来源不动。', 'Deleted within the confirmed scope; tombstone kept and module originals untouched.')); await load(); if (typeof onRefresh === 'function') onRefresh(); }) }, L('明确确认删除 H 记录', 'Explicitly confirm H deletion')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setDelPreview(null) }, L('取消', 'Cancel')))) : null,
-        h('section', { className: 'soulheart-source-card' },
+        h('section', { className: 'soulheart-source-card', id: 'soulheart-h-legacy' },
           h('h3', { className: 'soulheart-source-title' }, L('旧记忆副本导入（dsh-memory-engine）', 'Legacy memory copy import (dsh-memory-engine)')),
           h('p', { className: 'soulheart-source-copy' }, L('只读你选择的 JSON 副本，不扫描聊天文件、不写回旧插件、不停止旧插件。4.16 保留完整旧记录、origin、未知字段和旧时间字段；旧 weight/boosts 作为可解释、可关闭的映射影响排序，不改写 recall_weight 历史，也不伪造加强事件；原授权不继承。部分副本只称部分导入。', 'Reads only the JSON copy you select; never scans chat files, writes back, or stops the old plugin. H 4.16 keeps the complete legacy record, origin, unknown fields and old time fields; legacy weight/boosts influence ranking through an explainable, switchable mapping without rewriting recall_weight history or fabricating reinforcement events. Old grants are not inherited. A partial copy is called partial import only.')),
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-h-legacy-source' }, L('来源库标识（区分不同旧库）', 'Source library ID (separates different old libraries)')),
@@ -11558,6 +11784,18 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         localError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, localError) : null);
     }
     function BdePreviewPanel({ lang, preview, busy, onConfirm, onCancel, confirmId, cancelId }) {
+      const regionRef = React.useRef(null);
+      const previewKey = preview
+        ? (preview.previewId ?? preview.preview?.previewId ?? preview.id ?? preview.action ?? 'preview')
+        : null;
+      // R2-04: a preview is rendered at the bottom of a long panel, so bring
+      // the pending result into view when it is created. Focus stays on the
+      // button the user pressed and nothing is confirmed.
+      React.useEffect(() => {
+        if (!previewKey) return;
+        const node = regionRef.current;
+        if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest' });
+      }, [previewKey]);
       if (!preview) return null;
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const inner = preview.preview && typeof preview.preview === 'object' ? preview.preview : {};
@@ -11565,7 +11803,10 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const pretty = (value) => {
         try { return JSON.stringify(value === undefined ? null : value, null, 2); } catch { return String(value); }
       };
-      return h('section', { className: 'soulheart-source-card', role: 'region', 'aria-label': L('待确认预览', 'Preview awaiting confirmation') },
+      return h('section', {
+        ref: regionRef, id: 'soulheart-bde-preview', tabIndex: -1,
+        className: 'soulheart-source-card', role: 'region', 'aria-label': L('待确认预览', 'Preview awaiting confirmation'),
+      },
         h('h3', { className: 'soulheart-source-title' }, L('请核对这次变更', 'Review this change')),
         h('p', { className: 'soulheart-source-copy' }, `${L('动作', 'Action')}: ${preview.action || inner.action || ''} · ${L('确认前不会写入；过期或旧预览无效。', 'Nothing is written before confirmation; expired or superseded previews are invalid.')}`),
         warnings.length ? h('ul', { className: 'soulheart-list' }, warnings.map((warning, index) => h('li', { key: index }, typeof warning === 'string' ? warning : pretty(warning)))) : null,
@@ -12869,7 +13110,11 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
               h('div', { className: 'soulheart-kicker' }, t('header.kicker')),
               h('h1', { className: 'soulheart-title' }, t('header.title')),
               h('p', { className: 'soulheart-lead' }, t('header.lead'))),
-          h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION)),
+            h('span', { className: 'soulheart-badge' }, t(RELEASE_STAGE === 'released' ? 'header.badge' : 'header.badgeCandidate') + ' · ' + VERSION),
+            h('button', {
+              type: 'button', id: 'soulheart-refresh-all', className: 'soulheart-refresh',
+              disabled: loading, onClick: onRefresh,
+            }, t('refresh'))),
           h(ConsoleViewBar, {
             lang, data, call, pendingViewId: pendingView?.viewId || null,
             onActivateView: activateView, onManage: (section) => setViewManager(section),

@@ -5,7 +5,7 @@
  * silently persist a long-term change.
  */
 import { askApproval } from './agent-tools.js';
-import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { approvalFailure } from './approval-recovery.js';
 
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
 const EMPTY_PARAMETERS = { type: 'object', properties: {}, additionalProperties: false };
@@ -90,8 +90,8 @@ export function createSoulheartPersonaTools({ ctx, personaService }) {
           `Soulheart I persona: ${plan.summary}`,
           { en: `Apply this Soulheart persona change? ${plan.summary}`, zh: `应用这条 Soulheart 人设变更吗？${plan.summary}` },
         );
-        if (approval.code) return result(approval.code);
-        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        const denied = approvalFailure('soulheart_persona_apply', approval, args.planId);
+        if (denied) return denied;
         return await personaService.applyPlanAfterHostApproval(args.planId, { approvalOutcome: approval.outcome });
       }),
     },

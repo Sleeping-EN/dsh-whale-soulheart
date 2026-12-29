@@ -10,7 +10,7 @@
  */
 import crypto from 'node:crypto';
 import { askApproval } from './agent-tools.js';
-import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { approvalFailure } from './approval-recovery.js';
 import { F_DIARY_PERSPECTIVES } from './f-diary-service.js';
 
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
@@ -107,8 +107,8 @@ export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces }) {
           `Soulheart F diary: ${plan.summary}`,
           { en: `Save this Soulheart F diary entry? ${plan.summary}`, zh: `保存这条 Soulheart F 日记吗？${plan.summary}` },
         );
-        if (approval.code) return result(approval.code);
-        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        const denied = approvalFailure('soulheart_diary_apply', approval, args.planId);
+        if (denied) return denied;
         const applied = await fDiary.applyPreview({ previewId: plan.previewId, confirmationToken: plan.confirmationToken, confirm: true });
         pending.delete(args.planId);
         return applied;

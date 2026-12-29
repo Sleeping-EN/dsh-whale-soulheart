@@ -99,7 +99,16 @@ export function attachHMemoryPrompt(promptService, hMemory, options = {}) {
       text: (context) => {
         try {
           if (disposed) return '';
-          const result = preview(context?.session ?? null);
+          const session = context?.session ?? null;
+          const sessionId = typeof session?.id === 'string' ? session.id : '';
+          if (!sessionId) return '';
+          // R2-06: with H context disabled, or without an active context
+          // grant whose purpose matches the policy, there is nothing to
+          // assemble. Skip scanning the whole session history in that common
+          // case; the real provider below still owns all authorization and
+          // audience checks.
+          if (typeof h416.hasContextCandidate === 'function' && !h416.hasContextCandidate(sessionId)) return '';
+          const result = preview(session);
           return result?.ok && typeof result.text === 'string' ? result.text : '';
         } catch { return ''; }
       },

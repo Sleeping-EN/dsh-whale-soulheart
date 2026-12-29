@@ -4,7 +4,7 @@
  * apply/undo/purge ask the Host approval service for a one-shot grant.
  */
 import { askApproval } from './agent-tools.js';
-import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { approvalFailure } from './approval-recovery.js';
 
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
 const EMPTY_PARAMETERS = { type: 'object', properties: {}, additionalProperties: false };
@@ -71,8 +71,8 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
         zh: purge ? '永久删除这条 Soulheart 用户自述记录吗？删除后不可撤销。' : `应用这条 Soulheart C 心情变更吗？${plan.summary}`,
       },
     );
-    if (approval.code) return result(approval.code);
-    if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        const denied = approvalFailure(purge ? 'soulheart_mood_purge_apply' : 'soulheart_mood_apply', approval, planId);
+        if (denied) return denied;
     return await moodService.applyPlanAfterHostApproval(planId, {
       workspace, approvalOutcome: approval.outcome, hardDelete: purge,
     });

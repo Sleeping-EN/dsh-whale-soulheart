@@ -3,7 +3,9 @@
  * Tools never receive a boolean confirmation from the model: apply and undo
  * ask the host approval service, and only `allowed-once` reaches the service.
  */
-import { APPROVAL_GRANT } from './setup-plan-service.js';
+import { approvalFailure } from './approval-recovery.js';
+
+export { approvalFailure };
 import { formatLocalDateTime } from '../core/rhythm-window.js';
 
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
@@ -145,8 +147,8 @@ export function createSoulheartAgentTools({
           en: reason,
           zh: `允许 Soulheart 按已预览的方案创建 ${described.plan.targetPath} 吗？`,
         });
-        if (approval.code) return result(approval.code);
-        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        const denied = approvalFailure('soulheart_setup_apply', approval, planId);
+        if (denied) return denied;
         return await setupService.applyPlan(planId, { approvalOutcome: approval.outcome });
       }),
     },
@@ -189,8 +191,8 @@ export function createSoulheartAgentTools({
           en: reason,
           zh: `允许 Soulheart 撤销创建 ${described.plan.targetPath} 的设置吗？只有之后没有其他变更时才会执行。`,
         });
-        if (approval.code) return result(approval.code);
-        if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+        const denied = approvalFailure('soulheart_setup_undo', approval, planId);
+        if (denied) return denied;
         return await setupService.undoPlan(planId, { approvalOutcome: approval.outcome });
       }),
     },
@@ -239,8 +241,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 将 ${plan.targetPath} 的作息从 ${plan.before.sleep_at}–${plan.before.wake_at} 改为 ${plan.after.sleep_at}–${plan.after.wake_at} 吗？`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_schedule_apply', approval, planId);
+          if (denied) return denied;
           return await scheduleService.applyPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -281,8 +283,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 撤销 ${plan.targetPath} 的作息修改并恢复为 ${plan.before.sleep_at}–${plan.before.wake_at} 吗？只有当前仍是本次修改的 revision 时才会执行。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_schedule_undo', approval, planId);
+          if (denied) return denied;
           return await scheduleService.undoPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -332,8 +334,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 将 ${plan.targetPath} 的今日计划/待办从 ${JSON.stringify(plan.before)} 改为 ${JSON.stringify(plan.after)} 吗？`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_daily_apply', approval, planId);
+          if (denied) return denied;
           return await dailyService.applyPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -374,8 +376,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 撤销 ${plan.targetPath} 的每日计划修改并恢复为 ${JSON.stringify(plan.before)} 吗？只有当前仍是本次修改的 revision 时才会执行。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_daily_undo', approval, planId);
+          if (denied) return denied;
           return await dailyService.undoPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -441,8 +443,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 将 A2 独立作息配置保存到 ${plan.targetPath} 吗？${migrationZh}修改前：${beforeZh}。将保存为：${afterZh}。这只是配置保存，不授予持续调度权限、不启用心跳、不创建 DSH 任务。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_routine_apply', approval, planId);
+          if (denied) return denied;
           return await routineService.applyPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -483,8 +485,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 撤销这次 A2 独立作息配置修改并恢复先前的 A 配置吗？当前：${currentZh}。撤销后：${restoreZh}。只有当前仍是本次修改的 revision 时才执行；不会修改 rhythm.json 或授权调度。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_routine_undo', approval, planId);
+          if (denied) return denied;
           return await routineService.undoPlan(planId, { approvalOutcome: approval.outcome });
         }),
       },
@@ -544,8 +546,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to save this dynamic A heartbeat proposal? It saves only the plan snapshot; it does not switch, start, replace or revoke any running heartbeat and grants no scheduling authority.',
               zh: '允许 Soulheart 保存这份动态 A 心跳方案吗？只保存方案快照，不切换、不启动、不替换、不撤销任何正在运行的心跳，也不授予调度权限。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_dynamic_save', approval, args?.previewId ?? null);
+          if (denied) return denied;
           return await heartbeatService.saveDynamicPlan({
             previewId: args?.previewId, confirmationToken: args?.confirmationToken,
             confirmation: { kind: 'host-approval', outcome: approval.outcome },
@@ -573,8 +575,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 把当前会话 ${sessionId} 切换为已保存的动态 A 内部心跳吗？范围：作息 ${scope}，基准 ${plan.baseMinutes} 分钟，区间 ${plan.minMinutes}–${plan.maxMinutes} 分钟，随机 ±${plan.randomMaxMinutes} 分钟，状态规则 ${plan.stateRule?.enabled ? `${plan.stateRule.direction} 最多 ${plan.stateRule.maxMinutes} 分钟` : '关闭'}，方案修订 ${args?.planRevision}。现有固定或动态授权会先被撤销；交接失败会回滚或安全暂停。只产生内部节律事件，不发送消息、不唤醒 Agent、不调用模型、不创建 DSH 调度任务。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_dynamic_authorize', approval, sessionId);
+          if (denied) return denied;
           return await heartbeatService.authorizeDynamic({
             sessionId, planRevision: args?.planRevision,
             confirmation: { kind: 'host-approval', outcome: approval.outcome },
@@ -593,8 +595,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to restore the previous saved dynamic-heartbeat plan? This does not grant, resume or restore any heartbeat authorization and does not start a timer.',
               zh: '允许 Soulheart 恢复上一份已保存的动态心跳方案吗？不会授予、恢复或复活任何心跳授权，也不会启动计时器。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_dynamic_undo', approval);
+          if (denied) return denied;
           return await heartbeatService.undoDynamicPlan({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
         }),
       },
@@ -628,8 +630,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to accept the pending one-shot dynamic heartbeat proposal? It applies at most once to the next newly computed dynamic period, expires unused, and never changes the saved plan or long-term preferences.',
               zh: '允许 Soulheart 接受这份一次性动态心跳调整吗？它最多只在下一次新排定的动态周期生效一次，未使用会到期失效，绝不改写已保存方案或长期偏好。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_dynamic_one_shot_accept', approval, args?.proposalId ?? null);
+          if (denied) return denied;
           return await heartbeatService.acceptDynamicOneShot({
             proposalId: args?.proposalId, confirmationToken: args?.confirmationToken,
             confirmation: { kind: 'host-approval', outcome: approval.outcome },
@@ -658,8 +660,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to close the accepted but unused one-shot heartbeat adjustment? This leaves the saved plan unchanged and does not refund an adjustment already used.',
               zh: '允许 Soulheart 关闭这份已接受但尚未使用的一次性心跳调整吗？已保存的长期方案不变，已经用掉的一次性调整不会退回。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_dynamic_one_shot_close', approval);
+          if (denied) return denied;
           return await heartbeatService.closeDynamicOneShot({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
         }),
       },
@@ -688,8 +690,8 @@ export function createSoulheartAgentTools({
             en: reason,
             zh: `允许 Soulheart 为当前会话 ${sessionId} 启用 A 内部心跳吗？授权范围：已保存作息 ${scope}，配置修订 ${config.revision ?? '—'}，每 ${intervalMinutes} 分钟，批准时生成锚点。仅在配置修订、会话与授权版本仍一致时有效；配置变更或会话失效会暂停，你可随时暂停或取消。取消先撤销授权再清理计时器。这里只产生内部节律事件：不发送消息、不唤醒 Agent、不调用模型、不创建 DSH 调度任务。`,
           });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_authorize', approval, sessionId);
+          if (denied) return denied;
           return await heartbeatService.authorize({
             sessionId, intervalMinutes,
             confirmation: { kind: 'host-approval', outcome: approval.outcome },
@@ -708,8 +710,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to pause only the A internal heartbeat? The saved routine and this authorization remain; no message is sent and no other service is stopped.',
               zh: '允许 Soulheart 只暂停 A 内部心跳吗？会保留作息配置和当前授权，不发送消息，不停止其他服务。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_pause', approval);
+          if (denied) return denied;
           return await heartbeatService.pause({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
         }),
       },
@@ -725,8 +727,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to resume the paused A internal heartbeat? It only succeeds while the same authorization, config revision and session are valid; it recalculates the next legal period and never catches up missed periods.',
               zh: '允许 Soulheart 恢复已暂停的 A 内部心跳吗？只有同一授权、当前配置修订与绑定会话仍有效时才恢复；会重算下一次合法时点，不追补错过周期。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_resume', approval);
+          if (denied) return denied;
           return await heartbeatService.resume({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
         }),
       },
@@ -742,8 +744,8 @@ export function createSoulheartAgentTools({
               en: 'Allow Soulheart to cancel and revoke only the A internal heartbeat authorization? It first invalidates the authorization, then clears its timer; the saved routine remains. It does not stop other services or send messages.',
               zh: '允许 Soulheart 取消并撤销 A 内部心跳授权吗？会先使授权失效，再清理计时器；作息配置保留。不停止其他服务，也不发送消息。',
             });
-          if (approval.code) return result(approval.code);
-          if (approval.outcome !== APPROVAL_GRANT) return result('approval-not-granted', { outcome: approval.outcome });
+          const denied = approvalFailure('soulheart_heartbeat_cancel', approval);
+          if (denied) return denied;
           return await heartbeatService.cancel({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
         }),
       },

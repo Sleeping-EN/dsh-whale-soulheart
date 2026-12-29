@@ -586,9 +586,13 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['h.grants'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.grants(scope.scope) : scope; };
               handlers['h.grantSession'] = async (payload) => {
                 const scope = await resolveHScope(payload); if (!scope.ok) return scope;
-                const actions = Array.isArray(payload?.actions) ? payload.actions.filter((a) => ['read', 'context'].includes(a)) : ['read', 'context'];
+                const actions = Array.isArray(payload?.actions)
+                  ? payload.actions.filter((action) => ['read', 'context'].includes(action)) : [];
+                const purposes = Array.isArray(payload?.purposes)
+                  ? [...new Set(payload.purposes.filter((purpose) => typeof purpose === 'string' && purpose.trim()).map((purpose) => purpose.trim()))] : [];
                 if (actions.length === 0) return { ok: false, code: 'invalid-grant-actions' };
-                return hMemory.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions, purposes: ['*'], expiresAt: payload?.expiresAt ?? null, note: 'explicit H query grant for the current session' });
+                if (purposes.length === 0) return { ok: false, code: 'invalid-grant-purposes' };
+                return hMemory.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions, purposes, expiresAt: payload?.expiresAt ?? null, note: 'explicit H query grant for the current session' });
               };
               handlers['h.legacyPreview'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.previewLegacy(scope.scope, payload ?? {}) : scope; };
               handlers['h.legacyApply'] = async (payload) => { const scope = await resolveHScope(payload); return scope.ok ? hMemory.applyLegacy(scope.scope, payload ?? {}) : scope; };
@@ -724,11 +728,11 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 const scope = await resolveHScope(payload); if (!scope.ok) return scope;
                 const actions = Array.isArray(payload?.actions)
                   ? payload.actions.filter((action) => ['read', 'context', 'write', 'reinforce'].includes(action))
-                  : ['read', 'context'];
+                  : [];
                 if (actions.length === 0) return { ok: false, code: 'invalid-grant-actions' };
-                const purposes = Array.isArray(payload?.purposes) && payload.purposes.length > 0
-                  ? payload.purposes.filter((purpose) => typeof purpose === 'string' && purpose.trim()).map((purpose) => purpose.trim())
-                  : ['*'];
+                const purposes = Array.isArray(payload?.purposes)
+                  ? [...new Set(payload.purposes.filter((purpose) => typeof purpose === 'string' && purpose.trim()).map((purpose) => purpose.trim()))]
+                  : [];
                 if (purposes.length === 0) return { ok: false, code: 'invalid-grant-purposes' };
                 return hMemory.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions, purposes,
                   expiresAt: payload?.expiresAt ?? null,

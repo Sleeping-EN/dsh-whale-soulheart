@@ -179,6 +179,12 @@ export function createPersonaService({
   const plans = new Map();
   let hostBinding = null;
   let writeQueue = Promise.resolve();
+  // promptText() is a synchronous systemPrompt section provider, called for
+  // every assembled request. Cache the compiled text and validate it with one
+  // stat call so unchanged persona state is neither re-read nor re-parsed and
+  // re-compiled on every turn. Any file change (including atomic rename)
+  // changes the stat key and forces a fresh read.
+  let promptCache = null;
 
   function emptyState() { return { schemaVersion: PERSONA_SCHEMA_VERSION, revision: 0, updatedAt: null, sources: [], preferences: [], history: [] }; }
   function stateData(state) { return { sources: state.sources, preferences: state.preferences }; }
@@ -273,9 +279,19 @@ export function createPersonaService({
 
   /** Synchronous provider for DSH systemPrompt.section. Reads only our own file. */
   function promptText() {
+    let stat;
+    try { stat = fs.statSync(absolutePath, { bigint: true }); }
+    catch {
+      promptCache = null;
+      return '';
+    }
+    const statKey = `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.ino}`;
+    if (promptCache?.statKey === statKey) return promptCache.text;
     const state = readStateSync();
-    if (!state) return '';
-    return compilePersona(stateData(state)).text;
+    if (!state) { promptCache = null; return ''; }
+    const text = compilePersona(stateData(state)).text;
+    promptCache = { statKey, text };
+    return text;
   }
 
   function setHostBinding(binding) {

@@ -75,7 +75,7 @@ function nextDueFromActivation(activation, afterUtcMs) {
 export function createAHeartbeatService({
   configPath, ledgerPath, hostContextPath,
   now = () => Date.now(), timerTimeout,
-  isSessionValid = null, listSessions = async () => [],
+  isSessionValid = null, listSessions = async () => [], listSessionCandidates = null,
   dynamicStatePath, readCMoodState = null, random = Math.random, onInternalEvent = null,
 } = {}) {
   if (typeof configPath !== 'string' || !configPath) throw new Error('createAHeartbeatService requires configPath');
@@ -257,6 +257,25 @@ export function createAHeartbeatService({
       return normalizeSessionResult(await isSessionValid(sessionId));
     } catch {
       return { valid: false, code: 'session-check-failed' };
+    }
+  }
+
+  // R2-02: a session may exist while still not being a legitimate heartbeat
+  // target. When a Host candidate directory is available, the same verified
+  // rules used by the panel also gate authorization; excluded rows report the
+  // concrete reason instead of silently binding an unverified session.
+  async function sessionEligibilityProblem(sessionId) {
+    if (typeof listSessionCandidates !== 'function') return null;
+    try {
+      const report = await listSessionCandidates();
+      if (!report || !Array.isArray(report.candidates)) return 'session-candidates-failed';
+      if (report.candidates.some((entry) => entry?.sessionId === sessionId)) return null;
+      const excluded = Array.isArray(report.excluded)
+        ? report.excluded.find((entry) => entry?.sessionId === sessionId) : null;
+      return excluded && typeof excluded.reason === 'string' && excluded.reason.length > 0
+        ? excluded.reason : 'session-not-eligible';
+    } catch {
+      return 'session-candidates-failed';
     }
   }
 
@@ -566,7 +585,27 @@ export function createAHeartbeatService({
           .filter((entry) => typeof entry.id === 'string' && entry.id.length > 0)
           .slice(0, 50);
       }
-    } catch { sessionsError = 'session-list-failed'; }
+      } catch { sessionsError = 'session-list-failed'; }
+
+    let sessionCandidates = null;
+    let sessionExcluded = null;
+    let sessionCandidatesError = null;
+    let sessionCandidateDiagnostics = null;
+    if (typeof listSessionCandidates === 'function') {
+      try {
+        const report = await listSessionCandidates();
+        if (report && Array.isArray(report.candidates)) {
+          sessionCandidates = report.candidates;
+          sessionExcluded = Array.isArray(report.excluded) ? report.excluded : [];
+          sessionCandidateDiagnostics = report.diagnostics ?? null;
+          if (typeof report.error === 'string' && report.error.length > 0) sessionCandidatesError = report.error;
+        } else sessionCandidatesError = 'session-candidates-failed';
+      } catch { sessionCandidatesError = 'session-candidates-failed'; }
+    } else {
+      // No Host workspace verifier: listing sessions alone is not enough to
+      // offer a binding, so the panel must explain why it cannot offer one.
+      sessionCandidatesError = 'session-eligibility-unavailable';
+    }
 
     const raw = readRawLedger();
     const recentResults = resultAuditFromLedger(raw, activation?.activationId ?? null).slice(0, 5);
@@ -630,6 +669,7 @@ export function createAHeartbeatService({
         )) : null,
       recentResults, lastResult: recentResults[0] ?? null,
       sessions, sessionsError, sessionId: activation?.sessionId ?? null,
+      sessionCandidates, sessionExcluded, sessionCandidatesError, sessionCandidateDiagnostics,
       hostAuthorizationsWithoutLedger: orphanCheck?.ok ? orphanCheck.items.length : null,
       capabilities: {
         canAuthorize: Boolean(harness) && !initFailure && read.status === 'valid' && (phase === 'off' || phase === 'paused'),
@@ -921,6 +961,8 @@ export function createAHeartbeatService({
       if (read.status !== 'valid') return { ok: false, code: 'routine-config-required', status: read.status };
       const session = await checkSession(sessionId.trim());
       if (!session.valid) return { ok: false, code: session.code };
+      const eligibility = await sessionEligibilityProblem(sessionId.trim());
+      if (eligibility) return { ok: false, code: eligibility };
       const inspected = await inspect();
       if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
       const policy = {
@@ -1026,6 +1068,8 @@ export function createAHeartbeatService({
       if (read.status !== 'valid') return { ok: false, code: 'routine-config-required', status: read.status };
       const session = await checkSession(sessionId.trim());
       if (!session.valid) return { ok: false, code: session.code };
+      const eligibility = await sessionEligibilityProblem(sessionId.trim());
+      if (eligibility) return { ok: false, code: eligibility };
       const inspected = await inspect();
       if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
       let status = inspected.status;

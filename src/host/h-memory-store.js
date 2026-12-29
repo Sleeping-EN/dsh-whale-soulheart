@@ -2025,7 +2025,7 @@ class HMemoryStore {
       this.db.prepare('DELETE FROM memory_versions WHERE memory_id=?').run(memoryId);
       this.db.prepare('DELETE FROM confirmations WHERE proposal_id=?').run(memoryId);
       this.db.prepare('DELETE FROM reinforcement_events WHERE memory_id=?').run(memoryId);
-      purgeHMemory416ForMemory(this.db, memoryId);
+      purgeHMemory416ForMemory(this.db, memoryId, at);
       this.db.prepare('DELETE FROM memories WHERE id=?').run(memoryId);
       if (purgeSourceCopies) {
         for (const sourceId of exclusiveIds) {

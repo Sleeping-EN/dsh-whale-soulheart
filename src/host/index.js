@@ -22,6 +22,7 @@ import { createSoulheartAgentTools } from './agent-tools.js';
 import { createRoutineService, defaultRoutineConfigPath } from './routine-service.js';
 import { createAHeartbeatService } from './a-heartbeat-service.js';
 import { createHostSessionAccess } from './a-session-context.js';
+import { createHeartbeatSessionDirectory } from './a-heartbeat-sessions.js';
 import { createCMoodService } from './c-mood-service.js';
 import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
 import { createScopeBindingService } from './scope-binding-service.js';
@@ -119,6 +120,7 @@ export function apply(ctx) {
     historyPath: path.join(changeHistoryDir, 'a-routine-plan-history.json'),
   });
   const hostSessions = createHostSessionAccess(ctx);
+  let heartbeatSessionDirectory = null;
   function timerTimeout(callback, delay) {
     const timer = pickHostTimer(ctx);
     if (!timer) {
@@ -144,6 +146,15 @@ export function apply(ctx) {
     timerTimeout,
     isSessionValid: hostSessions.isSessionValid,
     listSessions: hostSessions.listSessions,
+    listSessionCandidates: async () => {
+      if (!heartbeatSessionDirectory) return {
+        candidates: [],
+        excluded: [],
+        diagnostics: null,
+        error: 'session-eligibility-unavailable',
+      };
+      return await heartbeatSessionDirectory.list();
+    },
     readCMoodState: (sessionId) => readCMoodStateForHeartbeat(sessionId),
     onInternalEvent: async (event) => {
       // A heartbeat opportunity belongs to the activation's own session. It
@@ -169,6 +180,9 @@ export function apply(ctx) {
     workspaceAccess: cMoodWorkspaces,
     selectionPath: path.join(changeHistoryDir, 'workspace-selection.json'),
     sessionAccess: hostSessions,
+  });
+  heartbeatSessionDirectory = createHeartbeatSessionDirectory({
+    sessionAccess: hostSessions, scopeBinding: scopeBindingService,
   });
   const cMoodService = createCMoodService({
     dataRoot: path.join(changeHistoryDir, 'c-mood'),

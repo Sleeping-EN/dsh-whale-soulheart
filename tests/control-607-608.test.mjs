@@ -124,7 +124,7 @@ test('Q607 resume restores only the recorded batch and skips a changed version o
   // The G authorization changes after the pause: its paused state is still
   // real, but this batch must not resume a newer authorization.
   fakes.setG('paused', 99);
-  const resumed = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, confirm: true });
+  const resumed = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, pauseId: paused.pauseId, confirm: true });
   assert.equal(resumed.ok, true, JSON.stringify(resumed));
   assert.equal(resumed.resumedCount, 2);
   assert.equal(resumed.skippedCount, 1);
@@ -133,9 +133,9 @@ test('Q607 resume restores only the recorded batch and skips a changed version o
   assert.equal(fakes.calls.some((call) => call.method === 'g.resume'), false);
   assert.equal(fakes.directions.find((row) => row.id === 'dir-1').status, 'active');
 
-  const again = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, confirm: true });
+  const again = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, pauseId: paused.pauseId, confirm: true });
   assert.equal(again.ok, false);
-  assert.equal(again.code, 'pause-record-lost');
+  assert.equal(again.code, 'pause-already-consumed');
 });
 
 test('Q607 requires explicit confirmation and rejects another view or a stale target revision', async () => {
@@ -172,7 +172,7 @@ test('Q607 partial failure is reported per item and failures are not recorded fo
   const failed = paused.activities.find((item) => item.activityId === 'g-proactive');
   assert.equal(failed.status, 'failed');
   assert.equal(failed.code, 'g-test-failure');
-  const resumed = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, confirm: true });
+  const resumed = await control.resumeLast({ viewId: 'v-a', viewRevision: 2, pauseId: paused.pauseId, confirm: true });
   assert.equal(resumed.resumedCount, 2);
   assert.equal(resumed.items.some((item) => item.activityId === 'g-proactive'), false, 'failure is not in the pause batch');
   fakes.gProactive.pause = originalPause;

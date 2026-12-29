@@ -113,7 +113,17 @@ export function apply(ctx) {
   const upgradeService = createUpgradeService({
     env, settingsPath, dataRoot, packageRoot, packageMetadata,
   });
-  const upgradeStartup = upgradeService.runStartup();
+  const firstUpgradeStartup = upgradeService.runStartup();
+  let latestUpgradeStartup = firstUpgradeStartup;
+  let backgroundStarted = false;
+  let backgroundStartPromise = null;
+  let backgroundState = {
+    started: false,
+    phase: firstUpgradeStartup?.ok === true ? 'starting' : 'waiting-for-upgrade-check',
+    lastAttemptAt: null, lastError: null,
+    startAttempts: 0,
+    heartbeatStart: null, autonomyStart: null, heartbeatPhase: null, autonomyPhase: null,
+  };
   const platformService = createPlatformService({
     preferencesPath: path.join(dataRoot, 'ui-preferences.json'),
   });
@@ -955,6 +965,64 @@ export function apply(ctx) {
     hMemory: hMemoryService,
     heartbeat: heartbeatService,
   });
+  function backgroundView() { return { ...backgroundState }; }
+  async function liveServicePhases() {
+    const next = { ...backgroundState };
+    try { const view = await heartbeatService.viewState(); next.heartbeatPhase = view?.phase ?? next.heartbeatPhase; }
+    catch { next.heartbeatPhase = 'unavailable'; }
+    try { const view = autonomyService?.viewState?.(); next.autonomyPhase = view?.phase ?? next.autonomyPhase; }
+    catch { next.autonomyPhase = 'unavailable'; }
+    return next;
+  }
+  async function startBackgroundServices() {
+    if (latestUpgradeStartup?.ok !== true) return { ok: false, code: 'upgrade-check-not-passed', ...backgroundView() };
+    if (backgroundStarted) return { ok: true, alreadyStarted: true, ...backgroundView() };
+    if (backgroundStartPromise) return await backgroundStartPromise;
+    backgroundStartPromise = (async () => {
+      backgroundState = {
+        ...backgroundState, phase: 'starting', lastAttemptAt: new Date().toISOString(), lastError: null,
+        startAttempts: (backgroundState.startAttempts ?? 0) + 1,
+      };
+      const errors = [];
+      try { await heartbeatService.start(); backgroundState.heartbeatStart = 'ok'; }
+      catch (error) { backgroundState.heartbeatStart = 'failed'; errors.push(`heartbeat:${error?.code ?? 'start-failed'}`); }
+      try { await autonomyService.start(); backgroundState.autonomyStart = 'ok'; }
+      catch (error) { backgroundState.autonomyStart = 'failed'; errors.push(`autonomy:${error?.code ?? 'start-failed'}`); }
+      const live = await liveServicePhases();
+      backgroundStarted = errors.length === 0;
+      backgroundState = { ...live, started: backgroundStarted, phase: backgroundStarted ? 'running' : 'failed', lastError: errors.length ? errors.join(',') : null };
+      return { ok: backgroundStarted, alreadyStarted: false, ...backgroundView() };
+    })();
+    try { return await backgroundStartPromise; }
+    finally { backgroundStartPromise = null; }
+  }
+  async function retryUpgradeStartup() {
+    let latest;
+    try { latest = await upgradeService.runStartup(); }
+    catch (error) {
+      latest = {
+        ok: false, phase: 'failed',
+        error: { code: error?.code ?? 'upgrade-retry-failed', message: String(error?.message ?? error) },
+        display: { zh: '升级检查未完成，后台任务未启动。', en: 'Upgrade check did not complete; background tasks were not started.' },
+      };
+    }
+    latestUpgradeStartup = latest;
+    if (latest?.ok === true) {
+      const background = await startBackgroundServices();
+      return { ...latest, startup: firstUpgradeStartup, latestStartup: latest, background };
+    }
+    if (!backgroundStarted) {
+      backgroundState = {
+        ...backgroundState, phase: 'waiting-for-upgrade-check',
+        lastAttemptAt: new Date().toISOString(), lastError: latest?.error?.code ?? 'upgrade-check-failed',
+      };
+    }
+    return { ...latest, startup: firstUpgradeStartup, latestStartup: latest, background: backgroundView() };
+  }
+  async function upgradeStatusView() {
+    const status = upgradeService.status();
+    return { ...status, startup: firstUpgradeStartup, latestStartup: latestUpgradeStartup, background: await liveServicePhases() };
+  }
   ctx.effect(() => () => controlService.dispose(), 'soulheart.control-memory');
   if (typeof ctx.provide === 'function') ctx.provide('soulheartHeartbeat', heartbeatService);
   ctx.effect(() => () => heartbeatService.dispose(), 'soulheart.heartbeat-runtime');
@@ -1139,7 +1207,7 @@ export function apply(ctx) {
       try { uiPreferences = (await platformService.getPreferences()).preferences ?? null; }
       catch { uiPreferences = null; }
       const featureDirectory = platformService.featureDirectory('zh');
-      const upgradeView = { startup: upgradeStartup, status: upgradeService.status() };
+      const upgradeView = await upgradeStatusView();
       return {
         ...data, ...view, routine, heartbeatRuntime, moduleStatus, scopeStatus, workspaceContext, gContactStatus, gEvaluationStatus,
   cMoodSummary: moodSummary, console: consoleView, personaSummary, fDiarySummary, autonomy, autonomousLife, gProactive, hMemorySummary, jKnowledgeSummary, continuitySummary, diaryContext,
@@ -1166,6 +1234,8 @@ export function apply(ctx) {
   }, scopeBindingService, gContactService, gEvaluationService, consoleViewService, {
     platform: platformService,
     upgrade: upgradeService,
+    upgradeStatus: upgradeStatusView,
+    upgradeRetry: retryUpgradeStartup,
     update: updateService,
     resources: resourceStatsService,
     control: controlService,
@@ -1260,9 +1330,6 @@ export function apply(ctx) {
 
   // State reads are on-demand; there is no timer, file watcher or subscription
   // to clean up. The formal heartbeat timer is disposed by the effect above.
-  if (upgradeStartup?.ok === true) {
-    void heartbeatService.start().catch(() => {});
-    void autonomyService.start().catch(() => {});
-  }
+  if (firstUpgradeStartup?.ok === true) void startBackgroundServices().catch(() => {});
   ctx.effect(() => () => {}, 'soulheart.state.read-only');
 }

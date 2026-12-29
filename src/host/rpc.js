@@ -1167,11 +1167,11 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['directory.get'] = async (payload) => ({ ok: true, directory: next.platform.featureDirectory(payload?.language === 'en' ? 'en' : 'zh') });
             }
             if (next?.upgrade) {
-              handlers['upgrade.status'] = async () => next.upgrade.status();
+              handlers['upgrade.status'] = async () => next.upgradeStatus ? await next.upgradeStatus() : await next.upgrade.status();
               handlers['upgrade.preflight'] = async () => next.upgrade.preflight();
               handlers['upgrade.snapshot'] = async (payload) => next.upgrade.snapshot({ ...(payload && typeof payload === 'object' ? payload : {}) });
               handlers['upgrade.reconcile'] = async (payload) => next.upgrade.reconcile({ snapshotId: payload?.snapshotId });
-              handlers['upgrade.retry'] = async () => next.upgrade.runStartup();
+              handlers['upgrade.retry'] = async () => next.upgradeRetry ? await next.upgradeRetry() : await next.upgrade.runStartup();
             }
             if (next?.update) {
               handlers['update.check'] = async (payload) => await next.update.check({ language: payload?.language === 'en' ? 'en' : 'zh-CN' });

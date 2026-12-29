@@ -78,6 +78,22 @@ export function createControlService({
     };
   }
 
+  function sameTarget(left, right) {
+    return Boolean(left && right)
+      && left.viewId === right.viewId
+      && left.workspaceId === right.workspaceId
+      && left.sessionId === right.sessionId
+      && left.contextAudience === right.contextAudience
+      && left.targetRevision === right.targetRevision;
+  }
+
+  function latestBatchFor(target) {
+    for (let index = batches.length - 1; index >= 0; index -= 1) {
+      if (sameTarget(batches[index].target, target)) return batches[index];
+    }
+    return null;
+  }
+
   async function readActivities(scope) {
     const activities = [];
     if (gProactive) {
@@ -297,13 +313,23 @@ export function createControlService({
     const resolved = await resolveScope(payload);
     if (!resolved.ok) return resolved;
     const target = targetSummary(resolved);
-    const index = batches.findIndex((batch) => !batch.consumed
-      && (payload.pauseId === undefined || batch.pauseId === payload.pauseId)
-      && batch.target.viewId === target.viewId
-      && batch.target.workspaceId === target.workspaceId && batch.target.sessionId === target.sessionId
-      && (batch.target.targetRevision === null || target.targetRevision === null || batch.target.targetRevision === target.targetRevision));
-    if (index < 0) return { ...fail('pause-record-lost', { target }), resumedCount: 0 };
-    const batch = batches[index];
+    const pauseId = typeof payload?.pauseId === 'string' && payload.pauseId.trim() ? payload.pauseId.trim() : null;
+    if (!pauseId) return { ...fail('pause-id-required', { target }), resumedCount: 0 };
+    if (!Number.isInteger(target.targetRevision)) {
+      return { ...fail('pause-target-changed', { target, pauseId }), resumedCount: 0 };
+    }
+    const batch = batches.find((entry) => entry.pauseId === pauseId) ?? null;
+    if (!batch) return { ...fail('pause-record-lost', { target, pauseId }), resumedCount: 0 };
+    if (!sameTarget(batch.target, target)) {
+      return { ...fail('pause-target-changed', { target, pauseId }), resumedCount: 0 };
+    }
+    if (batch.consumed) {
+      return { ...fail('pause-already-consumed', { target, pauseId }), resumedCount: 0 };
+    }
+    const latest = latestBatchFor(target);
+    if (latest && latest.pauseId !== batch.pauseId) {
+      return { ...fail('pause-superseded', { target, pauseId, currentPauseId: latest.pauseId }), resumedCount: 0 };
+    }
     batch.consumed = true;
     const items = [];
     for (const item of batch.items) {
@@ -327,9 +353,14 @@ export function createControlService({
     const resolved = await resolveScope(payload);
     if (!resolved.ok) return resolved;
     const activities = await readActivities(resolved.scope);
+    const target = targetSummary(resolved);
+    const latest = latestBatchFor(target);
     return {
-      ok: true, target: targetSummary(resolved), activities,
-      lastPause: batches.length ? { pauseId: batches[batches.length - 1].pauseId, consumed: batches[batches.length - 1].consumed, itemCount: batches[batches.length - 1].items.length } : null,
+      ok: true, target, activities,
+      lastPause: latest ? {
+        pauseId: latest.pauseId, consumed: latest.consumed, itemCount: latest.items.length,
+        targetRevision: latest.target.targetRevision,
+      } : null,
       recordPersisted: false,
       capabilities: { pauseCurrent: true, resumeLast: true, grants: true },
     };

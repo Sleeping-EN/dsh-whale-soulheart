@@ -14338,6 +14338,10 @@ const RELEASE_STAGE = "candidate";
       const [error, setError] = React.useState('');
       const [message, setMessage] = React.useState('');
       const context = data?.consoleContext ?? null;
+      const scopePayload = context?.viewId ? {
+        viewId: context.viewId,
+        ...(Number.isInteger(context.targetRevision) ? { viewRevision: context.targetRevision } : {}),
+      } : {};
       const directory = data?.consoleDirectory ?? null;
       const selectedId = context?.viewId || data?.consoleResolution?.viewId || directory?.selection?.viewId || null;
       const views = Array.isArray(directory?.views) ? directory.views : [];
@@ -14349,7 +14353,7 @@ const RELEASE_STAGE = "candidate";
         setError('');
         try {
           const [status, ownerView] = await Promise.all([
-            selectedId ? call('control.status', {}) : Promise.resolve(null),
+            selectedId ? call('control.status', scopePayload) : Promise.resolve(null),
             call('console.owner').catch(() => null),
           ]);
           setControl(status);
@@ -14365,7 +14369,7 @@ const RELEASE_STAGE = "candidate";
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
         try {
-          const result = await call('control.pauseCurrent', { confirm: true });
+          const result = await call('control.pauseCurrent', { ...scopePayload, confirm: true });
           if (result?.ok) {
             setMessage(L(`已暂停 ${result.pausedCount ?? 0} 项；失败 ${result.failedCount ?? 0} 项；未暂停的全局项目不会受影响。`, `Paused ${result.pausedCount ?? 0} item(s), ${result.failedCount ?? 0} failed; global items were not touched.`));
           } else setError(result?.code || 'pause-failed');
@@ -14378,7 +14382,13 @@ const RELEASE_STAGE = "candidate";
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
         try {
-          const result = await call('control.resumeLast', { confirm: true });
+          const pauseId = control?.lastPause?.pauseId;
+          if (typeof pauseId !== 'string' || !pauseId) {
+            setError(L('页面没有可恢复的暂停批次，请刷新真实状态后再看。', 'No resumable pause batch is shown; refresh the real state first.'));
+            await load();
+            return;
+          }
+          const result = await call('control.resumeLast', { ...scopePayload, pauseId, confirm: true });
           if (result?.ok) {
             setMessage(L(`已恢复 ${result.resumedCount ?? 0} 项；跳过 ${result.skippedCount ?? 0} 项；失败 ${result.failedCount ?? 0} 项。只恢复本次暂停且版本未变的授权。`, `Resumed ${result.resumedCount ?? 0}, skipped ${result.skippedCount ?? 0}, failed ${result.failedCount ?? 0}. Only this batch, still at the recorded version, was resumed.`));
           } else setError(result?.code || 'resume-failed');
@@ -14429,7 +14439,7 @@ const RELEASE_STAGE = "candidate";
         h('section', { className: 'soulheart-list-card', style: { marginTop: '18px' } },
           h('h3', { className: 'soulheart-list-title' }, L('许愿（先预览，确认前不写入）', 'Wish (preview first; nothing is written before confirmation)')),
           directory?.ok ? h(ConsoleWishBox, { lang, call, dir: directory, onReloadDefault }) : h('p', { className: 'soulheart-source-copy' }, L('总览目录不可用，暂时不能许愿；可以先到“接入引导”处理。', 'The overview directory is unavailable, so wishes are disabled; use Get started to recover.'))),
-        control?.lastPause ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, L(`本次暂停批次：${control.lastPause.pauseId} · ${control.lastPause.itemCount} 项 · ${control.lastPause.consumed ? '已处理' : '可恢复'}。暂停记录只在当前运行内保留；重启后不会自动恢复。`, `This pause batch: ${control.lastPause.pauseId} · ${control.lastPause.itemCount} item(s) · ${control.lastPause.consumed ? 'processed' : 'resumable'}. The pause record stays only in this run; a restart never auto-resumes.`)) : null);
+        control?.lastPause ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, L(`本次暂停批次：${control.lastPause.pauseId} · ${control.lastPause.itemCount} 项 · ${control.lastPause.consumed ? '已处理' : '可恢复'}。暂停记录只在当前运行内保留；重启后不会自动恢复。需要恢复更早的暂停项时，请到对应模块逐项核对；这里不会改用旧批次。`, `This pause batch: ${control.lastPause.pauseId} · ${control.lastPause.itemCount} item(s) · ${control.lastPause.consumed ? 'processed' : 'resumable'}. The pause record stays only in this run; a restart never auto-resumes. To resume items from an earlier pause, check them individually in their own module; an older batch is never substituted here.`)) : null);
     }
 
     function ConsoleCenterPanelWithManager(props) {
@@ -14647,13 +14657,23 @@ const RELEASE_STAGE = "candidate";
     function BackupPanel({ lang, call, data }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const [status, setStatus] = React.useState(data?.upgrade?.status ?? null);
+      const [startup, setStartup] = React.useState(data?.upgrade?.startup ?? null);
+      const [latestStartup, setLatestStartup] = React.useState(data?.upgrade?.latestStartup ?? null);
+      const [background, setBackground] = React.useState(data?.upgrade?.background ?? null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
       const [message, setMessage] = React.useState('');
       const [reconcile, setReconcile] = React.useState(null);
       if (!call) return null;
       async function load() {
-        try { const value = await call('upgrade.status'); setStatus(value); if (value?.ok === false) setError(value.code || 'upgrade-status-unavailable'); }
+        try {
+          const value = await call('upgrade.status');
+          setStatus(value);
+          if (value?.startup !== undefined) setStartup(value.startup);
+          if (value?.latestStartup !== undefined) setLatestStartup(value.latestStartup);
+          if (value?.background !== undefined) setBackground(value.background);
+          if (value?.ok === false) setError(value.code || 'upgrade-status-unavailable');
+        }
         catch (err) { setError(err instanceof Error ? err.message : String(err)); }
       }
       async function run(kind) {
@@ -14679,15 +14699,28 @@ const RELEASE_STAGE = "candidate";
         } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
       }
-      const startup = data?.upgrade?.startup ?? null;
       const snapshots = Array.isArray(status?.snapshots) ? status.snapshots : [];
       const preflight = status?.preflight ?? null;
       const issues = Array.isArray(preflight?.issues) ? preflight.issues : (Array.isArray(startup?.issues) ? startup.issues : []);
+      const startupText = (value) => value?.ok === true
+        ? (value.display?.[lang] || value.display?.zh || value.display?.en || value.phase || 'ok')
+        : L('升级检查未完成，后台任务未启动；原数据未改动。', 'Upgrade check did not complete; background tasks were not started and original data was left unchanged.');
+      const backgroundText = background?.started === true
+        ? L(`后台服务运行中：心跳 ${background.heartbeatPhase || background.heartbeatStart || '—'} · 自主服务 ${background.autonomyPhase || background.autonomyStart || '—'}。`, `Background services running: heartbeat ${background.heartbeatPhase || background.heartbeatStart || '—'} · autonomy ${background.autonomyPhase || background.autonomyStart || '—'}.`)
+        : background?.phase === 'starting'
+          ? L('后台服务正在启动…', 'Background services are starting…')
+          : background?.phase === 'failed'
+            ? L(`升级检查已通过，但后台服务启动失败（${background.lastError || 'unknown'}）；请重启 DSH 后回读。`, `Upgrade check passed, but background services failed to start (${background.lastError || 'unknown'}); restart DSH and read back.`)
+            : latestStartup?.ok === true
+              ? L('升级检查已通过，请重启 DSH 以加载后台服务。', 'Upgrade check passed; restart DSH to load background services.')
+              : L('后台服务尚未启动：升级检查未通过。', 'Background services not started: the upgrade check did not pass.');
       return h('div', { role: 'tabpanel', id: 'soulheart-tab-backup', 'aria-labelledby': 'soulheart-tab-button-backup' },
         h('div', { className: 'soulheart-section-head' },
           h('h2', { className: 'soulheart-section-title' }, L('备份恢复', 'Backup & restore')),
           h('p', { className: 'soulheart-section-sub' }, L('升级前自动保存配置与 SQLite 一致性快照。这里只创建新快照、核对和重试；恢复不会用旧快照直接覆盖现状。', 'A pre-upgrade snapshot preserves configuration and a consistent SQLite copy. This page creates snapshots, reconciles and retries; recovery never overwrites current state with an old snapshot.'))),
-        startup ? h('p', { className: 'soulheart-source-copy' }, `${L('本次启动', 'This startup')}: ${startup.ok === true ? (startup.display?.[lang] || startup.display?.zh || startup.phase) : L('升级检查未完成，后台任务未启动；原数据未改动。', 'Upgrade check did not complete; background tasks were not started and original data was left unchanged.')}`) : null,
+        startup ? h('p', { id: 'soulheart-upgrade-first', className: 'soulheart-source-copy' }, `${L('首次启动检查', 'First startup check')}: ${startupText(startup)}`) : null,
+        latestStartup ? h('p', { id: 'soulheart-upgrade-latest', className: 'soulheart-source-copy' }, `${L('最近一次检查', 'Latest check')}: ${startupText(latestStartup)}`) : null,
+        h('p', { id: 'soulheart-upgrade-background', className: 'soulheart-source-copy' }, `${L('后台服务状态', 'Background service state')}: ${backgroundText}`),
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
         h('div', { className: 'soulheart-actions' },

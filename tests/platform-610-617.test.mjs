@@ -114,8 +114,8 @@ test('Q611/Q615/Q616/Q617 client surfaces use the Host adapters and show unknown
     assert.ok(CLIENT.includes(phrase), `missing honest UI copy: ${phrase}`);
   }
   assert.equal(CLIENT.includes("call('update.apply', { version: target, language: lang, confirm: true })"), true);
-  assert.equal(CLIENT.includes("call('control.pauseCurrent', { confirm: true })"), true);
-  assert.equal(CLIENT.includes("call('control.resumeLast', { confirm: true })"), true);
+  assert.equal(CLIENT.includes("call('control.pauseCurrent', { ...scopePayload, confirm: true })"), true);
+  assert.equal(CLIENT.includes("call('control.resumeLast', { ...scopePayload, pauseId, confirm: true })"), true);
   assert.ok(CLIENT.includes("checked.status === 'listed'"));
   assert.ok(CLIENT.includes('checked.upToDate === true'));
 });

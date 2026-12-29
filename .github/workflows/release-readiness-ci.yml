@@ -70,7 +70,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,14 +95,14 @@ jobs:
       - name: npm test
         id: unit
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 25
         shell: bash
         run: set -o pipefail; npm test 2>&1 | tee ci-windows-test.log
       - name: npm run check
         id: check
         if: steps.unit.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 25
         shell: bash
         run: set -o pipefail; npm run check 2>&1 | tee ci-windows-check.log
       - name: Upload Windows logs

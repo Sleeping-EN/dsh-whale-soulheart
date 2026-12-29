@@ -9,6 +9,7 @@ import { createHMemoryService } from '../src/host/h-memory-service.js';
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const CLI = path.join(repo, 'scripts', 'h-memory-portable.mjs');
 const READER = path.join(repo, 'examples', 'h-memory-portable-reader.mjs');
+const WARNING_FILTER = new URL('../scripts/lib/sqlite-warning-filter.mjs', import.meta.url).href;
 const scope = { workspaceId: 'ws-cli', sessionId: 'session-cli', contextAudience: 'owner' };
 function run(script, args) {
   return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 60000, windowsHide: true });
@@ -92,4 +93,24 @@ test('H 4.16 offline CLI exports, verifies, reads without plugin imports and reb
   } finally {
     try { fs.rmSync(root, { recursive: true, force: true }); } catch {}
   }
+});
+
+test('H 4.16 offline CLI suppresses only the Node SQLite experimental warning before loading H modules', () => {
+  const script = [
+    `import { suppressSqliteExperimentalWarning } from ${JSON.stringify(WARNING_FILTER)};`,
+    'suppressSqliteExperimentalWarning();',
+    "process.emitWarning('SQLite is an experimental feature and might change at any time', 'ExperimentalWarning');",
+    "process.emitWarning('Another experimental warning', 'ExperimentalWarning');",
+    'await new Promise((resolve) => setTimeout(resolve, 25));',
+  ].join('\n');
+  const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { encoding: 'utf8', timeout: 60000, windowsHide: true });
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stderr.includes('SQLite is an experimental feature'), false, child.stderr);
+  assert.match(child.stderr, /Another experimental warning/);
+  const cli = fs.readFileSync(CLI, 'utf8');
+  assert.ok(cli.includes("from './lib/sqlite-warning-filter.mjs'"));
+  const filterAt = cli.indexOf('suppressSqliteExperimentalWarning();');
+  const storeAt = cli.indexOf("await import('../src/host/h-memory-store.js')");
+  const archiveAt = cli.indexOf("await import('../src/host/h-memory-416-archive.js')");
+  assert.ok(filterAt >= 0 && storeAt > filterAt && archiveAt > filterAt, 'H modules must load only after the warning filter is installed');
 });

@@ -5,10 +5,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { openHMemoryStore } from '../src/host/h-memory-store.js';
-import {
+import { suppressSqliteExperimentalWarning } from './lib/sqlite-warning-filter.mjs';
+
+// Install the filter before loading modules that import node:sqlite so Node 22's
+// SQLite ExperimentalWarning cannot corrupt machine-readable stderr JSON.
+suppressSqliteExperimentalWarning();
+const { openHMemoryStore } = await import('../src/host/h-memory-store.js');
+const {
   createPortableArchive, validatePortableArchive, rebuildPortableArchive, portableArchiveSummary,
-} from '../src/host/h-memory-416-archive.js';
+} = await import('../src/host/h-memory-416-archive.js');
 
 function usage() {
   return [

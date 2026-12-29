@@ -18,7 +18,7 @@ export function createSoulheartConsoleViewTools({ consoleViews, moodWorkspaces }
   const definitions = [
     {
       name: 'soulheart_propose_view_display',
-      description: 'Propose a display-only change to YOUR OWN fish identity label or avatar/color/emoji in the owner console. This never changes another fish, real identity, target workspace/session, view order/visibility/layout, system prompt, permissions, tasks or business data. By default the proposal waits for owner confirmation; an explicit owner pre-authorization for the named own display fields may apply it immediately. Only fields label, color, avatar and emoji are accepted. Optional viewId must identify a view of your own fish; provide it only when the owner conversation has made that own view clear.',
+    description: 'Propose a display-only change to YOUR OWN fish identity label or avatar/color/emoji in the owner console. This never changes another fish, real identity, target workspace/session, view order/visibility/layout, system prompt, permissions, tasks or business data. By default the proposal waits for owner confirmation; an explicit owner pre-authorization for the named own display fields may apply it immediately. Only fields label, color, avatar and emoji are accepted. Optional viewId must identify a view of your own fish; provide it only when the owner conversation has made that own view clear. The workspace is derived by the Host from the current session. DSH registry UUIDs and Soulheart internal ws_... ids are different identifiers and neither is a tool argument; never ask the owner to type either one.',
       parameters: {
         type: 'object', additionalProperties: false,
         properties: {

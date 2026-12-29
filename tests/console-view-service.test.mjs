@@ -790,3 +790,53 @@ test('allowed copy card registry is stable and every legacy card is present', ()
     assert.ok(CONSOLE_CARD_IDS.includes(id), `missing legacy card ${id}`);
   }
 });
+
+test('R1-05: a verified native DSH UUID is stored as the canonical Soulheart ws_ id in views, duplicate checks and rebinding', async () => {
+  const env = await tempEnv();
+  try {
+    const nativeA = '77777777-7777-4777-8777-777777777777';
+    const canonical = (id) => id === nativeA ? A : id;
+    const verify = async (target) => {
+      const workspace = candidates.find((item) => item.workspaceId === canonical(target.workspaceId));
+      if (!workspace) return { ok: false, code: 'workspace-not-registered', failure: { reason: 'workspace-not-registered' } };
+      const session = target.sessionId ? workspace.sessions.find((item) => item.sessionId === target.sessionId) : null;
+      if (target.sessionId && !session) return { ok: false, code: 'session-not-registered', failure: { reason: 'session-not-registered' } };
+      if (session && !session.selectable) return { ok: false, code: 'session-unavailable', failure: { reason: 'session-unavailable' } };
+      return { ok: true, revision: 3, verified: {
+        workspaceId: workspace.workspaceId, workspaceName: workspace.workspaceName, registryId: workspace.registryId,
+        sessionId: target.sessionId ?? null, sessionLabel: session?.sessionLabel ?? null,
+      } };
+    };
+    const svc = serviceFor(env, {
+      binding: null,
+      verifyTarget: verify,
+      verifyTargets: async (targets) => ({ ok: true, results: await Promise.all(targets.map((target) => verify(target))) }),
+    });
+    const before = await svc.catalog();
+    const added = await svc.addView({ target: { workspaceId: nativeA, sessionId: 'sess-a' },
+      expectedDirectoryRevision: before.directoryRevision });
+    assert.equal(added.ok, true, JSON.stringify(added));
+    assert.equal(added.view.target.workspaceId, A);
+    assert.equal(added.view.target.sessionId, 'sess-a');
+    const duplicate = await svc.addView({ target: { workspaceId: nativeA, sessionId: 'sess-a' } });
+    assert.equal(duplicate.code, 'duplicate-fish', 'native UUID duplicate detection uses the canonical internal id');
+    const inspected = await svc.inspectTarget({ target: { workspaceId: nativeA, sessionId: 'sess-a' } });
+    assert.equal(inspected.ok, true);
+    assert.equal(inspected.target.workspaceId, A);
+    assert.equal(inspected.duplicate, true);
+    const catB = await svc.catalog();
+    const addB = await svc.addView({ target: { workspaceId: B, sessionId: 'sess-b' },
+      expectedDirectoryRevision: catB.directoryRevision });
+    assert.equal(addB.ok, true, JSON.stringify(addB));
+    const preview = await svc.rebindPreview({ viewId: addB.view.viewId, target: { workspaceId: nativeA, sessionId: 'sess-a2' } });
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.equal(preview.newTarget.workspaceId, A);
+    const dir = await svc.catalog();
+    const rebound = await svc.rebindApply({ previewId: preview.previewId, expectedDirectoryRevision: dir.directoryRevision });
+    assert.equal(rebound.ok, true, JSON.stringify(rebound));
+    const after = await svc.catalog();
+    const view = after.views.find((item) => item.viewId === addB.view.viewId);
+    assert.equal(view.target.workspaceId, A);
+    assert.equal(view.target.sessionId, 'sess-a2');
+  } finally { await env.cleanup(); }
+});

@@ -14,7 +14,7 @@ export const H416_TABLES = Object.freeze([
   'h416_events', 'h416_understandings', 'h416_conflicts', 'h416_providers',
   'h416_provider_primary',
   'h416_event_groups', 'h416_event_members',
-  'h416_takeover_events', 'h416_preauth', 'h416_context_audit', 'h416_usage', 'h416_archive_imports',
+  'h416_takeover_events', 'h416_takeover_baseline', 'h416_preauth', 'h416_context_audit', 'h416_usage', 'h416_archive_imports',
 ]);
 
 const DDL_416 = `
@@ -178,6 +178,17 @@ CREATE TABLE IF NOT EXISTS h416_takeover_events (
   h_only_json TEXT NOT NULL DEFAULT '[]',
   at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS h416_takeover_baseline (
+  workspace_id TEXT NOT NULL,
+  memory_id TEXT NOT NULL,
+  takeover_event_id TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  captured_by TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, memory_id)
+);
+CREATE INDEX IF NOT EXISTS idx_h416_takeover_baseline_event ON h416_takeover_baseline(workspace_id, takeover_event_id);
 CREATE TABLE IF NOT EXISTS h416_preauth (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
@@ -238,4 +249,5 @@ export function purgeHMemory416ForMemory(db, memoryId) {
   db.prepare('DELETE FROM h416_event_members WHERE memory_id=?').run(memoryId);
   db.prepare('DELETE FROM h416_understandings WHERE target_memory_id=? OR basis_json LIKE ?').run(memoryId, `%"${memoryId}"%`);
   db.prepare('DELETE FROM h416_conflicts WHERE memory_a_id=? OR memory_b_id=?').run(memoryId, memoryId);
+  db.prepare('DELETE FROM h416_takeover_baseline WHERE memory_id=?').run(memoryId);
 }

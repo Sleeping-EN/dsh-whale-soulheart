@@ -398,11 +398,13 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       providerId: row.provider_id, kind: row.kind, status: row.status, readable: row.readable === 1,
       writable: row.writable === 1, authorized: row.authorized === 1, copyAt: row.copy_at,
       uncoveredScope: row.uncovered_scope, note: row.note, updatedAt: row.updated_at,
+      stateSource: row.provider_id === 'dsh-memory-engine' ? 'owner-manual-declaration' : 'local-store',
     }));
     if (!providers.some((p) => p.providerId === 'soulheart')) {
       providers.unshift({ providerId: 'soulheart', kind: 'local', status: primary?.write_provider === 'soulheart' ? 'primary' : 'standby',
         readable: primary?.read_provider === 'soulheart', writable: primary?.write_provider === 'soulheart', authorized: primary?.write_provider === 'soulheart',
-        copyAt: usableCopies(ws.workspaceId).latest, uncoveredScope: null, note: 'native H store', updatedAt: primary?.since ?? null });
+        copyAt: usableCopies(ws.workspaceId).latest, uncoveredScope: null, note: 'native H store', updatedAt: primary?.since ?? null,
+        stateSource: 'local-store' });
     }
     const legacy = rows.find((row) => row.provider_id === 'dsh-memory-engine') ?? null;
     const last = db.prepare('SELECT * FROM h416_takeover_events WHERE workspace_id=? ORDER BY at DESC,id DESC LIMIT 12').all(ws.workspaceId)
@@ -420,6 +422,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       primarySince: primary?.since ?? null, providers,
       usableCopies: copies.count, latestUsableCopyAt: copies.latest,
       externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
+      stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
       readWriteCoexistenceNote: 'Only the explicit primary read/write provider is selected here. A provider that injects outside this Host cannot be observed or globally deduplicated.',
       takeoverRecommended: Boolean(legacy && legacy.status === 'unavailable' && primary?.write_provider !== 'soulheart'),
       takeoverBlockedReason: copies.count === 0 ? 'no-usable-copy' : null,
@@ -461,6 +464,68 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     });
     return { ok: true, authorizationId, status: 'revoked', revokedAt: at };
   }
+  function memoryBaselineSnapshot(memoryId) {
+    const memory = store.memoryRow(memoryId);
+    if (!memory) return null;
+    const meta = db.prepare(`SELECT pinned,protected,protection_reason,emotion_json FROM h416_memory_meta
+      WHERE memory_id=?`).get(memoryId) ?? null;
+    const times = db.prepare('SELECT event_at FROM h416_times WHERE memory_id=?').get(memoryId) ?? null;
+    const weight = db.prepare('SELECT mapping_enabled FROM h416_weights WHERE memory_id=?').get(memoryId) ?? null;
+    return {
+      kind: memory.kind, content: memory.content, subject: memory.subject ?? null, subjectKind: memory.subject_kind,
+      originKind: memory.origin_kind, audience: safeJson(memory.audience, []), recallWeight: memory.recall_weight,
+      locked: memory.locked === 1, archivedAt: memory.archived_at ?? null, status: memory.status,
+      epistemic: memory.epistemic, confidence: memory.confidence, verification: memory.verification,
+      importance: memory.importance, validFrom: memory.valid_from ?? null, validTo: memory.valid_to ?? null,
+      pinned: meta?.pinned === 1, protected: meta?.protected === 1,
+      protectionReason: meta?.protection_reason ?? null, emotionTags: safeJson(meta?.emotion_json, []),
+      eventAt: times?.event_at ?? null, weightMappingEnabled: weight ? weight.mapping_enabled === 1 : true,
+      createdAt: memory.created_at, updatedAt: memory.updated_at,
+    };
+  }
+  function captureTakeoverBaseline(workspaceId, takeoverEventId, at, actor) {
+    db.prepare('DELETE FROM h416_takeover_baseline WHERE workspace_id=?').run(workspaceId);
+    const rows = db.prepare('SELECT id FROM memories WHERE scope_id=? ORDER BY id').all(workspaceId);
+    const insert = db.prepare(`INSERT INTO h416_takeover_baseline(workspace_id,memory_id,takeover_event_id,
+      snapshot_json,content_hash,captured_at,captured_by) VALUES (?,?,?,?,?,?,?)`);
+    let captured = 0;
+    for (const row of rows) {
+      const snapshot = memoryBaselineSnapshot(row.id);
+      if (!snapshot) continue;
+      insert.run(workspaceId, row.id, takeoverEventId, JSON.stringify(snapshot),
+        sha256(snapshot.content ?? ''), at, actor);
+      captured += 1;
+    }
+    return captured;
+  }
+  function latestTakeoverEvent(workspaceId) {
+    return db.prepare(`SELECT * FROM h416_takeover_events WHERE workspace_id=? AND action='takeover'
+      ORDER BY at DESC,id DESC LIMIT 1`).get(workspaceId) ?? null;
+  }
+  function takeoverDeltaBasis(workspaceId) {
+    const event = latestTakeoverEvent(workspaceId);
+    return {
+      method: 'semantic-state-diff',
+      baseline: 'snapshot captured when H became the primary provider at the latest takeover',
+      baselineEventId: event?.id ?? null,
+      baselineAt: event?.at ?? null,
+      fields: 'content, kind, subject, audience, status/archive, lock, confidence/importance, validity, pin/protection, emotion, event time and weight-mapping switch',
+      note: 'Only semantic differences still outstanding against that baseline are listed. Values changed and then restored to the baseline are not outstanding deltas; history remains in H and is never written back automatically.',
+    };
+  }
+  function workspaceMemoryRevisionSignature(workspaceId) {
+    const rows = db.prepare('SELECT id FROM memories WHERE scope_id=? ORDER BY id').all(workspaceId);
+    const revisions = [];
+    for (const row of rows) {
+      const token = store.memoryRevisionToken(row.id);
+      if (token) revisions.push({ memoryId: token.memoryId, versionNo: token.versionNo, token: token.token });
+    }
+    return sha256(JSON.stringify(revisions));
+  }
+  function contentExcerpt(value, max = 400) {
+    const text = typeof value === 'string' ? value : '';
+    return text.length > max ? `${text.slice(0, max)}…` : text;
+  }
   function performTakeoverTx(workspaceId, actor, authorizationId, at) {
     const copies = usableCopies(workspaceId);
     if (copies.count === 0) return fail('no-usable-copy');
@@ -482,6 +547,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const id = `hte_${crypto.randomUUID()}`;
     db.prepare(`INSERT INTO h416_takeover_events(id,workspace_id,action,from_provider,to_provider,authorization_id,actor,h_only_json,at)
       VALUES (?,?,?,?,?,?,?,?,?)`).run(id, workspaceId, 'takeover', from, 'soulheart', authorizationId ?? null, actor, '[]', at);
+    captureTakeoverBaseline(workspaceId, id, at, actor);
     if (authorizationId) db.prepare("UPDATE h416_preauth SET status='used' WHERE id=? AND workspace_id=?").run(authorizationId, workspaceId);
     store.audit({ actor, action: 'h416.provider-takeover', objectId: id, scopeId: workspaceId,
       before: { primaryWrite: from }, after: { primaryWrite: 'soulheart', authorizationId, copyAt: copies.latest } });
@@ -553,14 +619,19 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const previewId = `htp_${crypto.randomUUID()}`;
     const confirmationToken = crypto.randomBytes(24).toString('base64url');
     const expiresAtUtcMs = nowMs() + PREVIEW_TTL_MS;
+    const primaryBefore = { read: primary?.read_provider ?? null, write: primary?.write_provider ?? null };
+    const externalProviderStatus = external?.status ?? 'unknown';
+    const uncoveredScope = external?.uncovered_scope ?? 'unknown';
+    const providerCopyAt = external?.copy_at ?? null;
     previews.set(previewId, { kind: 'takeover', workspaceId: ws.workspaceId, confirmationToken, expiresAtUtcMs,
-      primaryBefore: primary?.write_provider ?? null, copyAt: copies.latest, used: false });
+      primaryBefore, usableCopies: copies.count, copyAt: copies.latest, externalProviderStatus, uncoveredScope,
+      providerCopyAt, used: false });
     return { ok: true, previewOnly: true, wrote: false, previewId, confirmationToken, expiresAtUtcMs,
-      workspaceId: ws.workspaceId, primaryBefore: { read: primary?.read_provider ?? null, write: primary?.write_provider ?? null },
+      workspaceId: ws.workspaceId, primaryBefore,
       targetProvider: 'soulheart', usableCopies: copies.count, copyAt: copies.latest,
-      uncoveredScope: external?.uncovered_scope ?? 'unknown',
-      externalProviderStatus: external?.status ?? 'unknown',
-      providerStillActiveWarning: ['active', 'restored'].includes(external?.status)
+      uncoveredScope, externalProviderStatus, providerCopyAt,
+      stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
+      providerStillActiveWarning: ['active', 'restored'].includes(externalProviderStatus)
         ? 'The old provider is still reported available. Confirm only if you deliberately want H to become the primary read/write source; this does not disable it or guarantee global deduplication.' : null,
       externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
       noAutomaticDisable: true };
@@ -581,23 +652,103 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (input.confirm !== true) return fail('confirmation-required');
     const checked = consumePreview(input.previewId, input.confirmationToken, 'takeover', ws.workspaceId); if (!checked.ok) return checked;
     const current = primaryRow(ws.workspaceId);
-    if ((current?.write_provider ?? null) !== checked.entry.primaryBefore) { previews.delete(input.previewId); return fail('primary-changed-repreview-required'); }
+    const currentPrimary = { read: current?.read_provider ?? null, write: current?.write_provider ?? null };
+    if (currentPrimary.read !== checked.entry.primaryBefore.read || currentPrimary.write !== checked.entry.primaryBefore.write) {
+      previews.delete(input.previewId); return fail('primary-changed-repreview-required', { requiresRepreview: true, current: currentPrimary });
+    }
     const copies = usableCopies(ws.workspaceId);
     if (copies.count === 0) { previews.delete(input.previewId); return fail('no-usable-copy'); }
+    const external = db.prepare("SELECT * FROM h416_providers WHERE workspace_id=? AND provider_id='dsh-memory-engine'").get(ws.workspaceId);
+    const currentProviderStatus = external?.status ?? 'unknown';
+    if (currentProviderStatus !== checked.entry.externalProviderStatus) {
+      previews.delete(input.previewId);
+      return fail('provider-state-changed-repreview-required', { requiresRepreview: true,
+        previewed: checked.entry.externalProviderStatus, current: currentProviderStatus, stateSource: 'owner-manual-declaration' });
+    }
+    if (copies.count !== checked.entry.usableCopies || (copies.latest ?? null) !== (checked.entry.copyAt ?? null)
+      || (external?.copy_at ?? null) !== (checked.entry.providerCopyAt ?? null)) {
+      previews.delete(input.previewId);
+      return fail('copies-changed-repreview-required', { requiresRepreview: true,
+        previewed: { usableCopies: checked.entry.usableCopies, copyAt: checked.entry.copyAt ?? null,
+          providerCopyAt: checked.entry.providerCopyAt ?? null },
+        current: { usableCopies: copies.count, copyAt: copies.latest ?? null, providerCopyAt: external?.copy_at ?? null } });
+    }
+    const currentScope = external?.uncovered_scope ?? 'unknown';
+    if (currentScope !== checked.entry.uncoveredScope) {
+      previews.delete(input.previewId);
+      return fail('provider-scope-changed-repreview-required', { requiresRepreview: true,
+        previewed: checked.entry.uncoveredScope, current: currentScope });
+    }
     let result;
     store.tx(() => { result = performTakeoverTx(ws.workspaceId, ws.workspaceId, null, nowIso()); });
     checked.entry.used = true; previews.delete(input.previewId);
     return { ...result, previewOnly: false, wrote: true, globalDeduplicationGuaranteed: false, oldProviderDisabled: false };
   }
   function hOnlySinceLastTakeover(workspaceId) {
-    const event = db.prepare("SELECT at FROM h416_takeover_events WHERE workspace_id=? AND action='takeover' ORDER BY at DESC,id DESC LIMIT 1").get(workspaceId);
+    const event = latestTakeoverEvent(workspaceId);
     if (!event) return [];
-    const rows = db.prepare(`SELECT m.id,m.kind,m.status,m.subject,m.updated_at,m.created_at FROM memories m
-      WHERE m.scope_id=? AND (m.created_at>=? OR m.updated_at>=?)
-      AND NOT EXISTS (SELECT 1 FROM legacy_items li WHERE li.memory_id=m.id)
-      ORDER BY m.updated_at,m.id`).all(workspaceId, event.at, event.at);
-    return rows.map((row) => ({ memoryId: row.id, kind: row.kind, status: row.status, subject: row.subject,
-      createdAt: row.created_at, updatedAt: row.updated_at }));
+    const baselineRows = db.prepare('SELECT * FROM h416_takeover_baseline WHERE workspace_id=? ORDER BY memory_id').all(workspaceId);
+    const baselineById = new Map(baselineRows.map((row) => [row.memory_id, row]));
+    const currentRows = db.prepare('SELECT id FROM memories WHERE scope_id=? ORDER BY id').all(workspaceId);
+    const seen = new Set();
+    const changes = [];
+    const changeOrder = { added: 0, modified: 1, archived: 2, unarchived: 3, removed: 4 };
+    const basisFor = (baselineRow, fields) => ({
+      method: 'semantic-state-diff',
+      baseline: {
+        takeoverEventId: baselineRow?.takeover_event_id ?? event.id,
+        capturedAt: baselineRow?.captured_at ?? event.at,
+        capturedBy: baselineRow?.captured_by ?? null,
+      },
+      changedFields: fields,
+    });
+    for (const row of currentRows) {
+      const after = memoryBaselineSnapshot(row.id);
+      if (!after) continue;
+      seen.add(row.id);
+      const baselineRow = baselineById.get(row.id) ?? null;
+      if (!baselineRow) {
+        changes.push({ memoryId: row.id, kind: after.kind, status: after.status, subject: after.subject,
+          change: 'added', changedFields: ['added'], contentBefore: null, contentAfter: contentExcerpt(after.content),
+          createdAt: after.createdAt, updatedAt: after.updatedAt, basis: basisFor(null, ['added']) });
+        continue;
+      }
+      const before = safeJson(baselineRow.snapshot_json, null);
+      if (!before || typeof before !== 'object') continue;
+      const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+        .filter((field) => field !== 'createdAt' && field !== 'updatedAt')
+        .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]));
+      if (fields.length === 0) continue;
+      const beforeArchived = Boolean(before.archivedAt) || before.status === 'archived';
+      const afterArchived = Boolean(after.archivedAt) || after.status === 'archived';
+      let change = 'modified';
+      if (!beforeArchived && afterArchived) change = 'archived';
+      else if (beforeArchived && !afterArchived) change = 'unarchived';
+      const beforeValues = {}; const afterValues = {};
+      for (const field of fields) {
+        if (field === 'content') continue;
+        beforeValues[field] = before[field] ?? null;
+        afterValues[field] = after[field] ?? null;
+      }
+      changes.push({ memoryId: row.id, kind: after.kind, status: after.status, subject: after.subject,
+        change, changedFields: fields,
+        contentBefore: fields.includes('content') ? contentExcerpt(before.content) : null,
+        contentAfter: fields.includes('content') ? contentExcerpt(after.content) : null,
+        beforeValues, afterValues, createdAt: after.createdAt, updatedAt: after.updatedAt,
+        basis: basisFor(baselineRow, fields) });
+    }
+    for (const baselineRow of baselineRows) {
+      if (seen.has(baselineRow.memory_id)) continue;
+      const before = safeJson(baselineRow.snapshot_json, null);
+      if (!before || typeof before !== 'object') continue;
+      changes.push({ memoryId: baselineRow.memory_id, kind: before.kind ?? null, status: 'removed',
+        subject: before.subject ?? null, change: 'removed', changedFields: ['removed'],
+        contentBefore: contentExcerpt(before.content), contentAfter: null, createdAt: null,
+        updatedAt: baselineRow.captured_at, basis: basisFor(baselineRow, ['removed']) });
+    }
+    changes.sort((left, right) => (changeOrder[left.change] ?? 9) - (changeOrder[right.change] ?? 9)
+      || String(left.memoryId).localeCompare(String(right.memoryId)));
+    return changes;
   }
   function restorePreview(scope, input = {}) {
     const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
@@ -613,11 +764,17 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const previewId = `hrp_${crypto.randomUUID()}`;
     const confirmationToken = crypto.randomBytes(24).toString('base64url');
     const expiresAtUtcMs = nowMs() + PREVIEW_TTL_MS;
+    const baseline = latestTakeoverEvent(ws.workspaceId);
+    const deltaFingerprint = sha256(JSON.stringify(hOnly));
+    const revisionSignature = workspaceMemoryRevisionSignature(ws.workspaceId);
     previews.set(previewId, { kind: 'restore', workspaceId: ws.workspaceId, targetProvider, confirmationToken,
-      expiresAtUtcMs, hOnlyIds: hOnly.map((item) => item.memoryId), used: false });
+      expiresAtUtcMs, hOnlyIds: hOnly.map((item) => item.memoryId), baselineEventId: baseline?.id ?? null,
+      deltaFingerprint, revisionSignature, used: false });
     return { ok: true, previewOnly: true, wrote: false, previewId, confirmationToken, expiresAtUtcMs,
       workspaceId: ws.workspaceId, targetProvider, primaryBefore: { read: primary.read_provider, write: primary.write_provider },
       hOnlyChanges: hOnly, hOnlyCount: hOnly.length,
+      basis: takeoverDeltaBasis(ws.workspaceId), baselineEventId: baseline?.id ?? null, baselineAt: baseline?.at ?? null,
+      stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
       noWriteBack: true, noAutomaticDiscard: true, globalDeduplicationGuaranteed: false,
       message: 'These are H-native increments since the last takeover. They stay in H and are never written back automatically; review them before switching primary read/write back.' };
   }
@@ -629,9 +786,19 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (primary?.write_provider !== 'soulheart') { previews.delete(input.previewId); return fail('not-h-primary'); }
     const target = db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? AND provider_id=?').get(ws.workspaceId, checked.entry.targetProvider);
     if (!target || !['active', 'restored'].includes(target.status)) { previews.delete(input.previewId); return fail('target-provider-unavailable'); }
-    const currentHOnly = hOnlySinceLastTakeover(ws.workspaceId).map((item) => item.memoryId).sort();
-    if (JSON.stringify(currentHOnly) !== JSON.stringify([...checked.entry.hOnlyIds].sort())) {
-      previews.delete(input.previewId); return fail('h-only-increment-changed-repreview-required');
+    const currentDelta = hOnlySinceLastTakeover(ws.workspaceId);
+    const currentHOnly = currentDelta.map((item) => item.memoryId).sort();
+    const currentBaseline = latestTakeoverEvent(ws.workspaceId);
+    const currentRevisionSignature = workspaceMemoryRevisionSignature(ws.workspaceId);
+    let staleReason = null;
+    if ((currentBaseline?.id ?? null) !== (checked.entry.baselineEventId ?? null)) staleReason = 'takeover-baseline-changed';
+    else if (currentRevisionSignature !== checked.entry.revisionSignature) staleReason = 'memory-revision-changed';
+    else if (JSON.stringify(currentHOnly) !== JSON.stringify([...checked.entry.hOnlyIds].sort())) staleReason = 'h-only-memory-set-changed';
+    else if (sha256(JSON.stringify(currentDelta)) !== checked.entry.deltaFingerprint) staleReason = 'h-only-state-changed';
+    if (staleReason) {
+      previews.delete(input.previewId);
+      return fail('restore-preview-stale-repreview-required', { requiresRepreview: true, reason: staleReason,
+        primaryWrite: 'soulheart', message: 'H memory state changed after this preview was generated. Review the new differences and generate a new restore preview before confirming.' });
     }
     const at = nowIso();
     let eventId = null;

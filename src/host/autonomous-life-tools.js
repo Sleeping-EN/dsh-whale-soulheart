@@ -20,7 +20,7 @@ export function createSoulheartLifeTools({ autonomousLife, moodWorkspaces }) {
   }
   definitions.push({
     name: 'soulheart_life_wish_propose',
-    description: 'Propose a change to the owner’s 4.10 autonomous-life rule for the CURRENT DSH workspace/session as a PENDING proposal. This is a proposal write, not authorization: it never enables activity, changes C/A/F/G/H/I/J, starts a timer, runs learning, or sends a message. The owner must modify/approve/reject/defer in the Life panel. Scope is derived from Host; no workspace/path argument.',
+    description: 'Propose a change to the owner’s 4.10 autonomous-life rule for the CURRENT DSH workspace/session as a PENDING proposal. This is a proposal write, not authorization: it never enables activity, changes C/A/F/G/H/I/J, starts a timer, runs learning, or sends a message. The owner must modify/approve/reject/defer in the Life panel. Scope is derived from Host; no workspace/path argument. DSH registry UUIDs and Soulheart internal ws_... workspace ids are different identifiers, and neither is a tool argument; never ask the owner to hand-type either one for this tool.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['reason'],
       properties: {

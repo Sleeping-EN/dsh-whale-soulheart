@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHostCMoodWorkspaceAccess, workspaceRootKey } from '../src/host/c-mood-workspace.js';
 import { createHostSessionAccess } from '../src/host/a-session-context.js';
-import { createScopeBindingService } from '../src/host/scope-binding-service.js';
+import { createScopeBindingService, resolveWorkspaceReference } from '../src/host/scope-binding-service.js';
 
 async function makeEnvFixture(t, spec = {}) {
   const parent = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-scope-binding-'));
@@ -1093,4 +1093,138 @@ test('a Host current-context adapter is only a suggestion; mismatches are stale 
   assert.equal(changedAgain.status, 'stale');
   assert.equal(changedAgain.failure.reason, 'current-context-mismatch');
   assert.equal(changedAgain.revision, 4);
+});
+
+test('R1-05: a native DSH UUID resolves to a Soulheart ws_ id through a preview, and confirmation stores the canonical internal id', async (t) => {
+  const uuidA = '11111111-1111-4111-8111-111111111111';
+  const uuidB = '22222222-2222-4222-8222-222222222222';
+  const fixture = await makeEnvFixture(t, {
+    dirs: ['a', 'b'],
+    workspaces: [
+      { registryId: uuidA, title: 'Workspace A', dir: 'a', sessions: ['session-a'] },
+      { registryId: uuidB, title: 'Workspace B', dir: 'b', sessions: ['session-b'] },
+    ],
+  });
+  const idA = workspaceRootKey(fixture.dirs.a);
+  const idB = workspaceRootKey(fixture.dirs.b);
+  const sessionAccess = hostSessions(() => [liveSession('session-a'), liveSession('session-b')]);
+  const service = fixture.service({ sessionAccess });
+  const preview = await service.resolveSelection({ workspaceId: uuidA, sessionId: 'session-a' });
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  assert.equal(preview.previewOnly, true);
+  assert.equal(preview.confirmed, false);
+  assert.equal(preview.persisted, false);
+  assert.equal(preview.resolvedFrom, 'native-uuid');
+  assert.equal(preview.workspace.workspaceId, idA);
+  assert.equal(preview.workspace.registryId, uuidA);
+  assert.equal(preview.bindingPreview.workspaceId, idA);
+  await assert.rejects(fsp.access(fixture.selectionPath), /ENOENT/, 'preview must not write the selection');
+
+  const confirmed = await service.confirmSelection({ workspaceId: uuidA, sessionId: 'session-a' });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  assert.equal(confirmed.resolvedFrom, 'native-uuid');
+  assert.equal(confirmed.binding.workspaceId, idA);
+  const saved = JSON.parse(await fsp.readFile(fixture.selectionPath, 'utf8'));
+  assert.equal(saved.workspaceId, idA);
+  const status = await service.status();
+  assert.equal(status.status, 'bound');
+  assert.equal(status.binding.workspaceId, idA, 'the correct existing binding remains usable');
+  assert.equal(status.binding.registryId, uuidA);
+
+  const verified = await service.verifyScope({ workspaceId: uuidA, sessionId: 'session-a' }, { needSession: true });
+  assert.equal(verified.ok, true, JSON.stringify(verified));
+  assert.equal(verified.verified.workspaceId, idA);
+  assert.equal(verified.resolvedFrom, 'native-uuid');
+  const target = await service.verifyTarget({ workspaceId: uuidB, sessionId: 'session-b' });
+  assert.equal(target.ok, true, JSON.stringify(target));
+  assert.equal(target.verified.workspaceId, idB);
+  assert.equal(target.resolvedFrom, 'native-uuid');
+  const internalPreview = await service.resolveSelection({ workspaceId: idA });
+  assert.equal(internalPreview.ok, true);
+  assert.equal(internalPreview.resolvedFrom, 'internal-id');
+  assert.equal(internalPreview.workspace.workspaceId, idA);
+
+  // A validated preview with the wrong session is refused; the old selection is untouched.
+  const wrongSession = await service.confirmSelection({ workspaceId: uuidA, sessionId: 'session-b' });
+  assert.equal(wrongSession.ok, false);
+  assert.equal(wrongSession.code, 'session-not-registered');
+  assert.equal(JSON.parse(await fsp.readFile(fixture.selectionPath, 'utf8')).sessionId, 'session-a');
+
+  // Restart with the same selection file: the canonical binding still validates.
+  const restarted = fixture.service({ sessionAccess });
+  const afterRestart = await restarted.status();
+  assert.equal(afterRestart.status, 'bound');
+  assert.equal(afterRestart.binding.workspaceId, idA);
+  assert.equal((await restarted.verifyScope({ workspaceId: uuidA, sessionId: 'session-a' }, { needSession: true })).ok, true);
+});
+
+test('R1-05: invalid, unmapped and ambiguous workspace references fail with actionable reasons and never auto-select', async (t) => {
+  const uuidA = '33333333-3333-4333-8333-333333333333';
+  const uuidMissing = '44444444-4444-4444-8444-444444444444';
+  const fixture = await makeEnvFixture(t, {
+    dirs: ['a'],
+    workspaces: [{ registryId: uuidA, title: 'Workspace A', dir: 'a', sessions: ['session-a'] }],
+  });
+  const service = fixture.service({ sessionAccess: hostSessions(() => [liveSession('session-a')]) });
+  const invalid = await service.resolveSelection({ workspaceId: 'not-an-id' });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.code, 'scope-required');
+  assert.equal(invalid.failure.reason, 'workspace-id-invalid');
+  assert.ok(invalid.failure.nextActions.includes('choose-workspace'));
+  assert.equal((await service.confirmSelection({ workspaceId: 'not-an-id' })).code, 'scope-required');
+
+  const unmapped = await service.resolveSelection({ workspaceId: uuidMissing });
+  assert.equal(unmapped.ok, false);
+  assert.equal(unmapped.code, 'workspace-reference-not-found');
+  assert.equal(unmapped.failure.reason, 'native-uuid-not-mapped');
+  assert.ok(unmapped.failure.nextActions.includes('choose-workspace'));
+  assert.ok(unmapped.failure.nextActions.includes('repair-registry'));
+  await assert.rejects(fsp.access(fixture.selectionPath), /ENOENT/);
+
+  const conflict = resolveWorkspaceReference([
+    { workspaceId: 'ws_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', workspaceName: 'A', registryId: uuidA },
+    { workspaceId: 'ws_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', workspaceName: 'B', registryId: uuidA },
+  ], uuidA);
+  assert.equal(conflict.ok, false);
+  assert.equal(conflict.failure.code, 'workspace-reference-ambiguous');
+  assert.equal(conflict.failure.reason, 'native-uuid-multiple-workspaces');
+  assert.equal(conflict.failure.candidates.length, 2);
+  assert.ok(conflict.failure.nextActions.includes('choose-workspace'));
+});
+
+test('R1-05: same-name workspaces stay distinct, first selection is explicit, mismatched sessions are refused, and rebinding preserves the chosen target', async (t) => {
+  const uuidA = '55555555-5555-4555-8555-555555555555';
+  const uuidB = '66666666-6666-4666-8666-666666666666';
+  const fixture = await makeEnvFixture(t, {
+    dirs: ['a', 'b'],
+    workspaces: [
+      { registryId: uuidA, title: '同名工作区', dir: 'a', sessions: ['session-a'] },
+      { registryId: uuidB, title: '同名工作区', dir: 'b', sessions: ['session-b'] },
+    ],
+  });
+  const idA = workspaceRootKey(fixture.dirs.a);
+  const idB = workspaceRootKey(fixture.dirs.b);
+  const sessionAccess = hostSessions(() => [liveSession('session-a'), liveSession('session-b')]);
+  const service = fixture.service({ sessionAccess });
+  const unbound = await service.status();
+  assert.equal(unbound.status, 'needs-selection');
+  assert.equal(unbound.binding, null, 'nothing is auto-selected');
+  assert.equal(unbound.candidates.length, 2);
+  const names = unbound.candidates.map((item) => item.workspaceName);
+  assert.equal(new Set(names).size, 2, 'same display title receives different stable suffixes');
+  assert.equal((await service.resolveSelection({ workspaceId: '同名工作区' })).code, 'scope-required');
+  assert.equal((await service.confirmSelection({ workspaceId: idA, sessionId: 'session-a' })).ok, true);
+  assert.equal((await service.status()).binding.workspaceId, idA);
+  // Remove A from the live registry: the old binding becomes stale, and an explicit rebind to B succeeds.
+  removeWorkspaceRow(fixture, uuidA);
+  const stale = await service.status();
+  assert.notEqual(stale.status, 'bound');
+  const rebind = await service.confirmSelection({ workspaceId: idB, sessionId: 'session-b' });
+  assert.equal(rebind.ok, true, JSON.stringify(rebind));
+  assert.equal(rebind.binding.workspaceId, idB);
+  assert.equal(JSON.parse(await fsp.readFile(fixture.selectionPath, 'utf8')).workspaceId, idB);
+  // A session from another workspace is still refused after the rebind.
+  const wrong = await service.confirmSelection({ workspaceId: idB, sessionId: 'session-a' });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.code, 'session-not-registered');
 });

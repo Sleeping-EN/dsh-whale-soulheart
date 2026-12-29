@@ -204,6 +204,7 @@
   "scripts": {
     "build": "node scripts/build-client.mjs",
     "build:check": "node scripts/build-client.mjs --check",
+    "client:undefined:check": "node scripts/check-client-undefined.mjs",
     "protocol:check": "node scripts/check-rhythm.mjs",
     "protocol:check:extension": "node scripts/check-extension.mjs",
     "protocol:crosscheck": "node scripts/check-schema-consistency.mjs",
@@ -217,7 +218,7 @@
     "release:metadata:check": "node scripts/check-release-metadata.mjs",
     "release:status:check": "node scripts/check-release-status.mjs",
     "test": "node --test",
-    "check": "node scripts/check-docs.mjs && node scripts/check-readme.mjs && node scripts/check-release-status.mjs && npm run build:check && node scripts/check-schema-consistency.mjs && node scripts/check-module-status.mjs && npm run package:docs:check && node scripts/check-release-metadata.mjs && npm test",
+    "check": "node scripts/check-docs.mjs && node scripts/check-readme.mjs && node scripts/check-release-status.mjs && npm run build:check && npm run client:undefined:check && node scripts/check-schema-consistency.mjs && node scripts/check-module-status.mjs && npm run package:docs:check && node scripts/check-release-metadata.mjs && npm test",
     "package:docs:check": "node scripts/check-package-docs.mjs"
   },
   "devDependencies": {

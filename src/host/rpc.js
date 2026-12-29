@@ -175,6 +175,10 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['scope.status'] = async () => await scopeBinding.status();
               handlers['scope.candidates'] = async () => await scopeBinding.listChoices();
               handlers['scope.detect'] = async () => await scopeBinding.detect();
+              handlers['scope.resolve'] = async (payload) => await scopeBinding.resolveSelection?.({
+                workspaceId: payload?.workspaceId ?? payload?.workspaceRef ?? payload?.registryId,
+                ...(payload?.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),
+              });
               handlers['scope.confirm'] = async (payload) => await scopeBinding.confirmSelection({
                 workspaceId: payload?.workspaceId,
                 ...(payload?.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),

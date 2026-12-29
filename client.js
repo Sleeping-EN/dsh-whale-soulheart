@@ -3435,7 +3435,7 @@ const RELEASE_STAGE = "candidate";
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: () => setUnbindPreview(null) }, L('取消', 'Cancel')))) : null,
         h('section', { className: 'soulheart-view-manager-section' },
           h('h3', null, L('总览列表', 'Overviews')),
-          selectedView ? h('p', { className: 'soulheart-card-help' }, `${L('当前对象', 'Current')}: ${consoleViewLabel(selectedView, lang)} #${selectedView.number} · ${consoleViewAttribution(selectedView, lang)}${selectedView.targetState?.valid === false ? ` · ${consoleViewReasonText(selectedView.targetState?.reason, lang)}` : ''}`) : h('p', { className: 'soulheart-card-help' }, consoleReasonText(dir?.selection?.reason || 'choose-a-view', lang)),
+          selectedView ? h('p', { className: 'soulheart-card-help' }, `${L('当前对象', 'Current')}: ${consoleViewLabel(selectedView, lang)} #${selectedView.number} · ${consoleViewAttribution(selectedView, lang)}${selectedView.targetState?.valid === false ? ` · ${consoleReasonText(selectedView.targetState?.reason, lang)}` : ''}`) : h('p', { className: 'soulheart-card-help' }, consoleReasonText(dir?.selection?.reason || 'choose-a-view', lang)),
           ...views.map((view, index) => {
             const isCurrent = currentViewId === view.viewId;
             const safeId = view.viewId;
@@ -3448,7 +3448,7 @@ const RELEASE_STAGE = "candidate";
                 view.nameConflict ? h('span', { className: 'soulheart-view-badge' }, L('重名', 'duplicate name')) : null,
                 view.targetState?.valid === false ? h('span', { className: 'soulheart-view-badge' }, L('目标失效', 'target invalid')) : null),
               h('div', { className: 'soulheart-card-help' }, `${consoleViewAttribution(view, lang)} · ${L('稳定 ID', 'stable ID')} ${view.viewId.slice(-6)} · ${L('编号', 'number')} ${view.number}`),
-              view.targetState?.valid === false ? h('div', { className: 'soulheart-migration-note', role: 'status' }, `${L('原因', 'Reason')}: ${consoleViewReasonText(view.targetState?.reason, lang)} · ${L('名称与布局已保留，旧正文不显示。', 'Name and layout are kept; old content is not shown.')}`) : null,
+              view.targetState?.valid === false ? h('div', { className: 'soulheart-migration-note', role: 'status' }, `${L('原因', 'Reason')}: ${consoleReasonText(view.targetState?.reason, lang)} · ${L('名称与布局已保留，旧正文不显示。', 'Name and layout are kept; old content is not shown.')}`) : null,
               h('div', { className: 'soulheart-view-field' },
                 h('label', null, L('名称', 'Name'), h('input', { id: `soulheart-view-label-${safeId}`, defaultValue: view.customLabel || '', placeholder: view.labels?.[lang] || '', 'aria-label': `${consoleViewLabel(view, lang)} ${L('名称', 'name')}` })),
                 h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void directoryAction('console.setDisplay', { viewId: safeId, scope: 'view', fields: { label: inputValue(`soulheart-view-label-${safeId}`) || null } }) }, L('保存名称', 'Save name')),
@@ -5900,6 +5900,21 @@ const RELEASE_STAGE = "candidate";
         cost: String(policy?.model?.maxCostMicrosPerDay ?? 1000), time: String(policy?.model?.maxTimeMsPerDay ?? 30000),
         timeout: String(policy?.model?.timeoutMs ?? 5000),
       });
+      const scopeCandidates = Array.isArray(data?.scopeStatus?.candidates) ? data.scopeStatus.candidates : [];
+      const autonomyWorkspace = scopeCandidates.find((item) => item?.workspaceId === workspaceId) ?? null;
+      const autonomySessions = Array.isArray(autonomyWorkspace?.sessions) ? autonomyWorkspace.sessions : [];
+      const autonomySession = autonomySessions.find((item) => item.sessionId === sessionId) ?? null;
+      const autonomyScopeProblem = !workspaceId
+        ? L('请从 Host 候选选择工作区。', 'Choose a workspace from the Host candidates.')
+        : !autonomyWorkspace
+          ? L('当前工作区不在 Host 候选或已失效；请重新选择，不会自动迁移原授权。', 'The current workspace is not among the Host candidates or is stale; choose again. Existing authorization is never migrated automatically.')
+          : !sessionId
+            ? L('请选择该工作区下的会话。', 'Choose a session in this workspace.')
+            : !autonomySession
+              ? L('当前会话不属于所选工作区或已失效；请重新选择。', 'The current session does not belong to the chosen workspace or is stale; choose again.')
+              : autonomySession.selectable === false
+                ? L('当前会话不可用；请选择其他会话。', 'The chosen session is unavailable; choose another session.')
+                : null;
       React.useEffect(() => { if (data?.autonomy) setView(data.autonomy); }, [data?.autonomy]);
       async function refresh() {
         try { const result = await call('autonomy.view'); if (result?.ok) setView(result); else setError(result?.code || 'autonomy-view-failed'); }
@@ -5928,6 +5943,7 @@ const RELEASE_STAGE = "candidate";
       }
       async function previewPolicy() {
         await run(async () => {
+          if (autonomyScopeProblem) { setError(autonomyScopeProblem); return; }
           const result = await call('autonomy.policyPreview', { policy: buildPolicy() });
           if (!result?.ok) { setError(result?.code || 'autonomy-preview-failed'); return; }
           setPreview(result);
@@ -5991,8 +6007,22 @@ const RELEASE_STAGE = "candidate";
             wish.kind === 'idea' ? (wish.text || L('（空想法）', '(empty idea)')) : L(`建议时间越界：${formatDateTime(wish.suggestedDueAtUtcMs, lang)}`, `Out-of-range suggested time: ${formatDateTime(wish.suggestedDueAtUtcMs, lang)}`)))) : null,
         view && ['off', 'needs-attention'].includes(phase) ? h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('授权方案（默认关闭）', 'Authorization policy (off by default)')),
-          textField('soulheart-autonomy-workspace', L('工作区', 'Workspace'), workspaceId, setWorkspaceId),
-          textField('soulheart-autonomy-session', L('会话', 'Session'), sessionId, setSessionId),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-autonomy-workspace' }, L('工作区（Host 已核实候选）', 'Workspace (Host-verified candidate)')),
+          h('select', { id: 'soulheart-autonomy-workspace', className: 'soulheart-input', value: workspaceId, disabled: busy,
+            onChange: (event) => { setWorkspaceId(event.target.value); setSessionId(''); setPreview(null); setError(''); setNotice(''); } },
+            h('option', { value: '' }, scopeCandidates.length ? L('请选择工作区…', 'Choose a workspace…') : L('没有可选的已登记工作区', 'No registered workspace to choose')),
+            ...scopeCandidates.map((item) => h('option', { key: item.workspaceId, value: item.workspaceId },
+              item.workspaceName || item.title || L('未命名工作区', 'unnamed workspace')))),
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-autonomy-session' }, L('会话（仅所选工作区内）', 'Session (inside the chosen workspace only)')),
+          h('select', { id: 'soulheart-autonomy-session', className: 'soulheart-input', value: sessionId, disabled: busy || !autonomyWorkspace,
+            onChange: (event) => { setSessionId(event.target.value); setPreview(null); setError(''); setNotice(''); } },
+            h('option', { value: '' }, autonomyWorkspace ? L('请选择会话…', 'Choose a session…') : L('先选择工作区', 'Choose a workspace first')),
+            ...(sessionId && !autonomySessions.some((item) => item.sessionId === sessionId)
+              ? [h('option', { key: 'stale-current-session', value: sessionId }, L(`当前会话已失效：${sessionId}`, `Current session is stale: ${sessionId}`))] : []),
+            ...autonomySessions.map((item) => h('option', { key: item.sessionId, value: item.sessionId, disabled: item.selectable === false },
+              `${item.label || item.sessionName || item.sessionId}${item.selectable === false ? L(' · 不可用', ' · unavailable') : ''}`))),
+          h('p', { className: 'soulheart-source-footnote' }, L('工作区与会话来自 Host 已核实选择器，显示名称与具体会话，不需要手填两套 ID。Soulheart 内部使用 ws_… 定位；DSH 登记表 UUID 不在这里手工填写。更改选择不会自动迁移旧授权、记忆、心跳或后台任务。', 'Workspace and session come from the Host-verified selector and show names and the exact session; do not type two ids. Soulheart uses ws_… locators internally; native DSH registry UUIDs are not typed here. Changing this selection never migrates old authorization, memory, heartbeat or background tasks.')),
+          autonomyScopeProblem ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, autonomyScopeProblem) : null,
           textField('soulheart-autonomy-audience', L('允许访问的受众', 'Allowed audience'), audience, setAudience),
           h('label', { className: 'soulheart-field-label' }, L('可读来源', 'Allowed reading sources')),
           h('label', null, h('input', { type: 'checkbox', checked: sources.diaryReview, onChange: (e) => setSources({ ...sources, diaryReview: e.target.checked }) }), L('日记回顾', 'diary review')),
@@ -6069,6 +6099,8 @@ const RELEASE_STAGE = "candidate";
         'selection-write-failed': L('绑定写入失败，原绑定保持不变', 'The binding could not be saved; the old binding is unchanged'),
         'workspace-directory-unmatched': L('Host 默认目录不对应任何已登记工作区', 'The Host default directory matches no registered workspace'),
         'current-context-mismatch': L('Host 当前上下文与已确认绑定不同', 'The Host current context differs from the confirmed binding'),
+        'workspace-reference-not-found': L('原生工作区 UUID 未对应到 Soulheart 内部工作区', 'Native workspace UUID has no Soulheart workspace mapping'),
+        'workspace-reference-ambiguous': L('原生工作区 UUID 对应多个工作区候选', 'Native workspace UUID maps to multiple workspace candidates'),
       };
       return map[code] ?? L('作用域操作失败', 'Scope operation failed');
     }
@@ -6089,6 +6121,9 @@ const RELEASE_STAGE = "candidate";
         'default-directory-unregistered': L('默认目录未登记', 'the default directory is unregistered'),
         'default-directory-unresolved': L('默认目录无法解析', 'the default directory could not be resolved'),
         'default-directory-workspace-unmapped': L('默认目录没有工作区映射', 'the default directory has no workspace mapping'),
+        'workspace-id-invalid': L('这不是可用的定位值。请从 Host 选择器选择；名称、路径、截断编号或错误格式不能定位。Soulheart 内部 ID 形如 ws_…，DSH 原生 UUID 仅在唯一映射时可解析', 'This is not a usable locator. Choose from the Host selector; names, paths, truncated ids and malformed values cannot locate a workspace. Soulheart internal ids look like ws_…; a native DSH UUID resolves only when it has one trusted mapping'),
+        'native-uuid-not-mapped': L('Host 登记表与 Soulheart 映射中没有对应项；请重新检测并从选择器选择，或修复映射后重试', 'No matching entry exists in the Host registry/Soulheart mapping; re-detect and choose from the selector, or repair the mapping'),
+        'native-uuid-multiple-workspaces': L('同一个原生 UUID 对应多个内部候选；请从选择器明确选择，不会自动选第一项', 'One native UUID maps to multiple internal candidates; choose explicitly from the selector, never the first item automatically'),
       };
       return map[code] ?? code ?? '';
     }
@@ -6124,6 +6159,7 @@ const RELEASE_STAGE = "candidate";
       const [error, setError] = React.useState('');
       const [notice, setNotice] = React.useState('');
       const [detectMessage, setDetectMessage] = React.useState('');
+      const [workspaceRef, setWorkspaceRef] = React.useState('');
       const [unbindArm, setUnbindArm] = React.useState(false);
       const seqRef = React.useRef(0);
       const revisionRef = React.useRef(revision);
@@ -6134,6 +6170,7 @@ const RELEASE_STAGE = "candidate";
         // is auto-selected.
         seqRef.current += 1;
         setWorkspaceId(''); setSessionChoice(''); setUnbindArm(false);
+        setWorkspaceRef('');
         setError(''); setBusy(false);
       }, [revision]);
       React.useEffect(() => {
@@ -6151,6 +6188,7 @@ const RELEASE_STAGE = "candidate";
       }
       const selectedWorkspace = candidates.find((item) => item?.workspaceId === workspaceId) ?? null;
       const sessions = Array.isArray(selectedWorkspace?.sessions) ? selectedWorkspace.sessions : [];
+      const selectedSession = sessions.find((item) => `session:${item.sessionId}` === sessionChoice) ?? null;
       const selectableSessions = sessions.filter((item) => item?.selectable === true || (item?.selectable === undefined && !item?.failure));
       const workspaceOnlyAllowed = Boolean(selectedWorkspace) && selectableSessions.length === 0;
       const canConfirm = Boolean(selectedWorkspace) && Boolean(sessionChoice)
@@ -6182,6 +6220,32 @@ const RELEASE_STAGE = "candidate";
             setError(`${scopeFailureTitle(code, lang)} · ${scopeFailureReason(reason, lang)}${code ? `（${code}${reason ? ` / ${reason}` : ''}）` : ''}`);
           }
           await refreshSnapshot();
+        });
+      }
+      async function resolveWorkspaceRef() {
+        const value = workspaceRef.trim();
+        if (!value) { setError(L('请粘贴完整的 Soulheart 内部 ID 或 DSH 原生工作区 UUID。', 'Paste a complete Soulheart internal id or a full native DSH workspace UUID.')); return; }
+        await run(async (seq) => {
+          const result = await call('scope.resolve', { workspaceId: value });
+          if (seq !== seqRef.current) return;
+          if (!result?.ok) {
+            const failure = result?.failure ?? null;
+            const code = failure?.code ?? result?.code;
+            const reason = failure?.reason;
+            setError(`${scopeFailureTitle(code, lang)} · ${scopeFailureReason(reason, lang)}${code ? `（${code}${reason ? ` / ${reason}` : ''}）` : ''}`);
+            return;
+          }
+          const canonical = result.workspace?.workspaceId;
+          if (!canonical || !candidates.some((item) => item.workspaceId === canonical)) {
+            setError(L('解析结果不在当前 Host 候选列表中，未采用；请刷新候选后重试。', 'The resolved workspace is not in the current Host candidates; refresh the candidates and retry.'));
+            return;
+          }
+          setWorkspaceId(canonical);
+          setSessionChoice(result.session?.sessionId ? `session:${result.session.sessionId}` : '');
+          setNotice(result.resolvedFrom === 'native-uuid'
+            ? L(`解析预览：Host 原生 UUID 唯一映射到内部工作区「${result.workspace.workspaceName}」。请确认会话后点“确认并保存绑定”；尚未写入。`, `Resolution preview: the native Host UUID maps uniquely to internal workspace “${result.workspace.workspaceName}”. Choose the session and press “Confirm and save binding”; nothing is written yet.`)
+            : L(`解析预览：内部工作区「${result.workspace.workspaceName}」。请确认会话后点“确认并保存绑定”；尚未写入。`, `Resolution preview: internal workspace “${result.workspace.workspaceName}”. Choose the session and press “Confirm and save binding”; nothing is written yet.`));
+          setError('');
         });
       }
       async function confirmScope() {
@@ -6288,6 +6352,18 @@ const RELEASE_STAGE = "candidate";
                   ? h('p', { className: 'soulheart-source-footnote' }, L('该工作区的会话当前都不可选；如需仅工作区绑定，请显式选择“仅工作区（无会话）”。', 'No session in this workspace is selectable. To bind workspace-only, explicitly choose “Workspace only (no session)”.'))
                   : null),
           ),
+          h('p', { className: 'soulheart-source-footnote' }, L('列表来自 Host 已核实候选，显示名称即工作区与会话个体；正常接入只需在下拉框选择，不需要手填两套 ID。Soulheart 内部定位形如 ws_…；DSH 登记表原生 UUID 仅作为唯一映射时的可解析别名。', 'The list comes from Host-verified candidates and shows workspace names and the session/individual; ordinary onboarding only requires choosing from the dropdowns, never typing two ids. Soulheart internal locators look like ws_…; a native DSH registry UUID is accepted only as an alias with one trusted mapping.')),
+          selectedWorkspace ? h('p', { id: 'soulheart-scope-selection-preview', className: 'soulheart-source-footnote', role: 'status' }, sessionChoice
+            ? L(`已选择：工作区「${selectedWorkspace.workspaceName}」 · 会话「${selectedSession?.label || selectedSession?.sessionName || sessionChoice.replace(/^session:/, '')}」`, `Selected: workspace “${selectedWorkspace.workspaceName}” · session “${selectedSession?.label || selectedSession?.sessionName || sessionChoice.replace(/^session:/, '')}”`)
+            : L(`已选择：工作区「${selectedWorkspace.workspaceName}」 · 尚未选择会话`, `Selected: workspace “${selectedWorkspace.workspaceName}” · no session chosen yet`)) : null,
+          h('div', { className: 'soulheart-view-field' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-scope-ref-input' }, L('已有完整内部 ID 或 DSH 原生 UUID？解析预览（不会自动绑定）', 'Already have a full internal id or native DSH UUID? Resolve a preview (never auto-binds)')),
+            h('div', { className: 'soulheart-actions' },
+              h('input', { id: 'soulheart-scope-ref-input', className: 'soulheart-input', value: workspaceRef, disabled: busy,
+                placeholder: L('粘贴完整 ws_… 或 DSH 工作区 UUID', 'Paste a full ws_… or a DSH workspace UUID'),
+                onChange: (event) => { setWorkspaceRef(event.target.value); setError(''); } }),
+              h('button', { type: 'button', id: 'soulheart-scope-ref-resolve', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !workspaceRef.trim(), onClick: resolveWorkspaceRef }, L('解析并预览', 'Resolve and preview'))),
+            h('p', { className: 'soulheart-source-footnote' }, L('原生 UUID 如对应多个候选会被拒绝，不会猜测或默认选择首项；解析成功仍需在下方选择会话并确认。', 'A native UUID that maps to multiple candidates is refused; it is never guessed or defaulted to the first item. A successful resolution still needs an explicit session choice and confirmation below.'))),
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', id: 'soulheart-scope-confirm', className: 'soulheart-button', disabled: busy || !canConfirm, onClick: confirmScope }, L('确认并保存绑定', 'Confirm and save binding')),
             h('span', { className: 'soulheart-source-footnote' }, canConfirm
@@ -8229,6 +8305,18 @@ const RELEASE_STAGE = "candidate";
           await load();
         });
       }
+      function previewFailureText(code, fallback) {
+        const map = {
+          'provider-state-changed-repreview-required': L('提供者状态在预览后变化，旧确认已失效；请重新生成接管预览。', 'The provider state changed after the preview; the old confirmation is stale. Generate a new takeover preview.'),
+          'copies-changed-repreview-required': L('可用副本或最近副本时间在预览后变化，请重新生成接管预览。', 'Usable copies or the latest copy time changed after the preview. Generate a new takeover preview.'),
+          'provider-scope-changed-repreview-required': L('提供者覆盖范围在预览后变化，请重新生成接管预览。', 'The provider coverage scope changed after the preview. Generate a new takeover preview.'),
+          'primary-changed-repreview-required': L('主读写来源在预览后变化，请重新生成预览后再确认。', 'The primary read/write source changed after the preview. Generate a new preview before confirming.'),
+          'restore-preview-stale-repreview-required': L('H 记忆内容或增量的修订已变化，旧恢复确认已失效；请重新生成恢复预览。', 'H memory content or revision changed; the old restore confirmation is stale. Generate a new restore preview.'),
+          'preview-expired': L('预览已过期，请重新生成。', 'The preview expired. Generate a new one.'),
+          'preview-not-found': L('预览不存在或已使用，请重新生成。', 'The preview is missing or already used. Generate a new one.'),
+        };
+        return map[code] || code || fallback;
+      }
       async function previewTakeover() {
         const scope = fields(); if (!scope) return;
         await run(async () => {
@@ -8242,7 +8330,11 @@ const RELEASE_STAGE = "candidate";
         await run(async () => {
           const result = await call('h416.takeoverApply', { ...scope, previewId: takeoverPreview.previewId,
             confirmationToken: takeoverPreview.confirmationToken, confirm: true });
-          if (!result?.ok) { setError(result?.code || 'h416-takeover-failed'); return; }
+          if (!result?.ok) {
+            setError(previewFailureText(result?.code, 'h416-takeover-failed'));
+            if (/repreview-required|preview-expired|preview-not-found|preview-used/.test(String(result?.code || ''))) setTakeoverPreview(null);
+            return;
+          }
           setTakeoverPreview(null);
           setNotice(L('H 已成为 H 内部主读写来源；旧插件没有被停用，也不承诺全局去重。', 'H is now the primary read/write source inside H; the old plugin was not disabled and global deduplication is not guaranteed.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
@@ -8261,7 +8353,11 @@ const RELEASE_STAGE = "candidate";
         await run(async () => {
           const result = await call('h416.restoreApply', { ...scope, previewId: restorePreview.previewId,
             confirmationToken: restorePreview.confirmationToken, confirm: true });
-          if (!result?.ok) { setError(result?.code || 'h416-restore-failed'); return; }
+          if (!result?.ok) {
+            setError(previewFailureText(result?.code, 'h416-restore-failed'));
+            if (/repreview-required|preview-expired|preview-not-found|preview-used/.test(String(result?.code || ''))) setRestorePreview(null);
+            return;
+          }
           setRestorePreview(null);
           setNotice(L('主读写已切回外部提供者；H 独有增量完整保留，没有自动反写或丢弃。', 'Primary read/write switched back; H-only increments remain intact with no automatic writeback or deletion.'));
           await load(); if (typeof onRefresh === 'function') onRefresh();
@@ -8408,6 +8504,7 @@ const RELEASE_STAGE = "candidate";
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewTakeover }, L('预览切到 H', 'Preview takeover by H'))),
           takeoverPreview?.ok ? h('div', { role: 'status', className: 'soulheart-source-card' },
             h('p', { className: 'soulheart-source-copy' }, `${L('副本时间', 'copy at')}: ${takeoverPreview.copyAt ?? '—'} · ${L('可用副本', 'usable copies')} ${takeoverPreview.usableCopies} · ${L('未覆盖', 'uncovered')}: ${takeoverPreview.uncoveredScope} · ${L('旧提供者状态', 'old provider')} ${takeoverPreview.externalProviderStatus}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('提供者状态来源：负责人手动声明（非自动探测）。确认时会重新核对提供者状态、可用副本、最近副本时间、覆盖范围及主读写来源；任何关键条件变化都会拒绝旧确认并要求重新预览。', 'Provider-state source: owner manual declaration (not automatic detection). Confirmation rechecks provider status, usable copies, latest copy time, coverage scope and primary read/write; any key change rejects the old confirmation and requires a new preview.')),
             takeoverPreview.providerStillActiveWarning ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, takeoverPreview.providerStillActiveWarning) : null,
             h('div', { className: 'soulheart-actions' },
               h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyTakeover }, L('明确确认：H 成为主读写', 'Explicitly confirm: H becomes primary read/write')),
@@ -8416,7 +8513,19 @@ const RELEASE_STAGE = "candidate";
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewRestore }, L('预览切回旧提供者', 'Preview restore to old provider'))),
           restorePreview?.ok ? h('div', { role: 'status', className: 'soulheart-source-card' },
             h('p', { className: 'soulheart-source-copy' }, L(`H 独有增量 ${restorePreview.hOnlyCount} 条；不会自动反写到旧库，也不会丢弃。`, `${restorePreview.hOnlyCount} H-only increment(s); never written back automatically and never discarded.`)),
-            ...(restorePreview.hOnlyChanges ?? []).slice(0, 10).map((item) => h('p', { key: item.memoryId, className: 'soulheart-source-footnote' }, `${item.memoryId} · ${item.kind} · ${item.status} · ${item.updatedAt}`)),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('差异依据', 'Difference basis')}: ${restorePreview.basis?.baselineAt ?? '—'} · ${restorePreview.basis?.method ?? 'semantic-state-diff'}${restorePreview.basis?.note ? ` · ${restorePreview.basis.note}` : ''}`),
+            ...(restorePreview.hOnlyChanges ?? []).slice(0, 10).map((item) => {
+              const changeLabel = item.change === 'added' ? L('新增', 'added')
+                : item.change === 'archived' ? L('归档', 'archived')
+                : item.change === 'unarchived' ? L('取消归档', 'unarchived')
+                : item.change === 'removed' ? L('移除', 'removed') : L('修改', 'modified');
+              return h('div', { key: item.memoryId },
+                h('p', { className: 'soulheart-source-footnote' }, `${changeLabel} · ${item.memoryId} · ${(item.changedFields ?? []).join(', ') || '—'} · ${item.kind} · ${item.status} · ${item.updatedAt}`),
+                item.contentBefore !== null && item.contentBefore !== undefined || item.contentAfter !== null && item.contentAfter !== undefined
+                  ? h('p', { className: 'soulheart-source-copy' }, `${L('修改前', 'before')}: ${item.contentBefore ?? '—'} → ${L('修改后', 'after')}: ${item.contentAfter ?? '—'}`) : null,
+                item.beforeValues && Object.keys(item.beforeValues).length
+                  ? h('p', { className: 'soulheart-source-footnote' }, `${L('其他变化', 'other changes')}: ${JSON.stringify(item.beforeValues)} → ${JSON.stringify(item.afterValues)}`) : null);
+            }),
             h('div', { className: 'soulheart-actions' },
               h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyRestore }, L('明确确认：只切回主读写，不反写', 'Explicitly confirm: switch primary back only, no writeback')),
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setRestorePreview(null) }, L('取消', 'Cancel')))) : null),
@@ -12987,7 +13096,7 @@ const RELEASE_STAGE = "candidate";
         const reason = resolution?.reason || view?.targetState?.reason || selection.reason || 'choose-a-view';
         return h('section', { className: 'soulheart-list-card soulheart-console-empty', id: 'soulheart-console-target-state', role: 'status', style: { marginTop: '24px' } },
           h('h2', { className: 'soulheart-section-title' }, view ? `${consoleViewLabel(view, lang)} #${view.number}` : consoleReasonText(reason, lang)),
-          h('p', { className: 'soulheart-section-sub' }, view ? `${consoleViewAttribution(view, lang)} · ${consoleViewReasonText(reason, lang)}` : consoleReasonText(reason, lang)),
+          h('p', { className: 'soulheart-section-sub' }, view ? `${consoleViewAttribution(view, lang)} · ${consoleReasonText(reason, lang)}` : consoleReasonText(reason, lang)),
           view?.targetState?.valid === false ? h('p', { className: 'soulheart-card-help' }, L('标签名称、编号、顺序与布局均保留；旧正文和临时状态已留空。不会自动回退到另一条鱼。', 'The label, number, order and layout are kept; old content and temporary state are blank. There is no fallback to another fish.')) : null,
           h('div', { className: 'soulheart-view-actions', style: { marginTop: '12px' } },
             h('button', { type: 'button', className: 'soulheart-button', onClick: () => setViewManager('views') }, L('管理总览 / 选择或重绑', 'Manage overviews / choose or rebind')),

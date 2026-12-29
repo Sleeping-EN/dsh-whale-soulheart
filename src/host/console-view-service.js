@@ -108,6 +108,10 @@ function cleanTarget(target) {
   if (sessionId !== null && typeof sessionId !== 'string') return { ok: false, code: 'target-invalid' };
   return { ok: true, value: { workspaceId: target.workspaceId, sessionId } };
 }
+function canonicalTarget(verified, fallback = {}) {
+  return { workspaceId: verified?.verified?.workspaceId ?? fallback.workspaceId ?? null,
+    sessionId: verified?.verified?.sessionId ?? fallback.sessionId ?? null };
+}
 
 function cleanFields(fields) {
   if (!Array.isArray(fields) || fields.length === 0) return { ok: false, code: 'fields-required' };
@@ -731,14 +735,15 @@ export function createConsoleViewService({
     if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? verified?.code ?? 'target-invalid', failure: verified?.failure ?? null });
     const cat = await catalog();
     if (!cat.ok) return cat;
-    const workspaceId = checked.value.workspaceId;
+    const canonical = canonicalTarget(verified, checked.value);
+    const workspaceId = canonical.workspaceId;
     const existingViews = cat.views.filter((view) => view.target?.workspaceId === workspaceId);
-    const exactViews = existingViews.filter((view) => (view.target?.sessionId ?? null) === (checked.value.sessionId ?? null));
+    const exactViews = existingViews.filter((view) => (view.target?.sessionId ?? null) === (canonical.sessionId ?? null));
     const duplicate = existingViews.length > 0;
     return {
       ok: true,
       target: {
-        workspaceId, sessionId: checked.value.sessionId,
+        workspaceId, sessionId: canonical.sessionId,
         workspaceName: verified.verified.workspaceName,
         registryId: verified.verified.registryId ?? null,
         sessionLabel: verified.verified.sessionLabel ?? null,
@@ -766,6 +771,7 @@ export function createConsoleViewService({
     try { verified = await verifyTarget(checked.value); }
     catch { verified = fail('target-verification-unavailable'); }
     if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? 'target-invalid' });
+    const canonical = canonicalTarget(verified, checked.value);
     const labelCheck = cleanDisplayPatch({ ...(payload.label !== undefined ? { label: payload.label } : {}) });
     if (!labelCheck.ok) return labelCheck;
     return serialized(async () => {
@@ -776,7 +782,7 @@ export function createConsoleViewService({
       const op = cleanOperationId(payload.operationId);
       const saved = storedOperation(state, op);
       if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prev };
-      const sameFish = Object.values(state.views).filter((view) => !view.removedAt && view.target?.workspaceId === checked.value.workspaceId);
+      const sameFish = Object.values(state.views).filter((view) => !view.removedAt && view.target?.workspaceId === canonical.workspaceId);
       if (sameFish.length > 0 && payload.sameFishConfirmed !== true) {
         return fail('duplicate-fish', {
           duplicate: true,
@@ -787,7 +793,7 @@ export function createConsoleViewService({
           })),
         });
       }
-      const view = makeView(state, checked.value, { origin: { kind: payload.origin ?? 'created' } });
+      const view = makeView(state, canonical, { origin: { kind: payload.origin ?? 'created' } });
       if (labelCheck.value.label !== undefined) view.label = labelCheck.value.label;
       state.views[view.viewId] = view;
       state.preferences.lastSelectedViewId = view.viewId;
@@ -993,13 +999,14 @@ export function createConsoleViewService({
     if (!checked.ok) return checked;
     const verified = await verifyTarget(checked.value);
     if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? 'target-invalid' });
+    const canonical = canonicalTarget(verified, checked.value);
     return serialized(async () => {
       const read = await guarded(payload.expectedDirectoryRevision);
       if (!read.ok) return read;
       const state = read.state;
       const prev = state.directoryRevision;
       if (state.legacy.imported[payload.legacyScopeKey]) return fail('legacy-layout-already-claimed', { viewId: state.legacy.imported[payload.legacyScopeKey].viewId });
-      const view = makeView(state, checked.value, { origin: { kind: 'legacy-layout', scopeKey: payload.legacyScopeKey, legacyRevision: record.revision } });
+      const view = makeView(state, canonical, { origin: { kind: 'legacy-layout', scopeKey: payload.legacyScopeKey, legacyRevision: record.revision } });
       view.layout = {
         initialized: true, selectedCardIds: [...record.selectedCardIds], revision: record.revision,
         updatedAt: record.updatedAt ?? null, clearedAt: record.clearedAt ?? null,
@@ -1164,16 +1171,17 @@ export function createConsoleViewService({
     try { verified = await verifyTarget(checked.value); }
     catch { verified = fail('target-verification-unavailable'); }
     if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? 'target-invalid' });
+    const canonical = canonicalTarget(verified, checked.value);
     const oldTarget = clone(view.target);
     let tasks = [];
     if (typeof listTasks === 'function') {
-      try { tasks = safeTaskList(await listTasks({ previous: oldTarget, next: checked.value })); } catch { tasks = []; }
+      try { tasks = safeTaskList(await listTasks({ previous: oldTarget, next: canonical })); } catch { tasks = []; }
     }
     const previewId = newId('rbd');
     const expiresAtUtcMs = now() + PREVIEW_TTL_MS;
     previews.set(previewId, {
       kind: 'rebind', previewId, expiresAtUtcMs, viewId: view.viewId,
-      oldTarget, newTarget: checked.value, targetRevision: view.targetRevision,
+      oldTarget, newTarget: canonical, targetRevision: view.targetRevision,
       directoryRevision: state.directoryRevision, tasks, verifiedTarget: {
         workspaceId: verified.verified.workspaceId, workspaceName: verified.verified.workspaceName,
         sessionId: verified.verified.sessionId ?? null, sessionLabel: verified.verified.sessionLabel ?? null,
@@ -1182,7 +1190,7 @@ export function createConsoleViewService({
     return {
       ok: true, previewId, expiresAtUtcMs, viewId: view.viewId, number: view.number,
       label: view.label ?? state.fish[view.fishId]?.label ?? defaultLabel(view, 'zh'),
-      oldTarget, newTarget: checked.value, target: previews.get(previewId).verifiedTarget,
+      oldTarget, newTarget: canonical, target: previews.get(previewId).verifiedTarget,
       targetRevision: view.targetRevision, directoryRevision: state.directoryRevision,
       tasks, noAutomaticAction: {
         dataDeleted: false, dataMoved: false, authorizationGranted: false,

@@ -21,6 +21,7 @@ const SELECTION_SCHEMA_VERSION = 1;
 const MAX_SESSION_ID_LENGTH = 512;
 const MAX_LABEL_LENGTH = 120;
 const WORKSPACE_ID = /^ws_[a-f0-9]{32}$/;
+const NATIVE_WORKSPACE_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 const FAILURE_MESSAGES = Object.freeze({
   'scope-unbound': 'No confirmed workspace binding exists. Detect or choose a registered workspace, then confirm it.',
@@ -35,6 +36,8 @@ const FAILURE_MESSAGES = Object.freeze({
   'multiple-scopes': 'Multiple registered workspace/session scopes are valid. Choose one explicitly.',
   'selection-write-failed': 'The selection file could not be written; the active binding is unchanged.',
   'workspace-directory-unmatched': 'The Host default directory does not resolve to a registered workspace.',
+  'workspace-reference-not-found': 'The native workspace UUID is not present in the verified Host workspace mapping. Choose a registered workspace or repair the mapping.',
+  'workspace-reference-ambiguous': 'The native workspace UUID maps to more than one Soulheart workspace candidate. Choose one explicitly; nothing was selected.',
 });
 
 function isRecord(value) {
@@ -63,6 +66,51 @@ function validateWorkspaceIdArg(value) {
     return { ok: false, reason: 'workspace-id-invalid' };
   }
   return { ok: true, id: value };
+}
+
+function workspaceReferenceShape(value) {
+  if (typeof value !== 'string' || value.length === 0) {
+    return { ok: false, failure: makeFailure('scope-required', 'workspace-id-required') };
+  }
+  if (WORKSPACE_ID.test(value)) return { ok: true, kind: 'internal-id' };
+  if (NATIVE_WORKSPACE_UUID.test(value)) return { ok: true, kind: 'native-uuid' };
+  return { ok: false, failure: makeFailure('scope-required', 'workspace-id-invalid') };
+}
+
+/**
+ * Resolve an explicit workspace locator against already verified Host
+ * candidates. A Soulheart ws_... id is canonical; a full native DSH UUID is
+ * accepted only when it maps to exactly one trusted candidate. Workspace names,
+ * paths and truncated ids are never used as hidden fallbacks.
+ */
+export function resolveWorkspaceReference(candidates, value) {
+  const shape = workspaceReferenceShape(value);
+  if (!shape.ok) return shape;
+  const list = Array.isArray(candidates) ? candidates : [];
+  if (shape.kind === 'internal-id') {
+    const workspace = list.find((candidate) => candidate?.workspaceId === value) ?? null;
+    if (!workspace) return { ok: false, failure: makeFailure('workspace-not-registered', 'workspace-not-registered') };
+    return { ok: true, workspace, resolvedFrom: 'internal-id', requestedWorkspaceId: value,
+      canonicalWorkspaceId: workspace.workspaceId };
+  }
+  const matches = list.filter((candidate) => typeof candidate?.registryId === 'string'
+    && candidate.registryId.toLowerCase() === value.toLowerCase());
+  if (matches.length === 0) {
+    return { ok: false, failure: makeFailure('workspace-reference-not-found', 'native-uuid-not-mapped', {
+      requestedWorkspaceId: value, nextActions: ['choose-workspace', 'redetect', 'repair-registry'],
+    }) };
+  }
+  if (matches.length > 1) {
+    return { ok: false, failure: makeFailure('workspace-reference-ambiguous', 'native-uuid-multiple-workspaces', {
+      requestedWorkspaceId: value,
+      candidates: matches.map((candidate) => ({ workspaceId: candidate.workspaceId, workspaceName: candidate.workspaceName,
+        registryId: candidate.registryId ?? null })),
+      nextActions: ['choose-workspace', 'redetect'],
+    }) };
+  }
+  const workspace = matches[0];
+  return { ok: true, workspace, resolvedFrom: 'native-uuid', requestedWorkspaceId: value,
+    canonicalWorkspaceId: workspace.workspaceId };
 }
 
 function validateSessionIdArg(value) {
@@ -118,6 +166,8 @@ function nextActionsFor(code, reason) {
     case 'multiple-scopes': return ['redetect', 'choose-workspace', 'choose-session', 'confirm-binding'];
     case 'selection-write-failed': return ['retry'];
     case 'workspace-directory-unmatched': return ['register-workspace', 'choose-workspace', 'redetect'];
+    case 'workspace-reference-not-found': return ['choose-workspace', 'redetect', 'repair-registry'];
+    case 'workspace-reference-ambiguous': return ['choose-workspace', 'redetect'];
     default: return ['redetect'];
   }
 }
@@ -971,11 +1021,6 @@ export function createScopeBindingService(options = {}) {
       const failure = makeFailure('scope-required', 'selection-required');
       return { ok: false, revision, code: failure.code, failure };
     }
-    const workspaceValidation = validateWorkspaceIdArg(input.workspaceId);
-    if (!workspaceValidation.ok) {
-      const failure = makeFailure('scope-required', workspaceValidation.reason);
-      return { ok: false, revision, code: failure.code, failure };
-    }
     let sessionId = null;
     if (input.sessionId !== undefined && input.sessionId !== null) {
       const sessionValidation = validateSessionIdArg(input.sessionId);
@@ -985,11 +1030,11 @@ export function createScopeBindingService(options = {}) {
       }
       sessionId = sessionValidation.id;
     }
-    const workspace = assessment.inventory.candidates.find((candidate) => candidate.workspaceId === workspaceValidation.id) ?? null;
-    if (!workspace) {
-      const failure = makeFailure('workspace-not-registered', 'workspace-not-registered');
-      return { ok: false, revision, code: failure.code, failure };
+    const resolution = resolveWorkspaceReference(assessment.inventory.candidates, input.workspaceId);
+    if (!resolution.ok) {
+      return { ok: false, revision, code: resolution.failure.code, failure: resolution.failure };
     }
+    const workspace = resolution.workspace;
     let session = null;
     if (sessionId) {
       session = workspace.sessions.find((item) => item.sessionId === sessionId) ?? null;
@@ -1031,10 +1076,66 @@ export function createScopeBindingService(options = {}) {
       binding,
       changed: true,
       failure: null,
+      resolvedFrom: resolution.resolvedFrom,
+      requestedWorkspaceId: resolution.requestedWorkspaceId ?? null,
       candidates: assessment.inventory.candidates,
       warnings: assessment.inventory.warnings,
       diagnostics: assessment.inventory.diagnostics,
       capabilities: { ...assessment.inventory.capabilities, currentSession: Boolean(context?.valid) },
+    };
+  }
+
+  /**
+   * Resolve a pasted native DSH UUID or Soulheart ws_ id and show what it
+   * means, without writing workspace-selection.json. The owner still uses the
+   * normal explicit confirm flow with the returned canonical internal id.
+   */
+  async function resolveSelection(input) {
+    const assessment = await assess();
+    if (assessment.inventory.catalogFailure) {
+      return { ok: false, revision, code: assessment.inventory.catalogFailure.code, failure: assessment.inventory.catalogFailure };
+    }
+    if (!isRecord(input)) {
+      const failure = makeFailure('scope-required', 'selection-required');
+      return { ok: false, revision, code: failure.code, failure };
+    }
+    const resolution = resolveWorkspaceReference(assessment.inventory.candidates, input.workspaceId);
+    if (!resolution.ok) {
+      return { ok: false, previewOnly: true, confirmed: false, persisted: false, revision,
+        code: resolution.failure.code, failure: resolution.failure };
+    }
+    const workspace = resolution.workspace;
+    let sessionId = null; let session = null;
+    if (input.sessionId !== undefined && input.sessionId !== null && input.sessionId !== '') {
+      const sessionValidation = validateSessionIdArg(input.sessionId);
+      if (!sessionValidation.ok) {
+        const failure = makeFailure('scope-required', sessionValidation.reason);
+        return { ok: false, previewOnly: true, confirmed: false, persisted: false, revision, code: failure.code, failure };
+      }
+      sessionId = sessionValidation.id;
+      session = workspace.sessions.find((item) => item.sessionId === sessionId) ?? null;
+      if (!session) {
+        const failure = makeFailure('session-not-registered', 'session-not-registered');
+        return { ok: false, previewOnly: true, confirmed: false, persisted: false, revision, code: failure.code, failure };
+      }
+      if (!session.selectable) {
+        const failure = makeFailure('session-unavailable',
+          session.failure?.reason ?? (session.availability === 'missing' ? 'session-missing' : 'session-unavailable'));
+        return { ok: false, previewOnly: true, confirmed: false, persisted: false, revision, code: failure.code, failure };
+      }
+    }
+    return {
+      ok: true, previewOnly: true, confirmed: false, persisted: false, requiresConfirmation: true, revision,
+      requestedWorkspaceId: resolution.requestedWorkspaceId ?? null, resolvedFrom: resolution.resolvedFrom,
+      workspace: { workspaceId: workspace.workspaceId, workspaceName: workspace.workspaceName,
+        title: workspace.title ?? null, root: workspace.root, registryId: workspace.registryId ?? null },
+      session: session ? { sessionId: session.sessionId, label: session.label ?? null,
+        sessionName: session.sessionName ?? null, availability: session.availability ?? 'unknown' } : null,
+      bindingPreview: { workspaceId: workspace.workspaceId, workspaceName: workspace.workspaceName,
+        sessionId, sessionLabel: session?.label ?? null, sessionName: session?.sessionName ?? null,
+        workspaceOnly: sessionId === null },
+      failure: null,
+      message: 'Resolved for preview only. Nothing was written; confirm the canonical binding through the normal selection flow.',
     };
   }
 
@@ -1102,8 +1203,8 @@ export function createScopeBindingService(options = {}) {
   async function verifyScope(scope, verifyOptions = {}) {
     const needSession = verifyOptions?.needSession === true;
     if (!isRecord(scope)) return failureResult(makeFailure('scope-required', 'scope-required'));
-    const workspaceValidation = validateWorkspaceIdArg(scope.workspaceId);
-    if (!workspaceValidation.ok) return failureResult(makeFailure('scope-required', workspaceValidation.reason));
+    const workspaceShape = workspaceReferenceShape(scope.workspaceId);
+    if (!workspaceShape.ok) return failureResult(workspaceShape.failure);
     let requestedSessionId = null;
     if (scope.sessionId !== undefined && scope.sessionId !== null) {
       const sessionValidation = validateSessionIdArg(scope.sessionId);
@@ -1123,9 +1224,10 @@ export function createScopeBindingService(options = {}) {
     if (!stored.present) return failureResult(makeFailure('scope-unbound', 'no-selection'));
     if (!stored.workspaceValid) return failureResult(stored.failure, { binding: stored.binding });
 
-    const workspace = inventory.candidates.find((candidate) => candidate.workspaceId === workspaceValidation.id) ?? null;
-    if (!workspace) return failureResult(makeFailure('workspace-not-registered', 'workspace-not-registered'));
-    if (workspaceValidation.id !== selection.workspaceId) {
+    const resolution = resolveWorkspaceReference(inventory.candidates, scope.workspaceId);
+    if (!resolution.ok) return failureResult(resolution.failure, { binding: stored.binding });
+    const workspace = resolution.workspace;
+    if (workspace.workspaceId !== selection.workspaceId) {
       return failureResult(makeFailure('binding-changed', 'workspace-mismatch'), { binding: stored.binding });
     }
     if (requestedSessionId !== null) {
@@ -1156,6 +1258,8 @@ export function createScopeBindingService(options = {}) {
         },
         binding: stored.binding,
         failure: null,
+        resolvedFrom: resolution.resolvedFrom,
+        requestedWorkspaceId: resolution.requestedWorkspaceId ?? null,
       };
     }
     if (!selection.sessionId) return failureResult(makeFailure('scope-required', 'session-not-bound'), { binding: stored.binding });
@@ -1190,6 +1294,8 @@ export function createScopeBindingService(options = {}) {
       },
       binding: stored.binding,
       failure: null,
+      resolvedFrom: resolution.resolvedFrom,
+      requestedWorkspaceId: resolution.requestedWorkspaceId ?? null,
     };
   }
 
@@ -1203,8 +1309,6 @@ export function createScopeBindingService(options = {}) {
   function verifyTargetFromInventory(inventory, target, options = {}) {
     const needSession = options.needSession === true;
     if (!isRecord(target)) return failureResult(makeFailure('scope-required', 'scope-required'));
-    const workspaceValidation = validateWorkspaceIdArg(target.workspaceId);
-    if (!workspaceValidation.ok) return failureResult(makeFailure('scope-required', workspaceValidation.reason));
     let requestedSessionId = null;
     if (target.sessionId !== undefined && target.sessionId !== null && target.sessionId !== '') {
       const sessionValidation = validateSessionIdArg(target.sessionId);
@@ -1213,8 +1317,9 @@ export function createScopeBindingService(options = {}) {
     }
     if (needSession && !requestedSessionId) return failureResult(makeFailure('scope-required', 'session-id-required'));
     if (inventory.catalogFailure) return failureResult(inventory.catalogFailure);
-    const workspace = inventory.candidates.find((candidate) => candidate.workspaceId === workspaceValidation.id) ?? null;
-    if (!workspace) return failureResult(makeFailure('workspace-not-registered', 'workspace-not-registered'));
+    const resolution = resolveWorkspaceReference(inventory.candidates, target.workspaceId);
+    if (!resolution.ok) return failureResult(resolution.failure);
+    const workspace = resolution.workspace;
     let sessionInfo = null;
     if (requestedSessionId !== null) {
       sessionInfo = workspace.sessions.find((session) => session.sessionId === requestedSessionId) ?? null;
@@ -1252,6 +1357,8 @@ export function createScopeBindingService(options = {}) {
       workspace: workspaceView,
       binding: null,
       failure: null,
+      resolvedFrom: resolution.resolvedFrom,
+      requestedWorkspaceId: resolution.requestedWorkspaceId ?? null,
     };
   }
 
@@ -1307,6 +1414,7 @@ export function createScopeBindingService(options = {}) {
     listChoices: listChoicesSerialized,
     candidates: listChoicesSerialized,
     detect: serialized(detect),
+    resolveSelection: serialized(resolveSelection),
     confirmSelection: serialized(confirmSelection),
     unbind: serialized(unbind),
     verifyScope: serialized(verifyScope),

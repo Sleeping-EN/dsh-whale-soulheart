@@ -104,12 +104,17 @@ test('scope picker never auto-selects or auto-confirms; confirm requires an expl
   assert.equal(confirmFn.includes('...fields'), false);
   assert.ok(confirmFn.includes('if (seq !== seqRef.current) return;'));
   assert.ok(confirmFn.includes('await refreshSnapshot();'));
-  const redetectFn = between('      async function redetect() {', '      async function confirmScope() {');
+  const redetectFn = between('      async function redetect() {', '      async function resolveWorkspaceRef() {');
   assert.ok(redetectFn.includes("call('scope.detect', {})"));
   assert.equal(redetectFn.includes('setWorkspaceId'), false, 'redetect must not select a suggestion');
   assert.equal(redetectFn.includes('setSessionChoice'), false, 'redetect must not select a session');
   assert.equal(redetectFn.includes('scope.confirm'), false, 'redetect must never confirm');
   assert.ok(redetectFn.includes('await refreshSnapshot();'));
+  const resolveRefFn = between('      async function resolveWorkspaceRef() {', '      async function confirmScope() {');
+  assert.ok(resolveRefFn.includes("call('scope.resolve', { workspaceId: value })"));
+  assert.ok(resolveRefFn.includes('尚未写入'), 'native UUID resolution is a preview, never a write');
+  assert.ok(banner.includes("id: 'soulheart-scope-ref-input'"));
+  assert.ok(banner.includes("id: 'soulheart-scope-ref-resolve'"));
   const unbindFn = between('      async function unbindScope() {', '      const bindingWorkspace =');
   assert.ok(unbindFn.includes('if (!unbindArm) { setUnbindArm(true); return; }'));
   assert.ok(unbindFn.includes("call('scope.unbind', {})"));
@@ -179,6 +184,7 @@ test('scope RPC forwards only trusted ids and keeps the existing root handlers i
     status: async () => { calls.push(['status']); return { ok: true, status: 'unbound' }; },
     listChoices: async () => { calls.push(['candidates']); return { ok: true, candidates: [] }; },
     detect: async () => { calls.push(['detect']); return { ok: false, code: 'scope-unbound' }; },
+    resolveSelection: async (input) => { calls.push(['resolve', input]); return { ok: true, previewOnly: true, persisted: false }; },
     confirmSelection: async (input) => { calls.push(['confirm', input]); return { ok: true, status: 'bound' }; },
     unbind: async (...args) => { calls.push(['unbind', args]); return { ok: true, changed: true }; },
     verifyScope: async (scope, options) => { calls.push(['verify', scope, options]); return { ok: true }; },
@@ -187,6 +193,12 @@ test('scope RPC forwards only trusted ids and keeps the existing root handlers i
   assert.equal((await call(endpoint, 'scope.status')).value.ok, true);
   assert.equal((await call(endpoint, 'scope.candidates')).value.ok, true);
   assert.equal((await call(endpoint, 'scope.detect')).value.ok, false);
+  assert.equal((await call(endpoint, 'scope.resolve', {
+    workspaceId: '77777777-7777-4777-8777-777777777777', sessionId: 'sess-1', hostile: true,
+  })).value.ok, true);
+  assert.deepEqual(calls.find((item) => item[0] === 'resolve')[1],
+    { workspaceId: '77777777-7777-4777-8777-777777777777', sessionId: 'sess-1' },
+    'scope.resolve forwards only the explicit workspace reference and optional session');
   assert.equal((await call(endpoint, 'scope.confirm', {
     workspaceId: 'ws_a', sessionId: 'sess-1', contextAudience: 'owner', confirm: true, target: 'forged',
   })).value.ok, true);

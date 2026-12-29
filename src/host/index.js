@@ -363,6 +363,7 @@ export function apply(ctx) {
       ...(Number.isInteger(request.bindingRevision) ? { expectedRevision: request.bindingRevision } : {}),
     });
     if (!verified.ok) return verified;
+    const canonicalWorkspaceId = verified.verified?.workspaceId ?? workspaceId;
     const hostWorkspaceId = verified.verified?.registryId ?? verified.verified?.workspace?.registryId ?? null;
     if (typeof request.hostWorkspaceId === 'string' && request.hostWorkspaceId
       && hostWorkspaceId && request.hostWorkspaceId !== hostWorkspaceId) {
@@ -371,7 +372,7 @@ export function apply(ctx) {
     return {
       ok: true,
       scope: {
-        workspaceId, sessionId, contextAudience: contextAudience.trim(),
+        workspaceId: canonicalWorkspaceId, sessionId, contextAudience: contextAudience.trim(),
         ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
       },
       bindingRevision: verified.revision,

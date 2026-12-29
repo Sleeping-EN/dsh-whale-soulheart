@@ -53,13 +53,14 @@ test('package manifest uses an explicit docs allowlist and check includes the pa
   assert.equal(pkg.scripts['package:docs:check'], 'node scripts/check-package-docs.mjs');
 });
 
-test('package docs: 4.15 release documents are shipped; the maintenance template stays repository-only', () => {
+test('package docs: current 4.16 release documents are shipped; the maintenance template stays repository-only', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const current = [
-    'docs/4.15/4.15.0-release-notes.md', 'docs/4.15/4.15.0-release-notes.en.md',
-    'docs/4.15/4.15.0-user-guide.md', 'docs/4.15/4.15.0-user-guide.en.md',
-    'docs/4.15/4.15.0-verification.md', 'docs/4.15/4.15.0-verification.en.md',
-    'docs/4.15/wiki-scope-and-status.md',
+    'docs/4.16/4.16.0-release-notes.md', 'docs/4.16/4.16.0-release-notes.en.md',
+    'docs/4.16/4.16.0-user-guide.md', 'docs/4.16/4.16.0-user-guide.en.md',
+    'docs/4.16/4.16.0-verification.md', 'docs/4.16/4.16.0-verification.en.md',
+    'docs/4.16/4.16.0-exit-guide.md', 'docs/4.16/4.16.0-exit-guide.en.md',
+    'docs/4.16/wiki-scope-and-status.md',
   ];
   for (const file of current) {
     assert.ok(pkg.files.includes(file), `package files missing ${file}`);

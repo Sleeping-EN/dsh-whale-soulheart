@@ -45,6 +45,8 @@ import {
 } from './g-channel-adapters.js';
 import { createHMemoryService } from './h-memory-service.js';
 import { createSoulheartHMemoryTools } from './h-memory-tools.js';
+import { createSoulheartHMemory416Tools } from './h-memory-416-tools.js';
+import { attachHMemoryPrompt } from './h-memory-prompt.js';
 import { createJKnowledgeService } from './j-knowledge-service.js';
 import { createSoulheartJKnowledgeTools } from './j-knowledge-tools.js';
 import { createAutonomousLifeService } from './autonomous-life-service.js';
@@ -153,6 +155,7 @@ export function apply(ctx) {
         life: autonomousLifeService,
         jKnowledge: jKnowledgeService,
         gContact: gContactService,
+        hMemory: hMemoryService,
         backgroundScope: async () => resolved,
         activeBinding: () => scopeBindingService.activeBinding(),
         resolveScope: resolveDiaryScope,
@@ -992,7 +995,10 @@ export function apply(ctx) {
   let hMemorySummary = { ok: false, code: 'h-scope-unavailable' };
       if (workspaceScope) {
         const hView = hMemoryService.view({ workspaceId: workspaceScope.workspaceId });
-    hMemorySummary = hView.ok ? { ok: true, summary: hView.summary, policy: hView.policy, autoInject: false, modelCall: false } : hView;
+        let h416Status = null;
+        try { h416Status = hMemoryService.h416?.providerStatus({ workspaceId: workspaceScope.workspaceId }) ?? null; } catch { h416Status = null; }
+        hMemorySummary = hView.ok ? { ok: true, summary: hView.summary, policy: hView.policy, autoInject: hView.autoInject, modelCall: false,
+          h416: { policy: hView.h416Policy ?? null, autoInject: hView.autoInject, provider: h416Status } } : hView;
   }
   let jKnowledgeSummary = { ok: false, code: 'j-scope-unavailable' };
   if (workspaceScope) {
@@ -1122,6 +1128,9 @@ export function apply(ctx) {
     const hTools = createSoulheartHMemoryTools({ hMemory: hMemoryService, moodWorkspaces: cMoodWorkspaces });
     const disposeHTools = hTools.register(tools);
     scope.effect(() => () => disposeHTools(), 'soulheart.h-memory-tools');
+    const h416Tools = createSoulheartHMemory416Tools({ hMemory: hMemoryService, moodWorkspaces: cMoodWorkspaces });
+    const disposeH416Tools = h416Tools.register(tools);
+    scope.effect(() => () => disposeH416Tools(), 'soulheart.h-memory-416-tools');
     const jTools = createSoulheartJKnowledgeTools({ jKnowledge: jKnowledgeService, moodWorkspaces: cMoodWorkspaces });
     const disposeJTools = jTools.register(tools);
     scope.effect(() => () => disposeJTools(), 'soulheart.j-knowledge-tools');
@@ -1163,6 +1172,8 @@ export function apply(ctx) {
       } catch { return { available: true, injected: null, reason: 'assemble-failed' }; }
     };
     scope.effect(() => () => bridge.dispose(), 'soulheart.persona-prompt');
+    const hBridge = attachHMemoryPrompt(prompt, hMemoryService);
+    if (hBridge.attached) scope.effect(() => () => hBridge.dispose(), 'soulheart.h-memory-context-prompt');
   });
 
   // State reads are on-demand; there is no timer, file watcher or subscription

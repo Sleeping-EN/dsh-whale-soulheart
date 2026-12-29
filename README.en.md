@@ -71,6 +71,11 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## Where to begin
 
+<!-- candidate-status:start -->
+> **Development status: 4.16.0 local candidate, not yet published.** The public stable entry, installation commands and current documentation remain 4.15.0; candidate material is for isolated verification, not a stable commitment.
+> [4.16.0 candidate Release Notes](docs/4.16/4.16.0-release-notes.en.md)
+<!-- candidate-status:end -->
+
 **Implementation stages**: A, C, F and I are implemented; B, D, E, G, H and J are partially implemented. A stage is not enablement, authorization or runtime; see [A–J module status](docs/a-h-module-status.md) for full entry points, defaults, authorization and limits.
 
 **Workspace and session**: F, G, H, J, autonomous life, B/D/E and other paths use a registered workspace and, where needed, a session that you explicitly confirm; the choice is only a locator, not authorization, and a stale binding needs reconfirmation.

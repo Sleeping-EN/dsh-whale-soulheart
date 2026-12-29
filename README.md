@@ -71,6 +71,11 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 <!-- readme:section capabilities -->
 ## 想从哪里开始
 
+<!-- candidate-status:start -->
+> **开发状态：4.16.0 本地候选，尚未正式发布。** 公开稳定版入口、安装命令与当前文档仍为 4.15.0；候选内容仅供隔离验证，不作为稳定承诺。
+> [4.16.0 候选 Release Notes](docs/4.16/4.16.0-release-notes.md)
+<!-- candidate-status:end -->
+
 **实现阶段**：A、C、F、I 已实现；B、D、E、G、H、J 部分实现。实现阶段不等于启用、授权或正在运行；完整阶段、入口、默认值、授权与限制见 [A–J 模块状态](docs/a-h-module-status.md)。
 
 **工作区与会话**：F、G、H、J、自主生活、B/D/E 等使用你明确确认的已登记工作区和必要会话；选择只是定位，不是授权，失效后需要重新确认。

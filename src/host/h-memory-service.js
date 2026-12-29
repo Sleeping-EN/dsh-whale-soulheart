@@ -14,6 +14,8 @@ import {
   H_CLAIM_ROLES, H_ROLE_RESOLUTIONS, H_CLAIM_CERTAINTIES, normalizePersonName,
 } from '../core/h-memory-perspective.js';
 import { parseLegacyCopy, planLegacyImport, normalizeLegacyConfirmationIds, commitLegacyImport, previewLegacyUndo, undoRangeOf, applyLegacyUndo, listLegacyBatches, H_LEGACY_POLICY_VERSION } from './h-memory-legacy-adapter.js';
+import { createHMemory416 } from './h-memory-416.js';
+import { createPortableArchive, validatePortableArchive } from './h-memory-416-archive.js';
 
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
 function scopeIdOf(scope) {
@@ -65,6 +67,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       try { listener(event); } catch { /* consumers must not break H writes */ }
     }
   }
+  const h416 = store ? createHMemory416({ store, now, onChange: (event) => emitChange(event) }) : null;
   function derivedDependents(memoryId) {
     try { return store.listDerivedMemories(memoryId); } catch { return []; }
   }
@@ -132,13 +135,15 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!summary.ok) return summary;
     const list = store.listForScope({ actor: workspaceId, scopeId: workspaceId, includeArchived: true });
     if (!list.ok) return list;
+    const h416Policy = h416 ? h416.policy(workspaceId) : null;
     return {
       ok: true, storage: 'sqlite', schemaVersion: H_MEMORY_SCHEMA_VERSION,
       identitySchemaVersion: store.meta('identity_schema') ?? null,
       workspaceId, summary, items: list.items,
       policy: store.policy(),
-      autoInject: false, modelCall: false, externalDelivery: false,
+      autoInject: h416Policy?.contextEnabled === true, modelCall: false, externalDelivery: false,
       defaultContextEnabled: false,
+      h416Policy,
     };
   }
 
@@ -279,12 +284,15 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
     const result = store.confirmMemory({ memoryId, actor: workspaceId });
-    if (result.ok) emitChange({
+    if (result.ok) {
+      h416?.onConfirmed(memoryId);
+      emitChange({
       type: 'memory-changed', workspaceId, memoryId, change: 'confirmed', reason: 'user-confirmed',
       versionNo: result.versionNo ?? store.memoryRevisionToken(memoryId)?.versionNo ?? null,
       revisionToken: result.revisionToken ?? store.memoryRevisionToken(memoryId)?.token ?? null,
       affectedMemoryIds: derivedDependents(memoryId), derivedDependents: derivedDependents(memoryId),
-    });
+      });
+    }
     return result;
   }
 
@@ -512,6 +520,23 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return store.rebuildIndex();
   }
 
+  function portableExport(scope, input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const mode = input.mode === 'share' ? 'share' : 'backup';
+    return createPortableArchive({ store, workspaceId, mode, now: nowMs(), ext: h416 });
+  }
+
+  function portableVerify(scope, archive) {
+    const missing = requireStore(); if (missing) return missing;
+    const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    const valid = validatePortableArchive(archive);
+    if (!valid.ok) return valid;
+    if (archive.mode === 'backup' && archive.scopeId !== workspaceId) return fail('archive-scope-mismatch');
+    return { ...valid, rebuildSupportedHere: false,
+      hint: 'Rebuilding uses the offline CLI into a brand-new H directory; the live H service never overlays current data.' };
+  }
+
   function previewLegacy(scope, input = {}) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
@@ -551,6 +576,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const result = commitLegacyImport(store, entry.plan, { actor: workspaceId, now: nowMs() });
     if (result.ok) {
       legacyPreviews.delete(input.previewId);
+      h416?.recordReconciliation(scope, { batchId: result.batchId, fileDigest: entry.fileDigest, counts: result.counts });
       emitChange({ type: 'legacy-imported', workspaceId, batchId: result.batchId });
     }
     return result;
@@ -797,6 +823,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!loaded.ok) return loaded;
     if (loaded.memory.scope_id !== workspaceId) return fail('not-found');
     if (loaded.memory.status !== 'active') return fail('active-required', { status: loaded.memory.status });
+    if (store.activeMarks(input.memoryId).includes('no_proactive')) return fail('no-proactive');
     if (loaded.stale) return fail('stale-derived', { derivedStatus: loaded.derivedStatus });
     if (!store.memoryAudienceAllows(loaded.memory, scope.contextAudience)) return fail('audience-denied');
     const mode = H_PERSPECTIVE_MODES.includes(input.mode) ? input.mode : 'neutral';
@@ -847,6 +874,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!memory || memory.scope_id !== workspaceId) return { ok: false, valid: false, code: 'source-missing' };
     const current = store.memoryRevisionToken(memoryId);
     if (memory.status !== 'active') return { ok: false, valid: false, code: 'source-not-active', status: memory.status, current };
+    if (store.activeMarks(memoryId).includes('no_proactive')) return { ok: false, valid: false, code: 'no-proactive', current };
     const expectedToken = input.revisionToken ?? sourceRef.revisionToken ?? null;
     const expectedVersion = input.versionNo ?? sourceRef.versionNo;
     const expectedHash = input.contentHash ?? sourceRef.contentHash;
@@ -1260,9 +1288,11 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     get available() { return Boolean(store) && !closed; },
     get errorCode() { return closed ? 'h-memory-closed' : unavailableCode; },
     get store() { return store; },
+    get h416() { return h416; },
     close() { if (closed) return; closed = true; try { store?.close(); } catch {} },
     view, search, detail, addCandidate, confirm, correct, archive, setLocked, reinforce, revokeReinforcement,
     deletePreview, deleteMemory, grant, revokeGrant, grants, exportScope, importPreview, importApply, rebuildIndex,
+    portableExport, portableVerify,
     previewLegacy, applyLegacy, legacyUndoPreview, legacyUndoApply, legacyBatches,
     authorityList, authorityResolve, authoritySelect,
     setMark, clearMark, registerReference, listReferences,

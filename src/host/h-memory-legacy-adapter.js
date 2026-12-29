@@ -7,9 +7,10 @@
  * the old engine or stops it. No network/model/file discovery is performed.
  */
 import crypto from 'node:crypto';
+import { ensureHMemory416Schema } from './h-memory-416-schema.js';
 
 export const H_LEGACY_ADAPTER_ID = 'dsh-memory-engine-json-copy';
-export const H_LEGACY_ADAPTER_VERSION = 1;
+export const H_LEGACY_ADAPTER_VERSION = 2;
 export const H_LEGACY_POLICY_VERSION = 1;
 export const H_LEGACY_FIELDS = Object.freeze([
   ['id', 'external_id', 'identity'],
@@ -24,11 +25,14 @@ export const H_LEGACY_FIELDS = Object.freeze([
   ['pinned', 'external_metadata.pinned', 'external only'],
   ['weight', 'external_metadata.weight', 'external only'],
   ['stability/lastSeenAt/reviewCount', 'external_metadata', 'external only'],
-  ['title/retention/degree/state/daysUntilArchive/preview', 'not imported (derived presentation)', 'unmapped'],
+  ['origin', 'original origin object, legacy_items.external_metadata.origin + raw record + H 4.16 provenance', 'preserved'],
+  ['unknown extension fields', 'entire original record and unknownFields list retained verbatim in H 4.16 metadata', 'preserved'],
+  ['title/retention/degree/state/daysUntilArchive/preview', 'not interpreted as H state (raw values retained)', 'preserved, not interpreted'],
 ]);
-const REQUIRED = ['id', 'text', 'kind', 'ts', 'heat', 'emotion', 'boosts', 'createdAt'];
-const KNOWN_FIELDS = new Set(['id', 'text', 'kind', 'ts', 'heat', 'emotion', 'boosts', 'createdAt', 'who', 'pinned', 'weight', 'stability', 'lastSeenAt', 'reviewCount', 'title', 'retention', 'degree', 'state', 'daysUntilArchive', 'preview']);
+const REQUIRED = ['id', 'text', 'kind', 'heat', 'emotion', 'boosts'];
+const KNOWN_FIELDS = new Set(['id', 'text', 'kind', 'ts', 'heat', 'emotion', 'boosts', 'createdAt', 'who', 'pinned', 'weight', 'stability', 'lastSeenAt', 'reviewCount', 'title', 'retention', 'degree', 'state', 'daysUntilArchive', 'preview', 'origin']);
 const DERIVED_FIELDS = new Set(['title', 'retention', 'degree', 'state', 'daysUntilArchive', 'preview']);
+const H416_WEIGHT_MAPPING_POLICY = '4.16-weight-map-v1';
 
 function sha256(value) { return crypto.createHash('sha256').update(String(value), 'utf8').digest('hex'); }
 function isRecord(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -60,6 +64,22 @@ function inputText(raw) {
   try { return JSON.stringify(raw); } catch { return ''; }
 }
 
+function sourceTime(value, now) {
+  if (value === undefined || value === null) return { raw: value ?? null, iso: null, status: 'missing', precision: null };
+  let ms = null;
+  let status = 'invalid-format';
+  let precision = null;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    ms = value; status = 'present-number'; precision = 'millisecond';
+  } else if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) { ms = parsed; status = 'normalized-string'; precision = /\d{2}:\d{2}:\d{2}/.test(value) ? 'second-or-better' : 'date-only'; }
+  }
+  if (ms === null) return { raw: value, iso: null, status, precision: null };
+  if (ms < Date.parse('2000-01-01T00:00:00Z') || ms > now + 86400000) status = 'anomaly-preserved';
+  return { raw: value, iso: new Date(ms).toISOString(), status, precision };
+}
+
 export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
   const text = inputText(raw);
   const fileDigest = sha256(text);
@@ -81,6 +101,7 @@ export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
   const issues = [];
   const fieldCounts = {};
   const unmappedFields = new Set();
+  const unknownFieldSet = new Set();
   const missingCounts = {};
   const parsedItems = [];
   const seenIds = new Set();
@@ -97,7 +118,7 @@ export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
     }
     for (const key of Object.keys(rawItem)) {
       fieldCounts[key] = (fieldCounts[key] || 0) + 1;
-      if (!KNOWN_FIELDS.has(key)) unmappedFields.add(key);
+      if (!KNOWN_FIELDS.has(key)) { unmappedFields.add(key); unknownFieldSet.add(key); }
     }
     const externalId = typeof rawItem.id === 'string' && rawItem.id ? rawItem.id : null;
     for (const field of REQUIRED) {
@@ -109,12 +130,18 @@ export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
     if (typeof rawItem.text !== 'string' || !rawItem.text.trim()) codes.push('invalid-text');
     else if (Array.from(rawItem.text).length > 2000) codes.push('text-too-long');
     if (typeof rawItem.kind !== 'string' || !rawItem.kind.trim()) codes.push('invalid-kind');
-    if (!Number.isFinite(rawItem.ts)) codes.push('invalid-ts');
-    else if (rawItem.ts < Date.parse('2000-01-01T00:00:00Z') || rawItem.ts > now + 86400000) warnings.push('time-anomaly');
+    const tsState = sourceTime(rawItem.ts, now);
+    if (rawItem.ts !== undefined && rawItem.ts !== null) {
+      if (tsState.iso === null) warnings.push('invalid-ts-preserved');
+      else if (tsState.status === 'anomaly-preserved') warnings.push('time-anomaly');
+    }
     if (![1, 2, 3].includes(rawItem.heat)) codes.push('invalid-heat');
     if (!Number.isSafeInteger(rawItem.boosts) || rawItem.boosts < 0) codes.push('invalid-boosts');
-    if (!Number.isFinite(rawItem.createdAt)) codes.push('invalid-createdAt');
-    else if (rawItem.createdAt < Date.parse('2000-01-01T00:00:00Z') || rawItem.createdAt > now + 86400000) warnings.push('createdAt-anomaly');
+    const createdAtState = sourceTime(rawItem.createdAt, now);
+    if (rawItem.createdAt !== undefined && rawItem.createdAt !== null) {
+      if (createdAtState.iso === null) warnings.push('invalid-createdAt-preserved');
+      else if (createdAtState.status === 'anomaly-preserved') warnings.push('createdAt-anomaly');
+    }
     if (!Array.isArray(rawItem.emotion) || rawItem.emotion.some((m) => !isRecord(m) || typeof m.tag !== 'string' || !Number.isFinite(m.w))) codes.push('invalid-emotion');
     if (rawItem.who !== undefined && typeof rawItem.who !== 'string') codes.push('invalid-who');
     if (rawItem.pinned !== undefined && typeof rawItem.pinned !== 'boolean') codes.push('invalid-pinned');
@@ -135,9 +162,18 @@ export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
       emotion: Array.isArray(rawItem.emotion) ? rawItem.emotion : null,
       who: typeof rawItem.who === 'string' ? rawItem.who : null,
       pinned: rawItem.pinned ?? null, weight: rawItem.weight ?? null,
+      origin: rawItem.origin ?? null,
+      unknownFields: Object.keys(rawItem).filter((key) => !KNOWN_FIELDS.has(key)).sort(),
+      rawRecord: rawItem,
+      sourceTimes: {
+        sourceRecordAt: tsState.iso, sourceCreatedAt: createdAtState.iso,
+        sourceRecordStatus: tsState.status, sourceCreatedAtStatus: createdAtState.status,
+        precision: tsState.precision ?? createdAtState.precision,
+      },
       metadata: { ts: rawItem.ts ?? null, heat: rawItem.heat ?? null, boosts: rawItem.boosts ?? null,
         createdAt: rawItem.createdAt ?? null, emotion: rawItem.emotion ?? null, who: rawItem.who ?? null,
         pinned: rawItem.pinned ?? null, weight: rawItem.weight ?? null,
+        origin: rawItem.origin ?? null,
         stability: rawItem.stability ?? null, lastSeenAt: rawItem.lastSeenAt ?? null, reviewCount: rawItem.reviewCount ?? null },
     });
   }
@@ -154,6 +190,7 @@ export function parseLegacyCopy(raw, { now = Date.now() } = {}) {
     ok: true, format, recognizedVersion: format === 'api-list-v1' ? 'dsh-memory-engine /api/list (unversioned)' : 'dsh-memory-engine store.read() rows (unversioned)',
     fileDigest, declaredTotal, received: items.length, offset, limit, complete: !blocking && (declaredTotal === null || declaredTotal === items.length),
     items: parsedItems, issues, blocking, fieldCounts, missingCounts, unmappedFields: [...unmappedFields].sort(),
+    unknownFields: [...unknownFieldSet].sort(),
     derivedFieldsNotImported: [...DERIVED_FIELDS].filter((field) => fieldCounts[field] > 0),
     fields: H_LEGACY_FIELDS,
   };
@@ -212,9 +249,11 @@ export function planLegacyImport(store, parsed, { workspaceId, sourceLibraryId =
     declaredTotal: parsed.declaredTotal, received: parsed.received, complete: parsed.complete,
     counts, fields: parsed.fields, fieldCounts: parsed.fieldCounts, missingCounts: parsed.missingCounts,
     unmappedFields: parsed.unmappedFields, issues: parsed.issues, items: outItems,
-    externalMetadataOnly: ['heat', 'boosts', 'emotion', 'createdAt', 'ts', 'pinned', 'weight'],
+    externalMetadataOnly: ['heat', 'boosts', 'emotion', 'createdAt', 'ts', 'pinned', 'weight', 'origin'],
+    preserveFullRecord: true, timePolicy: 'source fields are preserved; eventAt stays unset until the owner confirms it',
+    weightMappingPolicy: H416_WEIGHT_MAPPING_POLICY,
     authorizationRestored: false, backwardsWrite: false, scannedChatFiles: false, autoDisabledLegacy: false,
-    limitations: ['只覆盖此副本所包含的条目；归档/其他页/聊天文件/图关系/原授权不在可识别范围。', '外部注入未知：旧插件若仍独立向 Host 注入，本适配器无法观察或承诺全局只注入一次。'],
+    limitations: ['只覆盖此副本所包含的条目；归档/其他页/聊天文件/图关系/原授权不在可识别范围。', '外部注入未知：旧插件若仍独立向 Host 注入，本适配器无法观察或承诺全局只注入一次。', '未知字段与原始记录会保留，但不会把旧 kind/who/权重解释成已核实事实、人物绑定或单次事件。'],
     testedAt: new Date(now).toISOString(),
   };
 }
@@ -267,6 +306,35 @@ function insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImp
       .run(memoryId, 1, JSON.stringify(memory), 'legacy-import', actor, at, batchId);
     db.prepare(`INSERT INTO legacy_items(batch_id,memory_id,source_id,external_id,source_library_id,content_hash,external_kind,external_metadata,action,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?)`).run(batchId, memoryId, sourceId, item.externalId, plan.sourceLibraryId, item.contentHash, item.kind, metadata, 'imported', at);
+    // 4.16: keep the complete source record and its semantic status beside the
+    // imported memory without turning old presentation fields into H facts.
+    const sourceTimes = item.sourceTimes ?? {};
+    db.prepare(`INSERT INTO h416_memory_meta(memory_id,scope_id,layer,pinned,protected,protected_at,protection_reason,
+      emotion_json,last_used_at,occurrence_count,first_seen_at,last_seen_at,created_source,updated_at)
+      VALUES (?,?,?,?,0,NULL,NULL,?,NULL,1,?,?,?,?)`).run(
+      memoryId, workspaceId, 'imported', item.pinned === true ? 1 : 0, JSON.stringify(item.emotion ?? []),
+      at, at, 'dsh-memory-engine-copy', at);
+    db.prepare(`INSERT INTO h416_times(memory_id,scope_id,event_at,source_record_at,source_created_at,imported_at,modified_at,
+      time_zone,precision,status_json,raw_json) VALUES (?,?,NULL,?,?,?,?,?,?,?,?)`).run(
+      memoryId, workspaceId, sourceTimes.sourceRecordAt ?? null, sourceTimes.sourceCreatedAt ?? null, at, at, null,
+      sourceTimes.precision ?? null, JSON.stringify({
+        eventTime: 'unassigned', sourceRecordTime: sourceTimes.sourceRecordStatus ?? 'missing',
+        sourceCreatedAt: sourceTimes.sourceCreatedAtStatus ?? 'missing', importTime: 'host-clock',
+        boundary: sourceTimes.sourceRecordStatus === 'anomaly-preserved' || sourceTimes.sourceCreatedAtStatus === 'anomaly-preserved'
+          ? 'legacy-time-outside-expected-range' : null,
+      }), JSON.stringify({ ts: item.metadata?.ts ?? null, createdAt: item.metadata?.createdAt ?? null }));
+    const mappingBase = Number.isFinite(item.weight) ? Math.max(0, Math.min(1, item.weight)) : 0.5;
+    db.prepare(`INSERT INTO h416_weights(memory_id,scope_id,source_library_id,source_external_id,historical_weight,
+      historical_boosts,mapping_base,mapping_policy,mapping_enabled,updated_at) VALUES (?,?,?,?,?,?,?,?,1,?)`).run(
+      memoryId, workspaceId, plan.sourceLibraryId, item.externalId, Number.isFinite(item.weight) ? item.weight : null,
+      Number.isSafeInteger(item.boosts) && item.boosts > 0 ? item.boosts : 0, mappingBase, H416_WEIGHT_MAPPING_POLICY, at);
+    db.prepare(`INSERT INTO h416_legacy_meta(id,scope_id,memory_id,batch_id,memory_source_id,source_library_id,external_id,
+      adapter_version,raw_record_json,unknown_fields_json,origin_json,source_version,unsupported_json,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      `hl4_${crypto.randomUUID()}`, workspaceId, memoryId, batchId, sourceId, plan.sourceLibraryId, item.externalId,
+      String(plan.adapterVersion ?? H_LEGACY_ADAPTER_VERSION), JSON.stringify(item.rawRecord ?? null),
+      JSON.stringify(item.unknownFields ?? []), item.origin === null || item.origin === undefined ? null : JSON.stringify(item.origin),
+      plan.recognizedVersion ?? null, JSON.stringify(['presentation fields are retained raw and not interpreted as current H state']), at);
     store.audit({ actor, action: 'legacy.imported', objectId: memoryId, scopeId: workspaceId, reason: 'dsh-memory-engine-copy',
       after: { batchId, externalId: item.externalId, sourceLibraryId: plan.sourceLibraryId, contentHash: item.contentHash } });
     store.queueIndexTx(memoryId, 'upsert', 'legacy-import');
@@ -284,6 +352,7 @@ export function commitLegacyImport(store, plan, { actor, now = store.now(), faul
   const batchId = `lb_${crypto.randomUUID()}`;
   let result;
   try {
+    ensureHMemory416Schema(store.db);
     store.tx(() => { result = insertLegacySelection(store, plan, { actor, batchId, now, faultAfterImportRows, afterRowInserted }); });
   } catch (error) {
     if (String(error?.message || error).includes('injected-legacy-import-failure')) return { ok: false, code: 'import-failed-rolled-back', rolledBack: true };

@@ -695,6 +695,162 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                   contextAudience: scope.scope.contextAudience,
                 });
               };
+              const requireH416 = (scope) => {
+                if (!hMemory?.h416) return { ok: false, code: hMemory?.errorCode ?? 'h-memory-416-unavailable' };
+                return { ok: true, h416: hMemory.h416 };
+              };
+              handlers['h416.status'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                const provider = h.h416.providerStatus(scope.scope);
+                return { ok: true, workspaceId: scope.scope.workspaceId, schemaVersion: h.h416.schemaVersion,
+                  policy: h.h416.policy(scope.scope.workspaceId), provider };
+              };
+              handlers['h416.policySet'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                if (payload?.confirm !== true) return { ok: false, code: 'confirmation-required' };
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.setPolicy(scope.scope, pickFields(payload, [
+                  'revision', 'discoveryEnabled', 'autoMemoryEnabled', 'autoReinforceEnabled', 'autoReviewEnabled',
+                  'contextEnabled', 'contextMaxItems', 'contextBudgetChars', 'contextPurpose', 'allowedSources',
+                  'naturalEmotionRanking', 'presentationForgetting', 'presentationFadeDays', 'historicalWeightMapping',
+                ]));
+              };
+              handlers['h416.grantSession'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const actions = Array.isArray(payload?.actions)
+                  ? payload.actions.filter((action) => ['read', 'context', 'write', 'reinforce'].includes(action))
+                  : ['read', 'context'];
+                if (actions.length === 0) return { ok: false, code: 'invalid-grant-actions' };
+                const purposes = Array.isArray(payload?.purposes) && payload.purposes.length > 0
+                  ? payload.purposes.filter((purpose) => typeof purpose === 'string' && purpose.trim()).map((purpose) => purpose.trim())
+                  : ['*'];
+                if (purposes.length === 0) return { ok: false, code: 'invalid-grant-purposes' };
+                return hMemory.grant(scope.scope, { subjectId: `agent:${scope.scope.sessionId}`, actions, purposes,
+                  expiresAt: payload?.expiresAt ?? null,
+                  note: 'explicit H 4.16 grant for the current session (owner-selected actions and purposes)' });
+              };
+              handlers['h416.detail'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.detail(scope.scope, payload?.memoryId);
+              };
+              handlers['h416.protectionSet'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.setProtection(scope.scope, payload?.memoryId, pickFields(payload, ['pinned', 'protected', 'reason']));
+              };
+              handlers['h416.timeSet'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.setEventTime(scope.scope, payload?.memoryId, pickFields(payload, ['eventAt', 'timeZone', 'precision']));
+              };
+              handlers['h416.weightMappingSet'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.setWeightMapping(scope.scope, payload?.memoryId, payload?.enabled === true);
+              };
+              handlers['h416.emotionSet'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.setEmotionTags(scope.scope, payload?.memoryId, payload?.tags);
+              };
+              handlers['h416.recall'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.recallMemory(scope.scope, {
+                  actor: scope.scope.workspaceId, query: payload?.query, mode: payload?.mode === 'accurate' ? 'accurate' : 'natural',
+                  limit: payload?.limit, includeFaded: payload?.includeFaded === true,
+                  recordUsage: payload?.recordUsage !== false,
+                });
+              };
+              handlers['h416.contextPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.contextForSession(scope.scope.sessionId, typeof payload?.query === 'string' ? payload.query : '');
+              };
+              handlers['h416.understandingAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.addUnderstanding(scope.scope, pickFields(payload, ['targetMemoryId', 'content', 'basisMemoryIds']));
+              };
+              handlers['h416.conflictAdd'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.addConflict(scope.scope, pickFields(payload, ['memoryAId', 'memoryBId', 'note']));
+              };
+              handlers['h416.conflictView'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.getConflict({ actor: scope.scope.workspaceId, scopeId: scope.scope.workspaceId,
+                  conflictId: payload?.conflictId });
+              };
+              handlers['h416.sameEventCreate'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.createSameEventGroup(scope.scope, pickFields(payload, ['memoryIds', 'label', 'perspectives']));
+              };
+              handlers['h416.sameEventView'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.getSameEventGroup({ actor: scope.scope.workspaceId, scopeId: scope.scope.workspaceId,
+                  groupId: payload?.groupId });
+              };
+              handlers['h416.providerStatus'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.providerStatus(scope.scope);
+              };
+              handlers['h416.providerObserve'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                if (payload?.confirm !== true) return { ok: false, code: 'confirmation-required' };
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.observeProvider(scope.scope, pickFields(payload, ['providerId', 'status', 'copyAt', 'uncoveredScope', 'note']));
+              };
+              handlers['h416.preauthorize'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                if (payload?.confirm !== true) return { ok: false, code: 'confirmation-required' };
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.preauthorizeTakeover(scope.scope, { action: 'takeover-on-offline',
+                  expiresAt: payload?.expiresAt ?? null, note: payload?.note, confirm: true });
+              };
+              handlers['h416.preauthorizeRevoke'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.revokePreauthorization(scope.scope, payload?.authorizationId);
+              };
+              handlers['h416.takeoverPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.takeoverPreview(scope.scope);
+              };
+              handlers['h416.takeoverApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.takeoverApply(scope.scope, { previewId: payload?.previewId,
+                  confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true });
+              };
+              handlers['h416.restorePreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.restorePreview(scope.scope, { targetProvider: payload?.targetProvider });
+              };
+              handlers['h416.restoreApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.providerRestoreApply(scope.scope, { previewId: payload?.previewId,
+                  confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true });
+              };
+              handlers['h416.portableExport'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return hMemory.portableExport(scope.scope, { mode: payload?.mode === 'share' ? 'share' : 'backup' });
+              };
+              handlers['h416.portableVerify'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return hMemory.portableVerify(scope.scope, payload?.archive);
+              };
             }
             if (jKnowledge) {
               const resolveJScope = async (payload) => {

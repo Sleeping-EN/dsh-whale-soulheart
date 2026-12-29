@@ -1,0 +1,241 @@
+/**
+ * Additive 4.16 H storage. The base H schema stays version 1 so existing
+ * 4.8–4.15 databases remain readable; this layer is tracked separately.
+ *
+ * These tables never grant access. Every read still goes through H's audience
+ * and grant checks, and every write is explicitly owner-driven or gated by an
+ * owner-set autonomy policy plus a scoped grant.
+ */
+export const H416_SCHEMA_VERSION = 1;
+export const H416_ARCHIVE_FORMAT = 'soulheart-h-memory-portable';
+export const H416_ARCHIVE_SCHEMA_VERSION = 1;
+export const H416_TABLES = Object.freeze([
+  'h416_policy', 'h416_memory_meta', 'h416_times', 'h416_weights', 'h416_legacy_meta',
+  'h416_events', 'h416_understandings', 'h416_conflicts', 'h416_providers',
+  'h416_provider_primary',
+  'h416_event_groups', 'h416_event_members',
+  'h416_takeover_events', 'h416_preauth', 'h416_context_audit', 'h416_usage', 'h416_archive_imports',
+]);
+
+const DDL_416 = `
+CREATE TABLE IF NOT EXISTS h416_policy (
+  workspace_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL DEFAULT 1,
+  discovery_enabled INTEGER NOT NULL DEFAULT 0,
+  auto_memory_enabled INTEGER NOT NULL DEFAULT 0,
+  auto_reinforce_enabled INTEGER NOT NULL DEFAULT 0,
+  auto_review_enabled INTEGER NOT NULL DEFAULT 0,
+  context_enabled INTEGER NOT NULL DEFAULT 0,
+  context_max_items INTEGER NOT NULL DEFAULT 6,
+  context_budget_chars INTEGER NOT NULL DEFAULT 1600,
+  context_purpose TEXT NOT NULL DEFAULT 'h-context-recall',
+  allowed_sources_json TEXT NOT NULL DEFAULT '[]',
+  natural_emotion_ranking INTEGER NOT NULL DEFAULT 0,
+  presentation_forgetting INTEGER NOT NULL DEFAULT 0,
+  presentation_fade_days INTEGER NOT NULL DEFAULT 365,
+  historical_weight_mapping INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_memory_meta (
+  memory_id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  layer TEXT NOT NULL DEFAULT 'confirmed',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  protected INTEGER NOT NULL DEFAULT 0,
+  protected_at TEXT,
+  protection_reason TEXT,
+  emotion_json TEXT NOT NULL DEFAULT '[]',
+  last_used_at TEXT,
+  occurrence_count INTEGER NOT NULL DEFAULT 0,
+  first_seen_at TEXT,
+  last_seen_at TEXT,
+  created_source TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h416_meta_scope ON h416_memory_meta(scope_id, layer);
+CREATE TABLE IF NOT EXISTS h416_times (
+  memory_id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  event_at TEXT,
+  source_record_at TEXT,
+  source_created_at TEXT,
+  imported_at TEXT,
+  modified_at TEXT,
+  time_zone TEXT,
+  precision TEXT,
+  status_json TEXT NOT NULL DEFAULT '{}',
+  raw_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS h416_weights (
+  memory_id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  source_library_id TEXT,
+  source_external_id TEXT,
+  historical_weight REAL,
+  historical_boosts INTEGER NOT NULL DEFAULT 0,
+  mapping_base REAL NOT NULL DEFAULT 0.5,
+  mapping_policy TEXT NOT NULL DEFAULT '4.16-weight-map-v1',
+  mapping_enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_legacy_meta (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  memory_id TEXT,
+  batch_id TEXT,
+  memory_source_id TEXT,
+  source_library_id TEXT,
+  external_id TEXT,
+  adapter_version TEXT,
+  raw_record_json TEXT,
+  unknown_fields_json TEXT NOT NULL DEFAULT '[]',
+  origin_json TEXT,
+  source_version TEXT,
+  unsupported_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h416_legacy_memory ON h416_legacy_meta(memory_id);
+CREATE TABLE IF NOT EXISTS h416_events (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  memory_id TEXT,
+  actor TEXT NOT NULL,
+  data_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  UNIQUE(workspace_id, event_id, kind, memory_id)
+);
+CREATE INDEX IF NOT EXISTS idx_h416_events_ws ON h416_events(workspace_id, kind, created_at);
+CREATE TABLE IF NOT EXISTS h416_understandings (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  target_memory_id TEXT NOT NULL,
+  content TEXT NOT NULL,
+  basis_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h416_understanding_target ON h416_understandings(target_memory_id);
+CREATE TABLE IF NOT EXISTS h416_conflicts (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  memory_a_id TEXT NOT NULL,
+  memory_b_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  note TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(scope_id, memory_a_id, memory_b_id)
+);
+CREATE TABLE IF NOT EXISTS h416_event_groups (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  label TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_event_members (
+  group_id TEXT NOT NULL,
+  memory_id TEXT NOT NULL,
+  perspective TEXT,
+  added_by TEXT NOT NULL,
+  added_at TEXT NOT NULL,
+  PRIMARY KEY(group_id,memory_id)
+);
+CREATE INDEX IF NOT EXISTS idx_h416_event_members_memory ON h416_event_members(memory_id);
+CREATE TABLE IF NOT EXISTS h416_providers (
+  workspace_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  readable INTEGER NOT NULL DEFAULT 0,
+  writable INTEGER NOT NULL DEFAULT 0,
+  authorized INTEGER NOT NULL DEFAULT 0,
+  copy_at TEXT,
+  uncovered_scope TEXT,
+  note TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(workspace_id, provider_id)
+);
+CREATE TABLE IF NOT EXISTS h416_provider_primary (
+  workspace_id TEXT PRIMARY KEY,
+  read_provider TEXT,
+  write_provider TEXT,
+  since TEXT NOT NULL,
+  updated_by TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_takeover_events (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  from_provider TEXT,
+  to_provider TEXT,
+  authorization_id TEXT,
+  actor TEXT NOT NULL,
+  h_only_json TEXT NOT NULL DEFAULT '[]',
+  at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_preauth (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_provider TEXT NOT NULL,
+  expires_at TEXT,
+  issued_by TEXT NOT NULL,
+  issued_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  note TEXT
+);
+CREATE TABLE IF NOT EXISTS h416_context_audit (
+  id TEXT PRIMARY KEY,
+  at TEXT NOT NULL,
+  session_id TEXT,
+  workspace_id TEXT,
+  query_hash TEXT,
+  purpose TEXT,
+  memory_ids_json TEXT NOT NULL DEFAULT '[]',
+  grant_ids_json TEXT NOT NULL DEFAULT '[]',
+  chars INTEGER NOT NULL DEFAULT 0,
+  outcome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_usage (
+  memory_id TEXT PRIMARY KEY,
+  scope_id TEXT NOT NULL,
+  last_recalled_at TEXT,
+  recall_count INTEGER NOT NULL DEFAULT 0,
+  last_mode TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS h416_archive_imports (
+  id TEXT PRIMARY KEY,
+  scope_id TEXT,
+  archive_id TEXT NOT NULL,
+  archive_sha256 TEXT NOT NULL,
+  imported_at TEXT NOT NULL,
+  counts_json TEXT NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 0
+);
+`;
+
+export function ensureHMemory416Schema(db) {
+  db.exec(DDL_416);
+  const statement = db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)');
+  statement.run('h416_schema_version', String(H416_SCHEMA_VERSION));
+  return { ok: true, schemaVersion: H416_SCHEMA_VERSION };
+}
+
+/** Remove every extension row that contains or identifies a deleted memory. */
+export function purgeHMemory416ForMemory(db, memoryId) {
+  db.prepare('DELETE FROM h416_memory_meta WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_times WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_weights WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_usage WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_legacy_meta WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_events WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_event_members WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h416_understandings WHERE target_memory_id=? OR basis_json LIKE ?').run(memoryId, `%"${memoryId}"%`);
+  db.prepare('DELETE FROM h416_conflicts WHERE memory_a_id=? OR memory_b_id=?').run(memoryId, memoryId);
+}

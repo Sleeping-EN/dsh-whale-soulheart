@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ensureHMemoryRoot, resolveInsideHMemoryRoot, HMemoryPathError } from './h-memory-paths.js';
 import { normalizeAudience } from '../core/audience.js';
+import { ensureHMemory416Schema, purgeHMemory416ForMemory } from './h-memory-416-schema.js';
 import {
   H_PERSON_KINDS, H_NAME_KINDS, H_QUOTE_POLICIES, H_CLAIM_ROLES, H_ROLE_RESOLUTIONS,
   H_CLAIM_CERTAINTIES, normalizePersonName, displayNameText,
@@ -439,6 +440,7 @@ export function openHMemoryStore({ rootDir, dbFile = 'h-memory.sqlite', now = ()
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('created_at', iso(now()));
     }
     db.exec(DDL);
+    ensureHMemory416Schema(db);
     version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
     if (version !== String(H_MEMORY_SCHEMA_VERSION)) throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
     db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('identity_schema', String(H_MEMORY_IDENTITY_SCHEMA_VERSION));
@@ -833,8 +835,9 @@ class HMemoryStore {
   }
 
   recordSource({ scopeId, actor, kind = 'user_message', module = 'user', ref = null, content,
-    occurredAt = null, capturedAt = null, idempotencyKey = null, sensitivity = 'normal', grantId = null }) {
-    if (!this.hasPermission(actor, scopeId, 'write')) return this.deny();
+    occurredAt = null, capturedAt = null, idempotencyKey = null, sensitivity = 'normal', grantId = null,
+    purpose = null }) {
+    if (!this.hasPermission(actor, scopeId, 'write', purpose)) return this.deny();
     if (typeof content !== 'string' || content.length === 0) return { ok: false, code: 'empty-source-content' };
     if (idempotencyKey) {
       const existing = this.db.prepare('SELECT * FROM sources WHERE scope_id=? AND idempotency_key=?').get(scopeId, idempotencyKey);
@@ -1247,7 +1250,14 @@ class HMemoryStore {
     });
     const contentHash = sha256(memory.content ?? '');
     const identityRevision = sha256(JSON.stringify(identities));
-    const payload = { memoryId, versionNo: versionRow?.n ?? 0, status: memory.status, contentHash, identityRevision };
+    const audience = safeJson(memory.audience, []);
+    const evidenceState = this.sourceLinkIds(memoryId).map((sourceId) => {
+      const source = this.sourceRow(sourceId);
+      return { sourceId, available: Boolean(source && !source.revoked_at && !source.purged_at) };
+    });
+    const evidenceRevision = sha256(JSON.stringify(evidenceState));
+    const payload = { memoryId, versionNo: versionRow?.n ?? 0, status: memory.status, contentHash, identityRevision,
+      audience, evidenceRevision };
     return { ...payload, token: sha256(JSON.stringify(payload)), updatedAt: memory.updated_at };
   }
 
@@ -1280,6 +1290,8 @@ class HMemoryStore {
   derivedStatus(memoryId) {
     const rows = this.listDerivations(memoryId);
     if (rows.length === 0) return { isDerived: false, stale: false, reasons: [], sources: [] };
+    const derivedMemory = this.memoryRow(memoryId);
+    const derivedAudience = safeJson(derivedMemory?.audience, []);
     const reasons = [];
     const sources = [];
     for (const row of rows) {
@@ -1298,6 +1310,20 @@ class HMemoryStore {
       if (currentVersionNo !== row.sourceVersionNo) reasons.push(`source-version-changed:${row.sourceMemoryId}`);
       if (row.sourceRevisionToken && currentToken && row.sourceRevisionToken !== currentToken) {
         reasons.push(`source-revision-changed:${row.sourceMemoryId}`);
+      }
+      const evidenceIds = this.sourceLinkIds(source.id);
+      if (evidenceIds.length === 0) reasons.push(`source-evidence-missing:${row.sourceMemoryId}`);
+      else if (!evidenceIds.some((sourceId) => {
+        const evidence = this.sourceRow(sourceId);
+        return Boolean(evidence && !evidence.revoked_at && !evidence.purged_at);
+      })) reasons.push(`source-evidence-unavailable:${row.sourceMemoryId}`);
+      const sourceAudience = safeJson(source.audience, []);
+      if (Array.isArray(derivedAudience) && derivedAudience.length > 0
+        && !derivedAudience.every((label) => sourceAudience.includes('*') || sourceAudience.includes(label))) {
+        reasons.push(`source-audience-narrowed:${row.sourceMemoryId}`);
+      }
+      if (this.activeMarks(source.id).some((mark) => mark === 'do_not_infer' || mark === 'reference_only')) {
+        reasons.push(`source-inference-blocked:${row.sourceMemoryId}`);
       }
     }
     return { isDerived: true, stale: reasons.length > 0, reasons, sources };
@@ -1439,8 +1465,9 @@ class HMemoryStore {
   createMemory({ scopeId, actor, kind = 'event', content, subject = null, subjectKind = 'user', originKind = 'live',
     audience = DEFAULT_AUDIENCE, epistemic = 'user_stated', confidence = 'confirmed', importance = 'normal',
     status = 'candidate', sourceIds, idempotencyKey = null, validFrom = null, validTo = null, sensitivity = 'normal',
-    extractionActor = null, locked = false, reason = 'created', structured = null, derivations = null }) {
-    if (!this.hasPermission(actor, scopeId, 'write')) return this.deny();
+    extractionActor = null, locked = false, reason = 'created', structured = null, derivations = null,
+    purpose = null }) {
+    if (!this.hasPermission(actor, scopeId, 'write', purpose)) return this.deny();
     if (!KINDS.includes(kind)) return { ok: false, code: 'invalid-kind' };
     if (!SUBJECT_KINDS.includes(subjectKind)) return { ok: false, code: 'invalid-subject-kind' };
     if (!ORIGIN_KINDS.includes(originKind)) return { ok: false, code: 'invalid-origin-kind' };
@@ -1553,7 +1580,13 @@ class HMemoryStore {
     if (!memory) return { ok: false, code: 'not-found' };
     if (!this.hasPermission(actor, memory.scope_id, 'confirm')) return this.deny();
     if (memory.status !== 'candidate') return { ok: false, code: 'candidate-required', status: memory.status };
-    if (!this.sourceLinkIds(memoryId).length) return { ok: false, code: 'source-required' };
+    const linkedSourceIds = this.sourceLinkIds(memoryId);
+    if (!linkedSourceIds.length) return { ok: false, code: 'source-required' };
+    const availableEvidence = linkedSourceIds.some((sourceId) => {
+      const source = this.sourceRow(sourceId);
+      return Boolean(source && source.scope_id === memory.scope_id && !source.revoked_at && !source.purged_at);
+    });
+    if (!availableEvidence) return { ok: false, code: 'source-unavailable' };
     const derived = this.derivedStatus(memoryId);
     if (derived.isDerived && derived.stale) return { ok: false, code: 'derivation-stale', derivedStatus: derived };
     const at = this.nowIso();
@@ -1645,9 +1678,14 @@ class HMemoryStore {
     const memory = this.memoryRow(memoryId);
     if (!memory) return { ok: false, code: 'not-found' };
     if (!this.canAccessMemory(actor, memory, { purpose, contextAudience })) return { ok: false, code: 'not-found' };
+    const hasContext = typeof contextAudience === 'string' && contextAudience.length > 0;
     const versions = this.db.prepare('SELECT * FROM memory_versions WHERE memory_id=? ORDER BY version_no').all(memoryId)
       .map((v) => ({ versionId: v.version_id, versionNo: v.version_no, reason: v.reason, actor: v.actor,
-        createdAt: v.created_at, confirmationId: v.confirmation_id, snapshot: safeJson(v.snapshot_json, null) }));
+        createdAt: v.created_at, confirmationId: v.confirmation_id, snapshot: safeJson(v.snapshot_json, null) }))
+      // Historical versions belong to the same audience boundary as today's
+      // record. A later widening must never expose an older, narrower entry.
+      .filter((v) => !hasContext || this.memoryAudienceAllows(
+        { audience: v.snapshot?.audience ?? memory.audience }, contextAudience));
     return { ok: true, memoryId, versions };
   }
 
@@ -1849,10 +1887,10 @@ class HMemoryStore {
     return { ok: true, memoryId, status: updated.status, archivedAt: updated.archived_at, indexCleanup: index.ok ? 'complete' : 'pending' };
   }
 
-  reinforceMemory({ memoryId, actor, evidenceEventId, source = 'user-explicit', kind = 'explicit', reason = 'user-request', confirm = false }) {
+  reinforceMemory({ memoryId, actor, evidenceEventId, source = 'user-explicit', kind = 'explicit', reason = 'user-request', confirm = false, purpose = null }) {
     const memory = this.memoryRow(memoryId);
     if (!memory) return { ok: false, code: 'not-found' };
-    if (!this.hasPermission(actor, memory.scope_id, 'reinforce')) return this.deny();
+    if (!this.hasPermission(actor, memory.scope_id, 'reinforce', purpose)) return this.deny();
     if (!this.reinforcementPolicy.enabled) return { ok: false, code: 'reinforcement-disabled' };
     if (confirm !== true) return { ok: false, code: 'confirmation-required' };
     if (typeof evidenceEventId !== 'string' || !evidenceEventId.trim()) return { ok: false, code: 'evidence-event-required' };
@@ -1987,6 +2025,7 @@ class HMemoryStore {
       this.db.prepare('DELETE FROM memory_versions WHERE memory_id=?').run(memoryId);
       this.db.prepare('DELETE FROM confirmations WHERE proposal_id=?').run(memoryId);
       this.db.prepare('DELETE FROM reinforcement_events WHERE memory_id=?').run(memoryId);
+      purgeHMemory416ForMemory(this.db, memoryId);
       this.db.prepare('DELETE FROM memories WHERE id=?').run(memoryId);
       if (purgeSourceCopies) {
         for (const sourceId of exclusiveIds) {

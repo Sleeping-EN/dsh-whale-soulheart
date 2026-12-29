@@ -1,6 +1,6 @@
 # Soulheart 文档导航
 
-**当前公开稳定版：4.15.0（2026-12-29）。** 上一公开稳定版：4.14.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.14.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式化版本。
+**当前公开稳定版：4.15.0（2026-12-29）。** 上一公开稳定版：4.14.0。**4.16.0 为本地候选，尚未正式发布。** 完整变更见 [CHANGELOG](../CHANGELOG.md)；4.14.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口仍指向当前正式化版本。
 
 ## 快速开始
 
@@ -13,6 +13,16 @@
 - [双模式：插件版核心与可选文档版](dual-modes.md) — 产品定位、能力差异与各自验收。
 - [本地状态工具](local-tools.md) — 本地文件 UI 与旧命令行工具；不启动 DSH 心跳。
 - [Credits / 作者与致谢](credits.md) · [English](credits.en.md) — 完整署名与致谢全文。
+
+## 4.16.0 候选（尚未正式发布）
+
+4.16.0 是 H 自主记忆与独立接管的本地候选，不发布、不迁移真实私人记忆，也不改变公开稳定版安装入口。候选材料只在隔离验证与专项复审中使用。
+
+- [4.16.0 用户指南](4.16/4.16.0-user-guide.md) · [English](4.16/4.16.0-user-guide.en.md) — H 4.16 策略、作用域授权、上下文、自主候选/加强、保护、显式接管与安全边界。
+- [4.16.0 Release Notes](4.16/4.16.0-release-notes.md) · [English](4.16/4.16.0-release-notes.en.md) — Q575–Q600 范围与已知限制。
+- [4.16.0 验证记录](4.16/4.16.0-verification.md) · [English](4.16/4.16.0-verification.en.md) — Q→V 索引、V01–V05 回执与未验证边界。
+- [4.16.0 迁出指南](4.16/4.16.0-exit-guide.md) · [English](4.16/4.16.0-exit-guide.en.md) — Q600/P000 开放档案格式、离线读取、干净目录重建和差异对账。
+- [Wiki 候选源快照（4.16.0）](4.16/wiki-scope-and-status.md) — 仓库内候选稿；未同步远端 Wiki。
 
 ## 数据与安全
 
@@ -27,7 +37,7 @@
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
-- [Wiki 当前快照（4.15.0）](4.15/wiki-scope-and-status.md) — 仓库内 Wiki 源快照；远端 Wiki 同步记录见包外最终发布回执，历史版本快照保留在各自版本目录。
+- [Wiki 候选源快照（4.16.0）](4.16/wiki-scope-and-status.md) — 仓库内候选稿，远端 Wiki 未同步；[4.15.0 公开快照](4.15/wiki-scope-and-status.md) 保留为正式版历史来源。
 - 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
 
 ## 历史版本

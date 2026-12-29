@@ -15,6 +15,7 @@ export async function offerHeartbeatOpportunity(event, {
   life = null,
   jKnowledge = null,
   gContact = null,
+  hMemory = null,
   activeBinding = null,
   resolveScope = null,
   backgroundScope = null,
@@ -46,7 +47,17 @@ export async function offerHeartbeatOpportunity(event, {
       } catch { /* legacy J opportunity stays best-effort; G has its own ledger */ }
     }
   }
-  const base = { ok: true, lifeHandled, jAttempted, gConsidered: false };
+  // H 4.16 autonomous review reuses the already-authorized A opportunity. It
+  // owns no timer and never sends a message; G remains a separate decision.
+  let hReview = null;
+  if (hMemory?.h416 && event.sessionId && typeof event.workspaceId === 'string' && event.workspaceId) {
+    try {
+      hReview = hMemory.h416.onHeartbeatOpportunity({
+        ...event, workspaceId: event.workspaceId,
+      });
+    } catch { hReview = { ok: false, code: 'h-review-failed', messaged: false }; }
+  }
+  const base = { ok: true, lifeHandled, jAttempted, gConsidered: false, ...(hReview ? { hReview } : {}) };
   if (!gContact || !event.sessionId) return base;
   try {
     let resolved = null;

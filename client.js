@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
   }
 ];
 const VERSION = "4.16.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -457,7 +457,7 @@ const RELEASE_STAGE = "candidate";
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.16.0 本地候选为 H 增加策略约束的自主候选与有依据加强、真实 Host 授权上下文、显式多提供者接管和 Q600 开放档案；4.15.0 公开稳定版保留多鱼视图与个体控制台；4.14.0 为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '4.16.0 正式版为 H 增加策略约束的自主候选与有依据加强、真实 Host 授权上下文、显式多提供者接管和 Q600 开放档案；4.15.0 为上一正式版，带来多鱼视图与个体控制台；4.14.0 为 H 记忆、F 日记与 G 主动联系提供显式预览/授权路径；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -1350,7 +1350,7 @@ const RELEASE_STAGE = "candidate";
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The Soulheart 4.16.0 local candidate adds policy-gated autonomous candidates and evidence-backed reinforcement, real Host authorized context, explicit multi-provider takeover and Q600 open archives to H; the public stable 4.15.0 release retains multi-fish views and the individual console; the 4.14.0 release gave H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'The Soulheart 4.16.0 release adds policy-gated autonomous candidates and evidence-backed reinforcement, real Host authorized context, explicit multi-provider takeover and Q600 open archives to H; the previous public release, 4.15.0, adds multi-fish views and the individual console; the 4.14.0 release gave H memory, F diary and G proactive contact explicit preview/authorization paths; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',

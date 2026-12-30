@@ -52,8 +52,10 @@ export function createAuthorizationRuntimeAdapters({
     return null;
   }
 
-  async function pauseRuntime({ scope = 'global', individualId = null, scopes = [] } = {}) {
+  async function pauseRuntime({ scope = 'global', individualId = null, scopes = [], onlyKeys = null } = {}) {
     const items = [];
+    const only = Array.isArray(onlyKeys) ? new Set(onlyKeys) : null;
+    const wanted = (key) => only === null || only.has(key);
     const verified = await verifiedScopes(scopes);
     const liveScopes = verified.filter((entry) => entry.ok).map((entry) => entry.scope);
     for (const failed of verified.filter((entry) => !entry.ok)) {
@@ -68,7 +70,7 @@ export function createAuthorizationRuntimeAdapters({
 
     // A heartbeat: installation-global. Global pause may pause it; per-fish
     // pause must not stop a shared installation-level task.
-    if (heartbeat) {
+    if (heartbeat && wanted('A:heartbeat')) {
       try {
         const view = await heartbeat.viewState();
         const activation = view?.activation ?? view?.authorization ?? null;
@@ -90,7 +92,7 @@ export function createAuthorizationRuntimeAdapters({
     }
 
     // Automation policy (installation singleton).
-    if (autonomy) {
+    if (autonomy && wanted('autonomy')) {
       try {
         const view = autonomy.viewState();
         const policy = view?.policy ?? null;
@@ -109,7 +111,7 @@ export function createAuthorizationRuntimeAdapters({
     }
 
     // Autonomous life (single policy with its own target scope).
-    if (life) {
+    if (life && wanted('life')) {
       try {
         const view = await life.viewState(null);
         const policy = view?.policy ?? null;
@@ -132,7 +134,7 @@ export function createAuthorizationRuntimeAdapters({
     // Scoped modules.
     for (const liveScope of liveScopes) {
       const key = scopeKey(liveScope);
-      if (gProactive) {
+      if (gProactive && wanted(`G-proactive:${key}`)) {
         try {
           const view = await gProactive.view({ ...liveScope, contextAudience: 'owner' });
           if (!view?.ok) items.push(failItem('G-proactive', `G-proactive:${key}`, 'unknown', view?.code ?? 'g-proactive-view-unavailable', { scope: liveScope }));
@@ -147,7 +149,7 @@ export function createAuthorizationRuntimeAdapters({
           } else items.push(failItem('G-proactive', `G-proactive:${key}`, 'skipped', 'not-active', { scope: liveScope }));
         } catch (error) { items.push(failItem('G-proactive', `G-proactive:${key}`, 'unknown', error?.code ?? 'g-proactive-pause-failed', { scope: liveScope })); }
       }
-      if (gContact) {
+      if (gContact && wanted(`G-contact:${key}`)) {
         try {
           const status = await gContact.status({ ...liveScope, contextAudience: 'owner' });
           if (!status?.ok) items.push(failItem('G-contact', `G-contact:${key}`, 'unknown', status?.code ?? 'g-contact-status-unavailable', { scope: liveScope }));
@@ -173,6 +175,8 @@ export function createAuthorizationRuntimeAdapters({
               // No learning direction exists; no item is needed for an empty module.
             }
             for (const direction of directions) {
+              const directionKey = `J:${key}:${direction.id}`;
+              if (!wanted(directionKey)) continue;
               if (direction.status === 'active') {
                 const paused = jKnowledge.learningSetStatus({ ...liveScope, contextAudience: 'owner' }, direction.id, 'paused');
                 items.push(paused?.ok && paused?.direction?.status === 'paused'
@@ -188,10 +192,10 @@ export function createAuthorizationRuntimeAdapters({
     }
 
     if (global) {
-      items.push(failItem('F', 'F:timed-review', 'skipped', 'not-pausable', { scope: 'installation' }));
-      items.push(failItem('H', 'H:auto-policy', 'skipped', 'policy-only-no-pause-capability', { scope: 'installation' }));
+      if (wanted('F:timed-review')) items.push(failItem('F', 'F:timed-review', 'skipped', 'not-pausable', { scope: 'installation' }));
+      if (wanted('H:auto-policy')) items.push(failItem('H', 'H:auto-policy', 'skipped', 'policy-only-no-pause-capability', { scope: 'installation' }));
     } else {
-      items.push(failItem('G-contact', 'G-contact:external-channels', 'skipped', 'external-channels-not-connected', { scope: 'installation' }));
+      if (wanted('G-contact:external-channels')) items.push(failItem('G-contact', 'G-contact:external-channels', 'skipped', 'external-channels-not-connected', { scope: 'installation' }));
     }
     return { ok: true, items };
   }

@@ -206,3 +206,36 @@ test('R1-02 adapter scoping: a policy that belongs to fish A is paused by A and 
   assert.equal(byKey(manualResume.items).get(`G-proactive:${keyOf(S1)}`).status, 'skipped');
   assert.equal(manual.gProactive.get(keyOf(S1)).phase, 'paused');
 });
+
+test('R2 adapter retry narrowing: onlyKeys dispatches only the failed item and never touches the rest of its scope group', async () => {
+  for (const scenario of ['G', 'J', 'A', 'autonomy']) {
+    const h = makeRuntime({
+      autonomyPolicy: { workspaceId: W, sessionId: S2 },
+      lifePolicy: { workspaceId: W, sessionId: S2, contextAudience: 'owner' },
+    });
+    const onlyKey = scenario === 'G' ? `G-proactive:${keyOf(S1)}`
+      : scenario === 'J' ? `J:${keyOf(S1)}:j1` : scenario === 'A' ? 'A:heartbeat' : 'autonomy';
+    const paused = await h.adapter.pauseRuntime({ scope: 'global', individualId: null, scopes: [scopeOf(S1), scopeOf(S2)], onlyKeys: [onlyKey] });
+    assert.equal(paused.ok, true);
+    assert.equal(paused.items.length, 1, `${scenario} only returns the requested key`);
+    assert.equal(paused.items[0].key, onlyKey);
+    assert.equal(paused.items[0].status, 'paused');
+    const snapshot = h.snapshot();
+    if (scenario !== 'G') {
+      assert.equal(snapshot.gProactive[keyOf(S1)].phase, 'active', `${scenario} does not pause G`);
+      assert.equal(snapshot.gContact[keyOf(S1)].phase, 'active', `${scenario} does not pause G contact`);
+    }
+    if (scenario !== 'A') assert.equal(snapshot.hb.status, 'active', `${scenario} does not pause A heartbeat`);
+    if (scenario !== 'autonomy') assert.equal(snapshot.autonomy.phase, 'active', `${scenario} does not pause autonomy`);
+    assert.equal(snapshot.life.phase, 'active', `${scenario} does not pause life`);
+    if (scenario !== 'J') {
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j1').status, 'active', `${scenario} does not pause J`);
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j2').status, 'active', `${scenario} does not pause J`);
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j3').status, 'active', `${scenario} does not pause J`);
+    } else {
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j1').status, 'paused');
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j2').status, 'active', 'same-scope second J direction stays active');
+      assert.equal(snapshot.directions.find((entry) => entry.id === 'j3').status, 'active', 'other-scope J direction stays active');
+    }
+  }
+});

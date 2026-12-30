@@ -1162,6 +1162,17 @@ export function createAuthorizationCenterService({
         }
       }
     }
+    // A pending resume keeps the original responsibility, not a licence to
+    // bypass a pause layer that was created after the failure. Installation-
+    // level A is unaffected by a single-fish pause, while scoped activities
+    // are held by the global layer and their own individual's layer.
+    if (state.pauses?.global?.active === true) return fail('activity-other-pause-active');
+    if (activity.individualId && state.pauses?.individuals?.[activity.individualId]?.active === true) {
+      return fail('activity-other-pause-active');
+    }
+    if (Array.isArray(state.activities?.[activity.key]?.reasons) && state.activities[activity.key].reasons.length > 0) {
+      return fail('activity-other-pause-active');
+    }
     const snapshots = Array.isArray(activity.authorization) ? activity.authorization : [];
     for (const snapshot of snapshots) {
       const rule = state.rules.find((entry) => entry.ruleId === snapshot.ruleId) ?? null;
@@ -1239,6 +1250,17 @@ export function createAuthorizationCenterService({
           scopes.push({ workspaceId: view.target.workspaceId, sessionId: view.target.sessionId });
         }
       }
+      const targetSnapshots = {};
+      for (const scopeEntry of scopes) {
+        const scopeKey = keyOf(scopeEntry.workspaceId, scopeEntry.sessionId);
+        const channel = cat.channels.find((entry) => channelKeyOf(entry) === scopeKey) ?? null;
+        if (!channel) continue;
+        targetSnapshots[scopeKey] = {
+          channelId: channel.channelId ?? null,
+          individualId: channel.individualId ?? null,
+          revision: channel.revision ?? null,
+        };
+      }
       let items = [];
       if (typeof pauseRuntime !== 'function') {
         items = [{ key: 'runtime', module: null, scope: scope === 'global' ? 'global' : 'individual', status: 'unknown', reason: 'pause-runtime-unavailable' }];
@@ -1260,6 +1282,7 @@ export function createAuthorizationCenterService({
       const record = {
         pauseId, scope, individualId, active: true, at: iso(at), items,
         counts, scopes: clone(scopes), attempts: 0, lastRetryAt: null,
+        targets: targetSnapshots, targetDirectoryRevision: cat.directoryRevision ?? null,
         modules: [...new Set(items.map((item) => item.module).filter(Boolean))],
       };
       const next = clone(read.state);
@@ -1325,6 +1348,16 @@ export function createAuthorizationCenterService({
       if (legacy && !legacyResume) {
         return fail('pause-state-requires-review', { persisted: false, active: true, reason: 'legacy-multi-layer-state' });
       }
+      if (!legacyResume) {
+        // This layer is the one being released; validation must not count it
+        // as another active pause. The write still happens only after the
+        // full re-check and runtime result are known.
+        if (scope === 'global') {
+          if (isRecord(next.pauses)) next.pauses.global = null;
+        } else if (isRecord(next.pauses?.individuals)) {
+          delete next.pauses.individuals[payload.individualId];
+        }
+      }
       const results = [];
       const held = [];
       const skipped = [];
@@ -1372,15 +1405,20 @@ export function createAuthorizationCenterService({
       const resultByKey = new Map(runtimeResults.map((item) => [item.key, item]));
       let failedCount = 0;
       let pendingCount = 0;
+      const failedThisCallKeys = new Set();
+      const resumedThisCallKeys = new Set();
+      const touchedSet = new Set(touched);
       if (!legacyResume) {
         for (const activity of eligible) {
           const runtimeItem = resultByKey.get(activity.key) ?? { key: activity.key, module: activity.module, status: 'failed', reason: 'resume-result-missing' };
           delete next.activities[activity.key];
           if (runtimeItem.status === 'resumed') {
+            resumedThisCallKeys.add(activity.key);
             results.push({ ...runtimeItem, scope: runtimeItem.scope ?? clone(activity.scope) });
           } else if (runtimeItem.status === 'failed' || runtimeItem.status === 'unknown') {
             failedCount += 1;
             pendingCount += 1;
+            failedThisCallKeys.add(activity.key);
             const attempts = (activity.attempts ?? 0) + 1;
             next.pendingResumes.push({
               ...clone(activity), pauseId: record.pauseId, pauseScope: scope,
@@ -1396,6 +1434,36 @@ export function createAuthorizationCenterService({
         results.push(...runtimeResults);
         failedCount = runtimeResults.filter((item) => item.status === 'failed' || item.status === 'unknown').length;
       }
+      // A failed older resume is a retained responsibility. Once this layer's
+      // final active reason is gone, re-check it and let it resume once if it
+      // is still valid. Never touch a pending item that failed in this call or
+      // was already resumed by this layer.
+      if (!legacyResume) {
+        const pendingCandidates = next.pendingResumes.filter((entry) => touchedSet.has(entry.key)
+          && !failedThisCallKeys.has(entry.key) && !resumedThisCallKeys.has(entry.key));
+        if (pendingCandidates.length > 0) {
+          const pendingSummary = await processPendingResumption(next, pendingCandidates, { cat, at });
+          for (const item of pendingSummary.items) {
+            for (const bucket of [results, held, skipped]) {
+              for (let index = bucket.length - 1; index >= 0; index -= 1) {
+                if (bucket[index].key === item.key && bucket[index].reason === 'pre-existing-pause-not-owned') bucket.splice(index, 1);
+              }
+            }
+            if (item.status === 'resumed') {
+              resumedThisCallKeys.add(item.key);
+              results.push(item);
+            } else if (item.status === 'failed') {
+              failedCount += 1;
+              pendingCount += 1;
+              results.push(item);
+            } else if (item.status === 'held') {
+              if (!held.some((entry) => entry.key === item.key)) held.push(item);
+            } else if (item.status === 'skipped') {
+              skipped.push(item);
+            }
+          }
+        }
+      }
       // Items that were never pausable (or failed at pause time) keep their
       // original skip/failure result in the resume report; they are not
       // silently turned into successful stop records.
@@ -1409,6 +1477,7 @@ export function createAuthorizationCenterService({
       const resumedCount = results.filter((item) => item.status === 'resumed').length;
       const skippedCount = skipped.length;
       const heldCount = held.length;
+      const pendingAffected = next.pendingResumes.filter((entry) => touchedSet.has(entry.key)).length;
       const finished = {
         ...record, active: false, resumedAt: iso(at), resumeResults: allItems,
         resumeCounts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount, held: heldCount },
@@ -1426,7 +1495,7 @@ export function createAuthorizationCenterService({
       }
       appendHistory(next, {
         kind: 'decision', individualId: record.individualId ?? null, action: 'resume',
-        result: failedCount > 0 || pendingCount > 0 ? 'partial' : (heldCount > 0 ? 'held' : 'resumed'),
+        result: failedCount > 0 || pendingCount > 0 ? 'partial' : (heldCount > 0 || pendingAffected > 0 ? 'held' : 'resumed'),
         actor: 'owner', pauseId: record.pauseId,
         summary: `resumed ${resumedCount}, failed ${failedCount}, skipped ${skippedCount}, held ${heldCount}`,
       }, at);
@@ -1435,11 +1504,119 @@ export function createAuthorizationCenterService({
       return {
         ok: true, pauseId: record.pauseId, scope, items: allItems,
         counts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount, held: heldCount },
-        partial: failedCount > 0, retryAvailable: pendingCount > 0, pendingRetries: pendingCount,
+        partial: failedCount > 0, retryAvailable: pendingAffected > 0, pendingRetries: pendingAffected,
         stillPaused: heldCount > 0, revision: next.revision, persisted: true, active: false,
         note: { zh: '只解除这一层暂停并重新核实其他暂停层、归档、渠道归属、授权版本和有效期；仍有其他暂停原因的项保持停止，恢复失败项可重试，不补跑错过的事件。', en: 'Only this pause layer is released; other pause layers, archive state, channel ownership, authorization versions and expiry are re-checked. Items with another active reason stay stopped, failed resumes remain retryable, and missed events are not replayed.' },
       };
     });
+  }
+
+  const samePendingEntry = (left, right) => left?.pauseId === right?.pauseId
+    && left?.key === right?.key && left?.pauseScope === right?.pauseScope
+    && (left?.pauseIndividualId ?? null) === (right?.pauseIndividualId ?? null);
+
+  async function processPendingResumption(next, candidates, { cat, at }) {
+    const summary = { resumed: 0, failed: 0, skipped: 0, held: 0, items: [] };
+    const eligible = [];
+    for (const pending of candidates) {
+      const target = next.pendingResumes.find((entry) => samePendingEntry(entry, pending)) ?? pending;
+      const valid = validateActivityResume(target, next, cat, at);
+      if (!valid.ok) {
+        if (valid.code === 'activity-other-pause-active') {
+          target.lastHeldReason = valid.code;
+          target.lastHeldAt = iso(at);
+          target.updatedAt = iso(at);
+          summary.held += 1;
+          summary.items.push({ key: target.key, module: target.module, status: 'held', reason: valid.code, retryAvailable: true });
+        } else {
+          next.pendingResumes = next.pendingResumes.filter((entry) => !samePendingEntry(entry, target));
+          summary.skipped += 1;
+          summary.items.push({ key: target.key, module: target.module, status: 'skipped', reason: valid.code });
+        }
+        continue;
+      }
+      eligible.push(target);
+    }
+    if (eligible.length === 0) return summary;
+    if (typeof resumeRuntime !== 'function') {
+      for (const pending of eligible) {
+        summary.failed += 1;
+        summary.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: 'pause-runtime-unavailable', retryAvailable: true });
+      }
+      return summary;
+    }
+    let runtimeItems = [];
+    try {
+      const value = await resumeRuntime({
+        items: eligible.map(activityRuntimeItem), scope: eligible[0].pauseScope ?? 'global',
+        individualId: eligible[0].pauseIndividualId ?? null,
+      });
+      runtimeItems = Array.isArray(value?.items) ? value.items : [];
+    } catch (error) {
+      for (const pending of eligible) {
+        summary.failed += 1;
+        summary.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: error?.code ?? 'resume-retry-failed', retryAvailable: true });
+      }
+      return summary;
+    }
+    const byKey = new Map(runtimeItems.map((item) => [item.key, item]));
+    for (const pending of eligible) {
+      const result = byKey.get(pending.key) ?? { key: pending.key, module: pending.module, status: 'failed', reason: 'resume-result-missing' };
+      if (result.status === 'resumed') {
+        next.pendingResumes = next.pendingResumes.filter((entry) => !samePendingEntry(entry, pending));
+        summary.resumed += 1;
+        summary.items.push({ ...result, status: 'resumed', scope: result.scope ?? clone(pending.scope) });
+      } else if (result.status === 'failed' || result.status === 'unknown') {
+        const target = next.pendingResumes.find((entry) => samePendingEntry(entry, pending));
+        if (target) {
+          target.attempts = (target.attempts ?? 0) + 1;
+          target.lastError = result.reason ?? 'resume-failed';
+          target.lastHeldReason = null;
+          target.updatedAt = iso(at);
+        }
+        summary.failed += 1;
+        summary.items.push({ ...result, status: 'failed', reason: result.reason ?? 'resume-failed', retryAvailable: true });
+      } else {
+        next.pendingResumes = next.pendingResumes.filter((entry) => !samePendingEntry(entry, pending));
+        summary.skipped += 1;
+        summary.items.push({ ...result, status: 'skipped', reason: result.reason ?? 'not-resumed' });
+      }
+    }
+    return summary;
+  }
+
+  function pauseRetryScope(scope) {
+    return isRecord(scope) && typeof scope.workspaceId === 'string' && typeof scope.sessionId === 'string'
+      ? keyOf(scope.workspaceId, scope.sessionId) : null;
+  }
+
+  function validatePauseRetryTarget(record, item, cat) {
+    const scopeKey = pauseRetryScope(item.scope);
+    if (!scopeKey) {
+      if (item.module === 'A' || item.module === 'autonomy' || item.module === 'life') {
+        return record.scope === 'global' ? { ok: true, installation: true } : fail('installation-task-not-owned-by-individual');
+      }
+      return fail('target-unknown');
+    }
+    const channel = cat.channels.find((entry) => channelKeyOf(entry) === scopeKey) ?? null;
+    if (!channel || channel.status !== 'active') return fail('target-channel-missing');
+    const snapshot = record.targets?.[scopeKey] ?? null;
+    if (snapshot) {
+      if (channel.individualId !== snapshot.individualId) return fail('target-owner-changed');
+      if ((channel.channelId ?? null) !== (snapshot.channelId ?? null)) return fail('channel-generation-changed');
+      if (snapshot.revision !== null && snapshot.revision !== undefined && (channel.revision ?? null) !== snapshot.revision) {
+        return fail('channel-generation-changed');
+      }
+    } else {
+      if (record.scope === 'individual' && channel.individualId !== record.individualId) return fail('target-owner-changed');
+      // R1 records have no per-channel snapshot. A binding revision above the
+      // first one means a rebind may have happened after the failed pause, and
+      // the old target cannot be proven to be the same generation.
+      const revision = Number.isInteger(channel.revision) ? channel.revision : 1;
+      if (revision > 1) return fail('channel-generation-changed');
+    }
+    if (record.scope === 'individual' && channel.individualId !== record.individualId) return fail('target-owner-changed');
+    return { ok: true, scope: { workspaceId: channel.workspaceId, sessionId: channel.sessionId } };
   }
 
   async function retry(payload = {}) {
@@ -1471,110 +1648,140 @@ export function createAuthorizationCenterService({
       if (record.active) {
         const unresolved = (record.items ?? []).filter((item) => item.status === 'failed' || item.status === 'unknown');
         if (unresolved.length > 0) {
-          if (typeof pauseRuntime !== 'function') {
-            pauseRetry = { attempted: unresolved.length, ok: false, reason: 'pause-runtime-unavailable', items: unresolved.map((item) => ({ key: item.key, status: item.status, reason: item.reason ?? null })) };
-          } else {
-            try {
-              const value = await pauseRuntime({ scope, individualId: record.individualId ?? individualId, scopes: clone(record.scopes ?? []) });
-              const freshItems = Array.isArray(value?.items) ? value.items : [];
-              const fresh = new Map(freshItems.map((item) => [item.key, item]));
-              const retriedItems = [];
-              const existingKeys = new Set((record.items ?? []).map((item) => item.key));
-              const unmatchedKeys = new Set(unresolved.filter((entry) => !fresh.has(entry.key)).map((entry) => entry.key));
-              const adoptedFresh = freshItems.filter((entry) => !existingKeys.has(entry.key));
-              record.items = (record.items ?? []).filter((item) => !(unmatchedKeys.has(item.key) && freshItems.length > 0)).map((item) => {
-                if (item.status !== 'failed' && item.status !== 'unknown') return item;
-                const nextItem = {
-                  ...item,
-                  ...(fresh.get(item.key) ?? { key: item.key, module: item.module, status: 'unknown', reason: 'retry-result-missing' }),
-                  previousStatus: item.status,
-                };
-                retriedItems.push(nextItem);
-                if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
-                  mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
-                }
-                return nextItem;
-              });
-              for (const freshItem of adoptedFresh) {
-                const nextItem = { ...freshItem, previousStatus: 'unknown' };
-                record.items.push(nextItem);
-                retriedItems.push(nextItem);
-                if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
-                  mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
-                }
-              }
+          const runtimeItem = unresolved.find((item) => item.key === 'runtime') ?? null;
+          if (runtimeItem) {
+            // A thrown batch has no per-module failure details. Only scopes
+            // that still prove the original target may be re-read; any
+            // rebound/unattributable scope removes the record-level retry.
+            const validScopes = [];
+            for (const scopeEntry of record.scopes ?? []) {
+              const target = validatePauseRetryTarget(record, { scope: scopeEntry, module: 'G-proactive' }, cat);
+              if (target.ok) validScopes.push({ workspaceId: scopeEntry.workspaceId, sessionId: scopeEntry.sessionId });
+            }
+            const canDispatch = (record.scopes ?? []).length === 0 || validScopes.length > 0;
+            if (!canDispatch || typeof pauseRuntime !== 'function') {
+              const reason = canDispatch ? 'pause-runtime-unavailable' : 'target-changed';
+              record.items = record.items.map((item) => item.key === 'runtime'
+                ? { ...item, previousStatus: item.status, status: 'skipped', reason } : item);
               record.counts = countPauseItems(record.items);
               record.attempts = (record.attempts ?? 0) + 1;
               record.lastRetryAt = iso(at);
-              pauseRetry = { attempted: unresolved.length, ok: true, items: retriedItems.map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+              pauseRetry = { attempted: 1, ok: canDispatch === true, called: 0, dispatched: 0, skipped: canDispatch ? 0 : 1, reason: canDispatch ? 'pause-runtime-unavailable' : null, items: record.items.filter((item) => item.key === 'runtime').map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
               changed = true;
-            } catch (error) {
-              pauseRetry = { attempted: unresolved.length, ok: false, reason: error?.code ?? 'pause-retry-failed', items: unresolved.map((item) => ({ key: item.key, status: item.status, reason: item.reason ?? null })) };
+            } else {
+              try {
+                const value = await pauseRuntime({ scope, individualId: record.individualId ?? individualId, scopes: validScopes });
+                const freshItems = Array.isArray(value?.items) ? value.items : [];
+                const existingKeys = new Set(record.items.map((item) => item.key));
+                const adopted = [];
+                record.items = record.items.filter((item) => item.key !== 'runtime').map((item) => item);
+                for (const freshItem of freshItems) {
+                  if (existingKeys.has(freshItem.key)) continue;
+                  const nextItem = { ...freshItem, previousStatus: 'unknown' };
+                  record.items.push(nextItem);
+                  adopted.push(nextItem);
+                  if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
+                    mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
+                  }
+                }
+                if (adopted.length === 0) {
+                  record.items.push({ ...runtimeItem, previousStatus: runtimeItem.status, status: 'unknown', reason: 'retry-result-missing' });
+                }
+                record.counts = countPauseItems(record.items);
+                record.attempts = (record.attempts ?? 0) + 1;
+                record.lastRetryAt = iso(at);
+                pauseRetry = { attempted: 1, ok: true, called: 1, dispatched: adopted.length, skipped: 0, items: (adopted.length > 0 ? adopted : record.items.filter((item) => item.key === 'runtime')).map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+                changed = true;
+              } catch (error) {
+                pauseRetry = { attempted: 1, ok: false, called: 1, dispatched: 0, skipped: 0, reason: error?.code ?? 'pause-retry-failed', items: [{ key: 'runtime', status: 'failed', reason: error?.code ?? 'pause-retry-failed' }] };
+              }
+            }
+          } else {
+            const skippedItems = [];
+            const eligible = [];
+            for (const item of unresolved) {
+              const target = validatePauseRetryTarget(record, item, cat);
+              if (!target.ok) {
+                skippedItems.push({ item, reason: target.code ?? 'target-changed' });
+              } else {
+                eligible.push({ item, target });
+              }
+            }
+            if (eligible.length > 0 && typeof pauseRuntime !== 'function') {
+              pauseRetry = { attempted: unresolved.length, ok: false, called: 0, dispatched: 0, skipped: skippedItems.length, reason: 'pause-runtime-unavailable', items: unresolved.map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+            } else if (eligible.length === 0) {
+              const reasons = new Map(skippedItems.map((entry) => [entry.item.key, entry.reason]));
+              record.items = record.items.map((item) => reasons.has(item.key)
+                ? { ...item, previousStatus: item.status, status: 'skipped', reason: reasons.get(item.key) } : item);
+              record.counts = countPauseItems(record.items);
+              record.attempts = (record.attempts ?? 0) + 1;
+              record.lastRetryAt = iso(at);
+              pauseRetry = { attempted: unresolved.length, ok: true, called: 0, dispatched: 0, skipped: skippedItems.length, items: record.items.filter((item) => reasons.has(item.key)).map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+              changed = true;
+            } else {
+              try {
+                const scopes = [];
+                const seenScopes = new Set();
+                for (const entry of eligible) {
+                  if (!entry.target.scope) continue;
+                  const key = keyOf(entry.target.scope.workspaceId, entry.target.scope.sessionId);
+                  if (seenScopes.has(key)) continue;
+                  seenScopes.add(key);
+                  scopes.push(entry.target.scope);
+                }
+                const onlyKeys = eligible.map((entry) => entry.item.key);
+                const value = await pauseRuntime({
+                  scope, individualId: record.individualId ?? individualId, scopes,
+                  onlyKeys,
+                });
+                const fresh = new Map((Array.isArray(value?.items) ? value.items : []).map((item) => [item.key, item]));
+                const handled = new Map();
+                for (const entry of eligible) {
+                  const nextItem = {
+                    ...entry.item,
+                    ...(fresh.get(entry.item.key) ?? { key: entry.item.key, module: entry.item.module, status: 'unknown', reason: 'retry-result-missing' }),
+                    previousStatus: entry.item.status,
+                  };
+                  handled.set(entry.item.key, nextItem);
+                  if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
+                    mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
+                  }
+                }
+                const skippedMap = new Map(skippedItems.map((entry) => [entry.item.key, entry.reason]));
+                record.items = record.items.map((item) => {
+                  if (handled.has(item.key)) return handled.get(item.key);
+                  if (skippedMap.has(item.key)) {
+                    return { ...item, previousStatus: item.status, status: 'skipped', reason: skippedMap.get(item.key) };
+                  }
+                  return item;
+                });
+                record.counts = countPauseItems(record.items);
+                record.attempts = (record.attempts ?? 0) + 1;
+                record.lastRetryAt = iso(at);
+                pauseRetry = {
+                  attempted: unresolved.length, ok: true, called: 1, dispatched: eligible.length, skipped: skippedItems.length,
+                  items: [...record.items.filter((item) => handled.has(item.key) || skippedMap.has(item.key))]
+                    .map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })),
+                };
+                changed = true;
+              } catch (error) {
+                pauseRetry = { attempted: unresolved.length, ok: false, called: 1, dispatched: 0, skipped: skippedItems.length, reason: error?.code ?? 'pause-retry-failed', items: unresolved.map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+              }
             }
           }
         }
       }
       let pendingForRecord = next.pendingResumes.filter((entry) => entry.pauseId === record.pauseId
         && entry.pauseScope === scope && (scope !== 'individual' || entry.pauseIndividualId === individualId));
-      const resumeRetry = { attempted: pendingForRecord.length, resumed: 0, failed: 0, skipped: 0, items: [] };
+      const resumeRetry = { attempted: pendingForRecord.length, resumed: 0, failed: 0, skipped: 0, held: 0, items: [] };
       if (pendingForRecord.length > 0) {
-        const eligible = [];
-        for (const pending of pendingForRecord) {
-          const valid = validateActivityResume(pending, next, cat, at);
-          if (!valid.ok) {
-            next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
-            resumeRetry.skipped += 1;
-            resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'skipped', reason: valid.code });
-            changed = true;
-            continue;
-          }
-          eligible.push(pending);
-        }
-        if (eligible.length > 0) {
-          if (typeof resumeRuntime !== 'function') {
-            for (const pending of eligible) {
-              resumeRetry.failed += 1;
-              resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: 'pause-runtime-unavailable', retryAvailable: true });
-            }
-          } else {
-            try {
-              const value = await resumeRuntime({
-                items: eligible.map(activityRuntimeItem), scope,
-                individualId: scope === 'global' ? null : individualId,
-              });
-              const resultByKey = new Map((Array.isArray(value?.items) ? value.items : []).map((item) => [item.key, item]));
-              for (const pending of eligible) {
-                const valueItem = resultByKey.get(pending.key) ?? { key: pending.key, module: pending.module, status: 'failed', reason: 'resume-result-missing' };
-                if (valueItem.status === 'resumed') {
-                  next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
-                  resumeRetry.resumed += 1;
-                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'resumed' });
-                  changed = true;
-                } else if (valueItem.status === 'failed' || valueItem.status === 'unknown') {
-                  const target = next.pendingResumes.find((entry) => entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope);
-                  if (target) {
-                    target.attempts = (target.attempts ?? 0) + 1;
-                    target.lastError = valueItem.reason ?? 'resume-failed';
-                    target.updatedAt = iso(at);
-                    changed = true;
-                  }
-                  resumeRetry.failed += 1;
-                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: valueItem.reason ?? 'resume-failed', retryAvailable: true });
-                } else {
-                  next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
-                  resumeRetry.skipped += 1;
-                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'skipped', reason: valueItem.reason ?? 'not-resumed' });
-                  changed = true;
-                }
-              }
-            } catch (error) {
-              for (const pending of eligible) {
-                resumeRetry.failed += 1;
-                resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: error?.code ?? 'resume-retry-failed', retryAvailable: true });
-              }
-            }
-          }
-        }
+        const summary = await processPendingResumption(next, pendingForRecord, { cat, at });
+        resumeRetry.resumed = summary.resumed;
+        resumeRetry.failed = summary.failed;
+        resumeRetry.skipped = summary.skipped;
+        resumeRetry.held = summary.held;
+        resumeRetry.items = summary.items;
+        if (summary.resumed + summary.failed + summary.skipped + summary.held > 0) changed = true;
       }
       const remainingPending = next.pendingResumes.filter((entry) => entry.pauseId === record.pauseId
         && entry.pauseScope === scope && (scope !== 'individual' || entry.pauseIndividualId === individualId));

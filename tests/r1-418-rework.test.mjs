@@ -626,3 +626,54 @@ test('R1-03 statuses: unknown, adapter exception, already paused and no activity
     assert.ok(applied.taskStop.counts.skipped >= 1, 'expected skips are counted, not hidden as success');
   }
 });
+
+test('R1 guard: long-term rules execute through the guard, revoke cleanly, and never bypass module or Host approval', async () => {
+  const h = await setup();
+  const session = { workspaceId: W, sessionId: S1, channelKey: h.keyA };
+  // F diary autonomous-write is Soulheart-decided: a long-term rule allows it,
+  // an explicit forbid blocks it, and revoking the long-term rule removes only
+  // the central decision (the module default remains in force).
+  await setRule(h.center, h.a, DIARY, 'longterm', { channelKey: session.channelKey });
+  let guard = await h.center.checkOperation({ operation: DIARY, workspaceId: W, sessionId: S1 });
+  assert.equal(guard.allow, true);
+  assert.equal(guard.ruleMode, 'longterm');
+  assert.equal(guard.status, 'active');
+  await setRule(h.center, h.a, DIARY, 'forbid', { channelKey: session.channelKey });
+  guard = await h.center.checkOperation({ operation: DIARY, workspaceId: W, sessionId: S1 });
+  assert.equal(guard.allow, false);
+  assert.equal(guard.code, 'authorization-forbid');
+  await setRule(h.center, h.a, DIARY, 'longterm', { channelKey: session.channelKey });
+  const revoked = await h.center.revoke({ individualId: h.a, channelKey: session.channelKey, operation: DIARY, confirm: true });
+  assert.equal(revoked.ok, true);
+  guard = await h.center.checkOperation({ operation: DIARY, workspaceId: W, sessionId: S1 });
+  assert.equal(guard.allow, true);
+  assert.equal(guard.ruleMode, null, 'after revoke the module authorization is inherited, not a new central grant');
+
+  // H/J remain module-gated even when the central record says long-term.
+  for (const operation of ['h.memory.write', 'j.learning.run']) {
+    await setRule(h.center, h.a, operation, 'longterm', { channelKey: session.channelKey });
+    const view = await h.center.view({ individualId: h.a, channelKey: session.channelKey });
+    const item = view.items.find((entry) => entry.operation === operation);
+    assert.notEqual(item.status, 'executable', `${operation} must still require its module grant`);
+    assert.equal(item.support, 'module-gated');
+  }
+
+  // Host-approval operations may have a central rule, but the DSH prompt is
+  // never reduced or suppressed by it.
+  await setRule(h.center, h.a, 'f.diary.write', 'longterm', { channelKey: session.channelKey });
+  const screened = await h.center.screenTool({ toolName: 'soulheart_diary_apply', workspaceId: W, sessionId: S1 });
+  assert.equal(screened.allow, true);
+  assert.equal(screened.hostApprovalReducible, false);
+  assert.equal(screened.code, 'host-approval-required');
+  assert.equal(screened.note.zh, '心海已授权，DSH 仍需确认');
+
+  // Record-only high-autonomy preferences never create rules for A/C/I.
+  const preview = await h.center.preview({ kind: 'autonomy', individualId: h.a, mode: 'high', items: { routine: true, mood: true, persona: true } });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.items.filter((item) => item.action === 'create' || item.action === 'reactivate').length, 0, 'host-approval preferences are recorded only, not written as central rules');
+  assert.equal(preview.autonomy.items.filter((item) => ['routine', 'mood', 'persona'].includes(item.id)).every((item) => item.createsRule === false), true);
+  assert.equal((await applyPreview(h.center, preview)).applied.length, 0);
+  const view = await h.center.view({ individualId: h.a });
+  assert.equal(view.rules.some((rule) => ['a.routine.apply', 'c.mood.apply', 'i.persona.apply'].includes(rule.operation)), false);
+  assert.equal(view.autonomy.mode, 'high');
+});

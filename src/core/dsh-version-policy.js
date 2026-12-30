@@ -47,14 +47,18 @@ export function evaluateEnginesRange(enginesDsh, version) {
  * exactly "verified", the version is stable and verifiedAt is a real date.
  * Dense patches inside one major.minor do not add a second series slot.
  */
-export function groupVerifiedStableSeries(records) {
+export function groupVerifiedStableSeries(records, { asOfMs = null } = {}) {
   const map = new Map();
+  const cutoff = Number.isFinite(asOfMs) ? asOfMs : null;
   for (const record of Array.isArray(records) ? records : []) {
     if (!isRecord(record) || record.verification !== 'verified') continue;
     const info = classifyDshVersion(record.version);
     if (!info.ok || !info.stable) continue;
     const at = typeof record.verifiedAt === 'string' ? Date.parse(record.verifiedAt) : Number.NaN;
     if (!Number.isFinite(at)) continue;
+    // R1-03 Q620: a verification that happens after the evaluation clock is
+    // not evidence yet. Never roll the window forward using future records.
+    if (cutoff !== null && at > cutoff) continue;
     const current = map.get(info.majorMinor) ?? {
       series: info.majorMinor, label: info.seriesLabel, versions: [], acceptedAtMs: at,
     };
@@ -80,7 +84,7 @@ export function evaluateMaintenanceWindow(records, {
   const max = Number.isInteger(maxStableSeries) && maxStableSeries > 0 ? maxStableSeries : 2;
   const days = Number.isFinite(transitionDays) && transitionDays >= 0 ? transitionDays : 7;
   const transitionMs = days * DAY_MS;
-  const series = groupVerifiedStableSeries(records);
+  const series = groupVerifiedStableSeries(records, { asOfMs: now });
   const kept = series.slice(-max);
   const keptKeys = new Set(kept.map((entry) => entry.series));
   const transitions = [];

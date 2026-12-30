@@ -51,19 +51,28 @@ export function buildIndividualIdentityMigration(raw, { now = Date.now() } = {})
     return { changed: false, alreadyMigrated: true, channels: null, individualMigration: null };
   }
   const pending = [];
-  const attributions = new Map();
-  const record = (workspaceId, sessionId, individualId, viewId) => {
+  // R1-02: aggregate every valid and anomalous piece of evidence per channel
+  // key BEFORE deciding. A key with any unresolved anomaly never gets a new
+  // active binding; other unique keys migrate normally. Existing channel
+  // records are never overwritten.
+  const evidence = new Map();
+  const ensureEvidence = (workspaceId, sessionId) => {
     const key = channelKey(workspaceId, sessionId);
-    const entry = attributions.get(key) ?? { workspaceId, sessionId, candidates: [] };
-    entry.candidates.push({ individualId, viewId });
-    attributions.set(key, entry);
+    let item = evidence.get(key);
+    if (!item) {
+      item = { key, workspaceId, sessionId, candidates: [], removedCandidates: [], anomalies: [] };
+      evidence.set(key, item);
+    }
+    return item;
   };
   for (const view of Object.values(raw.views)) {
     if (!isRecord(view)) continue;
     const target = view.target;
     if (!target || typeof target.workspaceId !== 'string' || !target.workspaceId) continue;
     if (typeof target.sessionId !== 'string' || !target.sessionId) continue;
-    const key = channelKey(target.workspaceId, target.sessionId);
+    const item = ensureEvidence(target.workspaceId, target.sessionId);
+    const removed = Boolean(view.removedAt);
+    const source = { viewId: view.viewId ?? null, removed };
     const fish = typeof view.fishId === 'string' ? raw.fish[view.fishId] ?? null : null;
     let individualId = null;
     if (fish) {
@@ -71,48 +80,99 @@ export function buildIndividualIdentityMigration(raw, { now = Date.now() } = {})
         || fish.workspaceId === target.workspaceId) {
         individualId = view.fishId;
       } else {
-        pending.push({
-          kind: 'view-fish-workspace-mismatch', viewId: view.viewId ?? null, channelKey: key,
-          workspaceId: target.workspaceId, recordedFishId: view.fishId, fishWorkspaceId: fish.workspaceId ?? null,
+        item.anomalies.push({
+          kind: 'view-fish-workspace-mismatch', ...source,
+          recordedFishId: view.fishId, fishWorkspaceId: fish.workspaceId ?? null,
         });
       }
     } else {
       const legacyId = fishIdForWorkspace(target.workspaceId);
-      if (raw.fish[legacyId]) individualId = legacyId;
-      else pending.push({
-        kind: 'view-individual-unresolved', viewId: view.viewId ?? null, channelKey: key,
-        workspaceId: target.workspaceId, recordedFishId: typeof view.fishId === 'string' ? view.fishId : null,
+      // Only the deterministic legacy id with an existing fish record is
+      // trusted. A missing or unrelated fish id is unresolved, never guessed.
+      if (typeof view.fishId === 'string' && view.fishId === legacyId && raw.fish[legacyId]) individualId = legacyId;
+      else item.anomalies.push({
+        kind: 'view-individual-unresolved', ...source,
+        recordedFishId: typeof view.fishId === 'string' ? view.fishId : null,
       });
     }
-    if (individualId) record(target.workspaceId, target.sessionId, individualId, view.viewId ?? null);
+    if (individualId) {
+      if (removed) item.removedCandidates.push({ individualId, ...source });
+      else item.candidates.push({ individualId, ...source });
+    }
   }
   const channels = { ...existing };
   let added = 0;
-  for (const [key, entry] of attributions) {
-    const distinct = [...new Set(entry.candidates.map((candidate) => candidate.individualId))];
-    if (distinct.length !== 1) {
+  for (const item of evidence.values()) {
+    const activeIds = [...new Set(item.candidates.map((candidate) => candidate.individualId))];
+    const removedIds = [...new Set(item.removedCandidates.map((candidate) => candidate.individualId))];
+    const allIds = [...new Set([...activeIds, ...removedIds])];
+    const anomalies = [...item.anomalies];
+    if (activeIds.length === 0 && removedIds.length > 0) {
+      anomalies.push({
+        kind: 'removed-view-only', viewIds: item.removedCandidates.map((candidate) => candidate.viewId),
+        individualIds: removedIds,
+      });
+    }
+    const removedConflicts = removedIds.filter((individualId) => !activeIds.includes(individualId));
+    if (activeIds.length > 0 && removedConflicts.length > 0) {
+      anomalies.push({
+        kind: 'removed-view-owner-conflict', individualIds: allIds,
+        removedIndividualIds: removedConflicts,
+      });
+    }
+    const sourceList = [...item.candidates, ...item.removedCandidates].map((candidate) => ({
+      individualId: candidate.individualId, viewId: candidate.viewId, removed: candidate.removed,
+    }));
+    // Include fish ids referenced by anomalous views so the owner can see
+    // every candidate involved in the unresolved conflict.
+    const referencedIds = [...new Set([
+      ...allIds,
+      ...anomalies.map((anomaly) => anomaly.recordedFishId).filter((id) => typeof id === 'string'),
+    ])];
+    const current = existing[item.key];
+    const unresolved = anomalies.length > 0 || allIds.length > 1;
+    if (unresolved) {
+      if (current) {
+        // An existing explicit binding (active or unbound) stays untouched.
+        if (isRecord(current) && current.status === 'active'
+          && (anomalies.length > 0 || allIds.length === 0 || allIds.length !== 1 || allIds[0] !== current.individualId)) {
+          pending.push({
+            kind: 'channel-conflict', channelKey: item.key,
+            workspaceId: item.workspaceId, sessionId: item.sessionId,
+            individualIds: referencedIds.length > 0 ? referencedIds : [current.individualId],
+            existingIndividualId: current.individualId, sources: sourceList, anomalies,
+            reason: anomalies.length > 0 ? 'unresolved-legacy-evidence' : 'existing-binding-differs',
+          });
+        }
+        continue;
+      }
       pending.push({
-        kind: 'channel-conflict', channelKey: key, workspaceId: entry.workspaceId, sessionId: entry.sessionId,
-        individualIds: distinct,
-        sources: entry.candidates.map((candidate) => ({ individualId: candidate.individualId, viewId: candidate.viewId })),
+        kind: anomalies.length > 0 && allIds.length === 0 ? anomalies[0].kind : 'channel-conflict',
+        channelKey: item.key, workspaceId: item.workspaceId, sessionId: item.sessionId,
+        individualIds: referencedIds, sources: sourceList, anomalies,
+        reason: anomalies.length > 0 ? 'unresolved-legacy-evidence' : 'multiple-owners',
       });
       continue;
     }
-    const current = existing[key];
+    if (allIds.length !== 1) continue;
+    const individualId = allIds[0];
     if (current) {
-      if (isRecord(current) && current.status === 'active' && current.individualId !== distinct[0]) {
+      if (isRecord(current) && current.status === 'active' && current.individualId !== individualId) {
         pending.push({
-          kind: 'channel-conflict', channelKey: key, workspaceId: entry.workspaceId, sessionId: entry.sessionId,
-          individualIds: [current.individualId, distinct[0]],
+          kind: 'channel-conflict', channelKey: item.key,
+          workspaceId: item.workspaceId, sessionId: item.sessionId,
+          individualIds: [current.individualId, individualId],
+          existingIndividualId: current.individualId, sources: sourceList, anomalies: [],
+          reason: 'existing-binding-differs',
         });
       }
       continue;
     }
     const at = iso(now);
-    channels[key] = {
+    channels[item.key] = {
       channelId: newChannelId(),
-      workspaceId: entry.workspaceId, sessionId: entry.sessionId,
-      individualId: distinct[0], status: 'active', source: 'legacy-view-migration',
+      workspaceId: item.workspaceId, sessionId: item.sessionId,
+      individualId, status: 'active', source: 'legacy-view-migration',
       createdAt: at, updatedAt: at, revision: 1, previousBindings: [],
     };
     added += 1;

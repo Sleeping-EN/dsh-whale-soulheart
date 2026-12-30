@@ -13,6 +13,21 @@ import {
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isoNow = (now) => new Date(Number.isFinite(now) ? now : Date.now()).toISOString();
 
+/**
+ * R1-03 Q620: a record verified on Web/CLI must not verify an Electron
+ * Desktop runtime (or the reverse) merely because OS and architecture match.
+ */
+function runtimeEnvironment(runtime) {
+  return typeof runtime?.electron === 'string' && runtime.electron ? 'desktop' : 'web';
+}
+function recordEnvironment(kind) {
+  if (typeof kind !== 'string' || !kind.trim()) return null;
+  const normalized = kind.toLowerCase();
+  if (normalized.includes('web') || normalized.includes('cli')) return 'web';
+  if (normalized.includes('desktop')) return 'desktop';
+  return null;
+}
+
 function nextStepFor({ verification, maintenance, detectedKnown, matrixAvailable }) {
   if (!detectedKnown) {
     return {
@@ -118,6 +133,9 @@ export function buildHostCompatibility({
       if (!env) return false;
       if (typeof env.platform === 'string' && env.platform && env.platform !== runtime?.platform) return false;
       if (typeof env.arch === 'string' && env.arch && env.arch !== runtime?.arch) return false;
+      // Fail closed when the recorded environment does not say whether it was
+      // Desktop or Web/CLI: OS+arch alone never proves the other environment.
+      if (recordEnvironment(env.kind) !== runtimeEnvironment(runtime)) return false;
       return true;
     });
     const forThisRelease = envMatching.filter((record) => Array.isArray(record.soulheartVersions)

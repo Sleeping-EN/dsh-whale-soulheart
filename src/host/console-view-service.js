@@ -1273,8 +1273,99 @@ export function createConsoleViewService({
         dataDeleted: false, dataMoved: false, authorizationGranted: false,
         tasksStopped: false, tasksCreated: false, globalSelectionChanged: false,
       },
+      individualImpact: individualImpactReport(state, oldTarget, canonical, view),
       notice: 'Only this view will point at the new target. Existing data, authorizations and tasks stay where they are; stop them separately in their original owner.',
     };
+  }
+
+  /**
+   * Q636 read-only migration impact for a view target change. It never moves
+   * data, channel bindings, expression overrides, grants or tasks. Rebinding a
+   * view is explicitly NOT an individual migration.
+   */
+  function individualImpactReport(state, oldTarget, newTarget, view = null) {
+    const oldKey = oldTarget?.workspaceId && typeof oldTarget?.sessionId === 'string' && oldTarget.sessionId
+      ? channelKey(oldTarget.workspaceId, oldTarget.sessionId) : null;
+    const newKey = newTarget?.workspaceId && typeof newTarget?.sessionId === 'string' && newTarget.sessionId
+      ? channelKey(newTarget.workspaceId, newTarget.sessionId) : null;
+    const simplifyChannel = (channel) => channel ? {
+      channelId: channel.channelId ?? null, workspaceId: channel.workspaceId ?? null,
+      sessionId: channel.sessionId ?? null, individualId: channel.individualId ?? null,
+      status: channel.status ?? null,
+    } : null;
+    const oldChannel = oldKey ? state.channels[oldKey] ?? null : null;
+    const newChannel = newKey ? state.channels[newKey] ?? null : null;
+    const oldIndividualId = view?.fishId ?? oldChannel?.individualId ?? null;
+    const newIndividualId = (newChannel && newChannel.status === 'active' ? newChannel.individualId : null)
+      ?? (newTarget?.workspaceId ? fishIdForWorkspace(newTarget.workspaceId) : null);
+    const pending = (Array.isArray(state.individualMigration?.pending) ? state.individualMigration.pending : [])
+      .filter((item) => isRecord(item) && !item.resolvedAt
+        && ((oldKey && item.channelKey === oldKey) || (newKey && item.channelKey === newKey)))
+      .map((item) => ({
+        kind: item.kind ?? null, channelKey: item.channelKey ?? null, reason: item.reason ?? null,
+        individualIds: Array.isArray(item.individualIds) ? [...item.individualIds] : [],
+        anomalies: Array.isArray(item.anomalies) ? clone(item.anomalies) : [],
+      }));
+    return {
+      ok: true, readOnly: true, mode: 'preview-only', viewRebindIsNotIndividualMigration: true,
+      oldTarget: oldTarget ? clone(oldTarget) : null,
+      newTarget: newTarget ? clone(newTarget) : null,
+      oldIndividualId, newIndividualId,
+      oldChannel: simplifyChannel(oldChannel), newChannel: simplifyChannel(newChannel),
+      retained: [
+        { key: 'view-identity', label: { zh: '视图 ID、编号、名称与布局', en: 'View id, number, name and layout' }, value: view ? { viewId: view.viewId, number: view.number } : null },
+        { key: 'individuals', label: { zh: '全部个体档案与个体表达设置', en: 'All individual records and individual expression settings' }, value: 'unchanged' },
+        { key: 'old-target-data', label: { zh: '旧目标的工作区/会话记录、日记、记忆与布局', en: 'Records, diaries, memory and layouts at the old target' }, value: oldTarget ? clone(oldTarget) : null },
+        { key: 'old-authorizations', label: { zh: '旧目标的既有授权与后台任务', en: 'Existing authorizations and background tasks at the old target' }, value: 'not moved, not stopped' },
+        { key: 'channel-bindings', label: { zh: '渠道绑定（改绑视图不会修改渠道绑定）', en: 'Channel bindings (rebinding a view never changes them)' }, value: 'unchanged' },
+        { key: 'channel-overrides', label: { zh: '各渠道表达覆盖（按个体 + 渠道拥有）', en: 'Channel expression overrides (owned per individual + channel)' }, value: 'unchanged' },
+      ],
+      changes: [
+        { key: 'view-target', label: { zh: '视图目标', en: 'View target' }, from: oldTarget ? clone(oldTarget) : null, to: newTarget ? clone(newTarget) : null },
+        { key: 'view-individual', label: { zh: '视图显示的个体（由渠道绑定解析，否则回退工作区个体）', en: 'Displayed individual (resolved from channel binding, else workspace individual)' }, from: oldIndividualId, to: newIndividualId },
+        { key: 'new-target-channel', label: { zh: '新目标的渠道绑定', en: 'Channel binding at the new target' }, from: null, to: simplifyChannel(newChannel) },
+      ],
+      pending,
+      noDataMoved: true, noGrantsMoved: true, noTasksStopped: true, noTasksCreated: true,
+      reauthorizationRequired: [
+        { module: 'A 心跳', scope: 'installation single slot', zh: '心跳是安装级单槽；改绑视图不会改目标、复制或重新授权。', en: 'Heartbeat is an installation single slot; rebinding never retargets, copies or re-grants it.' },
+        { module: 'F 自主行为 / 自主生活', scope: 'installation single slot', zh: '策略与授权原样保留；新目标不会自动获得授权。', en: 'Policy and grants stay as-is; the new target gains no grant automatically.' },
+        { module: 'H 记忆（读取/上下文）', scope: 'workspace/session + audience', zh: '旧授权不迁移；新工作区/会话需使用 H 自己的预览与授权。', en: 'Existing grants do not move; the new workspace/session needs H own preview and grant.' },
+        { module: 'F 日记', scope: 'session + audience', zh: '旧日记留在原来源会话与受众；新目标不继承。', en: 'Old diaries stay with their originating session and audience; the new target does not inherit them.' },
+        { module: 'G 主动沟通 / 联系', scope: 'session + audience', zh: '主动投递资格不迁移；需在 G 按新目标另行预览确认。', en: 'Proactive delivery eligibility does not move; preview and confirm it separately in G for the new target.' },
+        { module: 'J 知识 / 学习', scope: 'workspace / session', zh: '资料来源与学习方向随原作用域；新工作区/会话按自身授权处理。', en: 'Sources and learning directions stay with their original scope; the new workspace/session uses its own authorization.' },
+      ],
+      notice: 'View rebind only changes what this view looks at. It is not an individual migration: no individual, channel binding, expression override, record, authorization or task is moved, copied, deleted, stopped or created.',
+    };
+  }
+
+  /** Read-only Q636 impact probe. Accepts {viewId?, target}. No preview is stored. */
+  async function migrationImpact(payload = {}) {
+    const read = await readWithMigration();
+    if (!read.ok) return read;
+    const state = read.state;
+    let view = null;
+    let oldTarget = null;
+    if (typeof payload.viewId === 'string' && payload.viewId) {
+      view = state.views[payload.viewId] ?? null;
+      if (!view) return fail('view-not-found');
+      oldTarget = view.target ? clone(view.target) : null;
+    }
+    let newTarget;
+    if (payload.target && typeof payload.target === 'object') {
+      const checked = cleanTarget(payload.target);
+      if (!checked.ok) return checked;
+      let verified;
+      try { verified = await verifyTarget(checked.value); }
+      catch { verified = fail('target-verification-unavailable'); }
+      if (!verified?.ok) return fail('target-invalid', { reason: verified?.failure?.reason ?? verified?.code ?? 'target-invalid' });
+      newTarget = canonicalTarget(verified, checked.value);
+    } else if (oldTarget) {
+      newTarget = clone(oldTarget);
+    } else {
+      return fail('target-required');
+    }
+    return { directoryRevision: state.directoryRevision, ...individualImpactReport(state, oldTarget, newTarget, view) };
   }
 
   async function rebindApply(payload = {}) {
@@ -1505,6 +1596,16 @@ export function createConsoleViewService({
         revision: (existing?.revision ?? 0) + 1, previousBindings,
       };
       state.channels[key] = channel;
+      if (state.individualMigration && Array.isArray(state.individualMigration.pending)) {
+        for (const item of state.individualMigration.pending) {
+          if (!isRecord(item) || item.resolvedAt || item.channelKey !== key) continue;
+          // Keep the original pending record; only add the owner's confirmed
+          // resolution so a restart never re-asks or re-binds it.
+          item.resolvedAt = at;
+          item.resolvedBy = preview.individualId;
+          item.resolution = 'owner-confirmed-binding';
+        }
+      }
       let viewsUpdated = 0;
       for (const view of Object.values(state.views)) {
         if (view.removedAt || !view.target) continue;
@@ -2110,6 +2211,7 @@ export function createConsoleViewService({
     copyLayoutApply,
     rebindPreview,
     rebindApply,
+    migrationImpact,
     unbindPreview,
     unbindApply,
     createIndividual,

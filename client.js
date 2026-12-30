@@ -3721,10 +3721,6 @@ const RELEASE_STAGE = "candidate";
 
     function ConsoleOverviewNotes({ t, lang, data }) {
       return h('div', null,
-        h(IndividualChannelSection, { lang, call, data, onRefresh }),
-        h(IndividualConfigSection, { lang, call, data, onRefresh }),
-        h(ConfigTemplateSection, { lang, call, data, onRefresh }),
-        h(HostCompatCard, { lang, data }),
         h('div', { className: 'soulheart-two-col' },
           h('div', { className: 'soulheart-list-card' },
             h('h3', { className: 'soulheart-list-title' }, t('scope.title')),
@@ -3972,8 +3968,12 @@ const RELEASE_STAGE = "candidate";
           ? h('div', { className: 'soulheart-grid' }, ...selected.map((def) => {
             const Renderer = def.render;
             const read = readConsoleCard(def, { t, lang, data, loading, error });
-            return h(ConsoleCardBoundary, { key: `${def.id}:${data?.fetchedAt || ''}:${retryTick}`, t, cardId: def.id, onRetry: retryCard },
-              read.ok ? h(Renderer, { t, lang, data, loading, error, model: read.model }) : h(ConsoleCardFailure, { t, onRetry: retryCard }));
+            // Snapshot refreshes must re-render cards in place, not remount
+            // them: stateful cards (individual/template forms, previews)
+            // would otherwise lose their local selections and pending
+            // preview on every onRefresh. Only an explicit retry remounts.
+            return h(ConsoleCardBoundary, { key: `${def.id}:${retryTick}`, t, cardId: def.id, onRetry: retryCard },
+              read.ok ? h(Renderer, { t, lang, data, loading, error, model: read.model, call, onRefresh }) : h(ConsoleCardFailure, { t, onRetry: retryCard }));
           }))
             : null);
     }
@@ -4445,6 +4445,13 @@ const RELEASE_STAGE = "candidate";
           h('h3', null, L('重绑预览（尚未写入）', 'Rebind preview (not written)')),
           h('div', { className: 'soulheart-view-task' }, `${L('原目标', 'Old target')}: ${rebindPreview.oldTarget?.workspaceId || '—'} / ${rebindPreview.oldTarget?.sessionId || L('仅工作区', 'workspace only')}`, h('br'), `${L('新目标', 'New target')}: ${rebindPreview.target?.workspaceName || rebindPreview.newTarget.workspaceId} / ${rebindPreview.target?.sessionLabel || rebindPreview.newTarget.sessionId || L('仅工作区', 'workspace only')}`),
           h('p', { className: 'soulheart-card-help' }, L('将把这个标签改为查看新目标。原目标原有的资料、授权与后台任务仍留在原处，不会自动删除、迁移、重新授权或停止。', 'This label will point at the new target. Existing data, authorizations and background tasks at the old target stay where they are; nothing is deleted, moved, re-authorized or stopped automatically.')),
+          rebindPreview.individualImpact ? h('div', { className: 'soulheart-view-task', id: 'soulheart-417-view-impact' },
+            h('p', null, L('Q636 个体迁移影响（只读预览；视图换绑不等同于迁移个体）', 'Q636 individual migration impact (read-only; rebinding a view is not migrating an individual)')),
+            h('p', null, `${L('个体显示归属', 'Displayed individual')}：${rebindPreview.individualImpact.oldIndividualId || '—'} → ${rebindPreview.individualImpact.newIndividualId || '—'}`),
+            h('p', null, `${L('保留', 'Retained')}：${(rebindPreview.individualImpact.retained || []).map((item) => item.label?.[lang] || item.label?.zh || item.key).join('；')}`),
+            (rebindPreview.individualImpact.pending || []).length > 0 ? h('p', null, `${L('待确认', 'Pending')}：${(rebindPreview.individualImpact.pending || []).map((item) => `${item.kind || 'pending'}${item.channelKey ? ` · ${item.channelKey}` : ''}`).join('；')}`) : null,
+            h('p', null, `${L('须另行授权（不会自动迁移）', 'Separate authorization required (never moved)')}：${(rebindPreview.individualImpact.reauthorizationRequired || []).map((item) => item.module).join('、')}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('不会移动或复制个体、渠道绑定、表达覆盖、记录、授权或任务；旧目标的数据与任务保留在原处。', 'No individual, channel binding, expression override, record, authorization or task is moved or copied; old-target data and tasks stay where they are.'))) : null,
           taskList(rebindPreview.tasks),
           h('div', { className: 'soulheart-view-actions' },
             h('button', { type: 'button', id: 'soulheart-view-rebind-confirm', className: 'soulheart-button', disabled: busy, onClick: applyRebind }, L('确认只重绑此视图', 'Confirm rebind this view only')),
@@ -14427,6 +14434,15 @@ const RELEASE_STAGE = "candidate";
             h('button', { type: 'button', id: 'soulheart-center-pause', className: 'soulheart-button', disabled: busy || pausable.length === 0, onClick: () => void pauseCurrent() }, busy ? L('处理中…', 'Working…') : L(`一键暂停当前个体（${pausable.length} 项可暂停）`, `Pause current individual (${pausable.length} pausable)`)),
             h('button', { type: 'button', id: 'soulheart-center-resume', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !control?.lastPause || control.lastPause.consumed, onClick: () => void resumeLast() }, L('仅恢复本次暂停', 'Resume only this pause')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: async () => { await onRefresh?.(); await load(); } }, L('刷新真实状态', 'Refresh real state')))),
+        // Soulheart 4.17: the individual, channel, per-individual settings,
+        // template and Host compatibility entries belong to the Control
+        // centre, right after "Current individual and impact". They used to
+        // render inside the Overview tab's optional overview-notes card,
+        // which hid them from fresh views and contradicted the guide.
+        h(IndividualChannelSection, { lang, call, data, onRefresh }),
+        h(IndividualConfigSection, { lang, call, data, onRefresh }),
+        h(ConfigTemplateSection, { lang, call, data, onRefresh }),
+        h(HostCompatCard, { lang, data }),
         h('div', { className: 'soulheart-two-col' },
           h('section', { className: 'soulheart-list-card' },
             h('h3', { className: 'soulheart-list-title' }, L('运行状态', 'Running state')),
@@ -14867,8 +14883,9 @@ const RELEASE_STAGE = "candidate";
       const channels = Array.isArray(directory?.channels) ? directory.channels : [];
       const views = Array.isArray(directory?.views) ? directory.views : [];
       const migration = directory?.individualMigration ?? null;
-      const pending = Array.isArray(migration?.pending) ? migration.pending : [];
-      const migrationPending = migration && migration.version !== 1 && pending.length > 0;
+      const allPending = Array.isArray(migration?.pending) ? migration.pending : [];
+      const pending = allPending.filter((item) => !item || !item.resolvedAt);
+      const migrationPending = migration && migration.version !== 1 && allPending.length > 0;
       const revision = Number.isInteger(directory?.directoryRevision) ? directory.directoryRevision : null;
       const [candidates, setCandidates] = React.useState([]);
       const [candidatesError, setCandidatesError] = React.useState('');
@@ -15143,11 +15160,14 @@ const RELEASE_STAGE = "candidate";
             h('option', { value: '' }, L('选择渠道…', 'Choose a channel…')),
             ...channels.filter((item) => item.bound && item.status === 'active').map((item) => h('option', { key: item.channelKey, value: item.channelKey }, `${item.channelKey} · ${sourceText(item.effective?.source)}`)))),
         channelKeyChoice && selectedChannel ? h('div', null,
-          h('p', { className: 'soulheart-source-copy' }, L('渠道覆盖只作用于当前会话，并优先于个体设置；清除后恢复个体设置。', 'A channel override applies only to this session and takes precedence over the individual setting; clearing it restores the individual setting.')),
+          h('p', { className: 'soulheart-source-copy' }, L('渠道覆盖只属于“当前个体 + 当前渠道”：改绑到另一条鱼后不会沿用；清除后恢复个体设置。改绑前生成的预览会失效。', 'A channel override belongs to the current individual and channel: rebinding to another individual never inherits it, clearing restores the individual setting, and previews created before a rebind become stale.')),
           h('div', { className: 'soulheart-actions' },
             h('input', { type: 'text', id: 'soulheart-417-config-channel-text', value: channelText, maxLength: 400, onChange: (event) => setChannelText(event.target.value) }),
             h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void previewAction({ action: 'set-channel-expression', workspaceId: selectedChannel.workspaceId, sessionId: selectedChannel.sessionId, text: channelText }, L('渠道表达覆盖', 'channel expression override')) }, L('预览渠道覆盖', 'Preview channel override')),
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !selectedChannel.override?.preference, onClick: () => void previewAction({ action: 'clear-channel-expression', workspaceId: selectedChannel.workspaceId, sessionId: selectedChannel.sessionId }, L('清除渠道覆盖', 'clear channel override')) }, L('预览清除覆盖', 'Preview clear override')))) : null,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !selectedChannel.override?.preference, onClick: () => void previewAction({ action: 'clear-channel-expression', workspaceId: selectedChannel.workspaceId, sessionId: selectedChannel.sessionId }, L('清除渠道覆盖', 'clear channel override')) }, L('预览清除覆盖', 'Preview clear override')),
+            selectedChannel.legacy && selectedChannel.legacy.status === 'unowned' && selectedChannel.legacy.preference ? h('button', { type: 'button', id: 'soulheart-417-legacy-claim-preview', className: 'soulheart-button', disabled: busy, onClick: () => void previewAction({ action: 'claim-legacy-channel-expression', workspaceId: selectedChannel.workspaceId, sessionId: selectedChannel.sessionId }, L('认领历史覆盖为当前个体的渠道覆盖', 'claim legacy override for the current individual')) }, L('预览认领历史覆盖', 'Preview claim legacy override')) : null,
+            selectedChannel.legacy && selectedChannel.legacy.status === 'unowned' && selectedChannel.legacy.preference ? h('button', { type: 'button', id: 'soulheart-417-legacy-discard-preview', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewAction({ action: 'discard-legacy-channel-expression', workspaceId: selectedChannel.workspaceId, sessionId: selectedChannel.sessionId }, L('丢弃历史覆盖记录', 'discard legacy override record')) }, L('预览丢弃历史记录', 'Preview discard legacy record')) : null),
+          selectedChannel.legacy && selectedChannel.legacy.preference ? h('p', { className: 'soulheart-source-copy', id: 'soulheart-417-config-legacy' }, L(`历史无归属覆盖：${selectedChannel.legacy.preference}。当前不生效，也不属于任何一条鱼；状态：${selectedChannel.legacy.status}。确认前不会自动认领。`, `Legacy unowned override: ${selectedChannel.legacy.preference}. Not effective and owned by no individual; status: ${selectedChannel.legacy.status}. Nothing is claimed automatically.`)) : null) : null,
         preview ? h('div', { className: 'soulheart-list-card', id: 'soulheart-417-config-preview' },
           h('p', { className: 'soulheart-source-copy' }, `${preview.label || ''} · ${L('将影响', 'affects')} ${Array.isArray(preview.affectedChannels) ? preview.affectedChannels.length : 0} ${L('个渠道', 'channel(s)')}`),
           preview.effect ? h('p', { className: 'soulheart-source-copy' }, `${preview.effect.field}: ${preview.effect.from === null || preview.effect.from === undefined ? L('（未设置）', '(unset)') : String(preview.effect.from)} → ${preview.effect.to === null || preview.effect.to === undefined ? L('（未设置）', '(unset)') : String(preview.effect.to)}`) : null,

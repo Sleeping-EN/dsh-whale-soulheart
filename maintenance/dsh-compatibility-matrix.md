@@ -5,8 +5,9 @@
 ## 4.17.0 本地候选（尚未正式发布）— 2026-12-30
 
 - `engines.dsh = ^0.4.0-rc.1`：不再接受 0.3 系列；0.4 系列范围接受不等于实测兼容。
-- 机器可读源稿：`maintenance/dsh-compatibility-matrix.json`（`asOfDate` 2026-12-30；官方 npm registry 查询于 2026-12-30T04:43:06+08:00）。`dist-tags.latest = 0.4.0-rc.2` 是预发布，没有稳定 `0.4.0`；`0.4.0-rc.2` 未在真实 Host 安装或运行（pending）。
-- `0.4.0-rc.1` 的 VERIFIED 记录属于 **4.16.1**（Windows x64 隔离 qa profile，web-not-desktop），不是 4.17.0 的验证。4.17.0 当前没有任何真实 Host 实测；V08 沙盒未执行（本机 Node 24.21.0 低于 DSH 要求 `^24.22.3 || >=26.13.1`，且没有稳定版）。
+- 机器可读源稿：`maintenance/dsh-compatibility-matrix.json`（`asOfDate` 2026-12-30；官方 npm registry 查询于 2026-12-30T04:43:06+08:00）。`dist-tags.latest = 0.4.0-rc.2` 是预发布，没有稳定 `0.4.0`；`0.4.0-rc.2` 已用便携 Node 24.22.3 与真实 DSH 0.4.0-rc.2 隔离 Host 实测（partial，仅 web-not-desktop）。
+- `0.4.0-rc.1` 的 VERIFIED 记录属于 **4.16.1**（Windows x64 隔离 qa profile，web-not-desktop），该记录保留；R1 另增一条 **4.17.0 partial** 记录（同一隔离方式）。`0.4.0-rc.2` 上 4.16.1 被 `engines.dsh` 拒绝，4.17.0 为 partial。R1 真实 Host 证据：V08 核心（提示装配、工具按需加载、重启恢复、R1-01 改绑回读）；V01/V07（4.16.1 数据 → 4.17.0 → 二次启动 → 回退 4.16.1 安全阻止 → 再升级）；V10（4.16.1 与 4.17.0 在同一 rc.1 Host 上的本地确定性适配器对比）；V11（真实 headless Edge 中英文、冲突改绑、模板、历史覆盖认领、深色、390px 与键盘）。均为隔离 qa profile 与合成数据，详见 [4.17.0 验证记录](../docs/4.17/4.17.0-verification.md)。
+- 未验证：真实 Desktop profile、真实模型、真实 QQ、真实审批弹窗、真实更新网络、非 Windows 平台与长期运行；以上为 R1 子集实测，不声称完整 V01–V11 验收。
 - 维护策略：最近两个已验收稳定系列滚动窗口；同系列补丁不占名额；退出后 7 天过渡；预发布单独观察；没有新验收不按日历淘汰；当前已验收稳定系列为 0。
 
 **状态：** VERIFIED = 在对应真实 Host 上安装、启动并记录；RETAINED = 保留既有支持并核对声明，但该版本本轮未重跑实机；ALLOWED_UNVERIFIED = 版本范围接受但未做版本级实测；UNSUPPORTED = 版本声明拒绝；NEEDS_EVIDENCE = 证据不足。

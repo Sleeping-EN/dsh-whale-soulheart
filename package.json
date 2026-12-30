@@ -214,6 +214,8 @@
     "docs/4.17/4.17.0-user-guide.en.md",
     "docs/4.17/4.17.0-verification.md",
     "docs/4.17/4.17.0-verification.en.md",
+    "docs/4.17/4.17.0-sharing-design.md",
+    "docs/4.17/4.17.0-sharing-design.en.md",
     "docs/4.17/wiki-scope-and-status.md"
   ],
   "scripts": {

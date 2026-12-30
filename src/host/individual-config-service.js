@@ -7,6 +7,13 @@
  * every result carries its source. Permissions, audiences and proactive
  * delivery eligibility are never fields here; they stay with their services.
  *
+ * R1-01: a channel override is owned by BOTH an individual id and the exact
+ * channel (channelId + workspace/session key). Rebinding a channel to another
+ * individual never makes the previous individual's override effective. R0
+ * records had no owner; they are kept as "legacy unowned" values that never
+ * apply until the owner explicitly claims them for the currently bound
+ * individual (or discards them).
+ *
  * Channel bindings stay in console-views.json (owned by
  * console-view-service.js). This ledger only references their exact
  * workspaceId|sessionId key and fails closed when the binding is missing,
@@ -21,12 +28,13 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export const INDIVIDUAL_CONFIG_SCHEMA_VERSION = 1;
+export const INDIVIDUAL_CONFIG_SCHEMA_VERSION = 2;
 export const INDIVIDUAL_EXPRESSION_MAX = 400;
 export const INDIVIDUAL_CONFIG_PLAN_TTL_MS = 10 * 60 * 1000;
 
 export const INDIVIDUAL_CONFIG_ACTIONS = Object.freeze([
   'set-individual-expression', 'set-channel-expression', 'clear-channel-expression',
+  'claim-legacy-channel-expression', 'discard-legacy-channel-expression',
   'pause-individual', 'resume-individual',
 ]);
 
@@ -149,26 +157,91 @@ export function defaultIndividualConfig() {
   return { schemaVersion: INDIVIDUAL_CONFIG_SCHEMA_VERSION, revision: 0, updatedAt: null, individuals: {}, channels: {} };
 }
 
+function preferenceField(value) {
+  return value === null || typeof value === 'string';
+}
+
+/**
+ * Normalize v1 (R0) and v2 ledgers. A v1 channel record had only
+ * { expression, updatedAt } and no owner: it becomes a legacy unowned record,
+ * never an effective override. This function performs no writes.
+ */
 export function normalizeIndividualConfig(raw) {
-  if (!isRecord(raw) || raw.schemaVersion !== INDIVIDUAL_CONFIG_SCHEMA_VERSION) return null;
+  if (!isRecord(raw) || !Number.isInteger(raw.schemaVersion)) return null;
+  if (raw.schemaVersion < 1 || raw.schemaVersion > INDIVIDUAL_CONFIG_SCHEMA_VERSION) return null;
   if (!Number.isInteger(raw.revision) || raw.revision < 0) return null;
   if (!isRecord(raw.individuals) || !isRecord(raw.channels)) return null;
   const state = { ...defaultIndividualConfig(), ...raw };
+  state.schemaVersion = INDIVIDUAL_CONFIG_SCHEMA_VERSION;
   for (const entry of Object.values(state.individuals)) {
     if (!isRecord(entry)) return null;
     if (entry.expression !== null && entry.expression !== undefined) {
-      if (!isRecord(entry.expression) || !(entry.expression.preference === null || typeof entry.expression.preference === 'string')) return null;
+      if (!isRecord(entry.expression) || !preferenceField(entry.expression.preference)) return null;
     }
     if (entry.paused !== null && entry.paused !== undefined) {
       if (!isRecord(entry.paused) || typeof entry.paused.value !== 'boolean') return null;
     }
   }
-  for (const entry of Object.values(state.channels)) {
+  const channels = {};
+  for (const [key, entry] of Object.entries(state.channels)) {
     if (!isRecord(entry)) return null;
-    if (entry.expression !== null && entry.expression !== undefined) {
-      if (!isRecord(entry.expression) || !(entry.expression.preference === null || typeof entry.expression.preference === 'string')) return null;
+    if (raw.schemaVersion === 1) {
+      if (entry.expression !== null && entry.expression !== undefined) {
+        if (!isRecord(entry.expression) || !preferenceField(entry.expression.preference)) return null;
+      }
+      const separator = key.indexOf('|');
+      const workspaceId = separator >= 0 ? key.slice(0, separator) : key;
+      const sessionId = separator >= 0 ? key.slice(separator + 1) : '';
+      const recordedAt = typeof entry.updatedAt === 'string' ? entry.updatedAt : null;
+      const legacyValue = textOf(entry);
+      channels[key] = {
+        channelId: null, workspaceId, sessionId,
+        overrides: {},
+        legacy: legacyValue === null ? null : {
+          expression: { preference: legacyValue }, recordedAt,
+          status: 'unowned', adoptedBy: null, adoptedAt: null,
+        },
+        updatedAt: recordedAt,
+      };
+      continue;
     }
+    if (!isRecord(entry.overrides)) return null;
+    const channelId = entry.channelId === undefined ? null : entry.channelId;
+    if (channelId !== null && typeof channelId !== 'string') return null;
+    const overrides = {};
+    for (const [individualId, override] of Object.entries(entry.overrides)) {
+      if (!isRecord(override) || !individualId) return null;
+      if (override.individualId !== undefined && override.individualId !== individualId) return null;
+      if (override.channelId !== undefined && override.channelId !== null && typeof override.channelId !== 'string') return null;
+      if (!isRecord(override.expression) || !preferenceField(override.expression.preference)) return null;
+      overrides[individualId] = {
+        individualId, channelId: override.channelId ?? null,
+        expression: { preference: override.expression.preference ?? null },
+        updatedAt: typeof override.updatedAt === 'string' ? override.updatedAt : null,
+      };
+    }
+    let legacy = null;
+    if (entry.legacy !== null && entry.legacy !== undefined) {
+      if (!isRecord(entry.legacy) || !isRecord(entry.legacy.expression)
+        || !preferenceField(entry.legacy.expression.preference)) return null;
+      if (!['unowned', 'adopted', 'discarded'].includes(entry.legacy.status)) return null;
+      legacy = {
+        expression: { preference: entry.legacy.expression.preference },
+        recordedAt: typeof entry.legacy.recordedAt === 'string' ? entry.legacy.recordedAt : null,
+        status: entry.legacy.status,
+        adoptedBy: typeof entry.legacy.adoptedBy === 'string' ? entry.legacy.adoptedBy : null,
+        adoptedAt: typeof entry.legacy.adoptedAt === 'string' ? entry.legacy.adoptedAt : null,
+      };
+    }
+    channels[key] = {
+      channelId,
+      workspaceId: typeof entry.workspaceId === 'string' ? entry.workspaceId : null,
+      sessionId: typeof entry.sessionId === 'string' ? entry.sessionId : null,
+      overrides, legacy,
+      updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : null,
+    };
   }
+  state.channels = channels;
   return state;
 }
 
@@ -206,43 +279,56 @@ function textOf(entry) {
  * Returns the source layer and the individual base so a UI can show inheritance.
  */
 export function resolveExpressionForChannel({ config, bindings, workspaceId, sessionId }) {
+  const key = channelKey(workspaceId, sessionId);
   const binding = activeBinding(bindings, workspaceId, sessionId);
   if (!binding) {
     return {
-      bound: false, individualId: null, paused: false, value: null, source: 'module-default',
-      base: null, override: null, channelKey: channelKey(workspaceId, sessionId),
+      bound: false, individualId: null, channelId: null, paused: false, value: null, source: 'module-default',
+      base: null, override: null, legacy: null, legacyRecord: null, channelKey: key,
     };
   }
   const individual = config.individuals[binding.individualId] ?? null;
   const base = textOf(individual);
   const paused = individual?.paused?.value === true;
-  const channelEntry = config.channels[channelKey(workspaceId, sessionId)] ?? null;
-  const override = textOf(channelEntry);
+  const channelEntry = config.channels[key] ?? null;
+  const channelId = typeof binding.channelId === 'string' ? binding.channelId : null;
+  const owned = channelEntry?.overrides?.[binding.individualId] ?? null;
+  // An override is effective only for the exact individual and channel it was
+  // confirmed for. A foreign owner or a different channelId never inherits it.
+  const ownershipMatches = isRecord(owned)
+    && owned.individualId === binding.individualId
+    && (owned.channelId ?? null) === channelId;
+  const override = ownershipMatches ? textOf(owned) : null;
+  const legacyRecord = isRecord(channelEntry?.legacy) ? channelEntry.legacy : null;
+  const legacy = legacyRecord?.status === 'unowned' ? textOf(legacyRecord) : null;
+  const legacyView = legacyRecord
+    ? {
+      preference: textOf(legacyRecord), status: legacyRecord.status,
+      recordedAt: legacyRecord.recordedAt ?? null,
+      adoptedBy: legacyRecord.adoptedBy ?? null, adoptedAt: legacyRecord.adoptedAt ?? null,
+    }
+    : null;
   if (paused) {
     return {
-      bound: true, individualId: binding.individualId, paused: true,
-      value: null, source: 'paused', base, override,
-      channelKey: channelKey(workspaceId, sessionId),
+      bound: true, individualId: binding.individualId, channelId, paused: true,
+      value: null, source: 'paused', base, override, legacy, legacyRecord: legacyView, channelKey: key,
     };
   }
   if (override !== null) {
     return {
-      bound: true, individualId: binding.individualId, paused: false,
-      value: override, source: 'channel', base, override,
-      channelKey: channelKey(workspaceId, sessionId),
+      bound: true, individualId: binding.individualId, channelId, paused: false,
+      value: override, source: 'channel', base, override, legacy, legacyRecord: legacyView, channelKey: key,
     };
   }
   if (base !== null) {
     return {
-      bound: true, individualId: binding.individualId, paused: false,
-      value: base, source: 'individual', base, override: null,
-      channelKey: channelKey(workspaceId, sessionId),
+      bound: true, individualId: binding.individualId, channelId, paused: false,
+      value: base, source: 'individual', base, override: null, legacy, legacyRecord: legacyView, channelKey: key,
     };
   }
   return {
-    bound: true, individualId: binding.individualId, paused: false,
-    value: null, source: 'module-default', base: null, override: null,
-    channelKey: channelKey(workspaceId, sessionId),
+    bound: true, individualId: binding.individualId, channelId, paused: false,
+    value: null, source: 'module-default', base: null, override: null, legacy, legacyRecord: legacyView, channelKey: key,
   };
 }
 
@@ -338,17 +424,34 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
       };
     });
     const channels = Object.values(bindings.channels).map((channel) => {
+      const key = channelKey(channel.workspaceId, channel.sessionId);
       const resolved = targetResolved(state, bindings, channel.workspaceId, channel.sessionId);
-      const entry = state.channels[channelKey(channel.workspaceId, channel.sessionId)] ?? null;
+      const entry = state.channels[key] ?? null;
+      const channelId = typeof channel.channelId === 'string' ? channel.channelId : null;
+      const owned = isRecord(entry?.overrides?.[channel.individualId]) ? entry.overrides[channel.individualId] : null;
+      const ownershipMatches = owned && owned.individualId === channel.individualId
+        && (owned.channelId ?? null) === channelId;
+      const legacyRecord = isRecord(entry?.legacy) ? entry.legacy : null;
       return {
-        channelKey: channelKey(channel.workspaceId, channel.sessionId),
+        channelKey: key,
         channelId: channel.channelId ?? null,
         workspaceId: channel.workspaceId,
         sessionId: channel.sessionId,
         individualId: channel.individualId ?? null,
         bound: resolved.bound,
         status: channel.status,
-        override: { preference: textOf(entry) },
+        override: {
+          preference: ownershipMatches ? textOf(owned) : null,
+          individualId: ownershipMatches ? owned.individualId : null,
+          channelId: ownershipMatches ? (owned.channelId ?? null) : null,
+        },
+        legacy: legacyRecord ? {
+          preference: textOf(legacyRecord), status: legacyRecord.status,
+          recordedAt: legacyRecord.recordedAt ?? null,
+          adoptedBy: legacyRecord.adoptedBy ?? null, adoptedAt: legacyRecord.adoptedAt ?? null,
+        } : null,
+        legacyClaimable: legacyRecord?.status === 'unowned' && textOf(legacyRecord) !== null
+          && channel.status === 'active',
         effective: resolved,
       };
     });
@@ -404,29 +507,84 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
       next.individuals[individualId] = entry;
       target = { kind: 'individual', individualId };
       effect = { field: 'expression.preference', from: textOf(before.individuals[individualId]), to: checked.value, sourceBefore: null, sourceAfter: checked.value ? 'individual' : 'module-default' };
-    } else if (action === 'set-channel-expression') {
-      const workspaceId = typeof payload.workspaceId === 'string' ? payload.workspaceId : '';
-      const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : '';
-      if (!workspaceId || !sessionId) return fail('target-required');
-      const binding = activeBinding(bindings, workspaceId, sessionId);
-      if (!binding) return fail('channel-not-bound');
-      const checked = cleanExpressionText(payload.text);
-      if (!checked.ok) return checked;
-      const key = channelKey(workspaceId, sessionId);
-      next.channels[key] = { expression: { preference: checked.value }, updatedAt: at };
-      target = { kind: 'channel', workspaceId, sessionId, individualId: binding.individualId, channelKey: key };
-      effect = { field: 'expression.preference', from: textOf(before.channels[key]), to: checked.value, sourceBefore: 'channel-or-individual', sourceAfter: checked.value ? 'channel' : 'individual-or-default' };
-    } else if (action === 'clear-channel-expression') {
+    } else if (['set-channel-expression', 'clear-channel-expression',
+      'claim-legacy-channel-expression', 'discard-legacy-channel-expression'].includes(action)) {
       const workspaceId = typeof payload.workspaceId === 'string' ? payload.workspaceId : '';
       const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : '';
       if (!workspaceId || !sessionId) return fail('target-required');
       const binding = activeBinding(bindings, workspaceId, sessionId);
       if (!binding) return fail('channel-not-bound');
       const key = channelKey(workspaceId, sessionId);
-      const previous = textOf(before.channels[key]);
-      delete next.channels[key];
-      target = { kind: 'channel', workspaceId, sessionId, individualId: binding.individualId, channelKey: key };
-      effect = { field: 'expression.preference', from: previous, to: null, sourceBefore: 'channel', sourceAfter: 'individual-or-default' };
+      const channelId = typeof binding.channelId === 'string' ? binding.channelId : null;
+      const existing = isRecord(next.channels[key]) ? next.channels[key] : null;
+      const owned = isRecord(existing?.overrides?.[binding.individualId]) ? existing.overrides[binding.individualId] : null;
+      const ownedMatches = owned && owned.individualId === binding.individualId && (owned.channelId ?? null) === channelId;
+      const previousOverride = ownedMatches ? textOf(owned) : null;
+      const resolvedBefore = targetResolved(before, bindings, workspaceId, sessionId);
+      target = { kind: 'channel', workspaceId, sessionId, individualId: binding.individualId, channelId, channelKey: key };
+      if (action === 'set-channel-expression') {
+        const checked = cleanExpressionText(payload.text);
+        if (!checked.ok) return checked;
+        const entry = existing ?? { channelId, workspaceId, sessionId, overrides: {}, legacy: null, updatedAt: at };
+        entry.channelId = channelId ?? entry.channelId ?? null;
+        entry.workspaceId = workspaceId;
+        entry.sessionId = sessionId;
+        entry.overrides = isRecord(entry.overrides) ? entry.overrides : {};
+        if (checked.value === null) delete entry.overrides[binding.individualId];
+        else entry.overrides[binding.individualId] = {
+          individualId: binding.individualId, channelId,
+          expression: { preference: checked.value }, updatedAt: at,
+        };
+        entry.updatedAt = at;
+        if (Object.keys(entry.overrides).length === 0 && !entry.legacy) delete next.channels[key];
+        else next.channels[key] = entry;
+        effect = {
+          field: 'expression.preference', from: previousOverride, to: checked.value,
+          sourceBefore: resolvedBefore.source,
+          sourceAfter: checked.value === null ? 'individual-or-default' : 'channel',
+        };
+      } else if (action === 'clear-channel-expression') {
+        if (existing) {
+          if (isRecord(existing.overrides)) delete existing.overrides[binding.individualId];
+          existing.updatedAt = at;
+          if (!isRecord(existing.overrides) || (Object.keys(existing.overrides).length === 0 && !existing.legacy)) delete next.channels[key];
+          else next.channels[key] = existing;
+        }
+        effect = {
+          field: 'expression.preference', from: previousOverride,
+          to: resolvedBefore.base !== null ? resolvedBefore.base : null,
+          sourceBefore: resolvedBefore.source,
+          sourceAfter: resolvedBefore.base !== null ? 'individual' : 'module-default',
+        };
+      } else if (action === 'claim-legacy-channel-expression') {
+        const legacy = isRecord(existing?.legacy) ? existing.legacy : null;
+        const legacyValue = legacy?.status === 'unowned' ? textOf(legacy) : null;
+        if (legacyValue === null) return fail('legacy-channel-expression-not-found');
+        existing.channelId = channelId ?? existing.channelId ?? null;
+        existing.overrides = isRecord(existing.overrides) ? existing.overrides : {};
+        existing.overrides[binding.individualId] = {
+          individualId: binding.individualId, channelId,
+          expression: { preference: legacyValue }, updatedAt: at,
+        };
+        existing.legacy = { ...legacy, status: 'adopted', adoptedBy: binding.individualId, adoptedAt: at };
+        existing.updatedAt = at;
+        next.channels[key] = existing;
+        effect = {
+          field: 'expression.preference', from: resolvedBefore.value, to: legacyValue,
+          sourceBefore: resolvedBefore.source, sourceAfter: 'channel',
+          legacyStatusFrom: 'unowned', legacyStatusTo: 'adopted',
+        };
+      } else {
+        const legacy = isRecord(existing?.legacy) ? existing.legacy : null;
+        if (legacy?.status !== 'unowned') return fail('legacy-channel-expression-not-found');
+        existing.legacy = { ...legacy, status: 'discarded' };
+        existing.updatedAt = at;
+        next.channels[key] = existing;
+        effect = {
+          field: 'legacy-channel-expression', from: textOf(legacy), to: null,
+          sourceBefore: 'legacy-unowned', sourceAfter: resolvedBefore.source,
+        };
+      }
     } else if (action === 'pause-individual' || action === 'resume-individual') {
       const individualId = typeof payload.individualId === 'string' ? payload.individualId : '';
       if (!individualId || !bindings.fish[individualId]) return fail('fish-not-found');
@@ -518,7 +676,8 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
       }
       if (plan.target.kind === 'channel') {
         const binding = activeBinding(bindings, plan.target.workspaceId, plan.target.sessionId);
-        if (!binding || binding.individualId !== plan.target.individualId) {
+        if (!binding || binding.individualId !== plan.target.individualId
+          || (binding.channelId ?? null) !== (plan.target.channelId ?? null)) {
           plans.delete(planId);
           return fail('preview-stale', { reason: 'channel-binding-changed' });
         }
@@ -535,7 +694,9 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
       return {
         ok: true, changed: true, revision: readback.state.revision,
         target: plan.target, effect: plan.effect,
-        appliedValue: clone(plan.next.individuals[plan.target.individualId] ?? plan.next.channels[plan.target.channelKey] ?? null),
+        appliedValue: clone(plan.target.kind === 'individual'
+          ? plan.next.individuals[plan.target.individualId] ?? null
+          : plan.next.channels[plan.target.channelKey]?.overrides?.[plan.target.individualId] ?? null),
       };
     });
   }

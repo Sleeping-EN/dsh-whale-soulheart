@@ -81,7 +81,8 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
     }
     async function previewOwnerConflict(method, payload, context) {
       if (!payload || typeof payload !== 'object') return null;
-      if (typeof method === 'string' && (method.startsWith('console.') || method.startsWith('scope.'))) return null;
+      if (typeof method === 'string' && (method.startsWith('console.') || method.startsWith('scope.')
+        || method.startsWith('individualConfig.') || method.startsWith('individualTemplate.'))) return null;
       for (const key of OWNER_KEYS) {
         const id = payload[key];
         if (typeof id !== 'string' || !id) continue;
@@ -1135,6 +1136,7 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['console.copyApply'] = async (payload) => await consoleViews.copyLayoutApply(payload ?? {});
               handlers['console.rebindPreview'] = async (payload) => await consoleViews.rebindPreview(payload ?? {});
               handlers['console.rebindApply'] = async (payload) => await consoleViews.rebindApply(payload ?? {});
+              handlers['console.individualImpact'] = async (payload) => await consoleViews.migrationImpact(payload ?? {});
               handlers['console.unbindPreview'] = async (payload) => await consoleViews.unbindPreview(payload ?? {});
               handlers['console.unbindApply'] = async (payload) => await consoleViews.unbindApply(payload ?? {});
               handlers['console.owner'] = async () => await consoleViews.ownerView();

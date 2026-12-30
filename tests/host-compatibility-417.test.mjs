@@ -80,7 +80,7 @@ test('Q639 compatibility: unknown host version never claims verified or latest',
   assert.equal(JSON.stringify(compat).includes('最新'), false);
 });
 
-test('Q639 compatibility: declared out-of-range is incompatible; in-range unverified rc is pending', () => {
+test('Q639 compatibility: declared out-of-range is incompatible; R1 records give partial coverage', () => {
   const old = buildHostCompatibility({
     runtime: { dshVersion: '0.3.0-rc.5', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
     packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix,
@@ -92,11 +92,33 @@ test('Q639 compatibility: declared out-of-range is incompatible; in-range unveri
     runtime: { dshVersion: '0.4.0-rc.1', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
     packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix,
   });
-  assert.equal(rc1.verification, 'pending', 'a 4.16.1 record is not a 4.17.0 verification');
+  assert.equal(rc1.verification, 'partial', 'R1 records cover only the isolated Web/CLI subset');
   assert.equal(rc1.maintenance, 'prerelease-reference');
-  assert.equal(rc1.testedOn, null);
-  assert.equal(rc1.nextStep.code, 'isolated-verification-required');
+  assert.ok(rc1.testedOn.soulheartVersions.includes('4.17.0'));
+  assert.ok(rc1.testedOn.limitations.length > 0);
+  assert.equal(rc1.nextStep.code, 'read-verification-limitations');
   assert.equal(rc1.verifiedStableSeriesCount, 0);
+  const rc2 = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.2', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix,
+  });
+  assert.equal(rc2.verification, 'partial');
+  assert.equal(rc2.testedOn.kind, 'web-not-desktop');
+  // A 4.16.1 verification record still never verifies 4.17.0.
+  const only4161 = {
+    schemaVersion: 1, asOfDate: '2026-12-30', policy: { maxStableSeries: 2, transitionDays: 7 },
+    records: [{
+      version: '0.4.0-rc.1', verification: 'verified', soulheartVersions: ['4.16.1'], verifiedAt: '2026-12-30',
+      verifiedOn: { platform: 'win32', arch: 'x64', host: 'dsh', kind: 'web-not-desktop' },
+    }],
+  };
+  const pending = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '4.17.0', enginesDsh: '^0.4.0-rc.1', matrix: only4161,
+  });
+  assert.equal(pending.verification, 'pending', 'a 4.16.1 record is not a 4.17.0 verification');
+  assert.equal(pending.testedOn, null);
+  assert.equal(pending.nextStep.code, 'isolated-verification-required');
 });
 
 test('Q639 compatibility: exact version + platform + release matching yields verified/partial, missing matrix is unknown', () => {
@@ -135,16 +157,23 @@ test('Q639 compatibility: exact version + platform + release matching yields ver
   assert.equal(missing.nextStep.code, 'restore-compatibility-metadata');
 });
 
-test('Q638/Q639 committed matrix: rc.1 verified only for 4.16.1 and rc.2 still pending', () => {
+test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0 partial record; rc.2 is partial for 4.17.0', () => {
   assert.equal(matrix.candidate.soulheartVersion, '4.17.0');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
-  const rc1 = matrix.records.find((record) => record.version === '0.4.0-rc.1');
+  const rc1Records = matrix.records.filter((record) => record.version === '0.4.0-rc.1');
+  const rc1 = rc1Records.find((record) => record.soulheartVersions.includes('4.16.1'));
+  const rc1New = rc1Records.find((record) => record.soulheartVersions.includes('4.17.0'));
   const rc2 = matrix.records.find((record) => record.version === '0.4.0-rc.2');
   assert.equal(rc1.verification, 'verified');
   assert.deepEqual(rc1.soulheartVersions, ['4.16.1']);
   assert.equal(rc1.verifiedOn.platform, 'win32');
-  assert.equal(rc2.verification, 'pending');
-  assert.deepEqual(rc2.soulheartVersions, []);
+  assert.equal(rc1New.verification, 'partial');
+  assert.equal(rc1New.verifiedOn.platform, 'win32');
+  assert.equal(rc1New.verifiedOn.kind, 'web-not-desktop');
+  assert.ok(rc1New.limitations.length > 0);
+  assert.equal(rc2.verification, 'partial');
+  assert.deepEqual(rc2.soulheartVersions, ['4.17.0']);
+  assert.equal(rc2.verifiedOn.kind, 'web-not-desktop');
   assert.equal(matrix.distTagsAtQuery.latest, '0.4.0-rc.2');
   assert.equal(classifyDshVersion(matrix.distTagsAtQuery.latest).prerelease, true);
 });

@@ -7,7 +7,7 @@
     "soulheartVersion": "4.17.0",
     "enginesDsh": "^0.4.0-rc.1",
     "status": "candidate",
-    "note": "范围接受不等于实测兼容。当前没有 4.17.0 在真实 Host 上的验收记录。"
+    "note": "范围接受不等于实测兼容。R1 已在隔离 qa profile 上完成 4.17.0 在 0.4.0-rc.1 / rc.2 的 Web/CLI 真实 Host 主链路、升级往返、性能与浏览器走查（合成数据，win32 x64）；仅 partial，未验证 Desktop、真实模型、真实 QQ、非 Windows 与长期运行。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -52,13 +52,48 @@
       ]
     },
     {
+      "version": "0.4.0-rc.1",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "partial",
+      "soulheartVersions": ["4.17.0"],
+      "verifiedAt": "2026-12-30",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz",
+        "integrity": "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ==",
+        "shasum": "2475e5f02b71d56bdaa28451397114878433368e",
+        "fileCount": 947,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": ["docs/4.17/4.17.0-verification.md"],
+      "limitations": [
+        "Partial verification: R1 subset only (isolated Web/CLI Host; V08, V01/V07 upgrade round trip, V10 and V11, targeted R1 flows). Not a full V01-V11 acceptance.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+      ]
+    },
+    {
       "version": "0.4.0-rc.2",
       "prerelease": true,
       "channel": "prerelease",
-      "verification": "pending",
-      "soulheartVersions": [],
-      "verifiedAt": null,
-      "verifiedOn": null,
+      "verification": "partial",
+      "soulheartVersions": ["4.17.0"],
+      "verifiedAt": "2026-12-30",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
       "artifact": {
         "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.2.tgz",
         "integrity": "sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg==",
@@ -66,8 +101,14 @@
         "fileCount": 949,
         "enginesNode": "^24.22.3 || >=26.13.1"
       },
-      "evidence": [],
-      "limitations": ["Not installed or run on a real Host for Soulheart 4.17.0"]
+      "evidence": ["docs/4.17/4.17.0-verification.md"],
+      "limitations": [
+        "Partial verification: R1 subset only (isolated Web/CLI Host; V08, targeted R1 flows and rc.2 real browser/restart checks). Not a full V01-V11 acceptance.",
+        "Soulheart 4.16.1 is rejected by engines.dsh on rc.2; only 4.17.0 ran there.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+      ]
     }
   ]
 }

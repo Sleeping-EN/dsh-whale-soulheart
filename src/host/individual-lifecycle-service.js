@@ -413,24 +413,60 @@ export function createIndividualLifecycleService({
         });
         if (!archived.ok) return archived;
         let pauseOk = true;
+        let taskStopCounts = { paused: 0, alreadyPaused: 0, failed: 0, unknown: 0, skipped: 0 };
         if (authorizationCenter && typeof authorizationCenter.pause === 'function') {
           try {
             pauseResult = await authorizationCenter.pause({ scope: 'individual', individualId: entry.individualId, confirm: true });
-            pauseOk = pauseResult?.ok === true;
-            if (pauseOk && pauseResult.alreadyPaused === true) pauseResult = { ...pauseResult, alreadyPaused: true };
+            if (pauseResult?.ok === true) {
+              if (pauseResult.alreadyPaused === true) pauseResult = { ...pauseResult, alreadyPaused: true };
+              const items = Array.isArray(pauseResult.items) ? pauseResult.items : [];
+              taskStopCounts = pauseResult.counts ?? {
+                paused: items.filter((item) => item.status === 'paused').length,
+                alreadyPaused: items.filter((item) => item.status === 'already-paused').length,
+                failed: items.filter((item) => item.status === 'failed').length,
+                unknown: items.filter((item) => item.status === 'unknown').length,
+                skipped: items.filter((item) => item.status === 'skipped' || item.status === 'not-applicable' || item.status === 'deferred').length,
+              };
+            }
+            const stopFailed = (taskStopCounts.failed ?? 0) + (taskStopCounts.unknown ?? 0);
+            pauseOk = pauseResult?.ok === true && stopFailed === 0;
+            if (pauseResult?.ok === true && pauseResult.counts === undefined) {
+              pauseResult = { ...pauseResult, counts: taskStopCounts };
+            }
           } catch (error) { pauseResult = fail('archive-pause-failed', { reason: error?.code ?? 'pause-failed' }); pauseOk = false; }
         } else { pauseResult = fail('pause-runtime-unavailable'); pauseOk = false; }
+        if (pauseResult?.ok !== true) {
+          taskStopCounts = {
+            paused: taskStopCounts.paused ?? 0, alreadyPaused: taskStopCounts.alreadyPaused ?? 0,
+            failed: Math.max(1, taskStopCounts.failed ?? 0), unknown: taskStopCounts.unknown ?? 0,
+            skipped: taskStopCounts.skipped ?? 0,
+          };
+        }
+        const stopFailed = (taskStopCounts.failed ?? 0) + (taskStopCounts.unknown ?? 0);
+        pauseOk = pauseResult?.ok === true && stopFailed === 0;
         if (!pauseOk) opStatus = 'partial';
+        const pauseItems = Array.isArray(pauseResult?.items) ? pauseResult.items : [];
+        const taskStop = {
+          status: pauseOk ? 'complete' : ((taskStopCounts.paused ?? 0) + (taskStopCounts.alreadyPaused ?? 0) > 0 ? 'partial' : 'failed'),
+          ok: pauseOk, responseOk: pauseResult?.ok === true, counts: taskStopCounts,
+          items: pauseItems,
+          failedItems: pauseItems.filter((item) => item.status === 'failed'),
+          unknownItems: pauseItems.filter((item) => item.status === 'unknown'),
+          retryAvailable: !pauseOk,
+          retry: { available: !pauseOk, rpc: 'authorization.retry', payload: { scope: 'individual', individualId: entry.individualId, confirm: true } },
+        };
         result = {
           ok: true, changed: archived.changed === true, action: 'archive', individual: archived.individual,
           archived: archived.individual, pause: pauseResult, partial: !pauseOk,
-          dataPreserved: true, tasksStopped: pauseResult?.items?.filter((item) => item.status === 'paused' || item.status === 'already-paused') ?? [],
+          archive: { committed: true, status: archived.individual?.status ?? 'archived', individual: archived.individual },
+          taskStop,
+          dataPreserved: true, tasksStopped: pauseItems.filter((item) => item.status === 'paused' || item.status === 'already-paused'),
           note: pauseOk
-            ? '已归档并暂停该个体的专属任务；共享/全局活动没有连带停止。数据与历史保留。'
-            : '个体已归档、新活动已被阻止；但任务暂停未完全成功，详见 pause 项，请重试或到模块处理。',
+            ? '归档已提交，专属任务已停止或已确认无需停止；共享/全局活动没有连带停止。数据与历史保留。'
+            : `归档已提交，新活动已被阻止；但任务停止未完成（失败 ${taskStopCounts.failed ?? 0}、无法核实 ${taskStopCounts.unknown ?? 0}）。详见 taskStop 项，可直接重试未停项。`,
         };
         if (authorizationCenter?.recordExecution) {
-          try { await authorizationCenter.recordExecution({ individualId: entry.individualId, module: 'individual', action: 'archive', result: 'archived', actor: 'owner', summary: pauseOk ? 'archived+pause-attempted' : 'archived-pause-partial' }); } catch { /* history is best effort after the committed archive */ }
+          try { await authorizationCenter.recordExecution({ individualId: entry.individualId, module: 'individual', action: 'archive', result: 'archived', actor: 'owner', summary: `archived; taskStop=${taskStop.status}; paused=${taskStopCounts.paused ?? 0}; alreadyPaused=${taskStopCounts.alreadyPaused ?? 0}; failed=${taskStopCounts.failed ?? 0}; unknown=${taskStopCounts.unknown ?? 0}` }); } catch { /* history is best effort after the committed archive */ }
         }
       } else if (entry.action === 'restore') {
         const restored = await consoleViews.applyIndividualLifecycle({

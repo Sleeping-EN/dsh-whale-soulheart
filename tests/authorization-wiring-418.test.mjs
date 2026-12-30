@@ -23,7 +23,7 @@ test('4.18 wiring: Host registers authorization, lifecycle, session, version and
     'console.avatarReset', 'console.individualLifecyclePreview', 'console.individualLifecycleApply',
     'console.individualLifecycleHistory', 'update.versions', 'entry.health', 'entry.reportClient',
     'sessions.directory', 'sessions.resolve', 'authorization.view', 'authorization.preview', 'authorization.apply',
-    'authorization.propose', 'authorization.revoke', 'authorization.pause', 'authorization.resume',
+    'authorization.propose', 'authorization.revoke', 'authorization.pause', 'authorization.resume', 'authorization.retry',
     'authorization.history', 'authorization.explain',
   ]) assert.equal(rpc.includes(`'${method}'`), true, `rpc missing ${method}`);
   const layout = read('src/host/data-layout.js');

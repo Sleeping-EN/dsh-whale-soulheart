@@ -46,6 +46,8 @@ function defaultState() {
     proposals: [],
     history: [],
     pauses: { global: null, individuals: {}, lastGlobal: null, lastIndividuals: {} },
+    activities: {},
+    pendingResumes: [],
     autonomy: {},
     presets: {},
     operations: {},
@@ -60,6 +62,8 @@ function normalizeState(raw) {
   state.pauses = isRecord(raw.pauses) ? raw.pauses : { global: null, individuals: {}, lastGlobal: null, lastIndividuals: {} };
   if (!isRecord(state.pauses.individuals)) state.pauses.individuals = {};
   if (!isRecord(state.pauses.lastIndividuals)) state.pauses.lastIndividuals = {};
+  if (!isRecord(state.activities)) state.activities = {};
+  if (!Array.isArray(state.pendingResumes)) state.pendingResumes = [];
   state.autonomy = isRecord(raw.autonomy) ? raw.autonomy : {};
   state.presets = isRecord(raw.presets) ? raw.presets : {};
   state.operations = isRecord(raw.operations) ? raw.operations : {};
@@ -311,7 +315,8 @@ export function createAuthorizationCenterService({
         : null,
       source: rule.source ?? 'owner', reasonText: rule.reason ?? null,
       version: rule.version ?? 0, createdAt: rule.createdAt ?? null, updatedAt: rule.updatedAt ?? null,
-      revokedAt: rule.revokedAt ?? null, semanticsVersion: rule.semanticsVersion ?? 1,
+      revokedAt: rule.revokedAt ?? null, revokedBy: rule.revokedBy ?? null,
+      semanticsVersion: rule.semanticsVersion ?? 1,
     };
   }
 
@@ -347,24 +352,94 @@ export function createAuthorizationCenterService({
     };
   }
 
+  function ruleCandidates(state, target, item) {
+    return state.rules.filter((rule) => rule.individualId === target.individual.individualId
+      && (rule.channelKey ?? null) === (item.channelKey ?? null) && rule.operation === item.operation);
+  }
+
+  /**
+   * Decide what a planned item would do. An absent/revoked/differently-owned
+   * rule is never silently overwritten by a preference, a preset or an
+   * approved request; only the explicit owner rule path may overwrite, and
+   * that preview lists the real old value, source, scope and expiry.
+   */
+  function classifyPlanItem(state, target, item, policy = 'owner') {
+    const candidates = ruleCandidates(state, target, item);
+    const existing = candidates.find((rule) => !rule.revokedAt) ?? candidates.find((rule) => rule.revokedAt) ?? null;
+    const allRules = state.rules.filter((rule) => rule.individualId === target.individual.individualId
+      && rule.operation === item.operation);
+    const activeRules = allRules.filter((rule) => !rule.revokedAt);
+    const revokedRule = allRules.find((rule) => rule.revokedAt) ?? null;
+    const base = { ...item, policy, requestedMode: item.mode };
+    const sameValue = Boolean(existing && !existing.revokedAt && existing.mode === item.mode
+      && (existing.expiresAtUtcMs ?? null) === (item.expiresAtUtcMs ?? null));
+    if (item.mode === 'remove-high-autonomy') {
+      const owned = Boolean(existing && !existing.revokedAt && existing.source === 'high-autonomy');
+      return { ...base, action: owned ? 'revoke' : 'none', protected: false, actionReason: owned ? null : 'rule-not-owned-by-high-autonomy' };
+    }
+    if (policy === 'owner') {
+      if (sameValue) return { ...base, action: 'none', protected: false, actionReason: 'same-value' };
+      if (!existing) return { ...base, action: 'create', protected: false, actionReason: null, overwrite: false };
+      return {
+        ...base, action: existing.revokedAt ? 'reactivate' : 'update', protected: false, actionReason: null,
+        overwrite: true, previousMode: existing.mode, previousSource: existing.source ?? 'owner',
+        previousExpiresAtUtcMs: existing.expiresAtUtcMs ?? null, previousRevokedAt: existing.revokedAt ?? null,
+      };
+    }
+    if (policy === 'preset') {
+      if (allRules.length === 0) return { ...base, action: 'create', protected: false, actionReason: null };
+      if (revokedRule) return { ...base, action: 'blocked', protected: true, actionReason: 'rule-revoked', blockingRule: revokedRule };
+      const foreign = activeRules.find((rule) => !String(rule.source ?? '').startsWith('preset:')) ?? null;
+      if (foreign) return { ...base, action: 'blocked', protected: true, actionReason: 'rule-not-owned-by-preset', blockingRule: foreign };
+      if (activeRules.length > 1) return { ...base, action: 'blocked', protected: true, actionReason: 'multiple-existing-rules', blockingRule: activeRules[0] };
+      if (existing && !existing.revokedAt) {
+        if (sameValue) return { ...base, action: 'none', protected: false, actionReason: 'same-value' };
+        return { ...base, action: 'update', protected: false, actionReason: null };
+      }
+      return { ...base, action: 'blocked', protected: true, actionReason: 'rule-scope-conflict', blockingRule: activeRules[0] ?? revokedRule };
+    }
+    if (policy === 'proposal') {
+      if (allRules.length === 0) return { ...base, action: 'create', protected: false, actionReason: null };
+      if (revokedRule) return { ...base, action: 'blocked', protected: true, actionReason: 'rule-revoked', blockingRule: revokedRule };
+      const differing = activeRules.find((rule) => rule.mode !== item.mode) ?? null;
+      if (differing) return { ...base, action: 'blocked', protected: true, actionReason: 'rule-differs', blockingRule: differing };
+      if (existing && !existing.revokedAt) {
+        if (sameValue) return { ...base, action: 'none', protected: false, actionReason: 'same-value' };
+        return { ...base, action: 'blocked', protected: true, actionReason: 'rule-differs', blockingRule: existing };
+      }
+      return { ...base, action: 'blocked', protected: true, actionReason: 'existing-rule-other-scope', blockingRule: activeRules[0] ?? null };
+    }
+    return { ...base, action: 'blocked', protected: true, actionReason: 'policy-unknown' };
+  }
+
   function previewDiffs(state, target, items) {
     return items.map((item) => {
-      const existing = state.rules.find((rule) => rule.individualId === target.individual.individualId
-        && (rule.channelKey ?? null) === (item.channelKey ?? null) && rule.operation === item.operation) ?? null;
+      const exactExisting = ruleCandidates(state, target, item)
+        .find((rule) => !rule.revokedAt) ?? ruleCandidates(state, target, item).find((rule) => rule.revokedAt) ?? null;
+      const existing = item.blockingRule ?? exactExisting;
       let before = existing && !existing.revokedAt ? existing.mode : 'inherit';
-      if (existing && existing.revokedAt) before = 'inherit';
-      if (existing && statusForStored(existing, state, target) === 'expired') before = 'expired';
+      let beforeStatus = existing ? (existing.revokedAt ? 'revoked' : statusForStored(existing, state, target)) : 'inherit';
+      if (existing && !existing.revokedAt && beforeStatus === 'expired') before = 'expired';
       const operation = operationById(item.operation);
-      const removal = item.mode === 'remove-high-autonomy';
-      const after = removal ? 'inherit' : item.mode;
-      const changes = removal
-        ? Boolean(existing && !existing.revokedAt && existing.source === 'high-autonomy')
-        : before !== item.mode;
+      const action = item.action ?? (item.mode === 'remove-high-autonomy' ? 'revoke' : 'create');
+      const after = action === 'blocked' || action === 'none'
+        ? before
+        : (action === 'revoke' || item.mode === 'remove-high-autonomy' ? 'inherit' : item.mode);
+      const changes = ['create', 'update', 'reactivate', 'revoke'].includes(action);
       return {
         operation: item.operation, module: item.module ?? operation?.module ?? null,
         label: operation?.label ?? null, support: operation?.support ?? 'unknown',
-        channelKey: item.channelKey ?? null, before, after, changes,
-        expiresAtUtcMs: item.expiresAtUtcMs ?? null,
+        channelKey: item.channelKey ?? null, scope: item.channelKey ?? 'individual',
+        before, after, requestedMode: item.requestedMode ?? item.mode, changes,
+        action, actionReason: item.actionReason ?? null, protected: item.protected === true,
+        overwrite: item.overwrite === true,
+        beforeStatus, beforeSource: existing?.source ?? null, beforeExpiresAtUtcMs: existing?.expiresAtUtcMs ?? null,
+        afterSource: (action === 'blocked' || action === 'none') ? (existing?.source ?? null)
+          : (changes && action !== 'revoke' ? (item.policy === 'proposal' ? item.source : (item.afterSource ?? null)) : null),
+        afterExpiresAtUtcMs: (action === 'blocked' || action === 'none') ? (existing?.expiresAtUtcMs ?? null)
+          : (changes && action !== 'revoke' ? (item.expiresAtUtcMs ?? null) : null),
+        expiresAtUtcMs: action === 'revoke' || action === 'blocked' || action === 'none' ? (existing?.expiresAtUtcMs ?? null) : (item.expiresAtUtcMs ?? null),
+        ruleId: existing?.ruleId ?? null,
         needsModuleAuthorization: operation?.support !== 'soulheart-decided',
         hostApprovalRequired: operation?.support === 'host-approval-required',
       };
@@ -482,6 +557,7 @@ export function createAuthorizationCenterService({
         extra.wish = { templateId: parsed.templateId, text: payload.text, requestedMode: parsed.mode, requestedOperation: parsed.operation };
         extra.note = parsed.note;
       }
+      planItems = planItems.map((item) => ({ ...classifyPlanItem(read.state, target, item, 'owner'), afterSource: 'owner' }));
       const response = previewResponse(kind, target, planItems, extra);
       return registerPreview({
         kind: kind === 'wish' ? 'wish' : 'set-rule', targetSnapshot: { individualId: target.individual.individualId, channelKey: target.channelKey, channelId: target.channel?.channelId ?? null },
@@ -499,9 +575,13 @@ export function createAuthorizationCenterService({
       const planItems = [];
       for (const [operationId, mode] of Object.entries(PRESET_DEFINITIONS[payload.preset].modes)) {
         const operation = operationById(operationId);
-        planItems.push({
+        const item = {
           operation: operationId, module: operation?.module ?? null, mode, expiresAtUtcMs: null,
           channelKey: null, channelId: null, reason: null,
+        };
+        planItems.push({
+          ...classifyPlanItem(read.state, target, item, 'preset'),
+          afterSource: `preset:${payload.preset}`,
         });
       }
       const response = previewResponse('preset', target, planItems, {
@@ -529,24 +609,58 @@ export function createAuthorizationCenterService({
       for (const item of AUTONOMY_ITEMS) {
         const wanted = desired.mode === 'high' && desired.items[item.id] === true;
         const wasEnabled = existing?.mode === 'high' && existing.items?.[item.id] === true;
+        const prefChanged = wasEnabled !== wanted;
         const operation = operationById(item.operation);
         const grantable = item.support === 'soulheart-decided' || item.support === 'local-partial';
+        const allRules = read.state.rules.filter((rule) => rule.individualId === target.individual.individualId
+          && rule.operation === item.operation);
+        const candidates = allRules.filter((rule) => (rule.channelKey ?? null) === null);
+        const otherScopeRules = allRules.filter((rule) => (rule.channelKey ?? null) !== null);
+        const currentRule = candidates.find((rule) => !rule.revokedAt) ?? candidates.find((rule) => rule.revokedAt) ?? null;
+        let action = 'none';
+        let actionReason = prefChanged ? null : 'preference-unchanged';
+        let protectedConflict = false;
+        if (prefChanged && grantable) {
+          if (wanted) {
+            if (otherScopeRules.length > 0) {
+              action = 'blocked'; actionReason = 'rule-exists-at-another-scope'; protectedConflict = true;
+            } else if (!currentRule) action = 'create';
+            else if (!currentRule.revokedAt) {
+              if (currentRule.mode === 'longterm' && currentRule.source === 'high-autonomy') action = 'none';
+              else { action = 'blocked'; actionReason = 'existing-rule-not-owned-by-high-autonomy'; protectedConflict = true; }
+            } else if (currentRule.mode === 'longterm' && currentRule.source === 'high-autonomy' && currentRule.revokedBy === 'mode-off') {
+              action = 'reactivate';
+            } else {
+              action = 'blocked';
+              actionReason = currentRule.revokedBy === 'owner' ? 'rule-revoked-by-owner' : 'rule-revoked';
+              protectedConflict = true;
+            }
+          } else if (currentRule && !currentRule.revokedAt && currentRule.mode === 'longterm' && currentRule.source === 'high-autonomy') {
+            action = 'revoke';
+          } else if (currentRule && !currentRule.revokedAt) {
+            action = 'none';
+            actionReason = 'rule-not-owned-by-high-autonomy';
+          }
+        } else if (prefChanged && !grantable) {
+          actionReason = 'support-not-decided-by-soulheart';
+        }
         itemDiffs.push({
           id: item.id, label: item.label, operation: item.operation, support: item.support,
-          before: wasEnabled, after: wanted, changes: wasEnabled !== wanted,
-          createsRule: wanted && grantable, removesRule: !wanted && wasEnabled && grantable,
+          before: wasEnabled, after: wanted, changes: prefChanged,
+          createsRule: action === 'create' || action === 'reactivate', removesRule: action === 'revoke',
+          ruleAction: action, ruleActionReason: actionReason, ruleProtected: protectedConflict,
+          ruleId: currentRule?.ruleId ?? null,
           hostApprovalStillRequired: item.support === 'host-approval-required', note: item.note,
         });
-        if (wanted && grantable) {
+        if (grantable) {
+          const planAction = action;
           rulePlan.push({
-            operation: item.operation, module: operation?.module ?? null, mode: 'longterm',
+            operation: item.operation, module: operation?.module ?? null, mode: wanted ? 'longterm' : 'remove-high-autonomy',
             expiresAtUtcMs: null, channelKey: null, channelId: null, reason: 'high-autonomy preference',
-            autonomyItem: item.id,
-          });
-        } else if (!wanted && wasEnabled && grantable) {
-          rulePlan.push({
-            operation: item.operation, module: operation?.module ?? null, mode: 'remove-high-autonomy',
-            expiresAtUtcMs: null, channelKey: null, channelId: null, autonomyItem: item.id,
+            autonomyItem: item.id, requestedMode: wanted ? 'longterm' : 'inherit',
+            action: planAction, actionReason, protected: action === 'blocked',
+            afterSource: wanted ? 'high-autonomy' : null,
+            ...(planAction === 'blocked' ? { mode: 'longterm' } : {}),
           });
         }
       }
@@ -590,8 +704,13 @@ export function createAuthorizationCenterService({
             expiresAtUtcMs: expiry.expiresAtUtcMs, channelKey,
             channelId: channelKey ? (target.catalog.channels.find((channel) => channelKeyOf(channel) === channelKey)?.channelId ?? null) : null,
             reason: sanitizeText(payload.note, AUTHORIZATION_LIMITS.maxReasonChars) ?? proposal.reason ?? null,
+            source: proposal.source === 'agent' ? 'owner-approved-agent-proposal' : 'owner',
           });
         }
+        planItems.splice(0, planItems.length, ...planItems.map((item) => ({
+          ...classifyPlanItem(read.state, target, item, 'proposal'),
+          afterSource: item.source,
+        })));
       }
       const response = previewResponse('proposal-decision', target, planItems, {
         proposal: { proposalId: proposal.proposalId, status: proposal.status, decision, originalItems: proposal.items, items },
@@ -609,18 +728,22 @@ export function createAuthorizationCenterService({
   }
 
   function applyRuleItem(state, item, target, meta, at) {
-    const existing = state.rules.find((rule) => rule.individualId === target.individual.individualId
-      && (rule.channelKey ?? null) === (item.channelKey ?? null) && rule.operation === item.operation) ?? null;
+    const action = item.action ?? 'create';
+    if (action === 'none' || action === 'blocked' || item.protected === true) return null;
+    const candidates = state.rules.filter((rule) => rule.individualId === target.individual.individualId
+      && (rule.channelKey ?? null) === (item.channelKey ?? null) && rule.operation === item.operation);
+    const existing = candidates.find((rule) => !rule.revokedAt) ?? candidates.find((rule) => rule.revokedAt) ?? null;
     const nowIso = iso(at);
-    if (item.mode === 'remove-high-autonomy') {
-      if (existing && !existing.revokedAt && existing.source === 'high-autonomy') {
-        existing.revokedAt = nowIso; existing.updatedAt = nowIso; existing.version = (existing.version ?? 0) + 1; existing.status = 'revoked';
+    if (action === 'revoke' || item.mode === 'remove-high-autonomy') {
+      if (existing && !existing.revokedAt && existing.source === (meta.source ?? 'owner')) {
+        existing.revokedAt = nowIso; existing.revokedBy = meta.source === 'high-autonomy' ? 'mode-off' : 'owner';
+        existing.updatedAt = nowIso; existing.version = (existing.version ?? 0) + 1; existing.status = 'revoked';
         return { rule: existing, action: 'revoked', mode: 'revoked' };
       }
       return null;
     }
     const mode = item.mode;
-    if (existing) {
+    if (existing && (action === 'update' || action === 'reactivate')) {
       existing.mode = mode;
       existing.status = mode === 'forbid' ? 'forbid' : 'grant';
       existing.expiresAtUtcMs = item.expiresAtUtcMs ?? null;
@@ -629,17 +752,20 @@ export function createAuthorizationCenterService({
       existing.source = meta.source ?? 'owner';
       existing.reason = item.reason ?? meta.reason ?? null;
       existing.revokedAt = null;
+      existing.revokedBy = null;
       existing.updatedAt = nowIso;
       existing.version = (existing.version ?? 0) + 1;
-      return { rule: existing, action: 'updated', mode };
+      return { rule: existing, action: action === 'reactivate' ? 'reactivated' : 'updated', mode };
     }
+    if (existing) return null;
     const rule = {
       ruleId: `rule_${crypto.randomUUID().slice(0, 12)}`,
       individualId: target.individual.individualId, operation: item.operation, module: item.module ?? operationById(item.operation)?.module ?? null,
       mode, status: mode === 'forbid' ? 'forbid' : 'grant', expiresAtUtcMs: item.expiresAtUtcMs ?? null,
       channelKey: item.channelKey ?? null, channelId: item.channelId ?? null,
       source: meta.source ?? 'owner', reason: item.reason ?? meta.reason ?? null,
-      semanticsVersion: SEMANTICS_VERSION, version: 1, createdAt: nowIso, updatedAt: nowIso, revokedAt: null,
+      semanticsVersion: SEMANTICS_VERSION, version: 1, createdAt: nowIso, updatedAt: nowIso,
+      revokedAt: null, revokedBy: null,
     };
     state.rules.push(rule);
     return { rule, action: 'created', mode };
@@ -676,7 +802,7 @@ export function createAuthorizationCenterService({
           previews.delete(preview.previewId);
           return fail('channel-changed', { channelKey: item.channelKey });
         }
-        if (preview.kind === 'wish' || (preview.items ?? []).some((entry) => entry.mode === 'session')) {
+        if (preview.kind === 'wish' || (preview.planItems ?? []).some((entry) => entry.mode === 'session')) {
           const valid = await sessionValidFor(channel);
           if (valid === false) return fail('session-unavailable');
         }
@@ -684,8 +810,13 @@ export function createAuthorizationCenterService({
       const at = now();
       const next = clone(read.state);
       const appliedItems = [];
+      const skippedItems = [];
       const historyEntries = [];
-      const meta = { source: preview.kind === 'autonomy' ? 'high-autonomy' : 'owner', reason: preview.reason ?? null };
+      let stateChanged = false;
+      const meta = {
+        source: preview.kind === 'autonomy' ? 'high-autonomy' : (preview.kind === 'preset' ? `preset:${preview.preset}` : 'owner'),
+        reason: preview.reason ?? null,
+      };
       if (preview.kind === 'proposal-decision') {
         const proposal = next.proposals.find((item) => item.proposalId === preview.proposalId);
         if (!proposal) return fail('proposal-not-found');
@@ -697,70 +828,101 @@ export function createAuthorizationCenterService({
         proposal.items = clone(preview.response.proposal.items);
         proposal.status = preview.decision === 'approve' ? 'approved' : (preview.decision === 'reject' ? 'rejected' : 'deferred');
         proposal.note = preview.reason ?? null;
-        appendHistory(next, {
+        stateChanged = true;
+        historyEntries.push(appendHistory(next, {
           kind: 'decision', individualId: target.individual.individualId, channelKey: proposal.channelKey ?? null,
           action: 'proposal-decision', result: proposal.status, actor: 'owner', proposalId: proposal.proposalId,
           summary: `${proposal.items.length} item(s) ${proposal.status}`,
-        }, at);
+        }, at));
         if (preview.decision === 'approve') {
           for (const item of preview.planItems) {
+            if (!['create', 'update', 'reactivate', 'revoke'].includes(item.action ?? 'create')) {
+              skippedItems.push({ operation: item.operation, channelKey: item.channelKey ?? null, action: item.action ?? 'none', reason: item.actionReason ?? null, protected: item.protected === true });
+              continue;
+            }
             const result = applyRuleItem(next, item, target, { ...meta, source: proposal.source === 'agent' ? 'owner-approved-agent-proposal' : 'owner' }, at);
             if (result) {
-              appliedItems.push({ ...item, ruleId: result.rule.ruleId, action: result.action });
-              appendHistory(next, {
+              stateChanged = true;
+              appliedItems.push({ ...item, ruleId: result.rule.ruleId, planAction: item.action, action: result.action });
+              historyEntries.push(appendHistory(next, {
                 kind: 'execution', individualId: target.individual.individualId, channelKey: item.channelKey ?? null,
                 module: item.module, action: item.operation, result: 'rule-applied', actor: 'owner', ruleId: result.rule.ruleId,
                 proposalId: proposal.proposalId, summary: result.action,
-              }, at);
+              }, at));
             }
           }
         }
       } else if (preview.kind === 'autonomy') {
-        next.autonomy[target.individual.individualId] = preview.autonomy;
+        const previousPreference = normalizeAutonomy(read.state.autonomy[target.individual.individualId] ?? defaultAutonomy());
+        const desiredPreference = normalizeAutonomy(preview.autonomy);
+        const preferenceChanged = previousPreference.mode !== desiredPreference.mode
+          || JSON.stringify(previousPreference.items) !== JSON.stringify(desiredPreference.items);
+        if (preferenceChanged) {
+          next.autonomy[target.individual.individualId] = { ...desiredPreference, updatedAt: iso(at) };
+          stateChanged = true;
+        }
         for (const item of preview.planItems) {
+          if (!['create', 'update', 'reactivate', 'revoke'].includes(item.action ?? 'create')) {
+            skippedItems.push({ operation: item.operation, channelKey: item.channelKey ?? null, action: item.action ?? 'none', reason: item.actionReason ?? null, protected: item.protected === true, autonomyItem: item.autonomyItem ?? null });
+            continue;
+          }
           const result = applyRuleItem(next, item, target, { source: 'high-autonomy', reason: 'high-autonomy preference' }, at);
           if (result) {
-            appliedItems.push({ operation: item.operation, module: item.module, mode: item.mode, ruleId: result.rule.ruleId, action: result.action });
-            appendHistory(next, {
+            stateChanged = true;
+            appliedItems.push({ operation: item.operation, module: item.module, mode: item.mode, ruleId: result.rule.ruleId, planAction: item.action, action: result.action, autonomyItem: item.autonomyItem ?? null });
+            historyEntries.push(appendHistory(next, {
               kind: 'execution', individualId: target.individual.individualId, module: item.module, action: item.operation,
               result: result.action === 'revoked' ? 'rule-revoked' : 'rule-applied', actor: 'owner', ruleId: result.rule.ruleId,
-            }, at);
+            }, at));
           }
         }
-        appendHistory(next, {
-          kind: 'decision', individualId: target.individual.individualId, action: 'autonomy-preference',
-          result: preview.autonomy.mode === 'high' ? 'high-autonomy-enabled' : 'high-autonomy-off', actor: 'owner',
-          summary: `${Object.values(preview.autonomy.items).filter(Boolean).length} item(s) enabled`,
-        }, at);
+        if (preferenceChanged) {
+          stateChanged = true;
+          historyEntries.push(appendHistory(next, {
+            kind: 'decision', individualId: target.individual.individualId, action: 'autonomy-preference',
+            result: desiredPreference.mode === 'high' ? 'high-autonomy-enabled' : 'high-autonomy-off', actor: 'owner',
+            summary: `${Object.values(desiredPreference.items).filter(Boolean).length} item(s) enabled, ${appliedItems.length} rule(s) changed`,
+          }, at));
+        }
       } else {
         for (const item of preview.planItems) {
+          if (!['create', 'update', 'reactivate', 'revoke'].includes(item.action ?? 'create')) {
+            skippedItems.push({ operation: item.operation, channelKey: item.channelKey ?? null, action: item.action ?? 'none', reason: item.actionReason ?? null, protected: item.protected === true });
+            continue;
+          }
           const result = applyRuleItem(next, item, target, meta, at);
           if (!result) continue;
-          appliedItems.push({ ...item, ruleId: result.rule.ruleId, action: result.action });
-          appendHistory(next, {
+          stateChanged = true;
+          appliedItems.push({ ...item, ruleId: result.rule.ruleId, planAction: item.action, action: result.action });
+          historyEntries.push(appendHistory(next, {
             kind: 'decision', individualId: target.individual.individualId, channelKey: item.channelKey ?? null,
             module: item.module, action: item.operation, result: `rule-${result.mode}`, actor: 'owner', ruleId: result.rule.ruleId,
             summary: preview.kind === 'preset' ? `preset:${preview.preset}` : (preview.kind === 'wish' ? 'wish-confirmed' : 'rule-set'),
-          }, at);
+          }, at));
         }
         if (appliedItems.length > 0) {
-          appendHistory(next, {
+          if (preview.kind === 'preset') {
+            next.presets[target.individual.individualId] = { preset: preview.preset, updatedAt: iso(at) };
+          }
+          historyEntries.push(appendHistory(next, {
             kind: 'execution', individualId: target.individual.individualId,
             channelKey: appliedItems.length === 1 ? (appliedItems[0].channelKey ?? null) : null,
             module: appliedItems.length === 1 ? (appliedItems[0].module ?? null) : null,
             action: appliedItems.length === 1 ? appliedItems[0].operation : 'rules',
             result: 'applied', actor: 'owner', summary: `${appliedItems.length} rule(s) applied`,
-          }, at);
+          }, at));
         }
       }
-      next.revision += 1;
-      next.updatedAt = iso(at);
-      try { writeState(next); }
-      catch { return fail('authorization-persist-failed', { persisted: false, active: false }); }
+      if (stateChanged) {
+        next.revision += 1;
+        next.updatedAt = iso(at);
+        try { writeState(next); }
+        catch { return fail('authorization-persist-failed', { persisted: false, active: false }); }
+      }
       previews.delete(preview.previewId);
       const result = {
-        ok: true, changed: appliedItems.length > 0 || preview.kind === 'autonomy' || (preview.kind === 'proposal-decision' && preview.decision !== 'approve'),
-        kind: preview.kind, target: publicTarget(target), applied: appliedItems, revision: next.revision,
+        ok: true, changed: stateChanged,
+        kind: preview.kind, target: publicTarget(target), applied: appliedItems, skipped: skippedItems, revision: next.revision,
         history: historyEntries, persisted: true,
       };
       appliedPreviews.set(preview.previewId, clone(result));
@@ -785,7 +947,7 @@ export function createAuthorizationCenterService({
       }
       if (!rule) return fail('rule-not-found');
       if (rule.revokedAt) return { ok: true, changed: false, ruleId: rule.ruleId, revokedAt: rule.revokedAt, revision: next.revision };
-      rule.revokedAt = iso(at); rule.status = 'revoked'; rule.updatedAt = iso(at); rule.version = (rule.version ?? 0) + 1;
+      rule.revokedAt = iso(at); rule.revokedBy = 'owner'; rule.status = 'revoked'; rule.updatedAt = iso(at); rule.version = (rule.version ?? 0) + 1;
       appendHistory(next, {
         kind: 'decision', individualId: rule.individualId, channelKey: rule.channelKey ?? null,
         module: rule.module ?? null, action: rule.operation, result: 'revoked', actor: 'owner', ruleId: rule.ruleId,
@@ -877,6 +1039,156 @@ export function createAuthorizationCenterService({
     return await proposeInternal({ reason, items }, { workspaceId, sessionId, source: 'agent' });
   }
 
+  const ACTIVITY_OPERATIONS = {
+    A: (id) => id.startsWith('a.'),
+    F: (id) => id.startsWith('f.'),
+    'G-proactive': (id) => id === 'g.proactive.send',
+    'G-contact': (id) => id === 'g.contact.deliver',
+    H: (id) => id.startsWith('h.'),
+    J: (id) => id === 'j.learning.run',
+    life: (id) => id.startsWith('life.'),
+  };
+
+  function countPauseItems(items) {
+    const list = Array.isArray(items) ? items : [];
+    return {
+      paused: list.filter((item) => item.status === 'paused').length,
+      alreadyPaused: list.filter((item) => item.status === 'already-paused').length,
+      failed: list.filter((item) => item.status === 'failed').length,
+      unknown: list.filter((item) => item.status === 'unknown').length,
+      skipped: list.filter((item) => item.status === 'skipped' || item.status === 'not-applicable' || item.status === 'deferred').length,
+    };
+  }
+
+  function activityLocation(item, cat) {
+    const scope = item?.scope ?? 'installation';
+    if (isRecord(scope) && typeof scope.workspaceId === 'string' && typeof scope.sessionId === 'string') {
+      const channelKey = keyOf(scope.workspaceId, scope.sessionId);
+      const channel = cat.channels.find((entry) => channelKeyOf(entry) === channelKey) ?? null;
+      if (!channel || channel.status !== 'active') {
+        return {
+          attribution: 'unknown', scope: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+          channelKey, channelId: channel?.channelId ?? null, individualId: channel?.individualId ?? null,
+        };
+      }
+      return {
+        attribution: 'individual', scope: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+        channelKey, channelId: channel.channelId ?? null, individualId: channel.individualId ?? null,
+      };
+    }
+    if (scope === 'installation' || scope === null || scope === undefined) {
+      return { attribution: 'installation', scope: 'installation', channelKey: null, channelId: null, individualId: null };
+    }
+    return { attribution: 'unknown', scope: clone(scope), channelKey: null, channelId: null, individualId: null };
+  }
+
+  function centralRuleSnapshots(state, activity) {
+    const match = ACTIVITY_OPERATIONS[activity.module];
+    if (!match || !activity.individualId) return [];
+    return state.rules.filter((rule) => rule.individualId === activity.individualId
+      && !rule.revokedAt && match(rule.operation)
+      && (activity.channelKey
+        ? (!rule.channelKey || rule.channelKey === activity.channelKey)
+        : (activity.attribution === 'installation' ? !rule.channelKey : true)))
+      .map((rule) => ({
+        ruleId: rule.ruleId, operation: rule.operation, version: rule.version ?? 0,
+        mode: rule.mode, expiresAtUtcMs: rule.expiresAtUtcMs ?? null,
+      }));
+  }
+
+  function mergePauseActivity(state, item, { pauseId, at, cat }) {
+    if (item.status !== 'paused' && item.status !== 'already-paused') return null;
+    const key = typeof item.key === 'string' && item.key ? item.key : `${item.module ?? 'runtime'}:${item.status}`;
+    const location = activityLocation(item, cat);
+    const existing = state.activities[key] ?? null;
+    const existingOwned = existing?.owned === true;
+    const ownership = item.status === 'paused' || existingOwned;
+    const reason = { id: pauseId, at: iso(at) };
+    let activity;
+    if (existing && ownership) {
+      activity = existing;
+      if (item.status === 'paused') {
+        activity.preState = existing.preState === 'already-paused' && !existing.owned ? 'active' : existing.preState;
+        activity.owned = true;
+      }
+      if (!Array.isArray(activity.reasons)) activity.reasons = [];
+      if (!activity.reasons.some((entry) => entry.id === pauseId)) activity.reasons.push(reason);
+      activity.pausedVersion = item.versionAfter ?? activity.pausedVersion ?? null;
+      activity.lastError = null;
+      activity.updatedAt = iso(at);
+    } else if (existing && item.status === 'already-paused') {
+      activity = existing;
+      if (!Array.isArray(activity.reasons)) activity.reasons = [];
+      if (!activity.reasons.some((entry) => entry.id === pauseId)) activity.reasons.push(reason);
+      activity.updatedAt = iso(at);
+    } else {
+      activity = {
+        key, module: item.module ?? null, scope: item.scope ?? 'installation',
+        policyScope: item.policyScope ?? null, targetId: item.targetId ?? null,
+        ...location,
+        owned: item.status === 'paused',
+        preState: item.status === 'paused' ? 'active' : 'already-paused',
+        pausedVersion: item.versionAfter ?? null,
+        reasons: [reason],
+        authorization: [],
+        createdAt: iso(at), updatedAt: iso(at), lastError: null,
+      };
+      activity.authorization = centralRuleSnapshots(state, activity);
+    }
+    if (!Array.isArray(activity.authorization)) activity.authorization = centralRuleSnapshots(state, activity);
+    state.activities[key] = activity;
+    return activity;
+  }
+
+  function activityRuntimeItem(activity) {
+    return {
+      key: activity.key, module: activity.module, scope: clone(activity.scope),
+      policyScope: clone(activity.policyScope), targetId: activity.targetId ?? null,
+      status: 'paused', versionAfter: activity.pausedVersion ?? null,
+    };
+  }
+
+  function validateActivityResume(activity, state, cat, atMs) {
+    if (activity.attribution === 'unknown') return fail('activity-unknown-attribution');
+    if (activity.attribution === 'individual') {
+      const individual = cat.individuals.find((entry) => entry.individualId === activity.individualId) ?? null;
+      if (!individual) return fail('activity-individual-missing');
+      if (individual.status === 'archived') return fail('activity-individual-archived');
+      if (activity.channelKey) {
+        const channel = cat.channels.find((entry) => channelKeyOf(entry) === activity.channelKey) ?? null;
+        if (!channel || channel.status !== 'active' || channel.individualId !== activity.individualId
+          || (activity.channelId && channel.channelId !== activity.channelId)) {
+          return fail('activity-channel-changed');
+        }
+      }
+    }
+    const snapshots = Array.isArray(activity.authorization) ? activity.authorization : [];
+    for (const snapshot of snapshots) {
+      const rule = state.rules.find((entry) => entry.ruleId === snapshot.ruleId) ?? null;
+      if (!rule || rule.revokedAt) return fail('activity-authorization-revoked');
+      if ((rule.version ?? 0) !== snapshot.version || rule.mode !== snapshot.mode
+        || (rule.expiresAtUtcMs ?? null) !== (snapshot.expiresAtUtcMs ?? null)) {
+        return fail('activity-authorization-changed');
+      }
+      if (rule.mode === 'timed' && (!Number.isFinite(rule.expiresAtUtcMs) || rule.expiresAtUtcMs <= atMs)) {
+        return fail('activity-authorization-expired');
+      }
+    }
+    const snapshotIds = new Set(snapshots.map((entry) => entry.ruleId));
+    const match = ACTIVITY_OPERATIONS[activity.module];
+    if (match && activity.individualId) {
+      const relevant = state.rules.filter((rule) => rule.individualId === activity.individualId
+        && match(rule.operation)
+        && (activity.channelKey ? (!rule.channelKey || rule.channelKey === activity.channelKey) : true));
+      for (const rule of relevant) {
+        if (snapshotIds.has(rule.ruleId)) continue;
+        if (rule.revokedAt) return fail('activity-authorization-revoked');
+        if (rule.mode === 'forbid' || rule.mode === 'ask') return fail('activity-authorization-restricted');
+      }
+    }
+    return { ok: true };
+  }
+
   async function pause(payload = {}) {
     if (payload.confirm !== true) return fail('confirmation-required');
     const scope = payload.scope === 'global' ? 'global' : 'individual';
@@ -894,14 +1206,24 @@ export function createAuthorizationCenterService({
         individualId = target.individual.individualId;
         const existing = read.state.pauses?.individuals?.[individualId];
         if (existing?.active) {
-          return { ok: true, alreadyPaused: true, pauseId: existing.pauseId, scope, items: clone(existing.items ?? []), counts: clone(existing.counts ?? {}), revision: read.state.revision };
+          return {
+            ok: true, alreadyPaused: true, pauseId: existing.pauseId, scope, items: clone(existing.items ?? []),
+            counts: clone(existing.counts ?? {}), revision: read.state.revision, active: true,
+            partial: (existing.counts?.failed ?? 0) > 0 || (existing.counts?.unknown ?? 0) > 0,
+            retryAvailable: (existing.counts?.failed ?? 0) > 0 || (existing.counts?.unknown ?? 0) > 0,
+          };
         }
         scopes = target.channels.filter((channel) => channel.status === 'active')
           .map((channel) => ({ workspaceId: channel.workspaceId, sessionId: channel.sessionId }));
       } else {
         if (read.state.pauses?.global?.active) {
           const existing = read.state.pauses.global;
-          return { ok: true, alreadyPaused: true, pauseId: existing.pauseId, scope, items: clone(existing.items ?? []), counts: clone(existing.counts ?? {}), revision: read.state.revision };
+          return {
+            ok: true, alreadyPaused: true, pauseId: existing.pauseId, scope, items: clone(existing.items ?? []),
+            counts: clone(existing.counts ?? {}), revision: read.state.revision, active: true,
+            partial: (existing.counts?.failed ?? 0) > 0 || (existing.counts?.unknown ?? 0) > 0,
+            retryAvailable: (existing.counts?.failed ?? 0) > 0 || (existing.counts?.unknown ?? 0) > 0,
+          };
         }
         const seen = new Set();
         for (const channel of cat.channels) {
@@ -928,24 +1250,29 @@ export function createAuthorizationCenterService({
           items = [{ key: 'runtime', module: null, scope: scope === 'global' ? 'global' : 'individual', status: 'failed', reason: error?.code ?? 'pause-runtime-failed' }];
         }
       }
-      const pausedCount = items.filter((item) => item.status === 'paused' || item.status === 'already-paused').length;
-      const failedCount = items.filter((item) => item.status === 'failed').length;
-      const unknownCount = items.filter((item) => item.status === 'unknown').length;
-      const skippedCount = items.filter((item) => item.status === 'skipped' || item.status === 'not-applicable').length;
+      const counts = countPauseItems(items);
+      const pausedCount = counts.paused + counts.alreadyPaused;
+      const failedCount = counts.failed;
+      const unknownCount = counts.unknown;
+      const skippedCount = counts.skipped;
       const at = now();
       const pauseId = `pause_${crypto.randomUUID().slice(0, 12)}`;
       const record = {
         pauseId, scope, individualId, active: true, at: iso(at), items,
-        counts: { paused: pausedCount, failed: failedCount, unknown: unknownCount, skipped: skippedCount },
+        counts, scopes: clone(scopes), attempts: 0, lastRetryAt: null,
         modules: [...new Set(items.map((item) => item.module).filter(Boolean))],
       };
       const next = clone(read.state);
       if (!isRecord(next.pauses)) next.pauses = { global: null, individuals: {}, lastGlobal: null, lastIndividuals: {} };
       if (!isRecord(next.pauses.individuals)) next.pauses.individuals = {};
+      if (!isRecord(next.activities)) next.activities = {};
+      if (!Array.isArray(next.pendingResumes)) next.pendingResumes = [];
+      for (const item of items) mergePauseActivity(next, item, { pauseId, at, cat });
       if (scope === 'global') next.pauses.global = record;
       else next.pauses.individuals[individualId] = record;
       appendHistory(next, {
-        kind: 'decision', individualId, action: 'pause', result: 'paused', actor: 'owner', pauseId,
+        kind: 'decision', individualId, action: 'pause',
+        result: failedCount > 0 || unknownCount > 0 ? 'partial' : 'paused', actor: 'owner', pauseId,
         summary: `paused ${pausedCount}, failed ${failedCount}, unknown ${unknownCount}, skipped ${skippedCount}`,
       }, at);
       next.revision += 1; next.updatedAt = iso(at);
@@ -953,6 +1280,8 @@ export function createAuthorizationCenterService({
       return {
         ok: true, alreadyPaused: false, pauseId, scope, target: target ? publicTarget(target) : null,
         items, counts: record.counts, revision: next.revision, persisted: true, active: true,
+        partial: failedCount > 0 || unknownCount > 0,
+        retryAvailable: failedCount > 0 || unknownCount > 0,
         note: { zh: '暂停保留配置与数据；恢复只恢复仍具有效授权且原本在运行的活动，不会补跑错过的机会。', en: 'Pausing keeps configuration and data; resume only restores activities still valid and previously running, never replayed missed opportunities.' },
       };
     });
@@ -968,28 +1297,123 @@ export function createAuthorizationCenterService({
       const record = scope === 'global' ? next.pauses?.global : next.pauses?.individuals?.[payload.individualId];
       if (!record || !record.active) return fail('no-active-pause');
       if (typeof payload.pauseId === 'string' && payload.pauseId && payload.pauseId !== record.pauseId) return fail('pause-id-mismatch');
+      const cat = await readDirectory();
+      if (!cat.ok) return cat;
       if (scope === 'individual') {
-        const cat = await readDirectory();
-        if (!cat.ok) return cat;
         const target = await resolveTarget({ individualId: payload.individualId }, cat);
         if (!target.ok) return target;
         if (target.individual.status === 'archived') return fail('individual-archived');
       }
-      let results = [];
-      if (typeof resumeRuntime !== 'function') {
-        return fail('pause-runtime-unavailable', { persisted: false, active: true });
-      }
-      try {
-        const value = await resumeRuntime({ items: clone(record.items ?? []), scope, individualId: record.individualId ?? null });
-        results = Array.isArray(value?.items) ? value.items : [];
-      } catch (error) {
-        return fail('resume-runtime-failed', { reason: error?.code ?? 'resume-runtime-failed', active: true });
-      }
+      if (!isRecord(next.activities)) next.activities = {};
+      if (!Array.isArray(next.pendingResumes)) next.pendingResumes = [];
       const at = now();
+      const touched = [];
+      for (const [key, activity] of Object.entries(next.activities)) {
+        if (!Array.isArray(activity.reasons) || !activity.reasons.some((entry) => entry?.id === record.pauseId)) continue;
+        activity.reasons = activity.reasons.filter((entry) => entry?.id !== record.pauseId);
+        activity.updatedAt = iso(at);
+        touched.push(key);
+      }
+
+      // A record written by R0 has no per-activity ledger. Only a single
+      // active layer can be reconstructed safely; with multiple active layers
+      // the old record cannot prove ownership, so no automatic resume occurs.
+      const otherActiveLayers = (scope !== 'global' && next.pauses?.global?.active ? [next.pauses.global] : [])
+        .concat(Object.entries(next.pauses?.individuals ?? {}).filter(([id, entry]) => (scope === 'global' || id !== payload.individualId) && entry?.active).map(([, entry]) => entry));
+      const legacy = touched.length === 0 && (record.items ?? []).some((item) => item.status === 'paused' || item.status === 'already-paused');
+      const legacyResume = legacy && otherActiveLayers.length === 0;
+      if (legacy && !legacyResume) {
+        return fail('pause-state-requires-review', { persisted: false, active: true, reason: 'legacy-multi-layer-state' });
+      }
+      const results = [];
+      const held = [];
+      const skipped = [];
+      const eligible = [];
+      for (const key of touched) {
+        const activity = next.activities[key];
+        if (!activity) continue;
+        if (Array.isArray(activity.reasons) && activity.reasons.length > 0) {
+          held.push({
+            key, module: activity.module, scope: clone(activity.scope), targetId: activity.targetId ?? null,
+            status: 'held', reason: 'other-pause-reasons-active',
+            remainingReasons: activity.reasons.map((entry) => entry.id),
+          });
+          continue;
+        }
+        if (!activity.owned) {
+          delete next.activities[key];
+          skipped.push({ key, module: activity.module, scope: clone(activity.scope), targetId: activity.targetId ?? null, status: 'skipped', reason: 'pre-existing-pause-not-owned' });
+          continue;
+        }
+        const valid = validateActivityResume(activity, next, cat, at);
+        if (!valid.ok) {
+          delete next.activities[key];
+          skipped.push({ key, module: activity.module, scope: clone(activity.scope), targetId: activity.targetId ?? null, status: 'skipped', reason: valid.code });
+          continue;
+        }
+        eligible.push(activity);
+      }
+      if (eligible.length > 0 && typeof resumeRuntime !== 'function') {
+        return fail('pause-runtime-unavailable', { persisted: false, active: true, activeItems: eligible.length });
+      }
+      let runtimeResults = [];
+      if (legacyResume) {
+        if (typeof resumeRuntime !== 'function') return fail('pause-runtime-unavailable', { persisted: false, active: true });
+        try {
+          const value = await resumeRuntime({ items: clone(record.items ?? []), scope, individualId: record.individualId ?? null });
+          runtimeResults = Array.isArray(value?.items) ? value.items : [];
+        } catch (error) { return fail('resume-runtime-failed', { reason: error?.code ?? 'resume-runtime-failed', active: true }); }
+      } else if (eligible.length > 0) {
+        try {
+          const value = await resumeRuntime({ items: eligible.map(activityRuntimeItem), scope, individualId: record.individualId ?? null });
+          runtimeResults = Array.isArray(value?.items) ? value.items : [];
+        } catch (error) { return fail('resume-runtime-failed', { reason: error?.code ?? 'resume-runtime-failed', active: true }); }
+      }
+      const resultByKey = new Map(runtimeResults.map((item) => [item.key, item]));
+      let failedCount = 0;
+      let pendingCount = 0;
+      if (!legacyResume) {
+        for (const activity of eligible) {
+          const runtimeItem = resultByKey.get(activity.key) ?? { key: activity.key, module: activity.module, status: 'failed', reason: 'resume-result-missing' };
+          delete next.activities[activity.key];
+          if (runtimeItem.status === 'resumed') {
+            results.push({ ...runtimeItem, scope: runtimeItem.scope ?? clone(activity.scope) });
+          } else if (runtimeItem.status === 'failed' || runtimeItem.status === 'unknown') {
+            failedCount += 1;
+            pendingCount += 1;
+            const attempts = (activity.attempts ?? 0) + 1;
+            next.pendingResumes.push({
+              ...clone(activity), pauseId: record.pauseId, pauseScope: scope,
+              pauseIndividualId: record.individualId ?? null, failedAt: iso(at), lastError: runtimeItem.reason ?? 'resume-failed',
+              attempts, updatedAt: iso(at),
+            });
+            results.push({ ...runtimeItem, status: 'failed', reason: runtimeItem.reason ?? 'resume-failed', retryAvailable: true });
+          } else {
+            skipped.push({ ...runtimeItem, scope: runtimeItem.scope ?? clone(activity.scope), status: 'skipped', reason: runtimeItem.reason ?? 'not-resumed' });
+          }
+        }
+      } else {
+        results.push(...runtimeResults);
+        failedCount = runtimeResults.filter((item) => item.status === 'failed' || item.status === 'unknown').length;
+      }
+      // Items that were never pausable (or failed at pause time) keep their
+      // original skip/failure result in the resume report; they are not
+      // silently turned into successful stop records.
+      for (const item of record.items ?? []) {
+        if (item.status === 'paused' || item.status === 'already-paused') continue;
+        const already = [...results, ...held, ...skipped].some((entry) => entry.key === item.key);
+        if (already) continue;
+        skipped.push({ ...clone(item), status: 'skipped', reason: item.reason ?? 'not-paused-by-this-batch' });
+      }
+      const allItems = [...results, ...held, ...skipped];
       const resumedCount = results.filter((item) => item.status === 'resumed').length;
-      const failedCount = results.filter((item) => item.status === 'failed').length;
-      const skippedCount = results.filter((item) => item.status !== 'resumed' && item.status !== 'failed').length;
-      const finished = { ...record, active: false, resumedAt: iso(at), resumeResults: results, resumeCounts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount } };
+      const skippedCount = skipped.length;
+      const heldCount = held.length;
+      const finished = {
+        ...record, active: false, resumedAt: iso(at), resumeResults: allItems,
+        resumeCounts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount, held: heldCount },
+        attempts: (record.attempts ?? 0) + 1, lastRetryAt: iso(at),
+      };
       if (scope === 'global') {
         if (!isRecord(next.pauses)) next.pauses = { global: null, individuals: {}, lastGlobal: null, lastIndividuals: {} };
         next.pauses.global = null; next.pauses.lastGlobal = finished;
@@ -1001,16 +1425,178 @@ export function createAuthorizationCenterService({
         next.pauses.lastIndividuals[payload.individualId] = finished;
       }
       appendHistory(next, {
-        kind: 'decision', individualId: record.individualId ?? null, action: 'resume', result: 'resumed', actor: 'owner', pauseId: record.pauseId,
-        summary: `resumed ${resumedCount}, failed ${failedCount}, skipped ${skippedCount}`,
+        kind: 'decision', individualId: record.individualId ?? null, action: 'resume',
+        result: failedCount > 0 || pendingCount > 0 ? 'partial' : (heldCount > 0 ? 'held' : 'resumed'),
+        actor: 'owner', pauseId: record.pauseId,
+        summary: `resumed ${resumedCount}, failed ${failedCount}, skipped ${skippedCount}, held ${heldCount}`,
       }, at);
       next.revision += 1; next.updatedAt = iso(at);
       try { writeState(next); } catch { return fail('authorization-persist-failed', { persisted: false, active: true }); }
       return {
-        ok: true, pauseId: record.pauseId, scope, items: results,
-        counts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount },
-        partial: failedCount > 0, revision: next.revision, persisted: true, active: false,
-        note: { zh: '只恢复本次暂停且仍具有效授权、版本未变的活动；撤权、关闭或归档的项保持停止。', en: 'Only activities paused by this batch that still hold valid authorization at the same version are resumed; revoked, disabled or archived items stay stopped.' },
+        ok: true, pauseId: record.pauseId, scope, items: allItems,
+        counts: { resumed: resumedCount, failed: failedCount, skipped: skippedCount, held: heldCount },
+        partial: failedCount > 0, retryAvailable: pendingCount > 0, pendingRetries: pendingCount,
+        stillPaused: heldCount > 0, revision: next.revision, persisted: true, active: false,
+        note: { zh: '只解除这一层暂停并重新核实其他暂停层、归档、渠道归属、授权版本和有效期；仍有其他暂停原因的项保持停止，恢复失败项可重试，不补跑错过的事件。', en: 'Only this pause layer is released; other pause layers, archive state, channel ownership, authorization versions and expiry are re-checked. Items with another active reason stay stopped, failed resumes remain retryable, and missed events are not replayed.' },
+      };
+    });
+  }
+
+  async function retry(payload = {}) {
+    if (payload.confirm !== true) return fail('confirmation-required');
+    const scope = payload.scope === 'global' ? 'global' : 'individual';
+    return serialized(async () => {
+      const read = readState();
+      if (!read.ok) return read;
+      const cat = await readDirectory();
+      if (!cat.ok) return cat;
+      const individualId = scope === 'individual' ? payload.individualId : null;
+      if (scope === 'individual' && (typeof individualId !== 'string' || !individualId)) return fail('target-required');
+      const next = clone(read.state);
+      if (!isRecord(next.activities)) next.activities = {};
+      if (!Array.isArray(next.pendingResumes)) next.pendingResumes = [];
+      if (!isRecord(next.pauses)) next.pauses = { global: null, individuals: {}, lastGlobal: null, lastIndividuals: {} };
+      if (!isRecord(next.pauses.individuals)) next.pauses.individuals = {};
+      if (!isRecord(next.pauses.lastIndividuals)) next.pauses.lastIndividuals = {};
+      const active = scope === 'global' ? next.pauses.global : next.pauses.individuals?.[individualId];
+      const last = scope === 'global' ? next.pauses.lastGlobal : next.pauses.lastIndividuals?.[individualId];
+      const record = active?.active ? active : last;
+      if (!record || !record.pauseId) {
+        return { ok: true, nothingToRetry: true, scope, revision: next.revision, persisted: false };
+      }
+      if (typeof payload.pauseId === 'string' && payload.pauseId && payload.pauseId !== record.pauseId) return fail('pause-id-mismatch');
+      const at = now();
+      let changed = false;
+      let pauseRetry = null;
+      if (record.active) {
+        const unresolved = (record.items ?? []).filter((item) => item.status === 'failed' || item.status === 'unknown');
+        if (unresolved.length > 0) {
+          if (typeof pauseRuntime !== 'function') {
+            pauseRetry = { attempted: unresolved.length, ok: false, reason: 'pause-runtime-unavailable', items: unresolved.map((item) => ({ key: item.key, status: item.status, reason: item.reason ?? null })) };
+          } else {
+            try {
+              const value = await pauseRuntime({ scope, individualId: record.individualId ?? individualId, scopes: clone(record.scopes ?? []) });
+              const freshItems = Array.isArray(value?.items) ? value.items : [];
+              const fresh = new Map(freshItems.map((item) => [item.key, item]));
+              const retriedItems = [];
+              const existingKeys = new Set((record.items ?? []).map((item) => item.key));
+              const unmatchedKeys = new Set(unresolved.filter((entry) => !fresh.has(entry.key)).map((entry) => entry.key));
+              const adoptedFresh = freshItems.filter((entry) => !existingKeys.has(entry.key));
+              record.items = (record.items ?? []).filter((item) => !(unmatchedKeys.has(item.key) && freshItems.length > 0)).map((item) => {
+                if (item.status !== 'failed' && item.status !== 'unknown') return item;
+                const nextItem = {
+                  ...item,
+                  ...(fresh.get(item.key) ?? { key: item.key, module: item.module, status: 'unknown', reason: 'retry-result-missing' }),
+                  previousStatus: item.status,
+                };
+                retriedItems.push(nextItem);
+                if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
+                  mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
+                }
+                return nextItem;
+              });
+              for (const freshItem of adoptedFresh) {
+                const nextItem = { ...freshItem, previousStatus: 'unknown' };
+                record.items.push(nextItem);
+                retriedItems.push(nextItem);
+                if (nextItem.status === 'paused' || nextItem.status === 'already-paused') {
+                  mergePauseActivity(next, nextItem, { pauseId: record.pauseId, at, cat });
+                }
+              }
+              record.counts = countPauseItems(record.items);
+              record.attempts = (record.attempts ?? 0) + 1;
+              record.lastRetryAt = iso(at);
+              pauseRetry = { attempted: unresolved.length, ok: true, items: retriedItems.map((item) => ({ key: item.key, module: item.module, status: item.status, reason: item.reason ?? null })) };
+              changed = true;
+            } catch (error) {
+              pauseRetry = { attempted: unresolved.length, ok: false, reason: error?.code ?? 'pause-retry-failed', items: unresolved.map((item) => ({ key: item.key, status: item.status, reason: item.reason ?? null })) };
+            }
+          }
+        }
+      }
+      let pendingForRecord = next.pendingResumes.filter((entry) => entry.pauseId === record.pauseId
+        && entry.pauseScope === scope && (scope !== 'individual' || entry.pauseIndividualId === individualId));
+      const resumeRetry = { attempted: pendingForRecord.length, resumed: 0, failed: 0, skipped: 0, items: [] };
+      if (pendingForRecord.length > 0) {
+        const eligible = [];
+        for (const pending of pendingForRecord) {
+          const valid = validateActivityResume(pending, next, cat, at);
+          if (!valid.ok) {
+            next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
+            resumeRetry.skipped += 1;
+            resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'skipped', reason: valid.code });
+            changed = true;
+            continue;
+          }
+          eligible.push(pending);
+        }
+        if (eligible.length > 0) {
+          if (typeof resumeRuntime !== 'function') {
+            for (const pending of eligible) {
+              resumeRetry.failed += 1;
+              resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: 'pause-runtime-unavailable', retryAvailable: true });
+            }
+          } else {
+            try {
+              const value = await resumeRuntime({
+                items: eligible.map(activityRuntimeItem), scope,
+                individualId: scope === 'global' ? null : individualId,
+              });
+              const resultByKey = new Map((Array.isArray(value?.items) ? value.items : []).map((item) => [item.key, item]));
+              for (const pending of eligible) {
+                const valueItem = resultByKey.get(pending.key) ?? { key: pending.key, module: pending.module, status: 'failed', reason: 'resume-result-missing' };
+                if (valueItem.status === 'resumed') {
+                  next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
+                  resumeRetry.resumed += 1;
+                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'resumed' });
+                  changed = true;
+                } else if (valueItem.status === 'failed' || valueItem.status === 'unknown') {
+                  const target = next.pendingResumes.find((entry) => entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope);
+                  if (target) {
+                    target.attempts = (target.attempts ?? 0) + 1;
+                    target.lastError = valueItem.reason ?? 'resume-failed';
+                    target.updatedAt = iso(at);
+                    changed = true;
+                  }
+                  resumeRetry.failed += 1;
+                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: valueItem.reason ?? 'resume-failed', retryAvailable: true });
+                } else {
+                  next.pendingResumes = next.pendingResumes.filter((entry) => !(entry.pauseId === record.pauseId && entry.key === pending.key && entry.pauseScope === scope));
+                  resumeRetry.skipped += 1;
+                  resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'skipped', reason: valueItem.reason ?? 'not-resumed' });
+                  changed = true;
+                }
+              }
+            } catch (error) {
+              for (const pending of eligible) {
+                resumeRetry.failed += 1;
+                resumeRetry.items.push({ key: pending.key, module: pending.module, status: 'failed', reason: error?.code ?? 'resume-retry-failed', retryAvailable: true });
+              }
+            }
+          }
+        }
+      }
+      const remainingPending = next.pendingResumes.filter((entry) => entry.pauseId === record.pauseId
+        && entry.pauseScope === scope && (scope !== 'individual' || entry.pauseIndividualId === individualId));
+      const unresolvedAfter = record.active
+        ? (record.items ?? []).filter((item) => item.status === 'failed' || item.status === 'unknown').length
+        : 0;
+      const retryAvailable = remainingPending.length > 0 || unresolvedAfter > 0;
+      if (changed) {
+        appendHistory(next, {
+          kind: 'decision', individualId: record.individualId ?? null, action: 'retry',
+          result: retryAvailable ? 'partial' : 'completed', actor: 'owner', pauseId: record.pauseId,
+          summary: `pause retried ${pauseRetry?.attempted ?? 0}, resume retried ${resumeRetry.attempted}: resumed ${resumeRetry.resumed}, failed ${resumeRetry.failed}`,
+        }, at);
+        next.revision += 1; next.updatedAt = iso(at);
+        try { writeState(next); } catch { return fail('authorization-persist-failed', { persisted: false, retryAvailable: true }); }
+      }
+      return {
+        ok: true, scope, pauseId: record.pauseId, pauseRetry, resumeRetry,
+        counts: record.counts ?? null, remainingPending: remainingPending.length,
+        unresolvedPauseItems: unresolvedAfter, retryAvailable, partial: retryAvailable,
+        nothingToRetry: !pauseRetry && !resumeRetry.attempted, changed,
+        revision: next.revision, persisted: changed,
       };
     });
   }
@@ -1124,6 +1710,17 @@ export function createAuthorizationCenterService({
         } else moduleGrants = { ok: false, code: value?.code ?? 'module-grants-unavailable' };
       } catch { moduleGrants = { ok: false, code: 'module-grants-failed' }; }
     }
+    const pendingResumes = (state.pendingResumes ?? []).filter((entry) => entry.pauseScope === 'global'
+      || entry.pauseIndividualId === individualId);
+    const globalPauseRecord = state.pauses?.global?.active ? state.pauses.global : null;
+    const individualPauseRecord = state.pauses?.individuals?.[individualId]?.active ? state.pauses.individuals[individualId] : null;
+    const globalPending = pendingResumes.filter((entry) => entry.pauseScope === 'global');
+    const individualPending = pendingResumes.filter((entry) => entry.pauseIndividualId === individualId && entry.pauseScope === 'individual');
+    const pauseSummary = (record) => record ? ({
+      active: true, pauseId: record.pauseId, counts: record.counts,
+      items: clone(record.items ?? []), scopes: clone(record.scopes ?? []),
+      retryAvailable: (record.counts?.failed ?? 0) > 0 || (record.counts?.unknown ?? 0) > 0,
+    }) : { active: false };
     return {
       ...base, selectionRequired: false, target: publicTarget(target),
       rules: ruleViews,
@@ -1131,10 +1728,21 @@ export function createAuthorizationCenterService({
       autonomy: autonomyView(state.autonomy[individualId]),
       preset: state.presets?.[individualId]?.preset ?? 'custom',
       pause: {
-        global: state.pauses?.global?.active ? { active: true, pauseId: state.pauses.global.pauseId, counts: state.pauses.global.counts } : { active: false },
-        individual: state.pauses?.individuals?.[individualId]?.active
-          ? { active: true, pauseId: state.pauses.individuals[individualId].pauseId, counts: state.pauses.individuals[individualId].counts }
-          : { active: false },
+        global: pauseSummary(globalPauseRecord),
+        individual: pauseSummary(individualPauseRecord),
+        pendingResumes: clone(pendingResumes),
+        retry: {
+          global: {
+            available: Boolean(globalPauseRecord?.counts?.failed || globalPauseRecord?.counts?.unknown || globalPending.length),
+            pending: globalPending.length,
+            rpc: 'authorization.retry', payload: { scope: 'global', confirm: true },
+          },
+          individual: {
+            available: Boolean(individualPauseRecord?.counts?.failed || individualPauseRecord?.counts?.unknown || individualPending.length),
+            pending: individualPending.length,
+            rpc: 'authorization.retry', payload: { scope: 'individual', individualId, confirm: true },
+          },
+        },
       },
       pendingProposals,
       moduleGrants,
@@ -1313,7 +1921,7 @@ export function createAuthorizationCenterService({
   function dispose() { previews.clear(); appliedPreviews.clear(); }
 
   return {
-    view, preview, apply, propose, proposeFromSession, revoke, pause, resume, history, recordExecution, screenTool, checkOperation, explain,
+    view, preview, apply, propose, proposeFromSession, revoke, pause, resume, retry, history, recordExecution, screenTool, checkOperation, explain,
     dispose, statePath: absolutePath, loadFailure: () => loadFailure,
   };
 }

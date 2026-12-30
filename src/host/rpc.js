@@ -1223,7 +1223,8 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               handlers['authorization.propose'] = async (payload) => await center.propose(payload ?? {});
               handlers['authorization.revoke'] = async (payload) => await center.revoke(payload ?? {});
               handlers['authorization.pause'] = async (payload) => await center.pause(payload ?? {});
-              handlers['authorization.resume'] = async (payload) => await center.resume(payload ?? {});
+    handlers['authorization.resume'] = async (payload) => await center.resume(payload ?? {});
+    handlers['authorization.retry'] = async (payload) => await center.retry(payload ?? {});
               handlers['authorization.history'] = async (payload) => await center.history(payload ?? {});
               handlers['authorization.explain'] = async (payload) => await center.explain(payload ?? {});
             }

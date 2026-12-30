@@ -23,7 +23,7 @@
 - **Q620 补强**：维护窗口只计入评估时钟前已验证的记录；Web/CLI 与 Desktop 环境标签必须匹配。
 - **Q636 只读影响报告**：新增 `console.individualImpact` 与 `rebindPreview.individualImpact`，列出原/新目标、保留/待确认项与须重授权项，标记不搬迁数据、不改变授权或任务。
 - **V11 接线修复**：4.17 新入口从默认隐藏的 `overview-notes` 卡片移到总控台「当前个体与影响范围」之后；修复卡片渲染未传 `call`/`onRefresh` 与 `key` 含 `fetchedAt` 导致刷新重挂载丢状态的问题。
-- **验证**：全量检查 1078 项通过；真实隔离 Host 完成 V08（0.4.0-rc.1 / rc.2 候选与 4.16.1 基线、rc.2 4.16.1 被 engines 拒绝、timer 缺失降级）、V01/V07 升级往返、V10 同 Host 对照、V11 headless Edge 浏览器走查。真实 Desktop profile、真实模型、真实 QQ、真实审批弹窗、真实更新网络、非 Windows 与长期运行仍未验证。
+- **验证**：全量检查 1078 项通过；真实隔离 Host 按版本：0.4.0-rc.1 上完成 V08 主链、V01/V07 升级往返、V10 同 Host 对照、V11 headless Edge 浏览器走查与关闭 `timer` 的降级；0.4.0-rc.2 上只有 V08 主链（含 4.16.1 被 engines 拒绝的预期记录），未跑升级往返、性能或浏览器。真实 Desktop profile、真实模型、真实 QQ、真实审批弹窗、真实更新网络、非 Windows 与长期运行仍未验证。
 
 ### Not included
 

@@ -1259,7 +1259,22 @@ export function apply(ctx) {
   authorizationCenterService = createAuthorizationCenterService({
     statePath: path.join(changeHistoryDir, 'authorization-center.json'),
     now: () => Date.now(),
-    directory: async () => await consoleViewService.catalog(),
+    directory: async () => {
+      const catalog = await consoleViewService.catalog();
+      if (catalog?.ok && Array.isArray(catalog.channels) && sessionDirectoryService) {
+        for (const channel of catalog.channels) {
+          try {
+            const resolved = await sessionDirectoryService.resolve(channel.sessionId);
+            if (resolved?.ok) {
+              channel.sessionLabel = resolved.session.displayName ?? null;
+              channel.sessionLive = resolved.session.live === true;
+              channel.workspaceName = resolved.session.workspaceName ?? null;
+            }
+          } catch { /* names are optional */ }
+        }
+      }
+      return catalog;
+    },
     verifyChannel: verifyChannelForCenter,
     readModuleState: readCenterModuleState,
     readModuleGrants: readCenterModuleGrants,

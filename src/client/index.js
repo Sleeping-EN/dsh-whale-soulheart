@@ -13286,7 +13286,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return h('li', { key: id },
             h('div', null,
               individual.avatarImage ? h('img', { src: individual.avatarImage, alt: '', style: { width: '24px', height: '24px', objectFit: 'cover', verticalAlign: 'middle', marginRight: '6px' } }) : null,
-              `${individualDisplay417(individual, lang)} · ${L('短 ID', 'short id')} ${individual.shortId || id.slice(-6)} · ${individual.status === 'archived' ? L('已归档', 'archived') : L('有效', 'active')} · ${L(`${individual.viewCount ?? 0} 个总览 / ${individual.activeChannelCount ?? 0} 条活动渠道`, `${individual.viewCount ?? 0} overview(s) / ${individual.activeChannelCount ?? 0} active channel(s)`)}`),
+              `${individualDisplay417(individual, lang)} · ${L('序号', 'ordinal')} ${individual.ordinal ?? '—'} · ${L('短 ID', 'short id')} ${individual.shortId || id.slice(-6)} · ${individual.status === 'archived' ? L('已归档', 'archived') : L('有效', 'active')} · ${L(`${individual.viewCount ?? 0} 个总览 / ${individual.activeChannelCount ?? 0} 条活动渠道`, `${individual.viewCount ?? 0} overview(s) / ${individual.activeChannelCount ?? 0} active channel(s)`)}`),
             h('div', { className: 'soulheart-actions' },
               h('label', { className: 'soulheart-button soulheart-button-quiet', htmlFor: `soulheart-418-avatar-${id}` }, L('选择本地图片…', 'Choose local image…')),
               h('input', { id: `soulheart-418-avatar-${id}`, type: 'file', accept: 'image/png,image/jpeg,image/webp', style: { display: 'none' }, disabled: busy, onChange: (event) => { const file = event.target.files && event.target.files[0]; previewAvatar(id, file); event.target.value = ''; } }),
@@ -13364,7 +13364,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           }
         } catch (err) { setError(compatNote417(err?.code, lang) || (err instanceof Error ? err.message : String(err))); }
       }
-      React.useEffect(() => { void load(); }, [data?.fetchedAt, selectedId]);
+      React.useEffect(() => { void load(); }, [data, selectedId]);
       async function run(work) {
         if (busy) return;
         setBusy(true); setError(''); setMessage('');
@@ -13446,7 +13446,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-418-auth-channel' }, L('渠道范围', 'Channel scope')),
           h('select', { id: 'soulheart-418-auth-channel', value: channelPick, disabled: busy, onChange: (event) => { const next = event.target.value; setChannelPick(next); void load({ individualId: targetId, ...(next ? { channelKey: next } : {}) }); } },
             h('option', { value: '' }, L('全部渠道（个体级规则）', 'All channels (individual-level rule)')),
-            ...channels.map((channel) => h('option', { key: channel.channelKey, value: channel.channelKey }, `${channel.workspaceId} / ${channel.sessionId} · ${channel.status}`)))) : h('p', { className: 'soulheart-source-footnote' }, L('当前个体没有渠道绑定。会话/限时模式需先绑定渠道。', 'This individual has no channel binding. Session/timed rules need a bound channel first.')),
+            ...channels.map((channel) => h('option', { key: channel.channelKey, value: channel.channelKey }, `${channel.sessionLabel || channel.sessionId} · ${channel.workspaceName || channel.workspaceId} · ${channel.status}`)))) : h('p', { className: 'soulheart-source-footnote' }, L('当前个体没有渠道绑定。会话/限时模式需先绑定渠道。', 'This individual has no channel binding. Session/timed rules need a bound channel first.')),
         h('div', { className: 'soulheart-actions' },
           h('button', { type: 'button', id: 'soulheart-418-pause-global', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.pause', { scope: 'global', confirm: true }); ensure(result); await load(); const counts = result.counts || {}; return L(`全局暂停已提交：暂停/已暂停 ${counts.paused ?? 0}，失败 ${counts.failed ?? 0}，未知 ${counts.unknown ?? 0}，跳过 ${counts.skipped ?? 0}。配置与数据保留；恢复只恢复仍具有效授权且原本运行的活动。`, `Global pause submitted: paused ${counts.paused ?? 0}, failed ${counts.failed ?? 0}, unknown ${counts.unknown ?? 0}, skipped ${counts.skipped ?? 0}. Configuration and data stay; resume restores only activities still valid and previously running.`); }) }, L('一键暂停全部自主活动', 'Pause all autonomous activity')),
           pauseLedger.global?.active ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.resume', { scope: 'global', pauseId: pauseLedger.global.pauseId, confirm: true }); ensure(result); await load(); return L(`已尝试恢复：恢复 ${result.counts?.resumed ?? 0}，跳过 ${result.counts?.skipped ?? 0}，失败 ${result.counts?.failed ?? 0}。`, `Resume attempted: resumed ${result.counts?.resumed ?? 0}, skipped ${result.counts?.skipped ?? 0}, failed ${result.counts?.failed ?? 0}.`); }) }, L(`恢复全局暂停（${pauseLedger.global.pauseId || ''}）`, `Resume global pause (${pauseLedger.global.pauseId || ''})`)) : null,
@@ -13528,7 +13528,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
       }
-      React.useEffect(() => { void load(); }, [data?.fetchedAt]);
+      React.useEffect(() => { void load(); }, [data]);
       if (typeof call !== 'function') return null;
       const stageLabel = { installed: L('安装', 'Installed'), backgroundLoad: L('后台加载', 'Background load'), frontendRegistered: L('前端注册', 'Frontend registered'), sidebarVisible: L('侧栏可见', 'Sidebar visible'), mainPanelAvailable: L('主面板可用', 'Main panel available') };
       const statusText = (value) => value === 'ok' ? L('正常', 'ok') : value === 'failed' ? L('失败', 'failed') : L('未知', 'unknown');
@@ -13560,7 +13560,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         finally { setBusy(false); }
       }
-      React.useEffect(() => { void load(); }, [data?.fetchedAt]);
+      React.useEffect(() => { void load(); }, [data]);
       if (typeof call !== 'function') return null;
       const prompt = versions?.prompt ? (versions.prompt[lang] || versions.prompt.zh) : '';
       return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-versions' },
@@ -15117,7 +15117,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               sidebarObservation: sidebar ? sidebar.observation : 'dom-observation-unavailable',
               mainObservation: 'panel-rendered',
             });
-          }, [data?.fetchedAt]);
+          }, [data]);
 
           return h(SoulheartErrorBoundary, {
             onError: (err) => {
@@ -15146,12 +15146,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           }, SidebarIcon)),
           'soulheart.sidebar',
         );
-        const sidebarAfterInject = soulheartObserveSidebar();
         soulheartReportClientHealth(ctx, {
           frontendRegistered: true,
           mainPanelAvailable: null,
-          sidebarVisible: sidebarAfterInject ? sidebarAfterInject.visible : null,
-          sidebarObservation: sidebarAfterInject ? sidebarAfterInject.observation : 'dom-observation-unavailable',
+          sidebarVisible: null,
+          sidebarObservation: 'awaiting-render',
           mainObservation: 'awaiting-panel-render',
         });
       },

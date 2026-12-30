@@ -165,7 +165,7 @@ export function createSessionDirectoryService({
       row.nameConflict = row.nameSource !== 'short-id-fallback' && (nameCounts.get(row.displayName.toLowerCase()) ?? 0) > 1;
       const workspaceLabel = row.workspaceName ?? '未知工作区';
       const online = row.live ? '在线' : (row.persisted ? '离线/已持久化' : '不可用');
-      const needsShortId = row.nameConflict || row.nameSource === 'short-id-fallback';
+      const needsShortId = row.nameConflict || (row.nameSource === 'short-id-fallback' && row.displayName !== row.shortId);
       row.label = `${workspaceLabel} · ${row.displayName}${needsShortId ? ` · ${row.shortId}` : ''} · ${online}`;
     }
     rows.sort((a, b) => {

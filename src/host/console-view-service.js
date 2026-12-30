@@ -655,11 +655,12 @@ export function createConsoleViewService({
       }
     }
     const selection = selectionOf(state, summaries);
-    const individualRows = Object.values(state.fish).map((fish) => {
+    const individualRows = Object.values(state.fish).map((fish, index) => {
       const viewRows = Object.values(state.views).filter((view) => view.fishId === fish.fishId);
       const channelRows = Object.values(state.channels).filter((channel) => channel.individualId === fish.fishId);
       return {
         ...fishSummary(fish),
+        ordinal: index + 1,
         viewCount: viewRows.filter((view) => !view.removedAt).length,
         removedViewCount: viewRows.filter((view) => view.removedAt).length,
         channelCount: channelRows.length,

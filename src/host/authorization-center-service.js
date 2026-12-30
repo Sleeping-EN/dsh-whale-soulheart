@@ -185,6 +185,8 @@ export function createAuthorizationCenterService({
         channelKey: channelKeyOf(channel), channelId: channel.channelId ?? null,
         workspaceId: channel.workspaceId, sessionId: channel.sessionId,
         status: channel.status, individualId: channel.individualId,
+        sessionLabel: channel.sessionLabel ?? null, sessionLive: channel.sessionLive ?? null,
+        workspaceName: channel.workspaceName ?? null,
       })),
     };
   }

@@ -309,6 +309,23 @@ export function apply(ctx) {
   const personaService = createPersonaService({
     statePath: path.join(changeHistoryDir, 'persona', 'persona-state.json'),
     now: () => Date.now(),
+    verifyOwner: async (ownerId, target) => {
+      try {
+        const catalog = await consoleViewService.catalog();
+        if (!catalog?.ok) return { ok: false, code: 'owner-directory-unavailable' };
+        const individual = (catalog.individuals ?? []).find((item) => item.individualId === ownerId) ?? null;
+        if (!individual) return { ok: false, code: 'owner-missing' };
+        if (individual.status === 'archived') return { ok: false, code: 'owner-archived' };
+        if (target?.channelKey) {
+          const channel = (catalog.channels ?? []).find((item) => `${item.workspaceId}|${item.sessionId ?? ''}` === target.channelKey) ?? null;
+          if (!channel || channel.status !== 'active' || channel.individualId !== ownerId) return { ok: false, code: 'owner-channel-changed' };
+          if (target.channelId && channel.channelId !== target.channelId) return { ok: false, code: 'owner-channel-changed' };
+          if (target.channelRevision !== undefined && target.channelRevision !== null
+            && (channel.revision ?? null) !== target.channelRevision) return { ok: false, code: 'owner-channel-changed' };
+        }
+        return { ok: true };
+      } catch { return { ok: false, code: 'owner-check-failed' }; }
+    },
   });
   const consoleLayoutService = createConsoleLayoutService({
     layoutsPath: path.join(changeHistoryDir, 'console-layouts.json'),
@@ -414,6 +431,15 @@ export function apply(ctx) {
     viewsPath: consoleViewService.path,
     now: () => Date.now(),
   });
+  const resolvePersonaOwner = async (scope) => {
+    if (!scope || typeof scope.sessionId !== 'string' || !scope.sessionId) return { ok: false, code: 'scope-required' };
+    const resolved = individualConfigService.individualForSession(scope.sessionId);
+    if (!resolved.ok) return resolved;
+    if (typeof scope.workspaceId === 'string' && scope.workspaceId && resolved.workspaceId !== scope.workspaceId) {
+      return { ok: false, code: 'workspace-mismatch' };
+    }
+    return resolved;
+  };
   const individualTemplateService = createIndividualTemplateService({
     templatePath: path.join(changeHistoryDir, 'individual-config-templates.json'),
     configService: individualConfigService,
@@ -1051,6 +1077,7 @@ export function apply(ctx) {
   const continuityService = createContinuityService({
     statePath: path.join(changeHistoryDir, 'continuity-state.json'),
     persona: personaService, hMemory: hMemoryService,
+    resolvePersonaOwner,
     readReferences: continuityReferenceCandidates,
     getProvidedAdapters: async () => {
       try {
@@ -1073,6 +1100,7 @@ export function apply(ctx) {
     hMemory: hMemoryService, gProactive: gProactiveService, gContact: gContactService, autonomy: autonomyService,
     life: autonomousLifeService, jKnowledge: jKnowledgeService, continuity: continuityService,
     cMood: cMoodService, cMoodWorkspaces, dataService, probePrompt: () => promptProbe(),
+    resolvePersonaOwner,
   });
   const controlService = createControlService({
     consoleViews: consoleViewService,
@@ -1719,7 +1747,14 @@ export function apply(ctx) {
     });
     const disposeMoodTools = moodTools.register(toolTarget);
     scope.effect(() => () => disposeMoodTools(), 'soulheart.mood-tools');
-    const personaTools = createSoulheartPersonaTools({ ctx, personaService });
+  const personaTools = createSoulheartPersonaTools({
+    ctx, personaService,
+    resolveOwner: async (exec) => {
+      const sessionId = exec?.agent?.session?.id;
+      if (typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'session-required' };
+      return individualConfigService.individualForSession(sessionId);
+    },
+  });
     const disposePersonaTools = personaTools.register(toolTarget);
     scope.effect(() => () => disposePersonaTools(), 'soulheart.persona-tools');
     const diaryTools = createSoulheartFDiaryTools({ ctx, fDiary: fDiaryService, moodWorkspaces: cMoodWorkspaces });
@@ -1770,7 +1805,10 @@ export function apply(ctx) {
   ctx.inject(['systemPrompt'], (scope) => {
     const prompt = scope.systemPrompt ?? scope.get?.('systemPrompt');
     if (!prompt) return;
-    const bridge = attachPersonaPrompt(prompt, personaService, { isEnabled: () => !integrationService.isExitActive() });
+    const bridge = attachPersonaPrompt(prompt, personaService, {
+      isEnabled: () => !integrationService.isExitActive(),
+      resolveOwner: (sessionId) => individualConfigService.individualForSession(sessionId),
+    });
     if (!bridge.attached) return;
     promptProbe = async () => {
       try {
@@ -1779,8 +1817,12 @@ export function apply(ctx) {
         const sections = (assembly?.sections ?? []).filter((section) => section.name === 'soulheart.persona');
         const nonEmpty = sections.filter((section) => String(section.text ?? '').trim().length > 0);
         return {
-          available: true, injected: nonEmpty.length > 0, sectionCount: sections.length,
+          available: true, injected: false, sectionCount: sections.length,
           nonEmptySectionCount: nonEmpty.length,
+          registered: sections.length === 1,
+          emptyContextNoInjection: sections.length === 1 && nonEmpty.length === 0,
+          contextAware: true, currentTargetVerified: null,
+          reason: sections.length === 1 && nonEmpty.length === 0 ? 'empty-context-no-injection' : (sections.length !== 1 ? 'section-count-mismatch' : 'empty-context-leak'),
           markerCount: sections.reduce((count, section) => count + (String(section.text ?? '').match(/Soulheart 已确认的人设与表达/g) ?? []).length, 0),
         };
       } catch { return { available: true, injected: null, reason: 'assemble-failed' }; }

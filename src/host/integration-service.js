@@ -148,6 +148,7 @@ function planView(plan) {
   return {
     planId: plan.id, kind: plan.kind, origin: plan.origin ?? 'user', status: plan.status,
     workspaceId: plan.workspaceId, sessionId: plan.sessionId, contextAudience: plan.contextAudience ?? 'owner',
+    personaOwnerId: plan.personaOwnerId ?? null,
     title: plan.title, summary: plan.summary, createdAt: plan.createdAt, updatedAt: plan.updatedAt ?? null,
     expiresAt: plan.expiresAt ?? null,
     items: (plan.items ?? []).map(itemView),
@@ -190,6 +191,7 @@ export function createIntegrationService({
   dataService = null,
   exporters = {},
   probePrompt = null,
+  resolvePersonaOwner = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('integration statePath is required');
   const absolutePath = path.resolve(statePath);
@@ -304,10 +306,63 @@ export function createIntegrationService({
     } catch { return fail('routine-unavailable'); }
   }
 
-  async function readPersonaSnapshot() {
+  async function resolvePersonaScope(scope = null, { required = true } = {}) {
+    if (typeof resolvePersonaOwner !== 'function') return { ok: true, ownerId: null, target: null, resolverConfigured: false };
+    if (!scope) return required ? fail('persona-owner-unresolved') : { ok: true, ownerId: null, target: null, resolverConfigured: true };
+    try {
+      const resolved = await resolvePersonaOwner(scope);
+      if (!resolved || resolved.ok !== true) {
+        return required
+          ? { ok: false, code: resolved?.code ?? 'persona-owner-unresolved' }
+          : { ok: true, ownerId: null, target: null, resolverConfigured: true };
+      }
+      const ownerId = resolved.individualId ?? resolved.ownerId ?? null;
+      if (typeof ownerId !== 'string' || !ownerId) {
+        return required
+          ? { ok: false, code: 'persona-owner-unresolved' }
+          : { ok: true, ownerId: null, target: null, resolverConfigured: true };
+      }
+      const target = {
+        individualId: ownerId,
+        ...(typeof resolved.workspaceId === 'string' ? { workspaceId: resolved.workspaceId } : {}),
+        ...(typeof resolved.sessionId === 'string' ? { sessionId: resolved.sessionId } : {}),
+        ...(typeof resolved.channelKey === 'string' ? { channelKey: resolved.channelKey } : {}),
+        ...(resolved.channelId ? { channelId: resolved.channelId } : {}),
+        ...(resolved.channelRevision !== undefined && resolved.channelRevision !== null ? { channelRevision: resolved.channelRevision } : {}),
+      };
+      return { ok: true, ownerId, target, resolverConfigured: true };
+    } catch { return { ok: false, code: 'persona-owner-lookup-failed' }; }
+  }
+
+  function samePersonaTarget(left, right) {
+    const normalize = (value) => {
+      if (!value || typeof value !== 'object') return null;
+      const result = {};
+      for (const key of ['individualId', 'workspaceId', 'sessionId', 'channelKey', 'channelId', 'channelRevision']) {
+        if (value[key] !== undefined && value[key] !== null) result[key] = value[key];
+      }
+      return Object.keys(result).length > 0 ? result : null;
+    };
+    return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
+  }
+
+  async function verifyPlanPersonaOwner(plan, scope = null, { generation = true } = {}) {
+    if (!(plan?.items ?? []).some((item) => item.module === 'I')) return { ok: true, ownerId: null, target: null, resolverConfigured: typeof resolvePersonaOwner === 'function' };
+    const owner = await resolvePersonaScope(scope ?? planModuleScope(plan), { required: true });
+    if (!owner.ok) return owner;
+    if (owner.resolverConfigured) {
+      if (!plan.personaOwnerId || plan.personaOwnerId !== owner.ownerId) return fail('persona-owner-changed');
+      if (generation && (!plan.personaTarget || !samePersonaTarget(plan.personaTarget, owner.target))) return fail('persona-owner-target-changed');
+    }
+    return owner;
+  }
+
+  async function readPersonaSnapshot(scope = null) {
     if (!persona) return fail('persona-unavailable');
     try {
-      const view = await persona.view();
+      const resolved = await resolvePersonaScope(scope);
+      if (!resolved.ok) return fail(resolved.code);
+      const view = await persona.view(resolved.ownerId);
       if (!view?.ok) return fail(view?.code ?? 'persona-unavailable');
       return {
         ok: true, revision: view.revision ?? 0,
@@ -777,6 +832,8 @@ export function createIntegrationService({
       workspaceId: fields.scope.workspaceId,
       sessionId: fields.scope.sessionId,
       contextAudience: fields.scope.contextAudience,
+      personaOwnerId: fields.personaOwnerId ?? null,
+      personaTarget: fields.personaTarget ? clone(fields.personaTarget) : null,
       title: fields.title ?? 'Soulheart plan',
       summary: fields.summary ?? '',
       createdAt: iso(createdMs),
@@ -846,7 +903,16 @@ export function createIntegrationService({
           personaDiff: clone(built.personaDiff ?? []),
         };
       }
-      const plan = makePlan(draft, { kind, origin, scope: checkedScope, ...built });
+      let personaBinding = { ownerId: null, target: null };
+      if ((built.items ?? []).some((item) => item.module === 'I')) {
+        const personaOwner = await resolvePersonaScope(checkedScope, { required: true });
+        if (!personaOwner.ok) return personaOwner;
+        personaBinding = { ownerId: personaOwner.ownerId ?? null, target: personaOwner.target ?? null };
+      }
+      const plan = makePlan(draft, {
+        kind, origin, scope: checkedScope, ...built,
+        personaOwnerId: personaBinding.ownerId, personaTarget: personaBinding.target,
+      });
       trimPlans(draft);
       const saved = await commit(draft);
       if (!saved.ok) return saved;
@@ -1045,7 +1111,9 @@ export function createIntegrationService({
       return;
     }
     if (item.module === 'I') {
-      const current = await readPersonaSnapshot();
+      const personaOwner = await verifyPlanPersonaOwner(plan);
+      if (!personaOwner.ok) { item.status = 'needs-review'; item.error = personaOwner.code; return; }
+      const current = await readPersonaSnapshot(planModuleScope(plan));
       if (!current.ok) { item.status = 'needs-review'; item.error = current.code; return; }
       if (current.revision === item.baseRevision) { item.status = 'pending'; item.error = null; return; }
       if (personaTargetMatches(item, current)) {
@@ -1118,14 +1186,19 @@ export function createIntegrationService({
       return;
     }
     if (item.module === 'I') {
-      const before = await readPersonaSnapshot();
+      const personaScope = planModuleScope(plan);
+      const personaOwner = await verifyPlanPersonaOwner(plan, personaScope);
+      if (!personaOwner.ok) { item.status = 'failed'; item.error = personaOwner.code; return; }
+      const before = await readPersonaSnapshot(personaScope);
       if (!before.ok) { item.status = 'failed'; item.error = before.code; return; }
       if (before.revision !== item.baseRevision) { item.status = 'conflict'; item.error = 'source-changed'; return; }
       let preview;
       try {
         const personaAction = item.action === 'persona.preference-add'
           ? 'preference-add' : item.action === 'persona.source-add' ? 'source-add' : item.action;
-        preview = await persona.previewAction(personaAction, item.target, { entry: 'dashboard', actor: 'user' });
+        preview = await persona.previewAction(personaAction, item.target, {
+          entry: 'dashboard', actor: 'user', ownerId: personaOwner.ownerId, target: personaOwner.target,
+        });
       } catch { item.status = 'failed'; item.error = 'persona-preview-failed'; return; }
       if (!preview?.ok) { item.status = 'failed'; item.error = preview?.code ?? 'persona-preview-failed'; return; }
       const createdId = item.action === 'persona.preference-add'
@@ -1143,7 +1216,9 @@ export function createIntegrationService({
       try { await commitOrThrow(draft); } catch (error) { item.status = 'failed'; item.error = error.code; return; }
       let applied = null;
       try {
-        applied = await persona.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+        applied = await persona.applyPlanFromDashboard(preview.planId, {
+          confirmationToken: preview.confirmationToken, ownerId: personaOwner.ownerId, target: personaOwner.target,
+        });
       } catch { applied = null; }
       if (applied?.ok) {
         item.status = 'success';
@@ -1394,6 +1469,15 @@ export function createIntegrationService({
       if (plan.status === 'pending-owner' && plan.origin === 'agent-tool') {
         plan.ownerAcceptedAt = iso(now());
       }
+      const personaOwnerCheck = await verifyPlanPersonaOwner(plan, checkedScope);
+      if (!personaOwnerCheck.ok) {
+        if (plan.status === 'previewed' || plan.status === 'pending-owner') {
+          plan.status = 'invalidated';
+          plan.reason = personaOwnerCheck.code;
+          await commit(draft);
+        }
+        return personaOwnerCheck;
+      }
       const items = selectedItems(plan);
       if (items.length === 0) return fail('no-selected-items');
       plan.status = 'executing';
@@ -1525,7 +1609,7 @@ export function createIntegrationService({
     });
   }
 
-  async function inspectUndo(item, scope = null) {
+  async function inspectUndo(item, scope = null, plan = null) {
     if (item.status === 'reverted') return { status: 'already-reverted' };
     if (item.status !== 'success') return { status: 'not-applied', reason: `item-${item.status}` };
     if (item.module === 'A') {
@@ -1543,7 +1627,11 @@ export function createIntegrationService({
     }
     if (item.module === 'I') {
       if (!item.createdId) return { status: 'conflict', reason: 'undo-reference-missing' };
-      const current = await readPersonaSnapshot();
+      if (plan) {
+        const personaOwner = await verifyPlanPersonaOwner(plan, scope, { generation: false });
+        if (!personaOwner.ok) return { status: 'conflict', reason: personaOwner.code };
+      }
+      const current = await readPersonaSnapshot(scope);
       if (!current.ok) return { status: 'conflict', reason: current.code };
       if (!personaTargetMatches(item, current)) return { status: 'conflict', reason: 'item-changed-or-missing' };
       if (item.action === 'persona.source-add') {
@@ -1615,7 +1703,7 @@ export function createIntegrationService({
       if (!chosen.ok) return chosen;
       const rows = [];
       for (const item of chosen.items) {
-        const checked = await inspectUndo(item, checkedScope);
+        const checked = await inspectUndo(item, checkedScope, plan);
         rows.push({
           itemId: item.id, module: item.module, action: item.action, label: item.label, target: clone(item.target),
           status: checked.status, reason: checked.reason ?? null, preview: checked.preview ?? null,
@@ -1636,7 +1724,7 @@ export function createIntegrationService({
 
   async function undoItem(draft, plan, item, scope = null) {
     const effectiveScope = scope ?? planModuleScope(plan);
-    const checked = await inspectUndo(item, effectiveScope);
+    const checked = await inspectUndo(item, effectiveScope, plan);
     if (checked.status === 'conflict') return { itemId: item.id, status: 'conflict', reason: checked.reason };
     if (checked.status === 'already-reverted') return { itemId: item.id, status: 'already-reverted' };
     if (checked.status !== 'available') return { itemId: item.id, status: checked.status, reason: checked.reason ?? null };
@@ -1655,6 +1743,8 @@ export function createIntegrationService({
       return { itemId: item.id, status: 'conflict', reason };
     }
     if (item.module === 'I') {
+      const personaOwner = await verifyPlanPersonaOwner(plan, effectiveScope, { generation: false });
+      if (!personaOwner.ok) return { itemId: item.id, status: 'conflict', reason: personaOwner.code };
       let preview = null;
       try {
         const selectedAction = item.undo?.action
@@ -1664,7 +1754,7 @@ export function createIntegrationService({
         preview = await persona.previewAction(
           personaAction,
           { preferenceId: item.createdId, sourceId: item.createdId },
-          { entry: 'dashboard', actor: 'user' },
+          { entry: 'dashboard', actor: 'user', ownerId: personaOwner.ownerId, target: personaOwner.target },
         );
       } catch { preview = null; }
       if (!preview?.ok) {
@@ -1674,7 +1764,9 @@ export function createIntegrationService({
       }
       let applied = null;
       try {
-        applied = await persona.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+        applied = await persona.applyPlanFromDashboard(preview.planId, {
+          confirmationToken: preview.confirmationToken, ownerId: personaOwner.ownerId, target: personaOwner.target,
+        });
       } catch { applied = null; }
       if (applied?.ok) {
         item.status = 'reverted';
@@ -1802,12 +1894,19 @@ export function createIntegrationService({
         next.attempts = 0;
         return next;
       });
+      let personaBinding = { ownerId: null, target: null };
+      if (chosen.some((item) => item.module === 'I')) {
+        const personaOwner = await verifyPlanPersonaOwner(original, checkedScope, { generation: false });
+        if (!personaOwner.ok) return personaOwner;
+        personaBinding = { ownerId: personaOwner.ownerId ?? null, target: personaOwner.target ?? null };
+      }
       const plan = makePlan(draft, {
         kind: original.kind, origin: original.origin, scope: checkedScope,
         title: original.title, summary: original.summary, items,
         retained: original.retained, unauthorized: original.unauthorized, blocked: original.blocked,
         preset: original.preset, capabilityIds: original.capabilityIds, mode: original.mode,
         requestText: original.requestText,
+        personaOwnerId: personaBinding.ownerId, personaTarget: personaBinding.target,
       });
       trimPlans(draft);
       const saved = await commit(draft);
@@ -1904,7 +2003,7 @@ export function createIntegrationService({
       }
     }
     if (selected.capabilityIds.includes('persona')) {
-      const snapshot = await readPersonaSnapshot();
+      const snapshot = await readPersonaSnapshot(cleanScope(input.scope));
       if (!snapshot.ok) {
         blocked.push({ capability: 'persona', module: 'I', reason: snapshot.code });
       } else {
@@ -2039,9 +2138,9 @@ export function createIntegrationService({
     } catch { return { status: 'read-failed', reason: 'routine-view-failed' }; }
   }
 
-  async function scanPersona(allowed) {
+  async function scanPersona(allowed, scope = null) {
     if (!allowed) return { status: 'unauthorized', manualField: 'manualPersona' };
-    const snapshot = await readPersonaSnapshot();
+    const snapshot = await readPersonaSnapshot(scope);
     if (!snapshot.ok) return { status: 'read-failed', reason: snapshot.code };
     if (snapshot.sources.length === 0 && snapshot.preferences.length === 0) {
       return { status: 'empty', sources: [], preferences: [], revision: snapshot.revision };
@@ -2152,7 +2251,7 @@ export function createIntegrationService({
     const allowed = new Set(Array.isArray(allowedSources) ? allowedSources.filter((id) => typeof id === 'string') : []);
     const [legacyRhythm, personaResult, memory, schedules, preserved] = await Promise.all([
       scanLegacyRhythm(allowed.has('legacy-rhythm')),
-      scanPersona(allowed.has('persona')),
+      scanPersona(allowed.has('persona'), checkedScope),
       scanMemory(allowed.has('memory'), checkedScope),
       scanSchedules(allowed.has('schedules')),
       scanPreserved(allowed.has('preserved'), checkedScope),
@@ -2307,7 +2406,7 @@ export function createIntegrationService({
 
   async function buildAdoptionCandidate(input = {}) {
     const routineSnapshot = await readRoutineSnapshot();
-    const personaSnapshot = await readPersonaSnapshot();
+    const personaSnapshot = await readPersonaSnapshot(cleanScope(input.scope));
     const heartbeatView = await readHeartbeatView();
     const dataSnapshot = await readDataSnapshot();
     const items = [];
@@ -2506,7 +2605,7 @@ export function createIntegrationService({
       }
     }
     if (parsed.persona) {
-      const snapshot = await readPersonaSnapshot();
+      const snapshot = await readPersonaSnapshot(scope);
       if (!snapshot.ok) {
         blocked.push({ module: 'I', capability: 'persona', reason: snapshot.code });
       } else if (snapshot.preferences.some((preference) => preference.text === parsed.persona.text && preference.scope === parsed.persona.scope)) {
@@ -2607,7 +2706,7 @@ export function createIntegrationService({
       }
     }
     if (selected.includes('persona')) {
-      const snapshot = await readPersonaSnapshot();
+      const snapshot = await readPersonaSnapshot(scope);
       if (!snapshot.ok) blocked.push({ module: 'I', capability: 'persona', reason: snapshot.code });
       else {
         const value = text(input.preference?.text, 2000);
@@ -2697,7 +2796,7 @@ export function createIntegrationService({
         }));
         seen.add('A');
       } else if (type === 'persona.preference' && !seen.has('I')) {
-        const snapshot = await readPersonaSnapshot();
+        const snapshot = await readPersonaSnapshot(checkedScope);
         if (!snapshot.ok) return fail(snapshot.code);
         const value = text(raw.text, 2000);
         if (!value) return fail('persona-preference-text-required');
@@ -2723,12 +2822,19 @@ export function createIntegrationService({
       const loaded = await loadState();
       if (!loaded.ok) return loaded;
       const draft = clone(loaded.state);
+      let personaBinding = { ownerId: null, target: null };
+      if (items.some((item) => item.module === 'I')) {
+        const personaOwner = await resolvePersonaScope(checkedScope, { required: true });
+        if (!personaOwner.ok) return personaOwner;
+        personaBinding = { ownerId: personaOwner.ownerId ?? null, target: personaOwner.target ?? null };
+      }
       const plan = makePlan(draft, {
         kind: 'agent-proposal', origin: 'agent-tool', scope: checkedScope, status: 'pending-owner', expiresAtMs: null,
         title: text(input.title, 160) || { zh: 'Agent 的待确认提案', en: 'Agent proposal awaiting confirmation' },
         summary: rationale || agentPreference,
         items, agentPreference: agentPreference || null, alternatives,
         retained: [], unauthorized: wishUnauthorizedSummary(), blocked: [],
+        personaOwnerId: personaBinding.ownerId, personaTarget: personaBinding.target,
       });
       trimPlans(draft);
       const saved = await commit(draft);
@@ -3068,7 +3174,8 @@ export function createIntegrationService({
     } else push({ id: 'heartbeat', module: 'A', ok: false, status: 'unavailable', code: 'heartbeat-service-unavailable' });
     if (persona) {
       try {
-        const view = await persona.view();
+        const personaOwner = await resolvePersonaScope(scope);
+        const view = personaOwner.ok ? await persona.view(personaOwner.ownerId) : { ok: false, code: personaOwner.code };
         push({
           id: 'persona', module: 'I', ok: view?.ok === true,
           status: view?.ok ? ((view.hasContent === true || Boolean(String(view.effectivePrompt ?? '').trim())) ? 'ready' : 'empty') : 'unreadable',
@@ -3303,7 +3410,7 @@ export function createIntegrationService({
     for (const plan of plans) {
       const items = [];
       for (const item of plan.items.filter((entry) => entry.status === 'success')) {
-        const checked = await inspectUndo(item, scope);
+        const checked = await inspectUndo(item, scope, plan);
         items.push({
           itemId: item.id, action: item.action, status: checked.status,
           reason: checked.reason ?? null, preview: checked.preview ?? null,
@@ -3487,7 +3594,11 @@ export function createIntegrationService({
     if (routine) await collect('routine', () => routine.viewState());
     else errors.push({ id: 'routine', code: 'service-unavailable' });
     if (heartbeat) await collect('heartbeat', () => heartbeat.viewState());
-    if (persona) await collect('persona', () => persona.exportRedacted(), (value) => value.document ?? value);
+    if (persona) await collect('persona', async () => {
+      const personaOwner = await resolvePersonaScope(scope);
+      if (!personaOwner.ok) return fail(personaOwner.code);
+      return await persona.exportRedacted(personaOwner.ownerId);
+    }, (value) => value.document ?? value);
     if (fDiary) await collect('fDiary', () => fDiary.exportDiary({ ...scope, format: 'json' }), (value) => {
       try { return JSON.parse(value.content); } catch { return { content: value.content, count: value.count ?? null }; }
     });

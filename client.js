@@ -2031,7 +2031,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'console.card.overview-notes.desc': '旧版总览里的能力与边界说明。',
         'persona.loading': '正在读取人设配置…',
         'persona.title': '人设与表达',
-        'persona.subtitle': '先保护已有口吻，再经预览与确认修改。I 独立工作，不要求开启 A 或 H。',
+      'persona.subtitle': '基础人设属于具体个体；先核对操作对象，再经预览与确认修改。未绑定、冲突或归档时不会注入任何个体正文。I 独立工作，不要求开启 A 或 H。',
         'persona.hostTitle': '保存与宿主挂接',
         'persona.savedYes': '已保存',
         'persona.savedNo': '尚未保存',
@@ -2039,7 +2039,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'persona.attachedNo': '未挂接',
         'persona.verifiedYes': '已验证生效',
         'persona.verifiedNo': '未验证生效',
-        'persona.hostNote': '“已保存”只表示写入本插件数据；“已挂接”表示已向 Host systemPrompt 注册；“已验证生效”表示 Host 的 assemble 里恰好包含一次本段文本。',
+      'persona.hostNote': '“已保存”只表示写入本插件数据；“已挂接”表示已向 Host systemPrompt 注册；“空上下文不注入”只验证无目标时不泄漏，不代表每条会话都已生效。当前目标是否有可注入内容单独显示。',
         'persona.sourceTitle': '人设来源',
         'persona.sourceHint': '只使用你主动粘贴或导入的来源，不扫描其他文件。相同段落键按优先级选取高者；锁定段落不会被静默覆盖。',
         'persona.sourceEmpty': '还没有人设来源。也可以只用下面的偏好。',
@@ -2094,7 +2094,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'persona.actionError': '操作未成功：{code}',
         'persona.formError': '请填写名称和原文。',
         'persona.changedCount': '有 {count} 个未知状态。',
-        'persona.badge': 'I 独立可用',
+      'persona.badge': '个体基础人设 · 所有者管理',
         'persona.raisePriority': '提高优先级',
         'persona.lowerPriority': '降低优先级',
         'persona.importTitle': '导入预览',
@@ -2930,7 +2930,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'console.card.overview-notes.desc': 'The capability and boundary notes from the old overview.',
         'persona.loading': 'Reading persona configuration…',
         'persona.title': 'Persona & expression',
-        'persona.subtitle': 'Protect your existing voice first, then change it through preview and confirmation. I works on its own without A or H.',
+      'persona.subtitle': 'Base persona belongs to a specific individual. Check the target before preview and confirmation. An unbound, conflicting or archived target injects no individual text. I works on its own without A or H.',
         'persona.hostTitle': 'Saved and host attachment',
         'persona.savedYes': 'Saved',
         'persona.savedNo': 'Not saved',
@@ -2938,7 +2938,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'persona.attachedNo': 'Not attached',
         'persona.verifiedYes': 'Verified effective',
         'persona.verifiedNo': 'Not verified as effective',
-        'persona.hostNote': 'Saved only means written to this plugin’s own data; attached means registered with the Host systemPrompt; verified effective means the Host assemble contains exactly one copy of this text.',
+      'persona.hostNote': 'Saved only means written to this plugin’s own data; attached means registered with the Host systemPrompt; empty-context-no-injection only proves there is no leak without a target and does not claim every session is effective. Content available to the current target is reported separately.',
         'persona.sourceTitle': 'Persona sources',
         'persona.sourceHint': 'Only sources you paste or import are used; other files are never scanned. Sources sharing a section key compete by priority; locked content is never silently overwritten.',
         'persona.sourceEmpty': 'No persona sources yet. You can also use preferences only.',
@@ -2993,7 +2993,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'persona.actionError': 'Action failed: {code}',
         'persona.formError': 'Please provide a name and original text.',
         'persona.changedCount': '{count} unknown states.',
-        'persona.badge': 'I works alone',
+      'persona.badge': 'Individual base persona · owner management',
         'persona.raisePriority': 'Raise priority',
         'persona.lowerPriority': 'Lower priority',
         'persona.importTitle': 'Import preview',
@@ -6526,7 +6526,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       h(ChangeHistory, { t, changes: data.changes, historyWarning: data.historyWarning, historyWarnings: data.historyWarnings, call, onSnapshot })));
     }
 
-    function PersonaPanel({ t, lang, call }) {
+    function PersonaPanel({ t, lang, call, data }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const personaDirectory = data?.consoleDirectory ?? null;
+      const personaViews = Array.isArray(personaDirectory?.views) ? personaDirectory.views : [];
+      const personaViewId = data?.consoleContext?.viewId || data?.consoleResolution?.viewId || personaDirectory?.selection?.viewId || null;
+      const personaView = personaViews.find((view) => view.viewId === personaViewId) ?? null;
+      const personaIndividualId = personaView?.individualId || personaView?.fishId || data?.consoleContext?.individualId || null;
+      const personaIndividual = (personaDirectory?.individuals ?? []).find((item) => item.individualId === personaIndividualId) ?? null;
+      const personaChannel = (personaDirectory?.channels ?? []).find((channel) => channel.workspaceId === personaView?.target?.workspaceId
+        && channel.sessionId === personaView?.target?.sessionId) ?? null;
+      const personaChannelKey = personaChannel && personaChannel.status === 'active' && personaChannel.individualId === personaIndividualId
+        ? `${personaChannel.workspaceId}|${personaChannel.sessionId}` : null;
       const [view, setView] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
       const [busy, setBusy] = React.useState(false);
@@ -6541,23 +6552,42 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [sourceDraft, setSourceDraft] = React.useState({ label: '', key: '', scope: 'global', priority: '100', text: '' });
       const [preferenceText, setPreferenceText] = React.useState('');
       const [preferenceScope, setPreferenceScope] = React.useState('global');
+      const personaRequestSeq = React.useRef(0);
+      const personaOwnerRef = React.useRef(personaIndividualId);
+      personaOwnerRef.current = personaIndividualId;
+      const personaPayload = () => personaIndividualId
+        ? { individualId: personaIndividualId, ...(personaChannelKey ? { channelKey: personaChannelKey } : {}) } : null;
 
       async function load() {
+        const ownerAtStart = personaIndividualId;
+        const seq = ++personaRequestSeq.current;
         setLoading(true); setError('');
+        const payload = personaPayload();
+        if (!payload) { setView(null); setLoading(false); return; }
         try {
-          const value = await call('persona.view', {});
+          const value = await call('persona.view', payload);
+          if (seq !== personaRequestSeq.current || ownerAtStart !== personaOwnerRef.current) return;
           if (value?.ok !== true) { setView(null); setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
           setView(value);
         } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
         finally { setLoading(false); }
       }
-      React.useEffect(() => { load(); }, []);
+      React.useEffect(() => {
+        personaRequestSeq.current += 1;
+        setView(null); setPreview(null); setWish(null); setMessage(''); setError('');
+        setExportVisible(false); setExportText(''); setImportText('');
+        if (personaIndividualId) void load(); else setLoading(false);
+      }, [personaIndividualId, personaChannelKey]);
 
       async function review(action, input) {
         if (busy) return;
+        const ownerAtStart = personaIndividualId;
+        const payload = personaPayload();
+        if (!payload) { setError(L('请先选择操作对象。', 'Choose an individual first.')); return; }
         setBusy(true); setError(''); setMessage('');
         try {
-          const value = await call('persona.preview', { action, input });
+          const value = await call('persona.preview', { ...payload, action, input });
+          if (ownerAtStart !== personaOwnerRef.current) return;
           if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
           else setPreview(value);
         } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
@@ -6566,9 +6596,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       async function confirmPreview() {
         if (!preview || busy) return;
+        const ownerAtStart = personaIndividualId;
+        const payload = personaPayload();
+        if (!payload) return;
         setBusy(true); setError(''); setMessage('');
         try {
-          const value = await call('persona.apply', { planId: preview.planId, confirmationToken: preview.confirmationToken });
+          const value = await call('persona.apply', { ...payload, planId: preview.planId, confirmationToken: preview.confirmationToken });
+          if (ownerAtStart !== personaOwnerRef.current) return;
           if (value?.ok !== true) { setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
           setView(value.view); setPreview(null); setMessage(t('persona.applied')); setWish(null);
           if (value.view?.history && preview.action === 'source-add') setSourceDraft({ label: '', key: '', scope: 'global', priority: '100', text: '' });
@@ -6579,9 +6613,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       async function cancelPreview() {
         if (!preview || busy) return;
+        const payload = personaPayload();
+        if (!payload) return;
         setBusy(true); setError('');
         try {
-          const value = await call('persona.cancel', { planId: preview.planId });
+          const value = await call('persona.cancel', { ...payload, planId: preview.planId });
           if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
           else { setPreview(null); setMessage(''); }
         } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
@@ -6601,9 +6637,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       async function showExport() {
         if (busy) return;
+        const ownerAtStart = personaIndividualId;
+        const payload = personaPayload();
+        if (!payload) return;
         setBusy(true); setError('');
         try {
-          const value = await call('persona.export', {});
+          const value = await call('persona.export', payload);
+          if (ownerAtStart !== personaOwnerRef.current) return;
           if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
           else { setExportText(JSON.stringify(value.document, null, 2)); setExportVisible(true); }
         } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
@@ -6620,6 +6660,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const head = h('div', { className: 'soulheart-section-head' },
         h('h2', { className: 'soulheart-section-title' }, t('persona.title')),
         h('p', { className: 'soulheart-section-sub' }, t('persona.subtitle')));
+      if (!personaIndividualId) {
+        return h('div', panelProps, head,
+          h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('基础人设属于具体个体。请先在上方选择总览/个体，再管理其人设；当前未选择时不会读取任何鱼的人设正文。', 'Base persona belongs to a specific individual. Select an overview/individual above before managing it; with no target, no individual persona text is read.')),
+          h('button', { type: 'button', className: 'soulheart-button', onClick: load, disabled }, t('refresh')));
+      }
       if (loading) return h('div', panelProps, head, h('p', { className: 'soulheart-section-sub' }, t('persona.loading')));
       if (!view) {
         return h('div', panelProps, head,
@@ -6635,9 +6680,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const hostSection = h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('persona.hostTitle')),
+        h('p', { className: 'soulheart-card-help' }, L(`所有者管理：${personaIndividual?.label || personaIndividualId}。操作对象固定为这个个体；Agent 读取则只限当前合法绑定会话对应的同一个体。`, `Owner management: ${personaIndividual?.label || personaIndividualId}. Actions target this individual only; Agent reads are limited to the same individual resolved from the current valid bound session.`)),
+        h('p', { className: 'soulheart-source-footnote' }, `${L('操作对象', 'Owner')}：${personaIndividual?.label || personaIndividualId} · ${personaChannelKey || L('个体级（多个渠道）', 'individual-level (multiple channels)')} · ${L('生效范围', 'effective scope')}：${personaChannelKey ? L('当前渠道', 'current channel') : L('该个体所有已绑定渠道', 'all channels bound to this individual')}`),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, hasContent ? t('persona.savedYes') : t('persona.savedNo')),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, host.attached ? t('persona.attachedYes') : t('persona.attachedNo')),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block' } }, host.verified ? t('persona.verifiedYes') : t('persona.verifiedNo')),
+        h('p', { className: 'soulheart-source-footnote' }, L(`宿主注册：${host.attached ? '已注册' : '未注册'} · 空上下文不注入：${host.unboundNoInjection === true ? '已确认' : '未确认'} · 当前目标生效：${view.promptAvailable ? '有可注入内容' : '无可注入内容'}`, `Host registered: ${host.attached ? 'yes' : 'no'} · empty context does not inject: ${host.unboundNoInjection === true ? 'confirmed' : 'not confirmed'} · current target effective: ${view.promptAvailable ? 'has content' : 'no content'}`)),
         h('p', { className: 'soulheart-source-footnote' }, t('persona.hostNote')),
         host.reason ? h('p', { className: 'soulheart-card-help' }, String(host.reason)) : null);
 
@@ -6745,11 +6793,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('button', { type: 'button', className: 'soulheart-button', disabled, onClick: confirmPreview }, t('persona.confirm')),
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: cancelPreview }, t('persona.cancel')))) : null;
 
+      const migrationSection = view.migration?.needsAssignment ? h('section', { className: 'soulheart-source-card', id: 'soulheart-persona-unassigned' },
+        h('h3', { className: 'soulheart-source-title' }, L('未归属的旧人设来源', 'Unassigned legacy persona sources')),
+        h('p', { className: 'soulheart-migration-note' }, L(`有 ${view.migration.unassignedSources ?? 0} 个来源、${view.migration.unassignedPreferences ?? 0} 条长期偏好尚未确认归属。它们现在不会注入任何鱼。原文、锁定、优先级和历史都保留着；确认后只归属当前个体，不会复制给其他鱼。`, `${view.migration.unassignedSources ?? 0} source(s) and ${view.migration.unassignedPreferences ?? 0} preference(s) have no confirmed owner. They are not injected into any individual. Text, locks, priorities and history are preserved; confirmation assigns them only to this individual, never copies them to other fish.`)),
+        h('p', { className: 'soulheart-source-footnote' }, L('降级警告：旧版可能忽略归属字段，把这些来源重新按安装级挂接。降级前请暂停并备份。', 'Downgrade warning: older versions may ignore the owner field and attach these sources installation-wide again. Pause and back up before downgrading.')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-persona-assign-unassigned', className: 'soulheart-button', disabled: busy, onClick: () => review('assign-unassigned', {}) }, L('预览并确认归属给当前个体', 'Preview and assign to this individual')))) : null;
+
       return h('div', panelProps,
         head,
         ...lines,
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginBottom: '10px' } }, t('persona.badge')),
         previewCard,
+        migrationSection,
         hostSection,
         wishSection,
         preferencesSection,
@@ -16163,7 +16219,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                     : isJ
                       ? scoped('j', h(JKnowledgePanel, { t, lang, data, call, onRefresh }))
                   : isPersona
-                    ? h(PersonaPanel, { t, lang, call })
+                    ? h(PersonaPanel, { t, lang, call, data })
                   : isSource
                     ? h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot })
                     : h(Modules, { t, lang, data })));

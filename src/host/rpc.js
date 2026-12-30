@@ -303,16 +303,66 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               };
             }
             if (persona) {
-              handlers['persona.view'] = async () => await persona.view();
+              const personaTarget = async (payload) => {
+                const individualId = typeof payload?.individualId === 'string' && payload.individualId ? payload.individualId : null;
+                if (!individualId) return { ok: false, code: 'individual-required' };
+                if (!consoleViews || typeof consoleViews.catalog !== 'function') return { ok: false, code: 'owner-directory-unavailable' };
+                const catalog = await consoleViews.catalog();
+                if (!catalog?.ok) return { ok: false, code: 'owner-directory-unavailable' };
+                const individual = (catalog.individuals ?? []).find((item) => item.individualId === individualId) ?? null;
+                if (!individual) return { ok: false, code: 'individual-not-found' };
+                if (individual.status === 'archived') return { ok: false, code: 'individual-archived' };
+                let channel = null;
+                if (typeof payload?.channelKey === 'string' && payload.channelKey) {
+                  channel = (catalog.channels ?? []).find((item) => `${item.workspaceId}|${item.sessionId ?? ''}` === payload.channelKey) ?? null;
+                  if (!channel || channel.status !== 'active' || channel.individualId !== individualId) return { ok: false, code: 'channel-not-owned' };
+                }
+                return {
+                  ok: true, ownerId: individualId,
+                  target: {
+                    individualId,
+                    ...(channel ? {
+                      workspaceId: channel.workspaceId, sessionId: channel.sessionId,
+                      channelKey: `${channel.workspaceId}|${channel.sessionId ?? ''}`,
+                      channelId: channel.channelId ?? null,
+                      channelRevision: channel.revision ?? null,
+                    } : {}),
+                  },
+                };
+              };
+              const personaContext = async (payload) => {
+                const target = await personaTarget(payload);
+                if (!target.ok) return target;
+                return { ok: true, ownerId: target.ownerId, target: target.target };
+              };
+              handlers['persona.view'] = async (payload) => {
+                const target = await personaTarget(payload);
+                if (!target.ok) return target;
+                return await persona.view(target.ownerId);
+              };
               handlers['persona.wish'] = async (payload) => persona.summarizeWish(payload?.text);
-              handlers['persona.preview'] = async (payload) => await persona.previewAction(
-                payload?.action, payload?.input ?? {}, { entry: 'dashboard', actor: 'user' },
-              );
-              handlers['persona.apply'] = async (payload) => await persona.applyPlanFromDashboard(payload?.planId, {
-                confirmationToken: payload?.confirmationToken,
-              });
-              handlers['persona.cancel'] = async (payload) => persona.cancel(payload?.planId);
-              handlers['persona.export'] = async () => persona.exportRedacted();
+              handlers['persona.preview'] = async (payload) => {
+                const context = await personaContext(payload);
+                if (!context.ok) return context;
+                return await persona.previewAction(payload?.action, payload?.input ?? {}, { entry: 'dashboard', actor: 'user', ownerId: context.ownerId, target: context.target });
+              };
+              handlers['persona.apply'] = async (payload) => {
+                const context = await personaContext(payload);
+                if (!context.ok) return context;
+                return await persona.applyPlanFromDashboard(payload?.planId, {
+                  confirmationToken: payload?.confirmationToken, ownerId: context.ownerId, target: context.target,
+                });
+              };
+              handlers['persona.cancel'] = async (payload) => {
+                const context = await personaContext(payload);
+                if (!context.ok) return context;
+                return persona.cancel(payload?.planId, { ownerId: context.ownerId, target: context.target });
+              };
+              handlers['persona.export'] = async (payload) => {
+                const context = await personaContext(payload);
+                if (!context.ok) return context;
+                return persona.exportRedacted(context.ownerId);
+              };
             }
             if (fDiary) {
               const resolveScope = async (payload) => {

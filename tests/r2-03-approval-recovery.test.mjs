@@ -113,7 +113,10 @@ test('R2-03 I: rejected approval keeps the in-memory persona state unchanged; gr
     const approvals = [];
     let outcome = 'rejected';
     const ctx = { get(name) { return name === 'approval' ? { request: async (request) => { approvals.push(request); return outcome; } } : undefined; } };
-    const tools = createSoulheartPersonaTools({ ctx, personaService: service });
+    const tools = createSoulheartPersonaTools({
+      ctx, personaService: service,
+      resolveOwner: async (exec) => ({ ok: true, individualId: 'fish-i', channelKey: 'ws|session-i', channelId: 'ch-i' }),
+    });
     const byName = Object.fromEntries(tools.definitions.map((entry) => [entry.name, entry]));
     const exec = { agent: { id: 'agent-i', session: { id: 'session-i' } }, callId: 'call-i', signal: new AbortController().signal };
     const preview = await byName.soulheart_persona_preview.execute({ action: 'source-add', label: '口吻', key: 'tone', text: '平时简短。' }, exec);
@@ -125,7 +128,7 @@ test('R2-03 I: rejected approval keeps the in-memory persona state unchanged; gr
     assert.equal(denied.applied, false);
     assert.deepEqual(denied.affected, { module: 'I', object: 'persona-config', objectZh: 'I 人设配置', id: preview.planId });
     assert.equal(denied.manualEntry.available, true);
-    assert.equal((await service.view()).sources.length, 0, 'rejection leaves the in-memory persona state unchanged');
+    assert.equal((await service.view('fish-i')).sources.length, 0, 'rejection leaves the in-memory persona state unchanged');
     assert.equal(await fsp.stat(statePath).then(() => true).catch(() => false), false, 'rejection writes no persona state');
 
     outcome = 'allowed-once';
@@ -134,10 +137,10 @@ test('R2-03 I: rejected approval keeps the in-memory persona state unchanged; gr
     assert.equal(applied.view.sources.length, 1);
     const again = await byName.soulheart_persona_apply.execute({ planId: preview.planId }, exec);
     assert.equal(again.code, 'plan-not-found', 'the preview is consumed once');
-    assert.equal((await service.view()).sources.length, 1);
+    assert.equal((await service.view('fish-i')).sources.length, 1);
 
     const reloaded = createPersonaService({ statePath, now: () => Date.parse('2026-12-25T00:05:00Z') });
-    const read = await reloaded.view();
+    const read = await reloaded.view('fish-i');
     assert.equal(read.sources.length, 1);
     assert.equal(read.sources[0].text, '平时简短。');
   });

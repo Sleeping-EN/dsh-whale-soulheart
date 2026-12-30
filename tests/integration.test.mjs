@@ -29,15 +29,20 @@ function routineConfig(overrides = {}) {
   };
 }
 
-async function applyPersona(service, action, input) {
-  const preview = await service.previewAction(action, input, { entry: 'dashboard', actor: 'user' });
+async function applyPersona(service, action, input, ownerId = null) {
+  const ownerContext = ownerId
+    ? { entry: 'dashboard', actor: 'user', ownerId, target: { individualId: ownerId } }
+    : { entry: 'dashboard', actor: 'user' };
+  const preview = await service.previewAction(action, input, ownerContext);
   assert.equal(preview.ok, true, JSON.stringify(preview));
-  const applied = await service.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+  const applied = await service.applyPlanFromDashboard(preview.planId, {
+    confirmationToken: preview.confirmationToken, ...(ownerId ? { ownerId, target: { individualId: ownerId } } : {}),
+  });
   assert.equal(applied.ok, true, JSON.stringify(applied));
   return { preview, applied };
 }
 
-async function harness(t, { seedRoutine = true, legacy = null, heartbeat = null, autonomy = null, life = null, probePrompt = null } = {}) {
+async function harness(t, { seedRoutine = true, legacy = null, heartbeat = null, autonomy = null, life = null, probePrompt = null, resolvePersonaOwner = null } = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'soulheart-integration-'));
   let clock = T0;
   const nowNumber = () => clock;
@@ -67,7 +72,7 @@ async function harness(t, { seedRoutine = true, legacy = null, heartbeat = null,
   });
   const integration = createIntegrationService({
     statePath: path.join(dir, 'integration-state.json'), now: nowNumber,
-    routine, persona, dataService, fDiary, hMemory, gProactive, heartbeat, autonomy, life, probePrompt,
+    routine, persona, dataService, fDiary, hMemory, gProactive, heartbeat, autonomy, life, probePrompt, resolvePersonaOwner,
   });
   t.after(async () => { try { hMemory.close(); } catch {} await fsp.rm(dir, { recursive: true, force: true }); });
   return {
@@ -831,6 +836,7 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   const h = await harness(t, {
     seedRoutine: false, heartbeat: fakes.heartbeat, autonomy: fakes.autonomy, life: fakes.life,
     probePrompt: () => probeImpl(),
+    resolvePersonaOwner: async (scope) => ({ ok: true, individualId: 'fish-exit', workspaceId: scope?.workspaceId ?? SCOPE.workspaceId, sessionId: scope?.sessionId ?? SCOPE.sessionId, channelKey: `${SCOPE.workspaceId}|${SCOPE.sessionId}` }),
   });
   const { integration, scope } = h;
   h.snapshot.heartbeat = {
@@ -839,19 +845,20 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   h.snapshot.externalSentinel = { taskId: 'external-native-task', value: 'must survive' };
   await applyPersona(h.persona, 'source-add', {
     label: '要保留的旧人设', key: 'old-core', text: '旧人设核心保留，不因退出删除。', locked: true, priority: 800,
-  });
-  await applyPersona(h.persona, 'preference-add', { text: '旧偏好也保留。', scope: 'global' });
+  }, 'fish-exit');
+  await applyPersona(h.persona, 'preference-add', { text: '旧偏好也保留。', scope: 'global' }, 'fish-exit');
   await enableG(h);
 
   const sections = new Map();
   const promptService = {
     section(definition) { sections.set(definition.name, definition.text); return () => sections.delete(definition.name); },
-    async assemble() { return { sections: [...sections.entries()].map(([name, getter]) => ({ name, text: getter() })) }; },
+    async assemble(context = {}) { return { sections: [...sections.entries()].map(([name, getter]) => ({ name, text: getter(context) })) }; },
   };
-  const bridge = attachPersonaPrompt(promptService, h.persona, { isEnabled: () => !integration.isExitActive() });
+  const exitResolver = (sessionId) => sessionId === 'session-exit' ? { ok: true, individualId: 'fish-exit' } : { ok: false, code: 'channel-not-bound' };
+  const bridge = attachPersonaPrompt(promptService, h.persona, { isEnabled: () => !integration.isExitActive(), resolveOwner: exitResolver });
   assert.equal(bridge.attached, true);
   probeImpl = async () => {
-    const assembly = await promptService.assemble({});
+    const assembly = await promptService.assemble({ session: { id: 'session-exit' } });
     const matching = (assembly.sections ?? []).filter((section) => section.name === 'soulheart_persona');
     return { available: true, injected: matching.length > 0, sectionCount: matching.length };
   };
@@ -859,7 +866,7 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   assert.equal(probeName, 'soulheart.persona');
   // The real Host probe uses the same section name; this test reads the shared prompt argument and keeps its production name.
   probeImpl = async () => {
-    const assembly = await promptService.assemble({});
+    const assembly = await promptService.assemble({ session: { id: 'session-exit' } });
     const matching = (assembly.sections ?? []).filter((section) => section.name === 'soulheart.persona');
     return { available: true, injected: matching.some((section) => String(section.text).trim().length > 0), sectionCount: matching.length };
   };
@@ -875,7 +882,7 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   const adopted = await integration.planApply(adoption.plan.planId, { confirm: true, scope });
   assert.equal(adopted.ok, true, JSON.stringify(adopted));
   assert.equal((await h.readRoutine()).sleepAt, '22:30');
-  assert.equal((await h.persona.view()).preferences.some((preference) => preference.text === '接入后加入的新偏好。'), true);
+  assert.equal((await h.persona.view('fish-exit')).preferences.some((preference) => preference.text === '接入后加入的新偏好。'), true);
   const newDiary = await addDiary(h, '退出前新写的日记必须留下。');
   const newMemory = addMemory(h, '退出前新增的记忆必须留下。');
   assert.equal((await h.gProactive.submitShareCandidate(scope, {
@@ -922,7 +929,8 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   assert.equal(integration.isExitActive(), true);
   assert.equal((await probeImpl()).injected, false);
   assert.equal(fs.existsSync(h.configPath), false, 'restored adoption removes the A config it created');
-  const personaAfter = await h.persona.view();
+  const personaAfter = await h.persona.view('fish-exit');
+  assert.equal((await h.persona.view()).preferences.some((preference) => preference.text === '接入后加入的新偏好。'), false);
   assert.equal(personaAfter.preferences.some((preference) => preference.text === '接入后加入的新偏好。'), false);
   assert.equal(personaAfter.preferences.some((preference) => preference.text === '旧偏好也保留。'), true);
   assert.equal(personaAfter.sources.some((source) => source.label === '要保留的旧人设' && source.locked), true);
@@ -950,9 +958,9 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   const reloadedPrompt = {
     section(definition) { reopenedSections.set(definition.name, definition.text); return () => reopenedSections.delete(definition.name); },
   };
-  const reloadedBridge = attachPersonaPrompt(reloadedPrompt, h.persona, { isEnabled: () => !reloaded.isExitActive() });
+  const reloadedBridge = attachPersonaPrompt(reloadedPrompt, h.persona, { isEnabled: () => !reloaded.isExitActive(), resolveOwner: exitResolver });
   assert.equal(reloadedBridge.attached, true);
-  assert.equal(reopenedSections.get('soulheart.persona')(), '', 'old persona must not return merely because the plugin reloaded/reinstalled');
+  assert.equal(reopenedSections.get('soulheart.persona')({ session: { id: 'session-exit' } }), '', 'old persona must not return merely because the plugin reloaded/reinstalled');
   const blockedNewPlan = await reloaded.onboardingPlan({ presetId: 'minimal', timeZone: ZONE, scope });
   assert.equal(blockedNewPlan.code, 'exit-active');
   const idempotentExit = await reloaded.exitApply({ scope, confirm: true });
@@ -962,7 +970,7 @@ test('Q445–Q450 / V08–V09: exit preview/export, stop injection and owned act
   assert.equal(resumed.ok, true);
   assert.equal(resumed.restoredGrants, false);
   assert.equal(reloaded.isExitActive(), false);
-  assert.match(reopenedSections.get('soulheart.persona')(), /旧人设核心保留/);
+  assert.match(reopenedSections.get('soulheart.persona')({ session: { id: 'session-exit' } }), /旧人设核心保留/);
   assert.equal((await h.gProactive.view(scope)).phase, 'stopped', 'resuming the guide does not restore revoked G');
   assert.equal(fakes.snapshot().heartbeat.phase, 'off');
   reloadedBridge.dispose();

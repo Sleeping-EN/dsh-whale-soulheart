@@ -96,6 +96,7 @@ function baselineView(baseline, includeItems = true) {
     sessionId: baseline.sessionId, contextAudience: baseline.contextAudience, label: baseline.label,
     version: baseline.version, previousBaselineId: baseline.previousBaselineId ?? null,
     status: baseline.status, authorizations: baseline.authorizations,
+    personaOwnerId: baseline.personaOwnerId ?? null,
     revision: baseline.revision, createdAt: baseline.createdAt, updatedAt: baseline.updatedAt,
     confirmedAt: baseline.confirmedAt, timelineEnabled: baseline.timelineEnabled === true,
     timeline: clone(baseline.timeline ?? []), itemCount: baseline.items.length,
@@ -207,6 +208,7 @@ function planSummary(plan) {
 
 export function createContinuityService({
   statePath, persona = null, hMemory = null, readReferences = null, getProvidedAdapters = null,
+  resolvePersonaOwner = null,
   appVersion = '4.11.0', now = () => Date.now(), planTtlMs = CONTINUITY_PLAN_TTL_MS,
   randomToken = makeToken, faults = null,
 } = {}) {
@@ -216,6 +218,58 @@ export function createContinuityService({
   const usedPlans = new Map();
   let queue = Promise.resolve();
   let closed = false;
+
+  async function resolvePersonaScope(scope, { required = false } = {}) {
+    if (typeof resolvePersonaOwner !== 'function') return { ok: true, ownerId: null, target: null, resolverConfigured: false };
+    const workspaceId = text(scope?.workspaceId, 200);
+    const sessionId = text(scope?.sessionId, 200);
+    const contextAudience = text(scope?.contextAudience, 160);
+    if (!sessionId) return required ? fail('persona-owner-unresolved') : { ok: true, ownerId: null, target: null, resolverConfigured: true };
+    try {
+      const resolved = await resolvePersonaOwner({ workspaceId, sessionId, contextAudience });
+      if (!resolved || resolved.ok !== true) {
+        return required
+          ? fail(resolved?.code ?? 'persona-owner-unresolved')
+          : { ok: true, ownerId: null, target: null, resolverConfigured: true, reason: resolved?.code ?? 'persona-owner-unresolved' };
+      }
+      const ownerId = typeof resolved.individualId === 'string' && resolved.individualId ? resolved.individualId
+        : typeof resolved.ownerId === 'string' && resolved.ownerId ? resolved.ownerId : null;
+      if (!ownerId) return required ? fail('persona-owner-unresolved') : { ok: true, ownerId: null, target: null, resolverConfigured: true };
+      const target = {
+        individualId: ownerId,
+        ...(typeof resolved.workspaceId === 'string' && resolved.workspaceId ? { workspaceId: resolved.workspaceId } : workspaceId ? { workspaceId } : {}),
+        ...(typeof resolved.sessionId === 'string' && resolved.sessionId ? { sessionId: resolved.sessionId } : { sessionId }),
+        ...(typeof resolved.channelKey === 'string' && resolved.channelKey ? { channelKey: resolved.channelKey } : {}),
+        ...(resolved.channelId ? { channelId: resolved.channelId } : {}),
+        ...(resolved.channelRevision !== undefined && resolved.channelRevision !== null ? { channelRevision: resolved.channelRevision } : {}),
+      };
+      return { ok: true, ownerId, target, resolverConfigured: true };
+    } catch { return fail('persona-owner-lookup-failed'); }
+  }
+
+  function samePersonaTarget(left, right) {
+    const normalize = (value) => {
+      if (!value || typeof value !== 'object') return null;
+      const result = {};
+      for (const key of ['individualId', 'workspaceId', 'sessionId', 'channelKey', 'channelId', 'channelRevision']) {
+        if (value[key] !== undefined && value[key] !== null) result[key] = value[key];
+      }
+      return Object.keys(result).length > 0 ? result : null;
+    };
+    return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
+  }
+
+  async function adaptationPersonaOwner(adaptation, { required = false, generation = true } = {}) {
+    const owner = await resolvePersonaScope({
+      workspaceId: adaptation?.workspaceId, sessionId: adaptation?.sessionId, contextAudience: adaptation?.contextAudience,
+    }, { required });
+    if (!owner.ok) return owner;
+    if (required && owner.resolverConfigured) {
+      if (!adaptation?.personaOwnerId || adaptation.personaOwnerId !== owner.ownerId) return fail('persona-owner-changed');
+      if (generation && (!adaptation?.personaTarget || !samePersonaTarget(adaptation.personaTarget, owner.target))) return fail('persona-owner-target-changed');
+    }
+    return owner;
+  }
 
   async function readState() {
     let raw;
@@ -348,9 +402,12 @@ export function createContinuityService({
 
     let personaView = null;
     let hRows = null;
+    let personaOwner = { ok: true, ownerId: null, target: null, resolverConfigured: false };
     if (sourceGroups.includes('I')) {
       if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
-      personaView = await persona.view();
+      personaOwner = await resolvePersonaScope({ workspaceId, sessionId, contextAudience }, { required: true });
+      if (!personaOwner.ok) return personaOwner;
+      personaView = await persona.view(personaOwner.ownerId);
       if (!personaView?.ok) return fail(personaView?.code ?? 'persona-unavailable');
       const built = buildContinuityItemsFromPersona(personaView, input, context, selection);
       if (!built.ok) return fail(built.code);
@@ -382,6 +439,7 @@ export function createContinuityService({
         id: baselineId, individualId, workspaceId, sessionId, contextAudience, label: baselineLabel, version,
         previousBaselineId: previous?.id ?? null, authorizations: authorize, timelineEnabled,
         timeline: timeline.entries,
+        personaOwnerId: personaOwner.ownerId ?? null, personaTarget: clone(personaOwner.target ?? null),
       },
       items, skipped, sourceGroups, authorize,
     }, state.revision);
@@ -1093,6 +1151,7 @@ export function createContinuityService({
       format: CONTINUITY_SNAPSHOT_FORMAT, schemaVersion: CONTINUITY_SCHEMA_VERSION,
       snapshotId: makeId('snap'), title: text(input.title, 200) || `${baseline.label} v${baseline.version}`,
       individualId: baseline.individualId, baselineId: baseline.id, baselineRevision: baseline.revision,
+      personaOwnerId: baseline.personaOwnerId ?? null,
       workspaceId: baseline.workspaceId, sourceVersion: appVersion, createdAt,
       status: 'pending-confirmation', imported: false, verification: 'same-store',
       originStoreId: state.storeId ?? null,
@@ -1467,14 +1526,26 @@ export function createContinuityService({
   function hRowsDigest(rows) {
     return continuitySha256(continuityCanonicalJson(rows?.items ?? []));
   }
-  async function targetState(input, snapshot) {
+  async function targetState(input, snapshot, ownerResult = null) {
     const workspaceId = text(input.workspaceId, 200) || snapshot.workspaceId || '';
     const contextAudience = text(input.contextAudience, 160);
     if (!workspaceId || !contextAudience) return fail('scope-required');
     const sessionId = text(input.sessionId, 200) || null;
     if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
-    const personaView = await persona.view();
-    if (!personaView?.ok) return fail(personaView?.code ?? 'persona-unavailable');
+    const personaOwner = ownerResult ?? await resolvePersonaScope(
+      { workspaceId, sessionId, contextAudience },
+      { required: input.personaOwnerRequired === true },
+    );
+    if (!personaOwner.ok) return personaOwner;
+    let personaView = null;
+    let personaRevision = null;
+    let personaHash = null;
+    if (personaOwner.ownerId || !personaOwner.resolverConfigured) {
+      personaView = await persona.view(personaOwner.ownerId);
+      if (!personaView?.ok) return fail(personaView?.code ?? 'persona-unavailable');
+      personaRevision = personaView.revision ?? 0;
+      personaHash = personaContentDigest(personaView);
+    }
     let hRows = null;
     if (hMemory && typeof hMemory.continuityCandidates === 'function') {
       hRows = hMemory.continuityCandidates({ workspaceId, contextAudience });
@@ -1482,8 +1553,8 @@ export function createContinuityService({
     }
     return {
       ok: true, workspaceId, sessionId, contextAudience, personaView, hRows,
-      personaRevision: personaView.revision ?? 0,
-      personaHash: personaContentDigest(personaView),
+      personaOwnerId: personaOwner.ownerId ?? null, personaTarget: clone(personaOwner.target ?? null),
+      personaRevision, personaHash,
       hDigest: hRows ? hRowsDigest(hRows) : null,
     };
   }
@@ -1588,14 +1659,20 @@ export function createContinuityService({
     } else if (input.authorizeApply !== true) {
       return fail('authorization-required', { missing: ['apply'] });
     }
-    const target = await targetState({ ...input, workspaceId, contextAudience }, snapshot);
-    if (!target.ok) return target;
-    const retentionMode = CONTINUITY_RETENTION_MODES.includes(input.retentionMode) ? input.retentionMode : 'balanced';
-    const retentionPolicy = continuityRetentionPolicy(retentionMode);
     const skipSet = new Set(optionArray(input.skipItemIds) ?? []);
     const selectedIds = optionArray(input.selectedItemIds);
     const selectedSet = selectedIds === null ? null : new Set(selectedIds);
     const selectionExplicit = selectedSet !== null;
+    const personaSelected = snapshot.items.some((entry) => entry.group !== 'experience' && (!selectedSet || selectedSet.has(entry.sourceItemId)));
+    const personaOwner = await resolvePersonaScope(
+      { workspaceId, sessionId: text(input.sessionId, 200), contextAudience },
+      { required: personaSelected },
+    );
+    if (!personaOwner.ok) return personaOwner;
+    const target = await targetState({ ...input, workspaceId, contextAudience, personaOwnerRequired: personaSelected }, snapshot, personaOwner);
+    if (!target.ok) return target;
+    const retentionMode = CONTINUITY_RETENTION_MODES.includes(input.retentionMode) ? input.retentionMode : 'balanced';
+    const retentionPolicy = continuityRetentionPolicy(retentionMode);
     const acknowledged = new Set(optionArray(input.acknowledgeUnverifiedItemIds) ?? []);
     const effects = [];
     const outcomes = [];
@@ -1701,6 +1778,8 @@ export function createContinuityService({
       readyToApply: conflicts.length === 0 && effects.length > 0,
       noChanges: effects.length === 0,
       targetCheck: { personaRevision: target.personaRevision, personaHash: target.personaHash, hDigest: target.hDigest },
+      personaOwnerId: target.personaOwnerId ?? null, personaTarget: clone(target.personaTarget ?? null),
+      personaOwnerRequired: personaSelected,
       authorizeApply: input.authorizeApply === true,
     };
     return { ok: true, planData, target };
@@ -1745,7 +1824,11 @@ export function createContinuityService({
     const targetScope = { workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience };
     if (effect.type === 'i-source') {
       if (!persona || typeof persona.previewAction !== 'function') return fail('persona-unavailable');
-      const pv = await persona.view();
+      const personaOwner = await adaptationPersonaOwner(adaptation, { required: true });
+      if (!personaOwner.ok) return personaOwner;
+      const ownerId = personaOwner.ownerId ?? null;
+      const ownerTarget = personaOwner.target ?? null;
+      const pv = await persona.view(ownerId);
       if (!pv?.ok) return fail(pv?.code ?? 'persona-unavailable');
       const generated = pv.sources.find((source) => source.key === effect.generatedKey && source.scope === effect.targetScope);
       if (generated) {
@@ -1769,18 +1852,24 @@ export function createContinuityService({
       const preview = await persona.previewAction('source-add', {
         label: effect.label, key: effect.generatedKey, text: effect.text, scope: effect.targetScope,
         priority: effect.priority, locked: effect.locked === true,
-      }, { entry: 'dashboard', actor: 'user' });
+      }, { entry: 'dashboard', actor: 'user', ownerId, target: ownerTarget });
       if (!preview?.ok) return fail(preview?.code ?? 'persona-preview-failed');
-      const applied = await persona.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+      const applied = await persona.applyPlanFromDashboard(preview.planId, {
+        confirmationToken: preview.confirmationToken, ownerId, target: ownerTarget,
+      });
       if (!applied?.ok) return fail(applied?.code ?? 'persona-apply-failed');
-      const view = applied.view ?? await persona.view();
+      const view = applied.view ?? await persona.view(ownerId);
       const created = view.sources?.find((source) => source.key === effect.generatedKey && source.scope === effect.targetScope);
       if (!created) return fail('persona-verify-failed');
       return { ok: true, status: 'applied', outcome: 'written', createdSourceId: created.id, appliedLabel: created.label, appliedLocked: created.locked === true, appliedPriority: created.priority, afterIRevision: view.revision };
     }
     if (effect.type === 'i-preference') {
       if (!persona || typeof persona.previewAction !== 'function') return fail('persona-unavailable');
-      const pv = await persona.view();
+      const personaOwner = await adaptationPersonaOwner(adaptation, { required: true });
+      if (!personaOwner.ok) return personaOwner;
+      const ownerId = personaOwner.ownerId ?? null;
+      const ownerTarget = personaOwner.target ?? null;
+      const pv = await persona.view(ownerId);
       if (!pv?.ok) return fail(pv?.code ?? 'persona-unavailable');
       const matches = pv.preferences.filter((pref) => pref.text === effect.text && pref.scope === effect.targetScope);
       if (matches.length > 0) {
@@ -1789,11 +1878,15 @@ export function createContinuityService({
         return { ok: true, status: recovered ? 'applied' : 'reused-existing', outcome: recovered ? 'recovered-after-interruption' : 'already-present', createdPreferenceId: recovered ? matches.find((pref) => !(adaptation.initialPersonaPreferenceIds ?? []).includes(pref.id)).id : null, afterIRevision: pv.revision };
       }
       if (mode === 'resume' && Number.isInteger(adaptation.iRevisionAfter) && pv.revision !== adaptation.iRevisionAfter) return fail('target-changed-during-resume');
-      const preview = await persona.previewAction('preference-add', { text: effect.text, scope: effect.targetScope }, { entry: 'dashboard', actor: 'user' });
+      const preview = await persona.previewAction('preference-add', { text: effect.text, scope: effect.targetScope }, {
+        entry: 'dashboard', actor: 'user', ownerId, target: ownerTarget,
+      });
       if (!preview?.ok) return fail(preview?.code ?? 'persona-preview-failed');
-      const applied = await persona.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken });
+      const applied = await persona.applyPlanFromDashboard(preview.planId, {
+        confirmationToken: preview.confirmationToken, ownerId, target: ownerTarget,
+      });
       if (!applied?.ok) return fail(applied?.code ?? 'persona-apply-failed');
-      const view = applied.view ?? await persona.view();
+      const view = applied.view ?? await persona.view(ownerId);
       const created = view.preferences?.find((pref) => pref.text === effect.text && pref.scope === effect.targetScope && !(effect.beforePreferenceIds ?? []).includes(pref.id));
       if (!created) return fail('persona-verify-failed');
       return { ok: true, status: 'applied', outcome: 'written', createdPreferenceId: created.id, afterIRevision: view.revision };
@@ -1982,7 +2075,16 @@ export function createContinuityService({
       } else if (pd.authorizeApply !== true) {
         return fail('authorization-required', { missing: ['apply'] });
       }
-      const target = await targetState(pd, snapshot);
+      const personaOwner = await resolvePersonaScope(
+        { workspaceId: pd.workspaceId, sessionId: pd.sessionId, contextAudience: pd.contextAudience },
+        { required: pd.personaOwnerRequired === true },
+      );
+      if (!personaOwner.ok) return personaOwner;
+      if (personaOwner.resolverConfigured && pd.personaOwnerRequired === true) {
+        if ((pd.personaOwnerId ?? null) !== personaOwner.ownerId) return fail('persona-owner-changed');
+        if (!samePersonaTarget(pd.personaTarget ?? null, personaOwner.target ?? null)) return fail('persona-owner-target-changed');
+      }
+      const target = await targetState(pd, snapshot, personaOwner);
       if (!target.ok) return target;
       if (target.personaRevision !== pd.targetCheck.personaRevision || target.personaHash !== pd.targetCheck.personaHash
         || (pd.targetCheck.hDigest !== null && target.hDigest !== pd.targetCheck.hDigest)) {
@@ -1993,16 +2095,17 @@ export function createContinuityService({
       const at = iso(now());
       const adaptation = {
         id: makeId('adap'), baselineId: snapshot.baselineId, snapshotId: snapshot.snapshotId,
-    individualId: snapshot.individualId, workspaceId: pd.workspaceId, sessionId: pd.sessionId,
-    contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
-    retentionPolicy: clone(pd.retentionPolicy ?? continuityRetentionPolicy(pd.retentionMode)),
+        individualId: snapshot.individualId, workspaceId: pd.workspaceId, sessionId: pd.sessionId,
+        contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
+        personaOwnerId: target.personaOwnerId ?? null, personaTarget: clone(target.personaTarget ?? null),
+        retentionPolicy: clone(pd.retentionPolicy ?? continuityRetentionPolicy(pd.retentionMode)),
     selectionExplicit: pd.selectionExplicit === true,
     createdAt: at, updatedAt: at, completedAt: null,
         effects: clone(pd.effects).map((effect) => ({ ...effect, status: 'pending', attempts: 0 })),
         outcomes: clone(pd.outcomes), conflicts: [], blocked: clone(pd.blocked), gaps: clone(pd.gaps),
         initialPersonaRevision: target.personaRevision, initialPersonaHash: target.personaHash,
-        initialPersonaSourceIds: (target.personaView.sources ?? []).map((source) => source.id),
-        initialPersonaPreferenceIds: (target.personaView.preferences ?? []).map((pref) => pref.id),
+        initialPersonaSourceIds: (target.personaView?.sources ?? []).map((source) => source.id),
+        initialPersonaPreferenceIds: (target.personaView?.preferences ?? []).map((pref) => pref.id),
         iRevisionAfter: target.personaRevision, hDigestAfter: target.hDigest,
         initialHMemoryIds: [], modelSwitch: modelSwitchInfo(input.targetAdapterId),
         rollbackEvents: [], subjectiveFeedback: [],
@@ -2055,6 +2158,10 @@ export function createContinuityService({
       if (input.workspaceId && existing.workspaceId !== input.workspaceId) return fail('adaptation-workspace-mismatch');
       if (existing.status === 'applied') return { ok: true, alreadyCompleted: true, adaptation: adaptationSummary(existing), modelSwitch: clone(existing.modelSwitch) };
       if (!['applying', 'interrupted'].includes(existing.status)) return fail('adaptation-not-resumable', { status: existing.status });
+      if ((existing.effects ?? []).some((effect) => effect.type === 'i-source' || effect.type === 'i-preference')) {
+        const personaOwner = await adaptationPersonaOwner(existing, { required: true });
+        if (!personaOwner.ok) return personaOwner;
+      }
       const stillValid = pendingEffectsStillValid(state, existing);
       if (!stillValid.ok) return fail('resume-source-invalid', stillValid);
       const next = clone(state);
@@ -2081,8 +2188,14 @@ export function createContinuityService({
   }
   async function computeRollbackActions(state, adaptation, itemIds = null) {
     if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
-    const pv = await persona.view();
-    if (!pv?.ok) return fail(pv?.code ?? 'persona-unavailable');
+    const hasPersonaEffects = (adaptation.effects ?? []).some((effect) => effect.createdSourceId || effect.createdPreferenceId);
+    const personaOwner = await adaptationPersonaOwner(adaptation, { required: hasPersonaEffects, generation: false });
+    if (!personaOwner.ok) return personaOwner;
+    let pv = { ok: true, sources: [], preferences: [] };
+    if (personaOwner.ownerId || !personaOwner.resolverConfigured) {
+      pv = await persona.view(personaOwner.ownerId);
+      if (!pv?.ok) return fail(pv?.code ?? 'persona-unavailable');
+    }
     const selected = optionArray(itemIds) === null ? null : new Set(optionArray(itemIds));
     const actions = [];
     const preserved = [];
@@ -2116,7 +2229,10 @@ export function createContinuityService({
         actions.push({ ...base, action: 'rollback', type: 'h-delete-memory', memoryId: effect.createdMemoryId });
       }
     }
-    return { ok: true, actions, preserved, personaView: pv };
+    return {
+      ok: true, actions, preserved, personaView: pv,
+      personaOwnerId: personaOwner.ownerId ?? null, personaTarget: clone(personaOwner.target ?? null),
+    };
   }
   function rollbackSignature(actions) {
     return continuitySha256(continuityCanonicalJson(actions.map((action) => ({ effectIndex: action.effectIndex, type: action.type, action: action.action, sourceId: action.sourceId ?? null, preferenceId: action.preferenceId ?? null, memoryId: action.memoryId ?? null }))));
@@ -2136,6 +2252,9 @@ export function createContinuityService({
     const plan = stagePlan('rollback', {
       adaptationId: adaptation.id, actions: computed.actions, preserved: computed.preserved, signature,
       itemIds: optionArray(input.itemIds),
+      personaOwnerId: computed.personaOwnerId ?? null,
+      personaTarget: clone(computed.personaTarget ?? null),
+      personaInvolved: (adaptation.effects ?? []).some((effect) => effect.createdSourceId || effect.createdPreferenceId),
     }, state.revision);
     return publicPlan(plan, {
       mode: 'rollback', adaptationId: adaptation.id, adaptationStatus: adaptation.status,
@@ -2166,8 +2285,15 @@ export function createContinuityService({
       if (!adaptation) return fail('adaptation-not-found');
       const current = await computeRollbackActions(next, adaptation, plan.data.itemIds);
       if (!current.ok) return current;
+      if (plan.data.personaInvolved === true && current.personaOwnerId) {
+        if ((plan.data.personaOwnerId ?? null) !== current.personaOwnerId) return fail('persona-owner-changed');
+        if (!samePersonaTarget(plan.data.personaTarget ?? null, current.personaTarget ?? null)) return fail('persona-owner-target-changed');
+      }
       if (rollbackSignature(current.actions) !== plan.data.signature) return fail('rollback-stale', { requiresPreview: true });
       const targetScope = { workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience };
+      const rollbackOwnerId = current.personaOwnerId ?? null;
+      const rollbackTarget = current.personaTarget ?? null;
+      const rollbackContext = { entry: 'dashboard', actor: 'user', ownerId: rollbackOwnerId, target: rollbackTarget };
       const at = iso(now());
       const events = [];
       for (const action of current.actions) {
@@ -2176,25 +2302,31 @@ export function createContinuityService({
         let outcome = 'already-absent';
         if (action.action === 'rollback') {
           if (action.type === 'i-remove-source') {
-            const pv = await persona.view();
+            const pv = await persona.view(rollbackOwnerId);
             if (!pv?.ok) return fail('persona-unavailable');
             const source = pv.sources.find((entry) => entry.id === action.sourceId);
             if (!source) outcome = 'already-absent';
             else if (source.locked === true) {
-              const unlock = await persona.previewAction('source-lock', { sourceId: action.sourceId, locked: false }, { entry: 'dashboard', actor: 'user' });
+              const unlock = await persona.previewAction('source-lock', { sourceId: action.sourceId, locked: false }, rollbackContext);
               if (!unlock?.ok) return fail(unlock?.code ?? 'rollback-failed', { itemId: effect.itemId });
-              const unlocked = await persona.applyPlanFromDashboard(unlock.planId, { confirmationToken: unlock.confirmationToken });
+              const unlocked = await persona.applyPlanFromDashboard(unlock.planId, {
+                confirmationToken: unlock.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
+              });
               if (!unlocked?.ok) return fail(unlocked?.code ?? 'rollback-failed', { itemId: effect.itemId });
             }
-            const remove = await persona.previewAction('source-remove', { sourceId: action.sourceId }, { entry: 'dashboard', actor: 'user' });
+            const remove = await persona.previewAction('source-remove', { sourceId: action.sourceId }, rollbackContext);
             if (!remove?.ok) return fail(remove?.code ?? 'rollback-failed', { itemId: effect.itemId });
-            const removed = await persona.applyPlanFromDashboard(remove.planId, { confirmationToken: remove.confirmationToken });
+            const removed = await persona.applyPlanFromDashboard(remove.planId, {
+              confirmationToken: remove.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
+            });
             if (!removed?.ok) return fail(removed?.code ?? 'rollback-failed', { itemId: effect.itemId });
             outcome = 'rolled-back';
           } else if (action.type === 'i-remove-preference') {
-            const remove = await persona.previewAction('preference-remove', { preferenceId: action.preferenceId }, { entry: 'dashboard', actor: 'user' });
+            const remove = await persona.previewAction('preference-remove', { preferenceId: action.preferenceId }, rollbackContext);
             if (!remove?.ok) return fail(remove?.code ?? 'rollback-failed', { itemId: effect.itemId });
-            const removed = await persona.applyPlanFromDashboard(remove.planId, { confirmationToken: remove.confirmationToken });
+            const removed = await persona.applyPlanFromDashboard(remove.planId, {
+              confirmationToken: remove.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
+            });
             if (!removed?.ok) return fail(removed?.code ?? 'rollback-failed', { itemId: effect.itemId });
             outcome = 'rolled-back';
           } else if (action.type === 'h-delete-memory') {

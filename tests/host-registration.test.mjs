@@ -405,6 +405,20 @@ test('4.11 Host RPC: continuity scope is user-confirmed; baseline, snapshot, app
       await confirmTestScope(call);
       const snapshot = await call('snapshot');
       assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
+      const fishPreview = await call('console.createIndividualPreview', { label: 'RPC 连续性个体' });
+      assert.equal(fishPreview.ok, true, JSON.stringify(fishPreview));
+      const fishApplied = await call('console.createIndividualApply', {
+        previewId: fishPreview.previewId, confirmationToken: fishPreview.confirmationToken, confirm: true,
+      });
+      assert.equal(fishApplied.ok, true, JSON.stringify(fishApplied));
+      const fishId = fishApplied.individual?.individualId ?? fishApplied.individual?.fishId;
+      assert.ok(fishId);
+      const bindPreview = await call('console.bindChannelPreview', {
+        individualId: fishId, target: { workspaceId: snapshot.diaryContext.workspaceId, sessionId: snapshot.diaryContext.sessionId },
+      });
+      assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
+      const bindApplied = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
+      assert.equal(bindApplied.ok, true, JSON.stringify(bindApplied));
       assert.equal(snapshot.continuitySummary?.ok, true, JSON.stringify(snapshot.continuitySummary));
       assert.equal(snapshot.continuitySummary.autoCollect, false);
       const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };

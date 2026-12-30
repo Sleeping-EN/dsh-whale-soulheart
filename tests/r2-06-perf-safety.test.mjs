@@ -15,26 +15,26 @@ test('R2-06 persona prompt cache follows writes, external changes and deletion w
   const statePath = path.join(dir, 'persona', 'state.json');
   let clock = T0;
   const service = createPersonaService({ statePath, now: () => clock });
-  assert.equal(service.promptText(), '', 'missing file produces an empty prompt');
+  assert.equal(service.promptText('fish-a'), '', 'missing file produces an empty prompt');
 
   const preview = await service.previewAction('source-add', {
     label: 'QA 性能人设', key: 'qa-perf', text: '人设来源：回答保持简短。',
-  }, { entry: 'dashboard', actor: 'user' });
+  }, { entry: 'dashboard', actor: 'user', ownerId: 'fish-a', target: { individualId: 'fish-a' } });
   assert.equal(preview.ok, true, JSON.stringify(preview));
-  assert.equal((await service.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken })).ok, true);
-  const first = service.promptText();
+  assert.equal((await service.applyPlanFromDashboard(preview.planId, { confirmationToken: preview.confirmationToken, ownerId: 'fish-a', target: { individualId: 'fish-a' } })).ok, true);
+  const first = service.promptText('fish-a');
   assert.ok(first.includes('人设来源：回答保持简短。'));
   assert.equal(first.includes('第二版偏好'), false);
-  assert.equal(service.promptText(), first, 'unchanged state returns the cached text');
+  assert.equal(service.promptText('fish-a'), first, 'unchanged state returns the cached text');
 
   // A later explicit edit changes the stat key and must not return the old cache.
   clock += 1000;
   const edit = await service.previewAction('preference-add', {
     text: '第二版偏好：回答时说明依据。', scope: 'global',
-  }, { entry: 'dashboard', actor: 'user' });
+  }, { entry: 'dashboard', actor: 'user', ownerId: 'fish-a', target: { individualId: 'fish-a' } });
   assert.equal(edit.ok, true, JSON.stringify(edit));
-  assert.equal((await service.applyPlanFromDashboard(edit.planId, { confirmationToken: edit.confirmationToken })).ok, true);
-  const second = service.promptText();
+  assert.equal((await service.applyPlanFromDashboard(edit.planId, { confirmationToken: edit.confirmationToken, ownerId: 'fish-a', target: { individualId: 'fish-a' } })).ok, true);
+  const second = service.promptText('fish-a');
   assert.ok(second.includes('第二版偏好：回答时说明依据。'), 'new revision is reflected immediately');
   assert.ok(second.includes('人设来源：回答保持简短。'), 'unchanged source stays present');
 
@@ -43,13 +43,13 @@ test('R2-06 persona prompt cache follows writes, external changes and deletion w
   const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   raw.sources[0].text = '外部版本：直接改文件的合成文本。';
   fs.writeFileSync(statePath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
-  const external = service.promptText();
+  const external = service.promptText('fish-a');
   assert.ok(external.includes('外部版本：直接改文件的合成文本。'), 'external file edits are not served from a stale cache');
 
   fs.rmSync(statePath, { force: true });
-  assert.equal(service.promptText(), '', 'deleting the file clears the prompt');
+  assert.equal(service.promptText('fish-a'), '', 'deleting the file clears the prompt');
   fs.writeFileSync(statePath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
-  assert.ok(service.promptText().includes('外部版本'), 'recreated file is read again');
+  assert.ok(service.promptText('fish-a').includes('外部版本'), 'recreated file is read again');
 });
 
 test('R2-06 H prompt skips session-history scanning until policy, grant and purpose all allow context', (t) => {

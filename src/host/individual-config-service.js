@@ -341,6 +341,9 @@ function bindingBySession(bindings, sessionId) {
   if (matches.length > 1) return { ok: false, code: 'channel-ambiguous' };
   const channel = matches[0];
   if (typeof channel.individualId !== 'string' || !bindings.fish[channel.individualId]) return { ok: false, code: 'individual-missing' };
+  if (bindings.fish[channel.individualId].status === 'archived' || bindings.fish[channel.individualId].archivedAt) {
+    return { ok: false, code: 'individual-archived' };
+  }
   return { ok: true, channel };
 }
 
@@ -489,6 +492,26 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
         resolved.value,
       ].join('\n');
     } catch { return ''; }
+  }
+
+  /** Resolve the one trusted active channel for a live Host session id. */
+  function individualForSession(sessionId) {
+    try {
+      const bindings = readBindingsSync(absoluteViewsPath);
+      const match = bindingBySession(bindings, sessionId);
+      if (!match.ok) return match;
+      const channel = match.channel;
+      if (channel.status !== 'active' || channel.sessionId !== sessionId) return fail('channel-not-bound');
+      return {
+        ok: true,
+        individualId: channel.individualId,
+        workspaceId: channel.workspaceId,
+        sessionId: channel.sessionId,
+        channelKey: channelKey(channel.workspaceId, channel.sessionId),
+        channelId: channel.channelId ?? null,
+        channelRevision: channel.revision ?? null,
+      };
+    } catch { return fail('individual-lookup-failed'); }
   }
 
   function buildPlan(state, bindings, action, payload, at) {
@@ -718,6 +741,7 @@ export function createIndividualConfigService({ configPath, viewsPath, now = () 
     apply,
     cancel,
     expressionPromptForSession,
+    individualForSession,
     dispose,
   };
 }

@@ -25,7 +25,24 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
     retryTimer = setTimeout(() => { retryTimer = null; void verify(); }, delay);
     if (typeof retryTimer.unref === 'function') retryTimer.unref();
   }
-  const injectedText = () => (disposed || options.isEnabled?.() === false ? '' : personaService.promptText());
+  const resolveOwner = (context) => {
+    if (disposed || options.isEnabled?.() === false) return { ok: false, code: 'disabled' };
+    const sessionId = typeof context?.session?.id === 'string' ? context.session.id : '';
+    if (!sessionId) return { ok: false, code: 'session-missing' };
+    if (typeof options.resolveOwner !== 'function') return { ok: false, code: 'owner-resolver-unavailable' };
+    try {
+      const resolved = options.resolveOwner(sessionId);
+      if (!resolved || resolved.ok !== true) return { ok: false, code: resolved?.code ?? resolved?.reason ?? 'owner-unresolved' };
+      const individualId = resolved.individualId ?? resolved.ownerId ?? null;
+      if (typeof individualId !== 'string' || !individualId) return { ok: false, code: 'owner-unresolved' };
+      return { ok: true, individualId, target: resolved };
+    } catch { return { ok: false, code: 'owner-resolution-failed' }; }
+  };
+  const injectedText = (context) => {
+    const resolved = resolveOwner(context);
+    if (!resolved.ok) return '';
+    try { return personaService.promptText(resolved.individualId) || ''; } catch { return ''; }
+  };
   try {
     disposeSection = promptService.section({
       name: PERSONA_PROMPT_SECTION,
@@ -33,7 +50,7 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
       // canonical ordering and can reorder without our prompt assuming a slot.
       order: 900,
       interpolate: false,
-      text: () => injectedText(),
+      text: (context) => injectedText(context),
     });
   } catch {
     return { attached: false, reason: 'section-registration-failed', verify: async () => {}, dispose: () => {} };
@@ -51,16 +68,19 @@ export function attachPersonaPrompt(promptService, personaService, options = {})
       }
       const assembly = await promptService.assemble({});
       const matching = (assembly?.sections ?? []).filter((section) => section.name === PERSONA_PROMPT_SECTION);
-      const currentText = injectedText();
+      const emptyText = injectedText({});
       const headerCount = matching.reduce((count, section) => count + (String(section.text ?? '').match(new RegExp(PERSONA_PROMPT_HEADER, 'g')) ?? []).length, 0);
-      const verified = matching.length === 1 && headerCount === 1 && (currentText ? String(matching[0].text ?? '').includes(currentText) : true);
+      const sectionText = matching.length === 1 ? String(matching[0].text ?? '') : '';
+      const verified = matching.length === 1 && emptyText === '' && sectionText.trim() === ''
+        && typeof options.resolveOwner === 'function';
       if (verified) { retryAttempt = 0; clearRetry(); }
       personaService.setHostBinding({
         attached: true, verified, markerCount: matching.length,
-        reason: verified ? 'assembled' : matching.length !== 1 ? 'section-count-mismatch' : 'text-mismatch',
-        hasContent: Boolean(currentText), ...(currentText ? {} : { reason: 'no-confirmed-content' }), verify,
+        reason: verified ? 'registered; empty-context-no-injection' : matching.length !== 1 ? 'section-count-mismatch' : 'empty-context-leak',
+        hasContent: false, registered: true, unboundNoInjection: emptyText === '' && sectionText.trim() === '',
+        contextAware: typeof options.resolveOwner === 'function', verify,
       });
-      if (!verified && currentText && (matching.length !== 1 || headerCount !== 1)) scheduleRetry();
+      if (!verified && (matching.length !== 1 || sectionText.trim() !== '')) scheduleRetry();
     } catch {
       personaService.setHostBinding({ attached: true, verified: false, reason: 'assemble-failed', markerCount: 0, verify });
       scheduleRetry();

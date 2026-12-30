@@ -27,6 +27,12 @@ function hashText(value) { return contentRevision(String(value)); }
 function makeId(prefix) { return `${prefix}_${randomBytes(8).toString('hex')}`; }
 function emptyData() { return { sources: [], preferences: [] }; }
 function normalizeKey(value) { return String(value ?? '').trim().replace(/\s+/g, ' '); }
+function ownerIdOf(value) {
+  if (isRecord(value)) value = value.ownerId ?? value.individualId;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+function entryOwner(entry) { return ownerIdOf(entry?.ownerId ?? null); }
+function ownedBy(entry, ownerId) { return entryOwner(entry) === ownerIdOf(ownerId); }
 
 function isValidSource(source) {
   return isRecord(source)
@@ -36,13 +42,15 @@ function isValidSource(source) {
     && typeof source.text === 'string' && source.text.length > 0 && source.text.length <= 20000
     && ['global', 'work'].includes(source.scope)
     && Number.isInteger(source.priority) && source.priority >= 0 && source.priority <= 1000
-    && typeof source.locked === 'boolean';
+    && typeof source.locked === 'boolean'
+    && (source.ownerId === undefined || source.ownerId === null || (typeof source.ownerId === 'string' && source.ownerId.length > 0));
 }
 function isValidPreference(item) {
   return isRecord(item)
     && typeof item.id === 'string' && item.id.length > 0
     && typeof item.text === 'string' && item.text.trim().length > 0 && item.text.length <= 2000
-    && ['global', 'work'].includes(item.scope);
+    && ['global', 'work'].includes(item.scope)
+    && (item.ownerId === undefined || item.ownerId === null || (typeof item.ownerId === 'string' && item.ownerId.length > 0));
 }
 function validSnapshot(snapshot) {
   return isRecord(snapshot) && Array.isArray(snapshot.sources) && snapshot.sources.every(isValidSource)
@@ -62,7 +70,7 @@ function validState(state) {
   return true;
 }
 
-function normalizeSourceInput(input) {
+function normalizeSourceInput(input, ownerId = null) {
   if (!isRecord(input)) return fail('invalid-source');
   const label = typeof input.label === 'string' ? input.label.trim() : '';
   const text = typeof input.text === 'string' ? input.text : '';
@@ -74,16 +82,16 @@ function normalizeSourceInput(input) {
   if (!['global', 'work'].includes(scope)) return fail('invalid-scope');
   if (!Number.isInteger(priority) || priority < 0 || priority > 1000) return fail('invalid-priority');
   if (!key || key.length > 80) return fail('invalid-section-key');
-  return { ok: true, value: { key, label, text, scope, priority, locked: input.locked === true, ...(typeof input.fileName === 'string' && input.fileName.trim() ? { fileName: path.basename(input.fileName.trim()) } : {}) } };
+  return { ok: true, value: { key, label, text, scope, priority, locked: input.locked === true, ownerId: ownerIdOf(ownerId), ...(typeof input.fileName === 'string' && input.fileName.trim() ? { fileName: path.basename(input.fileName.trim()) } : {}) } };
 }
 
-function normalizePreferenceInput(input) {
+function normalizePreferenceInput(input, ownerId = null) {
   if (!isRecord(input)) return fail('invalid-preference');
   const text = typeof input.text === 'string' ? input.text.trim() : '';
   const scope = input.scope === undefined ? 'global' : input.scope;
   if (!text || text.length > 2000) return fail('invalid-preference-text');
   if (!['global', 'work'].includes(scope)) return fail('invalid-scope');
-  return { ok: true, value: { text, scope } };
+  return { ok: true, value: { text, scope, ownerId: ownerIdOf(ownerId) } };
 }
 
 function cloneData(data) { return { sources: clone(data.sources ?? []), preferences: clone(data.preferences ?? []) }; }
@@ -92,9 +100,10 @@ function cloneData(data) { return { sources: clone(data.sources ?? []), preferen
  * Return the effective prompt plus conflicts/dedup/lock diagnostics. This is
  * intentionally pure so the same function can be tested and used for preview.
  */
-export function compilePersona(data) {
-  const sources = Array.isArray(data?.sources) ? data.sources : [];
-  const preferences = Array.isArray(data?.preferences) ? data.preferences : [];
+export function compilePersona(data, { ownerId = null } = {}) {
+  const owner = ownerIdOf(ownerId);
+  const sources = (Array.isArray(data?.sources) ? data.sources : []).filter((entry) => ownedBy(entry, owner));
+  const preferences = (Array.isArray(data?.preferences) ? data.preferences : []).filter((entry) => ownedBy(entry, owner));
   const groups = new Map();
   sources.forEach((source, index) => {
     const key = `${source.scope}\u0000${source.key}`;
@@ -161,18 +170,37 @@ export function compilePersona(data) {
 function sourceView(source) {
   return {
     id: source.id, key: source.key, label: source.label, scope: source.scope, priority: source.priority,
-    text: source.text, locked: source.locked, ...(source.fileName ? { fileName: source.fileName } : {}),
+    text: source.text, locked: source.locked, ownerId: entryOwner(source),
+    ...(source.fileName ? { fileName: source.fileName } : {}),
   };
 }
-function preferenceView(item) { return { id: item.id, text: item.text, scope: item.scope }; }
-function publicData(data) { return { sources: data.sources.map(sourceView), preferences: data.preferences.map(preferenceView) }; }
-function summaryLine(data) {
-  return `${data.sources.length} 个来源 · ${data.preferences.length} 条长期偏好`;
+function preferenceView(item) { return { id: item.id, text: item.text, scope: item.scope, ownerId: entryOwner(item) }; }
+function ownerData(data, ownerId) {
+  const owner = ownerIdOf(ownerId);
+  return {
+    sources: (data.sources ?? []).filter((entry) => ownedBy(entry, owner)),
+    preferences: (data.preferences ?? []).filter((entry) => ownedBy(entry, owner)),
+  };
+}
+function replaceOwnerData(target, snapshot, ownerId) {
+  const owner = ownerIdOf(ownerId);
+  const keep = (entry) => !ownedBy(entry, owner);
+  target.sources = (target.sources ?? []).filter(keep).concat((snapshot.sources ?? []).filter((entry) => ownedBy(entry, owner)));
+  target.preferences = (target.preferences ?? []).filter(keep).concat((snapshot.preferences ?? []).filter((entry) => ownedBy(entry, owner)));
+}
+function publicData(data, ownerId = null) {
+  const owned = ownerData(data, ownerId);
+  return { sources: owned.sources.map(sourceView), preferences: owned.preferences.map(preferenceView) };
+}
+function summaryLine(data, ownerId = null) {
+  const owned = ownerData(data, ownerId);
+  return `${owned.sources.length} 个来源 · ${owned.preferences.length} 条长期偏好`;
 }
 
 export function createPersonaService({
   statePath, now = () => Date.now(), planTtlMs = PERSONA_PLAN_TTL_MS,
   randomToken = () => randomBytes(16).toString('hex'),
+  verifyOwner = null,
 } = {}) {
   if (typeof statePath !== 'string' || statePath.length === 0) throw new Error('persona statePath is required');
   const absolutePath = path.resolve(statePath);
@@ -184,7 +212,7 @@ export function createPersonaService({
   // stat call so unchanged persona state is neither re-read nor re-parsed and
   // re-compiled on every turn. Any file change (including atomic rename)
   // changes the stat key and forces a fresh read.
-  let promptCache = null;
+  let promptCache = new Map();
 
   function emptyState() { return { schemaVersion: PERSONA_SCHEMA_VERSION, revision: 0, updatedAt: null, sources: [], preferences: [], history: [] }; }
   function stateData(state) { return { sources: state.sources, preferences: state.preferences }; }
@@ -231,42 +259,69 @@ export function createPersonaService({
     }
   }
 
-  async function view() {
+  async function view(ownerArg = null) {
+    const ownerId = ownerIdOf(ownerArg);
     const read = await readState();
     if (!read.ok) return { ok: false, code: read.code };
-    const compiled = compilePersona(stateData(read.state));
+    const allData = stateData(read.state);
+    const data = ownerData(allData, ownerId);
+    const compiled = compilePersona(allData, { ownerId });
+    const unassignedSources = allData.sources.filter((source) => entryOwner(source) === null).length;
+    const unassignedPreferences = allData.preferences.filter((pref) => entryOwner(pref) === null).length;
     return {
       ok: true,
+      ownerId,
+      ownership: ownerId ? 'individual' : 'unassigned',
       initialized: read.exists,
       revision: read.state.revision,
       updatedAt: read.state.updatedAt,
-      sources: read.state.sources.map(sourceView),
-      preferences: read.state.preferences.map(preferenceView),
-      history: [...read.state.history].slice().reverse().map((entry) => ({
+      sources: data.sources.map(sourceView),
+      preferences: data.preferences.map(preferenceView),
+      history: [...read.state.history].filter((entry) => ownerIdOf(entry.ownerId ?? null) === ownerId).slice().reverse().map((entry) => ({
         revision: entry.revision, at: entry.at ?? null, action: entry.action ?? null, summary: entry.summary ?? null,
-        sourceCount: entry.snapshot.sources.length, preferenceCount: entry.snapshot.preferences.length,
+        sourceCount: (entry.snapshot.sources ?? []).filter((item) => ownedBy(item, ownerId)).length,
+        preferenceCount: (entry.snapshot.preferences ?? []).filter((item) => ownedBy(item, ownerId)).length,
       })),
       effectivePrompt: compiled.text,
       conflicts: compiled.conflicts,
       warnings: compiled.warnings,
+      promptAvailable: Boolean(ownerId && compiled.text),
+      migration: {
+        unassignedSources, unassignedPreferences,
+        needsAssignment: ownerId ? (unassignedSources + unassignedPreferences) > 0 : false,
+        note: {
+          zh: '旧 global/work 来源现在按归属对象隔离；未归属来源不会注入任何鱼。先预览并确认归属，才能在当前个体生效。',
+          en: 'Legacy global/work sources are now isolated by owner; unassigned sources are never injected into any individual. Preview and confirm an owner before they take effect for this individual.',
+        },
+        downgradeWarning: {
+          zh: '旧版可能忽略归属字段并重新把这些来源按安装级挂接；降级前请暂停并备份。',
+          en: 'Older versions may ignore the owner field and attach these sources installation-wide again; pause and back up before downgrading.',
+        },
+      },
       host: {
         attached: hostBinding?.attached === true,
         verified: hostBinding?.verified === true,
+        registered: hostBinding?.registered === true,
+        unboundNoInjection: hostBinding?.unboundNoInjection === true,
+        contextAware: hostBinding?.contextAware === true,
         reason: hostBinding?.reason ?? 'host-unavailable',
         markerCount: hostBinding?.markerCount ?? 0,
         ...(hostBinding?.detail ? { detail: hostBinding.detail } : {}),
       },
-      summary: summaryLine(read.state),
+      summary: summaryLine(allData, ownerId),
     };
   }
 
-  async function summary() {
+  async function summary(ownerArg = null) {
+    const ownerId = ownerIdOf(ownerArg);
     const read = await readState();
     if (!read.ok) return { ok: false, code: read.code, status: read.code, attached: hostBinding?.attached === true, verified: false };
-    const data = stateData(read.state);
-    const compiled = compilePersona(data);
+    const allData = stateData(read.state);
+    const data = ownerData(allData, ownerId);
+    const compiled = compilePersona(allData, { ownerId });
     return {
-      ok: true, status: read.exists ? 'ready' : 'empty', revision: read.state.revision,
+      ok: true, ownerId, ownership: ownerId ? 'individual' : 'unassigned',
+      status: read.exists ? (ownerId ? (compiled.text ? 'ready' : 'empty-owner') : 'unassigned') : 'empty', revision: read.state.revision,
       hasContent: Boolean(compiled.text), sourceCount: data.sources.length, preferenceCount: data.preferences.length,
       conflictCount: compiled.conflicts.length, warningCount: compiled.warnings.length,
       attached: hostBinding?.attached === true, verified: hostBinding?.verified === true, hostReason: hostBinding?.reason ?? 'host-unavailable',
@@ -278,19 +333,23 @@ export function createPersonaService({
   }
 
   /** Synchronous provider for DSH systemPrompt.section. Reads only our own file. */
-  function promptText() {
+  function promptText(ownerArg = null) {
+    const ownerId = ownerIdOf(ownerArg);
+    if (!ownerId) return '';
     let stat;
     try { stat = fs.statSync(absolutePath, { bigint: true }); }
     catch {
-      promptCache = null;
+      promptCache.clear();
       return '';
     }
     const statKey = `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.ino}`;
-    if (promptCache?.statKey === statKey) return promptCache.text;
+    if (promptCache.size > 128) promptCache.clear();
+    const cached = promptCache.get(ownerId);
+    if (cached?.statKey === statKey) return cached.text;
     const state = readStateSync();
-    if (!state) { promptCache = null; return ''; }
-    const text = compilePersona(stateData(state)).text;
-    promptCache = { statKey, text };
+    if (!state) { promptCache.clear(); return ''; }
+    const text = compilePersona(stateData(state), { ownerId }).text;
+    promptCache.set(ownerId, { statKey, text });
     return text;
   }
 
@@ -299,11 +358,13 @@ export function createPersonaService({
     return () => { if (hostBinding === binding) hostBinding = null; };
   }
 
-  function stagePlan({ action, entry, actor, baseHash, baseRevision, before, nextData, summary, diff, classification = null }) {
+  function stagePlan({ action, entry, actor, ownerId = null, target = null, baseHash, baseRevision, before, nextData, summary, diff, classification = null }) {
+    const owner = ownerIdOf(ownerId);
     const created = now();
     const plan = {
       id: makeId('pplan'), action, entry, actor, createdAt: iso(created), expiresAtMs: created + planTtlMs,
       baseHash, baseRevision, before, nextData, summary, diff, classification,
+      ownerId: owner, target: target && typeof target === 'object' ? clone(target) : null,
       token: entry === 'dashboard' ? randomToken() : null,
     };
     plans.set(plan.id, plan);
@@ -316,6 +377,8 @@ export function createPersonaService({
       ...(plan.classification ? { classification: plan.classification } : {}),
       expiresAt: iso(plan.expiresAtMs),
       ...(includeToken && plan.token ? { confirmationToken: plan.token } : {}),
+      ownerId: plan.ownerId,
+      target: plan.target,
       plan: { action: plan.action, entry: plan.entry, actor: plan.actor, createdAt: plan.createdAt },
     };
   }
@@ -331,8 +394,36 @@ export function createPersonaService({
     return plans.get(planId);
   }
 
-  function conflictWithLocked(data, key, scope, exceptId = null) {
-    return data.sources.find((source) => source.key === key && source.scope === scope && source.id !== exceptId && source.locked) ?? null;
+  function conflictWithLocked(data, key, scope, exceptId = null, ownerId = null) {
+    return data.sources.find((source) => ownedBy(source, ownerId) && source.key === key && source.scope === scope && source.id !== exceptId && source.locked) ?? null;
+  }
+
+  function normalizedTarget(value) {
+    if (!isRecord(value)) return null;
+    const target = {};
+    for (const key of ['individualId', 'workspaceId', 'sessionId', 'channelKey', 'channelId', 'directoryRevision', 'channelRevision']) {
+      if (value[key] !== undefined && value[key] !== null) target[key] = value[key];
+    }
+    return Object.keys(target).length > 0 ? target : null;
+  }
+
+  function sameTarget(left, right) {
+    return JSON.stringify(normalizedTarget(left)) === JSON.stringify(normalizedTarget(right));
+  }
+
+  async function verifyOwnerTarget(ownerId, target) {
+    const owner = ownerIdOf(ownerId);
+    if (!owner) return { ok: true };
+    if (typeof verifyOwner !== 'function') return { ok: true };
+    try {
+      const checked = await verifyOwner(owner, target ?? null);
+      if (!checked || checked.ok !== true) return { ok: false, code: checked?.code ?? 'owner-target-invalid' };
+    } catch { return { ok: false, code: 'owner-target-check-failed' }; }
+    return { ok: true };
+  }
+
+  function contextOwner(context = {}) {
+    return ownerIdOf(context?.ownerId ?? null);
   }
 
   async function previewAction(action, input = {}, context = {}) {
@@ -341,161 +432,206 @@ export function createPersonaService({
     if (!['dashboard', 'conversation'].includes(context.entry)) return fail('untrusted-preview-entry');
     const entry = context.entry;
     const actor = context.actor ?? (entry === 'conversation' ? 'agent' : 'user');
+    const ownerId = contextOwner(context);
+    const target = normalizedTarget(context.target);
+    const ownerCheck = await verifyOwnerTarget(ownerId, target);
+    if (!ownerCheck.ok) return ownerCheck;
     const read = await readState();
     if (!read.ok) return fail(read.code);
-    const currentData = stateData(read.state);
-    const next = cloneData(currentData);
+    const currentAll = stateData(read.state);
+    const currentData = ownerData(currentAll, ownerId);
+    const next = cloneData(currentAll);
     let summary = '';
     let diff = null;
     let classification = null;
 
     if (action === 'source-add') {
-      const normalized = normalizeSourceInput(input);
+      const normalized = normalizeSourceInput(input, ownerId);
       if (!normalized.ok) return normalized;
       const value = normalized.value;
-      const locked = conflictWithLocked(next, value.key, value.scope);
+      const locked = conflictWithLocked(next, value.key, value.scope, null, ownerId);
       if (locked) return fail('section-locked', { key: value.key, scope: value.scope });
       const item = { ...value, id: makeId('ps'), locked: value.locked === true };
       next.sources.push(item);
       summary = `新增人设来源「${item.label}」（${item.scope}，优先级 ${item.priority}）`;
-      diff = { before: { count: currentData.sources.length }, after: { count: next.sources.length }, source: sourceView(item) };
+      diff = { before: { count: currentData.sources.length }, after: { count: ownerData(next, ownerId).sources.length }, source: sourceView(item) };
     } else if (action === 'source-remove') {
-      const index = next.sources.findIndex((source) => source.id === input.sourceId);
+      const index = next.sources.findIndex((source) => source.id === input.sourceId && ownedBy(source, ownerId));
       if (index < 0) return fail('source-not-found');
       if (next.sources[index].locked) return fail('section-locked', { sourceId: next.sources[index].id });
       const [removed] = next.sources.splice(index, 1);
       summary = `移除人设来源「${removed.label}」`;
-      diff = { before: { count: currentData.sources.length }, after: { count: next.sources.length }, source: sourceView(removed) };
+      diff = { before: { count: currentData.sources.length }, after: { count: ownerData(next, ownerId).sources.length }, source: sourceView(removed) };
     } else if (action === 'source-priority') {
-      const index = next.sources.findIndex((source) => source.id === input.sourceId);
+      const index = next.sources.findIndex((source) => source.id === input.sourceId && ownedBy(source, ownerId));
       if (index < 0) return fail('source-not-found');
       const priority = input.priority;
       if (!Number.isInteger(priority) || priority < 0 || priority > 1000) return fail('invalid-priority');
       const existing = next.sources[index];
-      if (conflictWithLocked(next, existing.key, existing.scope, existing.id)) return fail('section-locked');
+      if (conflictWithLocked(next, existing.key, existing.scope, existing.id, ownerId)) return fail('section-locked');
       const before = existing.priority;
       next.sources[index] = { ...existing, priority };
       summary = `调整来源「${existing.label}」优先级 ${before} → ${priority}`;
       diff = { before: { priority: before }, after: { priority }, sourceId: existing.id };
     } else if (action === 'source-lock') {
-      const index = next.sources.findIndex((source) => source.id === input.sourceId);
+      const index = next.sources.findIndex((source) => source.id === input.sourceId && ownedBy(source, ownerId));
       if (index < 0) return fail('source-not-found');
       const locked = input.locked !== false;
       next.sources[index] = { ...next.sources[index], locked };
       summary = `${locked ? '锁定' : '解除锁定'}来源「${next.sources[index].label}」`;
       diff = { before: { locked: !locked }, after: { locked }, sourceId: next.sources[index].id };
     } else if (action === 'preference-add') {
-      const normalized = normalizePreferenceInput(input);
+      const normalized = normalizePreferenceInput(input, ownerId);
       if (!normalized.ok) return normalized;
       const item = { ...normalized.value, id: makeId('pp'), kind: 'long_term' };
       next.preferences.push(item);
       summary = `新增已确认偏好（${item.scope}）：「${item.text}」`;
-      diff = { before: { count: currentData.preferences.length }, after: { count: next.preferences.length }, preference: preferenceView(item) };
+      diff = { before: { count: currentData.preferences.length }, after: { count: ownerData(next, ownerId).preferences.length }, preference: preferenceView(item) };
     } else if (action === 'preference-remove') {
-      const index = next.preferences.findIndex((item) => item.id === input.preferenceId);
+      const index = next.preferences.findIndex((item) => item.id === input.preferenceId && ownedBy(item, ownerId));
       if (index < 0) return fail('preference-not-found');
       const [removed] = next.preferences.splice(index, 1);
       summary = `移除已确认偏好：「${removed.text}」`;
-      diff = { before: { count: currentData.preferences.length }, after: { count: next.preferences.length }, preference: preferenceView(removed) };
+      diff = { before: { count: currentData.preferences.length }, after: { count: ownerData(next, ownerId).preferences.length }, preference: preferenceView(removed) };
     } else if (action === 'rollback') {
       if (!Number.isInteger(input.revision) || input.revision < 0) return fail('invalid-revision');
       const entryToRestore = input.revision === read.state.revision
-        ? { snapshot: stateData(read.state) }
-        : [...read.state.history].reverse().find((entry) => entry.revision === input.revision);
+        ? { snapshot: cloneData(currentAll) }
+        : [...read.state.history].reverse().find((entry) => entry.revision === input.revision && ownerIdOf(entry.ownerId ?? null) === ownerId);
       if (!entryToRestore) return fail('revision-not-found');
-      next.sources = clone(entryToRestore.snapshot.sources);
-      next.preferences = clone(entryToRestore.snapshot.preferences);
+      replaceOwnerData(next, entryToRestore.snapshot, ownerId);
       summary = `回滚到版本 ${input.revision}`;
       diff = { before: { revision: read.state.revision }, after: { revision: input.revision }, summary };
     } else if (action === 'import') {
       const imported = input.document;
       if (!isRecord(imported) || imported.format !== PERSONA_EXPORT_FORMAT || imported.schemaVersion !== PERSONA_SCHEMA_VERSION) return fail('invalid-import');
       if (!Array.isArray(imported.sources) || !Array.isArray(imported.preferences)) return fail('invalid-import');
-      next.sources = imported.sources.map((source) => {
-        const n = normalizeSourceInput(source);
+      const importedSources = imported.sources.map((source) => {
+        const n = normalizeSourceInput(source, ownerId);
         if (!n.ok) return null;
         return { ...n.value, id: makeId('ps'), locked: source.locked === true };
       });
-      if (next.sources.some((item) => !item)) return fail('invalid-import');
-      next.preferences = imported.preferences.map((pref) => {
-        const n = normalizePreferenceInput(pref);
+      if (importedSources.some((item) => !item)) return fail('invalid-import');
+      const importedPreferences = imported.preferences.map((pref) => {
+        const n = normalizePreferenceInput(pref, ownerId);
         if (!n.ok) return null;
         return { ...n.value, id: makeId('pp'), kind: 'long_term' };
       });
-      if (next.preferences.some((item) => !item)) return fail('invalid-import');
-      summary = `导入人设：${next.sources.length} 个来源、${next.preferences.length} 条偏好（替换当前配置，确认前不写入）`;
-      diff = { before: { sources: currentData.sources.length, preferences: currentData.preferences.length }, after: { sources: next.sources.length, preferences: next.preferences.length }, import: true };
+      if (importedPreferences.some((item) => !item)) return fail('invalid-import');
+      replaceOwnerData(next, { sources: importedSources, preferences: importedPreferences }, ownerId);
+      summary = `导入人设：${importedSources.length} 个来源、${importedPreferences.length} 条偏好（只替换当前归属对象，确认前不写入）`;
+      diff = { before: { sources: currentData.sources.length, preferences: currentData.preferences.length }, after: { sources: ownerData(next, ownerId).sources.length, preferences: ownerData(next, ownerId).preferences.length }, import: true };
     } else if (action === 'clear') {
-      next.sources = [];
-      next.preferences = [];
-      summary = '清空已确认的人设与表达配置（可回滚）';
+      replaceOwnerData(next, emptyData(), ownerId);
+      summary = '清空当前归属对象已确认的人设与表达配置（可回滚）';
       diff = { before: { sources: currentData.sources.length, preferences: currentData.preferences.length }, after: { sources: 0, preferences: 0 } };
+    } else if (action === 'assign-unassigned') {
+      if (!ownerId) return fail('owner-required');
+      if (entry !== 'dashboard') return fail('owner-assignment-requires-dashboard');
+      const unassignedSources = next.sources.filter((source) => entryOwner(source) === null);
+      const unassignedPreferences = next.preferences.filter((pref) => entryOwner(pref) === null);
+      if (unassignedSources.length + unassignedPreferences.length === 0) return fail('no-unassigned-persona');
+      next.sources = next.sources.map((source) => entryOwner(source) === null ? { ...source, ownerId } : source);
+      next.preferences = next.preferences.map((pref) => entryOwner(pref) === null ? { ...pref, ownerId } : pref);
+      summary = `把 ${unassignedSources.length} 个未归属来源和 ${unassignedPreferences.length} 条未归属偏好确认给当前个体（原文、锁定、优先级和历史保留）`;
+      diff = {
+        before: { ownerId, sources: currentData.sources.length, preferences: currentData.preferences.length, unassignedSources: unassignedSources.length, unassignedPreferences: unassignedPreferences.length },
+        after: { ownerId, sources: currentData.sources.length + unassignedSources.length, preferences: currentData.preferences.length + unassignedPreferences.length, unassignedSources: 0, unassignedPreferences: 0 },
+        assignment: true,
+      };
     } else if (action === 'wish-suggest') {
       classification = summarizeWish(input.text);
       if (!classification.ok) return classification;
       return { ok: true, classification, wrote: false, persisted: false };
     } else return fail('invalid-action');
 
-    const compiled = compilePersona(next);
-    return stagePlan({ action, entry, actor, baseHash: read.hash, baseRevision: read.state.revision, before: publicData(currentData), nextData: next, summary, diff, classification });
+    const compiled = compilePersona(next, { ownerId });
+    return stagePlan({
+      action, entry, actor, ownerId, target, baseHash: read.hash, baseRevision: read.state.revision,
+      before: publicData(currentAll, ownerId), nextData: next, summary, diff, classification,
+    });
   }
 
   async function applyPlan(plan) {
     return await serialized(async () => {
+      const ownerCheck = await verifyOwnerTarget(plan.ownerId, plan.target);
+      if (!ownerCheck.ok) return ownerCheck;
       const read = await readState();
       if (!read.ok) return fail(read.code);
       if (read.state.revision !== plan.baseRevision || read.hash !== plan.baseHash) {
-        const nowView = await view();
+        const nowView = await view(plan.ownerId);
         return { ok: false, code: 'stale-persona', current: nowView, suggestion: '预览后文件发生变化；请重新预览并查看新的差异。' };
       }
       const data = plan.nextData;
       const snapshot = clone(stateData(read.state));
       const history = [...read.state.history];
       if (snapshot.sources.length || snapshot.preferences.length) {
-        history.push({ revision: read.state.revision, at: read.state.updatedAt, action: plan.action, summary: plan.summary, snapshot });
+        history.push({ revision: read.state.revision, at: read.state.updatedAt, action: plan.action, summary: plan.summary, snapshot, ownerId: plan.ownerId ?? null });
       }
       const nextState = { schemaVersion: PERSONA_SCHEMA_VERSION, revision: read.state.revision + 1, updatedAt: iso(now()), sources: data.sources, preferences: data.preferences, history: history.slice(-30) };
+      if (plan.action === 'assign-unassigned' && plan.ownerId) {
+        nextState.history = nextState.history.map((entry) => entry.ownerId === undefined || entry.ownerId === null ? { ...entry, ownerId: plan.ownerId } : entry);
+      }
       if (!validState(nextState)) return fail('persona-invalid-next');
       try { await writeState(nextState); } catch { return fail('persona-write-failed'); }
       const verified = await readState();
       if (!verified.ok || verified.state.revision !== nextState.revision) return fail('persona-verify-failed');
       plans.delete(plan.id);
       await refreshHostVerification();
-      return { ok: true, revision: nextState.revision, summary: plan.summary, view: await view() };
+      return { ok: true, revision: nextState.revision, summary: plan.summary, view: await view(plan.ownerId) };
     });
   }
 
-  async function applyPlanFromDashboard(planId, { confirmationToken } = {}) {
+  function planOwnerMatches(plan, ownerId) {
+    return ownerIdOf(plan.ownerId ?? null) === ownerIdOf(ownerId ?? null);
+  }
+
+  function planTargetMatches(plan, providedTarget) {
+    if (!plan.target) return true;
+    return sameTarget(plan.target, providedTarget);
+  }
+
+  async function applyPlanFromDashboard(planId, { confirmationToken, ownerId = null, target = null } = {}) {
     const plan = activePlan(planId);
     if (plan.ok === false) return plan;
     if (plan.entry !== 'dashboard' || !plan.token || confirmationToken !== plan.token) return fail('confirmation-required');
+    if (!planOwnerMatches(plan, ownerId)) return fail('owner-mismatch');
+    if (!planTargetMatches(plan, target)) return fail('target-changed');
     return await applyPlan(plan);
   }
 
-  async function applyPlanAfterHostApproval(planId, { approvalOutcome } = {}) {
+  async function applyPlanAfterHostApproval(planId, { approvalOutcome, ownerId = null, target = null } = {}) {
     if (approvalOutcome !== 'allowed-once') return fail('approval-not-granted', { outcome: approvalOutcome ?? null });
     const plan = activePlan(planId);
     if (plan.ok === false) return plan;
     if (plan.entry !== 'conversation' || plan.token !== null) return fail('approval-entry-mismatch');
+    if (!planOwnerMatches(plan, ownerId)) return fail('owner-mismatch');
+    if (!planTargetMatches(plan, target)) return fail('target-changed');
     return await applyPlan(plan);
   }
 
-  function cancel(planId) {
+  function cancel(planId, { ownerId = null, target = null } = {}) {
     if (typeof planId !== 'string' || !plans.has(planId)) return fail('plan-not-found');
+    const plan = plans.get(planId);
+    if (!planOwnerMatches(plan, ownerId)) return fail('owner-mismatch');
+    if (!planTargetMatches(plan, target)) return fail('target-changed');
     plans.delete(planId);
     return { ok: true, cancelled: true, planId };
   }
 
-  function exportRedacted() {
+  function exportRedacted(ownerArg = null) {
+    const ownerId = ownerIdOf(ownerArg);
     const state = readStateSync();
     if (!state) return fail('persona-invalid');
+    const owned = ownerData(stateData(state), ownerId);
     return {
       ok: true,
       document: {
         format: PERSONA_EXPORT_FORMAT, schemaVersion: PERSONA_SCHEMA_VERSION, redacted: true,
+        ownerId,
         omitted: ['internal-ids', 'file-names', 'timestamps'],
-        sources: state.sources.map((source) => ({ key: source.key, label: source.label, scope: source.scope, priority: source.priority, locked: source.locked, text: source.text })),
-        preferences: state.preferences.map((pref) => ({ text: pref.text, scope: pref.scope })),
+        sources: owned.sources.map((source) => ({ key: source.key, label: source.label, scope: source.scope, priority: source.priority, locked: source.locked, text: source.text })),
+        preferences: owned.preferences.map((pref) => ({ text: pref.text, scope: pref.scope })),
       },
     };
   }

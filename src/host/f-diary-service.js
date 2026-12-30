@@ -283,8 +283,16 @@ export function createFDiaryService({
     return { revoked, scoped, hidden: descendantClosure(scoped, seeds) };
   }
   function quarantinedCountFor(scope) {
-    const { hidden } = closureForScope(scope);
-    return state.entries.filter((entry) => isQuarantined(entry) || (inScope(entry, scope) && hidden.has(entry.id))).length;
+    // Only the owner may learn about hidden/unreadable entries, and only those
+    // in this same workspace+session scope. A session/agent audience never
+    // learns the existence or count of records hidden from it, and unrelated
+    // scopes are never counted into this scope.
+    if (scope?.contextAudience !== 'owner') return null;
+    const { hidden, scoped } = closureForScope(scope);
+    const unscopedQuarantined = state.entries.filter((entry) => isQuarantined(entry)
+      && (typeof entry.workspaceId !== 'string' || !entry.workspaceId
+        || typeof entry.sessionId !== 'string' || !entry.sessionId)).length;
+    return scoped.filter((entry) => isQuarantined(entry) || hidden.has(entry.id)).length + unscopedQuarantined;
   }
   function writeProtectionGuard() {
     if (protectedRevocations.length === 0) { try { fs.rmSync(guardPath, { force: true }); } catch { /* best effort: no pending guard */ } return; }
@@ -630,6 +638,7 @@ export function createFDiaryService({
     const dueReviewCount = mine.filter((review) => review.dueAtUtcMs <= clock()).length;
     const nextTimedReviewAtUtcMs = mine.reduce((best, review) => !Number.isFinite(best) || review.dueAtUtcMs < best ? review.dueAtUtcMs : best, NaN);
     return { ok: true, revision: state.revision, contextAudience: ctx.scope.contextAudience, workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, entries, quarantinedCount,
+      hiddenCountAvailable: ctx.scope.contextAudience === 'owner',
       timedReviews: clone(mine), dueReviewCount, nextTimedReviewAtUtcMs: Number.isFinite(nextTimedReviewAtUtcMs) ? nextTimedReviewAtUtcMs : null };
   }
   function search(input = {}) {
@@ -650,7 +659,7 @@ export function createFDiaryService({
     const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
     const dueReviewCount = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
       && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience && review.dueAtUtcMs <= clock()).length;
-    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: quarantinedCountFor(ctx.scope), dueReviewCount };
+    return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: quarantinedCountFor(ctx.scope), hiddenCountAvailable: ctx.scope.contextAudience === 'owner', dueReviewCount };
   }
   function exportDiary(input = {}) {
     const v = view(input); if (!v.ok) return v;

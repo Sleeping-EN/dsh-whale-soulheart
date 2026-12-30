@@ -141,6 +141,8 @@ test('Host apply registers the setup, mood, heartbeat, persona, F diary, H memor
       'soulheart_propose_integration', 'soulheart_withdraw_integration_proposal',
       'soulheart_propose_view_display',
       'soulheart_dayplan_list', 'soulheart_dayplan_propose', 'soulheart_anniversary_propose',
+      'soulheart_authorization_propose', 'soulheart_authorization_status', 'soulheart_authorization_explain',
+      'soulheart_entry_health',
     ]);
     assert.equal(run.rpcRegistrations.length, 1);
     assert.ok(run.injected.some((names) => names.includes('tools')));
@@ -169,7 +171,7 @@ test('Host apply registers the setup, mood, heartbeat, persona, F diary, H memor
     assert.equal(await fsp.stat(path.join(dir, 'rhythm.json')).then(() => true).catch(() => false), false);
     assert.equal(await fsp.stat(path.join(dir, 'settings.json')).then(() => true).catch(() => false), false);
     await run.disposeAll();
-    assert.equal(run.stats.toolDisposals, 71);
+    assert.equal(run.stats.toolDisposals, 75);
   });
 });
 

@@ -40,6 +40,8 @@ const GROUP_RULES = Object.freeze([
   },
   { group: 'console', matches: (name) => name === 'soulheart_propose_view_display' },
   { group: 'bde', matches: (name) => /^soulheart_(dayplan|anniversary)_/.test(name) },
+  { group: 'authorization', matches: (name) => /^soulheart_authorization_/.test(name) },
+  { group: 'health', matches: (name) => name === 'soulheart_entry_health' },
 ]);
 
 /** Group names in deterministic catalog order. */

@@ -42,10 +42,10 @@ function makeRegistry(names = sourceToolNames()) {
   return registry;
 }
 
-test('all 71 existing Soulheart tool names are grouped by the helper mapping', () => {
+test('all 75 Soulheart tool names are grouped by the helper mapping', () => {
   const names = sourceToolNames();
-  assert.equal(names.length, 71);
-  assert.equal(new Set(names).size, 71, 'source names are unique');
+  assert.equal(names.length, 75);
+  assert.equal(new Set(names).size, 75, 'source names are unique');
 
   const counts = {};
   for (const name of names) {
@@ -66,8 +66,10 @@ test('all 71 existing Soulheart tool names are grouped by the helper mapping', (
     integration: 2,
     console: 1,
     bde: 3,
+    authorization: 3,
+    health: 1,
   });
-  assert.equal(Object.values(counts).reduce((sum, count) => sum + count, 0), 71);
+  assert.equal(Object.values(counts).reduce((sum, count) => sum + count, 0), 75);
   assert.deepEqual([...SOULHEART_LAZY_TOOL_GROUPS].sort(), Object.keys(counts).sort());
   assert.equal(groupForToolName('soulheart_future_tool'), UNGROUPED_TOOL_GROUP, 'future tools fall back to other');
 });
@@ -240,10 +242,10 @@ test('loader requires exec.agent, validates actions/selectors, and lists grouped
   const list = await tool.execute({ action: 'list' }, { agent });
   assert.equal(list.ok, true);
   assert.equal(list.action, 'list');
-  assert.equal(list.toolCount, 71);
-  assert.equal(list.groupCount, 11);
+  assert.equal(list.toolCount, 75);
+  assert.equal(list.groupCount, 13);
   assert.deepEqual(list.loaded, []);
-  assert.equal(list.groups.reduce((count, group) => count + group.tools.length, 0), 71);
+  assert.equal(list.groups.reduce((count, group) => count + group.tools.length, 0), 75);
   assert.deepEqual(list.groups.map((group) => group.group).sort(), [...SOULHEART_LAZY_TOOL_GROUPS].sort());
   assert.equal(list.groups.every((group) => group.tools.every((entry) => entry.loaded === false)), true);
   assert.equal(list.groups.every((group) => group.tools.every((entry) => entry.description.length <= 160)), true);

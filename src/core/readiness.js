@@ -82,16 +82,95 @@ export function evaluateDshCompatibility({ engines = {}, peerDependencies, runti
  * that manifest is readable. npm is not required at runtime; its version is
  * reported only when npm itself supplied it in npm_config_user_agent.
  */
+function readDshManifest(file, readFileSync) {
+  try {
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    if (manifest?.name !== '@deepseek-ai/dsh' || typeof manifest.version !== 'string' || semver.valid(manifest.version) === null) return null;
+    return manifest.version;
+  } catch { return null; }
+}
+
+/**
+ * Q661 / Desktop version identification: read the running Host version from
+ * reliable sources and keep the installed manifest separate.
+ * - loaded: profileContext.runtimeVersion (provided by the launcher for both
+ *   Web/CLI and Desktop; this is the actually running release).
+ * - installed: the DSH package manifest found from the install directory, the
+ *   executable arguments or a packaged Electron resource directory.
+ * Unknown stays null with its attempts recorded; it is never filled from the
+ * plugin version or an engines range.
+ */
+export function detectDshVersions({
+  getService = null, env = process.env, argv = process.argv, resourcesPath = process.resourcesPath,
+  readFileSync = fs.readFileSync,
+} = {}) {
+  const attempts = [];
+  let loaded = null;
+  if (typeof getService === 'function') {
+    try {
+      const context = getService('profileContext');
+      const version = context?.runtimeVersion;
+      if (typeof version === 'string' && semver.valid(version) !== null) {
+        loaded = { version, source: 'profile-context' };
+        attempts.push({ source: 'profile-context', ok: true, version });
+      } else {
+        attempts.push({ source: 'profile-context', ok: false, reason: context ? 'version-missing-or-invalid' : 'service-unavailable' });
+      }
+    } catch { attempts.push({ source: 'profile-context', ok: false, reason: 'probe-failed' }); }
+  }
+  let installed = null;
+  const candidates = [];
+  if (nonEmpty(env.DSH_INSTALL_DIR)) candidates.push({ file: path.join(env.DSH_INSTALL_DIR, 'package.json'), source: 'installation-manifest' });
+  if (Array.isArray(argv)) {
+    for (const arg of [argv[1], argv[0]]) {
+      if (!nonEmpty(arg)) continue;
+      let dir = path.dirname(path.resolve(arg));
+      for (let depth = 0; depth < 8; depth += 1) {
+        candidates.push({ file: path.join(dir, 'package.json'), source: 'argv-manifest' });
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+      }
+    }
+  }
+  if (nonEmpty(resourcesPath)) {
+    for (const relative of ['app.asar/dsh/package.json', 'app.asar.unpacked/dsh/package.json', 'dsh/package.json', 'app/node_modules/@deepseek-ai/dsh/package.json']) {
+      candidates.push({ file: path.join(resourcesPath, relative), source: 'electron-resource-manifest' });
+    }
+  }
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const file = path.resolve(candidate.file);
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const version = readDshManifest(file, readFileSync);
+    if (version) {
+      installed = { version, source: candidate.source, path: file };
+      attempts.push({ source: candidate.source, ok: true, version, path: file });
+      break;
+    }
+  }
+  if (!installed) attempts.push({ source: 'installed-manifest', ok: false, reason: 'manifest-not-found-or-unreadable' });
+  return { loaded, installed, attempts };
+}
+
 export function collectRuntimeInfo({
   env = process.env,
   versions = process.versions,
   platform = process.platform,
   arch = process.arch,
   readFileSync = fs.readFileSync,
+  hostVersions = null,
 } = {}) {
   let dshVersion = null;
   let dshVersionSource = null;
-  if (nonEmpty(env.DSH_INSTALL_DIR)) {
+  if (hostVersions?.loaded?.version && semver.valid(hostVersions.loaded.version) !== null) {
+    dshVersion = hostVersions.loaded.version;
+    dshVersionSource = hostVersions.loaded.source ?? 'profile-context';
+  } else if (hostVersions?.installed?.version && semver.valid(hostVersions.installed.version) !== null) {
+    dshVersion = hostVersions.installed.version;
+    dshVersionSource = hostVersions.installed.source ?? 'installation-manifest';
+  } else if (nonEmpty(env.DSH_INSTALL_DIR)) {
     try {
       const manifest = JSON.parse(readFileSync(path.join(env.DSH_INSTALL_DIR, 'package.json'), 'utf8'));
       if (manifest?.name === '@deepseek-ai/dsh' && typeof manifest.version === 'string') {

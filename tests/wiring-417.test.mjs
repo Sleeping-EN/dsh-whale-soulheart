@@ -10,7 +10,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 test('4.17 wiring: Host RPC registers identity, channel, individual config and template handlers', () => {
   const rpc = read('src/host/rpc.js');
   for (const handler of [
-    'console.createIndividual', 'console.setIndividualDisplay', 'console.bindChannelPreview',
+    'console.createIndividualPreview', 'console.createIndividualApply', 'console.setIndividualDisplay', 'console.bindChannelPreview',
     'console.bindChannelApply', 'console.unbindChannel',
     'individualConfig.catalog', 'individualConfig.resolve', 'individualConfig.preview',
     'individualConfig.apply', 'individualConfig.cancel',
@@ -56,7 +56,7 @@ test('4.17 wiring: the control centre mounts the new sections and they never sto
     assert.equal(block.includes(forbidden), false, `4.17 UI block must not call ${forbidden}`);
   }
   for (const rpc of [
-    'console.createIndividual', 'console.setIndividualDisplay', 'console.bindChannelPreview',
+    'console.createIndividualPreview', 'console.createIndividualApply', 'console.setIndividualDisplay', 'console.bindChannelPreview',
     'console.bindChannelApply', 'console.unbindChannel', 'individualConfig.catalog',
     'individualConfig.preview', 'individualConfig.apply', 'individualTemplate.list',
     'individualTemplate.savePreview', 'individualTemplate.applyPreview', 'individualTemplate.apply',

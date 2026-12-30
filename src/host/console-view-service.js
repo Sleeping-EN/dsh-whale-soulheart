@@ -42,6 +42,8 @@ const MAX_LABEL = 60;
 const MAX_OPERATIONS = 40;
 const MAX_REMOVED = 30;
 const MAX_PROPOSALS = 50;
+const MAX_AVATAR_BYTES = 96 * 1024;
+const MAX_AVATAR_DATA_URL_CHARS = 140 * 1024;
 
 const fail = (code, extra = {}) => ({ ok: false, code, ...extra });
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -54,6 +56,7 @@ function channelView(channel, state) {
   const fish = state.fish[channel.individualId] ?? null;
   return {
     channelId: channel.channelId,
+    channelKey: channelKey(channel.workspaceId, channel.sessionId),
     individualId: channel.individualId,
     fishId: channel.individualId,
     workspaceId: channel.workspaceId,
@@ -72,9 +75,22 @@ function fishSummary(fish) {
   return {
     individualId: fish.fishId,
     fishId: fish.fishId,
+    shortId: fish.fishId.slice(-6),
     workspaceId: fish.workspaceId ?? null,
     label: fish.label ?? null,
-    display: { label: fish.label ?? null, color: fish.color ?? null, avatar: fish.avatar ?? null, emoji: fish.emoji ?? null },
+    display: {
+      label: fish.label ?? null, color: fish.color ?? null, avatar: fish.avatar ?? null, emoji: fish.emoji ?? null,
+      avatarImage: typeof fish.avatarImage === 'string' ? fish.avatarImage : null,
+    },
+    avatar: fish.avatar ?? null,
+    emoji: fish.emoji ?? null,
+    color: fish.color ?? null,
+    avatarImage: typeof fish.avatarImage === 'string' ? fish.avatarImage : null,
+    avatarMime: fish.avatarMime ?? null,
+    avatarUpdatedAt: fish.avatarUpdatedAt ?? null,
+    status: fish.status === 'archived' ? 'archived' : 'active',
+    archivedAt: fish.archivedAt ?? null,
+    restoredAt: fish.restoredAt ?? null,
     labels: { default: null },
     workspaceNameHint: fish.workspaceNameHint ?? null,
     addedAt: fish.addedAt ?? null,
@@ -166,6 +182,23 @@ function cleanOperationId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(value) ? value : null;
 }
 
+function parseAvatarImageDataUrl(value) {
+  if (typeof value !== 'string' || !value) return fail('avatar-image-required');
+  if (value.length > MAX_AVATAR_DATA_URL_CHARS) return fail('avatar-image-too-large', { maxBytes: MAX_AVATAR_BYTES });
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(value);
+  if (!match) return fail('avatar-image-format-not-allowed', { allowed: ['png', 'jpeg', 'webp'] });
+  let bytes;
+  try { bytes = Buffer.from(match[2].replace(/\r?\n/g, ''), 'base64'); } catch { return fail('avatar-image-invalid'); }
+  if (bytes.length === 0 || bytes.length > MAX_AVATAR_BYTES) return fail('avatar-image-too-large', { maxBytes: MAX_AVATAR_BYTES, bytes: bytes.length });
+  const png = bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const webp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+  const detected = png ? 'png' : jpeg ? 'jpeg' : webp ? 'webp' : null;
+  if (!detected || detected !== match[1]) return fail('avatar-image-content-mismatch', { declared: match[1], detected });
+  return { ok: true, mime: `image/${detected}`, bytes: bytes.length, base64: match[2].replace(/\r?\n/g, '') };
+}
+
 function defaultState() {
   return {
     schemaVersion: CONSOLE_VIEW_SCHEMA_VERSION,
@@ -214,6 +247,9 @@ function normalizeState(raw) {
   }
   for (const [id, fish] of Object.entries(state.fish)) {
     if (!FISH_ID.test(id) || !isRecord(fish) || !(fish.workspaceId === null || typeof fish.workspaceId === 'string')) return null;
+    if (fish.status !== undefined && fish.status !== 'active' && fish.status !== 'archived') return null;
+    if (fish.avatarImage !== undefined && fish.avatarImage !== null
+      && (typeof fish.avatarImage !== 'string' || fish.avatarImage.length > MAX_AVATAR_DATA_URL_CHARS)) return null;
   }
   for (const [key, channel] of Object.entries(state.channels)) {
     if (!isRecord(channel)) return null;
@@ -619,6 +655,17 @@ export function createConsoleViewService({
       }
     }
     const selection = selectionOf(state, summaries);
+    const individualRows = Object.values(state.fish).map((fish) => {
+      const viewRows = Object.values(state.views).filter((view) => view.fishId === fish.fishId);
+      const channelRows = Object.values(state.channels).filter((channel) => channel.individualId === fish.fishId);
+      return {
+        ...fishSummary(fish),
+        viewCount: viewRows.filter((view) => !view.removedAt).length,
+        removedViewCount: viewRows.filter((view) => view.removedAt).length,
+        channelCount: channelRows.length,
+        activeChannelCount: channelRows.filter((channel) => channel.status === 'active').length,
+      };
+    });
     return {
       ok: true,
       directoryRevision: state.directoryRevision,
@@ -630,8 +677,8 @@ export function createConsoleViewService({
       legacy: { ...legacyRuntime, initialized: state.legacy.initialized === true, importedCount: Object.keys(state.legacy.imported).length },
       selection,
       selectedViewId: selection.status === 'selected' ? selection.viewId : null,
-      fish: Object.values(state.fish).map((fish) => fishSummary(fish)),
-      individuals: Object.values(state.fish).map((fish) => fishSummary(fish)),
+      fish: individualRows,
+      individuals: individualRows,
       channels: Object.values(state.channels).map((channel) => channelView(channel, state)),
       individualMigration: {
         version: state.individualMigration?.version ?? 0,
@@ -1458,6 +1505,250 @@ export function createConsoleViewService({
     });
   }
 
+  async function createIndividualPreview(payload = {}) {
+    const name = cleanLabel(payload.label);
+    if (!name.ok) return name;
+    if (!name.value) return fail('individual-name-required');
+    const checked = cleanDisplayPatch({
+      ...(payload.color !== undefined ? { color: payload.color } : {}),
+      ...(payload.avatar !== undefined ? { avatar: payload.avatar } : {}),
+      ...(payload.emoji !== undefined ? { emoji: payload.emoji } : {}),
+    });
+    if (!checked.ok) return checked;
+    const read = await readWithMigration();
+    if (!read.ok) return read;
+    const state = read.state;
+    const previewId = newId('indprev');
+    const confirmationToken = randomUUID().replace(/-/g, '');
+    const expiresAtUtcMs = now() + PREVIEW_TTL_MS;
+    const workspaceId = typeof payload.workspaceId === 'string' && payload.workspaceId ? payload.workspaceId : '';
+    previews.set(previewId, {
+      kind: 'create-individual', previewId, confirmationToken, expiresAtUtcMs,
+      directoryRevision: state.directoryRevision,
+      draft: {
+        label: name.value, color: checked.value.color ?? null, avatar: checked.value.avatar ?? null,
+        emoji: checked.value.emoji ?? null, workspaceId,
+        workspaceNameHint: typeof payload.workspaceNameHint === 'string' ? payload.workspaceNameHint.slice(0, 120) : null,
+      },
+    });
+    const sameName = Object.values(state.fish).filter((fish) => fish.status !== 'archived' && fish.label === name.value);
+    return {
+      ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false,
+      directoryRevision: state.directoryRevision,
+      preview: {
+        kind: 'create-individual', label: name.value, color: checked.value.color ?? null,
+        avatar: checked.value.avatar ?? null, emoji: checked.value.emoji ?? null,
+        sameNameCount: sameName.length,
+        sameNameShortIds: sameName.map((fish) => fish.fishId.slice(-6)),
+        warnings: sameName.length > 0 ? ['duplicate-name-allowed-short-id-distinguishes'] : [],
+        createsActivity: false, grantsPermissions: false,
+      },
+      note: '打开表单、取消、双击或刷新都不会创建；只有携带此预览的确认才会写入。',
+    };
+  }
+
+  async function createIndividualApply(payload = {}) {
+    if (payload.confirm !== true) return fail('confirmation-required');
+    return serialized(async () => {
+      const op = cleanOperationId(payload.operationId);
+      if (op) {
+        const prior = await readState();
+        if (prior.ok) {
+          const saved = storedOperation(prior.state, op);
+          if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prior.state.directoryRevision };
+        }
+      }
+      const preview = previews.get(payload.previewId);
+      if (!preview || preview.kind !== 'create-individual') return fail('preview-not-found');
+      if (preview.confirmationToken !== payload.confirmationToken) return fail('confirmation-token-invalid');
+      if (now() > preview.expiresAtUtcMs) { previews.delete(preview.previewId); return fail('preview-expired'); }
+      const read = await guarded(preview.directoryRevision);
+      if (!read.ok) { previews.delete(preview.previewId); return read.code === 'stale-directory' ? fail('preview-stale') : read; }
+      const state = read.state;
+      const prev = state.directoryRevision;
+      const saved = storedOperation(state, op);
+      if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prev };
+      const fishId = `fish_${hashHex(randomUUID(), 32)}`;
+      const fish = {
+        fishId, workspaceId: preview.draft.workspaceId,
+        workspaceNameHint: preview.draft.workspaceNameHint,
+        label: preview.draft.label, color: preview.draft.color, avatar: preview.draft.avatar, emoji: preview.draft.emoji,
+        addedAt: stamp(), status: 'active', origin: { kind: 'created-individual' },
+      };
+      state.fish[fishId] = fish;
+      previews.delete(preview.previewId);
+      return await persist(state, prev, {
+        ok: true, changed: true, individual: fishSummary(fish), previewId: preview.previewId,
+      }, { operationId: op, method: 'console.createIndividualApply' });
+    });
+  }
+
+  async function previewIndividualAvatar(payload = {}) {
+    const fish = (await readWithMigration());
+    if (!fish.ok) return fish;
+    if (!fish.state.fish[payload.individualId]) return fail('fish-not-found');
+    const parsed = parseAvatarImageDataUrl(payload.dataUrl);
+    if (!parsed.ok) return parsed;
+    const previewId = newId('avprev');
+    const confirmationToken = randomUUID().replace(/-/g, '');
+    const expiresAtUtcMs = now() + PREVIEW_TTL_MS;
+    previews.set(previewId, {
+      kind: 'individual-avatar', previewId, confirmationToken, expiresAtUtcMs,
+      directoryRevision: fish.state.directoryRevision, individualId: payload.individualId,
+      mime: parsed.mime, base64: parsed.base64, bytes: parsed.bytes,
+      dataUrl: `data:${parsed.mime};base64,${parsed.base64}`,
+    });
+    return {
+      ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false,
+      individualId: payload.individualId, mime: parsed.mime, bytes: parsed.bytes,
+      previewDataUrl: `data:${parsed.mime};base64,${parsed.base64}`,
+      limits: { maxBytes: MAX_AVATAR_BYTES, formats: ['png', 'jpeg', 'webp'], upload: false },
+      note: '图片只在本地预览；确认后保存本地副本，不上传。',
+    };
+  }
+
+  async function applyIndividualAvatar(payload = {}) {
+    if (payload.confirm !== true) return fail('confirmation-required');
+    return serialized(async () => {
+      const preview = previews.get(payload.previewId);
+      if (!preview || preview.kind !== 'individual-avatar') return fail('preview-not-found');
+      if (preview.confirmationToken !== payload.confirmationToken) return fail('confirmation-token-invalid');
+      if (now() > preview.expiresAtUtcMs) { previews.delete(preview.previewId); return fail('preview-expired'); }
+      const read = await guarded(preview.directoryRevision);
+      if (!read.ok) { previews.delete(preview.previewId); return read.code === 'stale-directory' ? fail('preview-stale') : read; }
+      const state = read.state;
+      const fish = state.fish[preview.individualId];
+      if (!fish) { previews.delete(preview.previewId); return fail('fish-not-found'); }
+      const prev = state.directoryRevision;
+      fish.avatarImage = preview.dataUrl;
+      fish.avatarMime = preview.mime;
+      fish.avatarUpdatedAt = stamp();
+      fish.avatar = null; // a local image replaces the preset avatar
+      previews.delete(preview.previewId);
+      return await persist(state, prev, {
+        ok: true, changed: true, individual: fishSummary(fish), previewId: preview.previewId,
+      }, { operationId: cleanOperationId(payload.operationId), method: 'console.applyIndividualAvatar' });
+    });
+  }
+
+  async function resetIndividualAvatar(payload = {}) {
+    return serialized(async () => {
+      const read = await guarded(payload.expectedDirectoryRevision);
+      if (!read.ok) return read;
+      const state = read.state;
+      const fish = state.fish[payload.individualId];
+      if (!fish) return fail('fish-not-found');
+      const prev = state.directoryRevision;
+      const changed = Boolean(fish.avatarImage || fish.avatar);
+      if (!changed) return { ok: true, changed: false, individual: fishSummary(fish), directoryRevision: prev };
+      fish.avatarImage = null; fish.avatarMime = null; fish.avatar = null; fish.avatarUpdatedAt = stamp();
+      return await persist(state, prev, {
+        ok: true, changed: true, individual: fishSummary(fish),
+      }, { operationId: cleanOperationId(payload.operationId), method: 'console.resetIndividualAvatar' });
+    });
+  }
+
+  async function individualLifecycleSnapshot(payload = {}) {
+    const read = await readWithMigration();
+    if (!read.ok) return read;
+    const state = read.state;
+    const fish = state.fish[payload.individualId];
+    if (!fish) return fail('fish-not-found');
+    const views = Object.values(state.views).filter((view) => view.fishId === fish.fishId)
+      .sort((a, b) => a.order - b.order)
+      .map((view) => ({
+        viewId: view.viewId, number: view.number, label: view.label ?? fish.label ?? null,
+        hidden: view.hidden === true, removed: Boolean(view.removedAt), removedAt: view.removedAt ?? null,
+        target: view.target ?? null,
+      }));
+    const channels = Object.values(state.channels).filter((channel) => channel.individualId === fish.fishId).map((channel) => channelView(channel, state));
+    const displayGrants = (state.displayGrants ?? []).filter((grant) => grant.fishId === fish.fishId && !grant.revokedAt)
+      .map((grant) => ({ grantId: grant.grantId, viewId: grant.viewId ?? null, fields: Object.keys(grant.fields ?? {}) }));
+    const pendingProposals = (state.proposals ?? []).filter((proposal) => proposal.fishId === fish.fishId && proposal.status === 'pending-owner')
+      .map((proposal) => ({ proposalId: proposal.proposalId, fields: Object.keys(proposal.fields ?? {}) }));
+    const channelKeys = channels.map((channel) => channel.channelKey);
+    const migrationPending = (Array.isArray(state.individualMigration?.pending) ? state.individualMigration.pending : [])
+      .filter((item) => isRecord(item)
+        && ((Array.isArray(item.individualIds) && item.individualIds.includes(fish.fishId))
+          || (typeof item.individualId === 'string' && item.individualId === fish.fishId)
+          || (typeof item.channelKey === 'string' && channelKeys.includes(item.channelKey))))
+      .map((item) => ({
+        kind: item.kind ?? null, channelKey: item.channelKey ?? null, reason: item.reason ?? null,
+        resolvedAt: item.resolvedAt ?? null, individualIds: Array.isArray(item.individualIds) ? [...item.individualIds] : [],
+      }));
+    return {
+      ok: true, directoryRevision: state.directoryRevision,
+      individual: fishSummary(fish), views, channels, displayGrants, pendingProposals, migrationPending,
+    };
+  }
+
+  async function applyIndividualLifecycle(payload = {}) {
+    if (payload.confirm !== true) return fail('confirmation-required');
+    if (!['archive', 'restore', 'delete'].includes(payload.action)) return fail('lifecycle-action-invalid');
+    return serialized(async () => {
+      const read = await guarded(payload.expectedDirectoryRevision);
+      if (!read.ok) return read;
+      const state = read.state;
+      const fish = state.fish[payload.individualId];
+      if (!fish) return fail('fish-not-found');
+      const prev = state.directoryRevision;
+      const op = cleanOperationId(payload.operationId);
+      const saved = storedOperation(state, op);
+      if (saved) return { ...clone(saved.result), idempotent: true, directoryRevision: prev };
+      if (payload.action === 'archive') {
+        if (fish.status === 'archived') return { ok: true, changed: false, individual: fishSummary(fish), directoryRevision: prev };
+        fish.status = 'archived'; fish.archivedAt = stamp(); fish.archivedBy = typeof payload.actor === 'string' ? payload.actor.slice(0, 60) : 'owner';
+        return await persist(state, prev, {
+          ok: true, changed: true, action: 'archive', individual: fishSummary(fish),
+        }, { operationId: op, method: 'console.applyIndividualLifecycle' });
+      }
+      if (payload.action === 'restore') {
+        if (fish.status !== 'archived') return { ok: true, changed: false, individual: fishSummary(fish), directoryRevision: prev };
+        fish.status = 'active'; fish.restoredAt = stamp(); fish.archivedAt = null;
+        return await persist(state, prev, {
+          ok: true, changed: true, action: 'restore', individual: fishSummary(fish),
+        }, { operationId: op, method: 'console.applyIndividualLifecycle' });
+      }
+      // Permanent delete: only the individual record and its presentation
+      // references are removed here. Any channel must already be unbound and
+      // the caller re-checks all data probes; this primitive never touches
+      // another individual or any module ledger.
+      const channels = Object.values(state.channels).filter((channel) => channel.individualId === fish.fishId);
+      if (channels.length > 0) return fail('individual-channels-present', { channelKeys: channels.map((channel) => channelKey(channel.workspaceId, channel.sessionId)) });
+      const currentViews = Object.values(state.views).filter((view) => view.fishId === fish.fishId).map((view) => view.viewId).sort();
+      if (Array.isArray(payload.expectedViewIds)) {
+        const expected = [...new Set(payload.expectedViewIds)].sort();
+        if (JSON.stringify(expected) !== JSON.stringify(currentViews)) return fail('preview-stale', { reason: 'view-set-changed' });
+      }
+      const removedViewIds = [];
+      for (const view of Object.values(state.views)) {
+        if (view.fishId !== fish.fishId) continue;
+        removedViewIds.push(view.viewId);
+        delete state.views[view.viewId];
+      }
+      const removedGrantIds = [];
+      state.displayGrants = (state.displayGrants ?? []).filter((grant) => {
+        if (grant.fishId !== fish.fishId) return true;
+        removedGrantIds.push(grant.grantId);
+        return false;
+      });
+      const removedProposalIds = [];
+      state.proposals = (state.proposals ?? []).filter((proposal) => {
+        if (proposal.fishId !== fish.fishId) return true;
+        removedProposalIds.push(proposal.proposalId);
+        return false;
+      });
+      if (state.preferences?.homeViewId && removedViewIds.includes(state.preferences.homeViewId)) state.preferences.homeViewId = null;
+      if (state.preferences?.lastSelectedViewId && removedViewIds.includes(state.preferences.lastSelectedViewId)) state.preferences.lastSelectedViewId = null;
+      delete state.fish[fish.fishId];
+      return await persist(state, prev, {
+        ok: true, changed: true, action: 'delete', individualId: fish.fishId,
+        removedViewIds, removedGrantIds, removedProposalIds,
+        dataTouched: { otherIndividuals: false, moduleLedgers: false, legacyWorkspaceData: false },
+      }, { operationId: op, method: 'console.applyIndividualLifecycle' });
+    });
+  }
+
   async function createIndividual(payload = {}) {
     const checked = cleanDisplayPatch({
       ...(payload.label !== undefined ? { label: payload.label } : {}),
@@ -1509,7 +1800,12 @@ export function createConsoleViewService({
       const fish = state.fish[payload.individualId];
       if (!fish) return fail('fish-not-found');
       for (const field of CONSOLE_DISPLAY_FIELDS) {
-        if (Object.prototype.hasOwnProperty.call(checked.value, field)) fish[field] = checked.value[field];
+        if (Object.prototype.hasOwnProperty.call(checked.value, field)) {
+          fish[field] = checked.value[field];
+          if (field === 'avatar') {
+            fish.avatarImage = null; fish.avatarMime = null; fish.avatarUpdatedAt = stamp();
+          }
+        }
       }
       return await persist(state, prev, {
         ok: true, changed: true, individual: fishSummary(fish),
@@ -1526,6 +1822,7 @@ export function createConsoleViewService({
     if (!read.ok) return read;
     const state = read.state;
     if (!state.fish[individualId]) return fail('fish-not-found');
+    if (state.fish[individualId].status === 'archived') return fail('individual-archived');
     let verified;
     try { verified = await verifyTarget(checked.value); }
     catch { verified = fail('target-verification-unavailable'); }
@@ -1568,6 +1865,10 @@ export function createConsoleViewService({
       if (!state.fish[preview.individualId]) {
         previews.delete(preview.previewId);
         return fail('fish-not-found');
+      }
+      if (state.fish[preview.individualId].status === 'archived') {
+        previews.delete(preview.previewId);
+        return fail('individual-archived');
       }
       const key = channelKey(preview.target.workspaceId, preview.target.sessionId);
       const existing = state.channels[key] ?? null;
@@ -2215,7 +2516,14 @@ export function createConsoleViewService({
     unbindPreview,
     unbindApply,
     createIndividual,
+    createIndividualPreview,
+    createIndividualApply,
     setIndividualDisplay,
+    previewIndividualAvatar,
+    applyIndividualAvatar,
+    resetIndividualAvatar,
+    individualLifecycleSnapshot,
+    applyIndividualLifecycle,
     bindChannelPreview,
     bindChannelApply,
     unbindChannel,

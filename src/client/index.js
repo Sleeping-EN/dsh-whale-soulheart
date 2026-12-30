@@ -18,6 +18,33 @@ window.__ModuleLoader__.load({
     ]);
 const VERSION = /*__SOULHEART_VERSION__*/"";
 const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
+const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+
+    function soulheartObserveSidebar() {
+      try {
+        if (typeof document === 'undefined' || !document.querySelector) return null;
+        const el = document.querySelector('[data-soulheart-sidebar-icon="true"]');
+        if (!el) return { visible: false, observation: 'sidebar-icon-not-found' };
+        const rect = el.getBoundingClientRect();
+        let style = null;
+        try { style = typeof globalThis.getComputedStyle === 'function' ? globalThis.getComputedStyle(el) : null; } catch { style = null; }
+        const visible = rect.width > 0 && rect.height > 0 && (!style || (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0'));
+        return { visible: Boolean(visible), observation: visible ? 'icon-visible' : 'icon-zero-size-or-hidden' };
+      } catch { return null; }
+    }
+
+    function soulheartReportClientHealth(ctx, stages) {
+      try {
+        if (!ctx?.connection?.rpc?.call) return;
+        const controller = new AbortController();
+        const payload = {
+          clientId: SOULHEART_CLIENT_ID, pluginVersion: VERSION, at: new Date().toISOString(),
+          stages: stages && typeof stages === 'object' ? stages : {},
+        };
+        const pending = ctx.connection.rpc.call('/api', 'soulheart', { method: 'entry.reportClient', payload }, controller.signal);
+        if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+      } catch { /* health reporting is best-effort and never affects the panel */ }
+    }
 
     const SOULHEART_RPC_TIMEOUT_MS = 5000;
     function newSoulheartHostError(lang) {
@@ -2040,7 +2067,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
     }
 
     function SidebarIcon({ size = 16, active = false }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': true, style: { display: 'block' } },
+      return h('svg', { width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': true, 'data-soulheart-sidebar-icon': 'true', style: { display: 'block' } },
         h('path', { d: HEART_PATH, fill: active ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: active ? 0 : 4.5, strokeLinejoin: 'round' }));
     }
 
@@ -5731,7 +5758,9 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           const result = await call('diary.search', { ...fields, query: query.trim() });
           if (!result?.ok) { setSearchResults(null); setError(result?.code || 'diary-search-failed'); return; }
           setSearchResults(Array.isArray(result.matches) ? result.matches : []);
-          setNotice(L(`当前受众命中 ${result.matches?.length ?? 0} 条。`, `${result.matches?.length ?? 0} match(es) for this audience.`));
+          setNotice((result.matches?.length ?? 0) === 0
+            ? L('当前受众下没有匹配结果；这不表示数据丢失，也不会自动扩大受众。', 'No matches for the current audience; this does not mean data is lost, and the audience is never widened automatically.')
+            : L(`当前受众命中 ${result.matches?.length ?? 0} 条。`, `${result.matches?.length ?? 0} match(es) for this audience.`));
         });
       }
       const sourceStatusNotices = {
@@ -5774,12 +5803,12 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           h('p', { className: 'soulheart-source-copy', id: 'soulheart-diary-audience-meaning', role: 'status' },
             currentAudience === 'owner'
               ? L('仅本人可见：只有以本人（owner）范围读取时返回；Agent 和其他会话看不到这些记录。', 'Owner only: returned only when reading as owner; Agents and other sessions cannot see these entries.')
-              : L(`当前会话可读：只允许当前 Host 会话（${diaryContext?.sessionId ?? '—'}）的会话范围读取；不会共享给其他会话。`, `Current session can read: only the current Host session (${diaryContext?.sessionId ?? '—'}) may read in its session scope; other sessions are never shared.`)),
+              : L(`当前以会话范围读取（${diaryContext?.sessionId ?? '—'}）；不会共享给其他会话，也不会切换或扩大受众，不显示隐藏记录明细或数量。`, `Reading in the current session scope (${diaryContext?.sessionId ?? '—'}); it is never shared with other sessions, the audience is neither switched nor widened, and hidden record details or counts are not shown.`)),
           !sessionAudience ? h('p', { className: 'soulheart-source-footnote' }, L('当前没有可信会话，不能选择“当前会话可读”。', 'No trusted session is available, so “current session can read” cannot be chosen.')) : null,
           h('p', { className: 'soulheart-source-footnote', role: 'status' }, diaryContext?.workspaceId && diaryContext?.sessionId
             ? L(`Host 下发作用域：${diaryContext.workspaceId} / ${diaryContext.sessionId}`, `Host-issued scope: ${diaryContext.workspaceId} / ${diaryContext.sessionId}`)
             : noScope),
-          view && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`${view.quarantinedCount} 条被隔离；不可读取。`, `${view.quarantinedCount} entries quarantined; not readable.`)) : null,
+          view && view.hiddenCountAvailable === true && view.quarantinedCount > 0 ? h('p', { className: 'soulheart-source-copy' }, L(`本范围内 ${view.quarantinedCount} 条被隔离或不可读取；此计数只在本人范围显示。`, `${view.quarantinedCount} entries in this scope are quarantined or unreadable; this count is shown only in the owner scope.`)) : null,
           h('div', { className: 'soulheart-actions' },
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => load(currentAudience) }, L('刷新日记', 'Refresh diary')),
             h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => exportDiary('json') }, L('导出 JSON', 'Export JSON')),
@@ -13178,6 +13207,376 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       return `${value} B`;
     }
 
+    function IndividualLifecycleSection({ lang, call, data, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const directory = data?.consoleDirectory ?? null;
+      const individuals = Array.isArray(directory?.individuals) ? directory.individuals : [];
+      const revision = Number.isInteger(directory?.directoryRevision) ? directory.directoryRevision : undefined;
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [avatarPreviews, setAvatarPreviews] = React.useState({});
+      const [lifePreview, setLifePreview] = React.useState(null);
+      const [armArchive, setArmArchive] = React.useState('');
+      const ensure = (result) => {
+        if (!result?.ok) { const problem = new Error(result?.code || 'request-failed'); problem.code = result?.code || null; problem.result = result; throw problem; }
+        return result;
+      };
+      async function run(work) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const note = await work();
+          if (typeof note === 'string' && note) setMessage(note);
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) {
+          setError(compatNote417(err?.code, lang) || err?.code || (err instanceof Error ? err.message : String(err)));
+        } finally { setBusy(false); }
+      }
+      function previewAvatar(individualId, file) {
+        if (!file) return;
+        if (typeof globalThis.FileReader !== 'function') { setError(L('当前浏览器不支持本地图片预览。', 'This browser does not support local image preview.')); return; }
+        const reader = new globalThis.FileReader();
+        reader.onload = () => {
+          void run(async () => {
+            const result = await call('console.avatarPreview', { individualId, dataUrl: String(reader.result || '') });
+            ensure(result);
+            setAvatarPreviews((previous) => ({ ...previous, [individualId]: result }));
+            return L('头像预览已生成；确认前不会替换。仅支持 PNG/JPEG/WebP，不超过 96 KiB，本地保存不上传。', 'Avatar preview ready; nothing is replaced before confirmation. PNG/JPEG/WebP only, up to 96 KiB, stored locally and never uploaded.');
+          });
+        };
+        reader.onerror = () => setError(L('无法读取本地图片。', 'Could not read the local image.'));
+        reader.readAsDataURL(file);
+      }
+      async function previewLifecycle(action, individualId) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const result = await call('console.individualLifecyclePreview', { action, individualId });
+          if (result?.ok) {
+            setLifePreview(result);
+            setMessage(L('已生成预览，确认前不会执行。', 'Preview ready; nothing happens before confirmation.'));
+          } else {
+            setLifePreview({ blocked: true, code: result?.code, blockers: result?.blockers || [], assessment: result?.assessment || null });
+            setMessage(result?.message || result?.code || L('预览未生成。', 'No preview was produced.'));
+          }
+        } catch (err) { setError(compatNote417(err?.code, lang) || (err instanceof Error ? err.message : String(err))); }
+        finally { setBusy(false); }
+      }
+      function applyAvatar(individualId, preview) {
+        void run(async () => {
+          const result = await call('console.avatarApply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+          ensure(result);
+          setAvatarPreviews((previous) => { const next = { ...previous }; delete next[individualId]; return next; });
+          return L('头像已替换并保存本地副本，重启后仍可读取。', 'Avatar replaced and its local copy saved; it survives a restart.');
+        });
+      }
+      if (!directory) return null;
+      const actionLabel = (action) => action === 'archive' ? L('归档（保留数据，默认）', 'Archive (keeps data, default)') : action === 'restore' ? L('恢复个体', 'Restore individual') : L('永久删除（仅空记录）', 'Permanent delete (empty record only)');
+      const assessment = lifePreview?.assessment ?? null;
+      return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-lifecycle' },
+        h('h3', { className: 'soulheart-list-title' }, L('个体管理（头像、归档、恢复、空记录删除）', 'Individual management (avatar, archive, restore, empty-record delete)')),
+        h('p', { className: 'soulheart-source-copy' }, L('归档保留数据与历史；永久删除只处理归属唯一且可验证的空记录，不触碰任何模块账本、共享工作区数据或旧备份。四个操作分开：移除视图只影响总览，解绑只解除联系，归档保留可恢复记录，删除才移除明确确认的对象。', 'Archive keeps data and history; permanent delete only removes a verifiably empty, uniquely attributable record and never touches any module ledger, shared workspace data or old backups. The four actions stay separate: remove view, unbind, archive (recoverable) and delete.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        individuals.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有个体。先在上面的新建入口输入非空名字并预览确认。', 'No individuals yet. Create one above with a non-empty name, preview and confirm.')) : null,
+        h('ul', { className: 'soulheart-list' }, ...individuals.map((individual) => {
+          const id = individual.individualId;
+          const preview = avatarPreviews[id] || null;
+          return h('li', { key: id },
+            h('div', null,
+              individual.avatarImage ? h('img', { src: individual.avatarImage, alt: '', style: { width: '24px', height: '24px', objectFit: 'cover', verticalAlign: 'middle', marginRight: '6px' } }) : null,
+              `${individualDisplay417(individual, lang)} · ${L('短 ID', 'short id')} ${individual.shortId || id.slice(-6)} · ${individual.status === 'archived' ? L('已归档', 'archived') : L('有效', 'active')} · ${L(`${individual.viewCount ?? 0} 个总览 / ${individual.activeChannelCount ?? 0} 条活动渠道`, `${individual.viewCount ?? 0} overview(s) / ${individual.activeChannelCount ?? 0} active channel(s)`)}`),
+            h('div', { className: 'soulheart-actions' },
+              h('label', { className: 'soulheart-button soulheart-button-quiet', htmlFor: `soulheart-418-avatar-${id}` }, L('选择本地图片…', 'Choose local image…')),
+              h('input', { id: `soulheart-418-avatar-${id}`, type: 'file', accept: 'image/png,image/jpeg,image/webp', style: { display: 'none' }, disabled: busy, onChange: (event) => { const file = event.target.files && event.target.files[0]; previewAvatar(id, file); event.target.value = ''; } }),
+              preview ? h('img', { src: preview.previewDataUrl, alt: L('头像预览', 'avatar preview'), style: { width: '24px', height: '24px', objectFit: 'cover' } }) : null,
+              preview ? h('button', { type: 'button', id: `soulheart-418-avatar-confirm-${id}`, className: 'soulheart-button', disabled: busy, onClick: () => applyAvatar(id, preview) }, L('确认替换头像', 'Confirm avatar')) : null,
+              preview ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setAvatarPreviews((previous) => { const next = { ...previous }; delete next[id]; return next; }) }, L('取消头像预览', 'Cancel avatar preview')) : null,
+              h('button', { type: 'button', id: `soulheart-418-avatar-reset-${id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void run(async () => { const result = await call('console.avatarReset', { individualId: id, expectedDirectoryRevision: revision }); ensure(result); return L('头像已恢复默认。', 'Avatar reset to default.'); }) }, L('恢复默认头像', 'Reset avatar')),
+              individual.status === 'archived'
+                ? h('button', { type: 'button', id: `soulheart-418-restore-${id}`, className: 'soulheart-button', disabled: busy, onClick: () => void previewLifecycle('restore', id) }, L('恢复…', 'Restore…'))
+                : h('button', { type: 'button', id: `soulheart-418-archive-${id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewLifecycle('archive', id) }, L('归档…', 'Archive…')),
+              h('button', { type: 'button', id: `soulheart-418-delete-${id}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewLifecycle('delete', id) }, L('永久删除…', 'Permanent delete…'))));
+        })),
+        lifePreview ? h('div', { className: 'soulheart-list-card', id: 'soulheart-418-lifecycle-preview' },
+          lifePreview.blocked
+            ? h('div', null,
+                h('p', { className: 'soulheart-source-copy' }, `${L('不能执行', 'Cannot apply')}：${lifePreview.code || 'blocked'}`),
+                h('ul', { className: 'soulheart-list' }, ...(lifePreview.blockers || []).map((blocker, index) => h('li', { key: `${blocker.code || 'blocker'}-${index}` }, `${blocker.code} · ${blocker.message || ''}`))))
+            : h('div', null,
+                h('p', { className: 'soulheart-source-copy' }, `${actionLabel(lifePreview.action)} · ${lifePreview.assessment?.association?.individual?.label || ''} · ${L('短 ID', 'short id')} ${lifePreview.assessment?.association?.individual?.shortId || ''} · ${L('目录修订', 'directory revision')} ${lifePreview.assessment?.directoryRevision ?? '—'}`),
+                assessment ? h('div', null,
+                  h('p', { className: 'soulheart-source-footnote' }, L(`关联：${assessment.association.views.length} 个总览视图；${assessment.association.channels.length} 条渠道；${(assessment.association.displayGrants || []).length} 条展示授权；${(assessment.association.pendingProposals || []).length} 条待处理提案；${(assessment.association.migrationPending || []).length} 条迁移引用。`, `Associations: ${assessment.association.views.length} view(s); ${assessment.association.channels.length} channel(s); ${(assessment.association.displayGrants || []).length} display grant(s); ${(assessment.association.pendingProposals || []).length} pending proposal(s); ${(assessment.association.migrationPending || []).length} migration reference(s).`)),
+                  h('p', { className: 'soulheart-source-footnote' }, L(`可归属数据探针：${assessment.data.length} 项；共享工作区数据（不归属、不触碰）：${(assessment.workspaceShared || []).flatMap((entry) => entry.modules || []).length} 项。`, `Attributable data probes: ${assessment.data.length}; shared workspace data (never attributed or touched): ${(assessment.workspaceShared || []).flatMap((entry) => entry.modules || []).length}.`)),
+                  assessment.data.length ? h('ul', { className: 'soulheart-list' }, ...assessment.data.map((item, index) => h('li', { key: `${item.id || 'data'}-${index}` }, `${item.module || ''} · ${item.label || item.id} · ${item.present ? L('存在', 'present') : L('未发现', 'none')}${item.count !== null ? ` · ${L('数量', 'count')} ${item.count}` : ''}${item.exclusive ? L(' · 专属渠道', ' · exclusive channel') : L(' · 共享/归属不明', ' · shared/unattributed')}`))) : null,
+                  assessment.tasks.length ? h('ul', { className: 'soulheart-list' }, ...assessment.tasks.map((item, index) => h('li', { key: `${item.id || 'task'}-${index}` }, `${item.id} · ${item.status}${item.detail ? ` · ${item.detail}` : ''}`))) : null,
+                  (assessment.warnings || []).length ? h('p', { className: 'soulheart-source-footnote' }, `${L('警告', 'Warnings')}: ${assessment.warnings.map((item) => item.code).join(', ')}`) : null,
+                  assessment.isolation ? h('p', { className: 'soulheart-source-footnote' }, L(`删除隔离：只修改 ${assessment.isolation.touches.join('；')}；不触碰 ${assessment.isolation.untouched.join('、')}。`, `Delete isolation: only ${assessment.isolation.touches.join('; ')} is changed; untouched: ${assessment.isolation.untouched.join(', ')}.`)) : null) : null,
+                h('p', { className: 'soulheart-source-copy' }, lifePreview.note || ''),
+                h('div', { className: 'soulheart-actions' },
+                  lifePreview.action === 'delete' ? h('p', { className: 'soulheart-source-footnote' }, L('永久删除不可恢复；旧备份可能仍含之前的副本。', 'Permanent deletion is irreversible; old backups may still contain earlier copies.')) : null,
+                  h('button', { type: 'button', id: 'soulheart-418-lifecycle-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('console.individualLifecycleApply', { previewId: lifePreview.previewId, confirmationToken: lifePreview.confirmationToken, confirm: true, operationId: `ui-life-${lifePreview.previewId}` }); ensure(result); setLifePreview(null); const action = result.action; const extra = action === 'archive' ? (result.partial ? L('；任务暂停部分失败，请查看结果或重试。', '; some task pauses failed, check the result or retry.') : L('；专属任务暂停结果已返回。', '; exclusive-task pause results returned.')) : action === 'restore' ? L('；授权未自动恢复，需本人到授权中心确认后恢复。', '; authorizations were not auto-resumed; the owner must confirm in the authorization centre.') : ''; return `${L('操作完成', 'Done')}${extra}`; }) }, L('确认执行', 'Confirm')),
+                  h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setLifePreview(null) }, L('取消', 'Cancel')))))
+          : null);
+    }
+
+    function AuthorizationCenterSection({ lang, call, data, onRefresh }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const textOf = (value) => value && typeof value === 'object' ? (value[lang] || value.zh || value.en || '') : String(value ?? '');
+      const [view, setView] = React.useState(null);
+      const [selectedId, setSelectedId] = React.useState('');
+      const [channelPick, setChannelPick] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [wish, setWish] = React.useState('');
+      const [preset, setPreset] = React.useState('balanced');
+      const [operation, setOperation] = React.useState('f.diary.autonomous-write');
+      const [mode, setMode] = React.useState('session');
+      const [expires, setExpires] = React.useState('');
+      const [autonomyMode, setAutonomyMode] = React.useState('off');
+      const [autonomyItems, setAutonomyItems] = React.useState({});
+      const [proposalEdits, setProposalEdits] = React.useState({});
+      const [armRule, setArmRule] = React.useState('');
+      const ensure = (result) => {
+        if (!result?.ok) { const problem = new Error(result?.code || 'request-failed'); problem.code = result?.code || null; problem.result = result; throw problem; }
+        return result;
+      };
+      async function load(payload) {
+        try {
+          const request = payload ?? (selectedId ? { individualId: selectedId, ...(channelPick ? { channelKey: channelPick } : {}) } : {});
+          const result = await call('authorization.view', request);
+          if (!result?.ok) { setError(result?.code || 'authorization-unavailable'); return; }
+          setView(result);
+          setError('');
+          if (!result.selectionRequired && result.target) {
+            const channels = result.target.channels || [];
+            setChannelPick((previous) => {
+              if (previous && channels.some((channel) => channel.channelKey === previous)) return previous;
+              return result.target.channelKey || (channels[0] && channels[0].channelKey) || '';
+            });
+            setAutonomyMode(result.autonomy?.mode === 'high' ? 'high' : 'off');
+            const items = {};
+            for (const item of result.autonomy?.items || []) items[item.id] = item.enabled === true;
+            setAutonomyItems(items);
+          }
+        } catch (err) { setError(compatNote417(err?.code, lang) || (err instanceof Error ? err.message : String(err))); }
+      }
+      React.useEffect(() => { void load(); }, [data?.fetchedAt, selectedId]);
+      async function run(work) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const note = await work();
+          if (typeof note === 'string' && note) setMessage(note);
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) {
+          const result = err?.result;
+          const detail = result?.message ? textOf(result.message) : '';
+          setError(`${compatNote417(err?.code, lang) || err?.code || (err instanceof Error ? err.message : String(err))}${detail ? ` · ${detail}` : ''}`);
+        } finally { setBusy(false); }
+      }
+      async function doPreview(payload) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const result = await call('authorization.preview', payload);
+          if (!result?.ok) {
+            setPreview(null);
+            const examples = Array.isArray(result?.examples) ? result.examples.map((example) => textOf(example.example)).join(' / ') : '';
+            setError(`${compatNote417(result?.code, lang) || result?.code || 'preview-failed'}${result?.message ? ` · ${textOf(result.message)}` : ''}${examples ? ` · ${examples}` : ''}`);
+            return;
+          }
+          setPreview(result);
+          setMessage(L('授权预览已生成；确认前不会写入。', 'Authorization preview ready; nothing is written before confirmation.'));
+        } catch (err) { setError(compatNote417(err?.code, lang) || (err instanceof Error ? err.message : String(err))); }
+        finally { setBusy(false); }
+      }
+      if (typeof call !== 'function') return null;
+      const target = view?.target ?? null;
+      const targetId = target?.individualId || selectedId;
+      const channels = target?.channels || [];
+      const operations = view?.catalog?.operations ?? [];
+      const itemList = (value) => Array.isArray(value) ? value : [];
+      const previewBlock = preview ? h('div', { className: 'soulheart-list-card', id: 'soulheart-418-auth-preview' },
+        h('h4', { className: 'soulheart-list-title' }, L('授权预览（未写入）', 'Authorization preview (not written)')),
+        (preview.items || []).map((item, index) => h('p', { key: `${item.operation}-${index}`, className: 'soulheart-source-footnote' }, `${textOf(item.label) || item.operation} · ${item.before} → ${item.after}${item.changes ? L('（变化）', ' (changed)') : L('（无变化）', ' (unchanged)')}${item.hostApprovalRequired ? L(' · 仍需 DSH 审批', ' · DSH approval still required') : ''}${item.needsModuleAuthorization ? L(' · 仍需模块条件', ' · module conditions still required') : ''}`)),
+        (preview.autonomy?.items || []).length ? h('ul', { className: 'soulheart-list' }, ...preview.autonomy.items.filter((item) => item.changes).map((item) => h('li', { key: item.id }, `${textOf(item.label)}：${item.before ? L('开', 'on') : L('关', 'off')} → ${item.after ? L('开', 'on') : L('关', 'off')}${item.hostApprovalStillRequired ? L(' · 仍需 DSH 审批', ' · DSH approval still required') : ''}${item.createsRule ? L(' · 建立长期规则', ' · creates long-term rule') : ''}`))) : null,
+        (preview.stillNeedsApproval || []).length ? h('details', null, h('summary', null, L(`仍需 DSH 审批或模块条件的项目（${preview.stillNeedsApproval.length}）`, `Items still needing DSH approval or module conditions (${preview.stillNeedsApproval.length})`)), h('ul', { className: 'soulheart-list' }, ...preview.stillNeedsApproval.map((item) => h('li', { key: item.operation }, `${item.module} · ${textOf(item.label)}${item.tool ? ` · ${item.tool}` : ''}`)))) : null,
+        preview.note ? h('p', { className: 'soulheart-source-copy' }, textOf(preview.note)) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-418-auth-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => {
+            const result = await call('authorization.apply', { previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true });
+            ensure(result);
+            setPreview(null);
+            await load();
+            return L('已应用并重新读取授权状态。未自动重试或扩大任何权限。', 'Applied and re-read authorization state. Nothing was retried or widened automatically.');
+          }) }, L('确认应用预览', 'Confirm preview')),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPreview(null) }, L('取消预览', 'Cancel preview')))) : null;
+      if (!view) {
+        return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-authorization' },
+          h('h3', { className: 'soulheart-list-title' }, L('长期授权中心', 'Long-term authorization centre')),
+          error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : h('p', { className: 'soulheart-source-copy' }, L('正在读取授权中心…', 'Reading the authorization centre…')),
+          h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void load() }, L('重新读取', 'Read again'))));
+      }
+      if (view.selectionRequired) {
+        return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-authorization' },
+          h('h3', { className: 'soulheart-list-title' }, L('长期授权中心', 'Long-term authorization centre')),
+          h('p', { className: 'soulheart-source-copy' }, L('请先选择要查看的个体。授权按稳定个体 ID 隔离，不按显示名推断。', 'Choose an individual first. Authorizations are isolated by stable individual id, never inferred from a display name.')),
+          error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+          h('ul', { className: 'soulheart-list' }, ...(view.individuals || []).map((individual) => h('li', { key: individual.individualId },
+            `${individual.label || individual.individualId} · ${individual.shortId || individual.individualId.slice(-6)}${individual.status === 'archived' ? L(' · 已归档', ' · archived') : ''} `,
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setSelectedId(individual.individualId) }, L('选择', 'Select'))))),
+          h('p', { className: 'soulheart-source-footnote' }, L('用户自定义名 > 宿主标题 > 短 ID；同名时用短 ID 区分。', 'Saved user name > Host title > short id; duplicates are distinguished by short id.')));
+      }
+      const modeLabel = (value) => {
+        const labels = { forbid: L('禁止', 'Forbidden'), ask: L('每次询问', 'Ask every time'), session: L('本次会话', 'This session'), timed: L('限时', 'Time-limited'), longterm: L('长期', 'Long-term'), inherit: L('沿用模块授权', 'Inherit module') };
+        return labels[value] || value || '';
+      };
+      const pauseLedger = view.pause || {};
+      return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-authorization' },
+        h('h3', { className: 'soulheart-list-title' }, L('长期授权中心（总控台一级入口）', 'Long-term authorization centre (first-level control-centre entry)')),
+        h('p', { className: 'soulheart-source-copy' }, L('目标、工作区、会话、操作、来源、期限与实际状态集中展示。禁止 > 每次询问 > 会话/限时/长期；原模块授权、受众、用途和宿主条件仍须满足。DSH 的审批只有每次询问/从不询问，本中心不能免去 Host 审批。', 'Target, workspace, session, operation, source, expiry and actual state are shown together. Forbidden > ask every time > session/timed/long-term; the owning module’s authorization, audience, purpose and Host conditions still apply. DSH approval offers only ask/never, so this centre never suppresses Host approval.')),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, message) : null,
+        h('p', { className: 'soulheart-source-copy' }, `${L('当前目标', 'Target')}：${target?.label || L('未命名个体', 'unnamed individual')} · ${L('短 ID', 'short id')} ${target?.shortId || targetId?.slice(-6) || '—'} · ${target?.status === 'archived' ? L('已归档', 'archived') : L('有效', 'active')}${target?.workspaceId ? ` · ${target.workspaceName || target.workspaceId} / ${target.sessionId || ''}` : ''}`),
+        channels.length > 0 ? h('div', { className: 'soulheart-actions' },
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-418-auth-channel' }, L('渠道范围', 'Channel scope')),
+          h('select', { id: 'soulheart-418-auth-channel', value: channelPick, disabled: busy, onChange: (event) => { const next = event.target.value; setChannelPick(next); void load({ individualId: targetId, ...(next ? { channelKey: next } : {}) }); } },
+            h('option', { value: '' }, L('全部渠道（个体级规则）', 'All channels (individual-level rule)')),
+            ...channels.map((channel) => h('option', { key: channel.channelKey, value: channel.channelKey }, `${channel.workspaceId} / ${channel.sessionId} · ${channel.status}`)))) : h('p', { className: 'soulheart-source-footnote' }, L('当前个体没有渠道绑定。会话/限时模式需先绑定渠道。', 'This individual has no channel binding. Session/timed rules need a bound channel first.')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-418-pause-global', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.pause', { scope: 'global', confirm: true }); ensure(result); await load(); const counts = result.counts || {}; return L(`全局暂停已提交：暂停/已暂停 ${counts.paused ?? 0}，失败 ${counts.failed ?? 0}，未知 ${counts.unknown ?? 0}，跳过 ${counts.skipped ?? 0}。配置与数据保留；恢复只恢复仍具有效授权且原本运行的活动。`, `Global pause submitted: paused ${counts.paused ?? 0}, failed ${counts.failed ?? 0}, unknown ${counts.unknown ?? 0}, skipped ${counts.skipped ?? 0}. Configuration and data stay; resume restores only activities still valid and previously running.`); }) }, L('一键暂停全部自主活动', 'Pause all autonomous activity')),
+          pauseLedger.global?.active ? h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.resume', { scope: 'global', pauseId: pauseLedger.global.pauseId, confirm: true }); ensure(result); await load(); return L(`已尝试恢复：恢复 ${result.counts?.resumed ?? 0}，跳过 ${result.counts?.skipped ?? 0}，失败 ${result.counts?.failed ?? 0}。`, `Resume attempted: resumed ${result.counts?.resumed ?? 0}, skipped ${result.counts?.skipped ?? 0}, failed ${result.counts?.failed ?? 0}.`); }) }, L(`恢复全局暂停（${pauseLedger.global.pauseId || ''}）`, `Resume global pause (${pauseLedger.global.pauseId || ''})`)) : null,
+          h('button', { type: 'button', id: 'soulheart-418-pause-individual', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !targetId, onClick: () => void run(async () => { const result = await call('authorization.pause', { scope: 'individual', individualId: targetId, confirm: true }); ensure(result); await load(); const counts = result.counts || {}; return L(`该个体已暂停：暂停/已暂停 ${counts.paused ?? 0}，失败 ${counts.failed ?? 0}，未知 ${counts.unknown ?? 0}，跳过 ${counts.skipped ?? 0}。共享/安装级任务不会被连带停止。`, `Individual paused: paused ${counts.paused ?? 0}, failed ${counts.failed ?? 0}, unknown ${counts.unknown ?? 0}, skipped ${counts.skipped ?? 0}. Shared/installation tasks are not stopped.`); }) }, L('暂停该个体', 'Pause this individual')),
+          pauseLedger.individual?.active ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.resume', { scope: 'individual', individualId: targetId, pauseId: pauseLedger.individual.pauseId, confirm: true }); ensure(result); await load(); return L(`已尝试恢复该个体：恢复 ${result.counts?.resumed ?? 0}，跳过 ${result.counts?.skipped ?? 0}，失败 ${result.counts?.failed ?? 0}。`, `Individual resume attempted: resumed ${result.counts?.resumed ?? 0}, skipped ${result.counts?.skipped ?? 0}, failed ${result.counts?.failed ?? 0}.`); }) }, L('恢复该个体暂停', 'Resume this individual')) : null),
+        h('p', { className: 'soulheart-source-footnote' }, `Host 审批：${view.hostApproval?.reducible === false ? L('不可由插件减免；心海已授权时仍显示“DSH 仍需确认”。', 'Cannot be reduced by a plugin; when Soulheart authorizes it still says DSH confirmation is required.') : L('状态未知', 'unknown')}`),
+        h('details', { open: false },
+          h('summary', null, L(`她现在能做什么（${itemList(view.items).length} 项）`, `What she can do now (${itemList(view.items).length} items)`)),
+          h('ul', { className: 'soulheart-list' }, ...itemList(view.items).map((item) => h('li', { key: item.operation }, `${item.module} · ${textOf(item.label)} · ${item.status}${item.ruleMode ? ` · ${modeLabel(item.ruleMode)}` : ''}${item.basis ? ` · ${item.basis}` : ''}${item.code ? ` · ${item.code}` : ''}${item.hostApprovalStillRequired ? '' : ''}`))),
+          h('p', { className: 'soulheart-source-footnote' }, L('状态取值：可执行 / 需确认 / 暂停 / 禁止 / 到期 / 宿主受限 / 未知；判断依据随项列出。未知不代表可执行。', 'States: executable / needs confirmation / paused / forbidden / expired / host-limited / unknown; the basis is shown per item. Unknown never means executable.'))),
+        previewBlock ? null : null,
+        h('h4', { className: 'soulheart-list-title' }, L('规则', 'Rules')),
+        itemList(view.rules).length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('当前目标没有已保存的规则。没有规则时沿用各模块原有授权。', 'This target has no saved rule. Without a rule, each module’s existing authorization applies.')) : null,
+        h('ul', { className: 'soulheart-list' }, ...itemList(view.rules).map((rule) => h('li', { key: rule.ruleId },
+          `${rule.module} · ${textOf(rule.operationLabel) || rule.operation} · ${modeLabel(rule.mode)} · ${rule.status}${rule.expiresAt ? ` · ${L('到期', 'expires')} ${rule.expiresAt}` : ''}${rule.channelKey ? ` · ${rule.channelKey}` : L(' · 个体级', ' · individual-level')} `,
+          armRule === rule.ruleId
+            ? h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void run(async () => { const result = await call('authorization.revoke', { ruleId: rule.ruleId, confirm: true }); ensure(result); setArmRule(''); await load(); return L('规则已撤销并回读；撤销项不会复活。', 'Rule revoked and read back; revoked rules never revive.'); }) }, L('再点一次确认撤销', 'Click again to confirm revoke'))
+            : h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !rule.effective && rule.status === 'revoked', onClick: () => setArmRule(rule.ruleId) }, L('撤销…', 'Revoke…'))))),
+        h('h4', { className: 'soulheart-list-title' }, L('申请（Agent 只能提出，不能自行生效）', 'Requests (the Agent may only propose; no self-approval)')),
+        itemList(view.pendingProposals).length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('没有待决定的申请。', 'No pending requests.')) : null,
+        h('ul', { className: 'soulheart-list' }, ...itemList(view.pendingProposals).map((proposal) => {
+          const edited = proposalEdits[proposal.proposalId] || proposal.items;
+          return h('li', { key: proposal.proposalId },
+            h('div', null, `${proposal.source || 'agent'} · ${proposal.reason || ''} · ${L('待决定', 'pending')}${proposal.expired ? L('（已过期，不能同意）', ' (expired, cannot approve)') : ''}`),
+            h('div', null, ...edited.map((item, index) => h('span', { key: `${proposal.proposalId}-${index}` },
+              `${item.operation} `,
+              h('select', { disabled: busy, value: item.mode, onChange: (event) => { const next = edited.map((entry, i) => i === index ? { ...entry, mode: event.target.value } : entry); setProposalEdits((previous) => ({ ...previous, [proposal.proposalId]: next })); } },
+                ...['ask', 'forbid', 'session', 'timed', 'longterm'].map((value) => h('option', { key: value, value }, modeLabel(value)))),
+              ' '))),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy || proposal.expired, onClick: () => void doPreview({ kind: 'proposal-decision', proposalId: proposal.proposalId, decision: 'approve', items: edited }) }, L('修改后同意…', 'Approve with edits…')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void doPreview({ kind: 'proposal-decision', proposalId: proposal.proposalId, decision: 'reject' }) }, L('拒绝…', 'Reject…')),
+              h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void doPreview({ kind: 'proposal-decision', proposalId: proposal.proposalId, decision: 'defer' }) }, L('暂缓…', 'Defer…'))));
+        })),
+        h('h4', { className: 'soulheart-list-title' }, L('逐项设置 / 预设 / 固定说法许愿', 'Itemised setting / presets / fixed-phrase wish')),
+        h('div', { className: 'soulheart-actions' },
+          h('select', { id: 'soulheart-418-auth-operation', value: operation, disabled: busy, onChange: (event) => setOperation(event.target.value) },
+            ...operations.map((moduleGroup) => h('optgroup', { key: moduleGroup.module, label: `${moduleGroup.module} · ${textOf(moduleGroup.title)}` },
+              ...moduleGroup.operations.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${textOf(item.label)}`))))),
+          h('select', { id: 'soulheart-418-auth-mode', value: mode, disabled: busy, onChange: (event) => setMode(event.target.value) },
+            ...['forbid', 'ask', 'session', 'timed', 'longterm'].map((value) => h('option', { key: value, value }, modeLabel(value)))),
+          mode === 'timed' ? h('input', { type: 'datetime-local', value: expires, disabled: busy, onChange: (event) => setExpires(event.target.value) }) : null,
+          h('button', { type: 'button', id: 'soulheart-418-rule-preview', className: 'soulheart-button', disabled: busy || !targetId, onClick: () => void doPreview({ kind: 'set-rule', individualId: targetId, ...(channelPick ? { channelKey: channelPick } : {}), operation, mode, ...(mode === 'timed' ? { expiresAtUtcMs: new Date(expires).getTime() } : {}) }) }, L('预览规则', 'Preview rule'))),
+        h('div', { className: 'soulheart-actions' },
+          h('select', { id: 'soulheart-418-auth-preset', value: preset, disabled: busy, onChange: (event) => setPreset(event.target.value) },
+            ...(view.presets || []).filter((item) => item.id !== 'custom').map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${textOf(item.label)}`))),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !targetId, onClick: () => void doPreview({ kind: 'preset', individualId: targetId, preset }) }, L('预览预设差异', 'Preview preset diff'))),
+        h('div', { className: 'soulheart-actions' },
+          h('input', { type: 'text', id: 'soulheart-418-auth-wish', value: wish, maxLength: 200, disabled: busy, placeholder: L('固定说法，例如：允许她长期写日记（先预览）', 'Fixed phrase, e.g. allow her to write diary entries long-term (preview first)'), onChange: (event) => setWish(event.target.value) }),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !wish.trim(), onClick: () => void doPreview({ kind: 'wish', text: wish, ...(targetId ? { individualId: targetId } : {}), ...(channelPick ? { channelKey: channelPick } : {}) }) }, L('许愿预览', 'Preview wish'))),
+        previewBlock,
+        (view.supportedWishes || []).length ? h('details', null, h('summary', null, L('支持的固定授权说法（只识别这些，不是通用理解）', 'Supported fixed authorization phrases (only these; not general understanding)')), h('ul', { className: 'soulheart-list' }, ...view.supportedWishes.map((example) => h('li', { key: example.id }, `${textOf(example.example)} · ${modeLabel(example.mode)} · ${example.operation}`)))) : null,
+        h('h4', { className: 'soulheart-list-title' }, L('高度自主（默认关闭；开启模式本身不触发活动）', 'High autonomy (off by default; enabling the mode triggers nothing)')),
+        h('div', { className: 'soulheart-actions' },
+          h('select', { id: 'soulheart-418-autonomy-mode', value: autonomyMode, disabled: busy, onChange: (event) => setAutonomyMode(event.target.value) },
+            h('option', { value: 'off' }, L('关闭', 'Off')), h('option', { value: 'high' }, L('高度自主', 'High'))),
+          h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !targetId, onClick: () => void doPreview({ kind: 'autonomy', individualId: targetId, mode: autonomyMode, items: autonomyItems }) }, L('预览高度自主', 'Preview high autonomy'))),
+        h('ul', { className: 'soulheart-list' }, ...(view.autonomy?.items || []).map((item) => h('li', { key: item.id },
+          h('label', { className: 'soulheart-check-row' },
+            h('input', { type: 'checkbox', checked: autonomyItems[item.id] === true, disabled: busy || autonomyMode !== 'high', onChange: (event) => setAutonomyItems((previous) => ({ ...previous, [item.id]: event.target.checked })) }),
+            h('span', null, `${textOf(item.label)} · ${item.support}${item.hostApprovalStillRequired ? L(' · 仍需 DSH 审批', ' · DSH approval still required') : ''} — ${textOf(item.note)}`))))),
+        h('h4', { className: 'soulheart-list-title' }, L('最近历史（只记最小字段）', 'Recent history (minimal fields only)')),
+        itemList(view.history).length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('没有历史。', 'No history.')) : null,
+        h('ul', { className: 'soulheart-list' }, ...itemList(view.history).slice(0, 10).map((entry) => h('li', { key: entry.id }, `${entry.at} · ${entry.kind} · ${entry.action || ''} · ${entry.result}${entry.module ? ` · ${entry.module}` : ''}`))),
+        view.moduleGrants?.ok ? h('details', null,
+          h('summary', null, L(`其他模块授权（${view.moduleGrants.items?.length ?? 0} 项，来源与读取状态可见）`, `Other module grants (${view.moduleGrants.items?.length ?? 0}; source and read status visible)`)),
+          h('ul', { className: 'soulheart-list' }, ...(view.moduleGrants.items || []).map((grant) => h('li', { key: grant.grantId }, `${grant.module} · ${grant.object} · ${grant.status}${grant.expiry?.expiresAt ? ` · ${grant.expiry.expiresAt}` : ''} · ${grant.source}`))),
+          h('p', { className: 'soulheart-source-footnote' }, `sources: ${(view.moduleGrants.sources || []).map((source) => `${source.source}:${source.ok ? 'ok' : source.code || 'unavailable'}`).join(', ')}`)) : null);
+    }
+
+    function EntryHealthSection({ lang, call, data }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [health, setHealth] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      async function load() {
+        setBusy(true); setError('');
+        try { const result = await call('entry.health', {}); if (result?.ok) setHealth(result); else setError(result?.code || 'entry-health-unavailable'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      React.useEffect(() => { void load(); }, [data?.fetchedAt]);
+      if (typeof call !== 'function') return null;
+      const stageLabel = { installed: L('安装', 'Installed'), backgroundLoad: L('后台加载', 'Background load'), frontendRegistered: L('前端注册', 'Frontend registered'), sidebarVisible: L('侧栏可见', 'Sidebar visible'), mainPanelAvailable: L('主面板可用', 'Main panel available') };
+      const statusText = (value) => value === 'ok' ? L('正常', 'ok') : value === 'failed' ? L('失败', 'failed') : L('未知', 'unknown');
+      return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-entry-health' },
+        h('h3', { className: 'soulheart-list-title' }, L('入口健康检查（只读）', 'Entry health (read-only)')),
+        h('p', { className: 'soulheart-source-copy' }, L('安装、后台加载、前端注册、侧栏可见、主面板可用分别判定。Host 没有观测接口或尚无客户端报告时显示未知，不推断为失败；不自动重装、重置或重启。', 'Installed, background load, frontend registration, sidebar visibility and main panel availability are separate. Without an observation interface or client report they show unknown, never failure; nothing is reinstalled, reset or restarted.')),
+        h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', id: 'soulheart-418-health-refresh', className: 'soulheart-button', disabled: busy, onClick: () => void load() }, L('重新读取入口健康', 'Read entry health'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        health ? h('div', null,
+          h('p', { className: 'soulheart-source-copy' }, `${L('总体', 'Overall')}：${statusText(health.overall)} · ${health.checkedAt}`),
+          h('ul', { className: 'soulheart-list' }, ...['installed', 'backgroundLoad', 'frontendRegistered', 'sidebarVisible', 'mainPanelAvailable'].map((name) => {
+            const entry = health.stages?.[name] || {};
+            return h('li', { key: name }, `${stageLabel[name]}：${statusText(entry.status)}${entry.detail ? ` · ${entry.detail}` : ''}${entry.observedVia ? ` · ${entry.observedVia}` : ''}`);
+          })),
+          h('details', null, h('summary', null, L('排障步骤与脱敏诊断', 'Troubleshooting steps and redacted diagnostics')),
+            h('ol', { className: 'soulheart-list' }, ...(health.guidance?.orderedSteps || []).map((step) => h('li', { key: step.step }, `${lang === 'zh' ? step.zh : step.en}`))),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('排障页', 'Troubleshooting page')}：${health.guidance?.readmeTroubleshooting || ''} · ${L('只读工具', 'Read-only tool')}：${health.guidance?.agentTool || ''}`),
+            h('pre', { className: 'soulheart-guide-pre' }, JSON.stringify(health.redactedDiagnostics || {}, null, 2)))) : null);
+    }
+
+    function VersionStateSection({ lang, call, data }) {
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const [versions, setVersions] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      async function load() {
+        setBusy(true); setError('');
+        try { const result = await call('update.versions', {}); if (result?.ok) setVersions(result); else setError(result?.code || 'version-state-unavailable'); }
+        catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+        finally { setBusy(false); }
+      }
+      React.useEffect(() => { void load(); }, [data?.fetchedAt]);
+      if (typeof call !== 'function') return null;
+      const prompt = versions?.prompt ? (versions.prompt[lang] || versions.prompt.zh) : '';
+      return h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' }, id: 'soulheart-418-versions' },
+        h('h3', { className: 'soulheart-list-title' }, L('已安装版本与实际加载版本（重启后重新读取）', 'Installed vs actually loaded version (re-read after restart)')),
+        h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', id: 'soulheart-418-versions-refresh', className: 'soulheart-button', disabled: busy, onClick: () => void load() }, L('重新读取版本', 'Read versions again'))),
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
+        versions ? h('div', null,
+          h('p', { className: 'soulheart-source-copy' }, prompt || ''),
+          h('ul', { className: 'soulheart-list' },
+            h('li', null, `${L('插件', 'Plugin')}：${L('已安装', 'installed')} ${versions.components?.plugin?.installed?.version || '—'} · ${L('已加载', 'loaded')} ${versions.components?.plugin?.loaded?.version || '—'} · ${versions.components?.plugin?.state || 'unknown'}`),
+            h('li', null, `${L('DSH', 'DSH')}：${L('已安装', 'installed')} ${versions.components?.host?.installed?.version || '—'} · ${L('已加载', 'loaded')} ${versions.components?.host?.loaded?.version || '—'}${versions.components?.host?.loaded?.source ? ` · ${versions.components.host.loaded.source}` : ''} · ${versions.components?.host?.state || 'unknown'}`)),
+          versions.reloadRequired ? h('p', { className: 'soulheart-message', id: 'soulheart-418-reload-required' }, L('更新已安装，请保存工作并完整退出、重新启动 DSH。本插件不会自动重启。', 'The update is installed. Save your work, fully exit DSH and start it again. This plugin never restarts DSH automatically.')) : null,
+          (versions.followUps || []).map((item) => h('p', { key: item.id, className: 'soulheart-source-footnote' }, `${item.id} · ${item.status} · ${lang === 'zh' ? item.note.zh : item.note.en}`)),
+          h('p', { className: 'soulheart-source-footnote' }, L('读不到可靠版本时显示“待核实”；只有明确加载失败证据才显示失败。', 'An unreadable reliable version shows “to be verified”; failure appears only with explicit load-failure evidence.'))) : null);
+    }
+
     function ConsoleCenterPanel({ t, lang, data, call, onRefresh, onGo, onReloadDefault, refreshToken }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const [control, setControl] = React.useState(null);
@@ -13276,10 +13675,13 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         // centre, right after "Current individual and impact". They used to
         // render inside the Overview tab's optional overview-notes card,
         // which hid them from fresh views and contradicted the guide.
+        h(AuthorizationCenterSection, { lang, call, data, onRefresh }),
         h(IndividualChannelSection, { lang, call, data, onRefresh }),
+        h(IndividualLifecycleSection, { lang, call, data, onRefresh }),
         h(IndividualConfigSection, { lang, call, data, onRefresh }),
         h(ConfigTemplateSection, { lang, call, data, onRefresh }),
         h(HostCompatCard, { lang, data }),
+        h(EntryHealthSection, { lang, call, data }),
         h('div', { className: 'soulheart-two-col' },
           h('section', { className: 'soulheart-list-card' },
             h('h3', { className: 'soulheart-list-title' }, L('运行状态', 'Running state')),
@@ -13469,6 +13871,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         h('div', { className: 'soulheart-section-head' },
           h('h2', { className: 'soulheart-section-title' }, L('更新', 'Updates')),
           h('p', { className: 'soulheart-section-sub' }, L('只有你手动检查时才会访问 Host 的插件管理能力。更新只通过 Host 正式能力，Soulheart 不运行 npm、shell 或自己的网络请求。', 'The Host plugin manager is contacted only when you check manually. Updates go only through the Host; Soulheart runs no npm, shell or own network request.'))),
+        h(VersionStateSection, { lang, call, data }),
         h('p', { className: 'soulheart-source-copy' }, L(`已装版本：${checked?.installedVersion || data?.upgrade?.package?.version || VERSION}`, `Installed version: ${checked?.installedVersion || data?.upgrade?.package?.version || VERSION}`)),
         serviceStatus?.lastReadback ? h('p', { className: 'soulheart-source-footnote' }, L(`最近一次回读：${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`, `Last readback: ${serviceStatus.lastReadback.status} · ${serviceStatus.lastReadback.installedVersion || 'unknown'} · ${soulheartTime(serviceStatus.lastReadback.at, lang)}`)) : null,
         h('div', { className: 'soulheart-actions' },
@@ -13730,6 +14133,7 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
       const [error, setError] = React.useState('');
       const [message, setMessage] = React.useState('');
       const [newName, setNewName] = React.useState('');
+      const [createPreview, setCreatePreview] = React.useState(null);
       const [renameId, setRenameId] = React.useState('');
       const [renameText, setRenameText] = React.useState('');
       const [workspaceChoice, setWorkspaceChoice] = React.useState('');
@@ -13773,8 +14177,20 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
         } finally { setBusy(false); }
       }
       const createIndividual = () => run(async () => {
-        const result = await call('console.createIndividual', { label: newName.trim() || null, expectedDirectoryRevision: revision });
+        if (!newName.trim()) throw new Error(L('名字不能为空。', 'The name must not be empty.'));
+        const result = await call('console.createIndividualPreview', { label: newName.trim(), expectedDirectoryRevision: revision });
         ensure(result);
+        setCreatePreview(result);
+        return L('已生成新建预览；确认前不会创建个体。', 'Creation preview ready; nothing is created before confirmation.');
+      });
+      const confirmCreateIndividual = () => run(async () => {
+        if (!createPreview) throw new Error(L('没有待确认的新建预览。', 'There is no creation preview to confirm.'));
+        const result = await call('console.createIndividualApply', {
+          previewId: createPreview.previewId, confirmationToken: createPreview.confirmationToken,
+          confirm: true, operationId: `ui-create-${createPreview.previewId}`,
+        });
+        ensure(result);
+        setCreatePreview(null);
         setNewName('');
         return L('已新建个体。没有创建或复制任何心跳、授权、记忆或任务。', 'Individual created. No heartbeat, authorization, memory or task was created or copied.');
       });
@@ -13845,8 +14261,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                   h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setIndividualChoice(id); setBindPreview(null); } }, L('选为绑定目标', 'Use for binding'))));
         })),
         h('div', { className: 'soulheart-actions' },
-          h('input', { type: 'text', id: 'soulheart-417-individual-name', placeholder: L('新个体名字（可留空）', 'New individual name (optional)'), value: newName, maxLength: 60, onChange: (event) => setNewName(event.target.value) }),
-          h('button', { type: 'button', id: 'soulheart-417-individual-create', className: 'soulheart-button', disabled: busy, onClick: () => void createIndividual() }, L('新建个体', 'New individual'))),
+          h('input', { type: 'text', id: 'soulheart-417-individual-name', placeholder: L('新个体名字（必填）', 'New individual name (required)'), value: newName, maxLength: 60, onChange: (event) => { setNewName(event.target.value); setCreatePreview(null); } }),
+          h('button', { type: 'button', id: 'soulheart-417-individual-create', className: 'soulheart-button', disabled: busy || !newName.trim(), onClick: () => void createIndividual() }, L('新建个体（先预览）', 'New individual (preview first)'))),
+        createPreview ? h('div', { className: 'soulheart-list-card', id: 'soulheart-418-create-preview' },
+          h('p', { className: 'soulheart-source-copy' }, L(`将新建：${createPreview.preview?.label}（尚未写入）。重名不会阻止创建，确认页会用短 ID 区分。`, `Will create: ${createPreview.preview?.label} (not written yet). Duplicate names do not block creation; short ids distinguish them on this confirmation page.`)),
+          createPreview.preview?.sameNameCount > 0 ? h('p', { className: 'soulheart-source-footnote' }, L(`已有 ${createPreview.preview.sameNameCount} 条同名个体：${(createPreview.preview.sameNameShortIds || []).join(', ')}。`, `${createPreview.preview.sameNameCount} individual(s) already share this name: ${(createPreview.preview.sameNameShortIds || []).join(', ')}.`)) : null,
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-418-create-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void confirmCreateIndividual() }, L('确认新建', 'Confirm creation')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setCreatePreview(null) }, L('取消', 'Cancel')))) : null,
         h('h4', { className: 'soulheart-list-title' }, L('渠道', 'Channels')),
         channels.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有会话绑定。选择下方候选并预览后确认。', 'No session is bound yet. Choose a candidate below, preview, then confirm.'))
           : h('ul', { className: 'soulheart-list' }, ...channels.map((channel) => {
@@ -14534,6 +14956,23 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
                     : h(Modules, { t, lang, data })));
     }
 
+    class SoulheartErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      componentDidCatch(error) {
+        try {
+          if (typeof this.props.onError === 'function') this.props.onError(error);
+        } catch { /* reporting must not throw */ }
+      }
+      render() {
+        if (this.state.error) {
+          return h('div', { role: 'alert', className: 'soulheart-message soulheart-message-error', style: { margin: '16px' } },
+            'Soulheart 主面板渲染失败 / Soulheart main panel failed to render. 请重新启动 DSH 后重读入口健康；不会自动重装或重置配置。 / Restart DSH and re-read entry health; nothing is reinstalled or reset automatically.');
+        }
+        return this.props.children;
+      }
+    }
+
     const plugin = {
       name: 'soulheart-prototype-client',
       inject: ['slots', 'locale', 'connection'],
@@ -14668,11 +15107,33 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
             setError(null);
           }, [adoptSnapshot]);
 
-          return h(Dashboard, {
+          React.useEffect(() => {
+            if (!data) return;
+            const sidebar = soulheartObserveSidebar();
+            soulheartReportClientHealth(ctx, {
+              frontendRegistered: true,
+              mainPanelAvailable: true,
+              sidebarVisible: sidebar ? sidebar.visible : null,
+              sidebarObservation: sidebar ? sidebar.observation : 'dom-observation-unavailable',
+              mainObservation: 'panel-rendered',
+            });
+          }, [data?.fetchedAt]);
+
+          return h(SoulheartErrorBoundary, {
+            onError: (err) => {
+              const sidebar = soulheartObserveSidebar();
+              soulheartReportClientHealth(ctx, {
+                frontendRegistered: true, mainPanelAvailable: false,
+                sidebarVisible: sidebar ? sidebar.visible : null,
+                sidebarObservation: sidebar ? sidebar.observation : 'dom-observation-unavailable',
+                renderError: String(err?.message ?? err ?? 'render-error').slice(0, 120),
+              });
+            },
+          }, h(Dashboard, {
             t, lang, data, loading, error,
             onRefresh: refresh, onReloadDefault: reloadDefault, call,
             onSnapshot: applySnapshot, onActivateView: activateView,
-          });
+          }));
         }
 
         ctx.effect(
@@ -14685,6 +15146,14 @@ const RELEASE_STAGE = /*__SOULHEART_RELEASE_STAGE__*/"";
           }, SidebarIcon)),
           'soulheart.sidebar',
         );
+        const sidebarAfterInject = soulheartObserveSidebar();
+        soulheartReportClientHealth(ctx, {
+          frontendRegistered: true,
+          mainPanelAvailable: null,
+          sidebarVisible: sidebarAfterInject ? sidebarAfterInject.visible : null,
+          sidebarObservation: sidebarAfterInject ? sidebarAfterInject.observation : 'dom-observation-unavailable',
+          mainObservation: 'awaiting-panel-render',
+        });
       },
     };
 

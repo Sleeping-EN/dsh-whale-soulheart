@@ -1163,10 +1163,18 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               };
               handlers['console.commandApply'] = async (payload) => await consoleViews.commandApply(payload ?? {});
               handlers['console.createIndividual'] = async (payload) => await consoleViews.createIndividual(payload ?? {});
+              handlers['console.createIndividualPreview'] = async (payload) => await consoleViews.createIndividualPreview(payload ?? {});
+              handlers['console.createIndividualApply'] = async (payload) => await consoleViews.createIndividualApply(payload ?? {});
               handlers['console.setIndividualDisplay'] = async (payload) => await consoleViews.setIndividualDisplay(payload ?? {});
+              handlers['console.avatarPreview'] = async (payload) => await consoleViews.previewIndividualAvatar(payload ?? {});
+              handlers['console.avatarApply'] = async (payload) => await consoleViews.applyIndividualAvatar(payload ?? {});
+              handlers['console.avatarReset'] = async (payload) => await consoleViews.resetIndividualAvatar(payload ?? {});
               handlers['console.bindChannelPreview'] = async (payload) => await consoleViews.bindChannelPreview(payload ?? {});
               handlers['console.bindChannelApply'] = async (payload) => await consoleViews.bindChannelApply(payload ?? {});
               handlers['console.unbindChannel'] = async (payload) => await consoleViews.unbindChannel(payload ?? {});
+              handlers['console.individualLifecyclePreview'] = async (payload) => next?.individualLifecycle ? await next.individualLifecycle.preview(payload ?? {}) : { ok: false, code: 'individual-lifecycle-unavailable' };
+              handlers['console.individualLifecycleApply'] = async (payload) => next?.individualLifecycle ? await next.individualLifecycle.apply(payload ?? {}) : { ok: false, code: 'individual-lifecycle-unavailable' };
+              handlers['console.individualLifecycleHistory'] = async (payload) => next?.individualLifecycle ? await next.individualLifecycle.history(payload ?? {}) : { ok: false, code: 'individual-lifecycle-unavailable' };
             }
             if (next?.platform) {
               handlers['ui.preferences'] = async () => await next.platform.getPreferences();
@@ -1197,6 +1205,27 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 ...(typeof payload?.expectedVersion === 'string' && payload.expectedVersion ? { expectedVersion: payload.expectedVersion } : {}),
               });
               handlers['update.status'] = async () => next.update.getStatus();
+              if (next.versionState) handlers['update.versions'] = async () => await next.versionState.status();
+            }
+            if (next?.entryHealth) {
+              handlers['entry.health'] = async (payload) => await next.entryHealth.health(payload ?? {});
+              handlers['entry.reportClient'] = async (payload) => next.entryHealth.reportClient(payload ?? {});
+            }
+            if (next?.sessionDirectory) {
+              handlers['sessions.directory'] = async (payload) => await next.sessionDirectory.list(payload ?? {});
+              handlers['sessions.resolve'] = async (payload) => await next.sessionDirectory.resolve(payload?.sessionId);
+            }
+            if (next?.authorizationCenter) {
+              const center = next.authorizationCenter;
+              handlers['authorization.view'] = async (payload) => await center.view(payload ?? {});
+              handlers['authorization.preview'] = async (payload) => await center.preview(payload ?? {});
+              handlers['authorization.apply'] = async (payload) => await center.apply(payload ?? {});
+              handlers['authorization.propose'] = async (payload) => await center.propose(payload ?? {});
+              handlers['authorization.revoke'] = async (payload) => await center.revoke(payload ?? {});
+              handlers['authorization.pause'] = async (payload) => await center.pause(payload ?? {});
+              handlers['authorization.resume'] = async (payload) => await center.resume(payload ?? {});
+              handlers['authorization.history'] = async (payload) => await center.history(payload ?? {});
+              handlers['authorization.explain'] = async (payload) => await center.explain(payload ?? {});
             }
             if (next?.resources) {
               handlers['resources.snapshot'] = async (payload) => await next.resources.snapshot({ includeNames: payload?.includeNames === true });

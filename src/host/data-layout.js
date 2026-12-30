@@ -44,6 +44,7 @@ export const DATA_COMPONENT_GROUPS = deepFreeze([
   { id: 'life', label: label('自主生活', 'Autonomous life') },
   { id: 'continuity', label: label('个体连续性', 'Individual continuity') },
   { id: 'integration', label: label('接入与接管状态', 'Integration and adoption state') },
+  { id: 'authorization', label: label('长期授权与个体生命周期', 'Long-term authorizations and individual lifecycle') },
   { id: 'history', label: label('修改历史', 'Change history') },
   { id: 'workspace', label: label('工作区与主体绑定', 'Workspace and subject binding') },
   { id: 'settings', label: label('安装与数据源设置', 'Installation and data source settings') },
@@ -140,6 +141,15 @@ export const DATA_COMPONENTS = deepFreeze([
   {
     id: 'individual-templates', group: 'I', kind: 'json', relativePath: 'individual-config-templates.json',
     label: label('个体配置模板与应用记录', 'Individual configuration templates and applications'),
+  },
+  {
+    id: 'authorization-center', group: 'authorization', kind: 'json', relativePath: 'authorization-center.json',
+    label: label('长期授权规则、申请、暂停与最小审计历史', 'Long-term authorization rules, requests, pause batches and minimal audit history'),
+    authSelectors: ['rules', 'pauses', 'autonomy'],
+  },
+  {
+    id: 'individual-lifecycle', group: 'authorization', kind: 'json', relativePath: 'individual-lifecycle.json',
+    label: label('个体归档/恢复/删除操作记录', 'Individual archive/restore/delete operation log'),
   },
   {
     id: 'persona', group: 'I', kind: 'json', relativePath: 'persona/persona-state.json',

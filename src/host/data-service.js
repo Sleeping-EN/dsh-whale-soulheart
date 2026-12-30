@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseStateText, validateStateObject } from '../core/state.js';
-import { buildReadiness, collectRuntimeInfo } from '../core/readiness.js';
+import { buildReadiness, collectRuntimeInfo, detectDshVersions } from '../core/readiness.js';
 import { buildHostCompatibility } from '../core/host-compatibility.js';
 import { RHYTHM_SCHEMA, parseJsonText } from '../../protocol/validate-rhythm.mjs';
 import {
@@ -178,7 +178,10 @@ export function createDataService({
 
   async function snapshot() {
     const stateSnapshot = await stateService.snapshot();
-    const runtime = collectRuntimeInfo({ env });
+    const hostVersions = detectDshVersions({
+      getService: (name) => { try { return ctx?.get?.(name); } catch { return undefined; } },
+    });
+    const runtime = collectRuntimeInfo({ env, hostVersions });
     const readiness = buildReadiness({
       version: packageMetadata?.version ?? null,
       engines: packageMetadata?.engines ?? {},

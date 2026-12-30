@@ -201,6 +201,7 @@ export function createScopeBindingService(options = {}) {
 
   const sessionAccess = options.sessionAccess ?? null;
   const sessionMetadata = options.sessionMetadata ?? null;
+  const sessionDirectory = options.sessionDirectory ?? null;
   const currentContext = options.currentContext ?? null;
   const clock = typeof options.now === 'function' ? options.now : () => Date.now();
 
@@ -322,7 +323,7 @@ export function createScopeBindingService(options = {}) {
       return null;
     }
     if (typeof value === 'string') return sanitizeLabel(value);
-    if (isRecord(value)) return sanitizeLabel(value.title ?? value.name ?? value.label ?? null);
+    if (isRecord(value)) return sanitizeLabel(value.customName ?? value.title ?? value.name ?? value.label ?? null);
     return null;
   }
 
@@ -641,6 +642,26 @@ export function createScopeBindingService(options = {}) {
       if (!list.includes(pair.sessionId)) list.push(pair.sessionId);
       sessionOrder.set(pair.workspaceId, list);
     }
+    // Q660: merge live/persisted Host sessions by stable id. A session that is
+    // verified online but missing from the registry's sessionIds list must not
+    // disappear; membership is still only the Host-recorded workspace mapping.
+    const directoryRows = [];
+    if (sessionDirectory && typeof sessionDirectory.list === 'function') {
+      try {
+        const directory = await sessionDirectory.list({});
+        if (directory?.ok && Array.isArray(directory.sessions)) {
+          for (const row of directory.sessions) {
+            if (!row || typeof row.sessionId !== 'string' || !validStoredSessionId(row.sessionId)) continue;
+            if (typeof row.workspaceId !== 'string' || !workspaceNames.has(row.workspaceId)) continue;
+            directoryRows.push(row);
+            const list = sessionOrder.get(row.workspaceId) ?? [];
+            if (!list.includes(row.sessionId)) list.push(row.sessionId);
+            sessionOrder.set(row.workspaceId, list);
+          }
+        }
+      } catch { /* fall back to registry-listed sessions only */ }
+    }
+    const directoryById = new Map(directoryRows.map((row) => [row.sessionId, row]));
     const allSessionIds = [];
     for (const list of sessionOrder.values()) allSessionIds.push(...list);
     const { facts, capabilities: sessionCapabilities } = await readSessionFacts(allSessionIds);
@@ -652,11 +673,13 @@ export function createScopeBindingService(options = {}) {
         const fact = facts.get(sessionId) ?? {
           availability: 'unknown', live: null, persisted: null, selectable: true, reason: null, metadataTitle: null,
         };
+        const directoryRow = directoryById.get(sessionId) ?? null;
         const ordinal = index + 1;
         const suffix = shortSuffix(sessionId);
         const generatedLabel = `${workspaceName} · Session ${ordinal} (${stateWord(fact.availability)}) · ${suffix}`;
-        const label = fact.metadataTitle
-          ? `${workspaceName} · ${fact.metadataTitle} · ${suffix}`
+        const preferredName = directoryRow?.customName ?? directoryRow?.hostTitle ?? fact.metadataTitle ?? null;
+        const label = preferredName
+          ? `${workspaceName} · ${preferredName} · ${suffix}`
           : generatedLabel;
         const failure = fact.selectable ? null : makeFailure(
           'session-unavailable',
@@ -665,7 +688,11 @@ export function createScopeBindingService(options = {}) {
         );
         return {
           sessionId,
-          sessionName: fact.metadataTitle ?? null,
+          sessionName: preferredName,
+          customName: directoryRow?.customName ?? null,
+          hostTitle: directoryRow?.hostTitle ?? null,
+          displayName: preferredName,
+          nameSource: directoryRow?.nameSource ?? (fact.metadataTitle ? 'host-title' : 'short-id'),
           label,
           generatedLabel,
           ordinal,

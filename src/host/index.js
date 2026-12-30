@@ -77,6 +77,14 @@ import { createUpdateService } from './update-service.js';
 import { createResourceStatsService } from './resource-stats.js';
 import { createPlatformService } from './platform-service.js';
 import { createControlService } from './control-service.js';
+import { createSessionDirectoryService } from './session-directory-service.js';
+import { createAuthorizationCenterService } from './authorization-center-service.js';
+import { createIndividualLifecycleService } from './individual-lifecycle-service.js';
+import { createAuthorizationRuntimeAdapters } from './authorization-runtime-adapters.js';
+import { createVersionStateService } from './version-state-service.js';
+import { createEntryHealthService } from './entry-health-service.js';
+import { createSoulheartAuthorizationTools } from './authorization-center-tools.js';
+import { createSoulheartEntryHealthTools } from './entry-health-tools.js';
 
 export const name = 'soulheart-prototype';
 
@@ -214,10 +222,50 @@ export function apply(ctx) {
   const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx, {
     bindingsPath: path.join(changeHistoryDir, 'workspace-bindings.json'),
   });
+  async function readSessionTitleSnapshots(ids) {
+    try {
+      const query = ctx.get?.('sessionQuery');
+      if (query && typeof query.readTitleSnapshots === 'function') {
+        const rows = await query.readTitleSnapshots(ids);
+        return Array.isArray(rows) ? rows : [];
+      }
+      const sessionsService = ctx.get?.('sessions');
+      const titleService = ctx.get?.('sessionTitle');
+      const output = [];
+      if (sessionsService && typeof sessionsService.get === 'function' && titleService && typeof titleService.get === 'function') {
+        for (const id of ids) {
+          const session = sessionsService.get(id);
+          if (!session) continue;
+          const snapshot = titleService.get(session);
+          if (snapshot) output.push({ sessionId: id, title: snapshot, sourceKind: snapshot.source?.kind ?? null });
+        }
+      }
+      return output;
+    } catch { return []; }
+  }
+  async function listHostSessionRecords() {
+    try {
+      const query = ctx.get?.('sessionQuery');
+      if (query && typeof query.listSessions === 'function') {
+        const rows = await query.listSessions();
+        return Array.isArray(rows) ? rows : null;
+      }
+    } catch { /* sessionAccess below is still authoritative */ }
+    return null;
+  }
+  const sessionDirectoryService = createSessionDirectoryService({
+    sessionAccess: hostSessions,
+    workspaceAccess: cMoodWorkspaces,
+    readTitles: readSessionTitleSnapshots,
+    listHostSessions: listHostSessionRecords,
+    now: () => Date.now(),
+  });
   const scopeBindingService = createScopeBindingService({
     workspaceAccess: cMoodWorkspaces,
     selectionPath: path.join(changeHistoryDir, 'workspace-selection.json'),
     sessionAccess: hostSessions,
+    sessionMetadata: (sessionId) => sessionDirectoryService.titleOf(sessionId),
+    sessionDirectory: sessionDirectoryService,
   });
   heartbeatSessionDirectory = createHeartbeatSessionDirectory({
     sessionAccess: hostSessions, scopeBinding: scopeBindingService,
@@ -442,6 +490,19 @@ export function apply(ctx) {
   }
   let autonomyService = null;
   let hMemoryService = null;
+  let authorizationCenterService = null;
+  let authorizationGuard = null;
+  async function recordCenterExecution(verdict, entry) {
+    if (!authorizationCenterService || !verdict?.mapped) return;
+    try {
+      await authorizationCenterService.recordExecution({
+        individualId: verdict.individualId ?? null,
+        channelKey: verdict.channelKey ?? null,
+        module: entry.module, action: entry.action, result: entry.result,
+        actor: entry.actor ?? 'agent', reasonCode: entry.reasonCode ?? null, summary: entry.summary ?? null,
+      });
+    } catch { /* execution history is best-effort and never changes the business result */ }
+  }
   const fDiaryService = createFDiaryService({
     statePath: path.join(changeHistoryDir, 'f-diary.json'),
     now: () => Date.now(),
@@ -492,6 +553,16 @@ export function apply(ctx) {
     writeDiaryEntry: async ({ policy, decision, atUtcMs }) => {
       const diary = decision?.diary;
       if (!diary || typeof diary !== 'object' || typeof diary.body !== 'string' || !diary.body.trim()) return { ok: false, code: 'invalid-diary-write' };
+      let guard = null;
+      try {
+        if (typeof authorizationGuard === 'function') {
+          guard = await authorizationGuard({ operation: 'f.diary.autonomous-write', workspaceId: policy.workspaceId, sessionId: policy.sessionId });
+          if (!guard?.allow) {
+            await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: 'blocked', reasonCode: guard?.code ?? 'authorization-denied' });
+            return { ok: false, code: guard?.code ?? 'authorization-denied' };
+          }
+        }
+      } catch { return { ok: false, code: 'authorization-guard-failed' }; }
       const perspective = F_DIARY_PERSPECTIVES.includes(diary.perspective) ? diary.perspective : 'observation';
       const preview = fDiaryService.previewAction('add', {
         contextAudience: policy.audience, workspaceId: policy.workspaceId, sessionId: policy.sessionId,
@@ -501,6 +572,7 @@ export function apply(ctx) {
       const applied = await fDiaryService.applyPreview({
         previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
       });
+      await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: applied.ok ? 'executed' : 'failed', reasonCode: applied.ok ? null : (applied.code ?? null) });
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
     buildContext: async ({ audience, candidates, policy }) => {
@@ -591,9 +663,23 @@ export function apply(ctx) {
     listLearningDirections: async (scope) => jKnowledgeService.learningList({
       workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
     }),
-    runLearning: async (scope, { directionId, eventId, canCommit }) => jKnowledgeService.learningRun({
-      workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
-    }, { directionId, trigger: 'autonomous-life', eventId, canCommit }),
+    runLearning: async (scope, { directionId, eventId, canCommit }) => {
+      let guard = null;
+      try {
+        if (typeof authorizationGuard === 'function') {
+          guard = await authorizationGuard({ operation: 'j.learning.run', workspaceId: scope.workspaceId, sessionId: scope.sessionId });
+          if (!guard?.allow) {
+            await recordCenterExecution(guard, { module: 'J', action: 'j.learning.run', result: 'blocked', reasonCode: guard?.code ?? 'authorization-denied' });
+            return { ok: false, code: guard?.code ?? 'authorization-denied' };
+          }
+        }
+      } catch { return { ok: false, code: 'authorization-guard-failed' }; }
+      const result = jKnowledgeService.learningRun({
+        workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+      }, { directionId, trigger: 'autonomous-life', eventId, canCommit });
+      await recordCenterExecution(guard, { module: 'J', action: 'j.learning.run', result: result?.ok ? 'executed' : 'failed', reasonCode: result?.ok ? null : (result?.code ?? null) });
+      return result;
+    },
     readDiary: async (scope) => fDiaryService.view({
       workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
     }),
@@ -606,13 +692,27 @@ export function apply(ctx) {
       if (!note || note.status !== 'active' || note.invalidated === true) return { ok: false, code: 'source-revoked' };
       return { ok: true };
     },
-    submitShare: async (scope, share, opts = {}) => gProactiveService.submitShareCandidate(scope, {
-      id: `gcand_${share.id}`, eventId: share.eventId, kind: 'learning-share',
-      title: share.topic ? `J 学习：${share.topic}` : 'J 学习笔记',
-      summary: share.summary ?? null, sourceIds: Array.isArray(share.sourceIds) ? share.sourceIds : [],
-      createdAtUtcMs: share.createdAtUtcMs, expiresAtUtcMs: share.expiresAtUtcMs,
-      dueAtUtcMs: Number.isFinite(opts.atUtcMs) ? opts.atUtcMs : Date.now(),
-    }, { canCommit: opts.canCommit }),
+    submitShare: async (scope, share, opts = {}) => {
+      let guard = null;
+      try {
+        if (typeof authorizationGuard === 'function') {
+          guard = await authorizationGuard({ operation: 'life.share', workspaceId: scope.workspaceId, sessionId: scope.sessionId });
+          if (!guard?.allow) {
+            await recordCenterExecution(guard, { module: 'G', action: 'life.share', result: 'blocked', reasonCode: guard?.code ?? 'authorization-denied' });
+            return { ok: false, code: guard?.code ?? 'authorization-denied' };
+          }
+        }
+      } catch { return { ok: false, code: 'authorization-guard-failed' }; }
+      const result = await gProactiveService.submitShareCandidate(scope, {
+        id: `gcand_${share.id}`, eventId: share.eventId, kind: 'learning-share',
+        title: share.topic ? `J 学习：${share.topic}` : 'J 学习笔记',
+        summary: share.summary ?? null, sourceIds: Array.isArray(share.sourceIds) ? share.sourceIds : [],
+        createdAtUtcMs: share.createdAtUtcMs, expiresAtUtcMs: share.expiresAtUtcMs,
+        dueAtUtcMs: Number.isFinite(opts.atUtcMs) ? opts.atUtcMs : Date.now(),
+      }, { canCommit: opts.canCommit });
+      await recordCenterExecution(guard, { module: 'G', action: 'life.share', result: result?.ok ? 'executed' : 'failed', reasonCode: result?.ok ? null : (result?.code ?? null) });
+      return result;
+    },
     withdrawShare: async (scope, share, reason = 'source-revoked') => gProactiveService.withdrawShare(scope, share, reason),
     canRecordDream: (request) => {
       if (!sleepDreamService) return { ok: true, allowed: true };
@@ -623,6 +723,16 @@ export function apply(ctx) {
       }
     },
     commitDiaryDraft: async (scope, draft) => {
+      let guard = null;
+      try {
+        if (typeof authorizationGuard === 'function') {
+          guard = await authorizationGuard({ operation: 'f.diary.autonomous-write', workspaceId: scope.workspaceId, sessionId: scope.sessionId });
+          if (!guard?.allow) {
+            await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: 'blocked', reasonCode: guard?.code ?? 'authorization-denied' });
+            return { ok: false, code: guard?.code ?? 'authorization-denied' };
+          }
+        }
+      } catch { return { ok: false, code: 'authorization-guard-failed' }; }
       const preview = fDiaryService.previewAction('add', {
         contextAudience: scope.contextAudience, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
         author: draft.author === 'agent' ? 'agent' : 'user', perspective: draft.perspective ?? 'observation',
@@ -632,6 +742,7 @@ export function apply(ctx) {
       const applied = await fDiaryService.applyPreview({
         previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
       });
+      await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: applied.ok ? 'executed' : 'failed', reasonCode: applied.ok ? null : (applied.code ?? null) });
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
   });
@@ -990,6 +1101,307 @@ export function apply(ctx) {
   ctx.effect(() => () => autonomousLifeService?.dispose(), 'soulheart.autonomous-life-runtime');
   ctx.effect(() => () => continuityService.close(), 'soulheart.continuity-runtime');
   ctx.effect(() => () => dateOccasionService?.dispose?.(), 'soulheart.date-occasion-runtime');
+
+  // ---- 4.18 Q639-Q662: authorization centre, individual lifecycle, versions, entry health ----
+  async function verifyChannelForCenter(workspaceId, sessionId) {
+    try {
+      const checked = await scopeBindingService.verifyTarget({ workspaceId, sessionId }, { needSession: true });
+      if (checked?.ok) return { ok: true, valid: true };
+      const reason = checked?.failure?.reason ?? checked?.code ?? 'target-unavailable';
+      const unknown = /unavailable|failed|unknown|unprobe/i.test(String(reason));
+      return { ok: true, valid: unknown ? null : false };
+    } catch { return { ok: true, valid: null }; }
+  }
+  async function readCenterModuleState(operationId, target) {
+    if (!target || !target.workspaceId || !target.sessionId) return {};
+    const scope = { workspaceId: target.workspaceId, sessionId: target.sessionId, contextAudience: 'owner' };
+    const safe = async (work) => { try { return await work(); } catch (error) { return { ok: false, code: error?.code ?? 'module-read-failed' }; } };
+    if (operationId === 'f.diary.read') return { allowed: true, basis: 'f-local-read-filtered-by-audience' };
+    if (operationId === 'f.diary.autonomous-write') {
+      const auto = autonomyService.viewState(scope);
+      const lifeView = await safe(() => autonomousLifeService.viewState(scope));
+      const autoMatches = Boolean(auto?.ok && auto.policy && auto.policy.workspaceId === scope.workspaceId && auto.policy.sessionId === scope.sessionId);
+      const autoAllowed = Boolean(autoMatches && Array.isArray(auto.policy.allowedActions) && auto.policy.allowedActions.includes('diary-write') && ['active', 'resting'].includes(auto.phase));
+      const lifeAllowed = Boolean(lifeView?.ok && lifeView.configured && lifeView.phase === 'active' && lifeView.policy?.activities?.diaryDraft === true);
+      if (autoAllowed || lifeAllowed) return { allowed: true, basis: autoAllowed ? 'autonomy-diary-write' : 'life-diary-draft' };
+      const configured = Boolean(autoMatches || (lifeView?.ok && lifeView.configured && lifeView.policy));
+      const paused = auto?.phase === 'paused' || lifeView?.phase === 'paused';
+      return { allowed: false, paused, code: paused ? 'module-paused' : (configured ? 'f-autonomous-write-not-enabled' : 'module-policy-off') };
+    }
+    if (operationId === 'f.diary.timed-review') return { allowed: null };
+    if (operationId === 'g.proactive.send') {
+      const view = await safe(() => gProactiveService.view(scope));
+      if (!view?.ok) return { allowed: false, code: view?.code ?? 'g-view-failed' };
+      if (view.phase === 'paused') return { allowed: false, paused: true, code: 'module-paused' };
+      if (view.phase !== 'active') return { allowed: false, code: `g-proactive-${view.phase ?? 'off'}` };
+      return { allowed: true, basis: 'g-proactive-active' };
+    }
+    if (operationId === 'g.contact.deliver') {
+      const status = await safe(() => gContactService.status(scope));
+      if (!status?.ok) return { allowed: false, code: status?.code ?? 'g-contact-status-failed' };
+      if (!status.configured) return { allowed: false, code: 'g-contact-off' };
+      if (status.phase === 'paused') return { allowed: false, paused: true, code: 'module-paused' };
+      if (status.phase !== 'active') return { allowed: false, code: `g-contact-${status.phase}` };
+      return { allowed: true, basis: 'g-contact-active' };
+    }
+    if (operationId === 'g.synthetic.preview') return { allowed: true, basis: 'local-preview' };
+    if (operationId === 'life.plan' || operationId === 'life.diary-draft' || operationId === 'life.share') {
+      const view = await safe(() => autonomousLifeService.viewState(scope));
+      if (!view?.ok) return { allowed: false, code: view?.code ?? 'life-view-failed' };
+      if (!view.configured || !view.policy) return { allowed: false, code: 'life-policy-off' };
+      if (!['active', 'resting'].includes(view.phase)) return { allowed: false, paused: view.phase === 'paused', code: `life-${view.phase}` };
+      if (operationId === 'life.plan') {
+        return (view.policy.dailyActivityLimit ?? 0) > 0 ? { allowed: true, basis: 'life-active' } : { allowed: false, code: 'life-activity-limit-zero' };
+      }
+      if (operationId === 'life.diary-draft') {
+        return view.policy.activities?.diaryDraft === true ? { allowed: true, basis: 'life-diary-draft-enabled' } : { allowed: false, code: 'life-diary-draft-disabled' };
+      }
+      return view.policy.activities?.share === true ? { allowed: true, basis: 'life-share-enabled' } : { allowed: false, code: 'life-share-disabled' };
+    }
+    if (operationId.startsWith('h.memory.') || operationId.startsWith('j.')) {
+      return { allowed: false, code: 'module-authorization-required', notes: '仍需对应模块自身的授权、受众与用途条件' };
+    }
+    if (operationId === 'console.display.propose') return { allowed: null, notes: '展示修改仍需本人确认或单独的展示授权' };
+    return {};
+  }
+  async function readCenterModuleGrants(scope) {
+    const items = [];
+    const sources = [];
+    const read = async (name, work) => {
+      try {
+        const value = await work();
+        sources.push({ source: name, ok: value?.ok === true });
+        return value?.ok === true ? value : null;
+      } catch (error) { sources.push({ source: name, ok: false, code: error?.code ?? 'unavailable' }); return null; }
+    };
+    const h = await read('h.grants', () => hMemoryService.grants(scope));
+    if (h) {
+      for (const grant of h.items ?? []) {
+        const expiry = grant.expiresAt ?? null;
+        const status = grant.revokedAt || grant.status === 'revoked' ? 'revoked'
+          : (typeof expiry === 'string' && Date.parse(expiry) <= Date.now() ? 'expired' : 'active');
+        items.push({
+          grantId: `h:${grant.id}`, module: 'H', object: `H 记忆（${grant.subjectId ?? '未知主体'}）`,
+          purpose: { known: Array.isArray(grant.purposes), values: grant.purposes ?? null },
+          scope: { kind: 'workspace', workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+          expiry: { known: true, expiresAt: expiry }, status, source: 'h.grants',
+        });
+      }
+    }
+    const j = await read('j.grants', () => jKnowledgeService.grants(scope));
+    if (j) {
+      for (const grant of j.items ?? []) {
+        const expiry = grant.expiresAt ?? null;
+        const status = grant.revokedAt ? 'revoked' : (typeof expiry === 'string' && Date.parse(expiry) <= Date.now() ? 'expired' : (grant.active === false ? 'inactive' : 'active'));
+        items.push({
+          grantId: `j:${grant.id}`, module: 'J', object: `J 知识（${grant.subjectId ?? '未知主体'}）`,
+          purpose: { known: Array.isArray(grant.purposes), values: grant.purposes ?? null },
+          scope: { kind: 'workspace', workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+          expiry: { known: true, expiresAt: expiry }, status, source: 'j.grants',
+        });
+      }
+    }
+    const gView = await read('g.view', () => gProactiveService.view(scope));
+    if (gView?.policy && gView.authorization?.status !== 'off') {
+      items.push({
+        grantId: `g:${scope.workspaceId}:${scope.sessionId}`, module: 'G', object: 'G 主动沟通策略与本地提醒授权',
+        purpose: { known: true, values: Array.isArray(gView.policy.allowedActions) ? gView.policy.allowedActions : ['policy'] },
+        scope: { kind: 'scope', workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+        expiry: { known: false, expiresAt: null }, status: gView.authorization?.status ?? gView.phase ?? 'unknown',
+        source: 'g.view',
+      });
+    }
+    const gContactStatus = await read('gContact.status', () => gContactService.status(scope));
+    if (gContactStatus?.configured && gContactStatus.phase !== 'off') {
+      items.push({
+        grantId: `g-contact:${scope.workspaceId}:${scope.sessionId}`, module: 'G', object: 'G 联系通道授权',
+        purpose: { known: true, values: Array.isArray(gContactStatus.policy?.sources) ? gContactStatus.policy.sources : ['contact'] },
+        scope: { kind: 'scope', workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+        expiry: { known: false, expiresAt: null }, status: gContactStatus.phase ?? 'unknown',
+        source: 'gContact.status',
+      });
+    }
+    const hb = await read('heartbeat.viewState', () => heartbeatService.viewState(scope));
+    if (hb) {
+      const activation = hb.activation ?? hb.authorization ?? null;
+      if (activation && activation.sessionId === scope.sessionId) {
+        items.push({
+          grantId: `heartbeat:${activation.activationId ?? 'current'}`, module: 'A', object: 'A 内部心跳（安装级）',
+          purpose: { known: false, values: null }, scope: { kind: 'installation', sessionId: activation.sessionId ?? null },
+          expiry: { known: false, expiresAt: null }, status: activation.status ?? 'unknown', source: 'heartbeat.viewState',
+        });
+      }
+    }
+    const owner = await read('console.ownerView', () => consoleViewService.ownerView());
+    if (owner) {
+      const catalog = await consoleViewService.catalog();
+      const view = catalog?.ok ? (catalog.views ?? []).find((entry) => entry.target?.workspaceId === scope.workspaceId
+        && (entry.target?.sessionId ?? null) === scope.sessionId) ?? null : null;
+      const fishId = view?.fishId ?? null;
+      for (const grant of owner.displayGrants ?? []) {
+        if (fishId && grant.fishId !== fishId) continue;
+        if ((grant.viewId ?? null) !== null && grant.viewId !== view?.viewId) continue;
+        items.push({
+          grantId: `display:${grant.grantId}`, module: 'console', object: '总览展示字段的 Agent 修改授权',
+          purpose: { known: true, values: [Object.keys(grant.fields ?? {}).join(', ')].filter(Boolean) },
+          scope: { kind: grant.viewId ? 'view' : 'fish', workspaceId: scope.workspaceId, sessionId: scope.sessionId, viewId: grant.viewId ?? null, fishId: grant.fishId ?? null },
+          expiry: { known: false, expiresAt: null }, status: grant.revokedAt ? 'revoked' : 'active', source: 'console.ownerView',
+        });
+      }
+    }
+    return { ok: true, items, sources };
+  }
+  const authorizationRuntime = createAuthorizationRuntimeAdapters({
+    heartbeat: heartbeatService, autonomy: autonomyService, life: autonomousLifeService,
+    gProactive: gProactiveService, gContact: gContactService, jKnowledge: jKnowledgeService,
+    verifyScope: (scope) => scopeBindingService.verifyTarget({ workspaceId: scope.workspaceId, sessionId: scope.sessionId }, { needSession: true }),
+  });
+  authorizationCenterService = createAuthorizationCenterService({
+    statePath: path.join(changeHistoryDir, 'authorization-center.json'),
+    now: () => Date.now(),
+    directory: async () => await consoleViewService.catalog(),
+    verifyChannel: verifyChannelForCenter,
+    readModuleState: readCenterModuleState,
+    readModuleGrants: readCenterModuleGrants,
+    pauseRuntime: authorizationRuntime.pauseRuntime,
+    resumeRuntime: authorizationRuntime.resumeRuntime,
+  });
+  authorizationGuard = async ({ operation, workspaceId, sessionId }) => {
+    try {
+      return await authorizationCenterService.checkOperation({ operation, workspaceId, sessionId });
+    } catch { return { ok: false, allow: false, mapped: true, code: 'authorization-guard-failed' }; }
+  };
+  const individualLifecycleService = createIndividualLifecycleService({
+    statePath: path.join(changeHistoryDir, 'individual-lifecycle.json'),
+    now: () => Date.now(),
+    consoleViews: consoleViewService,
+    authorizationCenter: authorizationCenterService,
+    probes: {
+      probeIndividualConfig: async (individualId) => {
+        let catalog;
+        try { catalog = await individualConfigService.catalog(); } catch { catalog = { ok: false, code: 'individual-config-failed' }; }
+        if (!catalog.ok) return { ok: false, code: catalog.code ?? 'individual-config-unavailable' };
+        const individual = (catalog.individuals ?? []).find((entry) => entry.individualId === individualId) ?? null;
+        const channels = (catalog.channels ?? []).filter((channel) => channel.individualId === individualId
+          && (channel.override?.preference || channel.legacy));
+        let templatesReferencing = 0;
+        try {
+          const templates = await individualTemplateService.list();
+          if (templates?.ok) {
+            const list = Array.isArray(templates.templates) ? templates.templates : Object.values(templates.templates ?? {});
+            const apps = Array.isArray(templates.applications) ? templates.applications : Object.values(templates.applications ?? {});
+            templatesReferencing = list.filter((template) => template?.source?.individualId === individualId).length
+              + apps.filter((application) => application?.target?.individualId === individualId || application?.targetIndividualId === individualId).length;
+          }
+        } catch { templatesReferencing = 0; }
+        const settings = Boolean(individual && (individual.expression?.preference || individual.paused));
+        return { ok: true, present: settings || channels.length > 0, settings, overrides: channels.length, templatesReferencing };
+      },
+      probeSessionRecords: async ({ workspaceId, sessionId }) => {
+        const scope = { workspaceId, sessionId, contextAudience: 'owner' };
+        const modules = [];
+        const errors = [];
+        try {
+          const view = fDiaryService.view(scope);
+          if (view?.ok) modules.push({ id: 'f-diary', module: 'F', label: 'F 日记', present: (view.entries?.length ?? 0) > 0 || (view.timedReviews?.length ?? 0) > 0, count: view.entries?.length ?? 0, task: false, detail: (view.timedReviews?.length ?? 0) > 0 ? `定时回顾 ${view.timedReviews.length}` : null });
+          else errors.push(`f-diary:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('f-diary:read-failed'); }
+        try {
+          const view = await gProactiveService.view(scope);
+          if (view?.ok) {
+            const reminders = Array.isArray(view.reminders) ? view.reminders.length : 0;
+            const events = Array.isArray(view.usageEvents) ? view.usageEvents.length : 0;
+            modules.push({ id: 'g-proactive', module: 'G', label: 'G 主动沟通', present: Boolean(view.policy) || ['active', 'paused'].includes(view.phase) || reminders > 0 || events > 0, count: reminders + events, task: ['active', 'paused'].includes(view.phase), detail: `phase=${view.phase}` });
+          } else errors.push(`g-proactive:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('g-proactive:read-failed'); }
+        try {
+          const status = await gContactService.status(scope);
+          if (status?.ok) modules.push({ id: 'g-contact', module: 'G', label: 'G 联系通道', present: status.configured === true || (status.counts?.total ?? 0) > 0, count: status.counts?.total ?? 0, task: ['active', 'paused'].includes(status.phase), detail: `phase=${status.phase}` });
+          else errors.push(`g-contact:${status?.code ?? 'unavailable'}`);
+        } catch { errors.push('g-contact:read-failed'); }
+        try {
+          const listed = jKnowledgeService.learningList(scope);
+          if (listed?.ok) {
+            const directions = (listed.items ?? []).filter((direction) => direction.sessionId === sessionId);
+            modules.push({ id: 'j-learning', module: 'J', label: 'J 学习方向', present: directions.length > 0, count: directions.length, task: directions.some((direction) => ['active', 'paused'].includes(direction.status)), detail: directions.map((direction) => direction.status).join(',') || null });
+          } else errors.push(`j-learning:${listed?.code ?? 'unavailable'}`);
+        } catch { errors.push('j-learning:read-failed'); }
+        try {
+          const view = autonomyService.viewState(scope);
+          if (view?.ok) {
+            const matches = Boolean(view.policy && view.policy.workspaceId === workspaceId && view.policy.sessionId === sessionId);
+            modules.push({ id: 'autonomy', module: 'autonomy', label: '自主行为策略', present: matches, count: matches ? (view.recentDecisions?.length ?? 0) : 0, task: matches && ['active', 'paused', 'resting'].includes(view.phase), detail: matches ? `phase=${view.phase}` : null });
+          } else errors.push(`autonomy:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('autonomy:read-failed'); }
+        try {
+          const view = await autonomousLifeService.viewState(scope);
+          if (view?.ok) {
+            const matches = Boolean(view.configured === true && view.policy && view.policy.workspaceId === workspaceId && view.policy.sessionId === sessionId);
+            const drafts = Array.isArray(view.drafts) ? view.drafts.length : 0;
+            const pendingShares = Array.isArray(view.pendingShares) ? view.pendingShares.length : 0;
+            modules.push({ id: 'autonomous-life', module: 'life', label: '自主生活', present: matches || drafts > 0 || pendingShares > 0, count: drafts + pendingShares, task: matches && ['active', 'paused', 'resting'].includes(view.phase), detail: matches ? `phase=${view.phase}` : null });
+          } else errors.push(`autonomous-life:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('autonomous-life:read-failed'); }
+        try {
+          const view = await sleepDreamService.view(scope);
+          if (view?.ok) {
+            const count = (Array.isArray(view.savedDreams) ? view.savedDreams.length : 0) + (Array.isArray(view.lifeDreams) ? view.lifeDreams.length : 0);
+            modules.push({ id: 'sleep-dream', module: 'B', label: 'B 睡眠与梦', present: count > 0 || Boolean(view.currentSession), count, task: false, detail: view.currentSession ? '有进行中的睡眠记录' : null });
+          } else errors.push(`sleep-dream:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('sleep-dream:read-failed'); }
+        try {
+          const view = await dayPlanService.view(scope, { includeArchived: true });
+          if (view?.ok) {
+            const count = (view.plans?.length ?? 0) + (view.proposals?.length ?? 0) + (view.interests?.length ?? 0);
+            modules.push({ id: 'day-plan', module: 'D', label: 'D 计划', present: count > 0, count, task: false });
+          } else errors.push(`day-plan:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('day-plan:read-failed'); }
+        try {
+          const view = await dateOccasionService.view(scope, { revealHidden: true });
+          if (view?.ok) {
+            const count = (view.events?.length ?? 0) + (view.candidates?.length ?? 0);
+            modules.push({ id: 'dates', module: 'E', label: 'E 纪念日', present: count > 0, count, task: false });
+          } else errors.push(`dates:${view?.code ?? 'unavailable'}`);
+        } catch { errors.push('dates:read-failed'); }
+        return { ok: errors.length === 0, code: errors.length ? 'session-probe-incomplete' : null, errors, modules };
+      },
+      probeWorkspaceShared: async ({ workspaceId }) => {
+        const modules = [];
+        await (async () => {
+          for (const [id, label] of [['h-memory', 'H 记忆（工作区级）'], ['j-knowledge', 'J 知识（工作区级）']]) {
+            try {
+              const present = fs.existsSync(path.join(changeHistoryDir, id));
+              if (present) modules.push({ module: id, label, present: true, detail: '共享工作区级存储可能存在数据；不归属到单个个体，删除不触碰。' });
+            } catch { modules.push({ module: id, label, present: null, detail: '无法检查目录存在性；不会触碰。' }); }
+          }
+        })();
+        return { ok: true, workspaceId, modules };
+      },
+      probeHeartbeat: async () => {
+        try {
+          const view = await heartbeatService.viewState();
+          const activation = view?.activation ?? view?.authorization ?? null;
+          return { ok: true, status: activation?.status ?? 'off', sessionId: activation?.sessionId ?? null };
+        } catch { return { ok: false, code: 'heartbeat-read-failed' }; }
+      },
+      verifyTargets: async (targets) => {
+        try {
+          const verified = await scopeBindingService.verifyTargets(targets);
+          return { ok: verified?.ok === true, results: verified?.results ?? [] };
+        } catch { return { ok: false, code: 'target-verify-failed' }; }
+      },
+    },
+  });
+  const versionStateService = createVersionStateService({
+    ctx, packageRoot, loadedPluginVersion: packageMetadata.version, now: () => Date.now(),
+  });
+  const entryHealthService = createEntryHealthService({
+    packageRoot, loadedPluginVersion: packageMetadata.version, backgroundStartup, versionState: versionStateService, now: () => Date.now(),
+  });
+  ctx.effect(() => () => authorizationCenterService.dispose(), 'soulheart.authorization-center');
+  ctx.effect(() => () => individualLifecycleService.dispose(), 'soulheart.individual-lifecycle');
+  ctx.effect(() => () => entryHealthService.dispose(), 'soulheart.entry-health');
+
   function probeHostCapabilities() {
     const canGet = typeof ctx.get === 'function';
     const getService = (name) => { try { return ctx.get?.(name) ?? null; } catch { return null; } };
@@ -1216,6 +1628,11 @@ export function apply(ctx) {
     control: controlService,
     individualConfig: individualConfigService,
     individualTemplates: individualTemplateService,
+    authorizationCenter: authorizationCenterService,
+    individualLifecycle: individualLifecycleService,
+    sessionDirectory: sessionDirectoryService,
+    versionState: versionStateService,
+    entryHealth: entryHealthService,
   });
 
   // Cordis may not have constructed the tools service yet while this plugin's
@@ -1229,7 +1646,52 @@ export function apply(ctx) {
     // A Host without include keeps the old all-registered fallback.
     const supportsLazyTools = typeof tools.include === 'function';
     const lazyTools = supportsLazyTools ? new SoulheartLazyToolRegistry() : null;
-    const toolTarget = lazyTools ?? tools;
+    const baseToolTarget = lazyTools ?? tools;
+    const toolTarget = authorizationCenterService ? {
+      register(definition) {
+        if (!definition || typeof definition !== 'object' || typeof definition.execute !== 'function') {
+          return baseToolTarget.register(definition);
+        }
+        const wrapped = {
+          ...definition,
+          execute: async (args, exec) => {
+            let verdict = null;
+            try {
+              const session = exec?.agent?.session;
+              if (session?.id && cMoodWorkspaces) {
+                const workspace = await cMoodWorkspaces.forSession(session);
+                if (workspace?.id) {
+                  verdict = await authorizationCenterService.screenTool({
+                    toolName: definition.name, workspaceId: workspace.id, sessionId: session.id,
+                  });
+                }
+              }
+            } catch { verdict = null; }
+            if (verdict && verdict.allow === false) {
+              return {
+                ok: false, code: verdict.code ?? 'authorization-blocked',
+                authorization: {
+                  operation: verdict.operation ?? null, individualId: verdict.individualId ?? null,
+                  ruleId: verdict.ruleId ?? null, mode: verdict.mode ?? null, ruleStatus: verdict.ruleStatus ?? null,
+                  allow: false, message: verdict.message ?? null,
+                },
+                message: verdict.message ?? { zh: '授权中心阻止了该操作。', en: 'The authorization centre blocked this operation.' },
+                didWrite: false, retryAutomatically: false,
+              };
+            }
+            const value = await definition.execute(args, exec);
+            if (verdict && verdict.note && value && typeof value === 'object' && !Array.isArray(value)) {
+              return {
+                ...value, authorizationNote: verdict.note,
+                hostApprovalStillRequired: verdict.code === 'host-approval-required' || verdict.hostApprovalReducible === false,
+              };
+            }
+            return value;
+          },
+        };
+        return baseToolTarget.register(wrapped);
+      },
+    } : baseToolTarget;
     if (lazyTools) lazyToolsRef = lazyTools;
     toolsServiceRef = tools;
     const agentTools = createSoulheartAgentTools({
@@ -1274,6 +1736,14 @@ export function apply(ctx) {
     });
     const disposeBdeTools = bdeTools.register(toolTarget);
     scope.effect(() => () => disposeBdeTools(), 'soulheart.bde-tools');
+    const authorizationTools = createSoulheartAuthorizationTools({
+      authorizationCenter: authorizationCenterService, moodWorkspaces: cMoodWorkspaces,
+    });
+    const disposeAuthorizationTools = authorizationTools.register(toolTarget);
+    scope.effect(() => () => disposeAuthorizationTools(), 'soulheart.authorization-tools');
+    const entryHealthTools = createSoulheartEntryHealthTools({ entryHealth: entryHealthService });
+    const disposeEntryHealthTools = entryHealthTools.register(toolTarget);
+    scope.effect(() => () => disposeEntryHealthTools(), 'soulheart.entry-health-tools');
     if (lazyTools) {
       const disposeLoader = tools.register(createSoulheartToolLoader(lazyTools));
       scope.effect(() => () => disposeLoader(), 'soulheart.tool-loader');

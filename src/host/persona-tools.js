@@ -57,8 +57,9 @@ export function createSoulheartPersonaTools({ ctx, personaService, resolveOwner 
         if (!context.ok) return context;
         const view = await personaService.view(context.ownerId);
         if (!view?.ok) return view;
+        const { scope: _scope, ...safeView } = view;
         return {
-          ...view,
+          ...safeView,
           target: context.target,
           agentContext: {
             ownerId: context.ownerId, channelKey: context.target.channelKey ?? null,
@@ -100,7 +101,10 @@ export function createSoulheartPersonaTools({ ctx, personaService, resolveOwner 
         delete input.action;
         const context = await contextFor(exec);
         if (!context.ok) return context;
-        return await personaService.previewAction(args.action, input, context);
+        const preview = await personaService.previewAction(args.action, input, context);
+        if (preview?.ok !== true) return preview;
+        const { scope: _scope, ...safePreview } = preview;
+        return safePreview;
       }),
     },
     {
@@ -126,9 +130,14 @@ export function createSoulheartPersonaTools({ ctx, personaService, resolveOwner 
         );
         const denied = approvalFailure('soulheart_persona_apply', approval, args.planId);
         if (denied) return denied;
-        return await personaService.applyPlanAfterHostApproval(args.planId, {
+        const applied = await personaService.applyPlanAfterHostApproval(args.planId, {
           approvalOutcome: approval.outcome, ownerId: context.ownerId, target: context.target,
         });
+        if (applied?.ok === true && applied.view && typeof applied.view === 'object') {
+          const { scope: _scope, ...safeView } = applied.view;
+          return { ...applied, view: safeView };
+        }
+        return applied;
       }),
     },
     {

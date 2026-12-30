@@ -5375,6 +5375,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         && channel.sessionId === personaView?.target?.sessionId) ?? null;
       const personaChannelKey = personaChannel && personaChannel.status === 'active' && personaChannel.individualId === personaIndividualId
         ? `${personaChannel.workspaceId}|${personaChannel.sessionId}` : null;
+      const personaDirectoryScopeKey = (personaDirectory?.channels ?? [])
+        .filter((channel) => channel.status === 'active' && channel.individualId === personaIndividualId)
+        .map((channel) => `${channel.channelKey || `${channel.workspaceId}|${channel.sessionId}`}:${channel.channelId ?? ''}:${channel.revision ?? 0}`)
+        .sort().join('|');
       const [view, setView] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
       const [busy, setBusy] = React.useState(false);
@@ -5394,6 +5398,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       personaOwnerRef.current = personaIndividualId;
       const personaPayload = () => personaIndividualId
         ? { individualId: personaIndividualId, ...(personaChannelKey ? { channelKey: personaChannelKey } : {}) } : null;
+      const personaStillCurrent = (seq, owner) => seq === personaRequestSeq.current && owner === personaOwnerRef.current;
+      const personaErrorText = (value) => {
+        const code = typeof value === 'string' ? value : (value?.code || 'unknown');
+        if (code === 'history-ownership-ambiguous') return L('历史版本中有条目无法确认归属，本次回滚未执行；当前状态和历史都保留。', 'Some items in this historical version cannot be attributed. The rollback did not run; current state and history were kept.');
+        if (code === 'scope-changed') return L('已绑定对话范围发生变化，旧预览失效，请重新预览后再确认。', 'The bound conversation range changed; the old preview is invalid. Preview again before confirming.');
+        return t('persona.actionError', { code });
+      };
 
       async function load() {
         const ownerAtStart = personaIndividualId;
@@ -5403,88 +5414,109 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (!payload) { setView(null); setLoading(false); return; }
         try {
           const value = await call('persona.view', payload);
-          if (seq !== personaRequestSeq.current || ownerAtStart !== personaOwnerRef.current) return;
-          if (value?.ok !== true) { setView(null); setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) { setView(null); setError(personaErrorText(value)); return; }
           setView(value);
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setLoading(false); }
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setLoading(false); }
       }
       React.useEffect(() => {
         personaRequestSeq.current += 1;
         setView(null); setPreview(null); setWish(null); setMessage(''); setError('');
         setExportVisible(false); setExportText(''); setImportText('');
+        setSourceDraft({ label: '', key: '', scope: 'global', priority: '100', text: '' });
+        setPreferenceText(''); setPreferenceScope('global'); setWishText('');
+        setBusy(false);
         if (personaIndividualId) void load(); else setLoading(false);
-      }, [personaIndividualId, personaChannelKey]);
+      }, [personaIndividualId, personaChannelKey, personaDirectoryScopeKey]);
 
       async function review(action, input) {
         if (busy) return;
         const ownerAtStart = personaIndividualId;
+        const seq = personaRequestSeq.current;
         const payload = personaPayload();
         if (!payload) { setError(L('请先选择操作对象。', 'Choose an individual first.')); return; }
         setBusy(true); setError(''); setMessage('');
         try {
           const value = await call('persona.preview', { ...payload, action, input });
-          if (ownerAtStart !== personaOwnerRef.current) return;
-          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) setError(personaErrorText(value));
           else setPreview(value);
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setBusy(false); }
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setBusy(false); }
       }
 
       async function confirmPreview() {
         if (!preview || busy) return;
+        if (preview.scope?.signature && view?.scope?.signature && preview.scope.signature !== view.scope.signature) {
+          setPreview(null); setError(personaErrorText('scope-changed')); void load(); return;
+        }
         const ownerAtStart = personaIndividualId;
+        const seq = personaRequestSeq.current;
+        const activePreview = preview;
         const payload = personaPayload();
         if (!payload) return;
         setBusy(true); setError(''); setMessage('');
         try {
-          const value = await call('persona.apply', { ...payload, planId: preview.planId, confirmationToken: preview.confirmationToken });
-          if (ownerAtStart !== personaOwnerRef.current) return;
-          if (value?.ok !== true) { setError(t('persona.actionError', { code: value?.code || 'unknown' })); return; }
+          const value = await call('persona.apply', { ...payload, planId: activePreview.planId, confirmationToken: activePreview.confirmationToken });
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) {
+            if (value?.code === 'scope-changed') {
+              setPreview(null); setError(personaErrorText(value)); setBusy(false); await load(); return;
+            }
+            setError(personaErrorText(value)); return;
+          }
           setView(value.view); setPreview(null); setMessage(t('persona.applied')); setWish(null);
-          if (value.view?.history && preview.action === 'source-add') setSourceDraft({ label: '', key: '', scope: 'global', priority: '100', text: '' });
-          if (preview.action === 'preference-add') setPreferenceText('');
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setBusy(false); }
+          if (value.view?.history && activePreview.action === 'source-add') setSourceDraft({ label: '', key: '', scope: 'global', priority: '100', text: '' });
+          if (activePreview.action === 'preference-add') setPreferenceText('');
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setBusy(false); }
       }
 
       async function cancelPreview() {
         if (!preview || busy) return;
+        const ownerAtStart = personaIndividualId;
+        const seq = personaRequestSeq.current;
         const payload = personaPayload();
         if (!payload) return;
         setBusy(true); setError('');
         try {
           const value = await call('persona.cancel', { ...payload, planId: preview.planId });
-          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) setError(personaErrorText(value));
           else { setPreview(null); setMessage(''); }
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setBusy(false); }
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setBusy(false); }
       }
 
       async function analyzeWish() {
         if (busy || !wishText.trim()) return;
+        const ownerAtStart = personaIndividualId;
+        const seq = personaRequestSeq.current;
         setBusy(true); setError(''); setMessage(''); setWish(null);
         try {
           const value = await call('persona.wish', { text: wishText });
-          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) setError(personaErrorText(value));
           else setWish(value);
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setBusy(false); }
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setBusy(false); }
       }
 
       async function showExport() {
         if (busy) return;
         const ownerAtStart = personaIndividualId;
+        const seq = personaRequestSeq.current;
         const payload = personaPayload();
         if (!payload) return;
         setBusy(true); setError('');
         try {
           const value = await call('persona.export', payload);
-          if (ownerAtStart !== personaOwnerRef.current) return;
-          if (value?.ok !== true) setError(t('persona.actionError', { code: value?.code || 'unknown' }));
+          if (!personaStillCurrent(seq, ownerAtStart)) return;
+          if (value?.ok !== true) setError(personaErrorText(value));
           else { setExportText(JSON.stringify(value.document, null, 2)); setExportVisible(true); }
-        } catch (err) { setError(t('persona.actionError', { code: err instanceof Error ? err.message : String(err) })); }
-        finally { setBusy(false); }
+        } catch (err) { if (personaStillCurrent(seq, ownerAtStart)) setError(personaErrorText(err instanceof Error ? err.message : String(err))); }
+        finally { if (seq === personaRequestSeq.current) setBusy(false); }
       }
 
       const disabled = busy || loading;
@@ -5511,6 +5543,46 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const hasContent = Boolean(view.effectivePrompt);
       const host = view.host || {};
+      const serverScope = view.scope && Array.isArray(view.scope.conversations) ? view.scope : null;
+      let scopeConversations = serverScope ? view.scope.conversations : [];
+      let scopeCount = serverScope && Number.isInteger(view.scope.count) ? view.scope.count : scopeConversations.length;
+      if (!serverScope) {
+        const local = (personaDirectory?.channels ?? [])
+          .filter((channel) => channel.status === 'active' && channel.individualId === personaIndividualId)
+          .map((channel) => {
+            const matched = personaViews.find((entry) => entry.target?.workspaceId === channel.workspaceId
+              && entry.target?.sessionId === channel.sessionId) ?? null;
+            const name = String(matched?.targetState?.sessionLabel || matched?.label || '').trim() || null;
+            return {
+              channelKey: channel.channelKey || `${channel.workspaceId}|${channel.sessionId}`, channelId: channel.channelId ?? null,
+              revision: channel.revision ?? 0, workspaceId: channel.workspaceId,
+              workspaceName: matched?.targetState?.workspaceName ?? null, sessionId: channel.sessionId,
+              shortId: String(channel.sessionId ?? '').slice(-6) || null, name,
+              viewId: matched?.viewId ?? null, viewLabel: matched?.label ?? null, nameConflict: false,
+            };
+          });
+        const nameCounts = new Map();
+        for (const conversation of local) {
+          if (conversation.name) nameCounts.set(conversation.name, (nameCounts.get(conversation.name) ?? 0) + 1);
+        }
+        for (const conversation of local) {
+          conversation.nameConflict = !conversation.name || (nameCounts.get(conversation.name) ?? 0) > 1;
+        }
+        scopeConversations = local;
+        scopeCount = local.length;
+      }
+      const conversationWorkspaceText = (conversation) => conversation.workspaceName
+        || (conversation.workspaceId ? `${L('工作区', 'workspace')} ${String(conversation.workspaceId).slice(-6)}` : L('未知工作区', 'unknown workspace'));
+      const conversationLabel = (conversation) => {
+        const base = conversation.name || L('未命名对话', 'Unnamed conversation');
+        if (!conversation.nameConflict && conversation.name) return base;
+        return `${base} · ${conversationWorkspaceText(conversation)} · ${conversation.shortId || String(conversation.sessionId ?? '').slice(-6) || '—'}`;
+      };
+      const currentScopeConversation = scopeConversations.find((conversation) => conversation.channelKey === personaChannelKey) ?? null;
+      const previewScope = preview?.scope && Array.isArray(preview.scope.conversations) ? preview.scope : null;
+      const previewScopeConversations = previewScope ? previewScope.conversations : scopeConversations;
+      const previewScopeCount = previewScope && Number.isInteger(previewScope.count) ? previewScope.count : previewScopeConversations.length;
+      const previewScopeStale = Boolean(previewScope?.signature && view?.scope?.signature && previewScope.signature !== view.scope.signature);
       const lines = [];
       if (message) lines.push(h('div', { key: 'message', className: 'soulheart-message soulheart-message-ok', role: 'status' }, message));
       if (error) lines.push(h('div', { key: 'error', className: 'soulheart-message soulheart-message-error', role: 'alert' }, error));
@@ -5518,7 +5590,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const hostSection = h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('persona.hostTitle')),
         h('p', { className: 'soulheart-card-help' }, L(`所有者管理：${personaIndividual?.label || personaIndividualId}。操作对象固定为这个个体；Agent 读取则只限当前合法绑定会话对应的同一个体。`, `Owner management: ${personaIndividual?.label || personaIndividualId}. Actions target this individual only; Agent reads are limited to the same individual resolved from the current valid bound session.`)),
-        h('p', { className: 'soulheart-source-footnote' }, `${L('操作对象', 'Owner')}：${personaIndividual?.label || personaIndividualId} · ${personaChannelKey || L('个体级（多个渠道）', 'individual-level (multiple channels)')} · ${L('生效范围', 'effective scope')}：${personaChannelKey ? L('当前渠道', 'current channel') : L('该个体所有已绑定渠道', 'all channels bound to this individual')}`),
+        h('p', { className: 'soulheart-source-footnote' }, L(`正在编辑${personaIndividual?.label || personaIndividualId}的基础人设。保存后，${personaIndividual?.label || personaIndividualId}绑定的 ${scopeCount} 条对话都会生效。`, `You are editing ${personaIndividual?.label || personaIndividualId}'s base persona. After saving, all ${scopeCount} conversation(s) bound to ${personaIndividual?.label || personaIndividualId} will use it.`)),
+        h('p', { className: 'soulheart-card-help' }, L('基础人设由该个体的所有已绑定对话共享；对话专属表达（按对话/渠道设置的表达附加偏好）仍只作用于对应对话。', 'The base persona is shared by all bound conversations of this individual; conversation-specific expression (the expression addendum set per conversation/channel) still applies only to that conversation.')),
+        scopeConversations.length > 0
+          ? h('ul', { className: 'soulheart-list', id: 'soulheart-persona-scope-list' }, ...scopeConversations.map((conversation) => h('li', { key: conversation.channelKey }, conversationLabel(conversation))))
+          : h('p', { className: 'soulheart-card-help' }, L('该个体尚未绑定任何对话；绑定后基础人设才会在这些对话中生效。', 'No conversation is bound to this individual yet; the base persona will apply once one is bound.')),
+        currentScopeConversation
+          ? h('p', { className: 'soulheart-source-footnote' }, L(`当前操作入口：${conversationLabel(currentScopeConversation)}（属于共享范围）`, `Current entry: ${conversationLabel(currentScopeConversation)} (inside the shared range)`))
+          : h('p', { className: 'soulheart-source-footnote' }, L('当前查看的总览没有绑定到这个个体；本页操作仍归这个个体，基础人设会作用于上面列出的已绑定对话。', 'The current overview is not bound to this individual; this page still edits this owner, and the base persona applies to the bound conversations listed above.')),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, hasContent ? t('persona.savedYes') : t('persona.savedNo')),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block', marginRight: '6px' } }, host.attached ? t('persona.attachedYes') : t('persona.attachedNo')),
         h('p', { className: 'soulheart-pill', style: { display: 'inline-block' } }, host.verified ? t('persona.verifiedYes') : t('persona.verifiedNo')),
@@ -5623,11 +5702,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const previewCard = preview ? h('section', { className: 'soulheart-source-card', role: 'status' },
         h('h3', { className: 'soulheart-source-title' }, t('persona.previewTitle')),
         h('p', { className: 'soulheart-source-copy' }, preview.summary || ''),
+        previewScopeStale
+          ? h('p', { className: 'soulheart-migration-note', role: 'alert' }, L('受影响的对话范围在预览后发生变化，请取消并重新预览；旧预览不能确认。', 'The affected conversation range changed after this preview. Cancel and preview again; the old preview cannot be confirmed.'))
+          : null,
+        h('p', { className: 'soulheart-card-help' }, L(`确认后将生效的对话（${previewScopeCount} 条）：`, `Conversations that will use this base persona after confirmation (${previewScopeCount}):`)),
+        previewScopeConversations.length > 0
+          ? h('ul', { className: 'soulheart-list', id: 'soulheart-persona-preview-scope-list' }, ...previewScopeConversations.map((conversation) => h('li', { key: conversation.channelKey }, conversationLabel(conversation))))
+          : h('p', { className: 'soulheart-source-copy' }, L('当前没有已绑定对话。', 'No conversation is bound right now.')),
         h('details', { open: true }, h('summary', { className: 'soulheart-field-label' }, t('persona.previewDiff')),
           h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, JSON.stringify(preview.diff, null, 2))),
         h('p', { className: 'soulheart-source-footnote' }, t('persona.wishNotSaved')),
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-          h('button', { type: 'button', className: 'soulheart-button', disabled, onClick: confirmPreview }, t('persona.confirm')),
+          h('button', { type: 'button', className: 'soulheart-button', disabled: disabled || previewScopeStale, onClick: confirmPreview }, t('persona.confirm')),
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled, onClick: cancelPreview }, t('persona.cancel')))) : null;
 
       const migrationSection = view.migration?.needsAssignment ? h('section', { className: 'soulheart-source-card', id: 'soulheart-persona-unassigned' },

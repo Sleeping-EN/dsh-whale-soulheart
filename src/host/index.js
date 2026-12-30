@@ -309,6 +309,7 @@ export function apply(ctx) {
   const personaService = createPersonaService({
     statePath: path.join(changeHistoryDir, 'persona', 'persona-state.json'),
     now: () => Date.now(),
+    bindingScope: personaBindingScope,
     verifyOwner: async (ownerId, target) => {
       try {
         const catalog = await consoleViewService.catalog();
@@ -440,6 +441,51 @@ export function apply(ctx) {
     }
     return resolved;
   };
+  async function personaBindingScope(ownerId) {
+    try {
+      const catalog = await consoleViewService.catalog();
+      if (!catalog?.ok) return { ok: false, code: 'owner-directory-unavailable' };
+      const individual = (catalog.individuals ?? []).find((item) => item.individualId === ownerId) ?? null;
+      if (!individual) return { ok: false, code: 'owner-missing' };
+      if (individual.status === 'archived') return { ok: false, code: 'owner-archived' };
+      const views = (catalog.views ?? []).filter((view) => !view.removed);
+      const activeChannels = (catalog.channels ?? [])
+        .filter((channel) => channel.individualId === ownerId && channel.status === 'active');
+      const raw = [];
+      for (const channel of activeChannels) {
+          const view = views.find((entry) => entry.target?.workspaceId === channel.workspaceId
+            && entry.target?.sessionId === channel.sessionId) ?? null;
+          let resolved = null;
+          try { resolved = await sessionDirectoryService.resolve(channel.sessionId); } catch { resolved = null; }
+          const session = resolved?.ok === true ? resolved.session : null;
+          const label = String(session?.displayName || view?.targetState?.sessionLabel || view?.label || '').trim();
+          raw.push({
+            channelKey: channel.channelKey, channelId: channel.channelId ?? null, revision: channel.revision ?? 0,
+            workspaceId: channel.workspaceId,
+            workspaceName: session?.workspaceName ?? view?.targetState?.workspaceName ?? null,
+            sessionId: channel.sessionId, shortId: session?.shortId || String(channel.sessionId ?? '').slice(-6) || null,
+            name: label || null, nameSource: session?.nameSource ?? null,
+            viewId: view?.viewId ?? null, viewLabel: view?.label ?? null, nameConflict: false,
+          });
+      }
+      const nameCounts = new Map();
+      for (const conversation of raw) {
+        if (conversation.name) nameCounts.set(conversation.name, (nameCounts.get(conversation.name) ?? 0) + 1);
+      }
+      for (const conversation of raw) {
+        conversation.nameConflict = !conversation.name || conversation.nameSource === 'short-id-fallback'
+          || (nameCounts.get(conversation.name) ?? 0) > 1;
+      }
+      raw.sort((left, right) => String(left.workspaceName ?? left.workspaceId).localeCompare(String(right.workspaceName ?? right.workspaceId))
+        || String(left.name ?? '').localeCompare(String(right.name ?? ''))
+        || String(left.sessionId).localeCompare(String(right.sessionId)));
+      const signature = raw.map((entry) => `${entry.workspaceId}|${entry.sessionId}|${entry.channelId ?? ''}|${entry.revision}`).join(';');
+      return {
+        ok: true, ownerId, signature, count: raw.length, conversations: raw,
+        directoryRevision: catalog.directoryRevision ?? null,
+      };
+    } catch { return { ok: false, code: 'owner-scope-failed' }; }
+  }
   const individualTemplateService = createIndividualTemplateService({
     templatePath: path.join(changeHistoryDir, 'individual-config-templates.json'),
     configService: individualConfigService,

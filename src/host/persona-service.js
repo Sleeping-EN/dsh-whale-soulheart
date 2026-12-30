@@ -18,6 +18,7 @@ import { classifyPersonaWish } from '../core/persona-wish.js';
 export const PERSONA_PLAN_TTL_MS = 10 * 60 * 1000;
 export const PERSONA_EXPORT_FORMAT = 'soulheart-persona-export';
 export const PERSONA_SCHEMA_VERSION = 1;
+export const PERSONA_HISTORY_LIMIT = 30;
 
 function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
@@ -188,6 +189,97 @@ function replaceOwnerData(target, snapshot, ownerId) {
   target.sources = (target.sources ?? []).filter(keep).concat((snapshot.sources ?? []).filter((entry) => ownedBy(entry, owner)));
   target.preferences = (target.preferences ?? []).filter(keep).concat((snapshot.preferences ?? []).filter((entry) => ownedBy(entry, owner)));
 }
+function stateDataOf(state) { return { sources: state?.sources ?? [], preferences: state?.preferences ?? [] }; }
+function explicitHistoryOwners(state, kind, itemId) {
+  const owners = new Set();
+  const data = stateDataOf(state);
+  for (const item of (kind === 'sources' ? data.sources : data.preferences)) {
+    if (item.id !== itemId) continue;
+    const owner = entryOwner(item);
+    if (owner) owners.add(owner);
+  }
+  for (const entry of state.history ?? []) {
+    const items = kind === 'sources' ? (entry.snapshot?.sources ?? []) : (entry.snapshot?.preferences ?? []);
+    for (const item of items) {
+      if (item?.id !== itemId) continue;
+      const owner = entryOwner(item);
+      if (owner) owners.add(owner);
+    }
+  }
+  return owners;
+}
+function classifyHistoryItem(state, ownerId, kind, item) {
+  const owner = ownerIdOf(ownerId);
+  const explicit = entryOwner(item);
+  if (explicit) return explicit === owner ? 'owned' : 'other';
+  const data = stateDataOf(state);
+  const current = (kind === 'sources' ? data.sources : data.preferences).find((entry) => entry.id === item.id);
+  if (current) {
+    const currentOwner = entryOwner(current);
+    if (currentOwner === owner) return 'owned';
+    if (currentOwner === null) return 'ambiguous-unassigned';
+    return 'other';
+  }
+  const owners = explicitHistoryOwners(state, kind, item.id);
+  if (owners.size === 0) return 'legacy-owned';
+  if (owners.size === 1 && owners.has(owner)) return 'owned';
+  return 'ambiguous-owner';
+}
+function ownerHistorySnapshot(state, ownerId, snapshot) {
+  const owner = ownerIdOf(ownerId);
+  const ambiguousSources = [];
+  const ambiguousPreferences = [];
+  let legacySources = 0;
+  let legacyPreferences = 0;
+  const take = (kind, items) => {
+    const out = [];
+    for (const item of Array.isArray(items) ? items : []) {
+      const attribution = classifyHistoryItem(state, owner, kind, item);
+      if (attribution === 'owned' || attribution === 'legacy-owned') {
+        const copy = clone(item);
+        if (!entryOwner(copy)) copy.ownerId = owner;
+        if (attribution === 'legacy-owned') {
+          if (kind === 'sources') legacySources += 1; else legacyPreferences += 1;
+        }
+        out.push(copy);
+      } else if (attribution === 'ambiguous-unassigned' || attribution === 'ambiguous-owner') {
+        if (kind === 'sources') ambiguousSources.push(item.id); else ambiguousPreferences.push(item.id);
+      }
+    }
+    return out;
+  };
+  return {
+    sources: take('sources', snapshot?.sources), preferences: take('preferences', snapshot?.preferences),
+    ambiguousSources, ambiguousPreferences, legacySources, legacyPreferences,
+  };
+}
+function normalizeSnapshotOwnership(referenceState, ownerId, snapshot) {
+  const owner = ownerIdOf(ownerId);
+  let changed = false;
+  const normalize = (kind, items) => (Array.isArray(items) ? items : []).map((item) => {
+    if (entryOwner(item) !== null) return item;
+    const attribution = classifyHistoryItem(referenceState, owner, kind, item);
+    if (attribution !== 'owned' && attribution !== 'legacy-owned') return item;
+    changed = true;
+    return { ...item, ownerId: owner };
+  });
+  return {
+    snapshot: { ...snapshot, sources: normalize('sources', snapshot?.sources), preferences: normalize('preferences', snapshot?.preferences) },
+    changed,
+  };
+}
+function normalizeOwnedHistory(referenceState, history, ownerId) {
+  const owner = ownerIdOf(ownerId);
+  let changed = false;
+  const next = (history ?? []).map((entry) => {
+    if (ownerIdOf(entry.ownerId ?? null) !== owner) return entry;
+    const normalized = normalizeSnapshotOwnership(referenceState, owner, entry.snapshot);
+    if (!normalized.changed) return entry;
+    changed = true;
+    return { ...entry, snapshot: normalized.snapshot };
+  });
+  return { history: next, changed };
+}
 function publicData(data, ownerId = null) {
   const owned = ownerData(data, ownerId);
   return { sources: owned.sources.map(sourceView), preferences: owned.preferences.map(preferenceView) };
@@ -200,7 +292,7 @@ function summaryLine(data, ownerId = null) {
 export function createPersonaService({
   statePath, now = () => Date.now(), planTtlMs = PERSONA_PLAN_TTL_MS,
   randomToken = () => randomBytes(16).toString('hex'),
-  verifyOwner = null,
+  verifyOwner = null, bindingScope = null,
 } = {}) {
   if (typeof statePath !== 'string' || statePath.length === 0) throw new Error('persona statePath is required');
   const absolutePath = path.resolve(statePath);
@@ -247,6 +339,24 @@ export function createPersonaService({
     return { revision: contentRevision(text), text };
   }
 
+  async function writeOwnershipBackup(rawText, meta = {}) {
+    if (typeof rawText !== 'string' || rawText.length === 0) return { ok: true, skipped: true, meta: null };
+    try {
+      const dir = path.join(path.dirname(absolutePath), 'ownership-backups');
+      await fsp.mkdir(dir, { recursive: true });
+      const name = `${path.basename(absolutePath, '.json')}-pre-ownership-${now()}-${randomBytes(4).toString('hex')}.json`;
+      await fsp.writeFile(path.join(dir, name), rawText, 'utf8');
+      return {
+        ok: true,
+        meta: {
+          file: `ownership-backups/${name}`, at: iso(now()),
+          action: typeof meta.action === 'string' ? meta.action : null,
+          ownerId: ownerIdOf(meta.ownerId ?? null), fromRevision: Number.isInteger(meta.fromRevision) ? meta.fromRevision : null,
+        },
+      };
+    } catch { return { ok: false, code: 'persona-backup-failed' }; }
+  }
+
   function serialized(task) {
     const run = writeQueue.then(task, task);
     writeQueue = run.then(() => {}, () => {});
@@ -259,6 +369,17 @@ export function createPersonaService({
     }
   }
 
+  async function readBindingScope(ownerId, target = null) {
+    if (typeof bindingScope !== 'function') return { ok: true, scope: null };
+    const owner = ownerIdOf(ownerId);
+    if (!owner) return { ok: true, scope: null };
+    try {
+      const value = await bindingScope(owner, target ?? null);
+      if (!value || value.ok !== true) return fail(value?.code ?? 'owner-scope-unavailable');
+      return { ok: true, scope: isRecord(value.scope) ? value.scope : value };
+    } catch { return fail('owner-scope-failed'); }
+  }
+
   async function view(ownerArg = null) {
     const ownerId = ownerIdOf(ownerArg);
     const read = await readState();
@@ -268,6 +389,7 @@ export function createPersonaService({
     const compiled = compilePersona(allData, { ownerId });
     const unassignedSources = allData.sources.filter((source) => entryOwner(source) === null).length;
     const unassignedPreferences = allData.preferences.filter((pref) => entryOwner(pref) === null).length;
+    const scopeRead = await readBindingScope(ownerId, null);
     return {
       ok: true,
       ownerId,
@@ -277,11 +399,20 @@ export function createPersonaService({
       updatedAt: read.state.updatedAt,
       sources: data.sources.map(sourceView),
       preferences: data.preferences.map(preferenceView),
-      history: [...read.state.history].filter((entry) => ownerIdOf(entry.ownerId ?? null) === ownerId).slice().reverse().map((entry) => ({
-        revision: entry.revision, at: entry.at ?? null, action: entry.action ?? null, summary: entry.summary ?? null,
-        sourceCount: (entry.snapshot.sources ?? []).filter((item) => ownedBy(item, ownerId)).length,
-        preferenceCount: (entry.snapshot.preferences ?? []).filter((item) => ownedBy(item, ownerId)).length,
-      })),
+      history: [...read.state.history].filter((entry) => ownerIdOf(entry.ownerId ?? null) === ownerId).slice().reverse().map((entry) => {
+        const snapshot = ownerHistorySnapshot(read.state, ownerId, entry.snapshot);
+        return {
+          revision: entry.revision, at: entry.at ?? null, action: entry.action ?? null, summary: entry.summary ?? null,
+          sourceCount: snapshot.sources.length,
+          preferenceCount: snapshot.preferences.length,
+          ...(snapshot.ambiguousSources.length || snapshot.ambiguousPreferences.length ? {
+            restoreBlocked: true,
+            ambiguousSourceCount: snapshot.ambiguousSources.length,
+            ambiguousPreferenceCount: snapshot.ambiguousPreferences.length,
+          } : {}),
+          ...(snapshot.legacySources || snapshot.legacyPreferences ? { legacyOwnershipInferred: true } : {}),
+        };
+      }),
       effectivePrompt: compiled.text,
       conflicts: compiled.conflicts,
       warnings: compiled.warnings,
@@ -309,6 +440,8 @@ export function createPersonaService({
         ...(hostBinding?.detail ? { detail: hostBinding.detail } : {}),
       },
       summary: summaryLine(allData, ownerId),
+      scope: scopeRead.ok ? scopeRead.scope : null,
+      ...(scopeRead.ok ? {} : { scopeError: scopeRead.code }),
     };
   }
 
@@ -358,13 +491,14 @@ export function createPersonaService({
     return () => { if (hostBinding === binding) hostBinding = null; };
   }
 
-  function stagePlan({ action, entry, actor, ownerId = null, target = null, baseHash, baseRevision, before, nextData, summary, diff, classification = null }) {
+  function stagePlan({ action, entry, actor, ownerId = null, target = null, scope = null, baseHash, baseRevision, before, nextData, summary, diff, classification = null }) {
     const owner = ownerIdOf(ownerId);
     const created = now();
     const plan = {
       id: makeId('pplan'), action, entry, actor, createdAt: iso(created), expiresAtMs: created + planTtlMs,
       baseHash, baseRevision, before, nextData, summary, diff, classification,
       ownerId: owner, target: target && typeof target === 'object' ? clone(target) : null,
+      scope: scope && typeof scope === 'object' ? clone(scope) : null,
       token: entry === 'dashboard' ? randomToken() : null,
     };
     plans.set(plan.id, plan);
@@ -379,6 +513,7 @@ export function createPersonaService({
       ...(includeToken && plan.token ? { confirmationToken: plan.token } : {}),
       ownerId: plan.ownerId,
       target: plan.target,
+      scope: plan.scope,
       plan: { action: plan.action, entry: plan.entry, actor: plan.actor, createdAt: plan.createdAt },
     };
   }
@@ -495,13 +630,30 @@ export function createPersonaService({
       diff = { before: { count: currentData.preferences.length }, after: { count: ownerData(next, ownerId).preferences.length }, preference: preferenceView(removed) };
     } else if (action === 'rollback') {
       if (!Number.isInteger(input.revision) || input.revision < 0) return fail('invalid-revision');
-      const entryToRestore = input.revision === read.state.revision
-        ? { snapshot: cloneData(currentAll) }
-        : [...read.state.history].reverse().find((entry) => entry.revision === input.revision && ownerIdOf(entry.ownerId ?? null) === ownerId);
-      if (!entryToRestore) return fail('revision-not-found');
-      replaceOwnerData(next, entryToRestore.snapshot, ownerId);
+      let restoreSnapshot = null;
+      if (input.revision === read.state.revision) {
+        restoreSnapshot = ownerData(currentAll, ownerId);
+      } else {
+        const entryToRestore = [...read.state.history].reverse().find((entry) => entry.revision === input.revision && ownerIdOf(entry.ownerId ?? null) === ownerId);
+        if (!entryToRestore) return fail('revision-not-found');
+        const resolved = ownerHistorySnapshot(read.state, ownerId, entryToRestore.snapshot);
+        if (resolved.ambiguousSources.length || resolved.ambiguousPreferences.length) {
+          return fail('history-ownership-ambiguous', {
+            revision: input.revision,
+            ambiguousSourceCount: resolved.ambiguousSources.length,
+            ambiguousPreferenceCount: resolved.ambiguousPreferences.length,
+            reason: 'snapshot-items-cannot-be-attributed-to-this-owner',
+          });
+        }
+        restoreSnapshot = { sources: resolved.sources, preferences: resolved.preferences };
+      }
+      replaceOwnerData(next, restoreSnapshot, ownerId);
       summary = `回滚到版本 ${input.revision}`;
-      diff = { before: { revision: read.state.revision }, after: { revision: input.revision }, summary };
+      diff = {
+        before: { revision: read.state.revision, sources: currentData.sources.length, preferences: currentData.preferences.length },
+        after: { revision: input.revision, sources: restoreSnapshot.sources.length, preferences: restoreSnapshot.preferences.length },
+        summary,
+      };
     } else if (action === 'import') {
       const imported = input.document;
       if (!isRecord(imported) || imported.format !== PERSONA_EXPORT_FORMAT || imported.schemaVersion !== PERSONA_SCHEMA_VERSION) return fail('invalid-import');
@@ -545,9 +697,11 @@ export function createPersonaService({
       return { ok: true, classification, wrote: false, persisted: false };
     } else return fail('invalid-action');
 
+    const scopeRead = await readBindingScope(ownerId, target);
+    if (!scopeRead.ok) return scopeRead;
     const compiled = compilePersona(next, { ownerId });
     return stagePlan({
-      action, entry, actor, ownerId, target, baseHash: read.hash, baseRevision: read.state.revision,
+      action, entry, actor, ownerId, target, scope: scopeRead.scope, baseHash: read.hash, baseRevision: read.state.revision,
       before: publicData(currentAll, ownerId), nextData: next, summary, diff, classification,
     });
   }
@@ -556,6 +710,19 @@ export function createPersonaService({
     return await serialized(async () => {
       const ownerCheck = await verifyOwnerTarget(plan.ownerId, plan.target);
       if (!ownerCheck.ok) return ownerCheck;
+      if (plan.ownerId && plan.scope) {
+        const currentScope = await readBindingScope(plan.ownerId, plan.target);
+        if (!currentScope.ok) return currentScope;
+        if ((currentScope.scope?.signature ?? null) !== (plan.scope.signature ?? null)) {
+          plans.delete(plan.id);
+          return fail('scope-changed', {
+            expectedScope: plan.scope.signature ?? null,
+            currentScope: currentScope.scope?.signature ?? null,
+            currentCount: Number.isInteger(currentScope.scope?.count) ? currentScope.scope.count : null,
+            reason: 'bound-conversation-range-changed',
+          });
+        }
+      }
       const read = await readState();
       if (!read.ok) return fail(read.code);
       if (read.state.revision !== plan.baseRevision || read.hash !== plan.baseHash) {
@@ -564,14 +731,38 @@ export function createPersonaService({
       }
       const data = plan.nextData;
       const snapshot = clone(stateData(read.state));
-      const history = [...read.state.history];
+      let history = [...read.state.history];
       if (snapshot.sources.length || snapshot.preferences.length) {
         history.push({ revision: read.state.revision, at: read.state.updatedAt, action: plan.action, summary: plan.summary, snapshot, ownerId: plan.ownerId ?? null });
       }
-      const nextState = { schemaVersion: PERSONA_SCHEMA_VERSION, revision: read.state.revision + 1, updatedAt: iso(now()), sources: data.sources, preferences: data.preferences, history: history.slice(-30) };
       if (plan.action === 'assign-unassigned' && plan.ownerId) {
-        nextState.history = nextState.history.map((entry) => entry.ownerId === undefined || entry.ownerId === null ? { ...entry, ownerId: plan.ownerId } : entry);
+        history = history.map((entry) => entry.ownerId === undefined || entry.ownerId === null ? { ...entry, ownerId: plan.ownerId } : entry);
       }
+      let historyOwnershipChanged = false;
+      if (plan.ownerId) {
+        const referenceState = plan.action === 'assign-unassigned'
+          ? { ...read.state, sources: data.sources, preferences: data.preferences, history }
+          : { ...read.state, history };
+        const normalized = normalizeOwnedHistory(referenceState, history, plan.ownerId);
+        history = normalized.history;
+        historyOwnershipChanged = normalized.changed;
+      }
+      let ownershipHistory = isRecord(read.state.ownershipHistory) ? clone(read.state.ownershipHistory) : null;
+      const needsOwnershipBackup = historyOwnershipChanged || (plan.action === 'assign-unassigned' && Boolean(plan.ownerId));
+      if (needsOwnershipBackup && read.exists) {
+        const backup = await writeOwnershipBackup(read.text, {
+          action: plan.action, ownerId: plan.ownerId, fromRevision: read.state.revision,
+        });
+        if (!backup.ok) return fail(backup.code ?? 'persona-backup-failed');
+        if (backup.meta) {
+          if (!ownershipHistory) ownershipHistory = { version: 1, backups: [] };
+          ownershipHistory.version = 1;
+          ownershipHistory.backups = [...(Array.isArray(ownershipHistory.backups) ? ownershipHistory.backups : []), backup.meta].slice(-10);
+          ownershipHistory.lastMigrationAt = iso(now());
+        }
+      }
+      const nextState = { schemaVersion: PERSONA_SCHEMA_VERSION, revision: read.state.revision + 1, updatedAt: iso(now()), sources: data.sources, preferences: data.preferences, history: history.slice(-PERSONA_HISTORY_LIMIT) };
+      if (ownershipHistory) nextState.ownershipHistory = ownershipHistory;
       if (!validState(nextState)) return fail('persona-invalid-next');
       try { await writeState(nextState); } catch { return fail('persona-write-failed'); }
       const verified = await readState();

@@ -335,8 +335,10 @@ for (const lang of languageDocs) {
   if (!quickstartSource.includes('document-mode.mjs init') || !quickstartSource.includes('document-mode.mjs read')) {
     fail(doc.file, '快速开始时缺少 本地文件工具的 init/read 示例');
   }
-  if (!quickstartSource.includes('0.3.0-rc.4') || !quickstartSource.includes('0.3.0-rc.5')) {
-    fail(doc.file, '快速开始缺少已验证的 DSH 版本（0.3.0-rc.4 / rc.5）');
+  if (typeof pkg.engines?.dsh !== 'string' || !pkg.engines.dsh) {
+    fail('package.json', 'engines.dsh 缺失');
+  } else if (!quickstartSource.includes(pkg.engines.dsh)) {
+    fail(doc.file, `快速开始缺少声明的 DSH 兼容范围（${pkg.engines.dsh}）`);
   }
 
   const origin = doc.blocks.origin ?? '';

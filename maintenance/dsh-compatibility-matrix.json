@@ -6,7 +6,7 @@
   "candidate": {
     "soulheartVersion": "4.17.0",
     "enginesDsh": "^0.4.0-rc.1",
-    "status": "candidate",
+    "status": "released",
     "note": "范围接受不等于实测兼容。R1 在隔离 qa profile 上完成 4.17.0 的 Web/CLI 真实 Host 验证（合成数据，win32 x64）：0.4.0-rc.1 有 V08 主链、V01/V07 升级往返、V10 性能对照与 V11 真实浏览器走查；0.4.0-rc.2 只有 V08 主链与重启回读（另记录 4.16.1 被 engines.dsh 拒绝）。两版均为 partial，未验证 Desktop、真实模型、真实 QQ、非 Windows 与长期运行。"
   },
   "policy": {

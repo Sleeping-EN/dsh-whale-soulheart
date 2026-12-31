@@ -193,7 +193,7 @@ test('R1-01 UI: H panel shows primary selection state, separated declaration/cap
   }
   // 390px layout and no implicit focus/submit.
   assert.ok(source.includes('.soulheart-provider-table{width:100%;border-collapse:collapse'));
-  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:520px}'));
+  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:0;table-layout:fixed;width:100%}'));
   assert.equal(/autoFocus|onSubmit|dispatchEvent|new KeyboardEvent|requestSubmit|\.focus\(/.test(panel), false);
   assert.ok(bundle.includes('soulheart-h416-primary-preview'));
   assert.ok(bundle.includes('Primary selection preview (nothing written yet)'));

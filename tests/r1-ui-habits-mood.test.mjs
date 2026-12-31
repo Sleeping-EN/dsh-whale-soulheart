@@ -166,7 +166,7 @@ test('R1-02 UI (habits): HabitsSection is mounted on the small-days page with vi
   assert.equal(/call\('heartbeat\./.test(habitsSlice), false);
   assert.equal(/autoFocus|onSubmit|dispatchEvent|new KeyboardEvent|requestSubmit|\.focus\(/.test(habitsSlice), false);
   assert.ok(source.includes('.soulheart-habit-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))'));
-  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:520px}.soulheart-habit-form{grid-template-columns:1fr}'));
+  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:0;table-layout:fixed;width:100%}.soulheart-provider-table th,.soulheart-provider-table td{padding:5px 4px;overflow-wrap:anywhere;word-break:break-word}.soulheart-provider-table .soulheart-button{white-space:normal;max-width:100%;padding-left:6px;padding-right:6px}.soulheart-habit-form{grid-template-columns:1fr}'));
   assert.ok(bundle.includes('soulheart-habit-preview-exception'));
   assert.ok(bundle.includes('HabitsSection'));
 });
@@ -350,7 +350,7 @@ test('R1-02 UI (C mood): conversation sharing panel calls conversationView/setCo
   assert.ok(source.includes('function MoodPanel({ t, lang, call, legacyMood, data })'));
   assert.ok(source.includes('h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null, data })'));
   assert.ok(source.includes('.soulheart-conversation-card{'));
-  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:520px}.soulheart-habit-form{grid-template-columns:1fr}.soulheart-conversation-row{flex-direction:column;align-items:stretch}'));
+  assert.ok(source.includes('@media (max-width:420px){.soulheart-provider-table{min-width:0;table-layout:fixed;width:100%}.soulheart-provider-table th,.soulheart-provider-table td{padding:5px 4px;overflow-wrap:anywhere;word-break:break-word}.soulheart-provider-table .soulheart-button{white-space:normal;max-width:100%;padding-left:6px;padding-right:6px}.soulheart-habit-form{grid-template-columns:1fr}.soulheart-conversation-row{flex-direction:column;align-items:stretch}'));
   assert.equal(/autoFocus|onSubmit|dispatchEvent|new KeyboardEvent|requestSubmit|\.focus\(/.test(moodSlice), false);
   assert.ok(bundle.includes('soulheart-mood-conversation-disable'));
   assert.ok(bundle.includes('soulheart-mood-conversation-restore'));

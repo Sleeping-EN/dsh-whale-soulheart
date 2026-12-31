@@ -2118,6 +2118,18 @@ export function createSleepDreamService({
     if (Array.isArray(copy.actions)) {
       for (const action of copy.actions) if (isRecord(action)) delete action.ownerId;
     }
+    // Loading a stored workspace rehydrates an unresolved sleep session's
+    // runtime status from 'open' to 'needs-confirmation'. Both statuses
+    // describe the same persisted, un-ended session; normalization is a
+    // runtime representation change, not a user edit. Fold them together for
+    // the ownership digest so the claim-time digest stays identical across a
+    // reload. Real edits (waking/closing, changed times, added or removed
+    // records, ...) still change the digest.
+    if (Array.isArray(copy.sessions)) {
+      for (const session of copy.sessions) {
+        if (isRecord(session) && session.status === 'needs-confirmation') session.status = 'open';
+      }
+    }
     return hashValue(copy);
   }
   function legacyWorkspaceSummary(workspace) {

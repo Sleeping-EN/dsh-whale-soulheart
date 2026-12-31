@@ -1180,7 +1180,7 @@ window.__ModuleLoader__.load({
       Object.freeze({ id: 'settings', pages: ['start', 'guide', 'source', 'updates', 'backup', 'appearance'] }),
     ]);
 const VERSION = "4.20.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
     function soulheartObserveSidebar() {

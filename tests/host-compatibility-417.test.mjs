@@ -180,7 +180,7 @@ test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0
 
 test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
   assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
-  assert.equal(matrix.candidate.status, 'candidate');
+  assert.equal(matrix.candidate.status, 'released');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
       && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('4.19.0'));
@@ -218,9 +218,9 @@ test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines 
   assert.equal(pending.nextStep.code, 'isolated-verification-required');
 });
 
-test('4.20 candidate matrix: rc.1 and rc.2 carry partial 4.20.0 records while the candidate stays unpublished', () => {
+test('4.20 released matrix: rc.1 and rc.2 carry partial 4.20.0 records and the released status is recorded', () => {
   assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
-  assert.equal(matrix.candidate.status, 'candidate');
+  assert.equal(matrix.candidate.status, 'released');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
@@ -233,7 +233,7 @@ test('4.20 candidate matrix: rc.1 and rc.2 carry partial 4.20.0 records while th
     assert.equal(record.verifiedOn.arch, 'x64');
     assert.equal(record.verifiedOn.kind, 'web-not-desktop');
     assert.deepEqual(record.evidence, ['docs/4.20/4.20.0-verification.md']);
-    assert.ok(record.limitations.some((item) => /not yet published/i.test(item)));
+    assert.ok(record.limitations.some((item) => /4\.20\.0/i.test(item)));
   }
   for (const dshVersion of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const compat = buildHostCompatibility({

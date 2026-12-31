@@ -213,15 +213,21 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               const userConfirmation = (payload) => payload?.confirm === true
                 ? { kind: 'dashboard', confirm: true }
                 : null;
-              handlers['heartbeat.view'] = () => heartbeatService.viewState();
+              const hbScope = (payload) => (payload && (typeof payload.ownerId === 'string' || typeof payload.sessionId === 'string'))
+                ? {
+                  ...(typeof payload.ownerId === 'string' && payload.ownerId ? { ownerId: payload.ownerId } : {}),
+                  ...(typeof payload.sessionId === 'string' && payload.sessionId ? { sessionId: payload.sessionId } : {}),
+                }
+                : undefined;
+              handlers['heartbeat.view'] = (payload) => heartbeatService.viewState(hbScope(payload));
               handlers['heartbeat.authorize'] = (payload) => heartbeatService.authorize({
                 sessionId: payload?.sessionId,
                 intervalMinutes: payload?.intervalMinutes,
                 confirmation: userConfirmation(payload),
               });
-              handlers['heartbeat.pause'] = (payload) => heartbeatService.pause({ confirmation: userConfirmation(payload) });
-              handlers['heartbeat.resume'] = (payload) => heartbeatService.resume({ confirmation: userConfirmation(payload) });
-              handlers['heartbeat.cancel'] = (payload) => heartbeatService.cancel({ confirmation: userConfirmation(payload) });
+              handlers['heartbeat.pause'] = (payload) => heartbeatService.pause({ confirmation: userConfirmation(payload), scope: hbScope(payload) });
+              handlers['heartbeat.resume'] = (payload) => heartbeatService.resume({ confirmation: userConfirmation(payload), scope: hbScope(payload) });
+              handlers['heartbeat.cancel'] = (payload) => heartbeatService.cancel({ confirmation: userConfirmation(payload), scope: hbScope(payload) });
               handlers['heartbeat.dynamicPreview'] = (payload) => heartbeatService.previewDynamic(payload?.plan ?? payload);
               handlers['heartbeat.dynamicSave'] = (payload) => heartbeatService.saveDynamicPlan({
                 previewId: payload?.previewId, confirmationToken: payload?.confirmationToken,
@@ -341,6 +347,27 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 if (!owner.ok) return owner;
                 return await mood.service.listBackups(workspace, owner.ownerId);
               };
+              handlers['mood.conversationView'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                if (!owner.ownerId) return moodFailure('owner-required');
+                return await mood.service.conversationView({ workspaceId: workspace.id, ownerId: owner.ownerId });
+              };
+              handlers['mood.setConversationSharing'] = async (payload) => {
+                const workspace = await moodWorkspace(payload);
+                if (!workspace) return moodFailure('workspace-unavailable');
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                if (!owner.ownerId) return moodFailure('owner-required');
+                return await mood.service.setConversationSharing({
+                  workspaceId: workspace.id, ownerId: owner.ownerId,
+                  sessionId: payload?.sessionId,
+                  disabled: payload?.disabled === true,
+                  confirm: payload?.confirm === true,
+                });
+              };
             }
             if (persona) {
               const personaTarget = async (payload) => {
@@ -456,7 +483,16 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               };
             }
             if (autonomy) {
-              handlers['autonomy.view'] = async () => autonomy.viewState();
+              handlers['autonomy.view'] = async (payload) => autonomy.viewState(
+                payload && typeof payload === 'object' && (typeof payload.ownerId === 'string' || typeof payload.sessionId === 'string')
+                  ? {
+                    ...(typeof payload.ownerId === 'string' && payload.ownerId ? { ownerId: payload.ownerId } : {}),
+                    ...(typeof payload.workspaceId === 'string' && payload.workspaceId ? { workspaceId: payload.workspaceId } : {}),
+                    ...(typeof payload.sessionId === 'string' && payload.sessionId ? { sessionId: payload.sessionId } : {}),
+                    contextAudience: 'owner',
+                  }
+                  : undefined,
+              );
               handlers['autonomy.policyPreview'] = async (payload) => autonomy.previewPolicy(payload?.policy ?? payload);
               handlers['autonomy.policyApply'] = async (payload) => autonomy.applyPolicyPreview({
                 previewId: payload?.previewId, confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true,
@@ -1325,6 +1361,51 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
             if (next?.sessionDirectory) {
               handlers['sessions.directory'] = async (payload) => await next.sessionDirectory.list(payload ?? {});
               handlers['sessions.resolve'] = async (payload) => await next.sessionDirectory.resolve(payload?.sessionId);
+            }
+            if (next?.dayHabit) {
+              const habit = next.dayHabit;
+              const habitScope = (payload) => ({
+                workspaceId: payload?.workspaceId,
+                ...(typeof payload?.ownerId === 'string' && payload.ownerId ? { ownerId: payload.ownerId } : {}),
+                ...(typeof payload?.contextAudience === 'string' && payload.contextAudience ? { contextAudience: payload.contextAudience } : {}),
+              });
+              handlers['habit.view'] = async (payload) => await habit.view(habitScope(payload ?? {}), {
+                includeArchived: payload?.includeArchived === true,
+              });
+              handlers['habit.preview'] = async (payload) => await habit.preview(habitScope(payload ?? {}), payload?.action, payload?.input ?? {});
+              handlers['habit.apply'] = async (payload) => await habit.apply(habitScope(payload ?? {}), {
+                previewId: payload?.previewId, confirm: payload?.confirm === true,
+                confirmationToken: payload?.confirmationToken, expectedRevision: payload?.expectedRevision,
+              });
+              handlers['habit.cancelPreview'] = async (payload) => await habit.cancelPreview(habitScope(payload ?? {}), payload?.previewId);
+              handlers['habit.todayWindows'] = async (payload) => await habit.todayWindows(habitScope(payload ?? {}), {
+                timeZone: payload?.timeZone, nowUtcMs: payload?.nowUtcMs, date: payload?.date,
+              });
+            }
+            if (next?.legacyClaim) {
+              const legacyClaim = next.legacyClaim;
+              handlers['legacyClaim.sources'] = async (payload) => await legacyClaim.sources(payload ?? {});
+              handlers['legacyClaim.candidates'] = async (payload) => await legacyClaim.candidates(payload ?? {});
+              handlers['legacyClaim.detail'] = async (payload) => await legacyClaim.detail(payload ?? {});
+              handlers['legacyClaim.preview'] = async (payload) => await legacyClaim.preview(payload ?? {});
+              handlers['legacyClaim.apply'] = async (payload) => await legacyClaim.apply(payload ?? {});
+              handlers['legacyClaim.defer'] = async (payload) => await legacyClaim.defer(payload ?? {});
+              handlers['legacyClaim.undoPreview'] = async (payload) => await legacyClaim.undoPreview(payload ?? {});
+              handlers['legacyClaim.undoApply'] = async (payload) => await legacyClaim.undoApply(payload ?? {});
+              handlers['legacyClaim.batches'] = async (payload) => await legacyClaim.batches(payload ?? {});
+              handlers['legacyClaim.retry'] = async (payload) => await legacyClaim.retry(payload ?? {});
+            }
+            if (next?.wizard) {
+              const wizard = next.wizard;
+              handlers['wizard.view'] = async (payload) => await wizard.view(payload ?? {});
+              handlers['wizard.preview'] = async (payload) => await wizard.preview(payload ?? {});
+              handlers['wizard.apply'] = async (payload) => await wizard.apply(payload ?? {});
+              handlers['wizard.undo'] = async (payload) => await wizard.undo(payload ?? {});
+              handlers['wizard.cancelPreview'] = async (payload) => await wizard.cancelPreview(payload ?? {});
+              handlers['wizard.skip'] = async (payload) => await wizard.skip(payload ?? {});
+              handlers['wizard.defer'] = async (payload) => await wizard.defer(payload ?? {});
+              handlers['wizard.reopen'] = async (payload) => await wizard.reopen(payload ?? {});
+              handlers['wizard.decideProposal'] = async (payload) => await wizard.decideProposal(payload ?? {});
             }
             if (next?.authorizationCenter) {
               const center = next.authorizationCenter;

@@ -931,7 +931,9 @@ export function createGContactService({
     const key = contactScopeKey(checkedScope.scope);
     const previous = state.policies[key] ?? null;
     if (ownerEnforced && previous && ownerOf(previous)
-      && previous.owner.ownerId !== checkedScope.owner.ownerId) return fail('g-contact-owner-policy-conflict');
+      && previous.owner.ownerId !== checkedScope.owner.ownerId) {
+      return { ok: false, code: 'g-contact-owner-policy-conflict', occupiedBy: { ownerId: previous.owner.ownerId } };
+    }
     const nowMs = Number(now());
     const previewId = newId('gcp');
     const confirmationToken = token();
@@ -1014,7 +1016,7 @@ export function createGContactService({
       }
       const currentPolicy = state.policies[pending.scopeKey] ?? null;
       if (currentPolicy && ownerOf(currentPolicy) && currentPolicy.owner.ownerId !== checkedScope.owner.ownerId) {
-        return fail('g-contact-owner-policy-conflict');
+        return { ok: false, code: 'g-contact-owner-policy-conflict', occupiedBy: { ownerId: ownerOf(currentPolicy) } };
       }
     }
     const channel = await describeChannel(pending.policy.channel);
@@ -1031,7 +1033,7 @@ export function createGContactService({
       const replayed = state.policies[pending.scopeKey] ?? null;
       if (replayed && ownerOf(replayed) && replayed.owner.ownerId !== ownerAfter.owner.ownerId) {
         previews.delete(previewId);
-        return fail('g-contact-owner-policy-conflict');
+        return { ok: false, code: 'g-contact-owner-policy-conflict', occupiedBy: { ownerId: ownerOf(replayed) } };
       }
     }
     const committed = await mutateState((next) => {
@@ -2903,7 +2905,7 @@ export function createGContactService({
       .filter((candidate) => candidate.receipt || candidate.sentAtUtcMs || candidate.attempts?.some((attempt) => attempt.messageId))
       .sort((left, right) => (right.updatedAtUtcMs ?? 0) - (left.updatedAtUtcMs ?? 0))[0] ?? null;
     const lastAttempt = delivered?.attempts?.length ? delivered.attempts[delivered.attempts.length - 1] : null;
-    const temporaryPause = policy?.temporaryPause && Number.isFinite(policy.temporaryPause.untilUtcMs)
+    const temporaryPause = !ownerBlock && policy?.temporaryPause && Number.isFinite(policy.temporaryPause.untilUtcMs)
       && policy.temporaryPause.untilUtcMs > nowMs ? {
         active: true, untilUtcMs: policy.temporaryPause.untilUtcMs,
         untilLocal: formatLocalDateTime(policy.temporaryPause.untilUtcMs, policy.temporaryPause.timeZone),
@@ -2911,13 +2913,14 @@ export function createGContactService({
       } : null;
     return {
       ok: true,
-      scope: await targetView(checkedScope.scope, policy),
+      scope: await targetView(checkedScope.scope, ownerBlock ? null : policy),
       configured: Boolean(policy),
       phase: policy ? (ownerBlock ?? policy.authorization.status) : 'off',
       ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
-      authorization: authorizationOf(policy),
+      occupiedBy: ownerBlock ? { ownerId: ownerEnforced ? ownerOf(policy) : null } : null,
+      authorization: ownerBlock ? null : authorizationOf(policy),
       temporaryPause,
-      quietNow: policy ? quietStateAt(nowMs, policy.quiet, policy.timeZone) : { active: false, nextEndAtUtcMs: null },
+      quietNow: !ownerBlock && policy ? quietStateAt(nowMs, policy.quiet, policy.timeZone) : { active: false, nextEndAtUtcMs: null },
       lastDecision: lastDecision ? {
         atUtcMs: lastDecision.atUtcMs, decision: lastDecision.decision,
         reasonCode: lastDecision.reasonCode, reasonClass: lastDecision.reasonClass,
@@ -2949,12 +2952,13 @@ export function createGContactService({
     const ownerBlock = policy ? ownerProblem(policy, checkedScope.owner) : null;
     const ownerId = ownerEnforced ? ownerOf(policy) : null;
     const nowMs = Number(now());
-    const target = await targetView(checkedScope.scope, policy);
+    const target = await targetView(checkedScope.scope, ownerBlock ? null : policy);
     return {
       ok: true,
       scope: target,
-      policy: policyView(policy, nowMs),
+      policy: ownerBlock ? null : policyView(policy, nowMs),
       ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
+      occupiedBy: ownerBlock ? { ownerId: ownerId ?? null } : null,
       candidates: ownerBlock ? [] : state.candidates.filter((candidate) => candidate.scopeKey === key
         && (!ownerEnforced || (candidate.ownerId ?? null) === ownerId)).slice(-200).map(candidateSummary),
       localReminders: ownerBlock ? [] : (state.localReminders ?? []).filter((reminder) => reminder.scopeKey === key

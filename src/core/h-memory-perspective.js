@@ -7,7 +7,11 @@
  * Missing or ambiguous identity information falls back to names/neutral text.
  */
 
-export const H_PERSPECTIVE_MODES = Object.freeze(['neutral', 'recall', 'diary', 'quote']);
+// `self` is the exact viewer-only mode: only the viewer is mapped to "我",
+// every other person keeps their name, and no relative time word or aspect
+// particle is added. It exists so an owner can read "我夸小小汐好看。" without
+// the diary "了"/time-word suffix and without needing an addressee.
+export const H_PERSPECTIVE_MODES = Object.freeze(['neutral', 'recall', 'diary', 'quote', 'self']);
 export const H_VIEW_LANGUAGES = Object.freeze(['zh', 'en']);
 export const H_PERSON_KINDS = Object.freeze(['user', 'agent', 'other', 'group', 'unknown']);
 export const H_NAME_KINDS = Object.freeze(['display', 'alias', 'nickname', 'title']);
@@ -171,7 +175,12 @@ function identityStatusOf(claims, utterances, persons) {
 export function renderPerspective(record = {}, view = {}) {
   const safeRecord = isRecord(record) ? record : {};
   const safeView = isRecord(view) ? view : {};
-  const requestedMode = H_PERSPECTIVE_MODES.includes(safeView.mode) ? safeView.mode : 'neutral';
+  let requestedMode = H_PERSPECTIVE_MODES.includes(safeView.mode) ? safeView.mode : 'neutral';
+  // `viewerOnly: true` is an alias for the exact viewer-only mode when the
+  // caller did not explicitly ask for quote/neutral rendering.
+  if (safeView.viewerOnly === true && (safeView.mode === undefined || safeView.mode === 'neutral' || safeView.mode === 'recall')) {
+    requestedMode = 'self';
+  }
   const language = safeView.language === 'en' ? 'en' : 'zh';
   const claims = Array.isArray(safeRecord.claims) ? safeRecord.claims : [];
   const utterances = Array.isArray(safeRecord.utterances) ? safeRecord.utterances : [];
@@ -270,7 +279,7 @@ export function renderPerspective(record = {}, view = {}) {
             segments.push({ kind: 'pronoun', text: '你', personId, role: roleName });
             return '你';
           }
-        } else if (requestedMode === 'diary' && personId === viewerPersonId) {
+        } else if ((requestedMode === 'diary' || requestedMode === 'self') && personId === viewerPersonId) {
           usedPronouns.push({ text: '我', personId, role: roleName });
           segments.push({ kind: 'pronoun', text: '我', personId, role: roleName });
           return '我';
@@ -334,7 +343,7 @@ export function renderPerspective(record = {}, view = {}) {
       if (!viewerPersonId || !addresseePersonId) fallback = fallback ?? (!viewerPersonId ? 'missing-viewer' : 'missing-addressee');
       else if (viewerPersonId === addresseePersonId) fallback = fallback ?? 'viewer-addressee-same';
       else allowPronouns = true;
-    } else if (requestedMode === 'diary') {
+    } else if (requestedMode === 'diary' || requestedMode === 'self') {
       if (!viewerPersonId) fallback = fallback ?? 'missing-viewer';
       else allowPronouns = true;
     }
@@ -364,7 +373,10 @@ export function renderPerspective(record = {}, view = {}) {
       segments.push({ kind: target.groupSurface ? 'name' : 'placeholder', text: target.text, role: 'target', group: target.groupSurface || target.group });
     }
     const eventAt = typeof claim.occurredAt === 'string' ? claim.occurredAt : (typeof safeRecord.occurredAt === 'string' ? safeRecord.occurredAt : null);
-    const timeWord = allowPronouns || (requestedMode === 'diary' && !reported && viewerPersonId)
+    // The exact viewer-only mode never adds a relative time word; neither does
+    // neutral or a reported claim. Recall/diary keep their existing contract.
+    const relativeMode = requestedMode === 'recall' || requestedMode === 'diary';
+    const timeWord = relativeMode && (allowPronouns || (requestedMode === 'diary' && !reported && viewerPersonId))
       ? timeWordFor(eventAt, narrationAtUtcMs, timeZone, language).word : '';
     let aspect = '';
     if (language === 'zh' && requestedMode === 'diary' && !reported) aspect = '了';

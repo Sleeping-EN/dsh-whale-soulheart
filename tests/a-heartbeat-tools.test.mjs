@@ -58,7 +58,8 @@ test('heartbeat Agent tools use the trusted execution session and never accept a
   ]) assert.equal(Boolean(f.byName[name]), true, name);
   assert.equal(f.byName.soulheart_heartbeat_authorize.parameters.properties.sessionId, undefined,
     'the model cannot choose the bound session');
-  assert.equal((await f.byName.soulheart_heartbeat_status.execute({}, {})).phase, 'off');
+  assert.equal((await f.byName.soulheart_heartbeat_status.execute({}, {})).code, 'session-context-unavailable');
+  assert.equal((await f.byName.soulheart_heartbeat_status.execute({}, { agent: { session: { id: 'session-from-host' } } })).phase, 'off');
   assert.equal(f.approvals.length, 0);
 
   const noSession = await f.byName.soulheart_heartbeat_authorize.execute({ intervalMinutes: 60 }, {});

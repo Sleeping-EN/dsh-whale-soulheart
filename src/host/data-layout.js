@@ -158,8 +158,16 @@ export const DATA_COMPONENTS = deepFreeze([
   },
   {
     id: 'c-mood', group: 'C', kind: 'json-tree', relativePath: 'c-mood',
-    treePattern: '^c-(?:user-mood|agent-state)\\.json$',
+    treePattern: '^c-(?:user-mood|agent-state|mood-conversation)\\.json$',
     label: label('C 双主体账本目录', 'C dual-subject ledgers'),
+  },
+  {
+    id: 'legacy-claim', group: 'workspace', kind: 'json', relativePath: 'legacy-claim.json',
+    label: label('旧资料认领批次与待确认状态', 'Legacy-data claim batches and pending state'),
+  },
+  {
+    id: 'setup-wizard', group: 'settings', kind: 'json', relativePath: 'setup-wizard.json',
+    label: label('五问向导状态与提案', 'Setup wizard state and proposals'),
   },
   {
     id: 'sleep-dream', group: 'B', kind: 'json', relativePath: 'sleep-dream-state.json',
@@ -168,6 +176,10 @@ export const DATA_COMPONENTS = deepFreeze([
   {
     id: 'day-plan', group: 'D', kind: 'json', relativePath: 'day-plan-state.json',
     label: label('D 小日子状态', 'D day plan state'),
+  },
+  {
+    id: 'day-habit', group: 'D', kind: 'json', relativePath: 'day-habit-state.json',
+    label: label('长期习惯与单日例外', 'Long-term habits and single-day exceptions'),
   },
   {
     id: 'date-occasion', group: 'E', kind: 'json', relativePath: 'date-occasion-state.json',

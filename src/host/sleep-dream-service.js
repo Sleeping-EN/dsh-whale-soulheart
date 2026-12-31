@@ -2099,6 +2099,156 @@ export function createSleepDreamService({
     }, request.atUtcMs);
   }
 
+  // -----------------------------------------------------------------------
+  // 4.20 W1: owner-initiated claim of an ownerless legacy workspace.
+  //
+  // A whole workspace (settings, sessions, dreams, directives, actions) is
+  // the smallest safe unit. Claiming only assigns ownerId to the workspace and
+  // to its action provenance records; every other field, id and timestamp is
+  // left untouched, and the file is saved through saveState() so the owned
+  // schema version (v2) is written as the downgrade barrier.
+  // -----------------------------------------------------------------------
+  function ownershipDigestOfWorkspace(workspace) {
+    const copy = cloneJson(workspace);
+    delete copy.ownerId;
+    // The claim bumps workspace.revision; the digest covers everything else
+    // so it stays stable across the ownership write and changes on any
+    // independent edit.
+    delete copy.revision;
+    if (Array.isArray(copy.actions)) {
+      for (const action of copy.actions) if (isRecord(action)) delete action.ownerId;
+    }
+    return hashValue(copy);
+  }
+  function legacyWorkspaceSummary(workspace) {
+    return {
+      workspaceId: workspace.workspaceId,
+      ownerId: ownerWorkspaceId(workspace),
+      revision: workspace.revision,
+      digest: ownershipDigestOfWorkspace(workspace),
+      createdAtUtcMs: workspace.createdAtUtcMs,
+      updatedAtUtcMs: workspace.updatedAtUtcMs,
+      settings: cloneJson(workspace.settings),
+      counts: {
+        sessions: workspace.sessions.length, dreams: workspace.dreams.length,
+        directives: workspace.directives.length, actions: workspace.actions.length,
+      },
+      sessions: cloneJson(workspace.sessions),
+      dreams: cloneJson(workspace.dreams),
+      directives: cloneJson(workspace.directives),
+      actions: cloneJson(workspace.actions),
+    };
+  }
+  function normalizeWorkspaceClaimInput(input, { withOwnerId }) {
+    if (!isRecord(input)) return failure('invalid-input');
+    const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
+    if (!workspaceId || workspaceId.length > SLEEP_DREAM_LIMITS.sourceText) return failure('workspace-required');
+    let ownerId = null;
+    if (withOwnerId) {
+      const rawOwner = input.ownerId;
+      if (typeof rawOwner !== 'string' || !rawOwner.trim() || rawOwner.trim().length > SLEEP_DREAM_LIMITS.sourceText) {
+        return failure('invalid-owner');
+      }
+      ownerId = rawOwner.trim();
+    }
+    const expected = input.expected;
+    if (!isRecord(expected) || !Number.isInteger(expected.revision) || expected.revision < 0
+      || typeof expected.digest !== 'string' || !expected.digest) return failure('expected-required');
+    const actor = typeof input.actor === 'string' && input.actor.trim() ? input.actor.trim().slice(0, 64) : 'owner';
+    const batchId = typeof input.batchId === 'string' && input.batchId.trim() ? input.batchId.trim().slice(0, 200) : null;
+    return { ok: true, workspaceId, ownerId, expected: { revision: expected.revision, digest: expected.digest }, actor, batchId };
+  }
+  function ownerlessWorkspaces(input = {}) {
+    if (loadError) return failure(loadError);
+    if (!isRecord(input)) return failure('invalid-input');
+    let workspaceId = null;
+    if (input.workspaceId !== undefined && input.workspaceId !== null) {
+      const text = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
+      if (!text || text.length > SLEEP_DREAM_LIMITS.sourceText) return failure('workspace-required');
+      workspaceId = text;
+    }
+    const workspaces = [];
+    const owned = [];
+    for (const workspace of state.workspaces) {
+      if (workspaceId && workspace.workspaceId !== workspaceId) continue;
+      const summary = legacyWorkspaceSummary(workspace);
+      if (summary.ownerId === null) workspaces.push({ ...summary, claimable: true, reason: null, expected: { revision: summary.revision, digest: summary.digest } });
+      else owned.push({ workspaceId: summary.workspaceId, ownerId: summary.ownerId, revision: summary.revision, digest: summary.digest });
+    }
+    return { ok: true, revision: state.revision, workspaces, owned };
+  }
+  async function claimOwnerlessWorkspace(input = {}) {
+    return enqueue(async () => {
+      try {
+        if (loadError) return failure(loadError);
+        const checked = normalizeWorkspaceClaimInput(input, { withOwnerId: true });
+        if (!checked.ok) return checked;
+        const { workspaceId, ownerId, expected, actor, batchId } = checked;
+        const legacy = state.workspaces.find((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === null) ?? null;
+        if (!legacy) {
+          return state.workspaces.some((workspace) => workspace.workspaceId === workspaceId)
+            ? failure('already-owned') : failure('workspace-not-found');
+        }
+        const targetExists = state.workspaces.some((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === ownerId);
+        if (targetExists) return failure('target-workspace-exists');
+        if (legacy.revision !== expected.revision || ownershipDigestOfWorkspace(legacy) !== expected.digest) {
+          return failure('record-changed', { current: { revision: legacy.revision, digest: ownershipDigestOfWorkspace(legacy) } });
+        }
+        const next = cloneJson(state);
+        const target = next.workspaces.find((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === null);
+        target.ownerId = ownerId;
+        for (const action of target.actions) action.ownerId = ownerId;
+        target.revision += 1;
+        next.revision = state.revision + 1;
+        next.schemaVersion = SLEEP_DREAM_OWNED_SCHEMA_VERSION;
+        const saved = saveState(next);
+        if (!saved.ok) return saved;
+        const after = { revision: target.revision, digest: ownershipDigestOfWorkspace(target) };
+        return {
+          ok: true, workspaceId, ownerId, revision: next.revision, stateRevision: next.revision,
+          workspaceRevision: target.revision, expected: after, actor,
+          ...(batchId ? { batchId } : {}), preserved: true,
+        };
+      } catch { return failure('internal-error'); }
+    });
+  }
+  async function undoClaimOwnerlessWorkspace(input = {}) {
+    return enqueue(async () => {
+      try {
+        if (loadError) return failure(loadError);
+        const checked = normalizeWorkspaceClaimInput(input, { withOwnerId: true });
+        if (!checked.ok) return checked;
+        const { workspaceId, ownerId, expected, actor, batchId } = checked;
+        const target = state.workspaces.find((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === ownerId) ?? null;
+        if (!target) {
+          if (state.workspaces.some((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === null)) {
+            return failure('already-undone');
+          }
+          return state.workspaces.some((workspace) => workspace.workspaceId === workspaceId)
+            ? failure('owner-changed') : failure('workspace-not-found');
+        }
+        if (target.revision !== expected.revision || ownershipDigestOfWorkspace(target) !== expected.digest) {
+          return failure('edited-after-claim', { current: { revision: target.revision, digest: ownershipDigestOfWorkspace(target) } });
+        }
+        const next = cloneJson(state);
+        const draft = next.workspaces.find((workspace) => workspace.workspaceId === workspaceId && ownerWorkspaceId(workspace) === ownerId);
+        delete draft.ownerId;
+        for (const action of draft.actions) delete action.ownerId;
+        draft.revision += 1;
+        next.revision = state.revision + 1;
+        next.schemaVersion = SLEEP_DREAM_OWNED_SCHEMA_VERSION;
+        const saved = saveState(next);
+        if (!saved.ok) return saved;
+        return {
+          ok: true, workspaceId, ownerId: null, revision: next.revision, stateRevision: next.revision,
+          workspaceRevision: draft.revision,
+          expected: { revision: draft.revision, digest: ownershipDigestOfWorkspace(draft) },
+          actor, ...(batchId ? { batchId } : {}),
+        };
+      } catch { return failure('internal-error'); }
+    });
+  }
+
   return {
     statePath: absolute,
     ownerIsolation: enforceOwner,
@@ -2113,5 +2263,8 @@ export function createSleepDreamService({
     applyImport,
     dreamRecordingAllowed,
     canRecordDream,
+    ownerlessWorkspaces,
+    claimOwnerlessWorkspace,
+    undoClaimOwnerlessWorkspace,
   };
 }

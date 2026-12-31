@@ -111,8 +111,20 @@ test('PA419-03/04: heartbeat authorization stores the fish and generation; rebin
       assert.equal(emitted.length, 1, 'an unbound target does not receive the activation');
       assert.equal(view.internalEvents.accepted, 1);
 
-      // The same session can be explicitly re-authorized by the new owner; it does not inherit the old activation.
+      // 4.20: another fish cannot revoke or overwrite fish_a's live activation.
       binding = { ok: true, individualId: 'fish_b', channelRevision: 2, workspaceId: 'ws-a' };
+      const conflict = await h.service.authorize({ sessionId: 'session-a', intervalMinutes: 60, confirmation: DASH });
+      assert.equal(conflict.ok, false, JSON.stringify(conflict));
+      assert.equal(conflict.code, 'heartbeat-owner-policy-conflict');
+      assert.deepEqual(conflict.occupiedBy, { ownerId: 'fish_a' });
+      const afterConflict = await h.service.viewState();
+      assert.equal(afterConflict.authorization?.status, 'active', 'the occupying activation stays active, not revoked');
+      const ledgerAfterConflict = JSON.parse(await fsp.readFile(h.ledgerPath, 'utf8'));
+      const occupying = ledgerAfterConflict.activations?.[ledgerAfterConflict.currentActivationId] ?? null;
+      assert.equal(occupying?.owner?.ownerId, 'fish_a', 'the occupying activation is not revoked');
+      // After the owner explicitly cancels fish_a's activation, fish_b can authorize; it does not inherit the old activation.
+      const cancelled = await h.service.cancel({ confirmation: DASH });
+      assert.equal(cancelled.ok, true, JSON.stringify(cancelled));
       const regrant = await h.service.authorize({ sessionId: 'session-a', intervalMinutes: 60, confirmation: DASH });
       assert.equal(regrant.ok, true, JSON.stringify(regrant));
       assert.equal(regrant.alreadyActive, undefined);

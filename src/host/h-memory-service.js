@@ -18,6 +18,7 @@ import { createHMemory416 } from './h-memory-416.js';
 import { createPortableArchive, validatePortableArchive } from './h-memory-416-archive.js';
 
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
+function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function scopeIdOf(scope) {
   return scope && typeof scope === 'object' && typeof scope.workspaceId === 'string' && scope.workspaceId
     ? scope.workspaceId : null;
@@ -1153,6 +1154,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     }
     let normalizedStructured = null;
     let structuredChanged = false;
+    let clearsClaims = false;
     if (patch.claims !== undefined || patch.utterance !== undefined || patch.utterances !== undefined) {
       const current = store.getStructured(memory.id);
       const currentSpec = store.writableStructuredFromView(current);
@@ -1188,6 +1190,25 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       if (!normalized.ok) return normalized;
       normalizedStructured = normalized.structured;
       structuredChanged = true;
+    } else if (patch.content !== undefined && target.content !== memory.content) {
+      // 4.20 W3: the stored neutral content and the structured claims are two
+      // descriptions of the same direction. Rewriting only the content would
+      // leave old actor/target claims behind for perspective rendering and
+      // recall, so a content-only correction explicitly drops the old claims
+      // (utterances and the old version snapshot stay in history). The preview
+      // must say so before the owner confirms.
+      const current = store.getStructured(memory.id);
+      const currentSpec = store.writableStructuredFromView(current);
+      if (currentSpec.claims.length > 0) {
+        const normalized = store.normalizeStructured({
+          scopeId: workspaceId, memoryId: memory.id, actor: workspaceId,
+          structured: { utterances: currentSpec.utterances, claims: [] },
+        });
+        if (!normalized.ok) return normalized;
+        normalizedStructured = normalized.structured;
+        structuredChanged = true;
+        clearsClaims = true;
+      }
     }
     const changed = target.content !== memory.content || target.subject !== memory.subject
       || target.subjectKind !== memory.subject_kind || target.kind !== memory.kind
@@ -1196,7 +1217,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       || target.validTo !== memory.valid_to
       || JSON.stringify([...target.audience].sort()) !== JSON.stringify([...memoryAudienceList(memory)].sort())
       || structuredChanged;
-    return { ok: true, target, changed, structuredChanged, normalizedStructured };
+    return { ok: true, target, changed, structuredChanged, clearsClaims, normalizedStructured };
   }
 
   function correctPreview(scope, memoryId, patch = {}) {
@@ -1231,11 +1252,16 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const previewId = `hcp_${crypto.randomUUID()}`;
     const confirmationToken = crypto.randomBytes(24).toString('base64url');
     const expiresAtUtcMs = nowMs() + CORRECTION_PREVIEW_TTL_MS;
+    const claimsCleared = built.clearsClaims === true;
+    const structuredNotice = claimsCleared
+      ? '仅修改正文：确认后将清除旧的发言方向结构（claims）；原话与旧版本仍保留在历史中，当前装配不再沿用旧方向。'
+      : null;
     correctionPreviews.set(previewId, {
       workspaceId, memoryId, actor: workspaceId, baseVersionNo: revision.versionNo,
       baseContentHash: revision.contentHash, baseRevisionToken: revision.token,
       confirmationToken, expiresAtUtcMs, used: false,
       target: built.target, structuredChanged: built.structuredChanged,
+      claimsCleared,
       normalizedStructured: built.normalizedStructured,
       reason: typeof patch.reason === 'string' ? patch.reason : 'user-corrected',
     });
@@ -1243,6 +1269,15 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return {
       ok: true, previewId, confirmationToken, expiresAtUtcMs, memoryId, baseVersionNo: revision.versionNo,
       changed: true, writes: false,
+      warnings: claimsCleared ? ['claims-cleared-by-content-correction'] : [],
+      structured: {
+        changed: built.structuredChanged === true, claimsCleared,
+        beforeClaims: currentStructured?.claims?.length ?? 0,
+        afterClaims: afterStructured?.claims?.length ?? 0,
+        beforeIdentityStatus: currentStructured?.identityStatus ?? null,
+        afterIdentityStatus: afterStructured?.identityStatus ?? null,
+        notice: structuredNotice,
+      },
       before: { content: memory.content, subject: memory.subject, subjectKind: memory.subject_kind,
         kind: memory.kind, audience: memoryAudienceList(memory), epistemic: memory.epistemic,
         confidence: memory.confidence, importance: memory.importance, neutralText: beforeNeutral },
@@ -1292,7 +1327,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       type: 'memory-changed', workspaceId, memoryId: entry.memoryId, change: 'corrected',
       reason: typeof input.reason === 'string' ? input.reason : entry.reason, versionNo: result.versionNo,
       revisionToken: result.revisionToken ?? null, affectedMemoryIds: dependents, derivedDependents: dependents,
-      structuredChanged: entry.structuredChanged,
+      structuredChanged: entry.structuredChanged, claimsCleared: entry.claimsCleared === true,
     });
     return result;
   }
@@ -1527,6 +1562,321 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return { ok: true, tombstoned: Boolean(row), tombstone: row ? { ...row } : null };
   }
 
+  // -----------------------------------------------------------------------
+  // 4.20 W1: owner-side discovery / claim / undo of ownerless H records.
+  //
+  // Only h419_memory_ownership is written (via h416 helpers). The memory row,
+  // its audience, status, locked flag, timestamps, content, subject and the
+  // grants/policy are not touched. Archived, deleted (tombstone), audience-
+  // revoked and already-owned records are reported read-only with a reason.
+  // -----------------------------------------------------------------------
+  function hClaimParseJson(text, fallback = null) {
+    try { return JSON.parse(text); } catch { return fallback; }
+  }
+  function hClaimNormalizeExpected(raw) {
+    if (!isRecord(raw)) return null;
+    const state = isRecord(raw.state) ? raw.state : raw;
+    if (typeof state.revisionToken !== 'string' || !state.revisionToken) return null;
+    return state;
+  }
+  const H_CLAIM_STATE_KEYS = ['revisionToken', 'contentHash', 'versionNo', 'audience', 'evidenceRevision', 'status', 'archivedAt', 'locked', 'recallWeight', 'activeReinforcements', 'updatedAt'];
+  function hClaimStateMatches(current, expected) {
+    for (const key of H_CLAIM_STATE_KEYS) {
+      if (expected[key] !== undefined && JSON.stringify(current[key] ?? null) !== JSON.stringify(expected[key] ?? null)) return false;
+    }
+    return true;
+  }
+  function hClaimFieldMapping(memoryId) {
+    const id = typeof memoryId === 'string' ? memoryId : memoryId?.id ?? null;
+    let times = null; let weights = null; let meta = null; let legacyRaw = null;
+    if (id) {
+      try { times = store.db.prepare('SELECT * FROM h416_times WHERE memory_id=?').get(id) ?? null; } catch { times = null; }
+      try { weights = store.db.prepare('SELECT * FROM h416_weights WHERE memory_id=?').get(id) ?? null; } catch { weights = null; }
+      try { meta = store.db.prepare('SELECT * FROM h416_memory_meta WHERE memory_id=?').get(id) ?? null; } catch { meta = null; }
+      try {
+        const legacy = store.db.prepare('SELECT raw_record_json FROM h416_legacy_meta WHERE memory_id=? LIMIT 1').get(id) ?? null;
+        const parsed = legacy ? hClaimParseJson(legacy.raw_record_json, null) : null;
+        legacyRaw = isRecord(parsed) ? parsed : null;
+      } catch { legacyRaw = null; }
+    }
+    const hasRaw = (key) => Boolean(legacyRaw && Object.prototype.hasOwnProperty.call(legacyRaw, key));
+    const emotionTags = meta ? hClaimParseJson(meta.emotion_json, []) : [];
+    const fm = (status, note) => ({ status, note });
+    return {
+      id: fm('preserved', 'H 记录 ID 保留'),
+      content: fm('preserved', '正文原样保留'),
+      createdAt: fm('preserved', '原创建时间保留'),
+      updatedAt: fm('preserved', '原更新时间保留'),
+      audience: fm('preserved', '原受众保留，不扩大'),
+      kind: fm('preserved', 'H 记忆分类保留'),
+      subject: fm('preserved', 'subject/subject_kind 原值保留，不据此编造人物'),
+      origin: fm('preserved', 'origin_kind 原值保留'),
+      who: hasRaw('who') ? fm('preserved', '旧记录元数据中的 who 原值保留') : fm('missing', '没有 who 字段，不把 subject 或创建者推断为人物'),
+      ts: times ? fm('metadata-only', '事件/来源时间保存在 h416_times，不把认领时间写成事件时间') : fm('missing', '没有 h416_times 记录，不编造 ts'),
+      weight: weights && weights.historical_weight !== null && weights.historical_weight !== undefined
+        ? fm('metadata-only', '历史权重只保留在 h416_weights，当前 recall_weight 不变') : fm('preserved', '当前 recall_weight 保留'),
+      heat: hasRaw('heat') ? fm('metadata-only', '旧 heat 原值只保留在旧记录元数据中') : fm('missing', '没有 heat 字段'),
+      boosts: weights && Number(weights.historical_boosts) > 0
+        ? fm('metadata-only', '历史 boosts 只存元数据，不改变当前权重')
+        : hasRaw('boosts') ? fm('metadata-only', '旧 boosts 原值只保留在旧记录元数据中') : fm('missing', '没有 boosts 字段'),
+      emotion: Array.isArray(emotionTags) && emotionTags.length > 0
+        ? fm('preserved', 'emotion_json 原值保留')
+        : hasRaw('emotion') ? fm('metadata-only', '旧 emotion 原值只保留在旧记录元数据中') : fm('missing', '没有 emotion 字段'),
+      pinned: meta && meta.pinned === 1
+        ? fm('metadata-only', '旧置顶只存在于 h416_memory_meta，不改变 locked，不阻止删除') : fm('missing', '没有 pinned 元数据；认领不产生锁定'),
+      locked: fm('preserved', '原锁定状态保留，认领不锁定'),
+      ownerId: fm('converted', '仅新增 h419_memory_ownership 归属行'),
+    };
+  }
+  function ownerlessCandidates(input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (!isRecord(input)) return fail('invalid-input');
+    let workspaceId = null;
+    if (input.workspaceId !== undefined && input.workspaceId !== null) {
+      if (typeof input.workspaceId !== 'string' || !input.workspaceId.trim()) return fail('workspace-required');
+      workspaceId = input.workspaceId.trim();
+    }
+    let workspaces;
+    if (workspaceId) workspaces = [workspaceId];
+    else {
+      try {
+        workspaces = store.db.prepare("SELECT DISTINCT scope_id AS ws FROM memories UNION SELECT DISTINCT scope_id AS ws FROM tombstones WHERE kind='memory' UNION SELECT DISTINCT workspace_id AS ws FROM h419_memory_ownership").all()
+          .map((row) => row.ws).filter((value) => typeof value === 'string' && value);
+      } catch { return fail('h-legacy-claim-read-failed'); }
+    }
+    const items = [];
+    const owned = [];
+    const ownedSeen = new Set();
+    const itemSeen = new Set();
+    for (const ws of workspaces) {
+      let memories; let ownershipRows; let tombstones;
+      try {
+        memories = store.db.prepare('SELECT * FROM memories WHERE scope_id=? ORDER BY updated_at DESC, id DESC').all(ws);
+        ownershipRows = store.db.prepare('SELECT * FROM h419_memory_ownership WHERE workspace_id=?').all(ws);
+        tombstones = store.db.prepare("SELECT * FROM tombstones WHERE kind='memory' AND scope_id=?").all(ws);
+      } catch { return fail('h-legacy-claim-read-failed'); }
+      const ownershipByMemory = new Map(ownershipRows.map((row) => [row.memory_id, row]));
+      const memoryIds = new Set(memories.map((row) => row.id));
+      for (const row of memories) {
+        const state = h416.legacyClaimStateOf(row.id);
+        if (!state) continue;
+        const ownership = ownershipByMemory.get(row.id) ?? null;
+        const unitId = `H:${ws}:${row.id}`;
+        if (ownership) {
+          if (!ownedSeen.has(unitId)) {
+            ownedSeen.add(unitId);
+            owned.push({
+              id: row.id, unitId, workspaceId: ws, ownerId: ownership.owner_id,
+              revision: state.revision, digest: state.digest,
+              audienceState: state.audienceState, revoked: state.revoked,
+              locked: state.locked, archived: state.archived,
+              activeReinforcements: state.activeReinforcements,
+              claimBatchId: state.claimBatchId, deleted: false,
+            });
+          }
+          continue;
+        }
+        const audience = Array.isArray(state.state.audience) ? state.state.audience : [];
+        let reason = null;
+        if (state.archived) reason = 'archived';
+        else if (state.revoked) reason = 'audience-revoked';
+        if (!itemSeen.has(unitId)) {
+          itemSeen.add(unitId);
+          items.push({
+            id: row.id, unitId, workspaceId: ws, unitKind: 'memory',
+            title: `H 记忆 · ${row.kind}`, summary: sourcePreviewLabel(row.content, 200),
+            text: row.content, content: row.content,
+            oldTime: { field: 'createdAt', value: row.created_at },
+            createdAt: row.created_at, updatedAt: row.updated_at,
+            audience: [...audience],
+            claimable: reason === null, reason,
+            expected: state.state,
+            record: {
+              id: row.id, workspaceId: ws, kind: row.kind, content: row.content,
+              subject: row.subject ?? null, subjectKind: row.subject_kind ?? null, originKind: row.origin_kind ?? null,
+              audience: [...audience], status: row.status,
+              locked: row.locked === 1, archivedAt: row.archived_at ?? null,
+              createdAt: row.created_at, updatedAt: row.updated_at,
+              validFrom: row.valid_from ?? null, validTo: row.valid_to ?? null,
+              epistemic: row.epistemic ?? null, confidence: row.confidence ?? null, importance: row.importance ?? null,
+              versionNo: state.state.versionNo, revisionToken: state.state.revisionToken,
+              deleted: false,
+            },
+            fieldMapping: hClaimFieldMapping(row.id),
+          });
+        }
+      }
+      for (const tomb of tombstones) {
+        if (memoryIds.has(tomb.object_id)) continue;
+        const meta = hClaimParseJson(tomb.meta_json, null);
+        const unitId = `H:${ws}:${tomb.object_id}`;
+        if (isRecord(meta) && typeof meta.ownerId === 'string' && meta.ownerId) {
+          if (!ownedSeen.has(unitId)) {
+            ownedSeen.add(unitId);
+            owned.push({
+              id: tomb.object_id, unitId, workspaceId: ws, ownerId: meta.ownerId,
+              revision: null, digest: tomb.content_hash ?? null,
+              audienceState: 'deleted', revoked: false, locked: false, archived: false,
+              activeReinforcements: null, claimBatchId: null, deleted: true,
+            });
+          }
+          continue;
+        }
+        if (itemSeen.has(unitId)) continue;
+        itemSeen.add(unitId);
+        items.push({
+          id: tomb.object_id, unitId, workspaceId: ws, unitKind: 'memory',
+          title: 'H 记忆（已删除）', summary: '已删除的旧记录（tombstone）',
+          text: null, content: null,
+          oldTime: { field: 'deletedAt', value: tomb.deleted_at },
+          createdAt: null, updatedAt: null, audience: null,
+          claimable: false, reason: 'deleted',
+          expected: { deletedAt: tomb.deleted_at, contentHash: tomb.content_hash ?? null },
+          record: { id: tomb.object_id, workspaceId: ws, deleted: true, deletedAt: tomb.deleted_at, reason: tomb.reason ?? null },
+          fieldMapping: hClaimFieldMapping(null),
+        });
+      }
+      for (const ownership of ownershipRows) {
+        if (memoryIds.has(ownership.memory_id)) continue;
+        const unitId = `H:${ws}:${ownership.memory_id}`;
+        if (ownedSeen.has(unitId)) continue;
+        ownedSeen.add(unitId);
+        owned.push({
+          id: ownership.memory_id, unitId, workspaceId: ws, ownerId: ownership.owner_id,
+          revision: null, digest: null, audienceState: 'deleted', revoked: false,
+          locked: false, archived: false, activeReinforcements: null, claimBatchId: null, deleted: true,
+        });
+      }
+    }
+    return { ok: true, workspaceId, items, owned };
+  }
+  function sourcePreviewLabel(text, limit = 200) {
+    return String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, limit);
+  }
+  function hClaimExpectedEntry(expected, id) {
+    if (Array.isArray(expected)) {
+      const row = expected.find((item) => isRecord(item) && item.id === id) ?? null;
+      if (!row) return null;
+      return row.expected !== undefined ? row.expected : row;
+    }
+    if (isRecord(expected)) return expected[id] ?? null;
+    return null;
+  }
+  function claimOwnerless(input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (!isRecord(input)) return fail('invalid-input');
+    const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
+    if (!workspaceId) return fail('workspace-required');
+    const ownerId = typeof input.ownerId === 'string' ? input.ownerId.trim() : '';
+    if (!ownerId || ownerId.length > 200) return fail('invalid-owner');
+    if (!Array.isArray(input.ids) || input.ids.length === 0) return fail('ids-required');
+    const ids = [];
+    for (const raw of input.ids) {
+      if (typeof raw !== 'string' || !raw || raw.length > 200) return fail('ids-required');
+      if (!ids.includes(raw)) ids.push(raw);
+    }
+    if (!isRecord(input.expected) && !Array.isArray(input.expected)) return fail('expected-required');
+    const expectedMap = {};
+    for (const id of ids) {
+      const state = hClaimNormalizeExpected(hClaimExpectedEntry(input.expected, id));
+      if (!state) return fail('expected-required', { id });
+      expectedMap[id] = state;
+    }
+    const actor = typeof input.actor === 'string' && input.actor.trim() ? input.actor.trim().slice(0, 64) : 'owner';
+    const batchId = typeof input.batchId === 'string' && input.batchId.trim() ? input.batchId.trim().slice(0, 200) : null;
+    // Pre-validate every id so a stale or conflicting selection writes nothing.
+    for (const id of ids) {
+      const memory = store.memoryRow(id);
+      if (!memory) {
+        const tomb = store.db.prepare("SELECT 1 AS n FROM tombstones WHERE kind='memory' AND object_id=? AND scope_id=?").get(id, workspaceId);
+        return fail(tomb ? 'deleted' : 'not-found', { id });
+      }
+      if (memory.scope_id !== workspaceId) return fail('workspace-mismatch', { id });
+      if (memory.status === 'archived' || memory.archived_at) return fail('archived', { id });
+      const current = h416.legacyClaimStateOf(id);
+      if (!current) return fail('not-found', { id });
+      if (current.revoked) return fail('audience-revoked', { id });
+      if (current.ownerId) return fail('already-owned', { id, ownerId: current.ownerId });
+      if (!hClaimStateMatches(current.state, expectedMap[id])) {
+        return fail('record-changed', { id, current: { ...current.state, revision: current.revision, digest: current.digest } });
+      }
+    }
+    const results = [];
+    for (const id of ids) {
+      const memory = store.memoryRow(id);
+      const claimed = h416.claimUnownedOwnership(id, {
+        workspaceId, ownerId, actor, batchId, expected: expectedMap[id],
+        audience: memoryAudienceList(memory),
+      });
+      if (!claimed.ok) return { ...claimed, id, results };
+      results.push({ id, ownerId, after: claimed.after });
+    }
+    return { ok: true, workspaceId, ownerId, batchId, results };
+  }
+  function undoClaimOwnerless(input = {}) {
+    const missing = requireStore(); if (missing) return missing;
+    if (!isRecord(input)) return fail('invalid-input');
+    const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
+    if (!workspaceId) return fail('workspace-required');
+    const ownerId = typeof input.ownerId === 'string' ? input.ownerId.trim() : '';
+    if (!ownerId || ownerId.length > 200) return fail('invalid-owner');
+    if (!Array.isArray(input.ids) || input.ids.length === 0) return fail('ids-required');
+    const ids = [];
+    for (const raw of input.ids) {
+      if (typeof raw !== 'string' || !raw || raw.length > 200) return fail('ids-required');
+      if (!ids.includes(raw)) ids.push(raw);
+    }
+    if (!isRecord(input.expected) && !Array.isArray(input.expected)) return fail('expected-required');
+    const expectedMap = {};
+    for (const id of ids) {
+      const raw = hClaimExpectedEntry(input.expected, id);
+      if (!hClaimNormalizeExpected(raw)) return fail('expected-required', { id });
+      expectedMap[id] = raw;
+    }
+    const actor = typeof input.actor === 'string' && input.actor.trim() ? input.actor.trim().slice(0, 64) : 'owner';
+    const batchId = typeof input.batchId === 'string' && input.batchId.trim() ? input.batchId.trim().slice(0, 200) : null;
+    for (const id of ids) {
+      const memory = store.memoryRow(id);
+      if (!memory) {
+        const tomb = store.db.prepare("SELECT 1 AS n FROM tombstones WHERE kind='memory' AND object_id=? AND scope_id=?").get(id, workspaceId);
+        return fail(tomb ? 'deleted-after-claim' : 'not-found', { id });
+      }
+      if (memory.scope_id !== workspaceId) return fail('workspace-mismatch', { id });
+      const current = h416.legacyClaimStateOf(id);
+      if (!current || !current.ownerId) return fail('already-undone', { id });
+      if (current.ownerId !== ownerId) return fail('owner-changed', { id });
+      if (batchId && current.claimBatchId !== batchId) return fail('ownership-not-from-claim', { id });
+    }
+    const results = [];
+    for (const id of ids) {
+      const released = h416.releaseUnownedOwnership(id, {
+        workspaceId, ownerId, actor, batchId, expected: expectedMap[id],
+      });
+      if (!released.ok) return { ...released, id, results };
+      results.push({ id, ownerId: null });
+    }
+    return { ok: true, workspaceId, ownerId: null, batchId, results };
+  }
+
+  // 4.20 W2: read-only facts for integration-service's fresh-install
+  // recommendation. Never writes, never creates a provider/primary row and
+  // never changes policy, memoryMode or any memory.
+  function installFacts() {
+    const missing = requireStore(); if (missing) return missing;
+    try {
+      const hasExistingProvider = (store.db.prepare('SELECT 1 AS n FROM h416_provider_primary LIMIT 1').get()?.n === 1)
+        || (store.db.prepare('SELECT 1 AS n FROM h416_providers LIMIT 1').get()?.n === 1);
+      const hasLegacyBatches = store.db.prepare('SELECT 1 AS n FROM legacy_batches LIMIT 1').get()?.n === 1;
+      const hasExistingMemoryData = store.db.prepare(`SELECT (
+        (SELECT COUNT(*) FROM memories) + (SELECT COUNT(*) FROM sources) + (SELECT COUNT(*) FROM grants)
+        + (SELECT COUNT(*) FROM tombstones) + (SELECT COUNT(*) FROM legacy_batches) + (SELECT COUNT(*) FROM legacy_items)
+      ) AS n`).get().n > 0;
+      return { ok: true, hasExistingProvider, hasExistingMemoryData, hasLegacyBatches };
+    } catch {
+      return fail('h-memory-install-facts-unavailable');
+    }
+  }
+
   return {
     get available() { return Boolean(store) && !closed; },
     get errorCode() { return closed ? 'h-memory-closed' : unavailableCode; },
@@ -1546,5 +1896,6 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     identityBind, identityUnbind, identityBindings,
     utteranceAdd, claimAdd, render, memoryRevision, candidateForG, validateCandidateForG,
     correctPreview, correctApply, synthesisPreview, synthesisApply, revokeSource,
+    ownerlessCandidates, claimOwnerless, undoClaimOwnerless, installFacts,
   };
 }

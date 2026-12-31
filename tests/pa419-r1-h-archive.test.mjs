@@ -76,7 +76,7 @@ function cleanup(services, root) {
   try { fs.rmSync(root, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-test('R1-06 portable archive keeps ownership and source on a same-workspace round trip; other fish cannot read the restored record', () => {
+test('R1-06 portable archive keeps captured ownership in quarantine on a same-workspace round trip; preserved-unverified stays invisible to every fish', () => {
   const root = mkroot('roundtrip');
   const resolutions = { 'session-a': binding(FISH_A, 'session-a'), 'session-b': binding(FISH_B, 'session-b') };
   const service = makeService(path.join(root, 'source'), resolutions);
@@ -116,9 +116,18 @@ test('R1-06 portable archive keeps ownership and source on a same-workspace roun
     assert.equal(rebuild.verified, true);
     assert.equal(rebuild.ownership.known, true);
     assert.equal(rebuild.ownership.mapping, 'preserved-unverified');
-    assert.equal(rebuild.ownership.importedRows, 2);
-    assert.equal(rebuild.ownership.unassignedRows, 0);
-    assert.equal(rebuild.ownership.unownedMemories, 1);
+    // W2 4.20: without a confirmed target environment + owner map, preserved
+    // ownership is never written into h419_memory_ownership. Every surviving
+    // memory therefore has no verified owner, and all captured rows stay in
+    // the separate preserved-unverified table.
+    assert.equal(rebuild.ownership.importedRows, 0);
+    assert.equal(rebuild.ownership.unassignedRows, 2);
+    assert.equal(rebuild.ownership.verifiedRows, 0);
+    assert.equal(rebuild.ownership.preservedRows, 2);
+    assert.equal(rebuild.ownership.unownedMemories, 3);
+    assert.equal(rebuild.ownership.fishVisible, false);
+    assert.equal(rebuild.ownership.preservedFishVisible, false);
+    assert.equal(rebuild.ownership.environmentId, null);
     assert.equal(rebuild.grantBindingsImported, 0);
     assert.equal(rebuild.authorizationRestored, false);
     assert.equal(rebuild.grantsInactive, true);
@@ -126,24 +135,36 @@ test('R1-06 portable archive keeps ownership and source on a same-workspace roun
     restored = createHMemoryService({
       dataDir: target, now: () => NOW, resolveBinding: (sessionId) => resolutions[sessionId] ?? { ok: false, code: 'channel-not-bound' },
     });
-    const restoredOwnership = restored.store.db.prepare('SELECT * FROM h419_memory_ownership WHERE memory_id=?').get(owned);
-    assert.ok(restoredOwnership);
-    assert.equal(restoredOwnership.workspace_id, WS);
-    assert.equal(restoredOwnership.owner_id, FISH_A);
-    assert.equal(restoredOwnership.source_conversation_json, sourceOwnership.source_conversation_json);
-    assert.equal(restoredOwnership.source_audience_json, sourceOwnership.source_audience_json);
-    assert.equal(restoredOwnership.assigned_by, 'agent:session-a');
+    assert.equal(restored.store.db.prepare('SELECT COUNT(*) AS n FROM h419_memory_ownership').get().n, 0,
+      'preserved-unverified rows are never written into the H ownership gate');
+    const preservedOwnership = restored.store.db.prepare('SELECT * FROM h419_ownership_preserved WHERE memory_id=?').get(owned);
+    assert.ok(preservedOwnership, 'unverified ownership is retained for owner review only');
+    assert.equal(preservedOwnership.workspace_id, WS);
+    assert.equal(preservedOwnership.owner_id, FISH_A);
+    assert.equal(preservedOwnership.source_conversation_json, sourceOwnership.source_conversation_json);
+    assert.equal(preservedOwnership.source_audience_json, sourceOwnership.source_audience_json);
+    assert.equal(preservedOwnership.assigned_by, 'agent:session-a');
+    assert.equal(preservedOwnership.state, 'preserved-unverified');
+    assert.equal(preservedOwnership.resolution_code, 'target-environment-unverified');
+    assert.equal(preservedOwnership.archive_id, backup.archiveId);
+    assert.equal(preservedOwnership.archive_sha256, backup.checksum.value);
+    assert.equal(preservedOwnership.target_environment_id, null);
+    assert.ok(restored.store.db.prepare('SELECT 1 AS n FROM h419_ownership_preserved WHERE memory_id=?').get(otherFish),
+      'the second fish ownership row is preserved too');
     assert.equal(restored.store.db.prepare('SELECT 1 AS n FROM h419_memory_ownership WHERE memory_id=?').get(unowned.memoryId), undefined,
       'records without attribution stay unowned after the round trip');
+    assert.equal(restored.store.db.prepare('SELECT 1 AS n FROM h419_ownership_preserved WHERE memory_id=?').get(unowned.memoryId), undefined,
+      'records without captured attribution are never invented');
     assert.equal(restored.store.db.prepare('SELECT COUNT(*) AS n FROM h419_grant_binding').get().n, 0,
       'import never copies grant bindings');
     assert.equal(restored.store.db.prepare("SELECT COUNT(*) AS n FROM grants WHERE status='active'").get().n, 0,
       'import never activates old grants');
     assert.ok(restored.store.db.prepare('SELECT COUNT(*) AS n FROM grants').get().n >= 2, 'grant rows are retained inactive for transparency');
-    assert.equal(restored.h416.ownsMemory(owned, { ownerId: FISH_A, workspaceId: WS }), true);
+    assert.equal(restored.h416.ownsMemory(owned, { ownerId: FISH_A, workspaceId: WS }), false,
+      'preserved-unverified ownership does not grant the source fish (or any fish) access');
     assert.equal(restored.h416.ownsMemory(owned, { ownerId: FISH_B, workspaceId: WS }), false);
     assert.equal(restored.h416.ownsMemory(unowned.memoryId, { ownerId: FISH_A, workspaceId: WS }), false);
-    assert.equal(restored.h416.ownsMemory(otherFish, { ownerId: FISH_B, workspaceId: WS }), true);
+    assert.equal(restored.h416.ownsMemory(otherFish, { ownerId: FISH_B, workspaceId: WS }), false);
     assert.ok(restored.search(OWNER_SCOPE, { query: '合成同鱼档案' }).items.some((item) => item.memory.id === owned),
       'owner-side search stays workspace-wide');
     assert.ok(restored.search(OWNER_SCOPE, { query: '合成无归属旧记录' }).items.some((item) => item.memory.id === unowned.memoryId),
@@ -161,7 +182,8 @@ test('R1-06 portable archive keeps ownership and source on a same-workspace roun
       query: '合成同鱼档案', recordUsage: false,
     });
     assert.equal(recallA.ok, true, JSON.stringify(recallA));
-    assert.ok(recallA.items.some((item) => item.memoryId === owned), 'the owning fish can read its restored record');
+    assert.equal(recallA.items.some((item) => item.memoryId === owned), false,
+      'even the same stable fish id with a valid grant and audience cannot read a preserved-unverified record');
     const recallB = restored.h416.recallMemory({ workspaceId: WS }, {
       actor: 'agent:session-b', purpose: PURPOSE, action: 'read', contextAudience: 'session:session-b',
       query: '合成同鱼档案', recordUsage: false,

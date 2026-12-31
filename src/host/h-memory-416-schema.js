@@ -265,6 +265,26 @@ CREATE TABLE IF NOT EXISTS h419_grant_binding (
   bound_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_h419_grant_binding_owner ON h419_grant_binding(workspace_id, owner_id);
+-- 4.20 W2: additive quarantine for ownership that could not be verified
+-- against an owner-confirmed target environment. These rows never grant
+-- access: H's ownership gate only reads h419_memory_ownership, and this table
+-- is not part of any export or the below-4.19 storage-version barrier.
+CREATE TABLE IF NOT EXISTS h419_ownership_preserved (
+  memory_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  source_conversation_json TEXT,
+  source_audience_json TEXT,
+  assigned_at TEXT NOT NULL,
+  assigned_by TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'preserved-unverified',
+  resolution_code TEXT NOT NULL,
+  archive_id TEXT,
+  archive_sha256 TEXT,
+  target_environment_id TEXT,
+  preserved_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h419_ownership_preserved_ws ON h419_ownership_preserved(workspace_id, owner_id);
 `;
 
 export function ensureHMemory416Schema(db) {
@@ -294,4 +314,5 @@ export function purgeHMemory416ForMemory(db, memoryId, deletedAt = new Date().to
   db.prepare('DELETE FROM h416_conflicts WHERE memory_a_id=? OR memory_b_id=?').run(memoryId, memoryId);
   db.prepare('DELETE FROM h416_takeover_baseline WHERE memory_id=?').run(memoryId);
   db.prepare('DELETE FROM h419_memory_ownership WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h419_ownership_preserved WHERE memory_id=?').run(memoryId);
 }

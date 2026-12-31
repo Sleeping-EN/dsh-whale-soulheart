@@ -3445,6 +3445,292 @@ export function createContinuityService({
     if (!read.ok) return null;
     return latestActiveBaseline(read.state, workspaceId, null, ownerId, isolated)?.id ?? null;
   }
+
+  // -----------------------------------------------------------------------
+  // 4.20 W1: owner-initiated claim of ownerless legacy continuity units.
+  //
+  // A whole snapshot or baseline is the smallest safe unit. A unit can only
+  // be claimed when the outer record and every inner ownership slot (items,
+  // copied item documents, markers, timeline entries) are unowned. Mixed or
+  // partial ownership is reported read-only and never claimed; an inner owner
+  // is never transferred. Claiming only adds personaOwnerId; content, ids,
+  // audiences, authorizations and references are untouched. The state file is
+  // written through writeState() after setting the v2 storage marker.
+  // -----------------------------------------------------------------------
+  function stripOwnershipDeep(value) {
+    if (Array.isArray(value)) return value.map(stripOwnershipDeep);
+    if (!isRecord(value)) return value;
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'personaOwnerId') continue;
+      out[key] = stripOwnershipDeep(item);
+    }
+    return out;
+  }
+  function continuityUnitDigest(record) {
+    return continuitySha256(continuityCanonicalJson(stripOwnershipDeep(record)));
+  }
+  function unitOwnershipSlots(unitKind, record) {
+    const slots = [{ kind: 'outer', owner: ownerOfRecord(record) }];
+    for (const entry of Array.isArray(record.items) ? record.items : []) {
+      if (!isRecord(entry)) continue;
+      slots.push({ kind: 'item', owner: ownerOfRecord(entry) });
+      if (isRecord(entry.item)) slots.push({ kind: 'item-copy', owner: ownerOfRecord(entry.item) });
+    }
+    if (unitKind === 'snapshot') {
+      for (const marker of Array.isArray(record.markers) ? record.markers : []) {
+        if (isRecord(marker)) slots.push({ kind: 'marker', owner: ownerOfRecord(marker) });
+      }
+    }
+    for (const line of Array.isArray(record.timeline) ? record.timeline : []) {
+      if (isRecord(line)) slots.push({ kind: 'timeline', owner: ownerOfRecord(line) });
+    }
+    return slots;
+  }
+  function inspectUnitOwnership(unitKind, record) {
+    const slots = unitOwnershipSlots(unitKind, record);
+    const outer = slots[0].owner;
+    const inner = slots.slice(1);
+    const innerOwners = [...new Set(inner.map((slot) => slot.owner).filter(Boolean))];
+    const missingInner = inner.filter((slot) => !slot.owner).length;
+    let state = 'claimable';
+    if (outer === null && innerOwners.length > 0) state = 'mixed';
+    else if (outer !== null) {
+      state = (innerOwners.length > 0 && innerOwners.every((owner) => owner === outer) && missingInner === 0)
+        ? 'owned' : 'incomplete';
+    }
+    return { outer, innerOwners, missingInner, state };
+  }
+  function setUnitOwner(record, unitKind, ownerId) {
+    record.personaOwnerId = ownerId;
+    for (const entry of Array.isArray(record.items) ? record.items : []) {
+      if (!isRecord(entry)) continue;
+      entry.personaOwnerId = ownerId;
+      if (isRecord(entry.item)) entry.item.personaOwnerId = ownerId;
+    }
+    if (unitKind === 'snapshot') {
+      for (const marker of Array.isArray(record.markers) ? record.markers : []) if (isRecord(marker)) marker.personaOwnerId = ownerId;
+    }
+    for (const line of Array.isArray(record.timeline) ? record.timeline : []) if (isRecord(line)) line.personaOwnerId = ownerId;
+  }
+  function clearUnitOwner(record, unitKind) {
+    delete record.personaOwnerId;
+    for (const entry of Array.isArray(record.items) ? record.items : []) {
+      if (!isRecord(entry)) continue;
+      delete entry.personaOwnerId;
+      if (isRecord(entry.item)) delete entry.item.personaOwnerId;
+    }
+    if (unitKind === 'snapshot') {
+      for (const marker of Array.isArray(record.markers) ? record.markers : []) if (isRecord(marker)) delete marker.personaOwnerId;
+    }
+    for (const line of Array.isArray(record.timeline) ? record.timeline : []) if (isRecord(line)) delete line.personaOwnerId;
+  }
+  function legacyContinuityUnits(state, workspaceId) {
+    const units = [];
+    const owned = [];
+    const pushUnit = (unitKind, record, identifier, revision) => {
+      const inspection = inspectUnitOwnership(unitKind, record);
+      const digest = continuityUnitDigest(record);
+      const row = {
+        unitKind, unitId: identifier, workspaceId: record.workspaceId ?? null,
+        ownerId: inspection.outer, innerOwnerIds: inspection.innerOwners,
+        record: clone(record),
+        expected: { revision: state.revision, unitRevision: revision ?? null, digest },
+      };
+      if (inspection.state === 'owned') {
+        owned.push({
+          unitKind, unitId: identifier, workspaceId: row.workspaceId, ownerId: inspection.outer,
+          revision: revision ?? null, digest, stateRevision: state.revision,
+        });
+        return;
+      }
+      row.claimable = inspection.state === 'claimable';
+      row.reason = inspection.state === 'claimable' ? null
+        : inspection.state === 'mixed' ? 'mixed-owner' : 'incomplete-ownership';
+      if (inspection.state === 'incomplete' && inspection.outer) row.ownerId = inspection.outer;
+      units.push(row);
+    };
+    for (const snapshot of state.snapshots) {
+      if (!isRecord(snapshot) || typeof snapshot.snapshotId !== 'string' || !snapshot.snapshotId) continue;
+      if (workspaceId && snapshot.workspaceId !== workspaceId) continue;
+      pushUnit('snapshot', snapshot, snapshot.snapshotId, snapshot.revision ?? null);
+    }
+    for (const baseline of state.baselines) {
+      if (!isRecord(baseline) || typeof baseline.id !== 'string' || !baseline.id) continue;
+      if (workspaceId && baseline.workspaceId !== workspaceId) continue;
+      pushUnit('baseline', baseline, baseline.id, baseline.revision ?? null);
+    }
+    // Other continuity records are shown read-only: they are not a safe
+    // whole-unit claim target, so they are never offered as claimable.
+    const otherCollections = [
+      ['individual', 'individuals'], ['growth-candidate', 'growthCandidates'],
+      ['mark', 'marks'], ['adaptation', 'adaptations'], ['comparison', 'comparisons'],
+    ];
+    for (const [unitKind, collection] of otherCollections) {
+      for (const record of Array.isArray(state[collection]) ? state[collection] : []) {
+        if (!isRecord(record) || typeof record.id !== 'string' || !record.id) continue;
+        let inWorkspace = !workspaceId;
+        if (workspaceId) {
+          if (unitKind === 'individual') inWorkspace = state.baselines.some((baseline) => baseline.individualId === record.id && baseline.workspaceId === workspaceId);
+          else inWorkspace = record.workspaceId === workspaceId;
+        }
+        if (!inWorkspace) continue;
+        const owner = ownerOfRecord(record);
+        const digest = continuityUnitDigest(record);
+        if (owner !== null) {
+          owned.push({ unitKind, unitId: record.id, workspaceId: record.workspaceId ?? null, ownerId: owner, revision: record.revision ?? null, digest, stateRevision: state.revision });
+          continue;
+        }
+        units.push({
+          unitKind, unitId: record.id, workspaceId: record.workspaceId ?? null, ownerId: null,
+          innerOwnerIds: [],
+          record: clone(record),
+          expected: { revision: state.revision, unitRevision: record.revision ?? null, digest },
+          claimable: false, reason: 'read-only-unit-kind',
+        });
+      }
+    }
+    return { units, owned };
+  }
+  function normalizeContinuityClaimInput(input) {
+    if (!isRecord(input)) return fail('invalid-input');
+    const workspaceId = text(input.workspaceId, 200);
+    if (!workspaceId) return fail('workspace-required');
+    const ownerId = cleanOwnerId(input.ownerId);
+    if (!ownerId) return fail('invalid-owner');
+    const unitKind = typeof input.unitKind === 'string' ? input.unitKind : '';
+    const unitId = typeof input.unitId === 'string' ? input.unitId.slice(0, 200) : '';
+    const expected = input.expected;
+    if (!isRecord(expected) || !Number.isInteger(expected.revision) || expected.revision < 0
+      || typeof expected.digest !== 'string' || !expected.digest) return fail('expected-required');
+    const unitRevision = expected.unitRevision === undefined ? null : expected.unitRevision;
+    if (unitRevision !== null && !Number.isInteger(unitRevision)) return fail('expected-required');
+    const actor = typeof input.actor === 'string' && input.actor.trim() ? input.actor.trim().slice(0, 64) : 'owner';
+    const batchId = typeof input.batchId === 'string' && input.batchId.trim() ? input.batchId.trim().slice(0, 200) : null;
+    return {
+      ok: true, workspaceId, ownerId, unitKind, unitId,
+      expected: { revision: expected.revision, unitRevision, digest: expected.digest }, actor, batchId,
+    };
+  }
+  function findClaimableUnit(state, unitKind, unitId) {
+    if (unitKind === 'snapshot') {
+      return state.snapshots.find((snapshot) => snapshot.snapshotId === unitId) ?? null;
+    }
+    if (unitKind === 'baseline') return state.baselines.find((baseline) => baseline.id === unitId) ?? null;
+    return null;
+  }
+  async function ownerlessUnits(input = {}) {
+    if (!isRecord(input)) return fail('invalid-input');
+    let workspaceId = null;
+    if (input.workspaceId !== undefined && input.workspaceId !== null) {
+      workspaceId = text(input.workspaceId, 200);
+      if (!workspaceId) return fail('workspace-required');
+    }
+    const read = await readState();
+    if (!read.ok) return read;
+    const state = read.state;
+    const { units, owned } = legacyContinuityUnits(state, workspaceId);
+    return { ok: true, revision: state.revision, workspaceId, units, owned };
+  }
+  async function claimOwnerlessUnit(input = {}) {
+    return await serialized(async () => {
+      try {
+        const checked = normalizeContinuityClaimInput(input);
+        if (!checked.ok) return checked;
+        const { workspaceId, ownerId, unitKind, unitId, expected, actor, batchId } = checked;
+        if (unitKind !== 'snapshot' && unitKind !== 'baseline') return fail('unsupported-unit-kind');
+        if (!unitId) return fail('unit-id-required');
+        const read = await readState();
+        if (!read.ok) return read;
+        const state = read.state;
+        const record = findClaimableUnit(state, unitKind, unitId);
+        if (!record) return fail('unit-not-found');
+        if (record.workspaceId !== workspaceId) return fail('workspace-mismatch');
+        const inspection = inspectUnitOwnership(unitKind, record);
+        if (inspection.state === 'owned') return fail('already-owned');
+        if (inspection.state === 'mixed') return fail('mixed-owner');
+        if (inspection.state === 'incomplete') return fail('incomplete-ownership');
+        const digest = continuityUnitDigest(record);
+        // The state revision may move when another continuity unit in the
+        // same batch is claimed; the unit's own revision and digest prove
+        // that this unit itself did not change after the preview.
+        if (digest !== expected.digest || (record.revision ?? null) !== expected.unitRevision) {
+          return fail('record-changed');
+        }
+        const next = clone(state);
+        const target = findClaimableUnit(next, unitKind, unitId);
+        setUnitOwner(target, unitKind, ownerId);
+        audit(next, 'legacy.owner-claim', {
+          unitKind, unitId, workspaceId, personaOwnerId: ownerId, actor,
+          ...(batchId ? { batchId } : {}),
+        });
+        next.revision = state.revision + 1;
+        next.updatedAt = iso(now());
+        next.schemaVersion = CONTINUITY_STATE_STORAGE_VERSION;
+        try { await writeState(next); } catch { return fail('continuity-write-failed'); }
+        const after = {
+          stateRevision: next.revision, revision: target.revision ?? null,
+          digest: continuityUnitDigest(target),
+        };
+        return {
+          ok: true, unitKind, unitId, workspaceId, personaOwnerId: ownerId,
+          stateRevision: next.revision, revision: target.revision ?? null,
+          expected: { revision: after.stateRevision, unitRevision: after.revision, digest: after.digest },
+          actor, ...(batchId ? { batchId } : {}),
+        };
+      } catch { return fail('internal-error'); }
+    });
+  }
+  async function undoClaimOwnerlessUnit(input = {}) {
+    return await serialized(async () => {
+      try {
+        const checked = normalizeContinuityClaimInput(input);
+        if (!checked.ok) return checked;
+        const { workspaceId, ownerId, unitKind, unitId, expected, actor, batchId } = checked;
+        if (unitKind !== 'snapshot' && unitKind !== 'baseline') return fail('unsupported-unit-kind');
+        if (!unitId) return fail('unit-id-required');
+        const read = await readState();
+        if (!read.ok) return read;
+        const state = read.state;
+        const record = findClaimableUnit(state, unitKind, unitId);
+        if (!record) return fail('unit-not-found');
+        if (record.workspaceId !== workspaceId) return fail('workspace-mismatch');
+        const inspection = inspectUnitOwnership(unitKind, record);
+        if (inspection.outer === null) return fail('already-undone');
+        if (inspection.outer !== ownerId) return fail('owner-changed');
+        if (inspection.state !== 'owned') return fail('edited-after-claim');
+        const digest = continuityUnitDigest(record);
+        // Undo is scoped to this unit: the state revision may already have
+        // moved because another unit of the same batch was undone, so the
+        // check is the unit digest and the unit's own revision. Any later edit
+        // of this unit changes one of them.
+        if (digest !== expected.digest || (record.revision ?? null) !== expected.unitRevision) {
+          return fail('edited-after-claim');
+        }
+        const next = clone(state);
+        const target = findClaimableUnit(next, unitKind, unitId);
+        clearUnitOwner(target, unitKind);
+        audit(next, 'legacy.owner-claim-undo', {
+          unitKind, unitId, workspaceId, personaOwnerId: ownerId, actor,
+          ...(batchId ? { batchId } : {}),
+        });
+        next.revision = state.revision + 1;
+        next.updatedAt = iso(now());
+        next.schemaVersion = CONTINUITY_STATE_STORAGE_VERSION;
+        try { await writeState(next); } catch { return fail('continuity-write-failed'); }
+        return {
+          ok: true, unitKind, unitId, workspaceId, personaOwnerId: null,
+          stateRevision: next.revision, revision: target.revision ?? null,
+          expected: {
+            revision: next.revision, unitRevision: target.revision ?? null,
+            digest: continuityUnitDigest(target),
+          },
+          actor, ...(batchId ? { batchId } : {}),
+        };
+      } catch { return fail('internal-error'); }
+    });
+  }
+
   return {
     path: absolutePath,
     ownerIsolation: isolated,
@@ -3457,6 +3743,7 @@ export function createContinuityService({
     previewSnapshot, applySnapshot, previewImportSnapshot, applyImportSnapshot, exportProfile,
     previewApply, applyAdaptation, resumeAdaptation, previewRollback, applyRollback, previewRecovery,
     buildModelContext, recallOriginal, runComparison,
+    ownerlessUnits, claimOwnerlessUnit, undoClaimOwnerlessUnit,
     close() { closed = true; plans.clear(); },
   };
 }

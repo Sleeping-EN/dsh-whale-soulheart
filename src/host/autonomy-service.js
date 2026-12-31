@@ -243,6 +243,28 @@ export function createAutonomyService({
   function viewState(scope = null) {
     const bad = loadError ? fail(loadError) : null; if (bad) return bad;
     const at = now(); const day = dayKey(at);
+    // Owner-projected read: an explicit scope owner that does not own the
+    // single installation policy gets only the conflict projection. The
+    // internal budget is installation-level and is deliberately not reset or
+    // copied here; it stays untouched in `state` and is merely not shown.
+    const scopeOwner = (typeof resolveOwner === 'function' && scope && typeof scope === 'object'
+      && typeof scope.ownerId === 'string' && scope.ownerId.trim().length > 0) ? scope.ownerId.trim() : null;
+    if (scopeOwner && state.policy) {
+      const storedOwnerId = typeof state.policy.ownerId === 'string' && state.policy.ownerId
+        ? state.policy.ownerId
+        : (ownerOfPolicy(state.policy)?.ownerId ?? null);
+      if (storedOwnerId !== scopeOwner) {
+        return {
+          ok: true, phase: 'needs-attention', reason: 'policy-owner-conflict',
+          observedAtUtcMs: at, occupiedBy: { ownerId: storedOwnerId },
+          policy: null, authorization: null, budget: null,
+          restUntilUtcMs: 0, nextDueAtUtcMs: null, due: null, pending: null,
+          timerArmed: false, timerDueAtMs: null, timerError: null,
+          lastDecision: null, recentDecisions: [], decisions: [], wishes: [],
+          defaultModelCalls: 0, userSummary: null, persistencePending: null,
+        };
+      }
+    }
     const budgetView = state.budget.dayKey === day ? state.budget : { dayKey: day, calls: 0, tokens: 0, costMicros: 0, timeMs: 0 };
     const status = state.authorization.status;
     const barrier = runtime.stopBarrier;
@@ -311,7 +333,10 @@ export function createAutonomyService({
         // is allowed; replacing another fish's (or an unowned) live policy is not.
         if (state.policy && (state.authorization.status === 'active' || state.authorization.status === 'paused')) {
           const existingOwner = ownerOfPolicy(state.policy);
-          if (!existingOwner || !sameOwner(existingOwner, owner)) { previews.delete(previewId); return fail('policy-owner-conflict'); }
+          if (!existingOwner || !sameOwner(existingOwner, owner)) {
+            previews.delete(previewId);
+            return { ...fail('policy-owner-conflict'), occupiedBy: { ownerId: existingOwner?.ownerId ?? null } };
+          }
         }
       }
       const next = clone(state); const at = now();

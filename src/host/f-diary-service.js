@@ -800,5 +800,210 @@ export function createFDiaryService({
     return { ok: true, blocked, reason: blocked ? 'audience-revoked' : null, reviews };
   }
 
-  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, exportBackup, cancelTimedReview, timedReviewEvents, statePath: absolute };
+  // -----------------------------------------------------------------------
+  // 4.20 W1: owner-initiated claim of ownerless legacy entries.
+  //
+  // These methods only add/remove ownership. They never rewrite the body,
+  // audience, timestamps, ids, source or sourceRefs. The ownership change is
+  // appended to the entry's revision history (the prior history is kept) and
+  // the state file is saved through save(), so the v2 downgrade barrier takes
+  // effect naturally.
+  // -----------------------------------------------------------------------
+  const CLAIM_REVISION_KINDS = new Set(['owner-claim', 'owner-claim-undo']);
+  function ownershipDigest(entry) {
+    const copy = clone(entry);
+    delete copy.ownerId;
+    // The claim itself bumps the entry revision; the digest is the stable
+    // content identity used to detect edits outside ownership, so the
+    // ownership-written revision and claim history entries are excluded.
+    delete copy.revision;
+    if (Array.isArray(copy.revisions)) {
+      copy.revisions = copy.revisions.filter((item) => !(isRecord(item) && CLAIM_REVISION_KINDS.has(item.kind)));
+    }
+    return crypto.createHash('sha256').update(JSON.stringify(copy), 'utf8').digest('hex');
+  }
+  function entryRevoked(entry) {
+    const revoked = effectiveRevoked({ workspaceId: entry.workspaceId, sessionId: entry.sessionId, ownerId: entry.ownerId ?? null });
+    return Array.isArray(entry.audience) && entry.audience.some((audience) => revoked.includes(audience));
+  }
+  function entryAncestorDeleted(entry, deletedSet) {
+    const refs = [entry.parentId, ...(Array.isArray(entry.derivedFrom) ? entry.derivedFrom : [])].filter((ref) => typeof ref === 'string' && ref);
+    return refs.some((ref) => deletedSet.has(ref));
+  }
+  function entryOwnedValidationReason(entry, deletedSet, { includeOwnerCheck = true } = {}) {
+    if (includeOwnerCheck && typeof entry.ownerId === 'string' && entry.ownerId) return 'already-owned';
+    if (entry.audienceState !== 'verified') return 'not-verified';
+    if (entryRevoked(entry)) return 'audience-revoked';
+    if (entryAncestorDeleted(entry, deletedSet)) return 'deleted';
+    return null;
+  }
+  function normalizeClaimSelection(input) {
+    if (!isRecord(input)) return fail('invalid-input');
+    let workspaceId = null;
+    if (input.workspaceId !== undefined && input.workspaceId !== null) {
+      const checked = checkedText(input.workspaceId, F_DIARY_LIMITS.workspaceMax, 'workspace-required');
+      if (!checked.ok) return checked;
+      workspaceId = checked.text;
+    }
+    let ownerId = null;
+    if (typeof input.ownerId !== 'string' || !F_DIARY_OWNER_ID.test(input.ownerId)) return fail('invalid-owner');
+    ownerId = input.ownerId;
+    if (!Array.isArray(input.ids) || input.ids.length === 0) return fail('ids-required');
+    const ids = [];
+    for (const raw of input.ids) {
+      if (typeof raw !== 'string' || !raw.trim() || raw.length > 200) return fail('ids-required');
+      if (!ids.includes(raw)) ids.push(raw);
+    }
+    const rawExpected = input.expected;
+    if (!isRecord(rawExpected) && !Array.isArray(rawExpected)) return fail('expected-required');
+    const expected = {};
+    for (const entryId of ids) {
+      let item = null;
+      if (Array.isArray(rawExpected)) item = rawExpected.find((candidate) => isRecord(candidate) && candidate.id === entryId) ?? null;
+      else item = rawExpected[entryId] ?? null;
+      if (!isRecord(item) || !Number.isInteger(item.revision) || item.revision < 0
+        || typeof item.digest !== 'string' || !item.digest) return fail('expected-required');
+      expected[entryId] = { revision: item.revision, digest: item.digest };
+    }
+    const actor = typeof input.actor === 'string' && input.actor.trim() ? input.actor.trim().slice(0, 64) : 'owner';
+    const batchId = typeof input.batchId === 'string' && input.batchId.trim() ? input.batchId.trim().slice(0, 200) : null;
+    return { ok: true, workspaceId, ownerId, ids, expected, actor, batchId };
+  }
+  function ownerlessEntries(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    if (!isRecord(input)) return fail('invalid-input');
+    let workspaceId = null;
+    if (input.workspaceId !== undefined && input.workspaceId !== null) {
+      const checked = checkedText(input.workspaceId, F_DIARY_LIMITS.workspaceMax, 'workspace-required');
+      if (!checked.ok) return checked;
+      workspaceId = checked.text;
+    }
+    let sessionId = null;
+    if (input.sessionId !== undefined && input.sessionId !== null) {
+      const checked = checkedText(input.sessionId, F_DIARY_LIMITS.sessionMax, 'session-required');
+      if (!checked.ok) return checked;
+      sessionId = checked.text;
+    }
+    const deletedSet = new Set(Array.isArray(state.deletedIds) ? state.deletedIds : []);
+    const entries = [];
+    const owned = [];
+    for (const entry of state.entries) {
+      if (workspaceId && entry.workspaceId !== workspaceId) continue;
+      if (sessionId && entry.sessionId !== sessionId) continue;
+      if (typeof entry.ownerId === 'string' && entry.ownerId) {
+        owned.push({
+          id: entry.id, workspaceId: entry.workspaceId, sessionId: entry.sessionId,
+          ownerId: entry.ownerId, revision: entry.revision, digest: ownershipDigest(entry),
+          audienceState: entry.audienceState, revoked: entryRevoked(entry),
+        });
+        continue;
+      }
+      let reason = null;
+      if (deletedSet.has(entry.id)) reason = 'deleted';
+      else reason = entryOwnedValidationReason(entry, deletedSet, { includeOwnerCheck: false });
+      entries.push({
+        entry: clone(entry),
+        // Workspace/session on the row lets a caller that scanned all
+        // workspaces build a stable unit id without trusting the caller.
+        workspaceId: entry.workspaceId, sessionId: entry.sessionId ?? null,
+        claimable: reason === null, reason,
+        expected: { revision: entry.revision, digest: ownershipDigest(entry) },
+      });
+    }
+    return {
+      ok: true, revision: state.revision,
+      workspaceId, sessionId,
+      entries, owned,
+      deletedIds: [...deletedSet],
+    };
+  }
+  function claimOwnerless(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const selection = normalizeClaimSelection(input); if (!selection.ok) return selection;
+    const { workspaceId, ownerId, ids, expected, actor, batchId } = selection;
+    const deletedSet = new Set(Array.isArray(state.deletedIds) ? state.deletedIds : []);
+    const targets = [];
+    for (const entryId of ids) {
+      const entry = state.entries.find((item) => item.id === entryId) ?? null;
+      if (!entry) return fail(deletedSet.has(entryId) ? 'deleted' : 'entry-not-found', { id: entryId });
+      if (workspaceId && entry.workspaceId !== workspaceId) return fail('workspace-mismatch', { id: entryId });
+      if (deletedSet.has(entryId)) return fail('deleted', { id: entryId });
+      const ownedReason = entryOwnedValidationReason(entry, deletedSet);
+      if (ownedReason) return fail(ownedReason, { id: entryId });
+      const current = expected[entryId];
+      if (entry.revision !== current.revision || ownershipDigest(entry) !== current.digest) {
+        return fail('record-changed', { id: entryId });
+      }
+      targets.push(entry);
+    }
+    const next = clone(state);
+    const at = new Date(clock()).toISOString();
+    const results = [];
+    for (const target of targets) {
+      const entry = next.entries.find((item) => item.id === target.id);
+      entry.ownerId = ownerId;
+      entry.revision += 1;
+      if (!Array.isArray(entry.revisions)) entry.revisions = [];
+      entry.revisions.push({
+        revision: entry.revision, at, body: entry.body, perspective: entry.perspective,
+        author: entry.author, source: clone(entry.source), audience: [...entry.audience],
+        kind: 'owner-claim', actor, ...(batchId ? { batchId } : {}),
+      });
+      results.push({ id: entry.id, ownerId, revision: entry.revision, digest: ownershipDigest(entry) });
+    }
+    next.revision += 1;
+    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
+    return { ok: true, ownerId, ids: targets.map((item) => item.id), revision: next.revision, entries: results };
+  }
+  function undoClaimOwnerless(input = {}) {
+    const bad = invalid(); if (bad) return bad;
+    const selection = normalizeClaimSelection(input); if (!selection.ok) return selection;
+    const { workspaceId, ownerId, ids, expected, actor, batchId } = selection;
+    const deletedSet = new Set(Array.isArray(state.deletedIds) ? state.deletedIds : []);
+    const targets = [];
+    for (const entryId of ids) {
+      const entry = state.entries.find((item) => item.id === entryId) ?? null;
+      if (!entry) return fail(deletedSet.has(entryId) ? 'deleted-after-claim' : 'entry-not-found', { id: entryId });
+      if (workspaceId && entry.workspaceId !== workspaceId) return fail('workspace-mismatch', { id: entryId });
+      if (deletedSet.has(entryId)) return fail('deleted-after-claim', { id: entryId });
+      if (typeof entry.ownerId !== 'string' || !entry.ownerId) return fail('already-undone', { id: entryId });
+      if (entry.ownerId !== ownerId) return fail('owner-changed', { id: entryId });
+      if (entry.audienceState !== 'verified') return fail('revoked-after-claim', { id: entryId });
+      if (entryRevoked(entry)) return fail('revoked-after-claim', { id: entryId });
+      const current = expected[entryId];
+      if (entry.revision !== current.revision || ownershipDigest(entry) !== current.digest) {
+        return fail('edited-after-claim', { id: entryId });
+      }
+      const revisions = Array.isArray(entry.revisions) ? entry.revisions : [];
+      let claimRecord = null;
+      for (let index = revisions.length - 1; index >= 0; index -= 1) {
+        const item = revisions[index];
+        if (!isRecord(item)) continue;
+        if (item.kind === 'owner-claim' || item.kind === 'owner-claim-undo') { claimRecord = item; break; }
+      }
+      if (!claimRecord || claimRecord.kind !== 'owner-claim') return fail('ownership-not-from-claim', { id: entryId });
+      if (batchId && claimRecord.batchId !== batchId) return fail('ownership-not-from-claim', { id: entryId });
+      targets.push(entry);
+    }
+    const next = clone(state);
+    const at = new Date(clock()).toISOString();
+    const results = [];
+    for (const target of targets) {
+      const entry = next.entries.find((item) => item.id === target.id);
+      entry.ownerId = null;
+      entry.revision += 1;
+      if (!Array.isArray(entry.revisions)) entry.revisions = [];
+      entry.revisions.push({
+        revision: entry.revision, at, body: entry.body, perspective: entry.perspective,
+        author: entry.author, source: clone(entry.source), audience: [...entry.audience],
+        kind: 'owner-claim-undo', actor, ...(batchId ? { batchId } : {}),
+      });
+      results.push({ id: entry.id, ownerId: null, revision: entry.revision, digest: ownershipDigest(entry) });
+    }
+    next.revision += 1;
+    try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
+    return { ok: true, ownerId: null, ids: targets.map((item) => item.id), revision: next.revision, entries: results };
+  }
+
+  return { previewAction, applyPreview, view, search, review, summary, exportDiary, revokeAudience, exportBackup, cancelTimedReview, timedReviewEvents, ownerlessEntries, claimOwnerless, undoClaimOwnerless, statePath: absolute };
 }

@@ -110,6 +110,48 @@ export function createAHeartbeatService({
       && stored.channelRevision !== owner.channelRevision) return false;
     return true;
   }
+  function ownerIdOfActivation(activation) {
+    const value = activation?.owner?.ownerId;
+    return typeof value === 'string' && value.length > 0 ? value : null;
+  }
+  // The single A slot may only be replaced by its current fish. An activation
+  // without an owner (4.18 legacy) is also protected once a fish resolves.
+  // Only the occupant's stable id is returned; its session, policy, interval
+  // and channel generation stay private.
+  function liveOwnerConflict(activation, owner) {
+    if (!owner) return null;
+    const storedOwnerId = ownerIdOfActivation(activation);
+    if (!storedOwnerId || storedOwnerId !== owner.ownerId) return { ownerId: storedOwnerId };
+    return null;
+  }
+  // Resolve the owner for an explicit tool/panel scope. A scope without an
+  // ownerId uses the Host owner resolver for its session; an unbound session
+  // is rejected instead of falling back to the installation-wide view.
+  async function scopeOwner(scope) {
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return { ok: false, code: 'scope-required' };
+    if (scope.ownerId !== undefined && scope.ownerId !== null) {
+      if (typeof scope.ownerId !== 'string' || scope.ownerId.trim().length === 0) return { ok: false, code: 'owner-required' };
+      return { ok: true, owner: { ownerId: scope.ownerId.trim() } };
+    }
+    const sessionId = typeof scope.sessionId === 'string' ? scope.sessionId.trim() : '';
+    if (sessionId && typeof resolveOwner === 'function') {
+      const resolved = await ownerForSession(sessionId);
+      if (!resolved.ok) return { ok: false, code: resolved.code };
+      if (!resolved.owner) return { ok: false, code: 'owner-required' };
+      return { ok: true, owner: resolved.owner };
+    }
+    return { ok: false, code: 'owner-required' };
+  }
+  function configView(read) {
+    return {
+      status: read.status, revision: read.revision ?? null, code: read.code ?? null,
+      ...(read.status === 'valid' ? {
+        timeZone: read.config.timeZone, sleepAt: read.config.sleepAt, wakeAt: read.config.wakeAt,
+        previewIntervalMinutes: read.config.preview?.intervalMinutes ?? null,
+        previewAnchorLocalTime: read.config.preview?.anchorLocalTime ?? null,
+      } : {}),
+    };
+  }
   try { dynamicState = loadDynamicStateFile(absoluteDynamic); } catch (error) {
     dynamicStateError = safeCode(error, 'dynamic-state-invalid');
   }
@@ -578,13 +620,51 @@ export function createAHeartbeatService({
     });
   }
 
-  async function viewUnlocked() {
+  async function viewUnlocked(scope = null) {
     const inspected = await inspect();
     const { status, read, health } = inspected;
     let phase = 'off';
     let reason = null;
     let orphanCheck = null;
     const activation = status?.activation ?? null;
+    if (scope && activation) {
+      const conflict = liveOwnerConflict(activation, { ownerId: scope.ownerId });
+      if (conflict) {
+        // The installation slot is occupied by another fish (or a legacy
+        // unowned activation). Keep the user-level routine config, but do not
+        // expose the occupant's session, policy, interval, results or timer.
+        return {
+          phase: 'needs-attention', reason: 'heartbeat-owner-policy-conflict',
+          observedAtUtcMs: now(),
+          occupiedBy: { ownerId: conflict.ownerId },
+          mode: null,
+          dynamic: null,
+          config: configView(read),
+          authorization: null,
+          policy: null,
+          sessionId: null,
+          nextDueAtUtcMs: null,
+          nextCandidateDueAtUtcMs: null,
+          recentResults: [],
+          lastResult: null,
+          health: { ok: false, code: 'heartbeat-owner-policy-conflict' },
+          timer: { armed: false, dueAtUtcMs: null, error: null, cleanupError: null },
+          sessions: null,
+          sessionsError: null,
+          sessionCandidates: null,
+          sessionExcluded: null,
+          sessionCandidatesError: null,
+          sessionCandidateDiagnostics: null,
+          hostAuthorizationsWithoutLedger: null,
+          capabilities: {
+            canAuthorize: false, canPause: false, canResume: false, canCancel: false,
+            canAuthorizeDynamic: false, canSaveDynamicPlan: false,
+          },
+          lastReconcile: null,
+          internalEvents: { accepted: 0, recentAccepted: 0 },
+        };
+      }
+    }
     let hostRecord = hostRecordFor(activation);
     let hostMismatch = false;
     if (initFailure || !harness || !status) {
@@ -677,14 +757,7 @@ export function createAHeartbeatService({
       phase, reason, observedAtUtcMs: now(),
       mode: activation?.mode === 'dynamic' ? 'dynamic' : 'fixed',
       dynamic: dynamicInfo,
-      config: {
-        status: read.status, revision: read.revision ?? null, code: read.code ?? null,
-        ...(read.status === 'valid' ? {
-          timeZone: read.config.timeZone, sleepAt: read.config.sleepAt, wakeAt: read.config.wakeAt,
-          previewIntervalMinutes: read.config.preview?.intervalMinutes ?? null,
-          previewAnchorLocalTime: read.config.preview?.anchorLocalTime ?? null,
-        } : {}),
-      },
+      config: configView(read),
       authorization: activation ? {
         activationId: activation.activationId, sessionId: activation.sessionId,
         intervalMinutes: activation.intervalMinutes, anchorUtcMs: activation.anchorUtcMs,
@@ -756,8 +829,13 @@ export function createAHeartbeatService({
     return startPromise;
   }
 
-  function viewState() {
-    return exclusive(viewUnlocked);
+  function viewState(scope = null) {
+    return exclusive(async () => {
+      if (scope === null || scope === undefined) return await viewUnlocked(null);
+      const resolved = await scopeOwner(scope);
+      if (!resolved.ok) return { ok: false, code: resolved.code };
+      return await viewUnlocked({ ownerId: resolved.owner.ownerId });
+    });
   }
 
   function previewDynamic(input = {}) {
@@ -1018,6 +1096,10 @@ export function createAHeartbeatService({
       const hostRecord = hostRecordFor(activation);
       const liveExisting = Boolean(activation) && ['active', 'paused'].includes(activation.status)
         && Boolean(hostRecord) && ['active', 'paused'].includes(hostRecord.status);
+      if (liveExisting) {
+        const conflict = liveOwnerConflict(activation, owner);
+        if (conflict) return { ok: false, code: 'heartbeat-owner-policy-conflict', occupiedBy: conflict };
+      }
       const sameDynamic = Boolean(activation) && activation.mode === 'dynamic'
         && activation.sessionId === sessionId.trim()
         && JSON.stringify(activation.policy ?? null) === JSON.stringify(policy)
@@ -1128,6 +1210,10 @@ export function createAHeartbeatService({
       const hostRecord = hostRecordFor(activation);
       const liveExisting = Boolean(activation) && ['active', 'paused'].includes(activation.status)
         && Boolean(hostRecord) && ['active', 'paused'].includes(hostRecord.status);
+      if (liveExisting) {
+        const conflict = liveOwnerConflict(activation, owner);
+        if (conflict) return { ok: false, code: 'heartbeat-owner-policy-conflict', occupiedBy: conflict };
+      }
       if (activation && activation.status === 'active' && liveExisting
         && activation.sessionId === sessionId.trim() && activation.intervalMinutes === intervalMinutes
         && activation.configRevision === read.revision && inspected.health.ok
@@ -1179,12 +1265,22 @@ export function createAHeartbeatService({
     });
   }
 
-  function pause({ confirmation } = {}) {
+  function pause({ confirmation, scope } = {}) {
     return exclusive(async () => {
       if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
       if (initFailure) return { ok: false, code: initFailure };
+      let scopedOwner = null;
+      if (scope !== undefined && scope !== null) {
+        const resolved = await scopeOwner(scope);
+        if (!resolved.ok) return { ok: false, code: resolved.code };
+        scopedOwner = resolved.owner;
+      }
       const status = await harness.status();
       const activation = status.activation;
+      if (scopedOwner && activation) {
+        const conflict = liveOwnerConflict(activation, scopedOwner);
+        if (conflict) return { ok: false, code: 'heartbeat-owner-policy-conflict', occupiedBy: conflict };
+      }
       if (!activation) return { ok: false, code: 'no-activation' };
       if (activation.status === 'paused') { clearTimer(); return { ok: true, alreadyPaused: true, status: 'paused' }; }
       if (activation.status === 'revoked') return { ok: false, code: 'authorization-revoked' };
@@ -1197,12 +1293,22 @@ export function createAHeartbeatService({
     });
   }
 
-  function resume({ confirmation } = {}) {
+  function resume({ confirmation, scope } = {}) {
     return exclusive(async () => {
       if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
       if (initFailure) return { ok: false, code: initFailure };
+      let scopedOwner = null;
+      if (scope !== undefined && scope !== null) {
+        const resolved = await scopeOwner(scope);
+        if (!resolved.ok) return { ok: false, code: resolved.code };
+        scopedOwner = resolved.owner;
+      }
       let status = await harness.status();
       const activation = status.activation;
+      if (scopedOwner && activation) {
+        const conflict = liveOwnerConflict(activation, scopedOwner);
+        if (conflict) return { ok: false, code: 'heartbeat-owner-policy-conflict', occupiedBy: conflict };
+      }
       if (!activation) return { ok: false, code: 'no-activation' };
       if (activation.status === 'active') return { ok: true, alreadyActive: true, activation };
       if (activation.status === 'revoked') return { ok: false, code: 'authorization-revoked' };
@@ -1226,13 +1332,30 @@ export function createAHeartbeatService({
     });
   }
 
-  function cancel({ confirmation } = {}) {
+  function cancel({ confirmation, scope } = {}) {
     return exclusive(async () => {
       if (!confirmed(confirmation)) return { ok: false, code: 'confirmation-required' };
       if (initFailure) return { ok: false, code: initFailure };
+      let scopedOwner = null;
+      if (scope !== undefined && scope !== null) {
+        const resolved = await scopeOwner(scope);
+        if (!resolved.ok) return { ok: false, code: resolved.code };
+        scopedOwner = resolved.owner;
+      }
       const status = await harness.status();
       const activation = status.activation;
+      if (scopedOwner && activation) {
+        const conflict = liveOwnerConflict(activation, scopedOwner);
+        if (conflict) return { ok: false, code: 'heartbeat-owner-policy-conflict', occupiedBy: conflict };
+      }
       if (!activation) {
+        // A fish-side scoped cancel never sweeps Host authorizations that
+        // cannot be attributed to the caller; management (no scope) keeps the
+        // existing orphan-recovery path below.
+        if (scopedOwner) {
+          const cleared = clearTimer();
+          return cleared.ok ? { ok: true, alreadyOff: true } : { ok: false, code: cleared.code };
+        }
         const orphanCheck = hostLiveWithoutLedger();
         if (!orphanCheck.ok) {
           runtime.timerError = orphanCheck.code;

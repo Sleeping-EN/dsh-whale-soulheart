@@ -120,9 +120,11 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces, res
         if (!workspace) return result('workspace-unavailable');
         const owner = await ownerFor(exec, workspace);
         const ownerId = owner.ok ? owner.ownerId : null;
-        const view = await moodService.view(workspace, { ownerId });
+        const sessionId = typeof exec?.agent?.session?.id === 'string' && exec.agent.session.id ? exec.agent.session.id : null;
+        const conversation = sessionId ? { sessionId } : {};
+        const view = await moodService.view(workspace, { ownerId, ...conversation });
         if (!view.ok) return view;
-        const backups = await moodService.listBackups(workspace, ownerId);
+        const backups = await moodService.listBackups(workspace, ownerId, conversation);
         if (ownerId) {
           const after = await ownerFor(exec, workspace);
           if (!after.ok || after.ownerId !== ownerId || after.bindingRevision !== (owner.ok ? owner.bindingRevision : null)) {

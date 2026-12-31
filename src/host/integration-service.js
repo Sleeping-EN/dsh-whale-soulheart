@@ -70,6 +70,36 @@ const iso = (milliseconds) => new Date(milliseconds).toISOString();
 const sha = (value) => createHash('sha256').update(String(value), 'utf8').digest('hex');
 const text = (value, max = 4000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const ADOPTION_INSTALL_CONTEXT_FIELDS = ['fresh', 'hasExistingMemoryData', 'hasLegacyBatches', 'hasExistingProvider'];
+
+/**
+ * 4.20 W2: advisory memory-mode recommendation for a fresh install only.
+ * It never writes H/provider state and never changes the caller's memoryMode.
+ * Missing/incomplete install context means "no recommendation".
+ */
+function memoryAdoptionRecommendation(context) {
+  const base = {
+    mode: null, writes: false, requiresOwnerDecision: true,
+    note: {
+      zh: '仅为建议：不写主库、不改 memoryMode、不迁移任何数据；由负责人自行决定。',
+      en: 'Recommendation only: writes no primary provider, changes no memoryMode and migrates no data; the owner decides.',
+    },
+  };
+  if (!isRecord(context)) return { ...base, reason: 'install-context-unavailable' };
+  if (!ADOPTION_INSTALL_CONTEXT_FIELDS.every((field) => typeof context[field] === 'boolean')) {
+    return { ...base, reason: 'install-context-incomplete' };
+  }
+  if (context.fresh === true && context.hasExistingProvider === false
+    && context.hasExistingMemoryData === false && context.hasLegacyBatches === false) {
+    return { ...base, mode: 'native-h', reason: 'fresh-install-no-existing-provider-or-memory-data' };
+  }
+  const reasons = [];
+  if (context.fresh !== true) reasons.push('not-fresh-install');
+  if (context.hasExistingProvider === true) reasons.push('existing-provider');
+  if (context.hasExistingMemoryData === true) reasons.push('existing-memory-data');
+  if (context.hasLegacyBatches === true) reasons.push('legacy-batches');
+  return { ...base, reason: reasons.join('+') || 'not-recommended' };
+}
 
 function emptyState() {
   return {
@@ -194,9 +224,11 @@ export function createIntegrationService({
   exporters = {},
   probePrompt = null,
   resolvePersonaOwner = null,
+  installContext = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('integration statePath is required');
   const absolutePath = path.resolve(statePath);
+  const adoptionInstallContext = isRecord(installContext) ? { ...installContext } : null;
   let queue = Promise.resolve();
   let cachedExitStatus = 'active';
   try {
@@ -2526,6 +2558,7 @@ export function createIntegrationService({
       autoWrite: false, autoSync: false, globalDedupeClaimed: false,
       nextStep: memoryMode === 'selected-copy' ? 'open-h-memory-import' : memoryMode === 'native-h' ? 'open-h-panel' : 'no-action',
       responsibilities: adoptionManifestView().memoryResponsibilities,
+      recommendation: memoryAdoptionRecommendation(adoptionInstallContext),
       note: {
         zh: '本方案不写 H 或外部记忆库。选定副本导入请使用现有 H 面板的“旧副本导入”并单独确认。',
         en: 'This plan writes neither H nor an external memory store. Import a selected copy through the existing H legacy-import panel with its separate confirmation.',

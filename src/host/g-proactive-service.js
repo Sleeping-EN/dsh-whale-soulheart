@@ -1030,14 +1030,14 @@ export function createGProactiveService({
       recordedAtUtcMs: Number.isFinite(barrier.atUtcMs) ? barrier.atUtcMs : null,
       authorizationVersion: barrier.authorizationVersion ?? null,
     } : null;
-    const usage = usageFor(key, policy, nowMs);
-    const sourceReviews = source.ok && !source.blocked ? source.reviews : [];
-    const eligible = policy ? sourceReviews.filter((review) => eligibleReview(review, policy)) : [];
+    const usage = ownerBlock ? { dailyCount: 0, weeklyCount: 0, lastDeliveredAtUtcMs: null } : usageFor(key, policy, nowMs);
+    const sourceReviews = !ownerBlock && source.ok && !source.blocked ? source.reviews : [];
+    const eligible = !ownerBlock && policy ? sourceReviews.filter((review) => eligibleReview(review, policy)) : [];
     let nextReviewAt = null;
     for (const review of eligible) {
       if (review.dueAtUtcMs > nowMs && (nextReviewAt === null || review.dueAtUtcMs < nextReviewAt)) nextReviewAt = review.dueAtUtcMs;
     }
-    const dateEnabled = datesAuthorized(policy);
+    const dateEnabled = !ownerBlock && datesAuthorized(policy);
     const dateEvents = dateEnabled && dateSource.ok && !dateSource.blocked && Array.isArray(dateSource.events) ? dateSource.events : [];
     const eligibleDateEvents = dateEnabled ? dateEvents.filter((event) => eligibleDateEvent(event, policy)) : [];
     let nextDateAt = null;
@@ -1064,21 +1064,31 @@ export function createGProactiveService({
       ok: true, evaluatedAtUtcMs: evaluatedAtMs, revision: state.revision, scope,
       phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : (ownerBlock ?? null),
       ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
+      occupiedBy: ownerBlock ? { ownerId: ownerId ?? null } : null,
       stopProtection, restartProtected: stopProtection ? stopProtection.restartProtected : null,
-      authorization: policy ? clone(policy.authorization) : { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null },
-      policy: policy ? clone(policy) : null,
-      source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null,
-        timedReviewCount: sourceReviews.length, eligibleCount: eligible.length, nextDueAtUtcMs: Number.isFinite(nextReviewAt) ? nextReviewAt : null },
-      dateSource: {
-        available: dateSource.ok === true, blocked: dateSource.blocked === true, reason: dateSource.reason ?? null,
-        enabled: dateEnabled, eventCount: dateEvents.length, eligibleCount: eligibleDateEvents.length,
-        nextDueAtUtcMs: Number.isFinite(nextDateAt) ? nextDateAt : null,
-      },
+      authorization: ownerBlock ? null : (policy ? clone(policy.authorization) : { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null }),
+      policy: ownerBlock ? null : (policy ? clone(policy) : null),
+      source: ownerBlock
+        ? { available: false, blocked: true, reason: ownerBlock, timedReviewCount: 0, eligibleCount: 0, nextDueAtUtcMs: null }
+        : { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null,
+          timedReviewCount: sourceReviews.length, eligibleCount: eligible.length, nextDueAtUtcMs: Number.isFinite(nextReviewAt) ? nextReviewAt : null },
+      dateSource: ownerBlock
+        ? { available: false, blocked: true, reason: ownerBlock, enabled: false, eventCount: 0, eligibleCount: 0, nextDueAtUtcMs: null }
+        : {
+          available: dateSource.ok === true, blocked: dateSource.blocked === true, reason: dateSource.reason ?? null,
+          enabled: dateEnabled, eventCount: dateEvents.length, eligibleCount: eligibleDateEvents.length,
+          nextDueAtUtcMs: Number.isFinite(nextDateAt) ? nextDateAt : null,
+        },
       capabilities: { localReminderCenter: true, backgroundDelivery: false, externalDelivery: false, deliveredConfirmation: false, autonomousDecision: false },
-      deliveryError: deliveryErrors.get(key) ?? null,
+      deliveryError: ownerBlock ? null : (deliveryErrors.get(key) ?? null),
       reminders: visibleReminders.map(clone), events, pendingDelivery: pending, pendingCount: pending.length,
-      usage: { ...usage, limits: policy ? clone(policy.limits) : null, dayKey: policy ? gPeriodKeys(nowMs, policy.timeZone).dayKey : null, weekKey: policy ? gPeriodKeys(nowMs, policy.timeZone).weekKey : null },
-      nextEvaluationAtUtcMs, summary: policy ? describeGPolicy(policy) : null,
+      usage: {
+        ...usage,
+        limits: ownerBlock ? null : (policy ? clone(policy.limits) : null),
+        dayKey: ownerBlock ? null : (policy ? gPeriodKeys(nowMs, policy.timeZone).dayKey : null),
+        weekKey: ownerBlock ? null : (policy ? gPeriodKeys(nowMs, policy.timeZone).weekKey : null),
+      },
+      nextEvaluationAtUtcMs, summary: ownerBlock ? null : (policy ? describeGPolicy(policy) : null),
     };
   }
   function normalizeDraft(scope, input) {
@@ -1118,7 +1128,9 @@ export function createGProactiveService({
       const nowMs = clock(); const key = gScopeKey(scope);
       const previous = state.policies[key] ?? null;
       if (ownerEnforced && previous && isText(previous.owner?.ownerId)
-        && previous.owner.ownerId !== ownerAtPreview.owner.ownerId) return fail('g-owner-policy-conflict');
+        && previous.owner.ownerId !== ownerAtPreview.owner.ownerId) {
+        return { ok: false, code: 'g-owner-policy-conflict', occupiedBy: { ownerId: previous.owner.ownerId } };
+      }
       const policy = { ...checked.policy, ...(ownerEnforced ? { owner: clone(ownerAtPreview.owner) } : {}) };
       const version = (previous?.authorization?.version ?? 0) + 1;
       const previewId = newId('gprev'); const confirmationToken = token();
@@ -1158,7 +1170,9 @@ export function createGProactiveService({
       const next = clone(state);
       const previous = next.policies[pending.key] ?? null;
       if (ownerEnforced && previous && isText(previous.owner?.ownerId)
-        && previous.owner.ownerId !== ownerAtApply.owner.ownerId) return fail('g-owner-policy-conflict');
+        && previous.owner.ownerId !== ownerAtApply.owner.ownerId) {
+        return { ok: false, code: 'g-owner-policy-conflict', occupiedBy: { ownerId: previous.owner.ownerId } };
+      }
       const nowMs = clock();
       next.policies[pending.key] = { ...clone(pending.policy),
         ...(ownerEnforced ? { owner: clone(ownerAtApply.owner) } : {}), authorization: {

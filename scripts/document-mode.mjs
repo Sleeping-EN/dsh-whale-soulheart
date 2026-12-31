@@ -36,7 +36,7 @@ Notes:
   - set/init/import/export use a backup + atomic write + readback for existing data.
   - import never overwrites; export only overwrites with the explicit --overwrite flag.
   - backups lists matching state backups; restore writes a validated backup back with a revision check and makes a new backup.
-  - mood reads the C user/Agent mood ledgers for the workspace rooted at the data file directory (or --workspace-root). mood-action previews without writing; rerun the same command with --confirm to apply, or --confirm-permanent-delete for user-purge only. Use the Local Tools UI for the full guided mood workflow.
+  - mood reads the shared C user mood ledger for the workspace rooted at the data file directory (or --workspace-root); Agent mood is per fish and reports owner-required here (manage it in the DSH C panel). mood-action previews without writing; rerun the same command with --confirm to apply, or --confirm-permanent-delete for user-purge only. Use the Local Tools UI for the full guided mood workflow.
   - user extensions are validated separately: node scripts/check-extension.mjs <file>`;
 
 function fail(message, code = 1) {
@@ -388,7 +388,7 @@ async function moodCommand(args) {
   if (parsed.positionals.length !== 1) { fail(USAGE, 2); return; }
   const file = path.resolve(parsed.positionals[0]);
   const workspace = moodWorkspaceFor(file, parsed.workspaceRoot);
-  const service = createCMoodService({ dataRoot: moodDataRootFor() });
+  const service = createCMoodService({ dataRoot: moodDataRootFor(), ownerMode: true });
   const view = await service.view(workspace);
   if (!view.ok) { fail(view.code ?? 'mood-unavailable', 1); return; }
   const backups = await service.listBackups(workspace);
@@ -405,7 +405,7 @@ async function moodActionCommand(args) {
     try { input = JSON.parse(parsed.positionals[2]); } catch { fail('invalid-input-json', 2); return; }
   }
   const workspace = moodWorkspaceFor(file, parsed.workspaceRoot);
-  const service = createCMoodService({ dataRoot: moodDataRootFor() });
+  const service = createCMoodService({ dataRoot: moodDataRootFor(), ownerMode: true });
   const preview = await service.previewAction(workspace, action, input, { entry: 'document-mode', actor: 'user' });
   if (!preview.ok) { fail(preview.code ?? 'preview-failed', 1); return; }
   const wantsConfirm = parsed.flags.has('--confirm');

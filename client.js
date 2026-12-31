@@ -1179,8 +1179,8 @@ window.__ModuleLoader__.load({
       Object.freeze({ id: 'memory', pages: ['h', 'persona', 'j', 'continuity'] }),
       Object.freeze({ id: 'settings', pages: ['start', 'guide', 'source', 'updates', 'backup', 'appearance'] }),
     ]);
-const VERSION = "4.19.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.20.0";
+const RELEASE_STAGE = "candidate";
 const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
     function soulheartObserveSidebar() {
@@ -3228,6 +3228,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .soulheart-mode-simple .soulheart-source-footnote{opacity:.92}
 .soulheart-panel.soulheart-mode-pro .soulheart-advanced-only{display:block}
 @media (max-width:640px){.soulheart-primary-nav{gap:4px}.soulheart-nav-group{flex:1 1 calc(33.333% - 4px);text-align:center}.soulheart-utility-row{align-items:stretch}.soulheart-search-input{flex-basis:100%}.soulheart-header-update{margin-left:0}}
+.soulheart-wizard-row,.soulheart-claim-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;min-width:0}
+.soulheart-wizard-row>.soulheart-input,.soulheart-wizard-row>.soulheart-field-label,.soulheart-claim-row>.soulheart-check-row{flex:1 1 220px;min-width:0}
+.soulheart-wizard-card,.soulheart-claim-card,.soulheart-claim-unit,.soulheart-claim-detail{min-width:0;overflow-wrap:anywhere}
+.soulheart-wizard-card .soulheart-input,.soulheart-claim-card .soulheart-input{max-width:100%}
+.soulheart-claim-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:10px;min-width:0}
+.soulheart-claim-filters label{display:block;font-size:var(--sh-font-help);color:var(--dsw-alias-label-secondary)}
+.soulheart-claim-filters select,.soulheart-claim-filters input{width:100%;margin-top:3px;box-sizing:border-box}
+.soulheart-claim-unit,.soulheart-claim-batch{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;margin-top:8px;background:var(--dsw-alias-bg-layer-2)}
+.soulheart-claim-detail{margin-top:8px;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:9px}
+.soulheart-claim-table,.soulheart-wizard-table{display:block;max-width:100%;overflow-x:auto}
+.soulheart-wizard-actions,.soulheart-claim-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media (max-width:420px){.soulheart-wizard-row,.soulheart-claim-row{flex-direction:column;align-items:stretch}.soulheart-wizard-row>.soulheart-input,.soulheart-wizard-row>.soulheart-field-label,.soulheart-claim-row>.soulheart-check-row{flex-basis:auto}.soulheart-claim-filters{grid-template-columns:1fr}.soulheart-wizard-actions .soulheart-button,.soulheart-claim-actions .soulheart-button,.soulheart-wizard-card .soulheart-actions .soulheart-button,.soulheart-claim-unit .soulheart-actions .soulheart-button{flex:1 1 100%;white-space:normal;text-align:left}.soulheart-wizard-card,.soulheart-claim-card{padding-left:10px;padding-right:10px}.soulheart-claim-unit,.soulheart-claim-batch{padding:9px 10px}}
+@media (max-width:390px){.soulheart-wizard-card,.soulheart-claim-card{padding-left:8px;padding-right:8px}.soulheart-wizard-actions,.soulheart-claim-actions{gap:6px}.soulheart-wizard-actions .soulheart-button,.soulheart-claim-actions .soulheart-button{padding-left:8px;padding-right:8px}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -6523,6 +6536,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('div', { className: 'soulheart-notice-body' }, lang === 'zh'
               ? '请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。要继续为当前这条鱼接入吗？'
               : 'First, please confirm: is this the conversation for the fish you want to connect to Soulheart? If you keep multiple fish, enter each conversation separately to connect. If Soulheart is already installed, we will look at existing bindings first to avoid installing it again. Continue connecting this fish?'))),
+        h(SetupWizardPanel, { lang, call, data, onGo, onRefresh }),
         h('div', { className: 'soulheart-guide-banner' },
           h('p', { className: 'soulheart-guide-banner-copy' }, lang === 'zh'
             ? '第一次使用、保护已经养了很久的鱼、许愿与反悔，或者准备退出，都可以从同一个引导入口按需进入。'
@@ -12171,6 +12185,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [adoptionPreview, setAdoptionPreview] = React.useState(null);
       const [adoptionRoutine, setAdoptionRoutine] = React.useState({ mode: 'keep', sleepAt: '', wakeAt: '' });
       const [memoryMode, setMemoryMode] = React.useState('keep-external');
+      const memoryModeEditedRef = React.useRef(false);
+      const memoryRecommendationAppliedRef = React.useRef(false);
       const [wishText, setWishText] = React.useState('');
       const [answers, setAnswers] = React.useState({});
       const [wishPreviewMode, setWishPreviewMode] = React.useState(null);
@@ -12455,7 +12471,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         await act('adoptionPreview', {
           personaCandidate: candidatePayload(), selectedCandidateIds: selectedCandidates,
           routine: { ...adoptionRoutine, timeZone }, memoryMode, timeZone,
-        }, '', { refresh: false, after: (result) => { if (result?.ok) setAdoptionPreview(result); } });
+        }, '', { refresh: false, after: (result) => {
+          if (!result?.ok) return;
+          setAdoptionPreview(result);
+          const recommendation = result?.memory?.recommendation;
+          if (!memoryModeEditedRef.current && !memoryRecommendationAppliedRef.current
+            && recommendation?.mode === 'native-h' && recommendation?.writes === false) {
+            memoryRecommendationAppliedRef.current = true;
+            setMemoryMode((current) => (current === 'keep-external' ? 'native-h' : current));
+          }
+        } });
       }
       async function makeAdoptionPlan() {
         const result = await act('adoptionPlan', {
@@ -12595,6 +12620,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         error ? h('div', { className: 'soulheart-migration-note', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
         !scope ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('当前工作区/会话作用域尚未就绪：可以查看静态说明，但扫描、预览与写入保持禁用。', 'The current workspace/session scope is not ready yet: static instructions are visible, while scan, preview and write stay disabled.')) : null,
+        h(SetupWizardPanel, { lang, call, data, onGo, onRefresh: refresh }),
         plan ? h(GuidePlanBlock, {
           plan, lang, busy: busy || !scope, selectedIds, setSelectedIds, selectionDirty, advanced: mode === 'advanced',
           onConfirm: confirmPlan, onCancel: cancelPlan, onRevoke: revokePlan, onReject: rejectPlan, onRetry: confirmPlan,
@@ -12880,7 +12906,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('h3', { className: 'soulheart-source-title' }, L('记忆：读取、写入、注入分别由谁负责', 'Memory: who reads, writes and injects')),
             h('div', { className: 'soulheart-guide-row' },
               h('label', { className: 'soulheart-field-label', htmlFor: 'guide-adoption-memory-mode', style: { flex: '1 1 180px' } }, L('接入方式（不直接写外部库）', 'Adoption mode (never edits external stores)')),
-              h('select', { id: 'guide-adoption-memory-mode', className: 'soulheart-input soulheart-guide-grow', value: memoryMode, disabled: busy || !scope, onChange: (event) => setMemoryMode(event.target.value) },
+              h('select', { id: 'guide-adoption-memory-mode', className: 'soulheart-input soulheart-guide-grow', value: memoryMode, disabled: busy || !scope, onChange: (event) => { memoryModeEditedRef.current = true; setMemoryMode(event.target.value); } },
                 h('option', { value: 'keep-external' }, L('沿用外部记忆', 'Keep external memory')),
                 h('option', { value: 'selected-copy' }, L('稍后用 H 导入我选定的副本', 'Import a selected copy via H later')),
                 h('option', { value: 'native-h' }, L('直接使用原生 H', 'Use native H')))),
@@ -14971,6 +14997,1353 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('p', { className: 'soulheart-source-footnote' }, L('读不到可靠版本时显示“待核实”；只有明确加载失败证据才显示失败。', 'An unreadable reliable version shows “to be verified”; failure appears only with explicit load-failure evidence.'))) : null);
     }
 
+    // ------------------------------------------------------------------
+    // Soulheart 4.20 W5: five-question setup wizard and legacy-claim UI.
+    // Both are owner-only console surfaces; no Agent tool is registered here.
+    // ------------------------------------------------------------------
+    function soulheartElementId(value) {
+      const text = String(value ?? '').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80);
+      return text || 'item';
+    }
+
+    function soulheartCollection(value, keys = []) {
+      if (Array.isArray(value)) return value;
+      if (value && typeof value === 'object') {
+        for (const key of [...keys, 'items', 'units', 'sources', 'batches', 'rows', 'list']) {
+          if (Array.isArray(value[key])) return value[key];
+        }
+        const entries = Object.entries(value).filter(([, item]) => item && typeof item === 'object' && !Array.isArray(item));
+        if (entries.length > 0 && entries.length === Object.keys(value).length) {
+          return entries.map(([key, item]) => ({ source: key, ...item }));
+        }
+      }
+      return [];
+    }
+
+    function soulheartLocalized(value, lang, fallback = '') {
+      if (value === null || value === undefined) return fallback;
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+      if (typeof value === 'object') {
+        const picked = value[lang] ?? value.zh ?? value.en;
+        if (typeof picked === 'string') return picked;
+      }
+      return fallback;
+    }
+
+    function soulheartCompatibleNotice(code, lang) {
+      const value = typeof code === 'string' ? code : '';
+      if (['unknown-method', 'soulheart/unknown-method', 'method-not-found', 'not-found'].includes(value)) {
+        return lang === 'zh'
+          ? '当前 Host 尚未提供这个接口（可能还没接线或版本较旧）。其他功能不受影响；升级或恢复 Host 后重试。'
+          : 'This Host does not provide that interface yet (not wired or an older version). Other features are unaffected; upgrade or restore the Host and try again.';
+      }
+      return '';
+    }
+
+    function soulheartErrorText(err, lang) {
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      if (/unknown method|not found|404|soulheart\/unknown-method/i.test(raw)) return soulheartCompatibleNotice('unknown-method', lang);
+      return raw || (lang === 'zh' ? '请求失败' : 'Request failed');
+    }
+
+    function SetupWizardPanel({ lang, call, data, onGo, onRefresh }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      const [view, setView] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [loadError, setLoadError] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const [open, setOpen] = React.useState(false);
+      const [countText, setCountText] = React.useState('0');
+      const [skipQ1, setSkipQ1] = React.useState(false);
+      const [newFish, setNewFish] = React.useState([]);
+      const [existingNames, setExistingNames] = React.useState({});
+      const [bindingsDraft, setBindingsDraft] = React.useState([]);
+      const [bindFish, setBindFish] = React.useState('');
+      const [bindWorkspace, setBindWorkspace] = React.useState('');
+      const [bindSession, setBindSession] = React.useState('');
+      const [bindManualWorkspace, setBindManualWorkspace] = React.useState('');
+      const [bindManualSession, setBindManualSession] = React.useState('');
+      const [q4Persona, setQ4Persona] = React.useState('unknown');
+      const [q4Memory, setQ4Memory] = React.useState('unknown');
+      const [preview, setPreview] = React.useState(null);
+      const [reassignConfirmed, setReassignConfirmed] = React.useState(false);
+      const [proposalId, setProposalId] = React.useState(null);
+      const [result, setResult] = React.useState(null);
+      const [undoResult, setUndoResult] = React.useState(null);
+      const loadedOnce = React.useRef(false);
+
+      const refreshView = React.useCallback(async (options = {}) => {
+        if (typeof call !== 'function') return;
+        if (!loadedOnce.current) setLoading(true);
+        setLoadError('');
+        try {
+          const value = await call('wizard.view', {});
+          if (!value || value.ok === false) {
+            const code = value?.code || 'wizard-unavailable';
+            setLoadError(soulheartCompatibleNotice(code, lang) || `${L('无法读取向导状态', 'Could not read wizard state')} (${code})`);
+            if (!loadedOnce.current) setView(null);
+            return;
+          }
+          setView(value);
+          if (!loadedOnce.current) {
+            loadedOnce.current = true;
+            const active = (Array.isArray(value.individuals) ? value.individuals : []).filter((fish) => fish.status !== 'archived');
+            const hasBinding = (Array.isArray(value.channels) ? value.channels : []).some((channel) => channel.status === 'active');
+            if (active.length === 0 && !hasBinding && !value.skippedAt && !value.deferredAt) setOpen(true);
+            if (value.answers && Array.isArray(value.answers.fish)) {
+              const savedNew = value.answers.fish.filter((row) => row && !row.existingId && row.name);
+              if (savedNew.length > 0) {
+                setNewFish(savedNew.slice(0, 20).map((row, index) => ({ key: `fish-${index + 1}`, name: row.name || '' })));
+                setCountText(String(savedNew.length));
+              }
+            }
+          }
+          if (options.reopen) setOpen(true);
+        } catch (err) {
+          setLoadError(soulheartErrorText(err, lang));
+        } finally {
+          setLoading(false);
+        }
+      }, [call, lang]);
+
+      React.useEffect(() => { void refreshView(); }, [refreshView, data?.fetchedAt]);
+
+      if (typeof call !== 'function') return null;
+      const activeIndividuals = (Array.isArray(view?.individuals) ? view.individuals : []).filter((fish) => fish && fish.status !== 'archived');
+      const candidates = Array.isArray(view?.candidates) ? view.candidates : [];
+      const chosenWorkspace = candidates.find((item) => item.workspaceId === bindWorkspace) || null;
+      const sessions = Array.isArray(chosenWorkspace?.sessions) ? chosenWorkspace.sessions : [];
+      const channels = Array.isArray(view?.channels) ? view.channels : [];
+      const proposals = Array.isArray(view?.proposals) ? view.proposals : [];
+
+      function refreshSnapshot() {
+        if (typeof onRefresh === 'function') return onRefresh();
+        return null;
+      }
+      function errorWithCode(value, fallbackZh, fallbackEn) {
+        const code = value?.code || 'unknown';
+        return `${soulheartCompatibleNotice(code, lang) || L(fallbackZh, fallbackEn)} (${code})`;
+      }
+      function resizeFish(rawCount) {
+        const count = Math.max(0, Math.min(20, Number.parseInt(String(rawCount), 10) || 0));
+        const nextRows = Array.from({ length: count }, (_, index) => ({ key: `fish-${index + 1}`, name: newFish[index]?.name || '' }));
+        setNewFish(nextRows);
+        const nextKeys = new Set(nextRows.map((row) => row.key));
+        setBindingsDraft((previous) => previous.filter((binding) => !String(binding.fishRef).startsWith('new:') || nextKeys.has(String(binding.fishRef).slice('new:'.length))));
+        setPreview(null);
+      }
+      function toggleSkipQ1(checked) {
+        setSkipQ1(checked);
+        if (checked) setBindingsDraft((previous) => previous.filter((binding) => !String(binding.fishRef).startsWith('new:')));
+        setPreview(null);
+      }
+      function targetText(workspaceId, sessionId) {
+        const workspace = candidates.find((item) => item.workspaceId === workspaceId) || null;
+        const session = (workspace?.sessions || []).find((item) => item.sessionId === sessionId) || null;
+        return `${workspace?.workspaceName || workspaceId} / ${session?.sessionLabel || session?.sessionName || sessionId}`;
+      }
+      function fishLabelForRef(ref) {
+        const value = typeof ref === 'string' ? ref : '';
+        if (value.startsWith('existing:')) {
+          const fish = activeIndividuals.find((item) => item.individualId === value.slice('existing:'.length));
+          return fish ? individualDisplay417(fish, lang) : value.slice('existing:'.length);
+        }
+        const key = value.startsWith('new:') ? value.slice('new:'.length) : value;
+        const index = newFish.findIndex((row) => row.key === key);
+        if (index < 0) return key || '—';
+        const row = newFish[index];
+        return `${L('新鱼', 'New fish')} ${index + 1}${row.name ? ` · ${row.name}` : ''}`;
+      }
+      function itemTargetText(item) {
+        if (!item || typeof item !== 'object') return '';
+        if (item.kind === 'individual.create') {
+          return `${L('目标鱼', 'Target fish')}: ${item.after?.label || L('未命名个体（之后可改名）', 'Unnamed individual (renameable later)')}`;
+        }
+        if (item.kind === 'individual.rename') {
+          return `${L('目标鱼', 'Target fish')}: ${item.target?.label || L('未命名个体', 'Unnamed individual')}${item.target?.shortId ? ` · #${item.target.shortId}` : ''}`;
+        }
+        if (item.kind === 'channel.bind') {
+          const fishText = item.existingId
+            ? `${item.target?.fishLabel || L('未命名个体', 'Unnamed individual')}${item.target?.shortId ? ` · #${item.target.shortId}` : ''}`
+            : fishLabelForRef(`new:${item.fishKey}`);
+          return `${L('目标鱼', 'Target fish')}: ${fishText}`;
+        }
+        return '';
+      }
+      function kindLabel(kind) {
+        if (kind === 'individual.create') return L('新建个体', 'New individual');
+        if (kind === 'individual.rename') return L('改名', 'Rename');
+        if (kind === 'channel.bind') return L('绑定对话', 'Bind conversation');
+        return String(kind ?? '—');
+      }
+      function changeLabel(change) {
+        if (change === 'display-label') return L('显示名（不改归属）', 'Display name (ownership unchanged)');
+        if (change === 'individual-record') return L('新建个体记录', 'New individual record');
+        if (change === 'channel-binding') return L('对话绑定（只决定显示与个体配置）', 'Conversation binding (display and individual settings only)');
+        return String(change);
+      }
+      function statusLabel(status) {
+        if (status === 'applied') return L('已写入', 'Applied');
+        if (status === 'noop') return L('无需更改', 'No change needed');
+        if (status === 'failed') return L('未写入', 'Not written');
+        if (status === 'skipped') return L('未尝试', 'Not attempted');
+        if (status === 'undone') return L('已回退', 'Undone');
+        if (status === 'partially-undone') return L('部分回退', 'Partially undone');
+        if (status === 'undo-blocked') return L('回退受阻', 'Undo blocked');
+        if (status === 'partial') return L('部分完成', 'Partially applied');
+        return String(status ?? '—');
+      }
+      function proposalStatusLabel(status) {
+        if (status === 'pending-owner') return L('等你决定', 'Waiting for you');
+        if (status === 'deferred') return L('已暂缓', 'Deferred');
+        if (status === 'rejected') return L('已拒绝', 'Rejected');
+        if (status === 'accepted') return L('已确认', 'Accepted');
+        return String(status ?? '—');
+      }
+      function proposalItemLabel(item) {
+        if (!item || typeof item !== 'object') return '—';
+        if (item.kind === 'individual.create') return `${L('新建个体', 'New individual')}: ${item.label || L('未命名', 'Unnamed')}${item.key ? ` (${item.key})` : ''}`;
+        if (item.kind === 'individual.rename') return `${L('改名', 'Rename')}: ${item.individualId} → ${item.label || L('未命名', 'Unnamed')}`;
+        if (item.kind === 'channel.bind') {
+          const who = item.individualId ? item.individualId : (item.fishKey ? `${L('新鱼', 'New fish')} ${item.fishKey}` : L('未指定鱼', 'No fish'));
+          return `${L('绑定对话', 'Bind conversation')}: ${who} → ${item.workspaceId}/${item.sessionId}`;
+        }
+        if (item.kind === 'existing.keep') return L('保留已有的人设/记忆插件', 'Keep existing persona/memory plugins');
+        if (item.kind === 'capability.none') return L('不启用任何新能力（推荐默认）', 'Enable no new capability (recommended default)');
+        return JSON.stringify(item);
+      }
+      function buildAnswers() {
+        const fish = [];
+        if (!skipQ1) {
+          for (const row of newFish) fish.push({ key: row.key, name: (row.name || '').trim() });
+        }
+        activeIndividuals.forEach((fishEntry, index) => {
+          const draft = existingNames[fishEntry.individualId];
+          if (draft === undefined) return;
+          const next = draft.trim();
+          const current = (fishEntry.label ?? '').trim();
+          if (next === current || next === '') return;
+          fish.push({ key: `existing-${index}`, existingId: fishEntry.individualId, name: next });
+        });
+        const bindings = bindingsDraft.map((binding) => {
+          if (binding.fishRef.startsWith('existing:')) {
+            return { existingId: binding.fishRef.slice('existing:'.length), workspaceId: binding.workspaceId, sessionId: binding.sessionId };
+          }
+          return { fishKey: binding.fishRef.slice('new:'.length), workspaceId: binding.workspaceId, sessionId: binding.sessionId };
+        });
+        return {
+          fish,
+          bindings,
+          existing: {
+            keepPersona: true, keepMemory: true,
+            reportedPersonaPlugin: q4Persona === 'yes' ? true : q4Persona === 'no' ? false : null,
+            reportedMemoryPlugin: q4Memory === 'yes' ? true : q4Memory === 'no' ? false : null,
+          },
+        };
+      }
+      function applyPayload(previewValue, extra = {}) {
+        return {
+          planId: previewValue.planId, previewId: previewValue.previewId,
+          confirmationToken: previewValue.confirmationToken, confirm: true,
+          expectedRevision: previewValue.revision, directoryRevision: previewValue.directoryRevision,
+          ...(previewValue.requiresReassignConfirmation === true && reassignConfirmed ? { reassignConfirmed: true } : {}),
+          ...extra,
+        };
+      }
+      async function runPreview() {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const payload = { answers: buildAnswers() };
+          if (proposalId) payload.proposalId = proposalId;
+          const value = await call('wizard.preview', payload);
+          if (!value || value.ok === false) {
+            setPreview(null);
+            setError(errorWithCode(value, '无法生成预览', 'Could not build the preview'));
+            return;
+          }
+          if (value.appliesNothing) {
+            setPreview(null);
+            setMessage(L('没有需要写入的更改；确认前不会写入，也没有可确认的方案。', 'No changes to write; nothing is written before confirmation and there is no plan to confirm.'));
+            return;
+          }
+          setPreview(value);
+          setReassignConfirmed(false);
+          setResult(null); setUndoResult(null);
+          setMessage(L('预览已生成，尚未写入。请核对目标鱼、对话、会改变什么和如何撤销。', 'Preview ready; nothing is written yet. Check the target fish, conversation, what changes and how to undo.'));
+        } catch (err) {
+          setError(soulheartErrorText(err, lang));
+        } finally { setBusy(false); }
+      }
+      async function confirmApply() {
+        if (busy || !preview) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('wizard.apply', applyPayload(preview));
+          if (value && typeof value === 'object' && value.status) {
+            setResult(value);
+            setPreview(null);
+            setReassignConfirmed(false);
+            if (value.ok) {
+              setMessage(L('已确认并回读；只写入了预览里的项目。', 'Confirmed and read back; only the previewed items were written.'));
+            } else {
+              setError(errorWithCode(value, '部分项目未完成，已如实列出每项状态', 'Some items did not complete; each item state is listed'));
+            }
+            await refreshView();
+            await refreshSnapshot();
+          } else if (value && value.ok === false) {
+            const code = value.code || 'unknown';
+            setError(errorWithCode(value, '确认未完成', 'Confirmation did not complete'));
+            if (value.requiresRepreview || ['preview-stale', 'preview-expired', 'preview-cancelled', 'preview-scope-changed'].includes(code)) {
+              setPreview(null);
+              setMessage(L('目标或预览已变化，请重新生成预览；旧预览不会应用。', 'The target or preview changed; generate a fresh preview. The old preview will not be applied.'));
+            }
+            await refreshView();
+          } else {
+            setError(L('Host 返回了无法识别的响应；没有报告为成功。', 'The Host returned an unrecognized response; nothing is reported as successful.'));
+          }
+        } catch (err) {
+          setError(soulheartErrorText(err, lang));
+        } finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        if (busy || !preview) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          await call('wizard.cancelPreview', { previewId: preview.previewId });
+          setPreview(null); setReassignConfirmed(false);
+          setMessage(L('预览已取消，不会写入任何配置；需要时请重新生成预览。', 'Preview cancelled; nothing is written. Generate a new preview when needed.'));
+        } catch (err) { setError(soulheartErrorText(err, lang)); }
+        finally { setBusy(false); }
+      }
+      async function act(method, payload, okZh, okEn, after) {
+        if (busy) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call(method, payload);
+          if (!value || value.ok === false) {
+            setError(errorWithCode(value, '操作未完成', 'Action did not complete'));
+            return;
+          }
+          setMessage(L(okZh, okEn));
+          if (typeof after === 'function') after(value);
+          await refreshView();
+          await refreshSnapshot();
+        } catch (err) { setError(soulheartErrorText(err, lang)); }
+        finally { setBusy(false); }
+      }
+      async function undoLast() {
+        if (busy || !result?.planId) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const value = await call('wizard.undo', { undoPlanId: result.planId, confirm: true });
+          setUndoResult(value);
+          if (value?.ok) {
+            setMessage(L('已按本批逐项回退；仍可逆的已处理，受阻项保留并列出原因。', 'Undid this batch item by item; reversible items were reverted, blocked items were kept with reasons.'));
+            await refreshView();
+            await refreshSnapshot();
+          } else {
+            setError(errorWithCode(value, '回退未完成', 'Undo did not complete'));
+          }
+        } catch (err) { setError(soulheartErrorText(err, lang)); }
+        finally { setBusy(false); }
+      }
+      async function decideProposal(proposal, action) {
+        if (busy || !proposal?.proposalId) return;
+        if (action === 'accept' && (!preview || preview.proposalId !== proposal.proposalId)) {
+          setError(L('先按这条提案修改并重新预览，再确认应用。', 'Edit and re-preview this proposal before confirming it.'));
+          return;
+        }
+        setBusy(true); setError(''); setMessage('');
+        try {
+          const payload = { proposalId: proposal.proposalId, action, confirm: true };
+          if (action === 'accept') Object.assign(payload, applyPayload(preview));
+          const value = await call('wizard.decideProposal', payload);
+          if (!value || value.ok === false) {
+            if (value?.status) setResult(value);
+            setError(errorWithCode(value, '提案决定未完成', 'Proposal decision did not complete'));
+            await refreshView();
+            return;
+          }
+          if (action === 'accept') {
+            setResult(value);
+            setPreview(null);
+            setMessage(L('提案已确认应用并回读；只写入重新预览过的项目。', 'The proposal was confirmed and read back; only the re-previewed items were written.'));
+          } else {
+            setMessage(action === 'reject'
+              ? L('已拒绝：提案不会应用，任何鱼、绑定、授权或预算都没有变化。', 'Rejected: the proposal is not applied and no fish, binding, grant or budget changed.')
+              : L('已暂缓：提案不会应用，等你想处理时再回来决定。', 'Deferred: the proposal is not applied; come back when you want to decide.'));
+          }
+          await refreshView();
+          await refreshSnapshot();
+        } catch (err) { setError(soulheartErrorText(err, lang)); }
+        finally { setBusy(false); }
+      }
+      function editProposal(proposal) {
+        const rows = [];
+        const existing = { ...existingNames };
+        const binds = [];
+        let nextKey = 1;
+        for (const item of Array.isArray(proposal?.items) ? proposal.items : []) {
+          if (!item || typeof item !== 'object') continue;
+          if (item.kind === 'individual.create') {
+            rows.push({ key: item.key || `fish-${nextKey}`, name: item.label || '' });
+            nextKey += 1;
+          } else if (item.kind === 'individual.rename' && item.individualId) {
+            existing[item.individualId] = item.label || '';
+          } else if (item.kind === 'channel.bind' && item.workspaceId && item.sessionId) {
+            if (item.individualId) binds.push({ fishRef: `existing:${item.individualId}`, workspaceId: item.workspaceId, sessionId: item.sessionId });
+            else if (item.fishKey) binds.push({ fishRef: `new:${item.fishKey}`, workspaceId: item.workspaceId, sessionId: item.sessionId });
+          }
+        }
+        setNewFish(rows.slice(0, 20));
+        setCountText(String(Math.min(20, rows.length)));
+        setSkipQ1(false);
+        setExistingNames(existing);
+        setBindingsDraft(binds);
+        setProposalId(proposal.proposalId);
+        setPreview(null);
+        setReassignConfirmed(false);
+        setOpen(true);
+        setError('');
+        setMessage(L('已把提案载入表单；可修改后重新预览。确认前不会写入。', 'The proposal was loaded into the form; edit it and preview again. Nothing is written before you confirm.'));
+      }
+      function addBinding() {
+        setError(''); setMessage('');
+        const workspaceId = (bindWorkspace || bindManualWorkspace).trim();
+        const sessionId = (bindSession || bindManualSession).trim();
+        if (!bindFish) { setError(L('先选择是哪条鱼。', 'Choose the fish first.')); return; }
+        if (!workspaceId || !sessionId) { setError(L('请选择或填写工作区和对话。', 'Choose or enter a workspace and a conversation.')); return; }
+        if (bindingsDraft.some((binding) => binding.workspaceId === workspaceId && binding.sessionId === sessionId)) {
+          setError(L('这条对话已在列表里，一条对话只能放一次。', 'This conversation is already listed; each conversation appears once.'));
+          return;
+        }
+        setBindingsDraft((previous) => [...previous, { fishRef: bindFish, workspaceId, sessionId }]);
+        setBindSession(''); setBindManualSession('');
+        setPreview(null);
+      }
+      function channelFor(workspaceId, sessionId) {
+        return channels.find((channel) => channel.status === 'active' && channel.workspaceId === workspaceId && (channel.sessionId ?? null) === sessionId) || null;
+      }
+
+      const cardStyle = { marginTop: '12px' };
+      if (loading) {
+        return h('section', { className: 'soulheart-list-card', id: 'soulheart-wizard', style: cardStyle },
+          h('h3', { className: 'soulheart-list-title' }, L('五问向导', 'Five-question setup')),
+          h('p', { className: 'soulheart-source-copy' }, L('正在读取向导状态…', 'Loading setup state…')));
+      }
+      if (loadError) {
+        return h('section', { className: 'soulheart-list-card', id: 'soulheart-wizard', style: cardStyle },
+          h('h3', { className: 'soulheart-list-title' }, L('五问向导', 'Five-question setup')),
+          h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, loadError),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-wizard-retry', className: 'soulheart-button', disabled: busy, onClick: () => void refreshView() }, L('重试', 'Retry'))));
+      }
+      if (!view) return null;
+
+      const activeBindings = channels.filter((channel) => channel.status === 'active');
+      const wizardHeader = h('div', { className: 'soulheart-section-head' },
+        h('h3', { className: 'soulheart-list-title' }, L('五问向导', 'Five-question setup')),
+        h('p', { className: 'soulheart-source-copy' }, L('先回答五个问题，再预览、确认、回读。跳过、暂缓、拒绝或取消都不会写入配置。', 'Answer five questions, then preview, confirm and read back. Skipping, deferring, rejecting or cancelling writes no configuration.')));
+      const errorBox = error
+        ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-wizard-error' }, error)
+        : null;
+      const messageBox = message
+        ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', id: 'soulheart-wizard-message' }, message)
+        : null;
+
+      const proposalsBlock = proposals.length > 0 ? h('section', { className: 'soulheart-source-card', id: 'soulheart-wizard-proposals', style: { marginTop: '12px' } },
+        h('h4', { className: 'soulheart-list-title' }, L('等待你决定的提案', 'Proposals waiting for you')),
+        h('p', { className: 'soulheart-source-copy' }, L('鱼或模型只能提出建议，不能确认或写入。你可以修改后重新预览，也可以拒绝、暂缓或确认；不会自动应用。', 'Fish or models may only suggest; they cannot confirm or write. You can edit and re-preview, or reject, defer or confirm; nothing applies automatically.')),
+        ...proposals.map((proposal) => {
+          const writable = proposal.status === 'pending-owner' || proposal.status === 'deferred';
+          const safe = soulheartElementId(proposal.proposalId);
+          const canAccept = preview && preview.proposalId === proposal.proposalId;
+          return h('article', { className: 'soulheart-claim-unit', key: proposal.proposalId },
+            h('div', { className: 'soulheart-source-head' },
+              h('h5', { className: 'soulheart-source-title' }, L('提案', 'Proposal') + ` · ${proposalStatusLabel(proposal.status)}`),
+              h('span', { className: 'soulheart-pill' }, proposal.source === 'model' ? L('模型', 'Model') : L('鱼 / Agent', 'Fish / Agent'))),
+            proposal.rationale ? h('p', { className: 'soulheart-source-copy' }, proposal.rationale) : null,
+            h('ul', { className: 'soulheart-list' }, ...(Array.isArray(proposal.items) ? proposal.items : []).map((item, index) => h('li', { key: index }, proposalItemLabel(item)))),
+            h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${proposal.proposalId} · ${JSON.stringify(proposal.items || [])}`),
+            writable ? h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: `soulheart-wizard-proposal-edit-${safe}`, className: 'soulheart-button', disabled: busy, onClick: () => editProposal(proposal) }, L('按提案修改', 'Edit from proposal')),
+              h('button', { type: 'button', id: `soulheart-wizard-proposal-repreview-${safe}`, className: 'soulheart-button', disabled: busy || proposalId !== proposal.proposalId, onClick: () => void runPreview() }, L('重新预览', 'Preview again')),
+              h('button', { type: 'button', id: `soulheart-wizard-proposal-accept-${safe}`, className: 'soulheart-button', disabled: busy || !canAccept || (preview?.requiresReassignConfirmation === true && !reassignConfirmed), onClick: () => void decideProposal(proposal, 'accept') }, L('确认应用（用已生成的预览）', 'Confirm (use the preview)')),
+              h('button', { type: 'button', id: `soulheart-wizard-proposal-defer-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void decideProposal(proposal, 'defer') }, L('暂缓', 'Defer')),
+              h('button', { type: 'button', id: `soulheart-wizard-proposal-reject-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void decideProposal(proposal, 'reject') }, L('拒绝', 'Reject'))) : null);
+        })) : null;
+
+      const previewBlock = preview ? h('section', { className: 'soulheart-list-card soulheart-wizard-card', id: 'soulheart-wizard-preview-card', role: 'region', 'aria-label': L('向导预览', 'Wizard preview'), style: { marginTop: '12px' } },
+        h('h4', { className: 'soulheart-list-title' }, L('预览（尚未写入）', 'Preview (nothing written yet)')),
+        h('p', { className: 'soulheart-source-copy' }, L('确认前不会创建或修改任何东西。每项都写明目标鱼、对话、会改变什么和如何撤销。', 'Nothing is created or changed before you confirm. Each item states the target fish, conversation, what changes and how to undo.')),
+        h('ul', { className: 'soulheart-list' }, ...(Array.isArray(preview.items) ? preview.items : []).map((item) => {
+          const reversible = item.undo?.reversible !== false;
+          return h('li', { key: item.itemId, className: 'soulheart-wizard-item' },
+            h('div', null, `${kindLabel(item.kind)} · ${soulheartLocalized(item.description, lang, '')}`),
+            h('div', { className: 'soulheart-source-copy' }, itemTargetText(item)),
+            item.kind === 'channel.bind' ? h('div', { className: 'soulheart-source-copy' }, `${L('对话', 'Conversation')}: ${targetText(item.target?.workspaceId, item.target?.sessionId)}`) : null,
+            h('div', { className: 'soulheart-source-copy' }, `${L('会改变什么', 'What changes')}: ${(item.effect?.changes || []).map(changeLabel).join(L('、', ', ')) || L('无', 'Nothing')}`),
+            h('div', { className: 'soulheart-source-copy' }, `${L('如何撤销', 'How to undo')}: ${reversible ? soulheartLocalized(item.undo?.description, lang, L('按说明撤销', 'Undo as described')) : L('不能自动撤销（见说明）', 'Cannot be undone automatically (see explanation)')}`),
+            reversible ? null : h('div', { className: 'soulheart-source-footnote' }, L('无法撤销：', 'Cannot be undone: ') + (item.undo?.reason || L('没有可撤销的更改', 'no reversible change'))),
+            h('div', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${item.itemId} · ${item.kind} · ${JSON.stringify(item.target || null)}`));
+        })),
+        preview.requiresReassignConfirmation ? h('label', { className: 'soulheart-check-row' },
+          h('input', { id: 'soulheart-wizard-reassign-confirm', type: 'checkbox', checked: reassignConfirmed, disabled: busy, onChange: (event) => setReassignConfirmed(event.target.checked) }),
+          h('span', null, L('我确认把这些对话改绑到上面的目标鱼（只改显示与个体配置，不搬迁记录、不共享内容、不改授权或任务）', 'I confirm reassigning these conversations to the target fish above (display and individual settings only; no records moved, no content shared, no grant or task changed)'))) : null,
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-wizard-confirm', className: 'soulheart-button', disabled: busy || (preview.requiresReassignConfirmation === true && !reassignConfirmed), onClick: () => void confirmApply() }, L('确认应用（只写预览项）', 'Confirm and apply (previewed items only)')),
+          h('button', { type: 'button', id: 'soulheart-wizard-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void cancelPreview() }, L('取消预览（不写入）', 'Cancel preview (write nothing)')),
+          h('button', { type: 'button', id: 'soulheart-wizard-repreview', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void runPreview() }, L('修改后重新预览', 'Preview again after edits'))),
+        h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${preview.planId || ''} · ${preview.confirmationToken || ''} · ${preview.expiresAt || ''}`)) : null;
+
+      const resultBlock = result ? h('section', { className: 'soulheart-list-card soulheart-wizard-card', id: 'soulheart-wizard-result', style: { marginTop: '12px' } },
+        h('h4', { className: 'soulheart-list-title' }, result.ok
+          ? L('已应用并回读', 'Applied and read back')
+          : (result.status === 'partial' ? L('部分完成（逐项如下）', 'Partially applied (item by item)') : L('未完成（逐项如下）', 'Not completed (item by item)'))),
+        h('ul', { className: 'soulheart-list' }, ...(Array.isArray(result.items) ? result.items : []).map((item) => h('li', { key: item.itemId },
+          `${kindLabel(item.kind)} · ${statusLabel(item.status)}${item.error?.code ? ` · ${soulheartCompatibleNotice(item.error.code, lang) || ''}` : ''}`,
+          h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${item.itemId}${item.error?.code ? ` · ${item.error.code}` : ''}${item.reason ? ` · ${item.reason}` : ''}`)))),
+        result.readback?.ok ? h('p', { className: 'soulheart-source-copy' }, L(`回读：${(result.readback.individuals || []).map((fish) => `${fish.label || '未命名个体'} #${fish.shortId || ''}`).join('、') || '没有新的个体'}；对话绑定 ${(result.readback.channels || []).map((channel) => `${channel.workspaceId}/${channel.sessionId} → ${channel.status === 'active' ? channel.individualId : '未绑定'}`).join('、') || '没有变化'}。`, `Read back: ${(result.readback.individuals || []).map((fish) => `${fish.label || 'Unnamed individual'} #${fish.shortId || ''}`).join(', ') || 'no new individual'}; conversation bindings ${(result.readback.channels || []).map((channel) => `${channel.workspaceId}/${channel.sessionId} → ${channel.status === 'active' ? channel.individualId : 'unbound'}`).join(', ') || 'unchanged'}.`)) : h('p', { className: 'soulheart-source-footnote' }, L('回读不可用；每项状态如上，未报告为已验证成功。', 'Read-back unavailable; item states are listed above and nothing is reported as verified success.')),
+        h('p', { className: 'soulheart-source-copy' }, result.undo?.available
+          ? L('撤销：可以只回退本批仍可逆的项目；之后被单独改过、改绑或删除的项会保留并说明原因。', 'Undo: only items from this batch that are still reversible can be reverted; items edited, rebound or deleted afterwards are kept with reasons.')
+          : L('撤销：不可自动撤销（没有可撤销的本批写入，或 Host 未提供回退）。请按预览里的撤销说明手动处理。', 'Undo: cannot be undone automatically (no reversible write from this batch, or the Host provides no undo). Follow the undo instructions in the preview.')),
+        h('div', { className: 'soulheart-actions' },
+          result.undo?.available ? h('button', { type: 'button', id: 'soulheart-wizard-undo', className: 'soulheart-button', disabled: busy, onClick: () => void undoLast() }, L('只回退本批', 'Undo this batch only')) : null,
+          h('button', { type: 'button', id: 'soulheart-wizard-result-close', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setResult(null); setUndoResult(null); } }, L('关闭结果', 'Close result'))),
+        h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${result.planId || ''} · ${result.code || ''} · ${result.status || ''}`)) : null;
+
+      const undoResultBlock = undoResult ? h('section', { className: 'soulheart-list-card soulheart-wizard-card', id: 'soulheart-wizard-undo-result', style: { marginTop: '12px' } },
+        h('h4', { className: 'soulheart-list-title' }, undoResult.status === 'undone' ? L('本批已回退', 'This batch was undone') : undoResult.status === 'partially-undone' ? L('本批部分回退', 'This batch was partially undone') : L('回退受阻', 'Undo blocked')),
+        h('ul', { className: 'soulheart-list' }, ...(Array.isArray(undoResult.items) ? undoResult.items : []).map((entry) => h('li', { key: `${entry.itemId}-${entry.status}` },
+          `${kindLabel(entry.kind)} · ${entry.undone ? L('已回退', 'Undone') : L('保留', 'Kept')}${entry.reason ? ` · ${soulheartCompatibleNotice(entry.reason, lang) || entry.reason}` : ''}`,
+          h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${entry.itemId} · ${entry.reason || ''}`)))) ) : null;
+
+      const closedBlock = h('div', null,
+        h('p', { className: 'soulheart-source-copy' }, L(`已配置：${activeIndividuals.length} 条鱼，${activeBindings.length} 条对话绑定。已配置也可以重新打开向导，不会强制重配，也不会重复创建。`, `Configured: ${activeIndividuals.length} fish and ${activeBindings.length} active conversation binding(s). Configured users can reopen the wizard; reconfiguration is never forced and nothing is created twice.`)),
+        view.skipped ? h('p', { className: 'soulheart-source-footnote' }, L('上次已跳过：没有写入任何配置。', 'Skipped last time: no configuration was written.')) : null,
+        view.deferred ? h('p', { className: 'soulheart-source-footnote' }, L('上次已暂缓：没有写入任何配置。', 'Deferred last time: no configuration was written.')) : null,
+        h('p', { className: 'soulheart-source-footnote' }, L('重新打开只读取当前状态，不初始化、不清空历史。', 'Reopening only reads the current state; it initialises nothing and clears no history.')),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-wizard-reopen', className: 'soulheart-button', disabled: busy, onClick: () => void act('wizard.reopen', {}, '向导已重新打开：只读取当前状态，不初始化、不清空历史，也不会强制重配。', 'The wizard is open again: it only reads the current state, initialises nothing, clears no history and forces no reconfiguration.', (value) => { if (value?.view) setView(value.view); setOpen(true); }) }, L('重新打开向导', 'Reopen wizard'))));
+
+      const q5Entries = view.operator?.q5?.entries || [
+        { id: 'permissions', tab: 'permissions' }, { id: 'budget', tab: 'autonomy' },
+        { id: 'quiet', tab: 'routine' }, { id: 'stop', tab: 'life' }, { id: 'diary', tab: 'diary' },
+      ];
+      const q5Labels = {
+        permissions: [L('权限', 'Permissions'), L('授权与暂停分开：给不给权限、暂停哪一项，都要在集中授权里逐项确认。授权不等于开启，DSH 仍需自己的审批。', 'Permissions and pauses are separate: grant or pause each item in the central authorization page. A grant is not activation; DSH approval still applies.'), 'permissions'],
+        budget: [L('预算', 'Budget'), L('沿用用户总预算；本向导不设定、不放大、不重置任何额度。', 'The user-wide budget applies; this wizard sets, expands and resets no limit.'), 'autonomy'],
+        quiet: [L('静默', 'Quiet hours'), L('作息睡眠窗和主动联系的静默由各自页面管理；本向导不改动。', 'Routine sleep windows and proactive-contact quiet rules stay on their own pages; this wizard changes neither.'), 'routine'],
+        stop: [L('关闭', 'Stopping'), L('关闭新的自动活动（关闭后不删日记、知识、旧授权或任务）与退出接入是独立动作；隐藏卡片不会停止活动。', 'Stopping new automatic activity (keeps diary, knowledge, old grants and tasks) and exiting integration are separate actions; hiding a card stops nothing.'), 'life'],
+        diary: [L('F 日记（owner 独享）', 'F diary (owner only)'), L('F 的 owner 独享日记只在你本人（owner）范围读取时可见；会话里看不到是设计，不是丢失。鱼端不会得知这些记录的存在或数量。', 'F owner-only diary entries are visible only under your owner scope. Not seeing them in a session is by design, not data loss. Fish never learn that those entries exist or how many there are.'), 'diary'],
+      };
+      const q5Block = h('section', { id: 'soulheart-wizard-q5', style: { marginTop: '12px' } },
+        h('h4', { className: 'soulheart-list-title' }, L('5. 希望她平时能自己做什么？', '5. What may she do on her own?')),
+        h('p', { className: 'soulheart-source-copy' }, L('默认不扩权：本向导不会授权、启用、暂停、扩权、修改预算、改变静默或关闭任何东西。下面只说明入口，请到对应页面单独确认。', 'No expansion by default: this wizard grants nothing, enables nothing, pauses nothing, expands nothing, changes no budget, alters no quiet hours and stops nothing. The entries below are explanations only; confirm each item on its own page.')),
+        h('p', { className: 'soulheart-source-footnote' }, L(`当前只读状态：授权规则 ${view.permissions?.rulesCount ?? '—'} 项，待确认提案 ${view.permissions?.pendingProposalCount ?? '—'} 项；自主生活阶段 ${view.autonomy?.phase ?? '—'}。这些数字只是读取，不会改变。`, `Read-only status: ${view.permissions?.rulesCount ?? '—'} authorization rule(s), ${view.permissions?.pendingProposalCount ?? '—'} pending proposal(s); autonomous-life phase ${view.autonomy?.phase ?? '—'}. These numbers are read only; nothing changes.`)),
+        h('div', { className: 'soulheart-claim-filters' }, ...q5Entries.map((entry) => {
+          const labels = q5Labels[entry.id] || [entry.id, '', entry.tab];
+          const buttonId = {
+            permissions: 'soulheart-wizard-q5-permissions',
+            budget: 'soulheart-wizard-q5-budget',
+            quiet: 'soulheart-wizard-q5-quiet',
+            stop: 'soulheart-wizard-q5-stop',
+            diary: 'soulheart-wizard-q5-diary',
+          }[entry.id] || `soulheart-wizard-q5-${entry.id}`;
+          return h('article', { className: 'soulheart-claim-unit', key: entry.id },
+            h('h5', { className: 'soulheart-source-title' }, labels[0]),
+            h('p', { className: 'soulheart-source-copy' }, labels[1]),
+            h('button', { type: 'button', id: buttonId, className: 'soulheart-button soulheart-button-quiet', disabled: typeof onGo !== 'function', onClick: () => { if (typeof onGo === 'function') onGo(labels[2] || entry.tab); } }, L('去对应页面处理', 'Open the matching page')));
+        })),
+        h('p', { className: 'soulheart-source-footnote' }, L('授权、暂停、关闭与隐藏卡片各自独立：隐藏卡片只是显示偏好，不停止活动；暂停不撤销授权；关闭不删除数据；退出接入与卸载插件也不同。', 'Grants, pauses, stopping and hiding cards are independent: hiding a card is a display preference and stops nothing; a pause revokes no grant; stopping deletes no data; exiting integration differs from uninstalling the plugin.')));
+
+      const openBlock = h('div', { id: 'soulheart-wizard-body' },
+        h('p', { className: 'soulheart-notice-body', id: 'soulheart-wizard-scope-note' }, L('安装范围是整个 DSH profile；个体绑定只决定某条对话（工作区/会话）显示哪条鱼、使用哪份个体配置，不改归属、不搬记录。请在对应的对话里接入这条鱼——向导只创建鱼并预览绑定，真正的会话接入仍要在对应对话里确认。', 'Installation scope is the whole DSH profile. Individual binding only decides which fish a conversation (workspace/session) displays and which individual settings it uses; it never moves ownership or records. Please connect the fish in the corresponding conversation: the wizard only creates fish and previews bindings, while the actual conversation connection is confirmed in that conversation.')),
+        h('section', { id: 'soulheart-wizard-q1', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('1. 你养了几条鱼？', '1. How many fish do you keep?')),
+          h('p', { className: 'soulheart-source-copy' }, L('可以跳过，也可以稍后添加。跳过不会创建任何鱼。', 'You can skip this or add fish later. Skipping creates no fish.')),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-q1-count' }, L('数量（0–20）', 'Count (0–20)')),
+            h('input', { id: 'soulheart-wizard-q1-count', className: 'soulheart-input', type: 'number', min: 0, max: 20, value: countText, disabled: busy || skipQ1, onChange: (event) => { setCountText(event.target.value); setPreview(null); } }),
+            h('button', { type: 'button', id: 'soulheart-wizard-q1-apply', className: 'soulheart-button', disabled: busy || skipQ1, onClick: () => resizeFish(countText) }, L('按数量准备名字行', 'Prepare name rows'))),
+          h('label', { className: 'soulheart-check-row' },
+            h('input', { id: 'soulheart-wizard-q1-skip', type: 'checkbox', checked: skipQ1, disabled: busy, onChange: (event) => toggleSkipQ1(event.target.checked) }),
+            h('span', null, L('暂时跳过：不新建鱼，稍后再添加', 'Skip for now: create no fish, add them later')))),
+        h('section', { id: 'soulheart-wizard-q2', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('2. 它们叫什么？', '2. What are they called?')),
+          h('p', { className: 'soulheart-source-copy' }, L('名字可以留空，之后也能改名；改名不改归属。同名不阻止创建，创建后会显示「名字 · #短标识」来区分。', 'Names may be left blank and can be changed later; renaming never changes ownership. Duplicate names are allowed and show as “name · #short id” to distinguish them.')),
+          skipQ1 ? h('p', { className: 'soulheart-source-footnote' }, L('已跳过新建鱼；这里不会创建任何鱼。已有鱼的改名仍可在下面填写。', 'Creating fish is skipped; no fish will be created here. You can still rename existing fish below.')) : null,
+          !skipQ1 ? h('div', null, ...newFish.map((row, index) => h('div', { className: 'soulheart-wizard-row', key: row.key },
+            h('label', { className: 'soulheart-field-label', htmlFor: `soulheart-wizard-fish-name-${index}` }, `${L('鱼', 'Fish')} ${index + 1}`),
+            h('input', { id: `soulheart-wizard-fish-name-${index}`, className: 'soulheart-input', type: 'text', maxLength: 60, value: row.name, placeholder: L('留空也可以（之后可改名）', 'Optional — you can rename later'), disabled: busy, onChange: (event) => { const next = event.target.value; setNewFish((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, name: next } : item)); setPreview(null); } }),
+            h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, row.key)))) : null,
+          activeIndividuals.length > 0 ? h('div', { style: { marginTop: '10px' } },
+            h('p', { className: 'soulheart-source-footnote' }, L('已有鱼（留空表示不改名）', 'Existing fish (leave blank to keep the current name)')),
+            ...activeIndividuals.map((fishEntry) => h('div', { className: 'soulheart-wizard-row', key: fishEntry.individualId },
+              h('span', { className: 'soulheart-source-copy' }, individualDisplay417(fishEntry, lang)),
+              h('input', { id: `soulheart-wizard-existing-name-${soulheartElementId(fishEntry.individualId)}`, className: 'soulheart-input', type: 'text', maxLength: 60, value: existingNames[fishEntry.individualId] ?? '', placeholder: fishEntry.label || L('未命名个体（可填新名字）', 'Unnamed individual (enter a new name)'), disabled: busy, onChange: (event) => { const next = event.target.value; setExistingNames((previous) => ({ ...previous, [fishEntry.individualId]: next })); setPreview(null); } }),
+              h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, fishEntry.individualId)))) : null),
+        h('section', { id: 'soulheart-wizard-q3', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('3. 每条鱼对应哪些对话？', '3. Which conversations belong to each fish?')),
+          h('p', { className: 'soulheart-source-copy' }, L('请在对应的对话里接入这条鱼。每条鱼可以对应多个对话；每条对话至多属于一条鱼。即使没有歧义，也要先预览再确认。', 'Please connect the fish in the corresponding conversation. A fish may have several conversations; a conversation belongs to at most one fish. Even without ambiguity, preview and confirm explicitly.')),
+          view.candidatesState && view.candidatesState.ok === false ? h('p', { className: 'soulheart-source-footnote' }, L('Host 没有提供可选的对话候选；可以在下面手动填写工作区/对话 ID，或稍后在“个体与渠道”里接入。', 'The Host did not provide conversation candidates; enter workspace/conversation ids below, or connect later in “Individuals and channels”.'), h('span', { className: 'soulheart-advanced-only' }, ` (${view.candidatesState.code || 'candidates-unavailable'})`)) : null,
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-bind-fish' }, L('哪条鱼', 'Which fish')),
+            h('select', { id: 'soulheart-wizard-bind-fish', className: 'soulheart-input', value: bindFish, disabled: busy, onChange: (event) => { setBindFish(event.target.value); setPreview(null); } },
+              h('option', { value: '' }, L('选择鱼…', 'Choose fish…')),
+              ...(!skipQ1 ? newFish.map((row, index) => h('option', { key: `new:${row.key}`, value: `new:${row.key}` }, `${L('新鱼', 'New fish')} ${index + 1}${row.name ? ` · ${row.name}` : ''}`)) : []),
+              ...activeIndividuals.map((fishEntry) => h('option', { key: `existing:${fishEntry.individualId}`, value: `existing:${fishEntry.individualId}` }, individualDisplay417(fishEntry, lang))))),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-bind-workspace' }, L('工作区', 'Workspace')),
+            h('select', { id: 'soulheart-wizard-bind-workspace', className: 'soulheart-input', value: bindWorkspace, disabled: busy, onChange: (event) => { setBindWorkspace(event.target.value); setBindSession(''); setPreview(null); } },
+              h('option', { value: '' }, L('选择工作区…', 'Choose workspace…')),
+              ...candidates.map((item) => h('option', { key: item.workspaceId, value: item.workspaceId }, item.workspaceName || item.workspaceId)))),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-bind-session' }, L('对话（会话）', 'Conversation (session)')),
+            h('select', { id: 'soulheart-wizard-bind-session', className: 'soulheart-input', value: bindSession, disabled: busy, onChange: (event) => { setBindSession(event.target.value); setPreview(null); } },
+              h('option', { value: '' }, L('选择对话…', 'Choose conversation…')),
+              ...sessions.map((session) => h('option', { key: session.sessionId, value: session.sessionId, disabled: session.selectable === false }, `${session.sessionLabel || session.sessionName || session.sessionId}${session.availability ? ` · ${session.availability}` : ''}`)))),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-bind-workspace-manual' }, L('或手动填工作区 ID', 'Or workspace id')),
+            h('input', { id: 'soulheart-wizard-bind-workspace-manual', className: 'soulheart-input', type: 'text', value: bindManualWorkspace, disabled: busy, onChange: (event) => setBindManualWorkspace(event.target.value) }),
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-bind-session-manual' }, L('或手动填对话 ID', 'Or conversation id')),
+            h('input', { id: 'soulheart-wizard-bind-session-manual', className: 'soulheart-input', type: 'text', value: bindManualSession, disabled: busy, onChange: (event) => setBindManualSession(event.target.value) })),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-wizard-bind-add', className: 'soulheart-button', disabled: busy, onClick: addBinding }, L('加入待绑定列表', 'Add to binding list'))),
+          bindingsDraft.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('还没有选择对话；可以稍后再接入。', 'No conversation selected yet; you can connect them later.')) : h('ul', { className: 'soulheart-list', id: 'soulheart-wizard-bindings' }, ...bindingsDraft.map((binding, index) => {
+            const owner = channelFor(binding.workspaceId, binding.sessionId);
+            const targetExisting = binding.fishRef.startsWith('existing:') ? binding.fishRef.slice('existing:'.length) : null;
+            const same = Boolean(owner && targetExisting && owner.individualId === targetExisting);
+            const conflict = Boolean(owner && !same);
+            return h('li', { key: `${binding.workspaceId}|${binding.sessionId}` },
+              h('div', null, `${fishLabelForRef(binding.fishRef)} → ${targetText(binding.workspaceId, binding.sessionId)}`),
+              conflict ? h('div', { className: 'soulheart-source-footnote' }, L('这条对话当前绑定到另一条鱼；预览后需要在预览卡片里再次确认改绑。只改显示与个体配置，不搬迁记录、不共享内容、不改授权或任务。', 'This conversation is currently bound to another fish; after preview you must confirm the reassignment in the preview card. Only display and individual settings change; no records move, no content is shared, and no grant or task changes.')) : null,
+              same ? h('div', { className: 'soulheart-source-footnote' }, L('这条对话本来就属于所选鱼，不会重复写入。', 'This conversation already belongs to the selected fish; nothing will be written again.')) : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `soulheart-wizard-bind-remove-${index}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => { setBindingsDraft((previous) => previous.filter((_, itemIndex) => itemIndex !== index)); setPreview(null); } }, L('移除', 'Remove'))));
+          }))),
+        h('section', { id: 'soulheart-wizard-q4', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('4. 已经有人设或记忆插件吗？', '4. Do you already have persona or memory plugins?')),
+          h('p', { className: 'soulheart-source-copy' }, L('默认保留已有的人设与记忆插件和设置：不安装、不卸载、不覆盖、不切换主记忆库。外部插件如何处理写入不受本插件控制，可能重复注入，需在对应插件页面核对共存限制。这个问题的回答只记录在此，不会改动任何插件。', 'Existing persona and memory plugins and settings are kept by default: nothing is installed, uninstalled, overwritten or switched. External plugins’ writes are outside this plugin’s control and may inject twice; check coexistence limits on their own pages. The answer here is only recorded; no plugin is changed.')),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-q4-persona' }, L('已有 人设 / 表达插件？', 'Persona or expression plugin already?')),
+            h('select', { id: 'soulheart-wizard-q4-persona', className: 'soulheart-input', value: q4Persona, disabled: busy, onChange: (event) => setQ4Persona(event.target.value) },
+              h('option', { value: 'unknown' }, L('不清楚（默认保留）', 'Not sure (keep by default)')),
+              h('option', { value: 'yes' }, L('有（默认保留）', 'Yes (keep by default)')),
+              h('option', { value: 'no' }, L('没有', 'No')))),
+          h('div', { className: 'soulheart-wizard-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-wizard-q4-memory' }, L('已有 记忆插件？', 'Memory plugin already?')),
+            h('select', { id: 'soulheart-wizard-q4-memory', className: 'soulheart-input', value: q4Memory, disabled: busy, onChange: (event) => setQ4Memory(event.target.value) },
+              h('option', { value: 'unknown' }, L('不清楚（默认保留）', 'Not sure (keep by default)')),
+              h('option', { value: 'yes' }, L('有（默认保留）', 'Yes (keep by default)')),
+              h('option', { value: 'no' }, L('没有', 'No')))),
+          view.existingSetup?.available && Array.isArray(view.existingSetup.health) && view.existingSetup.health.length > 0
+            ? h('ul', { className: 'soulheart-list' }, ...view.existingSetup.health.map((entry) => h('li', { key: `${entry.id || entry.module || 'health'}-${entry.code || entry.status || ''}` },
+              `${L('已知模块', 'Known module')} ${entry.module || entry.id || '—'} · ${entry.status || 'unknown'}${entry.ok ? '' : L('（需核对）', ' (needs review)')}`,
+              h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${entry.id || ''}${entry.code ? ` · ${entry.code}` : ''}`))))
+            : null),
+        q5Block,
+        h('div', { className: 'soulheart-actions', style: { marginTop: '12px' } },
+          h('button', { type: 'button', id: 'soulheart-wizard-preview', className: 'soulheart-button', disabled: busy, onClick: () => void runPreview() }, L('生成预览（不写入）', 'Generate preview (write nothing)')),
+          h('button', { type: 'button', id: 'soulheart-wizard-skip', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void act('wizard.skip', {}, '已跳过：没有创建或修改任何鱼、绑定、授权或预算。之后可以重新打开向导。', 'Skipped: no fish, binding, grant or budget was created or changed. You can reopen the wizard later.', () => { setOpen(false); setPreview(null); }) }, L('跳过，暂不设置', 'Skip for now')),
+          h('button', { type: 'button', id: 'soulheart-wizard-defer', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void act('wizard.defer', {}, '已暂缓：没有写入任何配置，问题会保留；稍后可以从这里继续。', 'Deferred: no configuration was written and the questions are kept; you can continue here later.', () => { setOpen(false); setPreview(null); }) }, L('稍后再说', 'Decide later')),
+          h('button', { type: 'button', id: 'soulheart-wizard-close', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setOpen(false) }, L('收起向导', 'Collapse wizard'))),
+        previewBlock, resultBlock, undoResultBlock);
+
+      return h('section', { className: 'soulheart-list-card', id: 'soulheart-wizard', style: cardStyle },
+        wizardHeader, errorBox, messageBox,
+        open ? openBlock : closedBlock,
+        proposalsBlock);
+    }
+
+    function soulheartLegacySourceName(source, lang) {
+      const value = String(source ?? '').toLowerCase();
+      const zh = lang === 'zh';
+      if (value === 'h' || value === 'h-memory' || value === 'hmemory') return zh ? 'H 记忆' : 'H memory';
+      if (value === 'f' || value === 'f-diary' || value === 'diary') return zh ? 'F 日记' : 'F diary';
+      if (value === 'b' || value === 'b-sleep' || value === 'sleep-dream') return zh ? 'B 睡眠与梦' : 'B sleep & dreams';
+      if (value === 'c' || value === 'c-mood') return zh ? 'C 心情（旧 Agent 账本）' : 'C mood (old Agent ledger)';
+      if (value === 'continuity' || value === 'growth') return zh ? '成长与连续性' : 'Growth & continuity';
+      if (value === 'persona' || value === 'i') return zh ? '人设' : 'Persona';
+      if (value === 'console-layouts' || value === 'layout' || value === 'legacy-layout') return zh ? '旧总览布局' : 'Legacy overview layouts';
+      return String(source ?? (zh ? '未知来源' : 'Unknown source'));
+    }
+
+    function soulheartLegacySourceStatus(status, lang) {
+      const value = String(status ?? '');
+      const zh = lang === 'zh';
+      if (value === 'available') return zh ? '正常' : 'Available';
+      if (value === 'no-ownerless') return zh ? '无待确认' : 'Nothing to claim';
+      if (value === 'unavailable') return zh ? '无法访问' : 'Cannot access';
+      if (value === 'load-failed') return zh ? '加载失败' : 'Failed to load';
+      if (value === 'unsupported') return zh ? '暂不支持' : 'Not supported yet';
+      return zh ? '未知状态' : 'Unknown state';
+    }
+
+    function soulheartLegacyOwnerStatus(status, lang) {
+      const value = String(status ?? '');
+      const zh = lang === 'zh';
+      if (value === 'unowned' || value === 'ownerless' || value === 'unclaimed') return zh ? '无主' : 'Unowned';
+      if (value === 'mixed') return zh ? '混合归属' : 'Mixed ownership';
+      if (value === 'incomplete') return zh ? '归属不完整' : 'Incomplete ownership';
+      if (value === 'read-only' || value === 'readonly') return zh ? '只读单元' : 'Read-only unit';
+      if (value === 'conflict' || value === 'conflicting') return zh ? '证据冲突' : 'Conflicting evidence';
+      if (value === 'claimed' || value === 'owned' || value === 'owner') return zh ? '已归属' : 'Owned';
+      if (!value || value === 'unknown') return zh ? '未知归属' : 'Unknown ownership';
+      return value;
+    }
+
+    function soulheartLegacyReason(reason, lang) {
+      if (reason === null || reason === undefined || reason === '') return '';
+      if (typeof reason === 'object') return soulheartLocalized(reason, lang, '');
+      const value = String(reason);
+      const zh = lang === 'zh';
+      const map = {
+        'already-owned': [zh ? '已经归属于某条鱼' : 'Already owned', 'already-owned'],
+        'already-claimed': [zh ? '已经认领' : 'Already claimed', 'already-claimed'],
+        'already-deleted': [zh ? '记录已删除' : 'Record deleted', 'already-deleted'],
+        'deleted': [zh ? '记录已删除' : 'Record deleted', 'deleted'],
+        'audience-revoked': [zh ? '受众已撤权' : 'Audience revoked', 'audience-revoked'],
+        'revoked-after-claim': [zh ? '认领后被撤权' : 'Revoked after the claim', 'revoked-after-claim'],
+        'owner-changed': [zh ? '归属在认领后又被改变' : 'Ownership changed after the claim', 'owner-changed'],
+        'already-undone': [zh ? '已经撤销' : 'Already undone', 'already-undone'],
+        'not-verified': [zh ? '来源尚未通过核验' : 'Source is not verified', 'not-verified'],
+        'incomplete-ownership': [zh ? '归属证据不完整' : 'Incomplete ownership evidence', 'incomplete-ownership'],
+        'target-workspace-exists': [zh ? '目标工作区已存在，不能整本认领' : 'Target workspace already exists; whole-unit claim is not possible', 'target-workspace-exists'],
+        'read-only-unit-kind': [zh ? '这种单元只能只读' : 'This unit kind is read-only', 'read-only-unit-kind'],
+        'entry-not-found': [zh ? '原记录已不存在' : 'Original record not found', 'entry-not-found'],
+        'workspace-not-found': [zh ? '原工作区已不存在' : 'Original workspace not found', 'workspace-not-found'],
+        'unit-not-found': [zh ? '旧单元已不存在' : 'Legacy unit not found', 'unit-not-found'],
+        'source-unavailable': [zh ? '来源当前无法访问' : 'Source is unavailable', 'source-unavailable'],
+        'source-unsupported': [zh ? '这种来源暂不支持认领' : 'This source is not supported yet', 'source-unsupported'],
+        'source-claim-failed': [zh ? '来源写入失败' : 'Source write failed', 'source-claim-failed'],
+        'undo-preview-stale': [zh ? '撤销预览已陈旧，请重新生成' : 'Undo preview is stale; generate it again', 'undo-preview-stale'],
+        'undo-preview-expired': [zh ? '撤销预览已过期' : 'Undo preview expired', 'undo-preview-expired'],
+        'undo-preview-not-found': [zh ? '撤销预览不存在' : 'Undo preview not found', 'undo-preview-not-found'],
+        'batch-not-retryable': [zh ? '这个批次当前不能重试' : 'This batch cannot be retried now', 'batch-not-retryable'],
+        'evidence-conflict': [zh ? '证据冲突，不能自动认领' : 'Conflicting evidence; cannot be auto-claimed', 'evidence-conflict'],
+        'mixed-owner': [zh ? '归属混合，只能只读' : 'Mixed ownership; read-only', 'mixed-owner'],
+        'record-changed': [zh ? '记录已变化，请重新预览' : 'Record changed; preview again', 'record-changed'],
+        'preview-expired': [zh ? '预览已过期，请重新预览' : 'Preview expired; preview again', 'preview-expired'],
+        'preview-stale': [zh ? '预览已陈旧，请重新预览' : 'Preview is stale; preview again', 'preview-stale'],
+        'directory-changed': [zh ? '目标目录已变化，请重新预览' : 'Target directory changed; preview again', 'directory-changed'],
+        'target-archived': [zh ? '目标鱼已归档' : 'Target fish is archived', 'target-archived'],
+        'not-claimable': [zh ? '不可认领' : 'Not claimable', 'not-claimable'],
+        'unsupported': [zh ? '暂不支持该来源' : 'Source not supported yet', 'unsupported'],
+        'legacy-ownerless-read-only': [zh ? '旧无主记录只读，不能认领' : 'Legacy ownerless record is read-only', 'legacy-ownerless-read-only'],
+        'edited-after-claim': [zh ? '认领后被独立修改过' : 'Independently edited after the claim', 'edited-after-claim'],
+        'edited-after-import': [zh ? '导入后被独立修改过' : 'Independently edited after import', 'edited-after-import'],
+        'deleted-after-claim': [zh ? '认领后已被删除' : 'Deleted after the claim', 'deleted-after-claim'],
+        'binding-changed': [zh ? '绑定已变化，请重新预览' : 'Binding changed; preview again', 'binding-changed'],
+        'record-changed-after-claim': [zh ? '认领后记录再次变化' : 'Record changed after the claim', 'record-changed-after-claim'],
+      };
+      if (map[value]) return map[value][0];
+      return value;
+    }
+
+    function soulheartLegacyBatchStatus(status, lang) {
+      const value = String(status ?? '');
+      const zh = lang === 'zh';
+      const map = {
+        previewed: [zh ? '已预览（未写入）' : 'Previewed (not written)', 'previewed'],
+        applying: [zh ? '正在写入' : 'Applying', 'applying'],
+        applied: [zh ? '已完成' : 'Applied', 'applied'],
+        partial: [zh ? '部分完成' : 'Partially applied', 'partial'],
+        failed: [zh ? '失败（未写入或未完成）' : 'Failed', 'failed'],
+        interrupted: [zh ? '中断，可重试' : 'Interrupted; retry available', 'interrupted'],
+        undone: [zh ? '已撤销' : 'Undone', 'undone'],
+        'partially-undone': [zh ? '部分撤销' : 'Partially undone', 'partially-undone'],
+        'undo-blocked': [zh ? '撤销受阻' : 'Undo blocked', 'undo-blocked'],
+        'undo-previewed': [zh ? '撤销预览已生成（尚未撤销）' : 'Undo preview ready (not undone yet)', 'undo-previewed'],
+      };
+      return map[value] ? map[value][0] : (value || (zh ? '未知状态' : 'Unknown state'));
+    }
+
+    function soulheartLegacyFieldDisposition(value, lang) {
+      const key = String(value ?? '');
+      const zh = lang === 'zh';
+      const map = {
+        preserved: [zh ? '原值保留' : 'Preserved as-is', 'preserved'],
+        converted: [zh ? '已转换' : 'Converted', 'converted'],
+        'metadata-only': [zh ? '只存元数据' : 'Metadata only', 'metadata-only'],
+        metadata: [zh ? '只存元数据' : 'Metadata only', 'metadata-only'],
+        missing: [zh ? '缺失' : 'Missing', 'missing'],
+      };
+      return map[key] ? map[key][0] : key;
+    }
+
+    function soulheartLegacyUnit(raw, index) {
+      const value = raw && typeof raw === 'object' ? raw : {};
+      const workspace = value.workspace && typeof value.workspace === 'object' ? value.workspace : {};
+      const source = value.source ?? value.sourceId ?? value.moduleSource ?? value.origin ?? 'unknown';
+      const moduleName = value.module ?? value.moduleId ?? null;
+      const oldTimeRaw = value.oldTime ?? value.legacyTime ?? value.occurredAt ?? value.occurred_at ?? value.createdAt ?? value.created_at ?? value.ts ?? value.time ?? null;
+      const oldTime = oldTimeRaw && typeof oldTimeRaw === 'object' && !Array.isArray(oldTimeRaw)
+        ? (oldTimeRaw.value ?? oldTimeRaw.at ?? oldTimeRaw.iso ?? null) : oldTimeRaw;
+      const oldTimeField = oldTimeRaw && typeof oldTimeRaw === 'object' && !Array.isArray(oldTimeRaw)
+        ? (oldTimeRaw.field ?? oldTimeRaw.kind ?? null) : null;
+      const unitId = String(value.unitId ?? value.id ?? value.key ?? value.legacyId ?? `unit-${index}`);
+      return {
+        unitId,
+        source: String(source),
+        module: moduleName === null || moduleName === undefined ? null : String(moduleName),
+        workspaceId: value.workspaceId ?? value.workspace_id ?? workspace.id ?? workspace.workspaceId ?? null,
+        workspaceName: value.workspaceName ?? value.workspace_name ?? workspace.name ?? workspace.title ?? null,
+        summary: value.summary ?? value.title ?? value.label ?? value.excerpt ?? value.unitKind ?? value.kind ?? null,
+        oldTime,
+        oldTimeField,
+        oldId: value.oldId ?? value.legacyId ?? value.old_id ?? value.recordId ?? value.refId ?? value.id ?? (Array.isArray(value.refIds) && value.refIds.length ? value.refIds.join(', ') : unitId),
+        ownerStatus: value.ownerStatus ?? value.ownershipStatus ?? value.ownership ?? value.status ?? null,
+        claimable: value.claimable === true ? true : value.claimable === false ? false : undefined,
+        readOnly: value.readOnly === true,
+        reason: value.reason ?? value.readOnlyReason ?? value.claimReason ?? value.skipReason ?? null,
+        conflict: value.conflict === true || (Array.isArray(value.conflicts) && value.conflicts.length > 0),
+        deferred: value.deferred === true,
+        unitKind: value.unitKind ?? null,
+        originalAudience: value.originalAudience ?? value.audience ?? null,
+        raw: value,
+      };
+    }
+
+    function soulheartLegacyCanClaim(unit) {
+      if (unit.claimable === true) return true;
+      if (unit.claimable === false) return false;
+      return unit.readOnly !== true && unit.conflict !== true && !unit.reason;
+    }
+
+    function LegacyClaimSection({ lang, call, data, onRefresh }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      const directory = data?.consoleDirectory ?? null;
+      const individuals = (Array.isArray(directory?.individuals) ? directory.individuals : []).filter((entry) => entry && entry.status !== 'archived');
+      const [sources, setSources] = React.useState(null);
+      const [sourcesError, setSourcesError] = React.useState('');
+      const [sourcesCode, setSourcesCode] = React.useState('');
+      const [units, setUnits] = React.useState([]);
+      const [unitsError, setUnitsError] = React.useState('');
+      const [unitsCode, setUnitsCode] = React.useState('');
+      const [batches, setBatches] = React.useState([]);
+      const [batchesError, setBatchesError] = React.useState('');
+      const [batchesCode, setBatchesCode] = React.useState('');
+      const [knownWorkspaces, setKnownWorkspaces] = React.useState([]);
+      const [knownModules, setKnownModules] = React.useState([]);
+      const [filters, setFilters] = React.useState({ source: '', workspaceId: '', module: '', oldTimeFrom: '', oldTimeTo: '', ownerStatus: '' });
+      const [selectedIds, setSelectedIds] = React.useState([]);
+      const [targetId, setTargetId] = React.useState('');
+      const [detail, setDetail] = React.useState(null);
+      const [detailError, setDetailError] = React.useState('');
+      const [detailCode, setDetailCode] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [previewError, setPreviewError] = React.useState('');
+      const [previewCode, setPreviewCode] = React.useState('');
+      const [repreviewNeeded, setRepreviewNeeded] = React.useState(false);
+      const [undoPreview, setUndoPreview] = React.useState(null);
+      const [undoError, setUndoError] = React.useState('');
+      const [undoCode, setUndoCode] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [errorCode, setErrorCode] = React.useState('');
+      const [message, setMessage] = React.useState('');
+      const loadedRef = React.useRef(false);
+
+      function mergeOptions(previous, incoming) {
+        const map = new Map();
+        for (const item of [...previous, ...incoming]) {
+          if (!item || !item.id) continue;
+          map.set(item.id, item.label || item.id);
+        }
+        return [...map.entries()].map(([id, label]) => ({ id, label }));
+      }
+      async function loadSources() {
+        setSourcesError(''); setSourcesCode('');
+        try {
+          const value = await call('legacyClaim.sources', {});
+          if (!value || typeof value !== 'object') {
+            setSources([]); setSourcesCode('unrecognized-response');
+            setSourcesError(L('Host 返回了无法识别的来源响应；没有报告为成功。', 'The Host returned an unrecognized source response; nothing is reported as successful.'));
+            return;
+          }
+          if (value.ok === false) {
+            const code = value.code || 'sources-unavailable';
+            setSources([]); setSourcesCode(String(code));
+            setSourcesError(soulheartCompatibleNotice(code, lang) || L('无法读取来源状态', 'Could not read source states'));
+            return;
+          }
+          const list = soulheartCollection(value.sources ?? value.items ?? value, ['sources', 'items']);
+          setSources(list);
+          const workspaceOptions = list.map((entry) => ({ id: entry?.workspaceId, label: entry?.workspaceName || entry?.workspaceId })).filter((entry) => entry.id);
+          setKnownWorkspaces((previous) => mergeOptions(previous, workspaceOptions));
+        } catch (err) {
+          setSources([]);
+          setSourcesError(soulheartErrorText(err, lang));
+          setSourcesCode('transport');
+        }
+      }
+      async function loadUnits(override) {
+        const active = override || filters;
+        const payload = {};
+        if (active.source) payload.source = active.source;
+        if (active.workspaceId) payload.workspaceId = active.workspaceId;
+        if (active.module) payload.module = active.module;
+        if (active.oldTimeFrom) payload.oldTimeFrom = active.oldTimeFrom;
+        if (active.oldTimeTo) payload.oldTimeTo = active.oldTimeTo;
+        if (active.ownerStatus) payload.ownerStatus = active.ownerStatus;
+        setUnitsError(''); setUnitsCode('');
+        try {
+          const value = await call('legacyClaim.candidates', payload);
+          if (!value || typeof value !== 'object') {
+            setUnits([]); setUnitsCode('unrecognized-response');
+            setUnitsError(L('Host 返回了无法识别的列表响应；没有报告为成功。', 'The Host returned an unrecognized list response; nothing is reported as successful.'));
+            return;
+          }
+          if (value.ok === false) {
+            const code = value.code || 'candidates-unavailable';
+            setUnits([]); setUnitsCode(String(code));
+            setUnitsError(soulheartCompatibleNotice(code, lang) || L('无法读取待确认资料', 'Could not read unclaimed data'));
+            return;
+          }
+          const list = soulheartCollection(value.candidates ?? value.units ?? value.items ?? value, ['candidates', 'units', 'items']).map(soulheartLegacyUnit).filter((unit) => unit.unitId);
+          setUnits(list);
+          setSelectedIds((previous) => previous.filter((id) => list.some((unit) => unit.unitId === id)));
+          setKnownWorkspaces((previous) => mergeOptions(previous, list.map((unit) => ({ id: unit.workspaceId, label: unit.workspaceName || unit.workspaceId })).filter((entry) => entry.id)));
+          setKnownModules((previous) => mergeOptions(previous, list.map((unit) => ({ id: unit.module, label: unit.module })).filter((entry) => entry.id)));
+        } catch (err) {
+          setUnits([]);
+          setUnitsError(soulheartErrorText(err, lang));
+          setUnitsCode('transport');
+        }
+      }
+      async function loadBatches() {
+        setBatchesError(''); setBatchesCode('');
+        try {
+          const value = await call('legacyClaim.batches', { limit: 10 });
+          if (!value || typeof value !== 'object') {
+            setBatches([]); setBatchesCode('unrecognized-response');
+            setBatchesError(L('Host 返回了无法识别的批次响应；没有报告为成功。', 'The Host returned an unrecognized batch response; nothing is reported as successful.'));
+            return;
+          }
+          if (value.ok === false) {
+            const code = value.code || 'batches-unavailable';
+            setBatches([]); setBatchesCode(String(code));
+            setBatchesError(soulheartCompatibleNotice(code, lang) || L('无法读取批次历史', 'Could not read batch history'));
+            return;
+          }
+          setBatches(soulheartCollection(value.batches ?? value.items ?? value, ['batches', 'items']));
+        } catch (err) {
+          setBatches([]);
+          setBatchesError(soulheartErrorText(err, lang));
+          setBatchesCode('transport');
+        }
+      }
+      async function loadAll() {
+        if (typeof call !== 'function') return;
+        await Promise.allSettled([loadSources(), loadUnits(), loadBatches()]);
+      }
+      React.useEffect(() => {
+        if (loadedRef.current) return;
+        loadedRef.current = true;
+        void loadAll();
+      }, [call, data?.fetchedAt]);
+
+      if (typeof call !== 'function') return null;
+
+      function errorBlock(text, code, extra = {}) {
+        if (!text) return null;
+        return h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', ...extra }, text, code ? h('span', { className: 'soulheart-advanced-only' }, ` (${code})`) : null);
+      }
+      async function runWork(work) {
+        if (busy) return;
+        setBusy(true); setError(''); setErrorCode(''); setMessage('');
+        try {
+          const note = await work();
+          if (typeof note === 'string' && note) setMessage(note);
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) {
+          setError(soulheartErrorText(err, lang)); setErrorCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function loadDetail(unitId) {
+        setDetailError(''); setDetailCode('');
+        try {
+          const value = await call('legacyClaim.detail', { unitId });
+          if (!value || value.ok === false) {
+            const code = value?.code || 'detail-unavailable';
+            setDetail(null); setDetailCode(code);
+            setDetailError(soulheartCompatibleNotice(code, lang) || L('无法读取这个单元的详情', 'Could not read this unit’s details'));
+            return;
+          }
+          setDetail({ unitId, value });
+        } catch (err) {
+          setDetail(null); setDetailError(soulheartErrorText(err, lang)); setDetailCode('transport');
+        }
+      }
+      function targetPayload() {
+        const fish = individuals.find((item) => item.individualId === targetId) || null;
+        return fish ? { individualId: fish.individualId, ...(fish.label ? { label: fish.label } : {}) } : { individualId: targetId };
+      }
+      async function runPreview(ids) {
+        if (busy) return;
+        setPreviewError(''); setPreviewCode('');
+        const useIds = Array.isArray(ids) && ids.length > 0 ? ids : selectedIds;
+        if (!targetId) { setPreviewError(L('请先选择目标鱼。', 'Choose the target fish first.')); setPreviewCode('target-required'); return; }
+        if (useIds.length === 0) { setPreviewError(L('请先勾选或选择一条记录。', 'Select at least one record first.')); setPreviewCode('units-required'); return; }
+        setBusy(true);
+        try {
+          const value = await call('legacyClaim.preview', { target: targetPayload(), units: useIds });
+          if (!value || typeof value !== 'object') {
+            setPreview(null); setPreviewCode('unrecognized-response');
+            setPreviewError(L('Host 返回了无法识别的预览响应；没有报告为成功。', 'The Host returned an unrecognized preview response; nothing is reported as successful.'));
+            return;
+          }
+          if (value.ok === false) {
+            const code = value.code || 'preview-failed';
+            setPreview(null); setPreviewCode(String(code));
+            setPreviewError(soulheartCompatibleNotice(code, lang) || L('无法生成预览', 'Could not build the preview'));
+            return;
+          }
+          setPreview({ ...value, requestedUnits: useIds });
+          setRepreviewNeeded(false);
+        } catch (err) {
+          setPreview(null); setPreviewError(soulheartErrorText(err, lang)); setPreviewCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function confirmClaim() {
+        if (busy || !preview) return;
+        await runWork(async () => {
+          const value = await call('legacyClaim.apply', {
+            previewId: preview.previewId, confirmationToken: preview.confirmationToken,
+            operationId: `ui-legacy-claim-${soulheartElementId(preview.previewId)}`, confirm: true,
+          });
+          if (!value || value.ok === false) {
+            const code = value?.code || 'apply-failed';
+            setError(soulheartCompatibleNotice(code, lang) || L('认领未完成；没有把未完成的项报告为成功。', 'The claim did not complete; unfinished items are not reported as successful.'));
+            setErrorCode(String(code));
+            if (['preview-stale', 'preview-expired', 'directory-changed', 'record-changed', 'binding-changed', 'preview-scope-changed', 'target-archived', 'no-claimable-units', 'already-owned', 'preview-not-found'].includes(code) || value?.requiresRepreview === true) {
+              setRepreviewNeeded(true);
+              setPreview(null);
+              setPreviewError(L('目标、绑定或记录已变化，请重新预览；旧预览不会应用。', 'The target, binding or record changed; preview again. The old preview will not be applied.'));
+              setPreviewCode(String(code));
+            }
+            return null;
+          }
+          setPreview(null); setSelectedIds([]); setRepreviewNeeded(false);
+          setDetail(null);
+          await loadAll();
+          const counts = value.counts && typeof value.counts === 'object' ? value.counts : {};
+          const claimed = Number.isInteger(counts.claimed) ? counts.claimed : null;
+          const conflictAndSkipped = (Number.isInteger(counts.conflict) ? counts.conflict : 0) + (Number.isInteger(counts.skipped) ? counts.skipped : 0);
+          const failed = Number.isInteger(counts.failed) ? counts.failed : 0;
+          const status = value.status || 'applied';
+          if (status === 'partial') {
+            return L(`部分完成：成功 ${claimed ?? '—'} 项，冲突/跳过 ${conflictAndSkipped} 项，失败 ${failed} 项；完成项可撤销，未完成项未写入或保持原样。`, `Partially applied: ${claimed ?? '—'} claimed, ${conflictAndSkipped} conflict/skipped, ${failed} failed; completed items can be undone and unfinished items were not written or left unchanged.`);
+          }
+          if (status === 'failed' || value.applied === false) {
+            setError(L('认领没有成功写入任何项；请查看批次历史。', 'The claim did not write any item; check the batch history.'));
+            setErrorCode(String(status));
+            return null;
+          }
+          return L('已确认并回读：只认领了无主资料；没有新增授权、改变受众、启用注入或新增任务。', 'Confirmed and read back: only unowned records were claimed; no grant, audience, injection or task changed.');
+        });
+      }
+      async function cancelClaimPreview() {
+        setPreview(null); setPreviewError(''); setPreviewCode(''); setRepreviewNeeded(false);
+        setMessage(L('已取消预览（不写入）。', 'Preview cancelled (nothing written).'));
+        setError(''); setErrorCode('');
+      }
+      async function deferSelected() {
+        if (busy) return;
+        if (selectedIds.length === 0) { setError(L('请先勾选要暂不处理的记录。', 'Select the records to defer first.')); setErrorCode('units-required'); return; }
+        await runWork(async () => {
+          const value = await call('legacyClaim.defer', { unitIds: selectedIds, ...(targetId ? { target: targetPayload() } : {}) });
+          if (!value || value.ok === false) {
+            const code = value?.code || 'defer-failed';
+            setError(soulheartCompatibleNotice(code, lang) || L('暂不处理未完成', 'Deferring did not complete')); setErrorCode(String(code));
+            return null;
+          }
+          setPreview(null); setSelectedIds([]);
+          await loadAll();
+          return L('已标记为暂不处理：不写入任何业务数据，记录稍后仍可再处理。', 'Marked as deferred: no business data was written and the records can be handled later.');
+        });
+      }
+      async function retryBatch(batchId) {
+        await runWork(async () => {
+          const value = await call('legacyClaim.retry', { batchId, confirm: true });
+          if (!value || value.ok === false) {
+            const code = value?.code || 'retry-failed';
+            setError(soulheartCompatibleNotice(code, lang) || L('重试未完成', 'Retry did not complete')); setErrorCode(String(code));
+            return null;
+          }
+          await loadAll();
+          return L('已按批次步骤重试；已写入的步骤不会重复写入。', 'Retried the batch steps; already written steps are not written again.');
+        });
+      }
+      async function previewUndo(batchId) {
+        setUndoError(''); setUndoCode('');
+        setBusy(true);
+        try {
+          const value = await call('legacyClaim.undoPreview', { batchId });
+          if (!value || value.ok === false) {
+            const code = value?.code || 'undo-preview-failed';
+            setUndoPreview(null); setUndoCode(String(code));
+            setUndoError(soulheartCompatibleNotice(code, lang) || L('无法生成撤销预览', 'Could not build the undo preview'));
+            return;
+          }
+          setUndoPreview({ batchId, value });
+        } catch (err) {
+          setUndoPreview(null); setUndoError(soulheartErrorText(err, lang)); setUndoCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function confirmUndo(batchId) {
+        if (busy || !undoPreview || undoPreview.batchId !== batchId) return;
+        const value = undoPreview.value || {};
+        await runWork(async () => {
+          const applied = await call('legacyClaim.undoApply', {
+            batchId,
+            undoPreviewId: value.undoPreviewId ?? value.previewId ?? value.id ?? null,
+            undoConfirmationToken: value.undoConfirmationToken ?? value.confirmationToken ?? null,
+            confirm: true,
+          });
+          if (!applied || applied.ok === false) {
+            const code = applied?.code || 'undo-failed';
+            setError(soulheartCompatibleNotice(code, lang) || L('撤销未完成；受阻项会保留并说明原因。', 'Undo did not complete; blocked items are kept with reasons.')); setErrorCode(String(code));
+            return null;
+          }
+          setUndoPreview(null);
+          await loadAll();
+          return L('已确认撤销：只处理本批仍可逆的项目；之后被单独改过、改绑或删除的项会保留并说明原因。', 'Undo confirmed: only this batch’s still-reversible items were handled; items edited, rebound or deleted afterwards are kept with reasons.');
+        });
+      }
+      function batchCountsText(counts) {
+        if (!counts || typeof counts !== 'object') return '';
+        const success = counts.success ?? counts.applied ?? counts.claimed ?? null;
+        const conflict = counts.conflict ?? counts.conflicts ?? counts.skipped ?? null;
+        const unprocessed = counts.unprocessed ?? counts.pending ?? counts.failed ?? null;
+        const parts = [];
+        if (Number.isInteger(success)) parts.push(`${L('成功', 'applied')} ${success}`);
+        if (Number.isInteger(conflict)) parts.push(`${L('冲突/跳过', 'conflict/skipped')} ${conflict}`);
+        if (Number.isInteger(unprocessed)) parts.push(`${L('未处理', 'unprocessed')} ${unprocessed}`);
+        return parts.join(' · ');
+      }
+      function fieldsOf(value) {
+        if (!value || typeof value !== 'object') return [];
+        for (const scope of [value, value.detail, value.unit, value.preview]) {
+          if (!scope || typeof scope !== 'object') continue;
+          for (const key of ['fieldMapping', 'fields', 'mapping', 'fieldsMapping']) {
+            const candidate = scope[key];
+            if (Array.isArray(candidate)) return candidate;
+            if (candidate && typeof candidate === 'object') {
+              return Object.entries(candidate).map(([field, entry]) => (entry && typeof entry === 'object' ? { field, ...entry } : { field, status: entry }));
+            }
+          }
+        }
+        return [];
+      }
+      function renderFields(value) {
+        const fields = fieldsOf(value);
+        if (fields.length === 0) return null;
+        return h('div', { className: 'soulheart-claim-table soulheart-advanced-only' },
+          h('h5', { className: 'soulheart-source-title' }, L('字段对照', 'Field mapping')),
+          h('ul', { className: 'soulheart-list' }, ...fields.map((entry, index) => {
+            const field = entry?.field ?? entry?.name ?? entry?.key ?? `field-${index}`;
+            const disposition = entry?.disposition ?? entry?.status ?? entry?.mapping ?? '';
+            const note = entry?.note ?? entry?.reason ?? '';
+            return h('li', { key: `${field}-${index}` }, `${field}: ${soulheartLegacyFieldDisposition(disposition, lang)}${note ? ` · ${soulheartLocalized(note, lang, '')}` : ''}`);
+          })));
+      }
+      function renderEffects(value) {
+        const effects = value?.effects && typeof value.effects === 'object' ? value.effects : null;
+        const flags = effects ? ['authorizationGranted', 'audienceChanged', 'tasksChanged', 'autoInject'].filter((key) => effects[key] === true) : [];
+        return h('div', null,
+          h('p', { className: 'soulheart-source-copy' }, L('写入影响：只新增归属，不改授权、不改受众、不改任务、不开启自动注入。', 'Write impact: ownership only — no grant, audience, task or automatic injection is changed.')),
+          flags.length > 0 ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L(`注意：Host 的预览声称还会改变 ${flags.join(' / ')}；请停止并核对后再确认。`, `Note: the Host preview claims additional changes (${flags.join(' / ')}); stop and review before confirming.`)) : null,
+          effects ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, JSON.stringify(effects)) : null);
+      }
+
+      const sourceList = Array.isArray(sources) ? sources : [];
+      const interfaceMissing = Boolean(sourcesError && sourceList.length === 0 && /尚未提供|does not provide|not provided|unknown method|尚未接线/i.test(sourcesError));
+      const title = h('div', { className: 'soulheart-section-head' },
+        h('h3', { className: 'soulheart-section-title' }, L('待确认资料', 'Unclaimed legacy data')),
+        h('p', { className: 'soulheart-section-sub' }, L('只认领没有归属的旧记录。认领只新增归属，不新增授权、不改受众、不启用自动注入或定时任务；旧文件与旧时间保留。仅负责人可见。', 'Claim only records that have no owner. A claim adds ownership only: it grants nothing, changes no audience, and enables no injection or scheduled task. Original files and old times are kept. Owner only.')));
+      if (interfaceMissing) {
+        return h('section', { className: 'soulheart-list-card', id: 'soulheart-legacy-claim', style: { marginTop: '12px' } },
+          title,
+          errorBlock(sourcesError, sourcesCode, { id: 'soulheart-legacy-claim-error' }),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-retry', className: 'soulheart-button', disabled: busy, onClick: () => void loadAll() }, L('重试读取', 'Retry reading'))));
+      }
+      const sourceOptions = mergeOptions([], sourceList.map((entry, index) => ({ id: entry?.source ?? entry?.id ?? `source-${index}`, label: soulheartLegacySourceName(entry?.source ?? entry?.id ?? 'unknown', lang) })));
+      const previewItems = preview ? soulheartCollection(preview.units ?? preview.items, ['units', 'items', 'candidates']) : [];
+      const previewDetailById = new Map();
+      if (preview && preview.preview && Array.isArray(preview.preview.units)) {
+        for (const unit of preview.preview.units) if (unit && typeof unit.unitId === 'string') previewDetailById.set(unit.unitId, unit);
+      }
+      const previewTarget = preview?.target?.individualId ?? preview?.target?.fishId ?? targetId;
+      return h('section', { className: 'soulheart-list-card', id: 'soulheart-legacy-claim', style: { marginTop: '12px' } },
+        title,
+        errorBlock(error, errorCode, { id: 'soulheart-legacy-claim-error' }),
+        message ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', id: 'soulheart-legacy-claim-message' }, message) : null,
+        h('div', { className: 'soulheart-list-card soulheart-claim-card', id: 'soulheart-legacy-claim-sources' },
+          h('h4', { className: 'soulheart-list-title' }, L('来源状态', 'Source states')),
+          errorBlock(sourcesError, sourcesCode, { id: 'soulheart-legacy-claim-sources-error' }),
+          sourceList.length === 0
+            ? h('p', { className: 'soulheart-source-footnote' }, sources === null ? L('正在读取来源状态…', 'Reading source states…') : L('没有可列出的来源。', 'No source to list.'))
+            : h('ul', { className: 'soulheart-list' }, ...sourceList.map((entry, index) => {
+              const rawSource = entry?.source ?? entry?.id ?? `source-${index}`;
+              const status = entry?.status ?? entry?.state ?? 'unknown';
+              const count = Number.isInteger(entry?.count) ? entry.count : (Number.isInteger(entry?.unitCount) ? entry.unitCount : null);
+              const sourceLabel = soulheartLocalized(entry?.label, lang, '') || soulheartLegacySourceName(rawSource, lang);
+              return h('li', { key: String(rawSource) },
+                `${sourceLabel} · ${soulheartLegacySourceStatus(status, lang)}${count !== null ? ` · ${count} ${L('项', 'item(s)')}` : ''}${Number.isInteger(entry?.claimableCount) ? ` · ${L('可认领', 'claimable')} ${entry.claimableCount}` : ''}`,
+                h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${rawSource}${entry?.code ? ` · ${entry.code}` : ''}${entry?.module ? ` · ${entry.module}` : ''}${entry?.capability ? ` · ${entry.capability}` : ''}${entry?.workspaceScope ? ` · ${entry.workspaceScope}` : ''}`));
+            })),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-refresh', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void loadAll() }, L('刷新来源、列表与批次', 'Refresh sources, list and batches')))),
+        h('div', { className: 'soulheart-claim-filters', id: 'soulheart-legacy-claim-filters' },
+          h('div', null, h('label', { htmlFor: 'soulheart-legacy-claim-filter-source' }, L('来源', 'Source')),
+            h('select', { id: 'soulheart-legacy-claim-filter-source', value: filters.source, disabled: busy, onChange: (event) => setFilters({ ...filters, source: event.target.value, module: '' }) },
+              h('option', { value: '' }, L('全部来源', 'All sources')),
+              ...sourceOptions.map((option) => h('option', { key: option.id, value: option.id }, option.label)))),
+          h('div', null, h('label', { htmlFor: 'soulheart-legacy-claim-filter-workspace' }, L('工作区', 'Workspace')),
+            h('select', { id: 'soulheart-legacy-claim-filter-workspace', value: filters.workspaceId, disabled: busy, onChange: (event) => setFilters({ ...filters, workspaceId: event.target.value }) },
+              h('option', { value: '' }, L('全部工作区', 'All workspaces')),
+              ...knownWorkspaces.map((option) => h('option', { key: option.id, value: option.id }, option.label)))),
+          h('div', { className: 'soulheart-advanced-only' }, h('label', { htmlFor: 'soulheart-legacy-claim-filter-module' }, L('模块（专业）', 'Module (pro)')),
+            h('select', { id: 'soulheart-legacy-claim-filter-module', value: filters.module, disabled: busy, onChange: (event) => setFilters({ ...filters, module: event.target.value, source: '' }) },
+              h('option', { value: '' }, L('全部模块', 'All modules')),
+              ...knownModules.map((option) => h('option', { key: option.id, value: option.id }, option.label)))),
+          h('div', null, h('label', { htmlFor: 'soulheart-legacy-claim-filter-from' }, L('旧时间（起）', 'Old time from')),
+            h('input', { id: 'soulheart-legacy-claim-filter-from', type: 'date', value: filters.oldTimeFrom, disabled: busy, onChange: (event) => setFilters({ ...filters, oldTimeFrom: event.target.value }) })),
+          h('div', null, h('label', { htmlFor: 'soulheart-legacy-claim-filter-to' }, L('旧时间（止）', 'Old time to')),
+            h('input', { id: 'soulheart-legacy-claim-filter-to', type: 'date', value: filters.oldTimeTo, disabled: busy, onChange: (event) => setFilters({ ...filters, oldTimeTo: event.target.value }) })),
+          h('div', null, h('label', { htmlFor: 'soulheart-legacy-claim-filter-owner' }, L('归属状态', 'Ownership state')),
+            h('select', { id: 'soulheart-legacy-claim-filter-owner', value: filters.ownerStatus, disabled: busy, onChange: (event) => setFilters({ ...filters, ownerStatus: event.target.value }) },
+              h('option', { value: '' }, L('全部归属状态', 'All ownership states')),
+              h('option', { value: 'ownerless' }, L('无主', 'Unowned')),
+              h('option', { value: 'mixed' }, L('混合归属', 'Mixed ownership')),
+              h('option', { value: 'incomplete' }, L('归属不完整', 'Incomplete ownership')),
+              h('option', { value: 'read-only' }, L('只读单元', 'Read-only unit')))),
+          h('div', { style: { alignSelf: 'end' } },
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-filter-apply', className: 'soulheart-button', disabled: busy, onClick: () => void loadUnits() }, L('应用筛选', 'Apply filters')))),
+        h('div', { className: 'soulheart-claim-card', id: 'soulheart-legacy-claim-target-block', style: { marginTop: '12px' } },
+          h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-legacy-claim-target' }, L('目标鱼（认领给谁）', 'Target fish (who gets the claim)')),
+          h('select', { id: 'soulheart-legacy-claim-target', className: 'soulheart-input', value: targetId, disabled: busy, onChange: (event) => { setTargetId(event.target.value); setPreview(null); } },
+            h('option', { value: '' }, individuals.length > 0 ? L('选择目标鱼…', 'Choose target fish…') : L('暂无可选的鱼（先到总控台个体与渠道创建）', 'No fish available (create one in Control centre first)')),
+            ...individuals.map((fish) => h('option', { key: fish.individualId, value: fish.individualId }, individualDisplay417(fish, lang)))),
+          h('p', { className: 'soulheart-source-footnote' }, L('认领不新增授权、不放宽受众、不启用注入或定时任务；原记录正文、旧时间与旧 ID 保留。', 'A claim adds no grant, widens no audience and enables no injection or scheduled task; original text, old time and old id are kept.'))),
+        errorBlock(unitsError, unitsCode, { id: 'soulheart-legacy-claim-units-error' }),
+        units.length === 0
+          ? h('p', { className: 'soulheart-source-footnote', id: 'soulheart-legacy-claim-empty' }, unitsError ? '' : L('当前筛选下没有待确认资料。', 'No unclaimed data under these filters.'))
+          : h('ul', { className: 'soulheart-list', id: 'soulheart-legacy-claim-units' }, ...units.map((unit) => {
+            const canClaim = soulheartLegacyCanClaim(unit);
+            const checked = selectedIds.includes(unit.unitId);
+            const safe = soulheartElementId(unit.unitId);
+            return h('li', { key: unit.unitId, className: 'soulheart-claim-unit' },
+              h('div', { className: 'soulheart-claim-row' },
+                h('label', { className: 'soulheart-check-row' },
+                  h('input', { id: `soulheart-legacy-claim-unit-${safe}`, type: 'checkbox', checked, disabled: busy || !canClaim, onChange: (event) => { setSelectedIds((previous) => event.target.checked ? [...new Set([...previous, unit.unitId])] : previous.filter((id) => id !== unit.unitId)); setPreview(null); } }),
+                  h('span', null, unit.summary || L('未命名旧单元', 'Unnamed legacy unit'))),
+                h('span', { className: 'soulheart-pill' }, soulheartLegacyOwnerStatus(unit.ownerStatus, lang))),
+              h('p', { className: 'soulheart-source-copy' }, `${soulheartLegacySourceName(unit.source, lang)} · ${unit.workspaceName || unit.workspaceId || L('未知工作区', 'unknown workspace')} · ${L('旧时间', 'Old time')}: ${unit.oldTime ? formatDateTime(unit.oldTime, lang) : L('缺失', 'missing')}${unit.oldId ? ` · ${L('旧 ID', 'Old id')}: ${unit.oldId}` : ''}`),
+              unit.module ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${L('模块', 'Module')}: ${unit.module}${unit.unitKind ? ` · ${L('单元类型', 'Unit kind')}: ${unit.unitKind}` : ''}${unit.oldTimeField ? ` · ${L('旧时间字段', 'Old time field')}: ${unit.oldTimeField}` : ''}`) : null,
+              h('p', { className: 'soulheart-source-footnote' }, `${canClaim ? L('可认领', 'Claimable') : L('只读', 'Read only')}${!canClaim && unit.reason ? ` · ${soulheartLegacyReason(unit.reason, lang)}` : ''}${unit.deferred ? ` · ${L('已暂缓', 'Deferred')}` : ''}`),
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `soulheart-legacy-claim-detail-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void loadDetail(unit.unitId) }, L('查看详情', 'Details')),
+                h('button', { type: 'button', id: `soulheart-legacy-claim-preview-one-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || !canClaim, onClick: () => { setSelectedIds([unit.unitId]); void runPreview([unit.unitId]); } }, L('预览此条', 'Preview this item'))),
+              detail && detail.unitId === unit.unitId ? h('div', { className: 'soulheart-claim-detail', id: 'soulheart-legacy-claim-detail' },
+                h('p', { className: 'soulheart-source-copy' }, L('详情只读；不会认领或改动记录。', 'Details are read-only; nothing is claimed or changed.')),
+                h('p', { className: 'soulheart-source-copy' }, detail.value?.unit && typeof detail.value.unit === 'object'
+                  ? `${detail.value.unit.title || detail.value.unit.summary || L('旧单元', 'Legacy unit')} · ${soulheartLegacyOwnerStatus(detail.value.unit.ownerStatus, lang)} · ${detail.value.unit.claimable === true ? L('可认领', 'Claimable') : L('只读', 'Read only')}${detail.value.unit.reason ? ` · ${soulheartLegacyReason(detail.value.unit.reason, lang)}` : ''}`
+                  : soulheartLocalized(detail.value?.detail ?? detail.value?.summary ?? detail.value?.title ?? '', lang, L('已读取详情。', 'Details loaded.'))),
+                errorBlock(detailError, detailCode),
+                renderFields(detail.value),
+                h('details', { className: 'soulheart-advanced-only' },
+                  h('summary', null, L('原始详情（专业）', 'Raw detail (pro)')),
+                  h('pre', { className: 'soulheart-guide-pre soulheart-claim-table' }, JSON.stringify(detail.value, null, 2).slice(0, 12000)))) : null);
+          })),
+        h('div', { className: 'soulheart-actions' },
+          h('button', { type: 'button', id: 'soulheart-legacy-claim-preview-selected', className: 'soulheart-button', disabled: busy || selectedIds.length === 0 || !targetId, onClick: () => void runPreview(selectedIds) }, L(`预览所选（${selectedIds.length} 项，同一目标）`, `Preview selected (${selectedIds.length}, same target)`)),
+          h('button', { type: 'button', id: 'soulheart-legacy-claim-clear-selection', className: 'soulheart-button soulheart-button-quiet', disabled: busy || selectedIds.length === 0, onClick: () => setSelectedIds([]) }, L('清空勾选', 'Clear selection'))),
+        h('div', { className: 'soulheart-actions' },
+          errorBlock(previewError, previewCode, { id: 'soulheart-legacy-claim-preview-error' })),
+        repreviewNeeded ? h('p', { className: 'soulheart-message', id: 'soulheart-legacy-claim-repreview-needed' }, L('记录或目标已变化：请重新预览，旧预览不会写入。', 'Records or the target changed: preview again; the old preview will not write.')) : null,
+        preview ? h('section', { className: 'soulheart-list-card soulheart-claim-card', id: 'soulheart-legacy-claim-preview-card', role: 'region', 'aria-label': L('待确认资料预览', 'Unclaimed-data preview'), style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('待确认预览（尚未写入）', 'Claim preview (nothing written yet)')),
+          h('p', { className: 'soulheart-source-copy' }, L(`目标鱼：${previewTarget ? individualDisplay417(individuals.find((fish) => fish.individualId === previewTarget), lang) : L('未指定', 'not specified')}${preview.target?.workspaceId || preview.target?.channelKey ? ` · 对话/渠道：${preview.target?.workspaceId || ''}${preview.target?.sessionId ? ` / ${preview.target.sessionId}` : ''}${preview.target?.channelKey ? ` · ${preview.target.channelKey}` : ''}` : ''}`, `Target fish: ${previewTarget ? individualDisplay417(individuals.find((fish) => fish.individualId === previewTarget), lang) : 'not specified'}${preview.target?.workspaceId || preview.target?.channelKey ? ` · conversation/channel: ${preview.target?.workspaceId || ''}${preview.target?.sessionId ? ` / ${preview.target.sessionId}` : ''}${preview.target?.channelKey ? ` · ${preview.target.channelKey}` : ''}` : ''}`)),
+          preview.source ? h('p', { className: 'soulheart-source-copy' }, L(`来源：${soulheartLegacySourceName(preview.source, lang)}`, `Source: ${soulheartLegacySourceName(preview.source, lang)}`)) : null,
+          preview.audience ? h('p', { className: 'soulheart-source-copy' }, L(`原受众：${Array.isArray(preview.audience) ? preview.audience.join(' / ') : String(preview.audience)}（保持不变）`, `Original audience: ${Array.isArray(preview.audience) ? preview.audience.join(' / ') : String(preview.audience)} (unchanged)`)) : null,
+          Array.isArray(preview.conflicts) && preview.conflicts.length > 0 ? h('div', { id: 'soulheart-legacy-claim-preview-conflicts' }, h('h5', { className: 'soulheart-source-title' }, L('冲突', 'Conflicts')),
+            h('ul', { className: 'soulheart-list' }, ...preview.conflicts.map((entry, index) => h('li', { key: index }, typeof entry === 'string' ? (soulheartLegacyReason(entry, lang) || entry) : `${soulheartLegacyReason(entry?.reason ?? entry?.code ?? '', lang) || entry?.reason || entry?.code || L('冲突', 'conflict')}${entry?.unitId ? ` · ${entry.unitId}` : ''}`)))) : null,
+          previewItems.length > 0 ? h('ul', { className: 'soulheart-list', id: 'soulheart-legacy-claim-preview-units' }, ...previewItems.map((item, index) => {
+            const unitId = String(item?.unitId ?? item?.id ?? `unit-${index}`);
+            const detailEntry = previewDetailById.get(unitId) || {};
+            const view = { ...item, ...detailEntry };
+            const unitInfo = units.find((entry) => entry.unitId === unitId) || null;
+            const claimable = view.claimable !== false && view.skip !== true && view.conflict !== true && view.status !== 'conflict' && view.status !== 'skip';
+            const reason = view.reason ?? view.readOnlyReason ?? view.code ?? '';
+            return h('li', { key: unitId, className: 'soulheart-claim-unit' },
+              h('div', { className: 'soulheart-source-copy' }, `${claimable ? L('可认领', 'Claimable') : L('不会认领', 'Will not be claimed')} · ${unitInfo?.summary || L('旧记录', 'Legacy record')}${reason ? ` · ${soulheartLegacyReason(reason, lang)}` : ''}`, h('span', { className: 'soulheart-advanced-only' }, ` · ${unitId}`)),
+              view.source ? h('div', { className: 'soulheart-source-copy' }, L(`来源：${soulheartLegacySourceName(view.source, lang)}`, `Source: ${soulheartLegacySourceName(view.source, lang)}`)) : null,
+              view.originalAudience ?? view.audience ? h('div', { className: 'soulheart-source-copy' }, L(`原受众：${Array.isArray(view.originalAudience ?? view.audience) ? (view.originalAudience ?? view.audience).join(' / ') : String(view.originalAudience ?? view.audience)}`, `Original audience: ${Array.isArray(view.originalAudience ?? view.audience) ? (view.originalAudience ?? view.audience).join(' / ') : String(view.originalAudience ?? view.audience)}`)) : null,
+              renderEffects(view),
+              h('div', { className: 'soulheart-source-footnote' }, L('撤销限制：撤销只撤本批仍可逆的归属；之后被单独编辑、删除、锁定或挂接的记录会保留并说明原因，原件永不删除。', 'Undo limits: undo only reverts this batch’s still-reversible ownership; records later edited, deleted, locked or attached are kept with reasons, and originals are never deleted.')),
+              view.undoLimits ? h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `undoLimits: ${JSON.stringify(view.undoLimits)}`) : null,
+              renderFields(view));
+          })) : h('p', { className: 'soulheart-source-footnote' }, L('响应没有逐单元明细；确认前请核对上面的目标与冲突。', 'The response has no per-unit detail; review the target and conflicts above before confirming.')),
+          preview.applyAllowed === false ? h('p', { className: 'soulheart-message', id: 'soulheart-legacy-claim-nothing-to-claim' }, L('这次预览没有可认领的单元；请核对冲突或只读原因后再重新预览。', 'No claimable unit in this preview; review the conflicts or read-only reasons and preview again.')) : null,
+          Number.isInteger(preview.claimableCount) || Number.isInteger(preview.conflictCount) ? h('p', { className: 'soulheart-source-footnote' }, L(`预览计数：可认领 ${preview.claimableCount ?? '—'}，冲突 ${preview.conflictCount ?? '—'}，跳过 ${preview.skipCount ?? '—'}。`, `Preview counts: claimable ${preview.claimableCount ?? '—'}, conflicts ${preview.conflictCount ?? '—'}, skipped ${preview.skipCount ?? '—'}.`)) : null,
+          h('p', { className: 'soulheart-source-footnote' }, L('字段对照（原值保留／已转换／只存元数据／缺失）与原始技术码只在专业模式显示。', 'Field mapping (preserved / converted / metadata only / missing) and raw technical codes are shown in Pro mode only.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-confirm', className: 'soulheart-button', disabled: busy || preview.blocked === true || preview.canApply === false || preview.applyAllowed === false, onClick: () => void confirmClaim() }, L('确认认领（只写归属）', 'Confirm claim (ownership only)')),
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: cancelClaimPreview }, L('取消（不写入）', 'Cancel (write nothing)')),
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-defer', className: 'soulheart-button soulheart-button-quiet', disabled: busy || selectedIds.length === 0, onClick: () => void deferSelected() }, L('暂不处理（不写入）', 'Not now (write nothing)')),
+            h('button', { type: 'button', id: 'soulheart-legacy-claim-repreview', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !targetId, onClick: () => void runPreview(preview.requestedUnits || selectedIds) }, L('重新预览', 'Preview again'))),
+          h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${preview.previewId || ''}${preview.expiresAtUtcMs ? ` · ${new Date(preview.expiresAtUtcMs).toISOString()}` : ''}${preview.blocked ? ' · blocked' : ''}`)) : null,
+        h('div', { className: 'soulheart-list-card soulheart-claim-card', id: 'soulheart-legacy-claim-batches', style: { marginTop: '12px' } },
+          h('h4', { className: 'soulheart-list-title' }, L('批次历史', 'Batch history')),
+          errorBlock(batchesError, batchesCode, { id: 'soulheart-legacy-claim-batches-error' }),
+          batches.length === 0
+            ? h('p', { className: 'soulheart-source-footnote' }, batchesError ? '' : L('还没有认领批次。', 'No claim batch yet.'))
+            : h('ul', { className: 'soulheart-list', id: 'soulheart-legacy-claim-batch-list' }, ...batches.map((batch, index) => {
+              const batchId = String(batch?.batchId ?? batch?.id ?? '');
+              const safe = soulheartElementId(batchId || `batch-${index}`);
+              const status = String(batch?.status ?? 'unknown');
+              const counts = batchCountsText(batch?.counts ?? batch?.summary ?? null);
+              return h('li', { key: batchId || safe, className: 'soulheart-claim-batch' },
+                h('div', null, `${soulheartLegacyBatchStatus(status, lang)}${batch?.createdAt ? ` · ${formatDateTime(batch.createdAt, lang)}` : ''}${counts ? ` · ${counts}` : ''}`),
+                batch?.target?.individualId ? h('div', { className: 'soulheart-source-footnote' }, L(`目标鱼：${individualDisplay417(individuals.find((fish) => fish.individualId === batch.target.individualId), lang)}`, `Target fish: ${individualDisplay417(individuals.find((fish) => fish.individualId === batch.target.individualId), lang)}`)) : null,
+                h('div', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${batchId}${batch?.target?.individualId ? ` · ${batch.target.individualId}` : ''}${Array.isArray(batch?.items) ? ` · ${JSON.stringify(batch.items.slice(0, 8).map((entry) => ({ unitId: entry?.unitId ?? entry?.id ?? null, status: entry?.status ?? entry?.action ?? null, reason: entry?.reason ?? null })))}` : ''}`),
+                h('div', { className: 'soulheart-actions' },
+                  ['partial', 'failed', 'interrupted'].includes(status) && batchId ? h('button', { type: 'button', id: `soulheart-legacy-claim-retry-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void retryBatch(batchId) }, L('重试未完成项', 'Retry unfinished')) : null,
+                  ['applied', 'partial', 'partially-undone'].includes(status) && batchId ? h('button', { type: 'button', id: `soulheart-legacy-claim-undo-preview-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void previewUndo(batchId) }, L('撤销预览', 'Preview undo')) : null,
+                  undoPreview && undoPreview.batchId === batchId ? h('button', { type: 'button', id: `soulheart-legacy-claim-undo-confirm-${safe}`, className: 'soulheart-button', disabled: busy, onClick: () => void confirmUndo(batchId) }, L('确认撤销', 'Confirm undo')) : null,
+                  undoPreview && undoPreview.batchId === batchId ? h('button', { type: 'button', id: `soulheart-legacy-claim-undo-cancel-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setUndoPreview(null) }, L('取消撤销', 'Cancel undo')) : null));
+            })),
+          errorBlock(undoError, undoCode, { id: 'soulheart-legacy-claim-undo-error' }),
+          undoPreview ? h('div', { className: 'soulheart-claim-detail', id: 'soulheart-legacy-claim-undo-preview-card' },
+            h('h5', { className: 'soulheart-source-title' }, L('撤销预览（只撤本批仍可逆项）', 'Undo preview (this batch’s reversible items only)')),
+            h('p', { className: 'soulheart-source-copy' }, L('撤销只撤本批写入的归属；后续独立编辑、删除、锁定、挂接或已再次改绑的项会保留并说明原因。', 'Undo only reverts ownership written by this batch; items later edited, deleted, locked, attached or rebound are kept with reasons.')),
+            h('ul', { className: 'soulheart-list' }, ...soulheartCollection(undoPreview.value?.items ?? undoPreview.value?.units ?? undoPreview.value, ['items', 'units']).map((entry, index) => {
+              const status = String(entry?.status ?? entry?.result ?? '');
+              const label = status === 'already-undone'
+                ? L('已经撤销／已移除', 'Already undone / removed')
+                : ['available', 'deletable', 'removable', 'undoable', 'removed', 'undone'].includes(status)
+                ? L('可撤销／已移除', 'Reversible / already removed')
+                : ['blocked', 'conflict', 'protected'].includes(status) ? L('受阻，保留', 'Blocked, kept') : (status || L('未知', 'unknown'));
+              const reason = entry?.reason ?? entry?.code ?? '';
+              const undoUnitId = entry?.unitId ?? entry?.id ?? '';
+              const undoUnit = units.find((unit) => unit.unitId === undoUnitId) || null;
+              return h('li', { key: undoUnitId || `item-${index}` }, `${undoUnit?.summary || L('旧记录', 'Legacy record')} · ${label}${reason ? ` · ${soulheartLegacyReason(reason, lang)}` : ''}`,
+                h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${undoUnitId || `item-${index}`}${entry?.code ? ` · ${entry.code}` : ''} · ${status}`));
+            })),
+            h('div', { className: 'soulheart-actions' },
+              h('button', { type: 'button', id: 'soulheart-legacy-claim-undo-confirm-generic', className: 'soulheart-button', disabled: busy, onClick: () => void confirmUndo(undoPreview.batchId) }, L('确认撤销本批可逆项', 'Confirm undo of reversible items')),
+              h('button', { type: 'button', id: 'soulheart-legacy-claim-undo-cancel-generic', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setUndoPreview(null) }, L('取消撤销', 'Cancel undo'))),
+            h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${undoPreview.value?.undoPreviewId ?? undoPreview.value?.previewId ?? ''} · ${undoPreview.value?.undoConfirmationToken ?? undoPreview.value?.confirmationToken ?? ''}`)) : null));
+    }
+
     function ConsoleCenterPanel({ t, lang, data, call, onRefresh, onGo, onReloadDefault, refreshToken }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const [control, setControl] = React.useState(null);
@@ -15073,6 +16446,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h(IndividualChannelSection, { lang, call, data, onRefresh }),
         h(IndividualLifecycleSection, { lang, call, data, onRefresh }),
         h(IndividualConfigSection, { lang, call, data, onRefresh }),
+        h(LegacyClaimSection, { lang, call, data, onRefresh }),
         h(ConfigTemplateSection, { lang, call, data, onRefresh }),
         h(HostCompatCard, { lang, data }),
         h(EntryHealthSection, { lang, call, data }),
@@ -15406,7 +16780,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return map[reason]?.[lang] || reason || '';
     }
 
-    function AppearancePanel({ t, lang, data, call, preferences, onPreferences, onRefresh }) {
+    function AppearancePanel({ t, lang, data, call, preferences, onPreferences, onRefresh, onGo }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const initial = preferences || data?.uiPreferences || { mode: 'simple', hiddenPages: [], hiddenCards: [] };
       const [local, setLocal] = React.useState(initial);
@@ -15469,6 +16843,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               } }),
               h('span', null, page.label?.[lang] || page.label?.en || page.id));
           }))),
+        h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
+          h('h3', { className: 'soulheart-list-title' }, L('五问向导', 'Five-question setup')),
+          h('p', { className: 'soulheart-source-copy' }, L('已经配置好也可以重新打开向导，只读取当前状态；不会强制重配、不会重复创建，也不写入业务配置。', 'Even after configuration you can reopen the wizard to read the current state; reconfiguration is never forced, nothing is created twice and no business configuration is written.')),
+          h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'soulheart-wizard-open', className: 'soulheart-button', disabled: typeof onGo !== 'function', onClick: () => { if (typeof onGo === 'function') onGo('start'); } }, L('去开始页重新打开五问向导', 'Open the five-question setup on the Start page')))),
         h('section', { className: 'soulheart-list-card', style: { marginTop: '12px' } },
           h('h3', { className: 'soulheart-list-title' }, L('总览卡片显示', 'Overview card visibility')),
           h('div', { className: 'soulheart-grid' }, ...CONSOLE_CARDS.map((card) => {
@@ -16312,7 +17691,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             : isBackup
               ? h(BackupPanel, { lang, call, data })
             : isAppearance
-              ? h(AppearancePanel, { t, lang, data, call, preferences: uiPrefs, onPreferences: setUiPrefs, onRefresh })
+              ? h(AppearancePanel, { t, lang, data, call, preferences: uiPrefs, onPreferences: setUiPrefs, onRefresh, onGo: setTab })
             : isGuide
             ? scoped('guide', h(GuidePanel, { t, lang, data, call, onGo: setTab }))
             : isStart

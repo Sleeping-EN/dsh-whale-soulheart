@@ -358,15 +358,20 @@ export function createAutonomousLifeService({
     }
     const visibleOwner = ownerEnforced && !ownerBlock ? policyOwner : null;
     const visible = (record) => !ownerBlock && recordOwnerMatches(record, visibleOwner);
-    const budget = budgetNow(policy, at);
+    const budget = ownerBlock ? { activities: 0, dailyActivityLimit: 0, remaining: 0, modelCalls: 0 } : budgetNow(policy, at);
     const phase = loadError ? 'needs-attention' : (ownerBlock ?? state.authorization.status);
     const ledger = ownerBlock ? [] : state.ledger.filter(visible);
     const lastLearning = !ownerBlock && state.lastLearning && visible(state.lastLearning) ? state.lastLearning : null;
     return {
       ok: true, scope: scope ? clone(scope) : null, revision: state.revision, configured: state.configured,
-      phase, authorization: clone(state.authorization),
+      phase,
+      authorization: ownerBlock
+        ? { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null }
+        : clone(state.authorization),
       ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
-      policy: lifePolicyView(policy), permissions: policy ? lifePolicyPermissions(policy) : [],
+      occupiedBy: ownerBlock ? { ownerId: policyOwner ?? null } : null,
+      policy: ownerBlock ? null : lifePolicyView(policy),
+      permissions: !ownerBlock && policy ? lifePolicyPermissions(policy) : [],
       budget,
       lastActivity: ledger.length ? summarizeLedger(ledger[ledger.length - 1]) : null,
       recent: ledger.slice(-30).map(summarizeLedger),
@@ -379,7 +384,7 @@ export function createAutonomousLifeService({
       dreams: (ownerBlock ? [] : state.dreams.filter(visible)).slice(-20).map(clone),
       wishes: (ownerBlock ? [] : state.wishes.filter(visible)).slice(-20).map(clone),
       lastLearning: lastLearning ? clone(lastLearning) : null,
-      lastChange: state.lastChange ? {
+      lastChange: !ownerBlock && state.lastChange ? {
         atUtcMs: state.lastChange.atUtcMs, beforeConfigured: state.lastChange.beforeConfigured,
         beforePolicy: state.lastChange.beforePolicy ? lifePolicyView(state.lastChange.beforePolicy) : null,
         beforeStatus: state.lastChange.beforeAuthorization?.status ?? 'off',
@@ -402,7 +407,7 @@ export function createAutonomousLifeService({
         // One life policy exists at a time. A different fish's policy is never
         // silently overwritten; legacy ownerless policies may be reauthorized.
         if (state.policy && ownerOfRecord() && ownerOfRecord() !== currentOwner.owner.ownerId) {
-          return fail('life-owner-policy-conflict');
+          return fail('life-owner-policy-conflict', { occupiedBy: { ownerId: ownerOfRecord() ?? null } });
         }
       }
       const nowMs = now();
@@ -529,7 +534,7 @@ export function createAutonomousLifeService({
         if (!currentOwner.ok) return fail(currentOwner.code);
         if (!preview.owner || !sameOwner(preview.owner, currentOwner.owner)) return fail('life-owner-changed');
         if (state.policy && ownerOfRecord() && ownerOfRecord() !== currentOwner.owner.ownerId) {
-          return fail('life-owner-policy-conflict');
+          return fail('life-owner-policy-conflict', { occupiedBy: { ownerId: ownerOfRecord() ?? null } });
         }
       }
       if (preview.baseAuthorizationVersion !== state.authorization.version
@@ -635,7 +640,9 @@ export function createAutonomousLifeService({
           ? scopeInput : restoredPolicy);
         if (!current.ok) return fail(current.code);
         if (restoredPolicy && !sameOwner(restoredPolicy.owner, current.owner)) return fail('life-owner-changed');
-        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) {
+          return fail('life-owner-policy-conflict', { occupiedBy: { ownerId: ownerOfRecord() ?? null } });
+        }
       }
       const next = clone(state);
       bumpRevocations(next, revokedPermissions(beforePolicy, restoredPolicy));
@@ -659,7 +666,9 @@ export function createAutonomousLifeService({
       if (ownerEnforced) {
         const current = await resolveCurrentOwner(scope.scope);
         if (!current.ok) return fail(current.code);
-        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) {
+          return fail('life-owner-policy-conflict', { occupiedBy: { ownerId: ownerOfRecord() ?? null } });
+        }
         checked.policy.owner = clone(current.owner);
       }
       const nowMs = now();
@@ -684,7 +693,9 @@ export function createAutonomousLifeService({
         const current = await resolveCurrentOwner(isRecord(scopeInput) ? scopeInput : wish.policy);
         if (!current.ok) return fail(current.code);
         if ((wish.ownerId ?? wish.policy?.owner?.ownerId ?? null) !== current.owner.ownerId) return fail('life-owner-changed');
-        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) {
+          return fail('life-owner-policy-conflict', { occupiedBy: { ownerId: ownerOfRecord() ?? null } });
+        }
       }
       const nowMs = now();
       if (decision === 'reject') {

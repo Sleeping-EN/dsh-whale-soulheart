@@ -628,6 +628,20 @@ class HMemoryStore {
     if (actor === memory.scope_id) return hasContext ? this.memoryAudienceAllows(memory, contextAudience) : true;
     return hasContext && this.memoryAudienceAllows(memory, contextAudience);
   }
+  /**
+   * 4.20 W3 history boundary: a historical snapshot is readable only when the
+   * CURRENT record is still readable by the same actor/audience AND the
+   * snapshot itself allows that audience. Narrowing an audience therefore
+   * withdraws older versions too; widening never exposes an older, narrower
+   * version. Deleted records have no current row, so their history disappears
+   * with them.
+   */
+  historyVersionAllows(actor, current, snapshot, { action = 'read', purpose = null, contextAudience = null } = {}) {
+    if (!current || !snapshot) return false;
+    if (!this.canAccessMemory(actor, current, { action, purpose, contextAudience })) return false;
+    return this.canAccessMemory(actor, { ...snapshot, scope_id: snapshot.scope_id ?? current.scope_id },
+      { action, purpose, contextAudience });
+  }
   deny() { return permissionDenied(); }
 
   personRow(personId) {
@@ -1710,14 +1724,15 @@ class HMemoryStore {
     const memory = this.memoryRow(memoryId);
     if (!memory) return { ok: false, code: 'not-found' };
     if (!this.canAccessMemory(actor, memory, { purpose, contextAudience })) return { ok: false, code: 'not-found' };
-    const hasContext = typeof contextAudience === 'string' && contextAudience.length > 0;
     const versions = this.db.prepare('SELECT * FROM memory_versions WHERE memory_id=? ORDER BY version_no').all(memoryId)
       .map((v) => ({ versionId: v.version_id, versionNo: v.version_no, reason: v.reason, actor: v.actor,
         createdAt: v.created_at, confirmationId: v.confirmation_id, snapshot: safeJson(v.snapshot_json, null) }))
       // Historical versions belong to the same audience boundary as today's
-      // record. A later widening must never expose an older, narrower entry.
-      .filter((v) => !hasContext || this.memoryAudienceAllows(
-        { audience: v.snapshot?.audience ?? memory.audience }, contextAudience));
+      // record: the current row and the snapshot must both be readable. A
+      // later narrowing withdraws old versions; a later widening never exposes
+      // an older, narrower entry.
+      .filter((v) => this.historyVersionAllows(actor, memory,
+        { ...(v.snapshot ?? {}), audience: v.snapshot?.audience ?? memory.audience }, { purpose, contextAudience }));
     return { ok: true, memoryId, versions };
   }
 
@@ -1758,8 +1773,10 @@ class HMemoryStore {
       const items = [];
       for (const row of rows) {
         if (scopeId && row.memory_scope !== scopeId) continue;
+        const current = this.memoryRow(row.memory_id);
+        if (!current) continue;
         const snapshot = safeJson(row.snapshot_json, {});
-        if (!this.canAccessMemory(actor, snapshot, { action, purpose, contextAudience })) continue;
+        if (!this.historyVersionAllows(actor, current, snapshot, { action, purpose, contextAudience })) continue;
         const score = scoreText(query, parsed.terms, snapshot.content, snapshot.subject);
         if (score > 0) items.push({ memoryId: row.memory_id, versionNo: row.version_no, versionId: row.version_id,
           content: snapshot.content, kind: snapshot.kind, epistemic: snapshot.epistemic, status: snapshot.status,

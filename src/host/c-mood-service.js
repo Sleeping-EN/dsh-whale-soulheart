@@ -14,6 +14,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
+import fsp from 'node:fs/promises';
 import { APPROVAL_GRANT } from './setup-plan-service.js';
 import { makeWorkspaceIdentity } from './c-mood-workspace.js';
 import {
@@ -23,7 +24,17 @@ import {
   commitCMoodLedger,
   listCMoodBackups,
   readCMoodBackup,
+  withCMoodLock,
 } from './c-mood-store.js';
+import {
+  C_MOOD_CONVERSATION_SCHEMA_VERSION,
+  C_MOOD_CONVERSATION_KIND,
+  cMoodConversationPath,
+  cMoodConversationChannelKey,
+  commitCMoodConversation,
+  conversationSharingForRead,
+  readCMoodConversationLedger,
+} from './c-mood-conversation.js';
 import {
   C_DIMENSIONS,
   cloneJson,
@@ -33,10 +44,12 @@ import {
   isRecord,
   validateAgentEvent,
   validateAgentSettings,
+  validateAgentLedger,
   validateUserMoodState,
 } from '../core/c-mood.js';
 
 export const C_MOOD_PLAN_TTL_MS = 10 * 60 * 1000;
+const C_MOOD_WORKSPACE_ID = /^ws_[a-f0-9]{32}$/;
 
 function fail(code, extra = {}) {
   return { ok: false, code, ...extra };
@@ -56,6 +69,16 @@ function normalizeWorkspace(workspace) {
 
 function sameWorkspace(a, b) {
   return Boolean(a && b && a.id === b.id && a.root === b.root);
+}
+
+function conversationSessionIdOf(options) {
+  const direct = options && typeof options === 'object' ? options.sessionId : null;
+  if (typeof direct === 'string' && direct.length > 0) return direct;
+  const nested = options && typeof options === 'object' ? options.conversation?.sessionId : null;
+  if (typeof nested === 'string' && nested.length > 0) return nested;
+  const contextNested = options && typeof options === 'object' ? options.context?.sessionId : null;
+  if (typeof contextNested === 'string' && contextNested.length > 0) return contextNested;
+  return null;
 }
 
 function sortRecords(records) {
@@ -206,6 +229,11 @@ export function createCMoodService({
     return typeof value === 'string' && C_MOOD_OWNER_ID.test(value) ? value : null;
   }
 
+  function normalizeWorkspaceId(value) {
+    const id = typeof value === 'string' ? value : (isRecord(value) && typeof value.id === 'string' ? value.id : null);
+    return typeof id === 'string' && C_MOOD_WORKSPACE_ID.test(id) ? id : null;
+  }
+
   function userPathsOf(workspace) {
     return cMoodLedgerPaths(absoluteDataRoot, workspace, null);
   }
@@ -274,7 +302,20 @@ export function createCMoodService({
   }
 
   function ownerRequiredView() {
-    return { status: 'owner-required', exists: false, revision: null };
+    return { status: 'owner-required', exists: false, enabled: false, revision: null };
+  }
+
+  function conversationUnavailableView(status) {
+    return { status, exists: false, revision: null, error: status };
+  }
+
+  // Conversation context only changes the Agent part of a view. The user
+  // ledger never consults the exception file, and a missing session means a
+  // management/legacy call that keeps its original behaviour.
+  async function conversationAgentSharing(ws, ownerId, sessionId) {
+    if (!ownerMode || !ownerId || !sessionId) return { ok: true, sharing: 'shared' };
+    const read = await readCMoodConversationLedger(cMoodConversationPath(absoluteDataRoot, ws.id), ws.id);
+    return conversationSharingForRead(read, { workspaceId: ws.id, ownerId, sessionId });
   }
 
   async function view(workspace, options = {}) {
@@ -286,7 +327,12 @@ export function createCMoodService({
     if (ownerMode) {
       ownerId = normalizeOwnerId(options?.ownerId);
       if (!ownerId) agentView = ownerRequiredView();
-      else agentView = viewAgent(await readAgent(ws, ownerId), ws);
+      else {
+        const sharing = await conversationAgentSharing(ws, ownerId, conversationSessionIdOf(options));
+        if (!sharing.ok) agentView = conversationUnavailableView('conversation-exception-unavailable');
+        else if (sharing.sharing === 'disabled') agentView = conversationUnavailableView('conversation-sharing-disabled');
+        else agentView = viewAgent(await readAgent(ws, ownerId), ws);
+      }
     } else {
       agentView = viewAgent(await readAgent(ws), ws);
     }
@@ -301,30 +347,52 @@ export function createCMoodService({
 
   // Narrow read for callers whose only input is the Agent's derived C state.
   // It must not open the independent user self-report ledger.
-  async function agentStateView(workspace, ownerId = null) {
+  async function agentStateView(workspace, ownerId = null, options = {}) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
-    if (ownerMode && !normalizeOwnerId(ownerId)) return fail('owner-required');
-    const agentRead = await readAgent(ws, ownerId);
+    let ownerValue = ownerId;
+    let callOptions = options;
+    if (isRecord(ownerId)) { callOptions = ownerId; ownerValue = ownerId.ownerId ?? null; }
+    const owner = normalizeOwnerId(ownerValue);
+    if (ownerMode && !owner) return fail('owner-required');
+    if (ownerMode && owner) {
+      const sharing = await conversationAgentSharing(ws, owner, conversationSessionIdOf(callOptions));
+      if (!sharing.ok) return fail(sharing.code);
+      if (sharing.sharing === 'disabled') return fail('conversation-sharing-disabled');
+    }
+    const agentRead = await readAgent(ws, ownerValue);
     return {
       ok: true,
       workspace: { id: ws.id, root: ws.root, ...(ws.title ? { title: ws.title } : {}) },
-      ...(ownerMode ? { ownerId: normalizeOwnerId(ownerId) } : {}),
+      ...(ownerMode ? { ownerId: owner } : {}),
       agent: viewAgent(agentRead, ws),
     };
   }
 
-  async function listBackups(workspace, ownerId = null) {
+  async function listBackups(workspace, ownerId = null, options = {}) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
     const userPath = userPathsOf(ws);
-    if (ownerMode && !normalizeOwnerId(ownerId)) {
+    const owner = normalizeOwnerId(ownerId);
+    if (ownerMode && !owner) {
       return { ok: true, workspaceId: ws.id, ownerId: null, ownerRequired: true, user: await listCMoodBackups(userPath.user), agent: [] };
+    }
+    if (ownerMode && owner) {
+      const sharing = await conversationAgentSharing(ws, owner, conversationSessionIdOf(options));
+      if (!sharing.ok || sharing.sharing === 'disabled') {
+        return {
+          ok: true, workspaceId: ws.id, ownerId: owner, ownerRequired: false,
+          conversationSharing: sharing.ok ? 'disabled' : 'unavailable',
+          ...(sharing.ok ? {} : { conversationError: sharing.code }),
+          agentHidden: true,
+          user: await listCMoodBackups(userPath.user), agent: [],
+        };
+      }
     }
     const p = pathsOf(ws, ownerId);
     return {
       ok: true, workspaceId: ws.id,
-      ...(ownerMode ? { ownerId: normalizeOwnerId(ownerId), ownerRequired: false } : {}),
+      ...(ownerMode ? { ownerId: owner, ownerRequired: false } : {}),
       user: await listCMoodBackups(userPath.user), agent: await listCMoodBackups(p.agent),
     };
   }
@@ -360,6 +428,12 @@ export function createCMoodService({
     if (ownerMode && agentAction && !ctx.ownerId) return fail('owner-required');
     if (ownerMode && agentAction && ctx.entry === 'conversation') {
       if (!Number.isInteger(ctx.bindingRevision)) return fail('binding-required');
+    }
+    if (ownerMode && agentAction && ctx.entry === 'conversation' && ctx.ownerId
+      && typeof context.sessionId === 'string' && context.sessionId.length > 0) {
+      const sharing = await conversationAgentSharing(ws, ctx.ownerId, context.sessionId);
+      if (!sharing.ok) return fail(sharing.code);
+      if (sharing.sharing === 'disabled') return fail('conversation-sharing-disabled');
     }
     const channel = ctx.entry;
     const nowMs = now();
@@ -579,11 +653,29 @@ export function createCMoodService({
         if (actorContext.bindingRevision !== plan.bindingRevision) return fail('binding-changed');
       }
     }
+    if (ownerMode && agentPlan && plan.entry === 'conversation') {
+      const sessionId = (typeof plan.sessionId === 'string' && plan.sessionId.length > 0)
+        ? plan.sessionId
+        : (typeof actorContext.sessionId === 'string' && actorContext.sessionId.length > 0 ? actorContext.sessionId : null);
+      if (sessionId) {
+        const sharing = await conversationAgentSharing(ws, planOwner, sessionId);
+        if (!sharing.ok) return fail(sharing.code);
+        if (sharing.sharing === 'disabled') return fail('conversation-sharing-disabled');
+      }
+    }
     const userPath = userPathsOf(ws).user;
     const agentPaths = agentPlan ? pathsOf(ws, planOwner) : null;
     if (agentPlan && !agentPaths) return fail('owner-required');
     const ownerForCommit = ownerMode && agentPlan ? planOwner : null;
-    const finalView = () => view(ws, { ownerId: planOwner });
+    const conversationSessionId = plan.entry === 'conversation'
+      ? ((typeof plan.sessionId === 'string' && plan.sessionId.length > 0)
+        ? plan.sessionId
+        : (typeof actorContext.sessionId === 'string' && actorContext.sessionId.length > 0 ? actorContext.sessionId : null))
+      : null;
+    const finalView = () => view(ws, {
+      ownerId: planOwner,
+      ...(conversationSessionId ? { sessionId: conversationSessionId } : {}),
+    });
     const nowMs = now();
 
     if (plan.action.startsWith('user-') && plan.action !== 'user-restore-backup') {
@@ -757,6 +849,11 @@ export function createCMoodService({
     const ownerId = ownerMode ? normalizeOwnerId(context.ownerId) : null;
     if (ownerMode && !ownerId) return fail('owner-required');
     if (ownerMode && !Number.isInteger(context.bindingRevision)) return fail('binding-required');
+    if (ownerMode && ownerId) {
+      const sharing = await conversationAgentSharing(ws, ownerId, context.sessionId);
+      if (!sharing.ok) return fail(sharing.code);
+      if (sharing.sharing === 'disabled') return fail('conversation-sharing-disabled');
+    }
     const valid = eventInputValid(input);
     if (!valid.ok) return valid;
     const read = await readAgent(ws, ownerId);
@@ -783,7 +880,328 @@ export function createCMoodService({
       },
     });
     if (!result.ok) return result;
-    return { ok: true, event: eventView(event), revision: result.revision, backupPath: result.backupPath, view: await view(ws, { ownerId }) };
+    return {
+      ok: true, event: eventView(event), revision: result.revision, backupPath: result.backupPath,
+      view: await view(ws, { ownerId, ...(typeof context.sessionId === 'string' && context.sessionId ? { sessionId: context.sessionId } : {}) }),
+    };
+  }
+
+  /**
+   * Owner management view of conversation sharing exceptions for one fish.
+   * It lists only that fish's entries and never reads or changes any ledger.
+   */
+  async function conversationView({ workspaceId, ownerId } = {}) {
+    const wsId = normalizeWorkspaceId(workspaceId);
+    if (!wsId) return fail('workspace-unavailable');
+    const owner = normalizeOwnerId(ownerId);
+    if (!owner) return fail('owner-required');
+    const read = await readCMoodConversationLedger(cMoodConversationPath(absoluteDataRoot, wsId), wsId);
+    if (read.status === 'missing') {
+      return {
+        ok: true, workspaceId: wsId, ownerId: owner, revision: 0, updatedAt: null,
+        defaultSharing: 'shared', exceptions: [], disabledSessionIds: [], sharedSessionIds: [],
+      };
+    }
+    if (read.status !== 'ok') {
+      return fail('conversation-exception-unavailable', {
+        detail: read.status, ...(read.issues ? { issues: read.issues } : {}),
+      });
+    }
+    const exceptions = read.value.exceptions
+      .filter((entry) => entry.owner_id === owner)
+      .map((entry) => ({
+        channel_key: entry.channel_key,
+        session_id: entry.channel_key.slice(wsId.length + 1),
+        owner_id: entry.owner_id,
+        sharing: entry.sharing,
+        disabled: entry.sharing === 'disabled',
+        updated_at: entry.updated_at,
+        updated_by: entry.updated_by,
+      }));
+    return {
+      ok: true, workspaceId: wsId, ownerId: owner,
+      revision: read.value.revision, updatedAt: read.value.updated_at ?? null,
+      defaultSharing: 'shared', exceptions,
+      disabledSessionIds: exceptions.filter((entry) => entry.disabled).map((entry) => entry.session_id),
+      sharedSessionIds: exceptions.filter((entry) => !entry.disabled).map((entry) => entry.session_id),
+    };
+  }
+
+  /**
+   * Owner management switch for one (workspace, conversation, fish) entry.
+   * `disabled:false` restores sharing without copying or deleting any C record.
+   * The switch is keyed by the channel and fish only, not by channelRevision:
+   * rebinding to another fish does not inherit it, rebinding back restores it.
+   */
+  async function setConversationSharing({ workspaceId, ownerId, sessionId, disabled, confirm } = {}) {
+    const wsId = normalizeWorkspaceId(workspaceId);
+    if (!wsId) return fail('workspace-unavailable');
+    const owner = normalizeOwnerId(ownerId);
+    if (!owner) return fail('owner-required');
+    if (typeof sessionId !== 'string' || sessionId.trim().length === 0) return fail('session-id-required');
+    if (typeof disabled !== 'boolean') return fail('invalid-input', { issues: ['disabled must be a boolean'] });
+    if (confirm !== true) return fail('confirm-required');
+    const channelKey = cMoodConversationChannelKey(wsId, sessionId);
+    const sharing = disabled ? 'disabled' : 'shared';
+    const at = msToIso(now());
+    const committed = await commitCMoodConversation({
+      dataRoot: absoluteDataRoot, workspaceId: wsId, now,
+      mutate(current) {
+        if (!current) {
+          if (sharing === 'shared') return { ok: true, unchanged: true };
+          return {
+            ok: true,
+            value: {
+              schema_version: C_MOOD_CONVERSATION_SCHEMA_VERSION,
+              kind: C_MOOD_CONVERSATION_KIND,
+              revision: 1,
+              exceptions: [{
+                channel_key: channelKey, owner_id: owner, sharing,
+                updated_at: at, updated_by: 'owner',
+              }],
+              updated_at: at,
+            },
+          };
+        }
+        const next = cloneJson(current);
+        const index = next.exceptions.findIndex((entry) => entry.channel_key === channelKey && entry.owner_id === owner);
+        if (index >= 0) {
+          if (next.exceptions[index].sharing === sharing) return { ok: true, unchanged: true };
+          next.exceptions[index] = { ...next.exceptions[index], sharing, updated_at: at, updated_by: 'owner' };
+        } else {
+          if (sharing === 'shared') return { ok: true, unchanged: true };
+          next.exceptions.push({ channel_key: channelKey, owner_id: owner, sharing, updated_at: at, updated_by: 'owner' });
+        }
+        next.revision = (current.revision ?? 0) + 1;
+        next.updated_at = at;
+        return { ok: true, value: next };
+      },
+    });
+    if (!committed.ok) return committed;
+    return {
+      ok: true, workspaceId: wsId, ownerId: owner, sessionId, channelKey,
+      sharing, disabled: sharing === 'disabled',
+      changed: committed.unchanged !== true,
+      revision: committed.value?.revision ?? 0,
+    };
+  }
+
+  // -----------------------------------------------------------------------
+  // 4.20 W1: legacy workspace-level C Agent ledger (c-agent-state.json).
+  //
+  // Only the old workspace-level Agent ledger is handled here. The shared user
+  // ledger (c-user-mood.json) is never read or written by these methods, and
+  // a per-fish Agents ledger is only ever created by an explicit whole-book
+  // claim (or removed again by its guarded undo). The legacy file is kept.
+  // -----------------------------------------------------------------------
+  function cLegacyStatusCode(read) {
+    if (!read) return 'c-mood-unavailable';
+    if (read.status === 'unreadable') return 'ledger-unreadable';
+    if (read.status === 'workspace-mismatch') return 'workspace-mismatch';
+    if (read.status === 'incompatible-version') return 'incompatible-version';
+    if (read.status === 'invalid-json') return 'invalid-json';
+    if (read.status === 'invalid-ledger') return 'ledger-invalid';
+    if (read.status === 'missing') return 'legacy-agent-missing';
+    return 'c-mood-unavailable';
+  }
+  function cLegacyFieldMapping() {
+    const fm = (status, note) => ({ status, note });
+    return {
+      schema_version: fm('preserved', 'C 账本 schema 原值保留'),
+      kind: fm('preserved', 'C Agent 账本类型保留'),
+      subject: fm('preserved', 'subject: agent 保留'),
+      workspace: fm('preserved', '工作区绑定保留'),
+      settings: fm('preserved', '原设置保留'),
+      epoch: fm('preserved', '原 epoch 保留'),
+      epoch_started_at: fm('preserved', '原 epoch 起始时间保留'),
+      events: fm('preserved', '原事件、旧 ID 与时间保留'),
+      enabled: fm('preserved', '原启用状态保留'),
+      owner: fm('converted', '复制文件新增 owner:{kind:"individual", id:目标鱼} 绑定'),
+      legacyAdoption: fm('metadata-only', '只在复制文件上的认领批次元数据，用于撤销校验；原件不含此字段'),
+      createdAt: fm('missing', 'C 旧账本没有创建时间字段，不编造'),
+      origin: fm('missing', 'C 账本没有该字段，不编造'),
+      ts: fm('missing', 'C 账本没有该字段，不编造'),
+      who: fm('missing', 'C 账本没有人物字段，不编造'),
+      weight: fm('missing', 'C 账本没有该字段，不编造'),
+      heat: fm('missing', 'C 账本没有该字段，不编造'),
+      boosts: fm('missing', 'C 账本没有该字段，不编造'),
+      emotion: fm('missing', 'C 账本没有该字段，不编造'),
+      pinned: fm('missing', 'C 账本没有该字段，不编造'),
+      userLedger: fm('missing', 'c-user-mood.json 用户共享账本不参与认领：本服务不读取、不复制、不改写'),
+    };
+  }
+  function cLegacyEventTimes(value) {
+    const events = Array.isArray(value?.events) ? value.events : [];
+    const times = [];
+    for (const event of events) {
+      for (const field of [event?.occurred_at, event?.recorded_at, event?.updated_at]) {
+        const ms = typeof field === 'string' ? Date.parse(field) : NaN;
+        if (Number.isFinite(ms)) times.push(ms);
+      }
+    }
+    return {
+      createdAt: times.length > 0 ? msToIso(Math.min(...times)) : null,
+      updatedAt: times.length > 0 ? msToIso(Math.max(...times)) : null,
+      earliestField: times.length > 0 ? 'events[].occurred_at' : null,
+    };
+  }
+  async function cLegacyOwnerLedgers(wsId) {
+    const base = cMoodLedgerPaths(absoluteDataRoot, { id: wsId }, null).dir;
+    let entries;
+    try { entries = await fsp.readdir(path.join(base, 'agents'), { withFileTypes: true }); }
+    catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return { ok: true, owners: [] };
+      return fail('agents-unreadable');
+    }
+    const owners = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !C_MOOD_OWNER_ID.test(entry.name)) continue;
+      const agentPath = cMoodLedgerPaths(absoluteDataRoot, { id: wsId }, entry.name).agent;
+      const read = await readCMoodLedger(agentPath, 'agent', null, entry.name);
+      if (read.status === 'missing') continue;
+      owners.push({ ownerId: entry.name, read, broken: read.status !== 'ok' });
+    }
+    return { ok: true, owners };
+  }
+  async function legacyAgentView({ workspaceId } = {}) {
+    const wsId = normalizeWorkspaceId(workspaceId);
+    if (!wsId) return fail('workspace-unavailable');
+    const paths = cMoodLedgerPaths(absoluteDataRoot, { id: wsId }, null);
+    const legacy = await readCMoodLedger(paths.legacyAgent, 'agent', null, null);
+    if (legacy.status === 'missing') return fail('legacy-agent-missing');
+    if (legacy.status !== 'ok') return fail(cLegacyStatusCode(legacy), legacy.issues ? { issues: legacy.issues } : {});
+    const value = legacy.value;
+    if (!isRecord(value.workspace) || value.workspace.id !== wsId) return fail('workspace-mismatch');
+    const events = Array.isArray(value.events) ? value.events : [];
+    const times = cLegacyEventTimes(value);
+    const record = cloneJson(value);
+    const unit = {
+      id: wsId,
+      title: 'C 旧 Agent 账本',
+      summary: `${events.length} 条事件 · epoch ${value.epoch ?? '?'} · ${value.enabled ? '已启用' : '未启用'}`,
+      oldTime: { field: times.earliestField ?? 'events[].occurred_at', value: times.createdAt },
+      createdAt: times.createdAt, updatedAt: times.updatedAt,
+      eventCount: events.length, epoch: value.epoch ?? null, enabled: value.enabled === true,
+      record,
+    };
+    const base = {
+      ok: true, workspaceId: wsId, unit,
+      title: unit.title, summary: unit.summary, oldTime: unit.oldTime,
+      createdAt: times.createdAt, updatedAt: times.updatedAt,
+      fieldMapping: cLegacyFieldMapping(),
+    };
+    const owners = await cLegacyOwnerLedgers(wsId);
+    if (!owners.ok) return owners;
+    if (owners.owners.some((row) => row.broken)) {
+      return { ...base, claimable: false, reason: 'owner-ledger-invalid', expected: { revision: legacy.revision, digest: legacy.revision } };
+    }
+    const adopted = owners.owners.find((row) => isRecord(row.read.value.legacyAdoption)
+      && row.read.value.legacyAdoption.sourceWorkspaceId === wsId);
+    if (adopted) {
+      return {
+        ...base, claimable: false, reason: 'already-owned', ownerId: adopted.ownerId,
+        expected: { revision: adopted.read.revision, digest: adopted.read.revision },
+        adopted: true,
+      };
+    }
+    if (owners.owners.length > 0) {
+      return {
+        ...base, claimable: false, reason: 'already-owned', ownerId: owners.owners[0].ownerId,
+        expected: { revision: owners.owners[0].read.revision, digest: owners.owners[0].read.revision },
+        existingOwnerLedgers: owners.owners.map((row) => row.ownerId),
+      };
+    }
+    return {
+      ...base, claimable: true, reason: null, ownerId: null,
+      expected: { revision: legacy.revision, digest: legacy.revision },
+    };
+  }
+  async function claimLegacyAgent({ workspaceId, ownerId, expected, actor = 'owner', batchId = null } = {}) {
+    const wsId = normalizeWorkspaceId(workspaceId);
+    if (!wsId) return fail('workspace-unavailable');
+    const owner = normalizeOwnerId(ownerId);
+    if (!owner) return fail('owner-required');
+    if (!isRecord(expected) || typeof expected.revision !== 'string' || !expected.revision) return fail('expected-required');
+    const actorText = typeof actor === 'string' && actor.trim() ? actor.trim().slice(0, 64) : 'owner';
+    const batch = typeof batchId === 'string' && batchId.trim() ? batchId.trim().slice(0, 200) : null;
+    const paths = cMoodLedgerPaths(absoluteDataRoot, { id: wsId }, owner);
+    const legacy = await readCMoodLedger(paths.legacyAgent, 'agent', null, null);
+    if (legacy.status === 'missing') return fail('legacy-agent-missing');
+    if (legacy.status !== 'ok') return fail(cLegacyStatusCode(legacy), legacy.issues ? { issues: legacy.issues } : {});
+    const value = legacy.value;
+    if (!isRecord(value.workspace) || value.workspace.id !== wsId) return fail('workspace-mismatch');
+    if (legacy.revision !== expected.revision) return fail('record-changed', { current: { revision: legacy.revision } });
+    const owners = await cLegacyOwnerLedgers(wsId);
+    if (!owners.ok) return owners;
+    if (owners.owners.length > 0) {
+      return fail('already-owned', { ownerId: owners.owners[0].ownerId });
+    }
+    const targetPath = paths.agent;
+    const workspace = { id: wsId, root: value.workspace.root };
+    const copy = {
+      ...cloneJson(value),
+      owner: { kind: 'individual', id: owner },
+      legacyAdoption: {
+        sourceWorkspaceId: wsId, sourceRevision: legacy.revision,
+        adoptedAt: msToIso(now()), adoptedBy: actorText, ...(batch ? { batchId: batch } : {}),
+      },
+    };
+    const check = validateAgentLedger(copy, workspace, owner);
+    if (!check.ok) return fail('ledger-invalid', { issues: check.issues });
+    const committed = await commitCMoodLedger({
+      filePath: targetPath, kind: 'agent', workspace, expectedRevision: null, ownerId: owner, now,
+      mutate: () => ({ ok: true, value: copy }),
+    });
+    if (!committed.ok) {
+      if (committed.code === 'revision-conflict') return fail('target-exists');
+      return fail(committed.code ?? 'c-claim-write-failed', { detail: committed });
+    }
+    return {
+      ok: true, workspaceId: wsId, ownerId: owner,
+      after: { revision: committed.revision, digest: committed.revision },
+      legacyRevision: legacy.revision, preserved: true, batchId: batch, actor: actorText,
+    };
+  }
+  async function undoClaimLegacyAgent({ workspaceId, ownerId, expected, actor = 'owner', batchId = null } = {}) {
+    const wsId = normalizeWorkspaceId(workspaceId);
+    if (!wsId) return fail('workspace-unavailable');
+    const owner = normalizeOwnerId(ownerId);
+    if (!owner) return fail('owner-required');
+    if (!isRecord(expected) || typeof expected.revision !== 'string' || !expected.revision) return fail('expected-required');
+    const batch = typeof batchId === 'string' && batchId.trim() ? batchId.trim().slice(0, 200) : null;
+    const targetPath = cMoodLedgerPaths(absoluteDataRoot, { id: wsId }, owner).agent;
+    if (typeof withCMoodLock !== 'function') return fail('lock-unavailable');
+    return await withCMoodLock(targetPath, async (canonical) => {
+      const read = await readCMoodLedger(canonical, 'agent', null, owner);
+      if (read.status === 'missing') return fail('already-undone');
+      if (read.status !== 'ok') return fail('edited-after-claim', { detail: cLegacyStatusCode(read) });
+      if (!isRecord(read.value.workspace) || read.value.workspace.id !== wsId
+        || !isRecord(read.value.owner) || read.value.owner.id !== owner) return fail('owner-changed');
+      if (read.revision !== expected.revision) return fail('edited-after-claim');
+      const adoption = isRecord(read.value.legacyAdoption) ? read.value.legacyAdoption : null;
+      if (!adoption || adoption.sourceWorkspaceId !== wsId) return fail('ownership-not-from-claim');
+      if (batch && adoption.batchId !== batch) return fail('ownership-not-from-claim');
+      let backups = [];
+      try {
+        backups = (await fsp.readdir(path.dirname(canonical)))
+          .filter((name) => name.startsWith(`${path.basename(canonical)}.bak-`));
+      } catch (error) {
+        if (error?.code !== 'ENOENT') return fail('edited-after-claim');
+      }
+      if (backups.length > 0) return fail('edited-after-claim');
+      try { await fsp.unlink(canonical); }
+      catch (error) {
+        if (error?.code !== 'ENOENT') return fail('undo-delete-failed', { detail: error?.code ?? 'UNKNOWN' });
+      }
+      try {
+        const remaining = await fsp.readdir(path.dirname(canonical));
+        if (remaining.length === 0) await fsp.rmdir(path.dirname(canonical)).catch(() => {});
+      } catch { /* the empty owner directory is cosmetic */ }
+      return { ok: true, workspaceId: wsId, ownerId: null, targetRemoved: true, legacyPreserved: true, actor: actorTextOf(actor) };
+    }, { lockTimeoutMs: 5000 });
+  }
+  function actorTextOf(actor) {
+    return typeof actor === 'string' && actor.trim() ? actor.trim().slice(0, 64) : 'owner';
   }
 
   return {
@@ -797,5 +1215,10 @@ export function createCMoodService({
     applyPlanFromDocumentMode,
     applyPlanAfterHostApproval,
     recordAgentEvent,
+    conversationView,
+    setConversationSharing,
+    legacyAgentView,
+    claimLegacyAgent,
+    undoClaimLegacyAgent,
   };
 }

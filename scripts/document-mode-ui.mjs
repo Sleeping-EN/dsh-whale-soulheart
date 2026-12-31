@@ -357,7 +357,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 4px}
 <header><div class="wrap"><div class="eyebrow">SOULHEART · LOCAL TOOLS</div><h1>本地数据面板</h1><p>不需要 DSH。只读写你指定的本地文件；不会自动迁移、覆盖或启用未实现的功能。</p></div></header>
 <main class="wrap">
     <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
-    <div class="row"><a class="linkButton" href="mood">打开 C 心情页面（独立账本）</a></div>
+    <div class="row"><a class="linkButton" href="mood">打开 C 心情页面（用户账本）</a></div>
   <section class="card">
     <div class="row between"><div><h2>数据文件</h2><div id="fileLine" class="mono small muted"></div></div><span id="statePill" class="pill warn">载入中</span></div>
     <div class="row" style="margin-top:12px"><div class="grow"><label for="pathInput">文件绝对路径</label><input id="pathInput" type="text" autocomplete="off" spellcheck="false"></div><button id="selectBtn" class="quiet">切换到这个路径</button><button id="reloadBtn">重新读取</button></div>
@@ -624,7 +624,7 @@ export async function createDocumentUiServer(options = {}) {
   const moodDataRoot = typeof options.moodDataRoot === 'string' && options.moodDataRoot.trim().length > 0
     ? path.resolve(options.moodDataRoot)
     : path.join(path.dirname(defaultSettingsPath({ env: process.env })), 'c-mood');
-  const moodService = createCMoodService({ dataRoot: moodDataRoot });
+  const moodService = createCMoodService({ dataRoot: moodDataRoot, ownerMode: true });
   function moodWorkspace() {
     const root = explicitWorkspaceRoot ?? path.dirname(activeFile);
     return makeWorkspaceIdentity(root, path.basename(root));
@@ -651,8 +651,13 @@ export async function createDocumentUiServer(options = {}) {
         if (subject !== 'user' && subject !== 'agent') throw new HttpError(400, 'invalid-subject', 'subject 必须是 user 或 agent。');
         const workspace = moodWorkspace();
         if (!workspace) throw new HttpError(409, 'workspace-unavailable', '当前没有绑定工作区。');
-        const target = cMoodLedgerPaths(moodDataRoot, workspace)[subject];
-        const read = await readCMoodLedger(target, subject, workspace);
+        if (subject === 'agent') {
+          // Agent mood is owned by a fish. Document Mode has no owner binding
+          // and must never read the legacy workspace-level Agent ledger.
+          throw new HttpError(409, 'owner-required', 'Document Mode 不读写按鱼的 Agent 心情账本；请在 DSH 的 C 面板按鱼查看或导出。');
+        }
+        const target = cMoodLedgerPaths(moodDataRoot, workspace).user;
+        const read = await readCMoodLedger(target, 'user', workspace);
         if (read.status !== 'ok') throw new HttpError(409, 'no-exportable-mood-ledger', '当前没有可导出的有效 ' + subject + ' 账本。');
         const bytes = Buffer.from(read.text, 'utf8');
         const downloadName = `soulheart-c-${subject}-${workspace.id.slice(3, 11)}.json`;

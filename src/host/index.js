@@ -15,6 +15,7 @@ import { registerSoulheartRpc } from './rpc.js';
 import { createDataService } from './data-service.js';
 import { defaultSettingsPath } from './settings-store.js';
 import { createSetupPlanService } from './setup-plan-service.js';
+import { createDayHabitService } from './day-habit-service.js';
 import { createSchedulePlanService } from './schedule-plan-service.js';
 import { createDailyPlanService } from './daily-plan-service.js';
 import { createChangeService } from './change-service.js';
@@ -58,6 +59,7 @@ import { createSoulheartJKnowledgeTools } from './j-knowledge-tools.js';
 import { createAutonomousLifeService } from './autonomous-life-service.js';
 import { createSoulheartLifeTools } from './autonomous-life-tools.js';
 import { createContinuityService } from './continuity-service.js';
+import { createLegacyClaimService } from './legacy-claim-service.js';
 import { createSoulheartContinuityTools } from './continuity-tools.js';
 import { createIntegrationService } from './integration-service.js';
 import { createSoulheartIntegrationTools } from './integration-tools.js';
@@ -83,6 +85,7 @@ import { createIndividualLifecycleService } from './individual-lifecycle-service
 import { createAuthorizationRuntimeAdapters } from './authorization-runtime-adapters.js';
 import { createVersionStateService } from './version-state-service.js';
 import { createEntryHealthService } from './entry-health-service.js';
+import { createSetupWizardService } from './setup-wizard-service.js';
 import { createSoulheartAuthorizationTools } from './authorization-center-tools.js';
 import { createSoulheartEntryHealthTools } from './entry-health-tools.js';
 
@@ -151,6 +154,10 @@ export function apply(ctx) {
   const changeHistoryDir = dataRoot;
   const setupService = createSetupPlanService({
     dataService, historyPath: path.join(changeHistoryDir, 'setup-plan-history.json'),
+  });
+  const dayHabitService = createDayHabitService({
+    statePath: path.join(dataRoot, 'day-habit-state.json'),
+    now: () => Date.now(),
   });
   const scheduleService = createSchedulePlanService({
     dataService, historyPath: path.join(changeHistoryDir, 'schedule-plan-history.json'),
@@ -304,7 +311,7 @@ export function apply(ctx) {
         ? await resolveOwnerForC({ workspaceId: workspace.id, sessionId })
         : { ok: false, code: 'owner-resolver-unavailable' };
       if (!owner?.ok) return { ok: false, code: owner?.code ?? 'owner-unresolved' };
-      const view = await cMoodService.agentStateView(workspace, owner.individualId);
+      const view = await cMoodService.agentStateView(workspace, owner.individualId, { sessionId });
       if (!view?.ok) return { ok: false, code: view?.code ?? 'state-source-unavailable' };
       const agent = view.agent;
       if (!agent || agent.status === 'missing') return { ok: false, code: 'c-agent-disabled' };
@@ -1079,7 +1086,7 @@ export function apply(ctx) {
             ? await resolveOwnerForC({ workspaceId: scope.workspaceId, sessionId: scope.sessionId })
             : { ok: false, code: 'owner-resolver-unavailable' };
           if (!owner?.ok) return { ok: false, code: owner?.code ?? 'owner-required' };
-          const view = await cMoodService.agentStateView(workspace, owner.individualId);
+          const view = await cMoodService.agentStateView(workspace, owner.individualId, { sessionId: scope.sessionId });
           if (!view?.ok) return { ok: false, code: view?.code ?? 'c-agent-state-unavailable' };
           const agent = view.agent;
           if (!agent || agent.enabled !== true || agent.status !== 'ok') return { ok: false, code: 'c-agent-state-unavailable' };
@@ -1106,7 +1113,7 @@ export function apply(ctx) {
             ? await resolveOwnerForC({ workspaceId: scope.workspaceId, sessionId: scope.sessionId })
             : { ok: false, code: 'owner-resolver-unavailable' };
           if (!owner?.ok) return { ok: false, code: owner?.code ?? 'owner-required', status: 'unavailable' };
-          const view = await cMoodService.agentStateView(workspace, owner.individualId);
+          const view = await cMoodService.agentStateView(workspace, owner.individualId, { sessionId: scope.sessionId });
           if (!view?.ok) return { ok: false, code: view?.code ?? 'c-agent-state-unavailable', status: 'unavailable' };
           const agent = view.agent;
           if (!agent || agent.enabled !== true || agent.status !== 'ok') return { ok: false, code: 'source-revoked', status: 'disabled' };
@@ -1176,7 +1183,7 @@ export function apply(ctx) {
       if (contextAudience === 'owner' && modules.includes('C')) {
         const workspace = await cMoodWorkspaces.getById(workspaceId);
         if (workspace) {
-          const view = await cMoodService.view(workspace, { ownerId: continuityOwnerId });
+          const view = await cMoodService.view(workspace, { ownerId: continuityOwnerId, sessionId });
           if (view?.ok) {
             if (view.user?.status === 'ok') {
               const latest = (view.user.records ?? []).find((record) => typeof record.occurred_date === 'string');
@@ -1269,7 +1276,25 @@ export function apply(ctx) {
     },
     appVersion: packageMetadata.version, now: () => Date.now(),
   });
+  const legacyClaimService = createLegacyClaimService({
+    dataRoot: changeHistoryDir,
+    now: () => Date.now(),
+    consoleViews: consoleViewService,
+    hMemory: hMemoryService,
+    fDiary: fDiaryService,
+    sleepDream: sleepDreamService,
+    cMood: cMoodService,
+    continuity: continuityService,
+  });
   let promptProbe = async () => ({ available: false, injected: null, reason: 'prompt-probe-unavailable' });
+  const hFactsResult = typeof hMemoryService?.installFacts === 'function' ? hMemoryService.installFacts() : null;
+  const hFacts = hFactsResult?.ok === true ? hFactsResult : null;
+  const installContext = {
+    fresh: firstUpgradeStartup?.ok === true && firstUpgradeStartup.phase === 'fresh',
+    hasExistingMemoryData: hFacts ? hFacts.hasExistingMemoryData === true : true,
+    hasLegacyBatches: hFacts ? hFacts.hasLegacyBatches === true : true,
+    hasExistingProvider: hFacts ? hFacts.hasExistingProvider === true : true,
+  };
   const integrationService = createIntegrationService({
     statePath: path.join(changeHistoryDir, 'integration-state.json'),
     routine: routineService, heartbeat: heartbeatService, persona: personaService,
@@ -1279,6 +1304,7 @@ export function apply(ctx) {
     life: autonomousLifeService, jKnowledge: jKnowledgeService, continuity: continuityService,
     cMood: cMoodService, cMoodWorkspaces, dataService, probePrompt: () => promptProbe(),
     resolvePersonaOwner,
+    installContext,
   });
   const controlService = createControlService({
     consoleViews: consoleViewService,
@@ -1645,6 +1671,17 @@ export function apply(ctx) {
       pluginManager: canGet ? check(() => Boolean(pluginManager)) : null,
     }, { now: Date.now() });
   }
+  const setupWizardService = createSetupWizardService({
+    dataRoot: changeHistoryDir,
+    now: () => Date.now(),
+    consoleViews: consoleViewService,
+    individualConfig: individualConfigService,
+    authorizationCenter: authorizationCenterService,
+    autonomy: autonomyService,
+    integration: integrationService,
+    fDiary: fDiaryService,
+    scopeBinding: scopeBindingService,
+  });
   const rpcService = {
     ...dataService,
     snapshot: async (payload = {}) => {
@@ -1885,6 +1922,9 @@ export function apply(ctx) {
     sessionDirectory: sessionDirectoryService,
     versionState: versionStateService,
     entryHealth: entryHealthService,
+    dayHabit: dayHabitService,
+    legacyClaim: legacyClaimService,
+    wizard: setupWizardService,
   });
 
   // Cordis may not have constructed the tools service yet while this plugin's

@@ -14,6 +14,7 @@ import { createHMemory416 } from './h-memory-416.js';
 import {
   H416_ARCHIVE_FORMAT, H416_ARCHIVE_SCHEMA_VERSION, H416_TABLES, H419_ATTRIBUTION_VERSION,
 } from './h-memory-416-schema.js';
+import { planOwnership } from './h-memory-restore-plan.js';
 
 const FIDELITY_BASE_TABLES = Object.freeze([
   'sources', 'memories', 'memoryVersions', 'memorySources', 'relations', 'memoryMarks', 'confirmations',
@@ -55,7 +56,7 @@ const FIELD_DOCS = Object.freeze([
   { field: 'extensions.weights.*', meaning: 'Original legacy weight/boosts and the explainable 4.16 mapping; disabling the mapping does not delete history.' },
   { field: 'extensions.memoryMeta.pinned/protected', meaning: 'Presentation/protection flags only; neither widens read authorization nor equals locked.' },
   { field: 'extensions.legacyMeta.rawRecordJson', meaning: 'Complete legacy source object including unknown extensions; share mode replaces this field.' },
-  { field: 'package.tables.memoryOwnership', meaning: '4.19 per-individual ownership attribution (owner, originating conversation, original audience, assignment actor/time), preserved for same-workspace round trips. Share mode drops this table entirely.' },
+  { field: 'package.tables.memoryOwnership', meaning: '4.19 per-individual ownership attribution (owner, originating conversation, original audience, assignment actor/time). Rebuild restores these rows only through an explicit, owner-confirmed target environment + owner map; otherwise they stay preserved-unverified in a separate non-fish-visible table. Share mode drops this table entirely.' },
   { field: 'manifest.attribution', meaning: 'Versioned summary of the ownership attribution above. Old archives without this marker import ownership as unknown/unassigned; they are never auto-matched by display name.' },
   { field: 'package.tables.grants', meaning: 'Grant rows are kept for transparency but always imported inactive; 4.19 grant bindings are never exported.' },
   { field: 'tombstones/revocations', meaning: 'Deletion/revocation barriers. Rebuild never resurrects these objects and never restores grants as active.' },
@@ -367,7 +368,7 @@ export function createPortableArchive({ store, workspaceId, mode = 'backup', now
       'This is a snapshot, not a live replication service; it cannot remove copies already exported elsewhere.',
       'The snapshot cannot know deletions or corrections that happen after export.',
       'Rebuild never restores grants, takeover state, preauthorization or autonomy policy.',
-      'Portable archives carry versioned ownership attribution for same-workspace round trips; imports never copy grant bindings and never restore active grants.',
+      'Portable archives carry versioned ownership attribution, but rebuild restores ownership only through an explicit owner-confirmed target environment and stable-ID owner map; unverified attribution stays preserved-unverified and is never visible to fish. Imports never copy grant bindings and never restore active grants.',
       'Share exports strip owner, channel/session and source-conversation attribution; an archive without attribution metadata imports ownership as unknown and those records stay owner-review only.',
       'No model, network, DSH Host or old plugin is required to read this archive; reconstructing H requires compatible Soulheart 4.16 offline code.',
       'P000 is an ongoing user right to keep/read/migrate/rebuild shared experiences, not a promise of permanent format compatibility or model-persona reproduction.',
@@ -680,78 +681,26 @@ function importExtensions(store, archive) {
   return counts;
 }
 
-/**
- * Resolve captured ownership against the target environment.
- *
- * - No resolver: owner ids are preserved verbatim. This is the same-workspace
- *   round trip; the result records that the mapping is preserved-unverified.
- * - With a resolver the Host must explicitly map source owner ids. Unknown,
- *   archived or missing owners, and two source owners that would collapse into
- *   one target owner, leave those rows unassigned instead of matching by name
- *   or guessing.
- */
-function resolveOwnershipForImport(archive, resolveOwner) {
-  const attribution = archive.manifest?.attribution;
-  const known = Boolean(isRecord(attribution) && attribution.version === H419_ATTRIBUTION_VERSION
-    && attribution.mode === 'backup' && attribution.redacted !== true);
-  const rows = Array.isArray(archive.package.tables.memoryOwnership) ? archive.package.tables.memoryOwnership : [];
-  const tombstoned = new Set((archive.package.tables.tombstones ?? [])
-    .filter((row) => row.kind === 'memory').map((row) => row.object_id));
-  const survivingMemories = (archive.package.tables.memories ?? []).filter((memory) => memory && !tombstoned.has(memory.id));
-  const surviving = new Set(survivingMemories.map((memory) => memory.id));
-  const decisions = [];
-  let skippedTombstoned = 0;
-  const cached = new Map();
-  const resolveFor = (ownerId) => {
-    if (cached.has(ownerId)) return cached.get(ownerId);
-    let result;
-    if (typeof resolveOwner !== 'function') result = { ok: true, ownerId };
-    else {
-      let raw;
-      try {
-        raw = resolveOwner({
-          sourceOwnerId: ownerId, workspaceId: archive.scopeId, archiveId: archive.archiveId,
-        });
-      } catch { raw = null; }
-      if (!raw || raw.ok !== true) result = { ok: false, code: raw?.code ?? 'owner-unresolved' };
-      else if (typeof raw.ownerId !== 'string' || !raw.ownerId) result = { ok: false, code: 'owner-unresolved' };
-      else if (raw.status !== undefined && raw.status !== 'active') result = { ok: false, code: `owner-${raw.status}` };
-      else result = { ok: true, ownerId: raw.ownerId };
+function insertPreservedOwnership(store, rows, { archive, targetEnvironmentId = null, preservedAt }) {
+  if (!rows.length) return 0;
+  const statement = store.db.prepare(`INSERT INTO h419_ownership_preserved(memory_id,workspace_id,owner_id,
+    source_conversation_json,source_audience_json,assigned_at,assigned_by,state,resolution_code,
+    archive_id,archive_sha256,target_environment_id,preserved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  let inserted = 0;
+  store.tx(() => {
+    for (const row of rows) {
+      statement.run(
+        row.memory_id, row.workspace_id, row.owner_id, row.source_conversation_json ?? null,
+        row.source_audience_json ?? null, row.assigned_at, row.assigned_by, 'preserved-unverified',
+        row.resolution_code, archive.archiveId ?? null, archive.checksum?.value ?? null,
+        targetEnvironmentId, preservedAt);
+      inserted += 1;
     }
-    cached.set(ownerId, result);
-    return result;
-  };
-  const pending = [];
-  for (const row of rows) {
-    if (!row || !surviving.has(row.memory_id)) { skippedTombstoned += 1; continue; }
-    const mapped = resolveFor(row.owner_id);
-    if (!mapped.ok) { decisions.push({ memoryId: row.memory_id, code: mapped.code }); continue; }
-    pending.push({ row, targetOwnerId: mapped.ownerId });
-  }
-  const sourceOwnersByTarget = new Map();
-  for (const item of pending) {
-    if (!sourceOwnersByTarget.has(item.targetOwnerId)) sourceOwnersByTarget.set(item.targetOwnerId, new Set());
-    sourceOwnersByTarget.get(item.targetOwnerId).add(item.row.owner_id);
-  }
-  const conflictingTargets = new Set();
-  for (const [target, sources] of sourceOwnersByTarget) if (sources.size > 1) conflictingTargets.add(target);
-  const imported = [];
-  for (const item of pending) {
-    if (conflictingTargets.has(item.targetOwnerId)) {
-      decisions.push({ memoryId: item.row.memory_id, code: 'owner-mapping-conflict' });
-      continue;
-    }
-    imported.push({ ...item.row, owner_id: item.targetOwnerId });
-  }
-  return {
-    known, rows: imported, decisions, skippedTombstoned,
-    unownedMemories: survivingMemories.length - imported.length,
-    mapping: !known && rows.length === 0 ? 'legacy-archive-unowned'
-      : (typeof resolveOwner === 'function' ? 'target-resolved' : 'preserved-unverified'),
-  };
+  });
+  return inserted;
 }
 
-export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(), resolveOwner = null }) {
+export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(), resolveOwner = null, targetEnvironment = null, ownerMap = null }) {
   const valid = validatePortableArchive(archive);
   if (!valid.ok) return valid;
   if (archive.mode !== 'backup') return fail('redacted-archive-not-rebuildable', { mode: archive.mode,
@@ -759,13 +708,18 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
   if (typeof rootDir !== 'string' || !rootDir.trim()) return fail('target-directory-required');
   if (fs.existsSync(rootDir)) return fail('target-already-exists', { hint: 'Rebuild only into a brand-new directory; no existing data is overwritten.' });
   const resolved = path.resolve(rootDir);
-  const ownership = resolveOwnershipForImport(archive, resolveOwner);
+  const ownership = planOwnership({ archive, targetEnvironment, ownerMap, resolveOwner });
+  if (!ownership.ok) {
+    const { ok: _ok, ...extra } = ownership;
+    return fail(ownership.code, extra);
+  }
   const importTables = { ...archive.package.tables };
-  if (archive.package.tables.memoryOwnership !== undefined || ownership.rows.length > 0) {
-    importTables.memoryOwnership = ownership.rows;
+  if (archive.package.tables.memoryOwnership !== undefined || ownership.verifiedRows.length > 0) {
+    importTables.memoryOwnership = ownership.verifiedRows;
   }
   const importPackage = { ...archive.package, tables: importTables };
   const expectedArchive = { ...archive, package: importPackage };
+  const preservedAt = new Date(now()).toISOString();
   let store = null; let created = false;
   try {
     store = openHMemoryStore({ rootDir: resolved, now });
@@ -779,16 +733,63 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
     const activeGrantCount = store.db.prepare("SELECT COUNT(*) AS n FROM grants WHERE status='active'").get().n;
     if (bindingCount !== 0) throw Object.assign(new Error('grant-bindings-imported'), { code: 'grant-bindings-imported' });
     if (activeGrantCount !== 0) throw Object.assign(new Error('active-grant-imported'), { code: 'active-grant-imported' });
+    // Ownership rows that could not be verified against an owner-confirmed
+    // target environment are quarantined outside the ownership gate.
+    insertPreservedOwnership(store, ownership.preservedRows, {
+      archive, targetEnvironmentId: ownership.targetEnvironment?.environmentId ?? null, preservedAt,
+    });
+    const actualOwnershipCount = store.db.prepare('SELECT COUNT(*) AS n FROM h419_memory_ownership').get().n;
+    if (actualOwnershipCount !== ownership.verifiedRows.length) {
+      throw Object.assign(new Error('rebuild-ownership-verification-failed'), { code: 'rebuild-ownership-verification-failed' });
+    }
+    const actualPreservedCount = store.db.prepare('SELECT COUNT(*) AS n FROM h419_ownership_preserved').get().n;
+    if (actualPreservedCount !== ownership.preservedRows.length) {
+      throw Object.assign(new Error('rebuild-preserved-ownership-verification-failed'), { code: 'rebuild-preserved-ownership-verification-failed' });
+    }
+    if (ownership.targetEnvironment) {
+      const environment = ownership.targetEnvironment;
+      const activeOwners = new Set(environment.individuals
+        .filter((individual) => individual.status === 'active' && individual.workspaceId === environment.workspaceId)
+        .map((individual) => individual.ownerId));
+      for (const row of ownership.verifiedRows) {
+        if (row.workspace_id !== environment.workspaceId || !activeOwners.has(row.owner_id)) {
+          throw Object.assign(new Error('ownership-target-not-active'), { code: 'ownership-target-not-active' });
+        }
+      }
+    }
     const importedExtensions = importExtensions(store, archive);
     store.close(); store = null;
     const verifyStore = openHMemoryStore({ rootDir: resolved, now });
     try {
+      const storedOwnershipRows = verifyStore.db.prepare('SELECT memory_id,workspace_id,owner_id FROM h419_memory_ownership').all();
+      if (storedOwnershipRows.length !== ownership.verifiedRows.length) {
+        throw Object.assign(new Error('rebuild-ownership-verification-failed'), { code: 'rebuild-ownership-verification-failed' });
+      }
+      const storedOwnership = new Map(storedOwnershipRows.map((row) => [row.memory_id, row]));
+      for (const row of ownership.verifiedRows) {
+        const stored = storedOwnership.get(row.memory_id);
+        if (!stored || stored.workspace_id !== row.workspace_id || stored.owner_id !== row.owner_id) {
+          throw Object.assign(new Error('rebuild-ownership-verification-failed'), { code: 'rebuild-ownership-verification-failed' });
+        }
+      }
+      const storedPreservedRows = verifyStore.db.prepare('SELECT memory_id,owner_id,resolution_code,state FROM h419_ownership_preserved').all();
+      if (storedPreservedRows.length !== ownership.preservedRows.length) {
+        throw Object.assign(new Error('rebuild-preserved-ownership-verification-failed'), { code: 'rebuild-preserved-ownership-verification-failed' });
+      }
+      const storedPreserved = new Map(storedPreservedRows.map((row) => [row.memory_id, row]));
+      for (const row of ownership.preservedRows) {
+        const stored = storedPreserved.get(row.memory_id);
+        if (!stored || stored.owner_id !== row.owner_id || stored.resolution_code !== row.resolution_code
+          || stored.state !== 'preserved-unverified') {
+          throw Object.assign(new Error('rebuild-preserved-ownership-verification-failed'), { code: 'rebuild-preserved-ownership-verification-failed' });
+        }
+      }
       const ext = createHMemory416({ store: verifyStore, now });
       const actualResult = createPortableArchive({ store: verifyStore, workspaceId: archive.scopeId, mode: 'backup', now: now(), ext });
       if (!actualResult.ok) throw Object.assign(new Error(actualResult.code), { code: actualResult.code });
       const actualAttribution = actualResult.archive.manifest?.attribution;
       if (!isRecord(actualAttribution) || actualAttribution.version !== H419_ATTRIBUTION_VERSION
-        || actualAttribution.ownershipRows !== ownership.rows.length) {
+        || actualAttribution.ownershipRows !== ownership.verifiedRows.length) {
         throw Object.assign(new Error('rebuild-ownership-verification-failed'), { code: 'rebuild-ownership-verification-failed' });
       }
       const diff = diffArchives(expectedArchive, actualResult.archive);
@@ -810,9 +811,15 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
         grantBindingsImported: 0,
         ownership: {
           version: H419_ATTRIBUTION_VERSION, known: ownership.known, mapping: ownership.mapping,
-          importedRows: ownership.rows.length, unassignedRows: ownership.decisions.length,
+          importedRows: ownership.verifiedRows.length, unassignedRows: ownership.decisions.length,
+          verifiedRows: ownership.verifiedRows.length, preservedRows: ownership.preservedRows.length,
           skippedTombstoned: ownership.skippedTombstoned, unownedMemories: ownership.unownedMemories,
-          decisions: ownership.decisions, resolverUsed: typeof resolveOwner === 'function',
+          decisions: ownership.decisions, resolverUsed: ownership.resolverUsed,
+          environmentId: ownership.targetEnvironment?.environmentId ?? null,
+          targetEnvironmentDigest: ownership.targetEnvironmentDigest ?? null,
+          ownerMapDigest: ownership.ownerMapDigest ?? null,
+          fishVisible: ownership.verifiedRows.length > 0, preservedFishVisible: false,
+          codes: ownership.codes,
         },
         diff, verified: true, verifiedAt: new Date(now()).toISOString(), cleanup: null,
         limitations: archive.limitations };

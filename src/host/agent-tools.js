@@ -500,7 +500,13 @@ export function createSoulheartAgentTools({
         description: 'Read the formal A heartbeat state: off, running, paused or needs attention; writes nothing. Shows the saved config summary, session binding, interval, authorization version, next formal due time, latest results, timer readiness and available actions. The routine forecast is only predictive; this status is the actual authorized runtime.',
         parameters: EMPTY_PARAMETERS,
         output: { schema: RESULT_SCHEMA, render: renderResult },
-        execute: safe(async () => ({ ok: true, ...(await heartbeatService.viewState()) })),
+        execute: safe(async (_args, exec) => {
+          const sessionId = exec?.agent?.session?.id;
+          if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
+          const view = await heartbeatService.viewState({ sessionId });
+          if (view?.ok === false) return result(view.code, { ...(view.occupiedBy ? { occupiedBy: view.occupiedBy } : {}) });
+          return { ok: true, ...view };
+        }),
       },
       {
         name: 'soulheart_heartbeat_dynamic_preview',
@@ -566,7 +572,9 @@ export function createSoulheartAgentTools({
         execute: safe(async (args, exec) => {
           const sessionId = exec?.agent?.session?.id;
           if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
-          const view = await heartbeatService.viewState();
+          const view = await heartbeatService.viewState({ sessionId });
+          if (view?.ok === false) return result(view.code, { ...(view.occupiedBy ? { occupiedBy: view.occupiedBy } : {}) });
+          if (view?.reason === 'heartbeat-owner-policy-conflict') return result('heartbeat-owner-policy-conflict', { occupiedBy: view.occupiedBy });
           const plan = view?.dynamic?.plan;
           if (!plan) return result('dynamic-plan-required');
           const scope = `${view.config?.timeZone ?? '—'} ${view.config?.sleepAt ?? '—'}→${view.config?.wakeAt ?? '—'}`;
@@ -678,7 +686,9 @@ export function createSoulheartAgentTools({
         execute: safe(async (args, exec) => {
           const sessionId = exec?.agent?.session?.id;
           if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
-          const view = await heartbeatService.viewState();
+          const view = await heartbeatService.viewState({ sessionId });
+          if (view?.ok === false) return result(view.code, { ...(view.occupiedBy ? { occupiedBy: view.occupiedBy } : {}) });
+          if (view?.reason === 'heartbeat-owner-policy-conflict') return result('heartbeat-owner-policy-conflict', { occupiedBy: view.occupiedBy });
           const intervalMinutes = Number.isInteger(args?.intervalMinutes)
             ? args.intervalMinutes
             : view?.config?.previewIntervalMinutes;
@@ -704,6 +714,11 @@ export function createSoulheartAgentTools({
         parameters: EMPTY_PARAMETERS,
         output: { schema: RESULT_SCHEMA, render: renderResult },
         execute: safe(async (_args, exec) => {
+          const sessionId = exec?.agent?.session?.id;
+          if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
+          const precheck = await heartbeatService.viewState({ sessionId });
+          if (precheck?.ok === false) return result(precheck.code);
+          if (precheck?.reason === 'heartbeat-owner-policy-conflict') return result('heartbeat-owner-policy-conflict', { occupiedBy: precheck.occupiedBy });
           const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_pause',
             'Allow Soulheart to pause only the A internal heartbeat? The saved routine and this authorization remain; no message is sent and no other service is stopped.',
             {
@@ -712,7 +727,7 @@ export function createSoulheartAgentTools({
             });
           const denied = approvalFailure('soulheart_heartbeat_pause', approval);
           if (denied) return denied;
-          return await heartbeatService.pause({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
+          return await heartbeatService.pause({ confirmation: { kind: 'host-approval', outcome: approval.outcome }, scope: { sessionId } });
         }),
       },
       {
@@ -721,6 +736,11 @@ export function createSoulheartAgentTools({
         parameters: EMPTY_PARAMETERS,
         output: { schema: RESULT_SCHEMA, render: renderResult },
         execute: safe(async (_args, exec) => {
+          const sessionId = exec?.agent?.session?.id;
+          if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
+          const precheck = await heartbeatService.viewState({ sessionId });
+          if (precheck?.ok === false) return result(precheck.code);
+          if (precheck?.reason === 'heartbeat-owner-policy-conflict') return result('heartbeat-owner-policy-conflict', { occupiedBy: precheck.occupiedBy });
           const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_resume',
             'Allow Soulheart to resume the paused A internal heartbeat? It only succeeds while the same authorization, config revision and session are valid; it recalculates the next legal period and never catches up missed periods.',
             {
@@ -729,7 +749,7 @@ export function createSoulheartAgentTools({
             });
           const denied = approvalFailure('soulheart_heartbeat_resume', approval);
           if (denied) return denied;
-          return await heartbeatService.resume({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
+          return await heartbeatService.resume({ confirmation: { kind: 'host-approval', outcome: approval.outcome }, scope: { sessionId } });
         }),
       },
       {
@@ -738,6 +758,11 @@ export function createSoulheartAgentTools({
         parameters: EMPTY_PARAMETERS,
         output: { schema: RESULT_SCHEMA, render: renderResult },
         execute: safe(async (_args, exec) => {
+          const sessionId = exec?.agent?.session?.id;
+          if (typeof sessionId !== 'string' || !sessionId) return result('session-context-unavailable');
+          const precheck = await heartbeatService.viewState({ sessionId });
+          if (precheck?.ok === false) return result(precheck.code);
+          if (precheck?.reason === 'heartbeat-owner-policy-conflict') return result('heartbeat-owner-policy-conflict', { occupiedBy: precheck.occupiedBy });
           const approval = await askApproval(ctx, exec, 'soulheart_heartbeat_cancel',
             'Allow Soulheart to cancel and revoke only the A internal heartbeat authorization? It first invalidates the authorization, then clears its timer; the saved routine remains. It does not stop other services or send messages.',
             {
@@ -746,7 +771,7 @@ export function createSoulheartAgentTools({
             });
           const denied = approvalFailure('soulheart_heartbeat_cancel', approval);
           if (denied) return denied;
-          return await heartbeatService.cancel({ confirmation: { kind: 'host-approval', outcome: approval.outcome } });
+          return await heartbeatService.cancel({ confirmation: { kind: 'host-approval', outcome: approval.outcome }, scope: { sessionId } });
         }),
       },
     );

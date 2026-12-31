@@ -11,7 +11,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { normalizeAudience, intersectAudiences, audienceAllows } from '../core/audience.js';
 
-export const F_DIARY_SCHEMA_VERSION = 1;
+// 4.19 R1: v2 is the owner-isolated state format. The state file is a single
+// local JSON document, so a v2 marker is the hard downgrade barrier for
+// older builds that would otherwise ignore ownerId and expose all rows as
+// shared. v1 remains readable and is upgraded on the next save.
+export const F_DIARY_SCHEMA_VERSION = 2;
+export const F_DIARY_LEGACY_SCHEMA_VERSION = 1;
 export const F_DIARY_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const F_DIARY_PERSPECTIVES = Object.freeze(['fact', 'observation', 'inference', 'feeling']);
 export const F_DIARY_SOURCE_KINDS = Object.freeze(['manual', 'timed', 'autonomous', 'review', 'import', 'migration']);
@@ -219,9 +224,11 @@ export function createFDiaryService({
   try {
     if (fs.existsSync(absolute)) {
       const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
-      if (!isRecord(raw) || raw.schemaVersion !== F_DIARY_SCHEMA_VERSION || !Array.isArray(raw.entries)
+    if (!isRecord(raw) || (raw.schemaVersion !== F_DIARY_SCHEMA_VERSION
+      && raw.schemaVersion !== F_DIARY_LEGACY_SCHEMA_VERSION) || !Array.isArray(raw.entries)
         || !Number.isInteger(raw.revision) || raw.revision < 0) throw new Error('invalid state');
-      state = { ...emptyState(), ...raw, revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [],
+    state = { ...emptyState(), ...raw, schemaVersion: F_DIARY_SCHEMA_VERSION,
+      revokedAudiences: Array.isArray(raw.revokedAudiences) ? raw.revokedAudiences : [],
         revocations: Array.isArray(raw.revocations) ? raw.revocations : [],
         timedReviews: Array.isArray(raw.timedReviews) ? raw.timedReviews : [], deletedIds: Array.isArray(raw.deletedIds) ? raw.deletedIds : [] };
     }

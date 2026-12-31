@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHMemoryService } from '../src/host/h-memory-service.js';
-import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION } from '../src/host/h-memory-store.js';
+import { openHMemoryStore, H_MEMORY_SCHEMA_VERSION, H_MEMORY_STORAGE_VERSION } from '../src/host/h-memory-store.js';
 
 const T0 = Date.parse('2026-12-28T10:00:00+08:00');
 const EVENT_AT = '2026-12-26T10:00:00+08:00';
@@ -261,12 +261,13 @@ test('explicit identity bindings are owner-confirmed and never inferred from ses
   } finally { cleanup(service, root); }
 });
 
-test('store remains schema_version 1 with an additive identity marker; old-table columns are not changed', () => {
+test('R1 store advances only the storage marker while keeping the export schema 1 and old-table columns unchanged', () => {
   const root = mkroot('schema');
   const store = openHMemoryStore({ rootDir: root, now: () => T0 });
   try {
     assert.equal(H_MEMORY_SCHEMA_VERSION, 1);
-    assert.equal(store.meta('schema_version'), '1');
+    assert.equal(H_MEMORY_STORAGE_VERSION, 2);
+    assert.equal(store.meta('schema_version'), '2');
     assert.equal(store.meta('identity_schema'), '1');
     const columns = store.db.prepare('PRAGMA table_info(memories)').all().map((row) => row.name);
     for (const old of ['id', 'kind', 'content', 'subject', 'subject_kind', 'origin_kind', 'audience', 'epistemic', 'confidence', 'status', 'scope_id']) {
@@ -290,7 +291,7 @@ test('store remains schema_version 1 with an additive identity marker; old-table
     store.close();
     const reopened = openHMemoryStore({ rootDir: root, now: () => T0 });
     try {
-      assert.equal(reopened.meta('schema_version'), '1');
+      assert.equal(reopened.meta('schema_version'), '2');
       assert.equal(reopened.meta('identity_schema'), '1');
       assert.equal(reopened.db.prepare('SELECT COUNT(*) AS n FROM memories').get().n, 1);
       assert.equal(reopened.getMemory({ memoryId: made.memoryId, actor: 'ws-a' }).structured.legacy, true);
@@ -371,7 +372,7 @@ test('an existing 4.13-style store without identity tables opens and gains them 
   const reopened = createHMemoryService({ dataDir: root, now: () => clock.t });
   try {
     assert.equal(reopened.available, true);
-    assert.equal(reopened.store.meta('schema_version'), '1');
+    assert.equal(reopened.store.meta('schema_version'), '2');
     assert.equal(reopened.store.meta('identity_schema'), '1');
     for (const table of ['persons', 'person_names', 'utterance_events', 'claims', 'claim_roles', 'memory_derivations', 'identity_bindings']) {
       assert.equal(reopened.store.db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name=?").get(table).n, 1, table);

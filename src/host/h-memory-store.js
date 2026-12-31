@@ -11,6 +11,11 @@ import {
 } from '../core/h-memory-perspective.js';
 
 export const H_MEMORY_SCHEMA_VERSION = 1;
+// 4.19 R1: the SQLite storage version is deliberately newer than the
+// portable/export schema version. When ownership-aware R1 opens an older H
+// database it upgrades this marker; 4.18 compares schema_version against 1 and
+// fails closed instead of exposing owner-tagged rows as workspace-shared data.
+export const H_MEMORY_STORAGE_VERSION = 2;
 export const H_MEMORY_EXPORT_FORMAT = 'soulheart-h-memory-export';
 export const H_MEMORY_IDENTITY_SCHEMA_VERSION = 1;
 export const H_MEMORY_PERSON_KINDS = H_PERSON_KINDS;
@@ -424,7 +429,7 @@ export function openHMemoryStore({ rootDir, dbFile = 'h-memory.sqlite', now = ()
         throw error;
       }
       version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
-      if (version !== String(H_MEMORY_SCHEMA_VERSION)) {
+      if (version !== String(H_MEMORY_SCHEMA_VERSION) && version !== String(H_MEMORY_STORAGE_VERSION)) {
         const error = new Error(`H memory schema version mismatch: ${version}`);
         error.code = 'h-memory-schema-version-mismatch';
         throw error;
@@ -435,14 +440,15 @@ export function openHMemoryStore({ rootDir, dbFile = 'h-memory.sqlite', now = ()
       }
     } else {
       db.exec(DDL);
-      db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('schema_version', String(H_MEMORY_SCHEMA_VERSION));
+      db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('schema_version', String(H_MEMORY_STORAGE_VERSION));
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('db_id', crypto.randomUUID());
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('created_at', iso(now()));
     }
     db.exec(DDL);
     ensureHMemory416Schema(db);
+    db.prepare("UPDATE meta SET value=? WHERE key='schema_version'").run(String(H_MEMORY_STORAGE_VERSION));
     version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
-    if (version !== String(H_MEMORY_SCHEMA_VERSION)) throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
+    if (version !== String(H_MEMORY_STORAGE_VERSION)) throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
     db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('identity_schema', String(H_MEMORY_IDENTITY_SCHEMA_VERSION));
     db.exec('PRAGMA journal_mode=WAL;');
     const policy = { ...H_MEMORY_REINFORCEMENT_DEFAULT, ...(reinforcementPolicy && typeof reinforcementPolicy === 'object' ? reinforcementPolicy : {}) };

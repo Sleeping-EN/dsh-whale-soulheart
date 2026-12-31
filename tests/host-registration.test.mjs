@@ -717,9 +717,22 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       assert.equal(cCandidatePreview.preview.candidate.labels.userMoodIncluded, false);
       assert.match(cCandidatePreview.preview.candidate.content, /C 模拟状态/);
 
-      const memoryAdded = await call('h.add', {
-        ...scope, content: 'SQA memory for proactive contact', idempotencyKey: 'host-g-h-1',
+      const hContactPurpose = 'host-g-contact';
+      const hContactPolicy = await call('h416.policySet', {
+        ...scope, confirm: true, contextEnabled: false, contextPurpose: hContactPurpose,
+        discoveryEnabled: true, autoMemoryEnabled: true, autoReinforceEnabled: false, allowedSources: ['conversation'],
       });
+      assert.equal(hContactPolicy.ok, true, JSON.stringify(hContactPolicy));
+      const hContactGrant = await call('h416.grantSession', {
+        ...scope, actions: ['write'], purposes: [hContactPurpose],
+      });
+      assert.equal(hContactGrant.ok, true, JSON.stringify(hContactGrant));
+      const hProposeTool = run.registeredTools.find((tool) => tool.name === 'soulheart_h_memory_propose');
+      assert.ok(hProposeTool);
+      const memoryAdded = await hProposeTool.execute({
+        content: 'SQA memory for proactive contact', evidenceText: 'SQA proactive evidence',
+        purpose: hContactPurpose, sourceKind: 'conversation',
+      }, { agent: { session: { id: scope.sessionId } }, callId: 'host-g-h-1' });
       assert.equal(memoryAdded.ok, true, JSON.stringify(memoryAdded));
       const memoryConfirmed = await call('h.confirm', { ...scope, memoryId: memoryAdded.memoryId });
       assert.equal(memoryConfirmed.ok, true, JSON.stringify(memoryConfirmed));
@@ -730,6 +743,16 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       assert.equal(hCandidatePreview.preview.candidate.contentSource, 'source-content');
       assert.equal(hCandidatePreview.preview.candidate.labels.sourceModule, 'H');
       assert.match(hCandidatePreview.preview.candidate.content, /SQA memory for proactive contact/);
+      const unownedMemory = await call('h.add', {
+        ...scope, content: 'SQA owner-managed unowned memory', idempotencyKey: 'host-g-h-legacy',
+      });
+      assert.equal(unownedMemory.ok, true, JSON.stringify(unownedMemory));
+      assert.equal((await call('h.confirm', { ...scope, memoryId: unownedMemory.memoryId })).ok, true);
+      const unownedCandidate = await call('gContact.previewCandidate', {
+        ...scope, source: 'h-memory', sourceRef: { memoryId: unownedMemory.memoryId },
+      });
+      assert.equal(unownedCandidate.ok, false, 'owner-managed h.add stays unowned and is never a fish candidate');
+      assert.equal(unownedCandidate.code, 'ownership-mismatch');
       assert.equal((await call('gContact.view', scope)).candidates.length, 0,
         'previewing an H source candidate writes nothing');
 

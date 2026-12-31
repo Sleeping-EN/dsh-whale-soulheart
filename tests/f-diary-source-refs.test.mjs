@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createFDiaryService, F_DIARY_LIMITS } from '../src/host/f-diary-service.js';
+import { createFDiaryService, F_DIARY_LIMITS, F_DIARY_SCHEMA_VERSION } from '../src/host/f-diary-service.js';
 
 const T0 = Date.parse('2026-12-28T08:00:00.000Z');
 const A = { workspaceId: 'ws-a', sessionId: 'session-a', contextAudience: 'owner' };
@@ -65,7 +65,7 @@ test('F diary source refs: absent refs preserve the old entry shape, exports and
   assert.equal(calls, 0);
 
   const state = await stateOf(h);
-  assert.equal(state.schemaVersion, 1);
+  assert.equal(state.schemaVersion, F_DIARY_SCHEMA_VERSION);
   for (const entry of state.entries) {
     assert.equal(Object.hasOwn(entry, 'sourceRefs'), false);
     assert.equal(Object.hasOwn(entry.revisions[0], 'sourceRefs'), false);

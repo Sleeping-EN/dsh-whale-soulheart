@@ -1,8 +1,8 @@
 # Soulheart A–J 模块状态
 
-**当前公开稳定版：4.17.0（2026-12-30，已正式发布）；上一正式版：4.16.1。** 本页描述 4.17.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
+**当前公开稳定版：4.18.0（2026-12-31，已正式发布）；上一正式版：4.17.0。** 本页描述 4.18.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-**4.17.0 正式版不改变 A–J 实现阶段或职责。** 新增的是个体/渠道身份、仅含表达偏好的个体配置与模板账本，以及 Host 版本和能力状态；H/J 按个体共享保持关闭，Q632 跨鱼许愿、Q633 鱼主动申请与 Q637 合并/拆分经负责人确认延期（保留原编号与设计，不计完成），Q636 只提供只读影响报告。证据与限制见 [4.17.0 验证记录](4.17/4.17.0-verification.md)。
+**4.18.0 正式版不改变 A–J 实现阶段或职责。** 新增的是个体管理、长期授权中心、统一会话名称、更新版本状态与入口健康检查，以及 R1–R3 的规则所有权、分层暂停/归档结果、基础人设按稳定个体归属、旧历史回滚、切鱼草稿与共享范围提示修复。DSH 审批仍每次询问，长期规则不替代 H/J 模块授权、受众、用途或 Host 条件；H/J 按个体共享保持关闭，Q632/Q633/Q637 保持延期或关闭，Q636 只提供只读影响报告。证据与限制见 [4.18.0 验证记录](4.18/4.18.0-verification.md)。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -50,6 +50,8 @@ J=partial
 **4.16.1 正式版的共同变更：** 启动前保存升级快照与安装标记，重复启动不重复导入；新增六个一级入口与总控台、集中授权、Host 手动更新入口、备份恢复分开状态、简洁/专业模式与静态功能搜索；DSH 0.4 上 71 个原有工具改为按 Agent 按需加载，并补齐 H 单条记录受众、F 空结果说明与 B/E/C 草案保留。A–J 模块实现阶段、账本、权限、调度、迁移与数据结构不变，不新增 K、第二调度器或全局业务账本。Q618 仍为 P000，作者手动走查与普通用户独立试用移至 5.0 正式发布前；真实模型、QQ、审批弹窗、更新网络、Desktop、非 Windows 与长期运行仍未验证。详情见 [4.16.1 用户指南](4.16/4.16.1-user-guide.md) 与 [验证记录](4.16/4.16.1-verification.md)。
 
 **4.17.0 正式版的共同变更：** 持久个体 ID 与渠道绑定支持同安装多个体、同工作区多条鱼、预览确认、改绑额外确认与解绑保留记录；新增只保存表达偏好的 `individual-config.json` 与配置模板，经 Host `systemPrompt.context` 只注入当前绑定会话；旧视图唯一归属以 Q619 同步步骤 `individual-identity-v1` 映射为渠道（R1-01 把渠道覆盖归属限定为个体 + 渠道，R1-02 按渠道聚合迁移证据，冲突保留待确认）；`engines.dsh` 调整为 `^0.4.0-rc.1`，总控台显示 Host 版本、验证与能力状态，重绑预览提供只读迁移影响报告。A–J 实现阶段与职责不变，不新增业务数据账本；H/J 按个体共享保持关闭，跨鱼许愿、鱼主动申请与合并/拆分延期。Q618 真人验收保留至 5.0 前；真实模型、QQ、审批弹窗、真实更新网络、Desktop、非 Windows 与长期运行仍未验证。详情见 [4.17.0 用户指南](4.17/4.17.0-user-guide.md)、[验证记录](4.17/4.17.0-verification.md) 与 [共享与迁移设计说明](4.17/4.17.0-sharing-design.md)。
+
+**4.18.0 正式版的共同变更：** 新增个体管理（空个体删除、归档/恢复、头像）、长期授权中心（五种模式、申请决定、暂停与高度自主）、统一会话名称、更新版本状态与入口健康检查；基础人设按稳定个体归属，旧来源需明确确认归属，未绑定/冲突/归档或读取失败时不注入，同一鱼的多条已绑定对话共享基础人设，渠道表达覆盖仍只作用于对应对话。R1–R3 同时修复高度自主偏好与实际规则分离、分层暂停与恢复、归档与任务停止分列、旧历史回滚、切鱼草稿与共享范围提示。A–J 实现阶段与职责不变，DSH 兼容范围保持 `^0.4.0-rc.1`；DSH 审批仍每次询问，长期规则不替代 H/J 模块条件。H/J 按个体共享保持关闭，Q628/Q629/Q632/Q633 继续延期，Q636 只读，Q637 关闭；真实模型、QQ、审批弹窗、真实更新网络与重启回读、Desktop、非 Windows 与长期运行仍未验证。详情见 [4.18.0 用户指南](4.18/4.18.0-user-guide.md) 与 [验证记录](4.18/4.18.0-verification.md)。
 
 **4.14.0 正式版的共同变更（历史）：** F、G、H、J、自主生活、B/D/E、个体连续性与集成路径使用用户明确确认的工作区/会话绑定；Host 不再猜默认目录或第一条记录，`workspace-selection.json` 只是定位记录，不是授权。切换工作区会清掉旧预览与缓存；I 不默认改变全局人设归属。
 
@@ -179,11 +181,12 @@ Dashboard 将 **实现、启用、授权、运行** 分开显示，四者是不�
 
 ## 相关文档
 
-- 4.17.0 正式版（当前版本）：[用户指南](4.17/4.17.0-user-guide.md) · [Release Notes](4.17/4.17.0-release-notes.md) · [验证记录](4.17/4.17.0-verification.md) · [共享与迁移设计说明](4.17/4.17.0-sharing-design.md) · [Wiki 源快照](4.17/wiki-scope-and-status.md)
-- 4.16.1 上一正式版：[用户指南](4.16/4.16.1-user-guide.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [验证记录](4.16/4.16.1-verification.md) · [Wiki 源快照](4.16/wiki-4.16.1-scope-and-status.md)
+- 4.18.0 正式版（当前版本）：[用户指南](4.18/4.18.0-user-guide.md) · [Release Notes](4.18/4.18.0-release-notes.md) · [验证记录](4.18/4.18.0-verification.md) · [排障页](4.18/4.18.0-troubleshooting.md) · [Wiki 源快照](4.18/wiki-scope-and-status.md)
+- 4.17.0 上一正式版：[用户指南](4.17/4.17.0-user-guide.md) · [Release Notes](4.17/4.17.0-release-notes.md) · [验证记录](4.17/4.17.0-verification.md) · [共享与迁移设计说明](4.17/4.17.0-sharing-design.md) · [Wiki 源快照](4.17/wiki-scope-and-status.md)
+- 4.16.1 正式版：[用户指南](4.16/4.16.1-user-guide.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [验证记录](4.16/4.16.1-verification.md) · [Wiki 源快照](4.16/wiki-4.16.1-scope-and-status.md)
 - 4.16.0 正式版：[用户指南](4.16/4.16.0-user-guide.md) · [Release Notes](4.16/4.16.0-release-notes.md) · [验证记录](4.16/4.16.0-verification.md) · [迁出指南](4.16/4.16.0-exit-guide.md) · [Wiki 源快照](4.16/wiki-scope-and-status.md)
 - 4.15.0 正式版：[用户指南](4.15/4.15.0-user-guide.md) · [Release Notes](4.15/4.15.0-release-notes.md) · [验证记录](4.15/4.15.0-verification.md) · [Wiki 源快照](4.15/wiki-scope-and-status.md)
 - 4.14.0 正式版：[用户指南](4.14/4.14.0-user-guide.md) · [Release Notes](4.14/4.14.0-release-notes.md) · [验证记录](4.14/4.14.0-verification.md) · [Wiki 源快照](4.14/wiki-scope-and-status.md)
 - [4.13.0 用户指南](4.13/4.13.0-user-guide.md) · [Release Notes](4.13/4.13.0-release-notes.md) · [验证记录](4.13/4.13.0-verification.md)
-- [当前 Wiki 源快照](4.17/wiki-scope-and-status.md)
+- [当前 Wiki 源快照](4.18/wiki-scope-and-status.md)
 - 历史资料：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（4.4.1 不改变模块阶段）

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Soulheart 4.17 Q638 Host version watch.
+ * Soulheart 4.18 Q638 Host version watch.
  *
  * A manual or externally scheduled entry point. It only reads the official
  * npm registry for @deepseek-ai/dsh, classifies channels (a `latest` tag that
@@ -138,7 +138,7 @@ export async function buildHostVersionWatch({
         version, integrity, tarball: entry.artifact.tarball, prerelease: kind.prerelease,
         requiresIsolatedProfile: true,
         hostNodeEngines: nodeRange, currentNode: process.versions.node, currentNodeSatisfied: nodeSatisfied,
-        steps: ['create isolated DSH_HOME/profile/port/data dir', 'run published 4.16.1 as control', 'run the 4.17.0 release package with the same cases', 'record load/tools/approval/heartbeat/H recall/I prompt/G pause/console/restart/rollback', 'never upgrade the daily DSH'],
+        steps: ['create isolated DSH_HOME/profile/port/data dir', 'run published 4.17.0 as control', 'run the 4.18.0 release package with the same cases', 'record load/tools/approval/heartbeat/H recall/I prompt/G pause/console/restart/rollback', 'never upgrade the daily DSH'],
       });
       seen[key] = { firstSeenAt: checkedAt, version, channel: entry.channel, integrity };
     } else if (artifactChanged) {

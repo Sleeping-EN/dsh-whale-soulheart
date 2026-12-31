@@ -1180,7 +1180,7 @@ window.__ModuleLoader__.load({
       Object.freeze({ id: 'settings', pages: ['start', 'guide', 'source', 'updates', 'backup', 'appearance'] }),
     ]);
 const VERSION = "4.18.0";
-const RELEASE_STAGE = "candidate";
+const RELEASE_STAGE = "released";
 const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
     function soulheartObserveSidebar() {
@@ -1405,7 +1405,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.17.0 正式版带来个体与渠道、按个体/渠道的表达附加偏好、配置模板、Host 版本与验证状态，以及迁移只读影响报告；4.16.1 为上一正式版，带来升级沿用原设置、六组导航与总控台、集中授权、Host 更新入口与按需工具加载；4.16.0 带来 H 的自主候选与真实 Host 授权上下文；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '4.18.0 正式版带来个体管理、长期授权中心、统一会话名称、更新版本状态与入口健康检查；4.17.0 为上一正式版，带来个体与渠道、按个体/渠道的表达附加偏好、配置模板、Host 版本与验证状态，以及迁移只读影响报告；4.16.1 带来升级沿用原设置、六组导航与总控台、集中授权、Host 更新入口与按需工具加载；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -2304,7 +2304,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The Soulheart 4.17.0 release brings individuals and channels, per-individual/per-channel expression addendum preferences, configuration templates, Host version and verification status, and a read-only migration impact report; the previous public release, 4.16.1, brings upgrade settings carry-forward, six primary sections and a control centre, centralized authorizations, a Host update entry and on-demand tool loading; the 4.16.0 release adds policy-gated autonomous candidates and real Host authorized context to H; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'The Soulheart 4.18.0 release brings individual management, a long-term authorization centre, unified session names, update version state and entry health; the previous public release, 4.17.0, brings individuals and channels, per-individual/per-channel expression addendum preferences, configuration templates, Host version and verification status, and a read-only migration impact report; the 4.16.1 release brings upgrade settings carry-forward, six primary sections and a control centre, centralized authorizations, a Host update entry and on-demand tool loading; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',

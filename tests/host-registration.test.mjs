@@ -28,7 +28,7 @@ async function confirmTestScope(call) {
   return confirmed;
 }
 
-async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false, registryRows = null, workingDirectory = dir }) {
+async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false, registryRows = null, workingDirectory = dir, approval = null }) {
   const { apply } = await import('../src/host/index.js');
   const previous = process.env.SOULHEART_CONFIG_FILE;
   process.env.SOULHEART_CONFIG_FILE = path.join(dir, 'settings.json');
@@ -55,6 +55,7 @@ async function callApply(dir, { withTools, existingHeartbeat = false, withWorksp
   const ctx = {
     get(name) {
       if (name === 'workingDirectory') return { defaultDirectory: workingDirectory };
+      if (name === 'approval' && approval) return approval;
       if (name === 'soulheartHeartbeat' && existingHeartbeat) return { viewState: async () => ({ phase: 'active' }) };
       if (name === 'workspaceRegistry' && withWorkspaceContext) return {
         list: () => rows,
@@ -796,6 +797,149 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       const evaluationView = await call('gEvaluation.view', scope);
       assert.equal(evaluationView.policy.enabled, false);
       assert.ok(evaluationView.recentRecords.length >= 1, 'revocation keeps the real execution history');
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.19 Host C dashboard: a UI-created fish (empty fish.workspaceId) is an owner through its active channel', async () => {
+  await withTempDir(async (dir) => {
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    const rpcRegistrations = run.rpcRegistrations;
+    let requestNumber = 0;
+    async function call(method, payload = {}) {
+      const response = await rpcRegistrations[0].fetch(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-c-owner-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    try {
+      await confirmTestScope(call);
+      const snapshot = await call('snapshot');
+      const scope = snapshot.diaryContext;
+      assert.ok(scope?.workspaceId && scope?.sessionId, JSON.stringify(snapshot.diaryContext));
+
+      // Real UI path: create the individual without a workspaceId. Fish are not
+      // owned by workspaces; ownership comes from the active session channel.
+      const preview = await call('console.createIndividualPreview', { label: 'UI 创建鱼' });
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      const created = await call('console.createIndividualApply', {
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+      assert.equal(created.ok, true, JSON.stringify(created));
+      const fish = created.individual;
+      assert.equal(fish.workspaceId, '', 'UI-created fish has no workspace ownership');
+
+      const bindPreview = await call('console.bindChannelPreview', {
+        individualId: fish.individualId,
+        target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+      });
+      assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
+      const bound = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
+      assert.equal(bound.ok, true, JSON.stringify(bound));
+
+      const overview = await call('mood.overview');
+      const workspace = (overview.workspaces ?? []).find((item) => item.id === scope.workspaceId);
+      assert.ok(workspace, 'workspace present in mood overview');
+      assert.ok((workspace.owners ?? []).some((owner) => owner.individualId === fish.individualId),
+        'owner list follows the active channel in this workspace');
+      const view = await call('mood.view', { workspaceId: scope.workspaceId, ownerId: fish.individualId });
+      assert.equal(view.ok, true, JSON.stringify(view));
+      assert.equal(view.ownerId, fish.individualId);
+      assert.equal(view.agent?.status, 'missing', 'no Agent ledger until explicitly enabled');
+      const agentPreview = await call('mood.preview', {
+        workspaceId: scope.workspaceId, ownerId: fish.individualId, action: 'agent-enable', input: {},
+      });
+      assert.equal(agentPreview.ok, true, JSON.stringify(agentPreview));
+      const applied = await call('mood.apply', {
+        workspaceId: scope.workspaceId, ownerId: fish.individualId,
+        planId: agentPreview.planId, confirmationToken: agentPreview.confirmationToken,
+      });
+      assert.equal(applied.ok, true, JSON.stringify(applied));
+      assert.equal(applied.view.agent?.enabled, true);
+      assert.equal(applied.view.ownerId, fish.individualId);
+    } finally { await run.disposeAll(); }
+  });
+});
+
+test('4.19 C Agent apply re-resolves the fish after the Host approval prompt', async () => {
+  await withTempDir(async (dir) => {
+    let rpcCall = null;
+    const approval = {
+      async request() {
+        // The user takes long enough to rebind the conversation to another fish.
+        const preview = await rpcCall('console.bindChannelPreview', {
+          individualId: fishB,
+          target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+        });
+        assert.equal(preview.ok, true, JSON.stringify(preview));
+        const bound = await rpcCall('console.bindChannelApply', { previewId: preview.previewId, reassignConfirmed: true });
+        assert.equal(bound.ok, true, JSON.stringify(bound));
+        return 'allowed-once';
+      },
+    };
+    let scope = null;
+    let fishA = null;
+    let fishB = null;
+    let rpcRegistrations;
+    let run;
+    let requestNumber = 0;
+    const runRef = await callApply(dir, { withTools: true, withWorkspaceContext: true, approval });
+    run = runRef;
+    rpcRegistrations = run.rpcRegistrations;
+    async function call(method, payload = {}) {
+      const response = await rpcRegistrations[0].fetch(new Request('http://localhost/api/soulheart', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `host-c-toctou-${++requestNumber}`, payload: { method, payload } }),
+      }));
+      const envelope = await response.json();
+      assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+      return envelope.result.value;
+    }
+    rpcCall = call;
+    try {
+      await confirmTestScope(call);
+      const snapshot = await call('snapshot');
+      scope = snapshot.diaryContext;
+      const createFish = async (label) => {
+        const preview = await call('console.createIndividualPreview', { label });
+        assert.equal(preview.ok, true, JSON.stringify(preview));
+        const applied = await call('console.createIndividualApply', {
+          previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+        });
+        assert.equal(applied.ok, true, JSON.stringify(applied));
+        return applied.individual.individualId;
+      };
+      fishA = await createFish('审批前鱼甲');
+      fishB = await createFish('审批后鱼乙');
+      const bindPreview = await call('console.bindChannelPreview', {
+        individualId: fishA, target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+      });
+      const bound = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
+      assert.equal(bound.ok, true, JSON.stringify(bound));
+
+      const previewTool = run.registeredTools.find((tool) => tool.name === 'soulheart_mood_agent_preview');
+      const applyTool = run.registeredTools.find((tool) => tool.name === 'soulheart_mood_apply');
+      assert.ok(previewTool && applyTool);
+      const exec = { agent: { session: { id: scope.sessionId } }, callId: 'pa419-c-toctou' };
+      const preview = await previewTool.execute({ action: 'enable' }, exec);
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      assert.equal(preview.plan.ownerId, fishA);
+      const applied = await applyTool.execute({ planId: preview.planId }, exec);
+      assert.equal(applied.ok, false, 'the approval-time rebind invalidates the old-fish plan');
+      assert.equal(applied.code, 'owner-mismatch');
+
+      const viewB = await call('mood.view', { workspaceId: scope.workspaceId, ownerId: fishB });
+      assert.equal(viewB.agent?.status, 'missing', 'the new fish did not inherit the plan');
+      const rebindBack = await call('console.bindChannelPreview', {
+        individualId: fishA, target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+      });
+      assert.equal(rebindBack.ok, true, JSON.stringify(rebindBack));
+      assert.equal((await call('console.bindChannelApply', { previewId: rebindBack.previewId, reassignConfirmed: true })).ok, true);
+      const viewA = await call('mood.view', { workspaceId: scope.workspaceId, ownerId: fishA });
+      assert.equal(viewA.agent?.status, 'missing', 'no Agent ledger was created for the old fish');
     } finally { await run.disposeAll(); }
   });
 });

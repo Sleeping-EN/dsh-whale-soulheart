@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
@@ -19,7 +19,7 @@
 
 - B 睡眠/梦境、连续性与成长未完整按鱼隔离；G/G-contact/自主生活的策略对象未存鱼 owner，A 扇出已门控，但 F 自主行为仍只读旧/未归属 F 行并可写无 owner 草稿。
 - 负责人逐记录归属/认领、B/F/成长旧数据归属、H 档案归属转移、H 综合/派生 owner 冲突、H 原生主与外部提供者默认行为、Document Mode C Agent 行为、完整 4.20 UI/负责人管理与 5.0 项均未交付。
-- 4.19 真实包 QA 与性能结果待 4.19 研究回执（`C:\Users\gse20\.dsh-qqbot\workspace\a-research\Soulheart-4.19.0-Single-PA-20261231`）补充，不填入未核实的数字。DSH 兼容范围保持 `^0.4.0-rc.1`；DSH 审批仍每次询问；H/J 按个体共享保持关闭。
+- 验证：自动化 `npm run check` 在候选实现提交 bfd77a0 上 1146 项测试全部通过（0 失败、0 跳过）；隔离真实 Host 的 owner QA 在 DSH 0.4.0-rc.1/rc.2 各 32/32 通过；4.18.0 → 4.19.0 → 4.18.0 实包升级/回滚在两版各 19/19 通过；性能仅在 rc.1 用 QA 确定性本地适配器实测（9/9 组配对目标达标，非真实模型端到端，5.0 复核仍待）；rc.2 首次打开兼容卡缺 Host 版本信息、刷新后正确，列为观察项；A 心跳仅单元测试覆盖。真实模型、真实 QQ、真实审批弹窗、真实更新网络、真实 Desktop、非 Windows 与长期运行仍未验证。DSH 兼容范围保持 `^0.4.0-rc.1`；DSH 审批仍每次询问；H/J 按个体共享保持关闭。
 
 ## [4.18.0] - 2026-12-31
 

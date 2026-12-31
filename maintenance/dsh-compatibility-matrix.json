@@ -7,7 +7,7 @@
     "soulheartVersion": "4.19.0",
     "enginesDsh": "^0.4.0-rc.1",
     "status": "candidate",
-    "note": "4.19.0 本地候选，尚未正式发布；范围接受不等于实测兼容。源稿把 0.4.0-rc.1 与 0.4.0-rc.2 的 4.19.0 记录登记为 partial，限定为隔离 Windows x64 Web/CLI 与合成数据；真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络与重启回读、非 Windows 与长期运行未验证。4.19 真实包 QA 与性能结果待 4.19 研究回执补充。4.18.0 发布时未更新本矩阵（candidate 与记录仍停在 4.17.0），该缺口在 md 中披露；旧记录保持不变。"
+    "note": "4.19.0 本地候选，尚未正式发布；范围接受不等于实测兼容。0.4.0-rc.1 与 0.4.0-rc.2 的 4.19.0 记录为 partial：两版均完成隔离 Windows x64 Web/CLI 的 owner Host QA（32/32）与候选徽标/兼容卡回读；4.18.0 → 4.19.0 → 4.18.0 实包升级/回滚在两版各 19/19 通过；性能对照仅在 0.4.0-rc.1 用 QA 确定性本地适配器实测（9/9 组配对目标达标），不是真实模型端到端结果。rc.2 首次打开面板时兼容卡缺 Host 版本信息、刷新后正确，列为观察项。真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络与重启回读、非 Windows 与长期运行未验证。4.18.0 发布时未更新本矩阵（candidate 与记录仍停在 4.17.0），该缺口在 md 中披露；旧记录保持不变。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -133,7 +133,7 @@
       },
       "evidence": ["docs/4.19/4.19.0-verification.md"],
       "limitations": [
-        "Partial verification: isolated Windows Web/CLI only (win32 x64, synthetic data); 4.19 real-package QA and performance results are pending in the 4.19 research receipt.",
+        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). 4.19 owner Host QA 32/32 and candidate badge/compat readback passed; real-package 4.18.0 → 4.19.0 → 4.18.0 upgrade/rollback 19/19; performance measured on DSH 0.4.0-rc.1 only with a deterministic QA local adapter (9/9 paired targets), not a real model.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
@@ -162,7 +162,7 @@
       },
       "evidence": ["docs/4.19/4.19.0-verification.md"],
       "limitations": [
-        "Partial verification: isolated Windows Web/CLI only (win32 x64, synthetic data); 4.19 real-package QA and performance results are pending in the 4.19 research receipt.",
+        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). 4.19 owner Host QA 32/32 and candidate badge/compat readback passed on refresh (the first panel open lacked Host version information — observation); real-package 4.18.0 → 4.19.0 → 4.18.0 upgrade/rollback 19/19; performance was not run on rc.2 (measured on rc.1 only with a deterministic QA local adapter), not a real model.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified"

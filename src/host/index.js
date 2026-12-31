@@ -1779,8 +1779,13 @@ export function apply(ctx) {
       try {
         const catalog = await consoleViewService.catalog();
         if (!catalog?.ok) return { ok: false, code: 'owner-directory-unavailable', owners: [] };
-        const owners = (catalog.individuals ?? [])
-          .filter((individual) => individual.workspaceId === workspaceId && individual.status !== 'archived')
+        const individualById = new Map((catalog.individuals ?? []).map((individual) => [individual.individualId, individual]));
+        const activeOwnerIds = [...new Set((catalog.channels ?? [])
+          .filter((channel) => channel.status === 'active' && channel.workspaceId === workspaceId)
+          .map((channel) => channel.individualId))];
+        const owners = activeOwnerIds
+          .map((individualId) => individualById.get(individualId))
+          .filter((individual) => individual && individual.status !== 'archived')
           .map((individual) => ({ individualId: individual.individualId, label: individual.label ?? null, status: individual.status ?? 'active' }));
         return { ok: true, owners };
       } catch { return { ok: false, code: 'owner-directory-unavailable', owners: [] }; }

@@ -95,9 +95,17 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces, res
     );
         const denied = approvalFailure(purge ? 'soulheart_mood_purge_apply' : 'soulheart_mood_apply', approval, planId);
         if (denied) return denied;
+    // Re-resolve after the asynchronous Host approval. A rebind/revoke during
+    // the prompt must not apply as the old fish or return the old fish's view.
+    const freshOwner = await ownerFor(exec, workspace);
+    if (plan.action.startsWith('agent-')) {
+      if (!freshOwner.ok) return freshOwner;
+      if (typeof resolveOwner === 'function' && !freshOwner.ownerId) return result('owner-required');
+    }
     return await moodService.applyPlanAfterHostApproval(planId, {
       workspace, approvalOutcome: approval.outcome, hardDelete: purge,
-      ownerId: owner.ok ? (owner.ownerId ?? null) : null, bindingRevision: owner.ok ? (owner.bindingRevision ?? null) : null,
+      ownerId: freshOwner.ok ? (freshOwner.ownerId ?? null) : null,
+      bindingRevision: freshOwner.ok ? (freshOwner.bindingRevision ?? null) : null,
     });
   }
 
@@ -114,7 +122,14 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces, res
         const ownerId = owner.ok ? owner.ownerId : null;
         const view = await moodService.view(workspace, { ownerId });
         if (!view.ok) return view;
-        return { ok: true, view, backups: await moodService.listBackups(workspace, ownerId) };
+        const backups = await moodService.listBackups(workspace, ownerId);
+        if (ownerId) {
+          const after = await ownerFor(exec, workspace);
+          if (!after.ok || after.ownerId !== ownerId || after.bindingRevision !== (owner.ok ? owner.bindingRevision : null)) {
+            return result('owner-changed');
+          }
+        }
+        return { ok: true, view, backups };
       }),
     },
     {

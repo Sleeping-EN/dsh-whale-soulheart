@@ -1,4 +1,4 @@
-# Soulheart 4.19.0 — Scope and Status (Wiki snapshot, local candidate)
+﻿# Soulheart 4.19.0 — Scope and Status (Wiki snapshot, local candidate)
 
 **Version 4.19.0 is a local candidate and has not been published (2026-12-31); the remote Wiki has not been synced. The public stable release remains 4.18.0.**
 
@@ -29,13 +29,20 @@ J=partial
 - Owner-side per-record assignment/claim flows, B/F/growth legacy assignment, H archive ownership transfer, H synthesis/derivation owner conflicts, H native-primary-versus-external-provider default behaviour, Document Mode C Agent behaviour, the full 4.20 UI/owner management and 5.0 items.
 - H ownership is not yet copied into portable archives/share exports; synthesis/derivation inheritance is incomplete.
 
+## Verification summary
+
+- Automated: `npm run check` passes all 1146 tests (0 failed, 0 skipped) on candidate commit bfd77a0.
+- Real Host (isolated Windows x64 Web/CLI, synthetic data): the 4.19 owner Host QA passed 32/32 on DSH 0.4.0-rc.1 and 0.4.0-rc.2; the real-package 4.18.0 → 4.19.0 → 4.18.0 upgrade/rollback passed 19/19 on both; candidate badge and compatibility-card readback passed on rc.1 and rc.2.
+- Observation: on rc.2 the first panel opening lacked Host version information in the compatibility card; after one refresh it showed the correct partially-verified/pre-release-reference state. This first-screen timing observation is kept for 4.20.
+- Performance: measured only on DSH 0.4.0-rc.1 with the deterministic QA local adapter and synthetic data; 9/9 paired targets passed (added Host processing median ≤100 ms, P95 ≤300 ms). Not a real-model end-to-end result; 5.0 re-review is still pending.
+- A heartbeat owner binding is covered by unit/service tests only, not by this Host owner QA.
+
 ## What this candidate does not claim
 
-- Real-package QA and performance results for 4.19 are pending in the 4.19 research receipt; no pass counts, timings or pass rates are claimed here.
 - DSH approval still asks every time; central rules never replace module grants, audience, purpose or Host conditions. H/J per-individual sharing stays closed; Q628/Q629/Q632/Q633 remain deferred, Q636 is read-only and Q637 stays closed.
-- Real models, real QQ, the real approval dialog, real update networking with post-restart readback, the real Desktop profile, non-Windows platforms and long-running behaviour remain unverified. Q618 human review stays before 5.0.
+- The performance figures are not real-model end-to-end results; real models, real QQ, the real approval dialog, real update networking with post-restart readback, the real Desktop profile, non-Windows platforms and long-running behaviour remain unverified. Q618 human review stays before 5.0.
 - A/C/F/I are implemented; B/D/E/G/H/J are partial. Implementation stage is not enablement, authorization or runtime state.
 
 ## Evidence
 
-See the package `docs/4.19/4.19.0-verification.md`, [4.19.0 Release Notes](4.19.0-release-notes.en.md) and the 4.19 research receipt `C:\Users\gse20\.dsh-qqbot\workspace\a-research\Soulheart-4.19.0-Single-PA-20261231`. The remote Wiki page has not been changed under the current authorization.
+See the package `docs/4.19/4.19.0-verification.md`, [4.19.0 Release Notes](4.19.0-release-notes.en.md) and the 4.19 research receipt `C:\Users\gse20\.dsh-qqbot\workspace\a-research\Soulheart-4.19.0-Single-PA-20261231` (owner Host QA, upgrade/rollback, badge/compat evidence and performance summary under `qa/evidence/040`, `qa/evidence/042` and `evidence/`). The remote Wiki page has not been changed under the current authorization.

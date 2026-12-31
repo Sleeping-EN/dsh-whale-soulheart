@@ -981,6 +981,22 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 return h.h416.providerRestoreApply(scope.scope, { previewId: payload?.previewId,
                   confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true });
               };
+              handlers['h416.primarySelectPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.primarySelectPreview(scope.scope, { providerId: payload?.providerId });
+              };
+              handlers['h416.primarySelectApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.primarySelectApply(scope.scope, { previewId: payload?.previewId,
+                  confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true });
+              };
+              handlers['h416.primarySelectCancel'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.cancelPrimarySelectPreview(scope.scope, payload?.previewId);
+              };
               handlers['h416.portableExport'] = async (payload) => {
                 const scope = await resolveHScope(payload); if (!scope.ok) return scope;
                 const h = requireH416(scope); if (!h.ok) return h;

@@ -91,7 +91,10 @@ test('H 4.16 RPC exposes status, policy confirm, session grants, details, takeov
     result = await call(endpoint, 'h416.providerObserve', { ...scope, confirm: true, providerId: 'dsh-memory-engine', status: 'active',
       copyAt: '2026-12-29T09:00:00.000Z', uncoveredScope: '合成未知范围' });
     assert.equal(result.ok, true, JSON.stringify(result));
-    assert.equal(result.primaryWrite, 'dsh-memory-engine');
+    assert.equal(result.primaryWrite, null, 'observing a provider never selects it as primary');
+    assert.equal(result.primaryUndecided, true);
+    assert.equal(result.autoPromotedPrimary, false);
+    assert.equal(result.primarySelection.state, 'undecided');
     result = await call(endpoint, 'h416.providerObserve', { ...scope, confirm: true, providerId: 'dsh-memory-engine', status: 'unavailable' });
     assert.equal(result.takeover.performed, false, 'no preauth, no switch');
     result = await call(endpoint, 'h416.takeoverPreview', scope);

@@ -68,14 +68,17 @@ function makeIntegration(t, installContext, label = 'integration') {
   });
 }
 
-test('W2 providerStatus exposes undecided/auto-promotion hints and preserves manual-declaration honesty', (t) => {
+test('W2 providerStatus exposes undecided/no-auto hints and preserves manual-declaration honesty', (t) => {
   const { service, h } = makeService(t, 'hints');
   let status = h.providerStatus(OWNER);
   assert.equal(status.ok, true, JSON.stringify(status));
   assert.equal(status.primaryWrite, null);
   assert.equal(status.primaryRead, null);
   assert.equal(status.primaryUndecided, true);
-  assert.equal(status.autoPromotionOnFirstObserve, true);
+  assert.equal(status.autoPromotionOnFirstObserve, false);
+  assert.equal(status.primarySelection.state, 'undecided');
+  assert.equal(status.primarySelection.undecided, true);
+  assert.equal(status.primarySelection.needsConfirmation, false);
   assert.equal(status.hContextInjectionEnabled, false);
   assert.equal(status.hContextInjectionPossible, false);
   assert.equal(status.possibleDuplicateInjection, false);
@@ -84,24 +87,25 @@ test('W2 providerStatus exposes undecided/auto-promotion hints and preserves man
   const first = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active',
     copyAt: new Date(NOW).toISOString(), note: '合成提供者正常' });
   assert.equal(first.ok, true, JSON.stringify(first));
-  assert.equal(first.autoPromotedPrimary, true, 'first non-unknown observation without a primary row promotes the external provider (compatibility)');
-  assert.equal(first.primaryWrite, 'dsh-memory-engine');
-  assert.equal(first.primaryRead, 'dsh-memory-engine');
+  assert.equal(first.autoPromotedPrimary, false, 'observing a provider never selects a primary (R1-01)');
+  assert.equal(first.primaryWrite, null);
+  assert.equal(first.primaryRead, null);
+  assert.equal(first.primaryUndecided, true);
+  assert.equal(first.primarySelection.state, 'undecided');
+  assert.equal(first.observation.primaryWritten, false);
   const audit = service.store.db.prepare("SELECT * FROM h416_events WHERE workspace_id=? AND kind='provider-auto-primary'").all(WS);
-  assert.equal(audit.length, 1);
-  const auditData = JSON.parse(audit[0].data_json);
-  assert.equal(auditData.providerId, 'dsh-memory-engine');
-  assert.equal(auditData.status, 'active');
-  assert.equal(audit[0].actor, WS);
+  assert.equal(audit.length, 0);
+  assert.equal(service.store.db.prepare('SELECT COUNT(*) AS n FROM h416_provider_primary').get().n, 0);
   status = h.providerStatus(OWNER);
-  assert.equal(status.primaryUndecided, false);
+  assert.equal(status.primaryUndecided, true);
   assert.equal(status.autoPromotionOnFirstObserve, false);
+  assert.equal(status.primaryWrite, null);
 
   const second = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'restored' });
   assert.equal(second.ok, true, JSON.stringify(second));
   assert.equal(second.autoPromotedPrimary, false);
-  assert.equal(second.primaryWrite, 'dsh-memory-engine');
-  assert.equal(service.store.db.prepare("SELECT COUNT(*) AS n FROM h416_events WHERE workspace_id=? AND kind='provider-auto-primary'").get(WS).n, 1);
+  assert.equal(second.primaryWrite, null);
+  assert.equal(service.store.db.prepare("SELECT COUNT(*) AS n FROM h416_events WHERE workspace_id=? AND kind='provider-auto-primary'").get(WS).n, 0);
 
   // Unknown status never creates a primary row or an audit event.
   const fresh = makeService(t, 'unknown-first');
@@ -113,13 +117,20 @@ test('W2 providerStatus exposes undecided/auto-promotion hints and preserves man
   assert.equal(fresh.h.providerStatus(OWNER).primaryWrite, null);
   assert.equal(fresh.service.store.db.prepare("SELECT COUNT(*) AS n FROM h416_events WHERE workspace_id=? AND kind='provider-auto-primary'").get(WS).n, 0);
   const later = fresh.h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active' });
-  assert.equal(later.autoPromotedPrimary, true);
-  assert.equal(later.primaryWrite, 'dsh-memory-engine');
+  assert.equal(later.autoPromotedPrimary, false);
+  assert.equal(later.primaryWrite, null);
+  assert.equal(later.primarySelection.state, 'undecided');
 });
 
 test('W2 possibleDuplicateInjection turns true only for external primary + H context policy + active context grant', (t) => {
   const { service, h } = makeService(t, 'duplicate');
   h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active' });
+  const selectPreview = h.primarySelectPreview(OWNER, { providerId: 'dsh-memory-engine' });
+  assert.equal(selectPreview.ok, true, JSON.stringify(selectPreview));
+  const selected = h.primarySelectApply(OWNER, {
+    previewId: selectPreview.previewId, confirmationToken: selectPreview.confirmationToken, confirm: true,
+  });
+  assert.equal(selected.ok, true, JSON.stringify(selected));
   assert.equal(h.providerStatus(OWNER).primaryWrite, 'dsh-memory-engine');
 
   // Policy only: H could not inject yet.
@@ -363,7 +374,8 @@ test('W2 real H install facts, recommendation and upgrade/keep-existing-provider
   // An existing declared provider blocks the recommendation and is never changed.
   const observed = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active',
     copyAt: new Date(NOW).toISOString(), uncoveredScope: '合成旧范围' });
-  assert.equal(observed.autoPromotedPrimary, true);
+  assert.equal(observed.autoPromotedPrimary, false);
+  assert.equal(observed.primaryWrite, null);
   const primaryBefore = JSON.stringify(service.store.db.prepare('SELECT * FROM h416_provider_primary WHERE workspace_id=?').all(WS));
   const providersBefore = JSON.stringify(service.store.db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? ORDER BY provider_id').all(WS));
   facts = service.installFacts();
@@ -381,7 +393,7 @@ test('W2 real H install facts, recommendation and upgrade/keep-existing-provider
     'recommendation/preview never touches h416_provider_primary');
   assert.equal(JSON.stringify(service.store.db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? ORDER BY provider_id').all(WS)), providersBefore,
     'recommendation/preview never touches h416_providers');
-  assert.equal(h.providerStatus(OWNER).primaryWrite, 'dsh-memory-engine');
+  assert.equal(h.providerStatus(OWNER).primaryWrite, null);
 
   // Legacy batches are also existing data and block the recommendation.
   const legacy = makeService(t, 'install-legacy');

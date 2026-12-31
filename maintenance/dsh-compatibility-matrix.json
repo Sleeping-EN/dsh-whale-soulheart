@@ -7,7 +7,7 @@
     "soulheartVersion": "4.20.0",
     "enginesDsh": "^0.4.0-rc.1",
     "status": "candidate",
-    "note": "4.20.0 本地候选，尚未正式发布。全量 npm run check 1302/1302（0 失败/跳过）；042（0.4.0-rc.2）隔离 Windows x64 Web/CLI 子集：新功能 Host 脚本 58/58（W1 认领/撤销、W3 习惯/视角、W4 对话级例外与心跳冲突、W5 向导）、R1 Host 35/35、owner QA 32/32、4.18→4.20 链 71/71（unsafeExposure=[]）、4.19→4.20 适配 19/19、隔离快照恢复演练 47/47、真实保存失败恢复 10/10 与损坏状态 7/7、Web 沙盒回读（中英）9/9；040（0.4.0-rc.1）Web 沙盒回读 9/9。性能九组与候选包 SHA-256 见候选回执与验证记录。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。"
+    "note": "4.20.0 本地候选，尚未正式发布。全量 npm run check 1315/1315（0 失败/跳过）；042（0.4.0-rc.2）隔离 Windows x64 Web/CLI 子集：新功能 Host 脚本 58/58（W1 认领/撤销、W3 习惯/视角、W4 对话级例外与心跳冲突、W5 向导）、R1 Host 35/35、owner QA 32/32、4.18→4.20 链 71/71（unsafeExposure=[]）、4.19→4.20 适配 19/19、隔离快照恢复演练 47/47、真实保存失败恢复 10/10 与损坏状态 7/7、Web 沙盒回读（中英）9/9；040（0.4.0-rc.1）Web 沙盒回读 9/9。性能九组与候选包 SHA-256 见候选回执与验证记录。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。 R1 独立复审后定向修补（2026-12-31）：主库选择改为显式预览确认回读、登记提供者状态不再自动上位；历史自动选择或来源不明标记为待确认且不自动改库；故障接管仅限明确选择的外部主库+有效预授权+可用副本；新增习惯与例外、C 对话例外的操作界面及主库选择界面。R1 最终包上的复跑证据（全量 check、新功能 Host、升级/恢复、Web 界面与操作前后截图、性能九组）记录在包外 R1 候选回执，不沿用上一包结果替代。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -215,11 +215,12 @@
         "docs/4.20/4.20.0-verification.md"
       ],
       "limitations": [
-        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Full npm run check 1302/1302; new feature Host script 58/58; R1 Host 35/35; owner QA 32/32; 4.18→4.20 chain 71/71 with unsafeExposure=[]; 4.19→4.20 adapted 19/19; isolated snapshot restore drill 47/47; real save-failure recovery 10/10 and corrupt state 7/7; nine-group performance and candidate package SHA-256 are recorded in the candidate receipt and verification record.",
+        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Full npm run check 1315/1315; new feature Host script 58/58; R1 Host 35/35; owner QA 32/32; 4.18→4.20 chain 71/71 with unsafeExposure=[]; 4.19→4.20 adapted 19/19; isolated snapshot restore drill 47/47; real save-failure recovery 10/10 and corrupt state 7/7; nine-group performance and candidate package SHA-256 are recorded in the candidate receipt and verification record.",
         "On 0.4.0-rc.1 only the 4.20 web-sandbox readback (9/9) was run; the other 4.20 Host scripts were not re-run on this host.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
-        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
+        "R1 targeted fixes (explicit primary selection, no auto-promotion; habits/exceptions UI; per-conversation mood-exception UI): final-package rerun evidence is in the out-of-package R1 candidate receipt."
       ]
     },
     {
@@ -249,11 +250,12 @@
         "docs/4.20/4.20.0-verification.md"
       ],
       "limitations": [
-        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Full npm run check 1302/1302; new feature Host script 58/58; R1 Host 35/35; owner QA 32/32; 4.18→4.20 chain 71/71 with unsafeExposure=[]; 4.19→4.20 adapted 19/19; isolated snapshot restore drill 47/47; real save-failure recovery 10/10 and corrupt state 7/7; nine-group performance and candidate package SHA-256 are recorded in the candidate receipt and verification record.",
+        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Full npm run check 1315/1315; new feature Host script 58/58; R1 Host 35/35; owner QA 32/32; 4.18→4.20 chain 71/71 with unsafeExposure=[]; 4.19→4.20 adapted 19/19; isolated snapshot restore drill 47/47; real save-failure recovery 10/10 and corrupt state 7/7; nine-group performance and candidate package SHA-256 are recorded in the candidate receipt and verification record.",
         "0.4.0-rc.2 carried the main 4.20 QA (new feature Host script, R1 Host, owner QA, upgrade chains, restore drill, save-failure recovery, web sandbox).",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
-        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
+        "R1 targeted fixes (explicit primary selection, no auto-promotion; habits/exceptions UI; per-conversation mood-exception UI): final-package rerun evidence is in the out-of-package R1 candidate receipt."
       ]
     }
   ]

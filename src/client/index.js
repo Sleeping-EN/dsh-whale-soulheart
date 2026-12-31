@@ -2078,6 +2078,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .soulheart-wizard-actions,.soulheart-claim-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media (max-width:420px){.soulheart-wizard-row,.soulheart-claim-row{flex-direction:column;align-items:stretch}.soulheart-wizard-row>.soulheart-input,.soulheart-wizard-row>.soulheart-field-label,.soulheart-claim-row>.soulheart-check-row{flex-basis:auto}.soulheart-claim-filters{grid-template-columns:1fr}.soulheart-wizard-actions .soulheart-button,.soulheart-claim-actions .soulheart-button,.soulheart-wizard-card .soulheart-actions .soulheart-button,.soulheart-claim-unit .soulheart-actions .soulheart-button{flex:1 1 100%;white-space:normal;text-align:left}.soulheart-wizard-card,.soulheart-claim-card{padding-left:10px;padding-right:10px}.soulheart-claim-unit,.soulheart-claim-batch{padding:9px 10px}}
 @media (max-width:390px){.soulheart-wizard-card,.soulheart-claim-card{padding-left:8px;padding-right:8px}.soulheart-wizard-actions,.soulheart-claim-actions{gap:6px}.soulheart-wizard-actions .soulheart-button,.soulheart-claim-actions .soulheart-button{padding-left:8px;padding-right:8px}}
+.soulheart-provider-table{width:100%;border-collapse:collapse;font-size:var(--sh-font-help);line-height:1.5}
+.soulheart-provider-table th,.soulheart-provider-table td{padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.soulheart-provider-table th{font-weight:600;color:var(--dsw-alias-label-secondary)}
+.soulheart-habit-card,.soulheart-conversation-card{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;margin-top:8px;overflow-wrap:anywhere;min-width:0}
+.soulheart-habit-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px;min-width:0}
+.soulheart-habit-form label{display:block;font-size:var(--sh-font-help);color:var(--dsw-alias-label-secondary)}
+.soulheart-habit-form input,.soulheart-habit-form select{width:100%;margin-top:3px;box-sizing:border-box}
+.soulheart-conversation-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;min-width:0}
+.soulheart-conversation-row>.soulheart-input,.soulheart-conversation-row>.soulheart-field-label{flex:1 1 220px;min-width:0}
+@media (max-width:420px){.soulheart-provider-table{min-width:520px}.soulheart-habit-form{grid-template-columns:1fr}.soulheart-conversation-row{flex-direction:column;align-items:stretch}.soulheart-conversation-row>.soulheart-input,.soulheart-conversation-row>.soulheart-field-label{flex-basis:auto}.soulheart-habit-actions .soulheart-button,.soulheart-conversation-actions .soulheart-button{flex:1 1 100%;white-space:normal;text-align:left}}
 `;
 
     const HEART_PATH = 'M32 55C15 43 7 33 7 22C7 13 14 7 22 7C27 7 30 10 32 14C34 10 37 7 42 7C50 7 57 13 57 22C57 33 49 43 32 55Z';
@@ -4967,7 +4977,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('div', { className: 'soulheart-source-stack' }, currentCard, heartbeatCard, forecastCard, legacyCard, newPreviewCard, previewCard, historyCard));
     }
 
-    function MoodPanel({ t, lang, call, legacyMood }) {
+    function MoodPanel({ t, lang, call, legacyMood, data }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
       function moodDefaultZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
       }
@@ -4997,6 +5008,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [form, setForm] = React.useState(moodBlankForm);
       const [agentFields, setAgentFields] = React.useState({ valence: '50', energy: '50', tension: '50', impactScale: '1', halfLifeMinutes: '720' });
       const [agentSettingsOpen, setAgentSettingsOpen] = React.useState(false);
+      const [conversationView, setConversationView] = React.useState(null);
+      const [conversationLoading, setConversationLoading] = React.useState(false);
+      const [conversationError, setConversationError] = React.useState('');
+      const [conversationErrorCode, setConversationErrorCode] = React.useState('');
+      const [conversationNotice, setConversationNotice] = React.useState('');
+      const [conversationBusy, setConversationBusy] = React.useState(false);
+      const [conversationPick, setConversationPick] = React.useState('');
 
       function failText(result) { return t('mood.failed', { code: result?.code ?? 'error' }); }
       async function loadOverview() {
@@ -5015,6 +5033,29 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         finally { setLoading(false); }
       }
       React.useEffect(() => { loadOverview(); }, []);
+      React.useEffect(() => {
+        setConversationPick('');
+        if (!workspaceId || !ownerId) {
+          setConversationView(null); setConversationError(''); setConversationErrorCode('');
+          return undefined;
+        }
+        let alive = true;
+        setConversationLoading(true); setConversationError(''); setConversationErrorCode('');
+        Promise.resolve().then(() => call('mood.conversationView', { workspaceId, ownerId })).then((result) => {
+          if (!alive) return;
+          if (result?.ok !== true) {
+            setConversationView(null);
+            setConversationError(L('无法读取对话共享状态', 'Could not read conversation sharing state'));
+            setConversationErrorCode(result?.code || 'conversation-view-failed');
+          } else setConversationView(result);
+        }).catch((err) => {
+          if (!alive) return;
+          setConversationView(null);
+          setConversationError(err instanceof Error ? err.message : String(err));
+          setConversationErrorCode('transport');
+        }).finally(() => { if (alive) setConversationLoading(false); });
+        return () => { alive = false; };
+      }, [workspaceId, ownerId, call, lang]);
       const settingsKey = view?.agent ? JSON.stringify(view.agent.settings) : '';
       React.useEffect(() => {
         if (view?.agent?.settings) setAgentFields(moodFieldsOf(view.agent.settings));
@@ -5044,6 +5085,22 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           else { setView(result); setEditingId(''); setForm(moodBlankForm()); }
         } catch (err) { setError(err?.message ?? String(err)); }
         finally { setBusy(false); }
+      }
+      async function loadConversationView(targetWorkspace = workspaceId, targetOwner = ownerId) {
+        if (!targetWorkspace || !targetOwner) { setConversationView(null); return; }
+        setConversationLoading(true); setConversationError(''); setConversationErrorCode('');
+        try {
+          const result = await call('mood.conversationView', { workspaceId: targetWorkspace, ownerId: targetOwner });
+          if (result?.ok !== true) {
+            setConversationView(null);
+            setConversationError(L('无法读取对话共享状态', 'Could not read conversation sharing state'));
+            setConversationErrorCode(result?.code || 'conversation-view-failed');
+          } else setConversationView(result);
+        } catch (err) {
+          setConversationView(null);
+          setConversationError(err instanceof Error ? err.message : String(err));
+          setConversationErrorCode('transport');
+        } finally { setConversationLoading(false); }
       }
       async function review(action, input) {
         if (!workspaceId) return;
@@ -5142,6 +5199,93 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           ...currentOwners.map((item) => h('option', { key: item.individualId, value: item.individualId }, item.label || item.individualId))),
         h('p', { className: 'soulheart-source-copy' }, t('mood.ownerHint')));
 
+      const conversationDirectory = data?.consoleDirectory ?? null;
+      const conversationIndividuals = Array.isArray(conversationDirectory?.individuals) ? conversationDirectory.individuals : [];
+      const conversationChannels = Array.isArray(conversationDirectory?.channels) ? conversationDirectory.channels : [];
+      const conversationViews = Array.isArray(conversationDirectory?.views) ? conversationDirectory.views : [];
+      const conversationContextSessionId = data?.consoleContext?.sessionId ?? data?.diaryContext?.sessionId ?? data?.scopeStatus?.binding?.sessionId ?? null;
+      const conversationContextSessionName = data?.scopeStatus?.binding?.sessionName ?? data?.scopeStatus?.binding?.sessionLabel ?? null;
+      const conversationOwnerChannels = conversationChannels.filter((channel) => channel && channel.status === 'active'
+        && channel.individualId === ownerId && (!workspaceId || channel.workspaceId === workspaceId));
+      const conversationFish = conversationIndividuals.find((fish) => fish.individualId === ownerId) ?? null;
+      const currentSessionId = (conversationPick && conversationOwnerChannels.some((channel) => channel.sessionId === conversationPick))
+        ? conversationPick
+        : (conversationOwnerChannels.find((channel) => channel.sessionId === conversationContextSessionId)?.sessionId
+          || conversationOwnerChannels[0]?.sessionId || conversationContextSessionId || '');
+      const conversationOptions = [...conversationOwnerChannels];
+      if (currentSessionId && !conversationOptions.some((channel) => channel.sessionId === currentSessionId)) conversationOptions.push({ sessionId: currentSessionId });
+      function conversationName(sessionId) {
+        if (!sessionId) return L('未选择', 'not selected');
+        const channel = conversationOwnerChannels.find((item) => item.sessionId === sessionId)
+          ?? conversationChannels.find((item) => item.sessionId === sessionId) ?? null;
+        const viewEntry = conversationViews.find((item) => item?.target?.workspaceId === workspaceId && (item?.target?.sessionId ?? null) === sessionId) ?? null;
+        const label = (channel && (channel.sessionLabel || channel.sessionName))
+          || viewEntry?.targetState?.sessionLabel || viewEntry?.sessionLabel
+          || (sessionId === conversationContextSessionId ? conversationContextSessionName : null);
+        return label || `${L('对话', 'Conversation')} #${String(sessionId).slice(-6) || '—'}`;
+      }
+      const conversationEntry = Array.isArray(conversationView?.exceptions)
+        ? conversationView.exceptions.find((entry) => (entry?.session_id ?? entry?.sessionId) === currentSessionId) ?? null : null;
+      const conversationDisabled = Boolean(conversationEntry?.disabled === true
+        || (Array.isArray(conversationView?.disabledSessionIds) && conversationView.disabledSessionIds.includes(currentSessionId)));
+      async function toggleConversationSharing(nextDisabled) {
+        if (conversationBusy || !workspaceId || !ownerId || !currentSessionId) return;
+        setConversationBusy(true); setConversationError(''); setConversationErrorCode(''); setConversationNotice('');
+        try {
+          const result = await call('mood.setConversationSharing', { workspaceId, ownerId, sessionId: currentSessionId, disabled: nextDisabled === true, confirm: true });
+          if (result?.ok !== true) {
+            setConversationError(L('对话共享开关未完成', 'The conversation sharing switch did not complete'));
+            setConversationErrorCode(result?.code || 'conversation-share-failed');
+          } else {
+            setConversationNotice(nextDisabled
+              ? L('已关闭本对话的共享读写。只影响这条鱼和这个对话；没有复制或删除记录，用户账本不受影响。', 'Sharing for this conversation is off. Only this fish and conversation are affected; no record was copied or deleted and the user ledger is unaffected.')
+              : L('已恢复本对话的共享读写。没有复制或删除记录，用户账本不受影响。', 'Sharing for this conversation is restored. No record was copied or deleted and the user ledger is unaffected.'));
+          }
+          const readback = await call('mood.conversationView', { workspaceId, ownerId });
+          if (readback?.ok === true) setConversationView(readback);
+          else if (result?.ok === true) {
+            setConversationError(L('更改已提交，但回读失败；请刷新核对。', 'The change was submitted but read-back failed; refresh to verify.'));
+            setConversationErrorCode(readback?.code || 'conversation-view-failed');
+          }
+        } catch (err) {
+          setConversationError(err instanceof Error ? err.message : String(err)); setConversationErrorCode('transport');
+        } finally { setConversationBusy(false); }
+      }
+      const conversationCard = h('section', { className: 'soulheart-source-card', id: 'soulheart-mood-conversations' },
+        h('h3', { className: 'soulheart-source-title' }, L('对话共享读写例外（C 心情）', 'Conversation sharing exceptions (C mood)')),
+        h('p', { className: 'soulheart-source-copy' }, L('关闭只针对“这条鱼 × 这个对话”的共享读写；其他对话和其他鱼不受影响。不会复制、删除或迁移任何记录，用户账本不受影响；这里的开关只改变共享读写，不创建另一套记录。', 'Turning it off affects only this fish × this conversation. Other conversations and fish are unaffected. No record is copied, deleted or migrated, and the user ledger is unaffected; this switch only changes shared read/write and creates no second set of records.')),
+        !workspaceId || !ownerId ? h('p', { className: 'soulheart-migration-note', role: 'status', id: 'soulheart-mood-conversation-unavailable' }, L('请先选择工作区和鱼（owner），才能读取对话共享状态。', 'Choose a workspace and a fish (owner) first to read conversation sharing status.')) : h('div', null,
+          h('p', { className: 'soulheart-source-copy', id: 'soulheart-mood-conversation-current' }, `${L('当前鱼', 'Current fish')}: ${ownerId ? (conversationFish ? individualDisplay417(conversationFish, lang) : ownerId) : '—'} · ${L('当前对话', 'Current conversation')}: ${currentSessionId ? conversationName(currentSessionId) : L('未选择', 'not selected')}`),
+          h('p', { className: 'soulheart-source-copy', id: 'soulheart-mood-conversation-status' }, `${L('共享状态', 'Sharing state')}: ${currentSessionId ? (conversationLoading ? L('读取中…', 'Reading…') : (conversationDisabled ? L('已关闭共享读写', 'Sharing off') : L('共享（默认）', 'Shared (default)'))) : L('未选择对话', 'No conversation selected')}`),
+          h('p', { className: 'soulheart-source-footnote' }, L('默认共享；只有明确关闭的对话才会暂停共享读写。恢复共享不会复制或删除记录；重启后从同一份状态回读。', 'Shared by default; only conversations explicitly turned off pause shared read/write. Restoring sharing copies or deletes nothing; the same state is read back after restart.')),
+          conversationError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-mood-conversation-error' }, conversationError, conversationErrorCode ? h('span', { className: 'soulheart-advanced-only' }, ` (${conversationErrorCode})`) : null) : null,
+          conversationNotice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, conversationNotice) : null,
+          h('div', { className: 'soulheart-conversation-row' },
+            h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-mood-conversation-session' }, L('当前对话', 'Current conversation')),
+            h('select', { id: 'soulheart-mood-conversation-session', className: 'soulheart-input', value: currentSessionId, disabled: disabled || conversationBusy || conversationLoading || conversationOptions.length === 0,
+              onChange: (event) => {
+                setConversationPick(event.target.value); setConversationError(''); setConversationErrorCode(''); setConversationNotice('');
+                void call('mood.conversationView', { workspaceId, ownerId }).then((result) => {
+                  if (result?.ok === true) setConversationView(result);
+                  else { setConversationError(L('无法读取对话共享状态', 'Could not read conversation sharing state')); setConversationErrorCode(result?.code || 'conversation-view-failed'); }
+                }).catch((err) => { setConversationError(err instanceof Error ? err.message : String(err)); setConversationErrorCode('transport'); });
+              } },
+              conversationOptions.length === 0 ? h('option', { value: '' }, L('没有可用的活跃对话', 'No active conversation')) : null,
+              ...conversationOptions.map((channel) => h('option', { key: channel.sessionId, value: channel.sessionId }, conversationName(channel.sessionId))))),
+          h('div', { className: 'soulheart-actions soulheart-conversation-actions' },
+            h('button', { type: 'button', id: conversationDisabled ? 'soulheart-mood-conversation-restore' : 'soulheart-mood-conversation-disable', className: conversationDisabled ? 'soulheart-button' : 'soulheart-button soulheart-button-quiet', disabled: disabled || conversationBusy || !currentSessionId || conversationLoading || !conversationView, onClick: () => void toggleConversationSharing(!conversationDisabled) }, conversationBusy ? L('处理中…', 'Working…') : (conversationDisabled ? L('恢复共享', 'Restore sharing') : L('关闭本对话共享读写', 'Turn off sharing for this conversation'))),
+            h('button', { type: 'button', id: 'soulheart-mood-conversation-refresh', className: 'soulheart-button soulheart-button-quiet', disabled: disabled || conversationBusy || !workspaceId || !ownerId, onClick: () => void loadConversationView() }, L('刷新共享状态', 'Refresh sharing'))),
+          h('h4', { className: 'soulheart-source-title' }, L('该鱼在当前工作区的活跃对话', 'Active conversations for this fish in this workspace')),
+          conversationOwnerChannels.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('该鱼在当前工作区没有活跃对话绑定。', 'This fish has no active conversation binding in this workspace.')) : h('ul', { className: 'soulheart-list', id: 'soulheart-mood-conversation-list' }, ...conversationOwnerChannels.map((channel) => {
+            const sid = channel.sessionId ?? '';
+            const entry = Array.isArray(conversationView?.exceptions) ? conversationView.exceptions.find((item) => (item?.session_id ?? item?.sessionId) === sid) ?? null : null;
+            const off = entry?.disabled === true || (Array.isArray(conversationView?.disabledSessionIds) && conversationView.disabledSessionIds.includes(sid));
+            return h('li', { key: sid, className: 'soulheart-conversation-card' },
+              h('div', null, `${sid ? conversationName(sid) : (channel.sessionLabel || channel.sessionId || '—')} · ${off ? L('已关闭共享读写', 'Sharing off') : L('共享', 'Shared')}${sid === currentSessionId ? ` · ${L('当前', 'current')}` : ''}`),
+              entry?.updated_at ? h('div', { className: 'soulheart-source-footnote' }, `${L('更新时间', 'Updated')}: ${formatDateTime(entry.updated_at, lang)}`) : null,
+              h('div', { className: 'soulheart-source-footnote soulheart-advanced-only' }, sid || ''));
+          }))));
+
       const legacyCard = h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('mood.legacyTitle')),
         h('p', { className: 'soulheart-source-copy' }, legacyMood ? legacyMood : t('mood.legacyNone')),
@@ -5158,7 +5302,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       if (!view) return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
-        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')), ...lines, workspaceBar, ownerBar, legacyCard);
+        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')), ...lines, workspaceBar, ownerBar, conversationCard, legacyCard);
 
       const records = view.user?.records || [];
       const userTitle = h('h3', { className: 'soulheart-source-title' }, t('mood.userTitle'));
@@ -5268,7 +5412,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
         h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')),
-        ...lines, workspaceBar, ownerBar, previewCard, legacyCard, ...userSection, agentSection);
+        ...lines, workspaceBar, ownerBar, conversationCard, previewCard, legacyCard, ...userSection, agentSection);
     }
 
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {
@@ -8318,6 +8462,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [copyAt, setCopyAt] = React.useState('');
       const [takeoverPreview, setTakeoverPreview] = React.useState(null);
       const [restorePreview, setRestorePreview] = React.useState(null);
+      const [primaryPreview, setPrimaryPreview] = React.useState(null);
       const [archiveSummary, setArchiveSummary] = React.useState(null);
 
       async function load() {
@@ -8334,6 +8479,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       React.useEffect(() => {
         setStatus(null); setEd(null); setRecallResult(null); setContextResult(null);
         setTakeoverPreview(null); setRestorePreview(null); setArchiveSummary(null);
+        setPrimaryPreview(null);
         setError(''); setNotice('');
         void load().catch((err) => setError(err instanceof Error ? err.message : String(err)));
       }, [hctx?.workspaceId, hctx?.sessionId]);
@@ -8493,11 +8639,46 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       async function observeProvider(state) {
         const scope = fields(); if (!scope) return;
         await run(async () => {
+          setPrimaryPreview(null);
           const result = await call('h416.providerObserve', { ...scope, confirm: true, providerId: 'dsh-memory-engine',
             status: state, copyAt: copyAt.trim() || null, uncoveredScope: uncoveredScope, note: providerNote });
           if (!result?.ok) { setError(result?.code || 'h416-provider-observe-failed'); return; }
           setProviderNote('');
-          setNotice(L('已记录你声明的外部提供者状态；H 不会自动探测、停用或承诺全局去重。', 'Your declared external provider state was recorded; H does not detect, disable it or guarantee global deduplication.'));
+          setNotice(L('只记录你声明的外部提供者状态：不选择、不更改主库；确认不等同于选择主库。当前主库未变。H 不会自动探测、停用或承诺全局去重。', 'Only your declared external provider state was recorded: this does not select or change the primary. Confirming is not selecting a primary; the current primary is unchanged. H does not detect, disable it or guarantee global deduplication.'));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function previewPrimarySelect(providerId) {
+        const scope = fields(); if (!scope || typeof providerId !== 'string' || !providerId) return;
+        await run(async () => {
+          const result = await call('h416.primarySelectPreview', { ...scope, providerId });
+          if (!result?.ok) {
+            setPrimaryPreview(null);
+            const code = result?.code || 'h416-primary-select-preview-failed';
+            setError(`${previewFailureText(code, code)} (${code})`);
+            return;
+          }
+          setPrimaryPreview({ ...result, providerId: result.providerId ?? providerId });
+          setNotice('');
+        });
+      }
+      async function applyPrimarySelect() {
+        const scope = fields(); if (!scope || !primaryPreview) return;
+        const selectedId = primaryPreview.providerId ?? '';
+        await run(async () => {
+          const result = await call('h416.primarySelectApply', { ...scope, previewId: primaryPreview.previewId,
+            confirmationToken: primaryPreview.confirmationToken, confirm: true });
+          if (!result?.ok) {
+            const code = result?.code || 'h416-primary-select-failed';
+            setError(`${previewFailureText(code, code)} (${code})`);
+            if (/repreview-required|preview-expired|preview-not-found|preview-used|primary-changed|primary-readback-mismatch/.test(String(code))) setPrimaryPreview(null);
+            await load(); if (typeof onRefresh === 'function') onRefresh();
+            return;
+          }
+          setPrimaryPreview(null);
+          const readback = result.readback ?? result.after ?? null;
+          setNotice(L(`主库已选择并回读：${providerName(result.providerId ?? selectedId)}${readback ? `（${primaryText(readback)}）` : ''}。没有迁移数据、没有停用旧插件、没有自动授予任何权限。`,
+            `Primary selected and read back: ${providerName(result.providerId ?? selectedId)}${readback ? ` (${primaryText(readback)})` : ''}. No data was migrated, no old plugin was disabled and no permission was granted automatically.`));
           await load(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
@@ -8525,11 +8706,79 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           'copies-changed-repreview-required': L('可用副本或最近副本时间在预览后变化，请重新生成接管预览。', 'Usable copies or the latest copy time changed after the preview. Generate a new takeover preview.'),
           'provider-scope-changed-repreview-required': L('提供者覆盖范围在预览后变化，请重新生成接管预览。', 'The provider coverage scope changed after the preview. Generate a new takeover preview.'),
           'primary-changed-repreview-required': L('主读写来源在预览后变化，请重新生成预览后再确认。', 'The primary read/write source changed after the preview. Generate a new preview before confirming.'),
+          'primary-readback-mismatch': L('写入后回读的主库与目标不一致，没有报告为成功；请刷新并核对当前主库。', 'The primary read back after writing does not match the target; this is not reported as success. Refresh and verify the current primary.'),
+          'preview-used': L('这个预览已经使用过，请重新生成。', 'This preview was already used. Generate a new one.'),
+          'no-usable-copy': L('选择原生 H 需要至少一份可用副本；当前没有可用副本。', 'Selecting native H requires at least one usable copy; none is available.'),
+          'target-provider-unavailable': L('目标外部提供者未声明为正常或已恢复，不能选为主库。', 'The target external provider is not declared active or restored and cannot be selected as primary.'),
+          'provider-id-required': L('缺少目标提供者。', 'A target provider is required.'),
+          'preview-scope-mismatch': L('预览属于另一个工作区，请重新生成。', 'The preview belongs to another workspace; generate a new one.'),
+          'preview-kind-mismatch': L('预览类型不匹配，请重新生成。', 'The preview kind does not match; generate a new one.'),
+          'primary-select-failed': L('选择主库失败；没有报告为成功。', 'Primary selection failed; it is not reported as successful.'),
+          'confirmation-required': L('需要明确确认后才能选择主库。', 'Explicit confirmation is required before selecting a primary.'),
           'restore-preview-stale-repreview-required': L('H 记忆内容或增量的修订已变化，旧恢复确认已失效；请重新生成恢复预览。', 'H memory content or revision changed; the old restore confirmation is stale. Generate a new restore preview.'),
           'preview-expired': L('预览已过期，请重新生成。', 'The preview expired. Generate a new one.'),
           'preview-not-found': L('预览不存在或已使用，请重新生成。', 'The preview is missing or already used. Generate a new one.'),
         };
         return map[code] || code || fallback;
+      }
+      function providerName(providerId) {
+        if (providerId === 'soulheart') return L('原生 H', 'Native H');
+        if (providerId === 'dsh-memory-engine') return L('旧记忆插件（外部声明）', 'Old memory plugin (external declaration)');
+        return providerId || L('未知提供者', 'unknown provider');
+      }
+      function capabilityValue(value) {
+        if (value === true) return L('是', 'yes');
+        if (value === false) return L('否', 'no');
+        return L('未知', 'unknown');
+      }
+      function capabilityText(capability) {
+        const value = capability && typeof capability === 'object' ? capability : {};
+        const observable = value.observable === true ? true : (value.observable === false ? 'unknown' : value.observable);
+        return `${L('可观察', 'observable')}: ${capabilityValue(observable)} · ${L('读', 'read')}: ${capabilityValue(value.read)} · ${L('写', 'write')}: ${capabilityValue(value.write)}`;
+      }
+      function authorizationText(authorization) {
+        const value = authorization && typeof authorization === 'object' ? authorization : {};
+        const granted = value.authorized === true ? L('已授权', 'authorized') : L('未授权', 'not authorized');
+        return `${granted} · ${L('不自动授予', 'no automatic grant')}${value.autoGranted === true ? ' · autoGranted=true' : ''}`;
+      }
+      function primarySourceLabel(source) {
+        if (source === 'primary-select') return L('负责人明确选择', 'owner explicit selection');
+        if (source === 'takeover' || source === 'takeover-on-offline') return L('负责人明确接管', 'owner explicit takeover');
+        if (source === 'restore-no-writeback') return L('负责人明确恢复', 'owner explicit restore');
+        if (source === 'provider-auto-primary') return L('已移除的历史自动上位记录', 'removed legacy automatic-promotion record');
+        return source ? L('已记录的来源', 'recorded source') : L('未记录', 'not recorded');
+      }
+      function declarationLabel(status) {
+        const value = String(status ?? 'unknown');
+        if (value === 'active') return L('正常（用户声明）', 'active (owner-declared)');
+        if (value === 'restored') return L('已恢复（用户声明）', 'restored (owner-declared)');
+        if (value === 'unavailable') return L('不可用（用户声明）', 'unavailable (owner-declared)');
+        if (value === 'primary') return L('当前主库（本地）', 'current primary (local)');
+        if (value === 'standby') return L('备用（本地）', 'standby (local)');
+        if (value === 'local-store') return L('本地 H 存储', 'local H store');
+        if (value === 'unknown' || !value) return L('尚未声明／未知', 'not declared / unknown');
+        return value;
+      }
+      function primaryText(value) {
+        if (!value) return L('未选择主库', 'no primary selected');
+        if (typeof value === 'string') return providerName(value);
+        if (typeof value === 'object') {
+          const read = value.primaryRead ?? value.read ?? value.readProvider ?? value.read_provider ?? null;
+          const write = value.primaryWrite ?? value.write ?? value.writeProvider ?? value.write_provider ?? null;
+          if (read === null && write === null) return JSON.stringify(value);
+          return `${L('读', 'read')}: ${read ? providerName(read) : L('未选择', 'not selected')} · ${L('写', 'write')}: ${write ? providerName(write) : L('未选择', 'not selected')}`;
+        }
+        return String(value);
+      }
+      function providerEligibility(entry, providerValue) {
+        const id = entry?.providerId;
+        if (id === 'soulheart') {
+          const copies = Number(providerValue?.usableCopies ?? 0);
+          return copies > 0 ? { ok: true, reason: '' } : { ok: false, reason: L('需要至少一份可用副本', 'requires at least one usable copy') };
+        }
+        const declaration = entry?.declaration?.status ?? entry?.status ?? 'unknown';
+        if (declaration === 'active' || declaration === 'restored') return { ok: true, reason: '' };
+        return { ok: false, reason: L(`声明为 ${declaration}；只有正常或已恢复的外部提供者可选`, `declared ${declaration}; only active or restored external providers can be selected`) };
       }
       async function previewTakeover() {
         const scope = fields(); if (!scope) return;
@@ -8609,6 +8858,22 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       if (!hctx) return null;
       const provider = status?.provider ?? null;
+      const primarySelection = provider?.primarySelection ?? null;
+      const primaryState = primarySelection?.state ?? (provider && (provider.primaryRead || provider.primaryWrite) ? 'unknown' : 'undecided');
+      const primaryStateText = primaryState === 'explicit' ? L('已明确选择主库', 'Primary explicitly selected')
+        : primaryState === 'legacy-auto' ? L('历史自动选择（需确认）', 'Legacy automatic selection (needs confirmation)')
+          : primaryState === 'unknown' ? L('主库来源不明（需确认）', 'Primary source unknown (needs confirmation)')
+            : L('主库未选择', 'No primary selected');
+      const primaryUnavailable = primarySelection?.primaryUnavailable === true || provider?.primaryUnavailable === true;
+      const needsPrimaryConfirmation = primarySelection?.needsConfirmation === true || primaryState === 'legacy-auto' || primaryState === 'unknown';
+      const providerList = Array.isArray(provider?.providers) ? provider.providers : [];
+      const currentPrimaryProvider = provider?.primaryWrite ?? provider?.primaryRead ?? null;
+      const currentPrimaryEntry = providerList.find((entry) => entry.providerId === currentPrimaryProvider) ?? null;
+      const currentPrimaryEligible = currentPrimaryEntry ? providerEligibility(currentPrimaryEntry, provider) : { ok: false, reason: L('当前主库不在提供者列表中', 'current primary is not in the provider list') };
+      const canLegacyTakeover = primaryState === 'explicit' && Boolean(currentPrimaryProvider) && currentPrimaryProvider !== 'soulheart';
+      const externalRestorable = providerList.some((entry) => entry.providerId !== 'soulheart'
+        && ['active', 'restored'].includes(entry.declaration?.status ?? entry.status));
+      const canLegacyRestore = primaryState === 'explicit' && currentPrimaryProvider === 'soulheart' && externalRestorable;
       const policy = policyDraft;
       const policyNow = status?.ok ? status.policy : null;
       const contextPurpose = typeof policyNow?.contextPurpose === 'string' ? policyNow.contextPurpose : null;
@@ -8758,8 +9023,57 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('div', { className: 'soulheart-actions' }, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !sameEventOthers.trim(), onClick: createGroup }, L('建立同事件组（独立受众）', 'Create same-event group (independent audiences)')))) : null),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('多提供者共存与显式接管', 'Multiple providers and explicit takeover')),
-          h('p', { className: 'soulheart-source-copy' }, L('H 不能观察外部旧插件是否仍在注入或运行；这里的状态是你手动记录的事实，不是自动探测。接管只改变 H 的主读写选择，不停用旧插件、不保证全局去重；恢复时不会静默切回。', 'H cannot observe whether an external old plugin still injects or runs; state here is your manually recorded fact, not detection. Takeover only changes H’s primary read/write choice; it never disables the old plugin or guarantees global deduplication. Restoring never silently switches back.')),
+          h('p', { className: 'soulheart-source-copy' }, L('H 不能观察外部旧插件是否仍在注入或运行；这里的状态是你手动记录的事实，不是自动探测。记录提供者状态只写声明，不选择、不更改主库；确认不等同于选择主库。选择主库需要先预览、再确认并回读；不会迁移数据、不会停用旧插件、不会自动授予权限。恢复时不会静默切回。', 'H cannot observe whether an external old plugin still injects or runs; state here is your manually recorded fact, not detection. Recording a provider state only writes the declaration; it does not select or change the primary, and confirming is not selecting a primary. Selecting a primary needs preview, confirmation and read-back; it migrates no data, disables no old plugin and grants no permission automatically. Restoring never silently switches back.')),
           provider ? h('p', { className: 'soulheart-source-footnote' }, `${L('主要读', 'primary read')}: ${provider.primaryRead ?? L('未知', 'unknown')} · ${L('主要写', 'primary write')}: ${provider.primaryWrite ?? L('未知', 'unknown')} · ${L('外部注入可观察', 'external injection observable')}=${provider.externalInjectionObservable} · ${L('全局去重保证', 'global dedup guaranteed')}=${provider.globalDeduplicationGuaranteed} · ${L('最后对账', 'last reconciliation')}: ${provider.lastReconciliation?.at ?? L('无', 'none')}`) : null,
+          provider ? h('div', { id: 'soulheart-h416-primary', style: { marginTop: '10px' } },
+            h('p', { className: 'soulheart-source-copy', role: 'status', id: 'soulheart-h416-primary-status' }, h('strong', null, `${L('主库状态：', 'Primary state: ')}`), `${primaryStateText} · ${L('读', 'read')}: ${provider.primaryRead ? providerName(provider.primaryRead) : L('未选择', 'not selected')} · ${L('写', 'write')}: ${provider.primaryWrite ? providerName(provider.primaryWrite) : L('未选择', 'not selected')}`),
+            h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `primarySelection=${JSON.stringify(primarySelection)}`),
+            primarySelection?.state === 'explicit' ? h('p', { className: 'soulheart-source-footnote', id: 'soulheart-h416-primary-explicit' }, L(`已明确选择主库；来源：${primarySourceLabel(primarySelection.source)}。`, `Primary explicitly selected; source: ${primarySourceLabel(primarySelection.source)}.`), h('span', { className: 'soulheart-advanced-only' }, ` · ${primarySelection.source || '—'}`)) : null,
+            primaryState === 'undecided' ? h('p', { className: 'soulheart-source-copy', id: 'soulheart-h416-primary-undecided' }, L('主库未选择：记录提供者状态不会选择主库。新装推荐原生 H，但需要你显式选择（预览 → 确认 → 回读）；不会自动上位。', 'No primary is selected: recording a provider state never selects one. Native H is recommended for a fresh setup, but you must select it explicitly (preview → confirm → read back); nothing is promoted automatically.')) : null,
+            needsPrimaryConfirmation ? h('div', { className: 'soulheart-message', role: 'alert', id: 'soulheart-h416-primary-confirm-note' },
+              h('strong', null, L('需要确认当前主库：', 'Current primary needs confirmation: ')),
+              L('当前主库来自已移除的历史自动选择或来源不明；系统不会自动改库或迁库。请核对下面的提供者声明、实际能力与授权，再显式确认或改选。', 'The current primary came from the removed automatic promotion or an unknown source; nothing is changed or migrated automatically. Review declarations, actual capability and authorization below, then explicitly confirm or choose another provider.'),
+              currentPrimaryProvider ? h('button', { type: 'button', id: 'soulheart-h416-primary-confirm-current', className: 'soulheart-button', disabled: busy || !currentPrimaryEligible.ok, onClick: () => void previewPrimarySelect(currentPrimaryProvider) }, `${L('确认当前主库（先预览）', 'Confirm current primary (preview first)')}${currentPrimaryEligible.ok ? '' : ` · ${currentPrimaryEligible.reason}`}`) : null) : null,
+            primaryUnavailable ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-h416-primary-unavailable' }, L(`当前主库不可用${primarySelection?.declaredStatus ? `（声明为 ${primarySelection.declaredStatus}）` : ''}：不会自动切换，也不会迁库。请选择可用的原生 H 或已声明正常/已恢复的外部提供者，或按旧故障接管流程处理（仅已明确选择外部主库时可用）。`, `The current primary is unavailable${primarySelection?.declaredStatus ? ` (declared ${primarySelection.declaredStatus})` : ''}: nothing switches or migrates automatically. Choose native H or an external provider declared active/restored, or use the legacy failure-takeover flow (only when an external primary was explicitly selected).`)) : null,
+            providerList.length > 0 ? h('div', { className: 'soulheart-claim-table', id: 'soulheart-h416-providers' },
+              h('table', { className: 'soulheart-provider-table' },
+                h('thead', null, h('tr', null,
+                  h('th', null, L('提供者', 'Provider')),
+                  h('th', null, L('外部声明（用户手动记录）', 'External declaration (owner-recorded)')),
+                  h('th', null, L('实际能力（不可探测=未知）', 'Actual capability (not probeable = unknown)')),
+                  h('th', null, L('授权（不自动授予）', 'Authorization (no automatic grant)')),
+                  h('th', null, L('选择主库', 'Select primary')))),
+                h('tbody', null, ...providerList.map((entry) => {
+                  const id = entry.providerId;
+                  const safe = soulheartElementId(id);
+                  const eligible = providerEligibility(entry, provider);
+                  const isPrimary = provider.primaryWrite === id || provider.primaryRead === id;
+                  return h('tr', { key: id },
+                    h('td', null, h('strong', null, providerName(id)), isPrimary ? ` · ${L('当前主库', 'current primary')}` : '', h('div', { className: 'soulheart-source-footnote soulheart-advanced-only' }, id)),
+                    h('td', null, declarationLabel(entry.declaration?.status ?? entry.status)),
+                    h('td', null, capabilityText(entry.actualCapability)),
+                    h('td', null, authorizationText(entry.authorization)),
+                    h('td', null,
+                      h('button', { type: 'button', id: `soulheart-h416-primary-choose-${safe}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy || !eligible.ok, onClick: () => void previewPrimarySelect(id) }, L('选择为主库（先预览）', 'Select as primary (preview first)')),
+                      eligible.ok ? null : h('div', { className: 'soulheart-source-footnote' }, eligible.reason)));
+                })))) : h('p', { className: 'soulheart-source-footnote' }, L('Host 当前未返回提供者列表；不能选择主库。', 'The Host returned no provider list; a primary cannot be selected.')),
+            primaryPreview ? h('div', { role: 'region', 'aria-label': L('选择主库预览', 'Primary selection preview'), className: 'soulheart-habit-card', id: 'soulheart-h416-primary-preview' },
+              h('h4', { className: 'soulheart-source-title' }, L('选择主库预览（尚未写入）', 'Primary selection preview (nothing written yet)')),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('当前主库（预览时）：', 'Primary before: ')}`), primaryText(primaryPreview.primaryBefore ?? primaryPreview.before ?? null)),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('目标：', 'Target: ')}`), providerName(primaryPreview.providerId), h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${primaryPreview.providerId || ''}`)),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('目标声明状态：', 'Target declaration: ')}`), declarationLabel(primaryPreview.target?.declaration?.status ?? primaryPreview.providerDeclaration?.status ?? primaryPreview.declarationStatus ?? primaryPreview.declaration?.status ?? providerList.find((entry) => entry.providerId === primaryPreview.providerId)?.declaration?.status)),
+              primaryPreview.providerId === 'soulheart' ? h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('可用副本：', 'Usable copies: ')}`), String(primaryPreview.target?.usableCopies ?? primaryPreview.usableCopies ?? provider.usableCopies ?? '—')) : null,
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('实际能力：', 'Actual capability: ')}`), capabilityText(primaryPreview.actualCapability ?? providerList.find((entry) => entry.providerId === primaryPreview.providerId)?.actualCapability)),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('授权：', 'Authorization: ')}`), authorizationText(primaryPreview.authorization ?? providerList.find((entry) => entry.providerId === primaryPreview.providerId)?.authorization)),
+              h('p', { className: 'soulheart-source-footnote' }, L('原生 H 在成为主库后用于主读写；外部提供者的实际读写能力无法探测，显示为未知。选择主库不会给任何鱼授权，不改外部声明/能力/授权位。', 'Native H serves primary read/write after selection; an external provider’s actual read/write capability is not observable and shows as unknown. Selecting a primary grants no fish access and changes no external declaration/capability/authorization bits.')),
+              h('p', { className: 'soulheart-source-copy' }, L('影响：只更改 H 的主库选择；不迁移数据、不停用旧插件、不保证全局去重、不自动授予任何权限或授权。', 'Impact: only H’s primary selection changes; no data is migrated, no old plugin is disabled, global deduplication is not guaranteed and no permission or authorization is granted automatically.')),
+              primaryPreview.noDataMigration === false || primaryPreview.noAutomaticDisable === false || primaryPreview.selectionGrantsNoAuthorization === false
+                ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('注意：Host 的预览没有全部声明“不迁数据 / 不停用旧插件 / 不授权”；请停止并核对。', 'Note: the Host preview does not declare all of “no data migration / no automatic disable / no authorization”; stop and review.'))
+                : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'soulheart-h416-primary-apply', className: 'soulheart-button', disabled: busy, onClick: () => void applyPrimarySelect() }, L('明确确认：选择此主库（只改主库选择）', 'Explicitly confirm: select this primary (primary selection only)')),
+                h('button', { type: 'button', id: 'soulheart-h416-primary-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPrimaryPreview(null) }, L('取消（不写入）', 'Cancel (write nothing)'))),
+              h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${primaryPreview.previewId || ''}${primaryPreview.expiresAtUtcMs ? ` · ${new Date(primaryPreview.expiresAtUtcMs).toISOString()}` : ''}`)) : null) : null,
           provider?.recentEvents?.length ? h('ul', null, ...provider.recentEvents.slice(0, 5).map((event) => h('li', { key: event.id, className: 'soulheart-source-footnote' }, `${event.at} · ${event.action} · ${event.fromProvider ?? '—'} → ${event.toProvider ?? '—'}${event.authorizationId ? ' · preauth ' + event.authorizationId : ''}`))) : null,
           provider?.activePreauth?.length ? h('div', null, ...provider.activePreauth.map((row) => h('p', { key: row.id, className: 'soulheart-source-footnote' }, `${L('有效预授权', 'Active preauth')} ${row.id} · ${L('到期', 'expires')} ${row.expiresAt ?? '—'} `, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => revokePreauth(row.id) }, L('撤销预授权', 'Revoke preauth'))))) : null,
           h('div', { className: 'soulheart-grid' },
@@ -8767,21 +9081,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('label', { className: 'soulheart-field-label' }, L('未覆盖范围（用户记录）', 'Uncovered scope (user-recorded)'), h('input', { className: 'soulheart-input', value: uncoveredScope, onChange: (e) => setUncoveredScope(e.target.value) })),
             h('label', { className: 'soulheart-field-label' }, L('状态备注', 'State note'), h('input', { className: 'soulheart-input', value: providerNote, onChange: (e) => setProviderNote(e.target.value) }))),
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('active') }, L('记录旧提供者正常', 'Record old provider active')),
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('unavailable') }, L('记录旧提供者不可用', 'Record old provider unavailable')),
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('restored') }, L('记录旧提供者恢复', 'Record old provider restored'))),
+            h('p', { className: 'soulheart-source-footnote', id: 'soulheart-h416-observe-note', style: { flexBasis: '100%' } }, L('以下三个按钮只记录声明状态：不选择、不更改主库；确认不等同于选择主库。当前主库会保持不变；要选择主库请用上面的“选择为主库（先预览）”。', 'The three buttons below only record declared state: they do not select or change the primary. Confirming is not selecting a primary; the current primary stays unchanged. To select a primary, use “Select as primary (preview first)” above.')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('active') }, L('只记录旧提供者正常（不选择、不改主库）', 'Record old provider active only (no primary selection/change)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('unavailable') }, L('只记录旧提供者不可用（不选择、不改主库）', 'Record old provider unavailable only (no primary selection/change)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => observeProvider('restored') }, L('只记录旧提供者恢复（不选择、不改主库）', 'Record old provider restored only (no primary selection/change)'))),
+          (!canLegacyTakeover || !canLegacyRestore) ? h('p', { className: 'soulheart-source-footnote', id: 'soulheart-h416-legacy-takeover-note' }, L('旧故障接管与恢复流程只在主库已“明确选择”时可用：接管要求当前主库是明确选择的外部提供者；恢复要求当前主库是明确选择的原生 H 且外部已声明正常/已恢复。当前状态下不会执行接管；请使用上面的“选择主库（先预览）”。', 'The legacy failure-takeover/restore flow is available only when the primary was explicitly selected: takeover requires an explicitly selected external primary; restore requires an explicitly selected native H primary and an external provider declared active/restored. Nothing runs in the current state; use “Select as primary (preview first)” above.')) : null,
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: preauthorize }, L('预授权：旧提供者不可用时切到 H（24h）', 'Preauthorize H takeover when old provider is unavailable (24h)')),
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewTakeover }, L('预览切到 H', 'Preview takeover by H'))),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !canLegacyTakeover, onClick: preauthorize }, L('预授权：旧提供者不可用时切到 H（24h）', 'Preauthorize H takeover when old provider is unavailable (24h)')),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !canLegacyTakeover, onClick: previewTakeover }, L('预览切到 H', 'Preview takeover by H'))),
           takeoverPreview?.ok ? h('div', { role: 'status', className: 'soulheart-source-card' },
             h('p', { className: 'soulheart-source-copy' }, `${L('副本时间', 'copy at')}: ${takeoverPreview.copyAt ?? '—'} · ${L('可用副本', 'usable copies')} ${takeoverPreview.usableCopies} · ${L('未覆盖', 'uncovered')}: ${takeoverPreview.uncoveredScope} · ${L('旧提供者状态', 'old provider')} ${takeoverPreview.externalProviderStatus}`),
             h('p', { className: 'soulheart-source-footnote' }, L('提供者状态来源：负责人手动声明（非自动探测）。确认时会重新核对提供者状态、可用副本、最近副本时间、覆盖范围及主读写来源；任何关键条件变化都会拒绝旧确认并要求重新预览。', 'Provider-state source: owner manual declaration (not automatic detection). Confirmation rechecks provider status, usable copies, latest copy time, coverage scope and primary read/write; any key change rejects the old confirmation and requires a new preview.')),
             takeoverPreview.providerStillActiveWarning ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, takeoverPreview.providerStillActiveWarning) : null,
             h('div', { className: 'soulheart-actions' },
-              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyTakeover }, L('明确确认：H 成为主读写', 'Explicitly confirm: H becomes primary read/write')),
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !canLegacyTakeover, onClick: applyTakeover }, L('明确确认：H 成为主读写', 'Explicitly confirm: H becomes primary read/write')),
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setTakeoverPreview(null) }, L('取消', 'Cancel')))) : null,
           h('div', { className: 'soulheart-actions' },
-            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: previewRestore }, L('预览切回旧提供者', 'Preview restore to old provider'))),
+            h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy || !canLegacyRestore, onClick: previewRestore }, L('预览切回旧提供者', 'Preview restore to old provider'))),
           restorePreview?.ok ? h('div', { role: 'status', className: 'soulheart-source-card' },
             h('p', { className: 'soulheart-source-copy' }, L(`H 独有增量 ${restorePreview.hOnlyCount} 条；不会自动反写到旧库，也不会丢弃。`, `${restorePreview.hOnlyCount} H-only increment(s); never written back automatically and never discarded.`)),
             h('p', { className: 'soulheart-source-footnote' }, `${L('差异依据', 'Difference basis')}: ${restorePreview.basis?.baselineAt ?? '—'} · ${restorePreview.basis?.method ?? 'semantic-state-diff'}${restorePreview.basis?.note ? ` · ${restorePreview.basis.note}` : ''}`),
@@ -8798,7 +9114,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                   ? h('p', { className: 'soulheart-source-footnote' }, `${L('其他变化', 'other changes')}: ${JSON.stringify(item.beforeValues)} → ${JSON.stringify(item.afterValues)}`) : null);
             }),
             h('div', { className: 'soulheart-actions' },
-              h('button', { type: 'button', className: 'soulheart-button', disabled: busy, onClick: applyRestore }, L('明确确认：只切回主读写，不反写', 'Explicitly confirm: switch primary back only, no writeback')),
+              h('button', { type: 'button', className: 'soulheart-button', disabled: busy || !canLegacyRestore, onClick: applyRestore }, L('明确确认：只切回主读写，不反写', 'Explicitly confirm: switch primary back only, no writeback')),
               h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setRestorePreview(null) }, L('取消', 'Cancel')))) : null),
         h('section', { className: 'soulheart-source-card' },
           h('h3', { className: 'soulheart-source-title' }, L('Q600 / P000 开放档案与离线重建', 'Q600 / P000 portable archive and offline rebuild')),
@@ -12455,6 +12771,417 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     function bdeNewPlanForm() {
       return { subject: '', title: '', kind: 'activity', date: bdeLocalDateKey(), timeZone: bdeTimeZone(), tags: '', note: '' };
     }
+    function HabitsSection({ lang, call, data, onRefresh }) {
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      function habitDefaultZone() {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+      }
+      function habitDateInZone(zone, offsetDays = 0) {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+            .formatToParts(new Date(Date.now() + offsetDays * 86400000));
+          const get = (type) => parts.find((part) => part.type === type)?.value || '';
+          const value = `${get('year')}-${get('month')}-${get('day')}`;
+          return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+        } catch { return ''; }
+      }
+      function habitAddDays(date, days) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+        if (!match) return '';
+        const value = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+        return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-${String(value.getUTCDate()).padStart(2, '0')}`;
+      }
+      function habitErrorText(code) {
+        const value = code || 'unknown';
+        const map = {
+          'clarification-required': L('这是疑问或假设句，不会被落成已确认的习惯或例外；请改用明确的日期与陈述句重新预览。', 'This looks like a question or hypothesis; it will not become a confirmed habit or exception. Preview again with an explicit date and a plain statement.'),
+          'explicit-date-required': L('需要明确的本地日历日期（YYYY-MM-DD）；“今天/明天”请先换算成日期。', 'An explicit local calendar date (YYYY-MM-DD) is required; resolve “today/tomorrow” to a date first.'),
+          'stale-preview': L('状态在预览后变化，请重新预览。', 'The state changed after the preview; preview again.'),
+          'expected-revision-mismatch': L('状态修订已变化，请重新预览。', 'The state revision changed; preview again.'),
+          'expected-revision-required': L('确认时需要预览返回的修订。', 'Confirmation needs the revision returned by the preview.'),
+          'preview-expired': L('预览已过期，请重新生成。', 'The preview expired; generate a new one.'),
+          'preview-not-found': L('预览不存在或已使用，请重新生成。', 'The preview is missing or already used; generate a new one.'),
+          'confirmation-token-invalid': L('确认令牌不匹配，请重新预览。', 'The confirmation token does not match; preview again.'),
+          'invalid-habit-time': L('时间格式应为 HH:mm（24 小时制）。', 'Times must use HH:mm (24-hour clock).'),
+          'invalid-habit-window': L('开始和结束时间不能相同。', 'Start and end times must differ.'),
+          'invalid-exception-window': L('覆盖类型需要合法的起止时间；休假/跳过不能带时间窗。', 'An override needs a valid time window; leave/skip must not carry one.'),
+          'habit-timezone-mismatch': L('所选习惯的时区与例外时区不同，请核对。', 'The selected habit time zone differs from the exception time zone; review it.'),
+          'habit-title-required': L('请填写习惯标题。', 'Enter a habit title.'),
+          'invalid-timezone': L('时区不是有效的 IANA 时区。', 'The time zone is not a valid IANA zone.'),
+          'time-zone-required': L('需要时区才能计算今日窗口。', 'A time zone is needed to compute today’s windows.'),
+          'workspace-required': L('缺少工作区作用域，无法读取或写入习惯。', 'A workspace scope is required to read or write habits.'),
+          'owner-audience-required': L('只支持负责人（owner）范围。', 'Only owner scope is supported.'),
+          'action-unsupported': L('不支持的动作。', 'Unsupported action.'),
+          'duplicate-conflict': L('已有相同标识但内容不同的记录，请先核对。', 'An existing record has the same key but different content; review it first.'),
+          'no-changes': L('没有需要更改的内容。', 'There is nothing to change.'),
+          'habit-not-found': L('没有找到该习惯。', 'Habit not found.'),
+          'exception-not-found': L('没有找到该例外。', 'Exception not found.'),
+          'invalid-date': L('日期格式应为 YYYY-MM-DD。', 'The date must be YYYY-MM-DD.'),
+          'habit-archived': L('该习惯已归档，不能添加例外。', 'The habit is archived; an exception cannot be added.'),
+          'preview-id-required': L('缺少预览标识。', 'The preview id is required.'),
+          'confirmation-required': L('需要明确确认后才能写入。', 'Explicit confirmation is required before writing.'),
+        };
+        return map[value] || L('操作未完成；请核对输入后重试。', 'The action did not complete; check the input and try again.');
+      }
+      function kindText(kind) {
+        if (kind === 'leave') return L('休假（当天不生效）', 'Leave (not active that day)');
+        if (kind === 'skip') return L('跳过（当天不生效）', 'Skip (not active that day)');
+        if (kind === 'override') return L('覆盖为另一段时间', 'Override with another window');
+        return String(kind ?? '—');
+      }
+      function statusText(status) {
+        if (status === 'active') return L('生效中', 'Active');
+        if (status === 'paused') return L('已暂停', 'Paused');
+        if (status === 'archived') return L('已归档', 'Archived');
+        if (status === 'confirmed') return L('已确认', 'Confirmed');
+        if (status === 'cancelled') return L('已取消', 'Cancelled');
+        if (status === 'pending-owner') return L('待确认', 'Waiting for owner');
+        return String(status ?? '—');
+      }
+      function weekdayText(day) {
+        return [L('周日', 'Sun'), L('周一', 'Mon'), L('周二', 'Tue'), L('周三', 'Wed'), L('周四', 'Thu'), L('周五', 'Fri'), L('周六', 'Sat')][day] ?? String(day);
+      }
+      function daysText(habit) {
+        if (habit?.days === 'daily') return L('每日', 'Every day');
+        if (Array.isArray(habit?.days)) return habit.days.length ? habit.days.map(weekdayText).join(L('、', ', ')) : L('未指定', 'not specified');
+        return L('未指定', 'not specified');
+      }
+      const consoleContext = data?.consoleContext ?? null;
+      const diaryContext = data?.diaryContext ?? null;
+      const directory = data?.consoleDirectory ?? null;
+      const individuals = (Array.isArray(directory?.individuals) ? directory.individuals : []).filter((item) => item && item.status !== 'archived');
+      const channels = Array.isArray(directory?.channels) ? directory.channels : [];
+      const workspaceIds = [];
+      for (const candidate of [consoleContext?.workspaceId, diaryContext?.workspaceId, ...channels.filter((item) => item.status === 'active').map((item) => item.workspaceId)]) {
+        if (typeof candidate === 'string' && candidate && !workspaceIds.includes(candidate)) workspaceIds.push(candidate);
+      }
+      const defaultWorkspaceId = consoleContext?.workspaceId ?? diaryContext?.workspaceId ?? workspaceIds[0] ?? '';
+      const contextSessionId = consoleContext?.sessionId ?? diaryContext?.sessionId ?? null;
+      const contextBinding = defaultWorkspaceId && contextSessionId
+        ? channels.find((item) => item.status === 'active' && item.workspaceId === defaultWorkspaceId && item.sessionId === contextSessionId) ?? null
+        : null;
+      const defaultOwnerId = contextBinding?.individualId ?? 'owner';
+      const [workspaceId, setWorkspaceId] = React.useState(defaultWorkspaceId);
+      const [ownerId, setOwnerId] = React.useState(defaultOwnerId);
+      const [view, setView] = React.useState(null);
+      const [today, setToday] = React.useState(null);
+      const [tomorrow, setTomorrow] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [errorCode, setErrorCode] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
+      const [previewError, setPreviewError] = React.useState('');
+      const [previewCode, setPreviewCode] = React.useState('');
+      const [todayTz, setTodayTz] = React.useState(habitDefaultZone);
+      const [todayDate, setTodayDate] = React.useState('');
+      const [habitTitle, setHabitTitle] = React.useState('');
+      const [habitStart, setHabitStart] = React.useState('11:25');
+      const [habitEnd, setHabitEnd] = React.useState('11:40');
+      const [habitDaysMode, setHabitDaysMode] = React.useState('daily');
+      const [habitDays, setHabitDays] = React.useState([1, 2, 3, 4, 5]);
+      const [habitTimeZone, setHabitTimeZone] = React.useState(habitDefaultZone);
+      const [exceptionDate, setExceptionDate] = React.useState(() => habitDateInZone(habitDefaultZone(), 0));
+      const [exceptionKind, setExceptionKind] = React.useState('leave');
+      const [exceptionHabitId, setExceptionHabitId] = React.useState('');
+      const [exceptionStart, setExceptionStart] = React.useState('11:25');
+      const [exceptionEnd, setExceptionEnd] = React.useState('11:40');
+      const [exceptionTimeZone, setExceptionTimeZone] = React.useState(habitDefaultZone);
+      const [exceptionText, setExceptionText] = React.useState('');
+
+      function habitScope() {
+        return { workspaceId, ownerId: ownerId || 'owner', contextAudience: 'owner' };
+      }
+      function ownerText(id) {
+        if (!id || id === 'owner') return L('负责人（owner）', 'Owner (owner)');
+        const fish = individuals.find((item) => item.individualId === id);
+        return fish ? individualDisplay417(fish, lang) : id;
+      }
+      function workspaceText(id) {
+        return `${L('工作区', 'Workspace')} ${String(id || '').slice(-8) || '—'}`;
+      }
+      async function fetchWindows(zone, date) {
+        const scope = habitScope();
+        const baseDate = date || habitDateInZone(zone, 0);
+        const nextDate = baseDate ? habitAddDays(baseDate, 1) : '';
+        const [todayResult, nextResult] = await Promise.all([
+          call('habit.todayWindows', { ...scope, timeZone: zone, ...(baseDate ? { date: baseDate } : {}) }),
+          nextDate ? call('habit.todayWindows', { ...scope, timeZone: zone, date: nextDate }) : Promise.resolve(null),
+        ]);
+        return {
+          today: todayResult?.ok ? todayResult : { ok: false, code: todayResult?.code || 'habit-today-failed' },
+          tomorrow: nextResult ? (nextResult.ok ? nextResult : { ok: false, code: nextResult.code || 'habit-tomorrow-failed' }) : null,
+        };
+      }
+      async function load() {
+        if (typeof call !== 'function') return;
+        if (!workspaceId) { setView(null); setToday(null); setTomorrow(null); setLoading(false); return; }
+        setLoading(true); setError(''); setErrorCode('');
+        try {
+          const result = await call('habit.view', habitScope());
+          if (!result || result.ok === false) {
+            setView(null);
+            setError(habitErrorText(result?.code)); setErrorCode(result?.code || 'habit-view-failed');
+          } else setView(result);
+          const zone = todayTz || habitDefaultZone();
+          const windows = await fetchWindows(zone, todayDate);
+          setToday(windows.today); setTomorrow(windows.tomorrow);
+          if (windows.today?.ok === false) { setError(habitErrorText(windows.today.code)); setErrorCode(windows.today.code || 'habit-today-failed'); }
+        } catch (err) {
+          setError(soulheartErrorText(err, lang)); setErrorCode('transport');
+        } finally { setLoading(false); }
+      }
+      React.useEffect(() => {
+        if (defaultWorkspaceId && defaultWorkspaceId !== workspaceId) setWorkspaceId(defaultWorkspaceId);
+        if (defaultOwnerId && defaultOwnerId !== ownerId) setOwnerId(defaultOwnerId);
+      }, [defaultWorkspaceId, defaultOwnerId]);
+      React.useEffect(() => {
+        if (typeof call !== 'function') return;
+        void load();
+      }, [call, workspaceId, ownerId]);
+      if (typeof call !== 'function') return null;
+
+      async function refreshToday() {
+        if (busy || !workspaceId) return;
+        setBusy(true); setError(''); setErrorCode('');
+        try {
+          const zone = todayTz || habitDefaultZone();
+          const windows = await fetchWindows(zone, todayDate);
+          setToday(windows.today); setTomorrow(windows.tomorrow);
+          if (windows.today?.ok === false) { setError(habitErrorText(windows.today.code)); setErrorCode(windows.today.code || 'habit-today-failed'); }
+        } catch (err) {
+          setError(soulheartErrorText(err, lang)); setErrorCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function runPreview(action, input) {
+        if (busy || !workspaceId) return;
+        setBusy(true); setPreviewError(''); setPreviewCode(''); setError(''); setErrorCode(''); setNotice('');
+        try {
+          const value = await call('habit.preview', { ...habitScope(), action, input });
+          if (!value || value.ok === false) {
+            setPreview(null);
+            setPreviewError(habitErrorText(value?.code)); setPreviewCode(value?.code || 'habit-preview-failed');
+            return;
+          }
+          setPreview(value);
+        } catch (err) {
+          setPreview(null); setPreviewError(soulheartErrorText(err, lang)); setPreviewCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function confirmPreview() {
+        if (busy || !preview || !workspaceId) return;
+        setBusy(true); setError(''); setErrorCode(''); setNotice('');
+        try {
+          const value = await call('habit.apply', {
+            ...habitScope(), previewId: preview.previewId, confirmationToken: preview.confirmationToken,
+            confirm: true, expectedRevision: preview.baseRevision,
+          });
+          if (!value || value.ok === false) {
+            setPreviewError(habitErrorText(value?.code)); setPreviewCode(value?.code || 'habit-apply-failed');
+            if (value?.requiresRepreview === true || ['stale-preview', 'expected-revision-mismatch', 'preview-expired', 'preview-not-found', 'confirmation-token-invalid'].includes(value?.code)) setPreview(null);
+            return;
+          }
+          setPreview(null);
+          setNotice(value.deduplicated === true
+            ? L('已有相同记录，未重复写入；已重新读取。', 'An identical record already existed; nothing was duplicated and the state was read again.')
+            : L('已确认并回读：只写入本服务自己的习惯状态；不修改 A 作息或 A 授权，不创建定时器或自动注入。', 'Confirmed and read back: only this service’s own habit state is written; A routine and A authorization are untouched, and no timer or automatic injection is created.'));
+          await load(); if (typeof onRefresh === 'function') await onRefresh();
+        } catch (err) {
+          setPreviewError(soulheartErrorText(err, lang)); setPreviewCode('transport');
+        } finally { setBusy(false); }
+      }
+      async function cancelPreview() {
+        if (busy || !preview) return;
+        setBusy(true); setPreviewError(''); setPreviewCode('');
+        try {
+          await call('habit.cancelPreview', { ...habitScope(), previewId: preview.previewId });
+          setPreview(null);
+          setNotice(L('预览已取消，不会写入；需要时请重新预览。', 'Preview cancelled; nothing is written. Preview again when needed.'));
+        } catch (err) {
+          setPreviewError(soulheartErrorText(err, lang)); setPreviewCode('transport');
+        } finally { setBusy(false); }
+      }
+      function previewFromHabitForm() {
+        void runPreview('add-habit', {
+          title: habitTitle.trim(), localStart: habitStart, localEnd: habitEnd,
+          days: habitDaysMode === 'daily' ? 'daily' : [...habitDays].sort((left, right) => left - right),
+          timeZone: habitTimeZone.trim(),
+        });
+      }
+      function previewFromExceptionForm() {
+        const input = {
+          date: exceptionDate.trim(), kind: exceptionKind, timeZone: exceptionTimeZone.trim(),
+          ...(exceptionHabitId ? { habitId: exceptionHabitId } : {}),
+          ...(exceptionKind === 'override' ? { startLocal: exceptionStart, endLocal: exceptionEnd } : {}),
+          ...(exceptionText.trim() ? { text: exceptionText.trim() } : {}),
+        };
+        void runPreview('add-exception', input);
+      }
+      function previewCancelException(exceptionId) {
+        void runPreview('cancel-exception', { exceptionId });
+      }
+      function previewReconfirm(kind, id) {
+        void runPreview('reconfirm-timezone', { kind, id, timeZone: todayTz });
+      }
+      function previewSummary() {
+        if (!preview) return null;
+        const body = preview.preview ?? {};
+        const action = preview.action ?? body.action ?? '';
+        const before = body.before ?? null;
+        const after = body.after ?? null;
+        if (action === 'add-habit') {
+          return after ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `${L('新增长期习惯', 'Add long-term habit')}: ${after.title} · ${after.localStart}–${after.localEnd} · ${daysText(after)} · ${after.timeZone}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('主体/负责人', 'Subject/owner')}: ${ownerText(after.ownerId)} · ${L('生效范围', 'Applies to')}: ${workspaceText(after.workspaceId)} / ${ownerText(after.ownerId)} · ${L('日期范围', 'Date range')}: ${L('长期重复（无结束日期）', 'long-term repeating (no end date)')}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('不修改 A 作息或 A 授权；不创建定时器，不自动注入，不发送消息。', 'A routine and A authorization are untouched; no timer is created, nothing is injected automatically and no message is sent.'))) : null;
+        }
+        if (action === 'add-exception') {
+          return after ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `${L('新增单日例外', 'Add single-day exception')}: ${kindText(after.kind)} · ${after.date} · ${after.timeZone}${after.startLocal ? ` · ${after.startLocal}–${after.endLocal}` : ''}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('可选习惯', 'Optional habit')}: ${after.habitId ? ownerHabitTitle(after.habitId) : L('不限定（适用于该主体的所有活跃习惯）', 'not limited (applies to all active habits for this subject)')} · ${L('状态', 'Status')}: ${statusText(after.status)} · ${L('到期恢复', 'Resumes after')}: ${L('只在该日期生效，次日自动恢复长期习惯', 'only on that date; the long-term habit resumes the next day')}`),
+            (body.warnings ?? []).includes('habit-timezone-mismatch') ? h('p', { className: 'soulheart-message', role: 'alert' }, habitErrorText('habit-timezone-mismatch')) : null,
+            h('p', { className: 'soulheart-source-footnote' }, L('这是单日例外，不会修改长期习惯，也不会修改 A 作息或 A 授权。', 'This is a single-day exception; it changes neither the long-term habit nor A routine/authorization.'))) : null;
+        }
+        if (action === 'cancel-exception') {
+          return before ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `${L('取消单日例外', 'Cancel single-day exception')}: ${kindText(before.kind)} · ${before.date} · ${before.timeZone}`),
+            h('p', { className: 'soulheart-source-footnote' }, `${L('状态', 'Status')}: ${statusText(before.status)} → ${statusText(after?.status ?? 'cancelled')} · ${L('取消后按长期习惯照常生效', 'after cancelling, the long-term habit applies as usual')}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('只把这条例外标为已取消，不删除记录，不改长期习惯，也不改 A 作息。', 'Only this exception is marked cancelled; no record is deleted, the long-term habit is unchanged and A routine is untouched.'))) : null;
+        }
+        if (action === 'reconfirm-timezone') {
+          return before && after ? h('div', null,
+            h('p', { className: 'soulheart-source-copy' }, `${L('按当前时区重新确认', 'Reconfirm time zone')}: ${before.timeZone} → ${after.timeZone}`),
+            h('p', { className: 'soulheart-source-footnote' }, L('只更新该记录的时区；不会自动把旧时区的时间静默平移到新时区。', 'Only the record’s time zone is updated; old local times are not silently shifted.'))) : null;
+        }
+        return h('p', { className: 'soulheart-source-copy' }, L('预览已生成；确认前不会写入。', 'Preview ready; nothing is written before confirmation.'));
+      }
+      function ownerHabitTitle(habitId) {
+        const habit = (view?.habits ?? []).find((entry) => entry.habitId === habitId);
+        return habit ? habit.title : habitId;
+      }
+      function windowLine(window) {
+        if (!window || typeof window !== 'object') return '—';
+        const source = window.exceptionId ? L('单日例外/覆盖', 'single-day exception/override') : L('长期习惯', 'long-term habit');
+        const range = window.startClock && window.endClock ? `${window.startClock}–${window.endClock}` : `${window.startLocal || '—'} → ${window.endLocal || '—'}`;
+        return `${window.title || L('未命名窗口', 'Untitled window')} · ${range}${window.crossesMidnight ? ` · ${L('跨午夜', 'crosses midnight')}` : ''} · ${window.timeZone || '—'} · ${source}`;
+      }
+      function windowIdText(window) {
+        if (!window || typeof window !== 'object') return '';
+        return [window.windowId, window.habitId, window.exceptionId].filter(Boolean).join(' · ');
+      }
+
+      const habits = Array.isArray(view?.habits) ? view.habits : [];
+      const exceptions = Array.isArray(view?.exceptions) ? view.exceptions : [];
+      const ownerOptions = [{ id: 'owner', label: L('负责人（owner）', 'Owner (owner)') }, ...individuals.map((fish) => ({ id: fish.individualId, label: individualDisplay417(fish, lang) }))];
+      const noWorkspace = !workspaceId;
+      const disabled = busy || loading || noWorkspace;
+      const todayWindows = Array.isArray(today?.windows) ? today.windows : [];
+      const todayExceptions = Array.isArray(today?.exceptions) ? today.exceptions : [];
+      const tomorrowWindows = Array.isArray(tomorrow?.windows) ? tomorrow.windows : [];
+      const reconfirmList = Array.isArray(today?.needsReconfirmation) ? today.needsReconfirmation : [];
+
+      return h('section', { className: 'soulheart-source-card', id: 'soulheart-habits', style: { marginTop: '12px' } },
+        h('h3', { className: 'soulheart-source-title' }, L('习惯与单日例外（不修改 A 作息）', 'Habits and single-day exceptions (A routine untouched)')),
+        h('p', { className: 'soulheart-source-copy' }, L('长期习惯与单日例外分开保存：单日例外只在其明确日期生效，到期次日自动恢复长期习惯。这里不会修改 A 作息、A 授权，也不会创建定时器、自动注入或发送消息；疑问或假设句不会被落成已确认例外。', 'Long-term habits and single-day exceptions are stored separately: an exception applies only on its explicit date and the long-term habit resumes the next day. A routine, A authorization, timers, automatic injection and sending are untouched; a question or hypothesis never becomes a confirmed exception.')),
+        !noWorkspace ? h('div', { className: 'soulheart-habit-form' },
+          h('div', null, h('label', { htmlFor: 'soulheart-habits-workspace' }, L('工作区（来自当前总览/上下文）', 'Workspace (from the current view/context)')),
+            h('select', { id: 'soulheart-habits-workspace', className: 'soulheart-input', value: workspaceId, disabled: busy, onChange: (event) => { setWorkspaceId(event.target.value); setPreview(null); setPreviewError(''); setPreviewCode(''); } },
+              ...workspaceIds.map((id) => h('option', { key: id, value: id }, workspaceText(id))))),
+          h('div', null, h('label', { htmlFor: 'soulheart-habits-owner' }, L('主体 / 负责人（鱼或负责人）', 'Subject / owner (fish or owner)')),
+            h('select', { id: 'soulheart-habits-owner', className: 'soulheart-input', value: ownerId, disabled: busy, onChange: (event) => { setOwnerId(event.target.value); setPreview(null); setPreviewError(''); setPreviewCode(''); } },
+              ...ownerOptions.map((option) => h('option', { key: option.id, value: option.id }, option.label))))) : null,
+        noWorkspace ? h('p', { className: 'soulheart-migration-note', id: 'soulheart-habits-unavailable', role: 'status' }, L('当前没有可信的工作区作用域：无法读取或设置习惯与例外。请在总览里选择已确认绑定的对话后再回来。', 'No trusted workspace scope is available: habits and exceptions cannot be read or changed. Select a confirmed conversation in Overview and come back.')) : null,
+        error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-habits-error' }, error, errorCode ? h('span', { className: 'soulheart-advanced-only' }, ` (${errorCode})`) : null) : null,
+        notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', id: 'soulheart-habits-message' }, notice) : null,
+        loading ? h('p', { className: 'soulheart-source-footnote' }, L('正在读取习惯与例外…', 'Loading habits and exceptions…')) : null,
+        !noWorkspace ? h('div', null,
+          h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-today' },
+            h('h4', { className: 'soulheart-source-title' }, L('今日窗口与次日恢复', 'Today’s windows and next-day resumption')),
+            h('div', { className: 'soulheart-habit-form' },
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-today-timezone' }, L('计算时区（IANA）', 'Time zone (IANA)')),
+                h('input', { id: 'soulheart-habit-today-timezone', className: 'soulheart-input', type: 'text', value: todayTz, disabled: busy, onChange: (event) => setTodayTz(event.target.value) })),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-today-date' }, L('日期（留空为今天）', 'Date (blank = today)')),
+                h('input', { id: 'soulheart-habit-today-date', className: 'soulheart-input', type: 'date', value: todayDate, disabled: busy, onChange: (event) => setTodayDate(event.target.value) }))),
+            h('div', { className: 'soulheart-actions soulheart-habit-actions' },
+              h('button', { type: 'button', id: 'soulheart-habit-today-refresh', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void refreshToday() }, L('刷新今日与次日窗口', 'Refresh today and next-day windows'))),
+            today ? (today.ok === false
+              ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, habitErrorText(today.code), h('span', { className: 'soulheart-advanced-only' }, ` (${today.code || 'habit-today-failed'})`))
+              : h('div', { id: 'soulheart-habit-today-list' },
+                h('p', { className: 'soulheart-source-copy' }, `${L('今日', 'Today')}: ${today.date} · ${today.timeZone} · ${L('窗口', 'windows')} ${todayWindows.length}`),
+                todayWindows.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('今天没有生效窗口（可能被休假或跳过例外取消）。', 'No window is active today (it may be cancelled by a leave or skip exception).')) : h('ul', { className: 'soulheart-list' }, ...todayWindows.map((window) => h('li', { key: window.windowId || `${window.habitId}-${window.date}` }, windowLine(window), windowIdText(window) ? h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${windowIdText(window)}`) : null))),
+                todayExceptions.length > 0 ? h('ul', { className: 'soulheart-list' }, ...todayExceptions.map((exception) => h('li', { key: exception.exceptionId }, `${L('今日例外', 'Today’s exception')}: ${kindText(exception.kind)} · ${exception.date} · ${exception.timeZone} · ${statusText(exception.status)}`))) : null)) : null,
+            reconfirmList.length > 0 ? h('div', { id: 'soulheart-habit-reconfirm', className: 'soulheart-message', role: 'alert' },
+              h('p', { className: 'soulheart-source-copy' }, L(`时区与记录不一致：${reconfirmList.length} 条记录需要重新确认，旧时区不会静默平移。`, `${reconfirmList.length} record(s) need time-zone reconfirmation; old zones are not silently shifted.`)),
+              ...reconfirmList.map((entry, index) => {
+                const kind = entry.kind === 'habit' ? 'habit' : 'exception';
+                const id = kind === 'habit' ? entry.habitId : entry.exceptionId;
+                return h('p', { key: `${kind}-${id || index}`, className: 'soulheart-source-footnote' }, `${kind === 'habit' ? L('习惯', 'Habit') : L('例外', 'Exception')} ${entry.title || id || '—'} · ${entry.timeZone || '—'} → ${entry.expectedTimeZone || todayTz} `,
+                  h('button', { type: 'button', id: `soulheart-habit-reconfirm-${kind}-${soulheartElementId(id || String(index))}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewReconfirm(kind, id) }, L('按当前时区重新确认（先预览）', 'Reconfirm with this time zone (preview first)')));
+              })) : null,
+            h('div', { style: { marginTop: '10px' } },
+              h('h4', { className: 'soulheart-source-title' }, L('次日窗口（到期恢复核对）', 'Next-day windows (resumption check)')),
+              tomorrow?.ok === false ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, habitErrorText(tomorrow.code), h('span', { className: 'soulheart-advanced-only' }, ` (${tomorrow.code || 'habit-tomorrow-failed'})`))
+                : tomorrow ? h('div', { id: 'soulheart-habit-tomorrow' },
+                  h('p', { className: 'soulheart-source-copy' }, `${L('次日', 'Next day')}: ${tomorrow.date} · ${tomorrow.timeZone} · ${L('窗口', 'windows')} ${tomorrowWindows.length}`),
+                  tomorrowWindows.length === 0 ? h('p', { className: 'soulheart-source-footnote' }, L('次日没有生效窗口；如选择了按天重复，可能本就不包含次日。', 'No window is active the next day; a day-of-week habit may not include it.')) : h('ul', { className: 'soulheart-list' }, ...tomorrowWindows.map((window) => h('li', { key: window.windowId || `${window.habitId}-${window.date}` }, windowLine(window), windowIdText(window) ? h('span', { className: 'soulheart-source-footnote soulheart-advanced-only' }, ` · ${windowIdText(window)}`) : null))),
+                  h('p', { className: 'soulheart-source-footnote' }, L('单日例外只在指定日期生效；到期后次日按长期习惯自动恢复，无需再点确认。', 'A single-day exception applies only on its date; the long-term habit resumes automatically the next day, with no extra confirmation.'))) : null)),
+          h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-list' },
+            h('h4', { className: 'soulheart-source-title' }, L('长期习惯', 'Long-term habits')),
+            habits.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有长期习惯。', 'No long-term habit yet.')) : h('ul', { className: 'soulheart-list' }, ...habits.map((habit) => h('li', { key: habit.habitId, className: 'soulheart-habit-card' },
+              h('div', null, h('strong', null, habit.title), ` · ${statusText(habit.status)} · ${L('修订', 'revision')} ${habit.revision ?? '—'}`),
+              h('p', { className: 'soulheart-source-copy' }, `${L('主体/负责人', 'Subject/owner')}: ${ownerText(habit.ownerId)} · ${L('时区', 'Time zone')}: ${habit.timeZone || '—'}`),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('本地时间窗', 'Local window')}: ${habit.localStart}–${habit.localEnd}${habit.crossesMidnight ? ` · ${L('跨午夜', 'crosses midnight')}` : ''} · ${L('天/每日', 'Days')}: ${daysText(habit)} · ${L('生效范围', 'Applies to')}: ${workspaceText(habit.workspaceId)} / ${ownerText(habit.ownerId)} · ${L('日期范围', 'Date range')}: ${L('长期重复（无结束日期）', 'long-term repeating (no end date)')}`),
+              h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${habit.habitId}${habit.sourceText ? ` · ${habit.sourceText}` : ''}`))))),
+          h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-exceptions' },
+            h('h4', { className: 'soulheart-source-title' }, L('单日例外', 'Single-day exceptions')),
+            exceptions.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有单日例外。', 'No single-day exception yet.')) : h('ul', { className: 'soulheart-list' }, ...exceptions.map((exception) => h('li', { key: exception.exceptionId, className: 'soulheart-habit-card' },
+              h('div', null, h('strong', null, kindText(exception.kind)), ` · ${exception.date} · ${statusText(exception.status)} · ${L('修订', 'revision')} ${exception.revision ?? '—'}`),
+              h('p', { className: 'soulheart-source-copy' }, `${L('主体/负责人', 'Subject/owner')}: ${ownerText(exception.ownerId)} · ${L('时区', 'Time zone')}: ${exception.timeZone || '—'}${exception.startLocal ? ` · ${L('时间窗', 'Window')}: ${exception.startLocal}–${exception.endLocal}${exception.crossesMidnight ? ` · ${L('跨午夜', 'crosses midnight')}` : ''}` : ''}`),
+              h('p', { className: 'soulheart-source-footnote' }, `${L('可选习惯', 'Optional habit')}: ${exception.habitId ? ownerHabitTitle(exception.habitId) : L('不限定', 'not limited')} · ${L('生效范围', 'Applies to')}: ${workspaceText(exception.workspaceId)} / ${ownerText(exception.ownerId)}${exception.sourceText ? ` · ${L('原话', 'Source text')}: ${exception.sourceText}` : ''}`),
+              exception.status === 'confirmed' ? h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: `soulheart-habit-exception-cancel-${soulheartElementId(exception.exceptionId)}`, className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => previewCancelException(exception.exceptionId) }, L('取消例外（先预览）', 'Cancel exception (preview first)'))) : null,
+              h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, exception.exceptionId))))),
+          h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-form' },
+            h('h4', { className: 'soulheart-source-title' }, L('新增长期习惯', 'Add a long-term habit')),
+            h('div', { className: 'soulheart-habit-form' },
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-title' }, L('标题', 'Title')), h('input', { id: 'soulheart-habit-title', className: 'soulheart-input', type: 'text', maxLength: 200, value: habitTitle, disabled: busy, placeholder: L('例如：平日出门散步', 'e.g. Weekday walk'), onChange: (event) => setHabitTitle(event.target.value) })),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-start' }, L('开始（HH:mm）', 'Start (HH:mm)')), h('input', { id: 'soulheart-habit-start', className: 'soulheart-input', type: 'time', value: habitStart, disabled: busy, onChange: (event) => setHabitStart(event.target.value) })),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-end' }, L('结束（HH:mm）', 'End (HH:mm)')), h('input', { id: 'soulheart-habit-end', className: 'soulheart-input', type: 'time', value: habitEnd, disabled: busy, onChange: (event) => setHabitEnd(event.target.value) })),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-days-mode' }, L('重复方式', 'Repeat')), h('select', { id: 'soulheart-habit-days-mode', className: 'soulheart-input', value: habitDaysMode, disabled: busy, onChange: (event) => setHabitDaysMode(event.target.value) },
+                h('option', { value: 'daily' }, L('每日', 'Every day')), h('option', { value: 'days' }, L('按星期几', 'Selected weekdays')))),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-timezone' }, L('时区（IANA，默认浏览器时区）', 'Time zone (IANA, browser default)')), h('input', { id: 'soulheart-habit-timezone', className: 'soulheart-input', type: 'text', value: habitTimeZone, disabled: busy, onChange: (event) => setHabitTimeZone(event.target.value) }))),
+            habitDaysMode === 'days' ? h('div', { className: 'soulheart-actions', id: 'soulheart-habit-days' }, ...[0, 1, 2, 3, 4, 5, 6].map((day) => h('label', { key: day, className: 'soulheart-check-row' },
+              h('input', { type: 'checkbox', id: `soulheart-habit-day-${day}`, checked: habitDays.includes(day), disabled: busy, onChange: (event) => setHabitDays((previous) => event.target.checked ? [...new Set([...previous, day])].sort((left, right) => left - right) : previous.filter((item) => item !== day)) }), h('span', null, weekdayText(day))))) : null,
+            h('div', { className: 'soulheart-actions soulheart-habit-actions' },
+              h('button', { type: 'button', id: 'soulheart-habit-preview-habit', className: 'soulheart-button', disabled: disabled || !habitTitle.trim(), onClick: previewFromHabitForm }, L('预览新增长期习惯（不写入）', 'Preview new habit (write nothing)'))),
+            h('p', { className: 'soulheart-source-footnote' }, L('只保存为本模块的习惯记录，不写入 a-routine.json、不改 A 授权、不创建调度。', 'Saved only as a habit record in this module; a-routine.json, A authorization and scheduling are untouched.'))),
+          h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-exception-form' },
+            h('h4', { className: 'soulheart-source-title' }, L('新增单日例外', 'Add a single-day exception')),
+            h('div', { className: 'soulheart-habit-form' },
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-date' }, L('日期（YYYY-MM-DD，明确的工作日历日期）', 'Date (YYYY-MM-DD, explicit calendar date)')), h('input', { id: 'soulheart-habit-exception-date', className: 'soulheart-input', type: 'date', value: exceptionDate, disabled: busy, onChange: (event) => setExceptionDate(event.target.value) })),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-kind' }, L('类型', 'Kind')), h('select', { id: 'soulheart-habit-exception-kind', className: 'soulheart-input', value: exceptionKind, disabled: busy, onChange: (event) => setExceptionKind(event.target.value) },
+                h('option', { value: 'leave' }, L('休假（当天不生效）', 'Leave (inactive that day)')), h('option', { value: 'skip' }, L('跳过（当天不生效）', 'Skip (inactive that day)')), h('option', { value: 'override' }, L('覆盖为另一段时间', 'Override with another window')))),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-habit' }, L('可选：只针对某个习惯', 'Optional: only one habit')), h('select', { id: 'soulheart-habit-exception-habit', className: 'soulheart-input', value: exceptionHabitId, disabled: busy, onChange: (event) => setExceptionHabitId(event.target.value) },
+                h('option', { value: '' }, L('不限定（所有活跃习惯）', 'Not limited (all active habits)')), ...habits.filter((habit) => habit.status !== 'archived').map((habit) => h('option', { key: habit.habitId, value: habit.habitId }, `${habit.title} · ${habit.localStart}–${habit.localEnd}`)))),
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-timezone' }, L('时区（IANA）', 'Time zone (IANA)')), h('input', { id: 'soulheart-habit-exception-timezone', className: 'soulheart-input', type: 'text', value: exceptionTimeZone, disabled: busy, onChange: (event) => setExceptionTimeZone(event.target.value) })),
+              exceptionKind === 'override' ? h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-start' }, L('覆盖开始（HH:mm）', 'Override start (HH:mm)')), h('input', { id: 'soulheart-habit-exception-start', className: 'soulheart-input', type: 'time', value: exceptionStart, disabled: busy, onChange: (event) => setExceptionStart(event.target.value) })) : null,
+              exceptionKind === 'override' ? h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-end' }, L('覆盖结束（HH:mm）', 'Override end (HH:mm)')), h('input', { id: 'soulheart-habit-exception-end', className: 'soulheart-input', type: 'time', value: exceptionEnd, disabled: busy, onChange: (event) => setExceptionEnd(event.target.value) })) : null,
+              h('div', null, h('label', { htmlFor: 'soulheart-habit-exception-text' }, L('可选：原话或备注（如“今天休假”）', 'Optional: source text or note (e.g. “on leave today”)')), h('input', { id: 'soulheart-habit-exception-text', className: 'soulheart-input', type: 'text', maxLength: 500, value: exceptionText, disabled: busy, placeholder: L('疑问或假设句不会被确认', 'Questions or hypotheses are not confirmed'), onChange: (event) => setExceptionText(event.target.value) }))),
+            h('div', { className: 'soulheart-actions soulheart-habit-actions' },
+              h('button', { type: 'button', id: 'soulheart-habit-preview-exception', className: 'soulheart-button', disabled: disabled || !exceptionDate.trim(), onClick: previewFromExceptionForm }, L('预览新增单日例外（不写入）', 'Preview new exception (write nothing)'))),
+            h('p', { className: 'soulheart-source-footnote' }, L('日期必须明确；疑问、假设或“如果明天休假呢”一类句子会返回 clarification-required，不会被落成已确认例外。', 'The date must be explicit; questions, hypotheses or “what if tomorrow is a holiday?” return clarification-required and never become a confirmed exception.'))),
+          preview ? h('section', { className: 'soulheart-habit-card', id: 'soulheart-habit-preview-card', role: 'region', 'aria-label': L('习惯与例外预览', 'Habit and exception preview') },
+            h('h4', { className: 'soulheart-source-title' }, L('确认预览（尚未写入）', 'Confirmation preview (nothing written yet)')),
+            previewSummary(),
+            previewError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-habit-preview-error' }, previewError, previewCode ? h('span', { className: 'soulheart-advanced-only' }, ` (${previewCode})`) : null) : null,
+            h('div', { className: 'soulheart-actions soulheart-habit-actions' },
+              h('button', { type: 'button', id: 'soulheart-habit-confirm', className: 'soulheart-button', disabled: busy, onClick: () => void confirmPreview() }, L('确认写入（只写本模块）', 'Confirm and write (this module only)')),
+              h('button', { type: 'button', id: 'soulheart-habit-cancel-preview', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void cancelPreview() }, L('取消预览（不写入）', 'Cancel preview (write nothing)'))),
+            h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${preview.previewId || ''} · ${preview.action || ''} · baseRevision=${preview.baseRevision ?? ''} · ${preview.confirmationToken || ''}`)) : null,
+          previewError && !preview ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'soulheart-habit-preview-error' }, previewError, previewCode ? h('span', { className: 'soulheart-advanced-only' }, ` (${previewCode})`) : null) : null) : null);
+    }
+
     function DaysPanel({ t, lang, data, call, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const diaryContext = data?.diaryContext ?? null;
@@ -12760,6 +13487,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('p', { className: 'soulheart-section-sub' }, L('计划只是一条安排，创建它不授予执行权，也不会新建调度任务。手动记录尝试与结果；模拟永远不算成功，自动完成必须有可回读证据。旧 today_plan/pending 仅只读展示。', 'A plan is only an arrangement: creating it grants no execution permission and creates no schedule. Record attempts and results manually; simulation never counts as success and automatic completion needs read-back evidence. Legacy today_plan/pending stay read-only.')),
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status' }, notice) : null,
+        h(HabitsSection, { lang, call, data, onRefresh }),
         loading && !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取小日子与计划…', 'Loading small days and plans…')) : null,
         view ? h('div', { className: 'soulheart-source-stack' },
           h('section', { className: 'soulheart-source-card' },
@@ -16538,7 +17266,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               : isRoutine
                 ? h(RoutinePanel, { t, data, loading, error, call, onSnapshot })
                 : isMood
-                  ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })
+                  ? h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null, data })
                   : isDiary
                     ? scoped('diary', h(DiaryPanel, { t, lang, call, data, onRefresh }))
                     : isAutonomy

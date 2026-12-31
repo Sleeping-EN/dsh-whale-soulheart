@@ -567,16 +567,56 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
         WHERE ms.memory_id=m.id AND s.revoked_at IS NULL AND s.purged_at IS NULL)`).get(workspaceId);
     return { count: row?.n ?? 0, latest: row?.latest ?? null };
   }
-  // 4.20 W2: purely advisory readback for the UI/lead. External detection is
-  // still unavailable; "possible" is a workspace-level warning, not a probe.
+  // 4.20 W2/R1-01: purely advisory readback and primary-source classification.
+  // External detection is still unavailable; declarations and actual capability
+  // are kept separate and "possible" is a workspace-level warning, not a probe.
+  const EXPLICIT_PRIMARY_ACTIONS = ['takeover', 'restore-no-writeback', 'primary-select'];
+  function primarySelectionInfo(workspaceId, primary) {
+    if (!primary) {
+      return { state: 'undecided', source: null, needsConfirmation: false, primaryUnavailable: false, undecided: true };
+    }
+    const placeholders = EXPLICIT_PRIMARY_ACTIONS.map(() => '?').join(',');
+    const explicit = db.prepare(`SELECT id,action FROM h416_takeover_events WHERE workspace_id=? AND to_provider=? AND at=?
+      AND action IN (${placeholders}) ORDER BY at DESC,rowid DESC LIMIT 1`)
+      .get(workspaceId, primary.write_provider, primary.since, ...EXPLICIT_PRIMARY_ACTIONS) ?? null;
+    const legacy = db.prepare("SELECT id FROM h416_events WHERE workspace_id=? AND kind='provider-auto-primary' ORDER BY created_at DESC,id DESC LIMIT 1")
+      .get(workspaceId) ?? null;
+    const state = explicit ? 'explicit' : (legacy ? 'legacy-auto' : 'unknown');
+    const external = typeof primary.write_provider === 'string' && primary.write_provider !== 'soulheart';
+    let declaredStatus = null;
+    if (external) {
+      const row = db.prepare('SELECT status FROM h416_providers WHERE workspace_id=? AND provider_id=?').get(workspaceId, primary.write_provider);
+      declaredStatus = row?.status ?? 'unknown';
+    }
+    const primaryUnavailable = external && !['active', 'restored'].includes(declaredStatus);
+    return {
+      state, source: explicit ? explicit.action : (legacy ? 'provider-auto-primary' : null),
+      needsConfirmation: state === 'legacy-auto' || state === 'unknown',
+      primaryUnavailable, undecided: false,
+      ...(external ? { declaredStatus } : {}),
+      ...(explicit ? { sourceEventId: explicit.id } : (legacy ? { sourceEventId: legacy.id } : {})),
+    };
+  }
+  function primarySelectionNote(selection) {
+    if (!selection) return null;
+    if (selection.state === 'undecided') return 'No primary provider is selected. Observing a provider never selects it; use an explicit primary selection.';
+    if (selection.state === 'explicit') return 'The current primary provider matches a recorded explicit owner selection event.';
+    if (selection.state === 'legacy-auto') return 'The current primary came from the removed automatic-promotion behavior (provider-auto-primary). Explicit owner confirmation is required; no automatic takeover will run.';
+    return 'The source of the current primary provider is unknown (no matching primary event). Explicit owner confirmation is required; no automatic takeover will run.';
+  }
   function providerReadbackSummary(status) {
     if (!isRecord(status) || status.ok !== true) return status;
     return {
       primaryRead: status.primaryRead, primaryWrite: status.primaryWrite,
       primarySince: status.primarySince, primaryUndecided: status.primaryUndecided,
-      autoPromotionOnFirstObserve: status.autoPromotionOnFirstObserve,
+      primarySelection: status.primarySelection ?? null, primarySelectionNote: status.primarySelectionNote ?? null,
+      primaryUnavailable: status.primaryUnavailable === true,
+      autoPromotionOnFirstObserve: false,
       providers: status.providers.map((provider) => ({ providerId: provider.providerId, status: provider.status,
-        readable: provider.readable, writable: provider.writable, authorized: provider.authorized })),
+        readable: provider.readable, writable: provider.writable, authorized: provider.authorized,
+        declaration: provider.declaration ?? { status: provider.status },
+        actualCapability: provider.actualCapability ?? { observable: 'unknown', read: 'unknown', write: 'unknown' },
+        authorization: provider.authorization ?? { authorized: provider.authorized, autoGranted: false } })),
       possibleDuplicateInjection: status.possibleDuplicateInjection,
       externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
       externalDetectorAvailable: false, stateSource: 'owner-manual-declaration',
@@ -585,18 +625,31 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   function providerStatus(scope) {
     const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
     const primary = primaryRow(ws.workspaceId);
+    const primarySelection = primarySelectionInfo(ws.workspaceId, primary);
     const rows = db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? ORDER BY provider_id').all(ws.workspaceId);
-    const providers = rows.map((row) => ({
-      providerId: row.provider_id, kind: row.kind, status: row.status, readable: row.readable === 1,
-      writable: row.writable === 1, authorized: row.authorized === 1, copyAt: row.copy_at,
-      uncoveredScope: row.uncovered_scope, note: row.note, updatedAt: row.updated_at,
-      stateSource: row.provider_id === 'dsh-memory-engine' ? 'owner-manual-declaration' : 'local-store',
-    }));
+    const providers = rows.map((row) => {
+      const local = row.provider_id === 'soulheart';
+      return {
+        providerId: row.provider_id, kind: row.kind, status: row.status, readable: row.readable === 1,
+        writable: row.writable === 1, authorized: row.authorized === 1, copyAt: row.copy_at,
+        uncoveredScope: row.uncovered_scope, note: row.note, updatedAt: row.updated_at,
+        stateSource: row.provider_id === 'dsh-memory-engine' ? 'owner-manual-declaration' : 'local-store',
+        declaration: { status: row.status },
+        actualCapability: local
+          ? { observable: true, read: primary?.read_provider === 'soulheart', write: primary?.write_provider === 'soulheart' }
+          : { observable: 'unknown', read: 'unknown', write: 'unknown' },
+        authorization: { authorized: row.authorized === 1, autoGranted: false },
+      };
+    });
     if (!providers.some((p) => p.providerId === 'soulheart')) {
-      providers.unshift({ providerId: 'soulheart', kind: 'local', status: primary?.write_provider === 'soulheart' ? 'primary' : 'standby',
-        readable: primary?.read_provider === 'soulheart', writable: primary?.write_provider === 'soulheart', authorized: primary?.write_provider === 'soulheart',
+      const hStatus = primary?.write_provider === 'soulheart' ? 'primary' : 'standby';
+      providers.unshift({ providerId: 'soulheart', kind: 'local', status: hStatus,
+        readable: primary?.read_provider === 'soulheart', writable: primary?.write_provider === 'soulheart',
+        authorized: primary?.write_provider === 'soulheart',
         copyAt: usableCopies(ws.workspaceId).latest, uncoveredScope: null, note: 'native H store', updatedAt: primary?.since ?? null,
-        stateSource: 'local-store' });
+        stateSource: 'local-store', declaration: { status: hStatus },
+        actualCapability: { observable: true, read: primary?.read_provider === 'soulheart', write: primary?.write_provider === 'soulheart' },
+        authorization: { authorized: primary?.write_provider === 'soulheart', autoGranted: false } });
     }
     const legacy = rows.find((row) => row.provider_id === 'dsh-memory-engine') ?? null;
     const last = db.prepare('SELECT * FROM h416_takeover_events WHERE workspace_id=? ORDER BY at DESC,id DESC LIMIT 12').all(ws.workspaceId)
@@ -627,12 +680,14 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     }
     const primaryWrite = primary?.write_provider ?? null;
     const possibleDuplicateInjection = Boolean(primaryWrite && primaryWrite !== 'soulheart' && hContextInjectionPossible);
+    const primaryUnavailable = primarySelection.primaryUnavailable === true;
     return {
       ok: true, workspaceId: ws.workspaceId,
       primaryRead: primary?.read_provider ?? null, primaryWrite: primary?.write_provider ?? null,
       primarySince: primary?.since ?? null, providers,
       primaryUndecided: primary === null,
-      autoPromotionOnFirstObserve: primary === null,
+      primarySelection, primaryUnavailable, primarySelectionNote: primarySelectionNote(primarySelection),
+      autoPromotionOnFirstObserve: false,
       hContextInjectionEnabled, hContextInjectionPossible,
       possibleDuplicateInjection,
       possibleDuplicateInjectionNote: 'H context injection does not check the primary provider; an external provider may also inject and the two cannot be globally deduplicated. possibleDuplicateInjection is a workspace-level possibility, not detection.',
@@ -640,7 +695,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
       stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
       readWriteCoexistenceNote: 'Only the explicit primary read/write provider is selected here. A provider that injects outside this Host cannot be observed or globally deduplicated.',
-      takeoverRecommended: Boolean(legacy && legacy.status === 'unavailable' && primary?.write_provider !== 'soulheart'),
+      takeoverRecommended: primarySelection.state === 'explicit' && primaryUnavailable,
       takeoverBlockedReason: copies.count === 0 ? 'no-usable-copy' : null,
       restoreRecommended: Boolean(primary?.write_provider === 'soulheart' && legacy && ['active', 'restored'].includes(legacy.status)),
       recentEvents: last, activePreauth: preauth,
@@ -779,10 +834,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (input.copyAt !== undefined && input.copyAt !== null && !validIso(input.copyAt)) return fail('invalid-copy-time');
     if (input.uncoveredScope !== undefined && (typeof input.uncoveredScope !== 'string' || input.uncoveredScope.length > 1000)) return fail('invalid-uncovered-scope');
     const at = nowIso();
-    const hadPrimaryBefore = Boolean(primaryRow(ws.workspaceId));
-    let takeover = null;
-    let autoswitch = null;
-    let promotedInTx = false;
+    const observed = { reason: null, takeover: null };
     store.tx(() => {
       const existing = db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? AND provider_id=?').get(ws.workspaceId, providerId);
       const readable = ['active', 'restored'].includes(input.status) ? 1 : 0;
@@ -792,53 +844,74 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
           copy_at=excluded.copy_at,uncovered_scope=excluded.uncovered_scope,note=excluded.note,updated_at=excluded.updated_at`).run(
         ws.workspaceId, providerId, existing?.kind ?? 'external', input.status, readable, input.copyAt ?? existing?.copy_at ?? null,
         input.uncoveredScope ?? existing?.uncovered_scope ?? null, typeof input.note === 'string' ? input.note.slice(0, 1000) : existing?.note ?? null, at);
-      let primary = primaryRow(ws.workspaceId);
-      if (!primary && input.status !== 'unknown') {
-        db.prepare('INSERT INTO h416_provider_primary(workspace_id,read_provider,write_provider,since,updated_by) VALUES (?,?,?,?,?)')
-          .run(ws.workspaceId, providerId, providerId, at, ws.workspaceId);
-        primary = primaryRow(ws.workspaceId);
-        promotedInTx = true;
-        if (!hadPrimaryBefore) {
-          // Compatibility behavior is kept: the first non-unknown manual
-          // observation without a primary row still makes the external
-          // provider primary. The audit event and response flag only expose it.
-          recordEventTx({ workspaceId: ws.workspaceId, eventId: `provider:auto-primary:${providerId}:${at}`,
-            kind: 'provider-auto-primary', actor: ws.workspaceId,
-            data: { providerId, status: input.status, primaryRead: providerId, primaryWrite: providerId,
-              compatibility: 'first-non-unknown-observe-without-primary' }, at });
-        }
-      }
+      // R1-01: observing a provider NEVER writes h416_provider_primary and
+      // never emits a provider-auto-primary event. It only records the owner's
+      // declaration for this provider. A primary is chosen only by an explicit
+      // selection (primary-select / takeover / restore-no-writeback events).
+      const primary = primaryRow(ws.workspaceId);
       if (input.status === 'active' || input.status === 'restored') {
+        observed.reason = 'observed-available';
         if (primary?.write_provider === 'soulheart') {
           recordEventTx({ workspaceId: ws.workspaceId, eventId: `provider:${providerId}:${input.status}:${at}`, kind: 'provider-restored-observed',
             actor: ws.workspaceId, data: { providerId, primaryRead: primary.read_provider, primaryWrite: primary.write_provider,
               automaticSwitchBack: false, message: 'External provider is observable again, but H remains primary until an explicit restore preview is confirmed.' }, at });
         }
-      } else if (input.status === 'unavailable') {
+        return;
+      }
+      if (input.status === 'unknown') {
+        observed.reason = 'observed-unknown';
+        return;
+      }
+      // input.status === 'unavailable'
+      const selection = primarySelectionInfo(ws.workspaceId, primary);
+      if (!primary) {
+        observed.reason = 'no-primary-selected';
+        observed.takeover = { performed: false, reason: 'no-primary-selected', needsAuthorization: false,
+          selectionState: 'undecided', note: 'No primary is selected; an unavailable observation cannot take over.' };
+        return;
+      }
+      if (primary.write_provider !== providerId) {
+        observed.reason = 'not-primary-provider';
+        observed.takeover = { performed: false, reason: 'not-primary-provider', needsAuthorization: false,
+          selectionState: selection.state, selectedProviderId: primary.write_provider,
+          note: 'Only an unavailable current primary provider can trigger the preauthorized takeover path.' };
+        return;
+      }
+      if (selection.state !== 'explicit') {
+        observed.reason = 'primary-selection-unconfirmed';
+        observed.takeover = { performed: false, reason: 'primary-selection-unconfirmed', needsAuthorization: false,
+          needsConfirmation: true, selectionState: selection.state,
+          note: 'The current primary source is not an explicit owner selection; confirm or select a primary first.' };
+        return;
+      }
+      {
         const preauth = db.prepare(`SELECT * FROM h416_preauth WHERE workspace_id=? AND action='takeover-on-offline'
           AND target_provider='soulheart' AND status='active' ORDER BY issued_at DESC`).all(ws.workspaceId)
           .find((row) => !row.expires_at || Date.parse(row.expires_at) > nowMs());
         const copies = usableCopies(ws.workspaceId);
-        if (primary?.write_provider !== 'soulheart' && copies.count > 0) {
-          if (preauth) {
-            autoswitch = performTakeoverTx(ws.workspaceId, 'authorization:preauth', preauth.id, at);
-            takeover = autoswitch.ok ? { performed: true, authorizationId: preauth.id } : { performed: false, reason: autoswitch.code };
-          } else {
-            recordEventTx({ workspaceId: ws.workspaceId, eventId: `provider:${providerId}:pending:${at}`, kind: 'takeover-pending',
-              actor: ws.workspaceId, data: { providerId, usableCopies: copies.count, reason: 'authorization-required' }, at });
-            takeover = { performed: false, needsAuthorization: true, reason: 'authorization-required' };
-          }
-        } else {
+        if (copies.count === 0) {
           recordEventTx({ workspaceId: ws.workspaceId, eventId: `provider:${providerId}:no-copy:${at}`, kind: 'takeover-blocked',
             actor: ws.workspaceId, data: { providerId, usableCopies: copies.count, reason: 'no-usable-copy' }, at });
-          takeover = { performed: false, needsAuthorization: true, reason: 'no-usable-copy' };
+          observed.reason = 'no-usable-copy';
+          observed.takeover = { performed: false, needsAuthorization: true, reason: 'no-usable-copy' };
+        } else if (preauth) {
+          const autoswitch = performTakeoverTx(ws.workspaceId, 'authorization:preauth', preauth.id, at);
+          observed.takeover = autoswitch.ok ? { performed: true, authorizationId: preauth.id }
+            : { performed: false, reason: autoswitch.code };
+          observed.reason = autoswitch.ok ? 'preauth-takeover' : autoswitch.code;
+        } else {
+          recordEventTx({ workspaceId: ws.workspaceId, eventId: `provider:${providerId}:pending:${at}`, kind: 'takeover-pending',
+            actor: ws.workspaceId, data: { providerId, usableCopies: copies.count, reason: 'authorization-required' }, at });
+          observed.reason = 'authorization-required';
+          observed.takeover = { performed: false, needsAuthorization: true, reason: 'authorization-required' };
         }
       }
     });
     emit({ type: 'h416-provider', workspaceId: ws.workspaceId, providerId });
-    const autoPromotedPrimary = promotedInTx;
-    return { ...providerStatus(ws), observation: { providerId, status: input.status, observedAt: at }, takeover,
-      autoPromotedPrimary };
+    return { ...providerStatus(ws),
+      observation: { providerId, status: input.status, observedAt: at, reason: observed.reason,
+        primaryWritten: false, primarySelected: false },
+      takeover: observed.takeover, autoPromotedPrimary: false, autoPromotionDeprecated: true };
   }
   function takeoverPreview(scope) {
     const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
@@ -924,6 +997,167 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     }
     return { ...result, previewOnly: false, wrote: true, globalDeduplicationGuaranteed: false, oldProviderDisabled: false,
       readback };
+  }
+  function primarySelectPreview(scope, input = {}) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    const providerId = typeof input.providerId === 'string' ? input.providerId.trim() : '';
+    if (!providerId || providerId.length > 120) return fail('provider-id-required');
+    const primary = primaryRow(ws.workspaceId);
+    const copies = usableCopies(ws.workspaceId);
+    let declaration = null;
+    if (providerId === 'soulheart') {
+      if (copies.count === 0) return fail('no-usable-copy', { usableCopies: 0, providerId,
+        hint: 'Selecting H requires at least one active H memory with an available source.' });
+    } else {
+      const row = db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? AND provider_id=?').get(ws.workspaceId, providerId);
+      if (!row || !['active', 'restored'].includes(row.status)) {
+        return fail('target-provider-unavailable', { providerId, status: row?.status ?? 'unknown',
+          stateSource: 'owner-manual-declaration', automaticSelection: false,
+          hint: 'External providers must be declared active/restored by the owner before they can be selected; H never auto-detects or auto-selects them.' });
+      }
+      declaration = { status: row.status, copyAt: row.copy_at ?? null, uncoveredScope: row.uncovered_scope ?? null };
+    }
+    const primaryBefore = { read: primary?.read_provider ?? null, write: primary?.write_provider ?? null, since: primary?.since ?? null };
+    const primarySelectionBefore = primarySelectionInfo(ws.workspaceId, primary);
+    const previewId = `psp_${crypto.randomUUID()}`;
+    const confirmationToken = crypto.randomBytes(24).toString('base64url');
+    const expiresAtUtcMs = nowMs() + PREVIEW_TTL_MS;
+    previews.set(previewId, { kind: 'primary-select', workspaceId: ws.workspaceId, providerId, confirmationToken,
+      expiresAtUtcMs, primaryBefore, primarySelectionBefore, usableCopies: copies.count, copyAt: copies.latest,
+      providerDeclaration: declaration, used: false });
+    return { ok: true, previewOnly: true, wrote: false, previewId, confirmationToken, expiresAtUtcMs,
+      workspaceId: ws.workspaceId, providerId,
+      primaryBefore: { read: primaryBefore.read, write: primaryBefore.write, since: primaryBefore.since },
+      primarySelectionBefore,
+      target: providerId === 'soulheart'
+        ? { providerId: 'soulheart', kind: 'local', declaration: { status: copies.count > 0 ? 'local-store' : 'unavailable' },
+          usableCopies: copies.count, copyAt: copies.latest }
+        : { providerId, kind: 'external', declaration, usableCopies: copies.count, copyAt: copies.latest },
+      providerDeclaration: declaration,
+      usableCopies: copies.count, copyAt: copies.latest,
+      stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
+      noDataMigration: true, noAutomaticDisable: true, selectionGrantsNoAuthorization: true,
+      externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
+      note: providerId === 'soulheart'
+        ? 'Selecting H changes only the primary read/write pointer and records an explicit owner selection event; it grants no fish access and migrates no data.'
+        : 'Selecting an external provider changes only the primary read/write pointer and records an explicit owner selection event. It does not modify provider declaration capability/authorization bits, does not disable H, does not grant any grant, and does not migrate data.' };
+  }
+  function primarySelectApply(scope, input = {}) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    if (input.confirm !== true) return fail('confirmation-required');
+    const checked = consumePreview(input.previewId, input.confirmationToken, 'primary-select', ws.workspaceId);
+    if (!checked.ok) return checked;
+    const entry = checked.entry;
+    const current = primaryRow(ws.workspaceId);
+    const currentPrimary = { read: current?.read_provider ?? null, write: current?.write_provider ?? null, since: current?.since ?? null };
+    if (currentPrimary.read !== entry.primaryBefore.read || currentPrimary.write !== entry.primaryBefore.write
+      || currentPrimary.since !== entry.primaryBefore.since) {
+      previews.delete(input.previewId);
+      return fail('primary-changed-repreview-required', { requiresRepreview: true, current: currentPrimary });
+    }
+    const copies = usableCopies(ws.workspaceId);
+    if (entry.providerId === 'soulheart' && copies.count === 0) {
+      previews.delete(input.previewId);
+      return fail('no-usable-copy', { usableCopies: 0 });
+    }
+    if (copies.count !== entry.usableCopies || (copies.latest ?? null) !== (entry.copyAt ?? null)) {
+      previews.delete(input.previewId);
+      return fail('copies-changed-repreview-required', { requiresRepreview: true,
+        previewed: { usableCopies: entry.usableCopies, copyAt: entry.copyAt ?? null },
+        current: { usableCopies: copies.count, copyAt: copies.latest ?? null } });
+    }
+    if (entry.providerId !== 'soulheart') {
+      const row = db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? AND provider_id=?').get(ws.workspaceId, entry.providerId);
+      if (!row || row.status !== entry.providerDeclaration.status) {
+        previews.delete(input.previewId);
+        return fail('provider-state-changed-repreview-required', { requiresRepreview: true,
+          previewed: entry.providerDeclaration.status, current: row?.status ?? 'unknown', stateSource: 'owner-manual-declaration' });
+      }
+      if (!['active', 'restored'].includes(row.status)) {
+        previews.delete(input.previewId);
+        return fail('target-provider-unavailable', { providerId: entry.providerId, status: row.status });
+      }
+      if ((row.copy_at ?? null) !== (entry.providerDeclaration.copyAt ?? null)) {
+        previews.delete(input.previewId);
+        return fail('copies-changed-repreview-required', { requiresRepreview: true,
+          previewed: { providerCopyAt: entry.providerDeclaration.copyAt ?? null },
+          current: { providerCopyAt: row.copy_at ?? null } });
+      }
+      if ((row.uncovered_scope ?? null) !== (entry.providerDeclaration.uncoveredScope ?? null)) {
+        previews.delete(input.previewId);
+        return fail('provider-scope-changed-repreview-required', { requiresRepreview: true,
+          previewed: entry.providerDeclaration.uncoveredScope ?? null, current: row.uncovered_scope ?? null });
+      }
+    }
+    const at = nowIso();
+    const before = { primaryRead: current?.read_provider ?? null, primaryWrite: current?.write_provider ?? null,
+      primarySince: current?.since ?? null, primarySelection: primarySelectionInfo(ws.workspaceId, current) };
+    let selectionEventId = null;
+    let providerRowsUpdated = false;
+    let txFailure = null;
+    try {
+      store.tx(() => {
+        if (entry.providerId === 'soulheart' && current?.write_provider !== 'soulheart') {
+          const result = performTakeoverTx(ws.workspaceId, ws.workspaceId, null, at);
+          if (!result?.ok) throw Object.assign(new Error(result?.code ?? 'takeover-failed'), { code: result?.code ?? 'takeover-failed' });
+          selectionEventId = result.takeoverEventId;
+          providerRowsUpdated = true;
+        } else if (entry.providerId === 'soulheart') {
+          // Confirm an existing H primary explicitly (legacy-auto/unknown source).
+          db.prepare('UPDATE h416_provider_primary SET read_provider=?,write_provider=?,since=?,updated_by=? WHERE workspace_id=?')
+            .run('soulheart', 'soulheart', at, ws.workspaceId, ws.workspaceId);
+          selectionEventId = `hte_${crypto.randomUUID()}`;
+          db.prepare(`INSERT INTO h416_takeover_events(id,workspace_id,action,from_provider,to_provider,authorization_id,actor,h_only_json,at)
+            VALUES (?,?,?,?,?,NULL,?,?,?)`).run(selectionEventId, ws.workspaceId, 'primary-select', 'soulheart', 'soulheart', ws.workspaceId, '[]', at);
+          store.audit({ actor: ws.workspaceId, action: 'h416.provider-primary-selected', objectId: selectionEventId, scopeId: ws.workspaceId,
+            before: { primaryRead: 'soulheart', primaryWrite: 'soulheart' },
+            after: { primaryRead: 'soulheart', primaryWrite: 'soulheart', providerId: 'soulheart' } });
+        } else {
+          const from = current?.write_provider ?? null;
+          db.prepare(`INSERT INTO h416_provider_primary(workspace_id,read_provider,write_provider,since,updated_by) VALUES (?,?,?,?,?)
+            ON CONFLICT(workspace_id) DO UPDATE SET read_provider=excluded.read_provider,write_provider=excluded.write_provider,
+            since=excluded.since,updated_by=excluded.updated_by`).run(ws.workspaceId, entry.providerId, entry.providerId, at, ws.workspaceId);
+          selectionEventId = `hte_${crypto.randomUUID()}`;
+          db.prepare(`INSERT INTO h416_takeover_events(id,workspace_id,action,from_provider,to_provider,authorization_id,actor,h_only_json,at)
+            VALUES (?,?,?,?,?,NULL,?,?,?)`).run(selectionEventId, ws.workspaceId, 'primary-select', from, entry.providerId, ws.workspaceId, '[]', at);
+          store.audit({ actor: ws.workspaceId, action: 'h416.provider-primary-selected', objectId: selectionEventId, scopeId: ws.workspaceId,
+            before: { primaryRead: current?.read_provider ?? null, primaryWrite: from },
+            after: { primaryRead: entry.providerId, primaryWrite: entry.providerId, providerId: entry.providerId,
+              providerRowsTouched: false, grantsTouched: false } });
+        }
+      });
+    } catch (error) { txFailure = error; }
+    if (txFailure) {
+      previews.delete(input.previewId);
+      return fail(txFailure.code ?? 'primary-select-failed', { detail: String(txFailure.message ?? txFailure).slice(0, 300) });
+    }
+    entry.used = true; previews.delete(input.previewId);
+    const statusAfter = providerStatus(ws);
+    const readback = providerReadbackSummary(statusAfter);
+    const expected = { primaryRead: entry.providerId, primaryWrite: entry.providerId };
+    if (!statusAfter.ok || statusAfter.primaryRead !== expected.primaryRead || statusAfter.primaryWrite !== expected.primaryWrite) {
+      return fail('primary-readback-mismatch', { expected, readback, wrote: true, previewConsumed: true });
+    }
+    const after = { primaryRead: statusAfter.primaryRead, primaryWrite: statusAfter.primaryWrite,
+      primarySince: statusAfter.primarySince, primarySelection: statusAfter.primarySelection,
+      primaryUndecided: statusAfter.primaryUndecided, primaryUnavailable: statusAfter.primaryUnavailable };
+    return { ok: true, previewOnly: false, wrote: true, eventId: selectionEventId, selectionEventId, providerId: entry.providerId,
+      primaryRead: entry.providerId, primaryWrite: entry.providerId,
+      before, after, readback,
+      dataMigrated: false, noDataMigration: true, oldProviderDisabled: false, noAutomaticDisable: true,
+      selectionGrantsNoAuthorization: true, grantsChanged: false, providerRowsUpdated,
+      globalDeduplicationGuaranteed: false, externalInjectionObservable: false, externalDetectorAvailable: false,
+      stateSource: 'owner-manual-declaration' };
+  }
+  function cancelPrimarySelectPreview(scope, previewId) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    if (typeof previewId !== 'string' || !previewId) return fail('preview-not-found');
+    const entry = previews.get(previewId);
+    if (!entry) return fail('preview-not-found');
+    if (entry.workspaceId !== ws.workspaceId) return fail('preview-scope-mismatch');
+    if (entry.kind !== 'primary-select') return fail('preview-kind-mismatch');
+    previews.delete(previewId);
+    return { ok: true, previewId, cancelled: true, wrote: false };
   }
   function hOnlySinceLastTakeover(workspaceId) {
     const event = latestTakeoverEvent(workspaceId);
@@ -1812,6 +2046,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     onConfirmed, proposeCandidate, autonomousReinforce, onHeartbeatOpportunity,
     recallMemory, contextForSession, hasContextCandidate,
     providerStatus, preauthorizeTakeover, revokePreauthorization, observeProvider, takeoverPreview, takeoverApply,
+    primarySelectPreview, primarySelectApply, cancelPrimarySelectPreview,
     restorePreview, providerRestoreApply, recordReconciliation, markTakeoverSnapshotMismatch,
     currentPrimaryWrite, usableCopies,
     addUnderstanding, addConflict, getConflict, createSameEventGroup, getSameEventGroup,

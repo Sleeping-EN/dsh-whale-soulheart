@@ -209,7 +209,9 @@ test('R1-03: takeover preview rechecks provider state, copies, scope and primary
     });
     assert.equal(providerStale.ok, false);
     assert.equal(providerStale.code, 'provider-state-changed-repreview-required', JSON.stringify(providerStale));
-    assert.equal(h.providerStatus(OWNER).primaryWrite, 'dsh-memory-engine');
+    assert.equal(h.providerStatus(OWNER).primaryWrite, null,
+      'observing an external provider never selects it; the workspace stays undecided until an explicit selection');
+    assert.equal(h.providerStatus(OWNER).primarySelection.state, 'undecided');
     // Re-preview while restored and complete a normal takeover.
     takeover(service);
     assert.equal(h.providerStatus(OWNER).primaryWrite, 'soulheart');

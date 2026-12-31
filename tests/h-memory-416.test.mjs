@@ -183,7 +183,7 @@ test('H 4.16 import preserves origin, unknown fields, times, weights, pin separa
   } finally { service.close(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('H 4.16 provider takeover is explicit/preauthorized and restore keeps H-only increments without writeback', () => {
+test('H 4.16 provider selection is explicit: observing never promotes, explicit selection/readback works and restore keeps H-only increments without writeback', () => {
   const root = mkroot('provider');
   const clock = { t: Date.parse('2026-12-29T10:00:00.000Z') };
   const service = createHMemoryService({ dataDir: root, now: () => clock.t });
@@ -193,18 +193,45 @@ test('H 4.16 provider takeover is explicit/preauthorized and restore keeps H-onl
     assert.equal(status.primaryWrite, null);
     assert.equal(status.externalInjectionObservable, false);
     assert.equal(status.globalDeduplicationGuaranteed, false);
-    h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active', copyAt: new Date(clock.t).toISOString(), uncoveredScope: 'synthetic unknown range', note: '合成提供者正常' });
+    assert.equal(status.autoPromotionOnFirstObserve, false);
+    assert.equal(status.primarySelection.state, 'undecided');
+    const firstObserve = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active', copyAt: new Date(clock.t).toISOString(), uncoveredScope: 'synthetic unknown range', note: '合成提供者正常' });
+    assert.equal(firstObserve.ok, true, JSON.stringify(firstObserve));
+    assert.equal(firstObserve.autoPromotedPrimary, false, 'observing a provider never promotes it to primary');
+    assert.equal(firstObserve.primaryWrite, null);
     status = h.providerStatus(OWNER);
-    assert.equal(status.primaryWrite, 'dsh-memory-engine');
+    assert.equal(status.primaryWrite, null, 'an active external declaration does not select a primary');
+    assert.equal(status.primarySelection.state, 'undecided');
     assert.equal(status.takeoverRecommended, false);
+    assert.equal(service.store.db.prepare("SELECT COUNT(*) AS n FROM h416_events WHERE kind='provider-auto-primary'").get().n, 0);
     let result = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'unavailable', note: '合成提供者离线' });
     assert.equal(result.takeover.performed, false);
-    assert.equal(result.takeover.needsAuthorization, true);
-    assert.equal(h.providerStatus(OWNER).primaryWrite, 'dsh-memory-engine', 'unauthorized observation does not switch');
+    assert.equal(result.takeover.reason, 'no-primary-selected');
+    assert.equal(h.providerStatus(OWNER).primaryWrite, null, 'an unavailable observation never selects a primary');
     assert.equal(h.takeoverPreview(OWNER).code, 'no-usable-copy', 'empty H copy cannot take over');
     const candidate = service.addCandidate(OWNER, { content: '合成备份 可接管' });
     service.confirm(OWNER, candidate.memoryId);
     assert.equal(h.providerStatus(OWNER).takeoverBlockedReason, null);
+    h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active',
+      copyAt: new Date(clock.t).toISOString(), uncoveredScope: 'synthetic unknown range' });
+    // Explicitly select the declared external provider: no grant, no data
+    // migration, no provider capability/authorization writes.
+    const rowsBeforeSelect = JSON.stringify(service.store.db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? ORDER BY provider_id').all('ws-a'));
+    const selectExtPreview = h.primarySelectPreview(OWNER, { providerId: 'dsh-memory-engine' });
+    assert.equal(selectExtPreview.ok, true, JSON.stringify(selectExtPreview));
+    assert.equal(selectExtPreview.previewOnly, true);
+    assert.equal(selectExtPreview.selectionGrantsNoAuthorization, true);
+    const selectExt = h.primarySelectApply(OWNER, { previewId: selectExtPreview.previewId, confirmationToken: selectExtPreview.confirmationToken, confirm: true });
+    assert.equal(selectExt.ok, true, JSON.stringify(selectExt));
+    assert.equal(selectExt.primaryWrite, 'dsh-memory-engine');
+    assert.equal(selectExt.providerRowsUpdated, false);
+    assert.equal(JSON.stringify(service.store.db.prepare('SELECT * FROM h416_providers WHERE workspace_id=? ORDER BY provider_id').all('ws-a')), rowsBeforeSelect,
+      'explicit external selection does not rewrite provider declaration/capability/authorization rows');
+    assert.equal(service.store.db.prepare('SELECT COUNT(*) AS n FROM grants').get().n, 0, 'selection grants no authorization');
+    status = h.providerStatus(OWNER);
+    assert.equal(status.primaryWrite, 'dsh-memory-engine');
+    assert.equal(status.primarySelection.state, 'explicit');
+    assert.equal(status.primarySelection.source, 'primary-select');
     const preview = h.takeoverPreview(OWNER);
     assert.equal(preview.ok, true, JSON.stringify(preview));
     assert.equal(preview.previewOnly, true);
@@ -215,6 +242,7 @@ test('H 4.16 provider takeover is explicit/preauthorized and restore keeps H-onl
     assert.equal(taken.ok, true, JSON.stringify(taken));
     assert.equal(taken.primaryWrite, 'soulheart');
     assert.equal(taken.oldProviderDisabled, false);
+    assert.equal(h.providerStatus(OWNER).primarySelection.state, 'explicit');
     const restoredObserved = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'restored' });
     assert.equal(restoredObserved.ok, true);
     assert.equal(h.providerStatus(OWNER).primaryWrite, 'soulheart', 'provider restoration never silently switches back');
@@ -228,6 +256,8 @@ test('H 4.16 provider takeover is explicit/preauthorized and restore keeps H-onl
     assert.equal(restored.ok, true, JSON.stringify(restored));
     assert.equal(restored.primaryWrite, 'dsh-memory-engine');
     assert.equal(restored.wroteBack, false);
+    assert.equal(h.providerStatus(OWNER).primarySelection.state, 'explicit');
+    assert.equal(h.providerStatus(OWNER).primarySelection.source, 'restore-no-writeback');
     assert.equal(service.store.memoryRow(hOnly.memoryId).content, '合成 H 独有增量 不自动反写');
     assert.equal(service.store.memoryRow(candidate.memoryId).content, '合成备份 可接管');
   } finally { service.close(); fs.rmSync(root, { recursive: true, force: true }); }
@@ -552,6 +582,15 @@ test('H 4.16 valid preauthorization switches only when the old provider is recor
     const m = service.addCandidate(OWNER, { content: '合成预授权副本' });
     service.confirm(OWNER, m.memoryId);
     h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'active' });
+    assert.equal(h.providerStatus(OWNER).primaryWrite, null, 'observation alone never creates a primary');
+    const selectedPreview = h.primarySelectPreview(OWNER, { providerId: 'dsh-memory-engine' });
+    assert.equal(selectedPreview.ok, true, JSON.stringify(selectedPreview));
+    const selected = h.primarySelectApply(OWNER, {
+      previewId: selectedPreview.previewId, confirmationToken: selectedPreview.confirmationToken, confirm: true,
+    });
+    assert.equal(selected.ok, true, JSON.stringify(selected));
+    assert.equal(selected.primaryWrite, 'dsh-memory-engine');
+    assert.equal(h.providerStatus(OWNER).primarySelection.state, 'explicit');
     const preauth = h.preauthorizeTakeover(OWNER, { confirm: true, note: '合成一次性预授权' });
     assert.equal(preauth.ok, true);
     assert.equal(h.providerStatus(OWNER).activePreauth.length, 1);
@@ -564,6 +603,7 @@ test('H 4.16 valid preauthorization switches only when the old provider is recor
     assert.equal(observed.primaryWrite, 'soulheart');
     observed = h.observeProvider(OWNER, { providerId: 'dsh-memory-engine', status: 'unavailable' });
     assert.equal(observed.takeover.performed, false, 'consumed preauthorization cannot take over another time');
+    assert.equal(observed.takeover.reason, 'not-primary-provider');
     assert.equal(observed.primaryWrite, 'soulheart');
   } finally { service.close(); fs.rmSync(root, { recursive: true, force: true }); }
 });

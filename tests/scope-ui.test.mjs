@@ -157,7 +157,7 @@ test('scope-dependent panels are remounted by binding revision plus scope ids; C
   ]) {
     assert.ok(dashboard.includes(`scoped('${name}', h(${panel},`), `${panel} must be remounted by the scope key`);
   }
-  assert.ok(dashboard.includes("h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null })"));
+  assert.ok(dashboard.includes("h(MoodPanel, { t, lang, call, legacyMood: data?.state?.data?.mood ?? null, data })"));
   assert.equal(dashboard.includes("scoped('mood'"), false, 'the C mood workspace selector must stay independent');
   // In-flight G/evaluation responses are ignored after a scope change, and the
   // G panel's initial load never triggers candidate generation.

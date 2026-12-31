@@ -150,3 +150,33 @@ test('PA419-09: a 4.18 activation without an owner is retained but cannot fire a
     } finally { await legacy.service.dispose?.(); }
   });
 });
+
+test('PA419 R1: an owner-bound dynamic activation uses the v3 ledger barrier', async () => {
+  await withDir(async (dir) => {
+    const h = await setup(dir, {
+      resolveOwner: async () => ({ ok: true, individualId: 'fish_a', channelRevision: 1, workspaceId: 'ws-a' }),
+    });
+    try {
+      const plan = {
+        baseMinutes: 60, minMinutes: 60, maxMinutes: 60, randomMaxMinutes: 0,
+        routineOffsetMinutes: 0, personaOffsetMinutes: 0,
+        stateRule: { enabled: false, direction: 'none', maxMinutes: 0, dimension: 'energy' },
+        pauseDuringSleep: false,
+      };
+      const preview = await h.service.previewDynamic(plan);
+      assert.equal(preview.ok, true, JSON.stringify(preview));
+      const saved = await h.service.saveDynamicPlan({
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirmation: DASH,
+      });
+      assert.equal(saved.ok, true, JSON.stringify(saved));
+      const authorized = await h.service.authorizeDynamic({
+        sessionId: 'session-a', planRevision: saved.revision, confirmation: DASH,
+      });
+      assert.equal(authorized.ok, true, JSON.stringify(authorized));
+      assert.deepEqual(authorized.activation.owner, { ownerId: 'fish_a', channelRevision: 1 });
+      assert.equal(JSON.parse(await fsp.readFile(h.ledgerPath, 'utf8')).version, 3);
+    } finally {
+      await h.service.dispose?.();
+    }
+  });
+});

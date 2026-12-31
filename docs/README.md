@@ -2,7 +2,7 @@
 
 **当前公开稳定版：4.18.0（2026-12-31，已正式发布）。** 上一正式版：4.17.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.17.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
-**4.19.0 本地候选（尚未正式发布）：** [Release Notes](4.19/4.19.0-release-notes.md) · [English](4.19/4.19.0-release-notes.en.md) · [用户指南](4.19/4.19.0-user-guide.md) · [English](4.19/4.19.0-user-guide.en.md) · [验证记录](4.19/4.19.0-verification.md) · [English](4.19/4.19.0-verification.en.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [English](4.19/4.19.0-troubleshooting.en.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)。公开稳定版入口、安装命令与用户指南仍指向 4.18.0；候选不发布。
+**4.19.0 R1 本地候选（尚未正式发布）：** [Release Notes](4.19/4.19.0-release-notes.md) · [English](4.19/4.19.0-release-notes.en.md) · [用户指南](4.19/4.19.0-user-guide.md) · [English](4.19/4.19.0-user-guide.en.md) · [验证记录](4.19/4.19.0-verification.md) · [English](4.19/4.19.0-verification.en.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [English](4.19/4.19.0-troubleshooting.en.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)。公开稳定版入口、安装命令与用户指南仍指向 4.18.0；候选不发布。
 
 ## 快速开始
 

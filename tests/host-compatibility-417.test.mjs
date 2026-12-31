@@ -158,7 +158,7 @@ test('Q639 compatibility: exact version + platform + release matching yields ver
 });
 
 test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0 partial record; rc.2 is partial for 4.17.0', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '4.19.0');
+  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   const rc1Records = matrix.records.filter((record) => record.version === '0.4.0-rc.1');
   const rc1 = rc1Records.find((record) => record.soulheartVersions.includes('4.16.1'));
@@ -179,8 +179,8 @@ test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0
 });
 
 test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '4.19.0');
-  assert.equal(matrix.candidate.status, 'released');
+  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
+  assert.equal(matrix.candidate.status, 'candidate');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
       && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('4.19.0'));
@@ -216,4 +216,32 @@ test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines 
   });
   assert.equal(pending.verification, 'pending', 'a 4.17.0 record never verifies 4.19.0');
   assert.equal(pending.nextStep.code, 'isolated-verification-required');
+});
+
+test('4.20 candidate matrix: rc.1 and rc.2 carry partial 4.20.0 records while the candidate stays unpublished', () => {
+  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
+  assert.equal(matrix.candidate.status, 'candidate');
+  assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
+  for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
+    const records = matrix.records.filter((record) => record.version === version
+      && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('4.20.0'));
+    assert.equal(records.length, 1, `one committed 4.20.0 record for ${version}`);
+    const record = records[0];
+    assert.equal(record.verification, 'partial');
+    assert.equal(record.channel, 'prerelease');
+    assert.equal(record.verifiedOn.platform, 'win32');
+    assert.equal(record.verifiedOn.arch, 'x64');
+    assert.equal(record.verifiedOn.kind, 'web-not-desktop');
+    assert.deepEqual(record.evidence, ['docs/4.20/4.20.0-verification.md']);
+    assert.ok(record.limitations.some((item) => /not yet published/i.test(item)));
+  }
+  for (const dshVersion of ['0.4.0-rc.1', '0.4.0-rc.2']) {
+    const compat = buildHostCompatibility({
+      runtime: { dshVersion, dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+      packageVersion: '4.20.0', enginesDsh: '^0.4.0-rc.1', matrix,
+    });
+    assert.equal(compat.engines.accepted, true, 'the declared range still accepts the prerelease');
+    assert.equal(compat.verification, 'partial', 'range acceptance and a partial candidate record are not verified');
+    assert.ok(compat.testedOn.soulheartVersions.includes('4.20.0'));
+  }
 });

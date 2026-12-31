@@ -29,7 +29,7 @@ npm run document:ui -- .\rhythm.json --open
 
 ### 4.3 系列：C 双主体心情页面
 
-主页面新增 **“打开 C 心情页面（独立账本）”**。它和 DSH Dashboard 使用同一个 `$DSH_HOME/soulheart/c-mood/<workspace-key>/` 数据根：用户自述账本 `c-user-mood.json` 与 Agent 自身模拟状态账本 `c-agent-state.json` 各自独立；旧 `rhythm.json.mood` 保持原样并标“主体未确认”，不迁移。页面可预览/确认用户记录的新增、更正、撤销、软删除、独立确认的彻底删除与备份恢复；Agent 区域可查看派生解释、启用/设置/重置/事件撤回与恢复。确认 token 只在预览之后的页面里使用；不可读或损坏的状态不会被覆盖。
+主页面新增 **“打开 C 心情页面（用户账本）”**。插件版与 Document Mode 使用同一个 `$DSH_HOME/soulheart/c-mood/<workspace-key>/` 数据根：用户自述账本 `c-user-mood.json` 仍按工作区共享；Agent 自身模拟状态账本自 4.20 起按鱼归属，由插件 C 面板按鱼管理。Document Mode 以 owner 模式运行 C 服务，**不读取、不写入旧的工作区级 `c-agent-state.json`**，Agent 心情路径返回 `owner-required` 并在页面隐藏 Agent 控件。旧 `rhythm.json.mood` 保持原样并标“主体未确认”，不迁移。用户账本仍可预览/确认新增、更正、撤销、软删除、独立确认的彻底删除与备份恢复；确认 token 只在预览之后的页面里使用；不可读或损坏的状态不会被覆盖。
 
 工作区默认取当前数据文件所在目录（切换数据文件即切换工作区），也可在启动时显式指定：
 

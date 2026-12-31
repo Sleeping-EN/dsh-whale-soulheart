@@ -440,15 +440,24 @@ export function openHMemoryStore({ rootDir, dbFile = 'h-memory.sqlite', now = ()
       }
     } else {
       db.exec(DDL);
-      db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('schema_version', String(H_MEMORY_STORAGE_VERSION));
+      db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('schema_version', String(H_MEMORY_SCHEMA_VERSION));
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('db_id', crypto.randomUUID());
       db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('created_at', iso(now()));
     }
     db.exec(DDL);
     ensureHMemory416Schema(db);
-    db.prepare("UPDATE meta SET value=? WHERE key='schema_version'").run(String(H_MEMORY_STORAGE_VERSION));
+    const storageVersion = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
+    if (storageVersion === String(H_MEMORY_SCHEMA_VERSION)) {
+      const hasOwnership = db.prepare('SELECT 1 AS n FROM h419_memory_ownership LIMIT 1').get()?.n === 1
+        || db.prepare('SELECT 1 AS n FROM h419_grant_binding LIMIT 1').get()?.n === 1;
+      if (hasOwnership) {
+        db.prepare("UPDATE meta SET value=? WHERE key='schema_version'").run(String(H_MEMORY_STORAGE_VERSION));
+      }
+    }
     version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value ?? null;
-    if (version !== String(H_MEMORY_STORAGE_VERSION)) throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
+    if (version !== String(H_MEMORY_SCHEMA_VERSION) && version !== String(H_MEMORY_STORAGE_VERSION)) {
+      throw Object.assign(new Error(`H memory schema version mismatch: ${version}`), { code: 'h-memory-schema-version-mismatch' });
+    }
     db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)').run('identity_schema', String(H_MEMORY_IDENTITY_SCHEMA_VERSION));
     db.exec('PRAGMA journal_mode=WAL;');
     const policy = { ...H_MEMORY_REINFORCEMENT_DEFAULT, ...(reinforcementPolicy && typeof reinforcementPolicy === 'object' ? reinforcementPolicy : {}) };
@@ -2310,6 +2319,9 @@ class HMemoryStore {
           [row.memory_id, row.workspace_id, row.owner_id, row.source_conversation_json ?? null,
             row.source_audience_json ?? '[]', row.assigned_at ?? pkg.exportedAt, row.assigned_by ?? 'import']);
           imported.memoryOwnership += 1;
+        }
+        if (imported.memoryOwnership > 0) {
+          this.db.prepare("UPDATE meta SET value=? WHERE key='schema_version'").run(String(H_MEMORY_STORAGE_VERSION));
         }
       }
       for (const v of t.memoryVersions) {

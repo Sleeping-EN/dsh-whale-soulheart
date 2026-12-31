@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import { normalizeAudience } from '../core/audience.js';
 import { ensureHMemory416Schema } from './h-memory-416-schema.js';
-import { scoreText, queryTerms, H_MEMORY_KINDS } from './h-memory-store.js';
+import { scoreText, queryTerms, H_MEMORY_KINDS, H_MEMORY_STORAGE_VERSION } from './h-memory-store.js';
 
 const SYSTEM_MEMORY = '';
 const KINDS = new Set(H_MEMORY_KINDS);
@@ -88,6 +88,12 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   function ownershipRow(memoryId) {
     return db.prepare('SELECT * FROM h419_memory_ownership WHERE memory_id=?').get(memoryId) ?? null;
   }
+  function markOwnershipStorage() {
+    const row = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get();
+    if (row && row.value !== String(H_MEMORY_STORAGE_VERSION)) {
+      db.prepare("UPDATE meta SET value=? WHERE key='schema_version'").run(String(H_MEMORY_STORAGE_VERSION));
+    }
+  }
   function memoryOwnedBy(memoryId, binding) {
     if (!binding) return false;
     const row = ownershipRow(memoryId);
@@ -96,7 +102,13 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   function recordOwnership(memoryId, binding, audience = []) {
     if (!binding) return false;
     const existing = ownershipRow(memoryId);
-    if (existing) return existing.workspace_id === binding.workspaceId && existing.owner_id === binding.ownerId;
+    if (existing) {
+      if (existing.workspace_id === binding.workspaceId && existing.owner_id === binding.ownerId) {
+        markOwnershipStorage();
+        return true;
+      }
+      return false;
+    }
     db.prepare(`INSERT INTO h419_memory_ownership(memory_id,workspace_id,owner_id,source_conversation_json,source_audience_json,assigned_at,assigned_by)
       VALUES (?,?,?,?,?,?,?)`).run(
       memoryId, binding.workspaceId, binding.ownerId,
@@ -105,6 +117,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
         channelId: binding.channelId ?? null, channelRevision: binding.channelRevision,
       }),
       JSON.stringify(Array.isArray(audience) ? audience : []), nowIso(), `agent:${binding.sessionId}`);
+    markOwnershipStorage();
     return true;
   }
   // 4.19 R1: assign ownership to a newly created non-derived H record. The
@@ -160,6 +173,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     }
     const existing = ownershipRow(memoryId);
     if (existing) {
+      markOwnershipStorage();
       return existing.workspace_id === workspaceId && existing.owner_id === ownerId
         ? { ok: true, existing: true } : fail('ownership-conflict');
     }
@@ -168,6 +182,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       memoryId, workspaceId, ownerId,
       JSON.stringify({ kind: 'derivation', sourceMemoryIds: uniqueSources, sourceConversations: conversations }),
       JSON.stringify(Array.isArray(audience) ? audience : []), nowIso(), 'synthesis');
+    markOwnershipStorage();
     return { ok: true, existing: false };
   }
   function grantBindingRow(grantId) {
@@ -185,12 +200,17 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const existing = grantBindingRow(grantId);
     if (existing) {
       const grant = store.grantRow(grantId);
-      return grant && grantMatchesBinding(grant, binding) ? { ok: true, existing: true } : fail('grant-owner-conflict');
+      if (grant && grantMatchesBinding(grant, binding)) {
+        markOwnershipStorage();
+        return { ok: true, existing: true };
+      }
+      return fail('grant-owner-conflict');
     }
     db.prepare(`INSERT INTO h419_grant_binding(grant_id,workspace_id,owner_id,session_id,channel_key,channel_id,channel_revision,bound_at)
       VALUES (?,?,?,?,?,?,?,?)`).run(
       grantId, binding.workspaceId, binding.ownerId, binding.sessionId, binding.channelKey,
       binding.channelId ?? null, binding.channelRevision, nowIso());
+    markOwnershipStorage();
     return { ok: true, existing: false };
   }
   function activeAgentGrantFor(binding, action, purpose = null) {

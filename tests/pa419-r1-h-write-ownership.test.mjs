@@ -50,6 +50,8 @@ test('R1-01: owner-bound H writes receive live ownership; lookup, tombstones and
     assert.equal(legacy.ok, true, JSON.stringify(legacy));
     assert.equal(service.store.db.prepare('SELECT 1 AS n FROM h419_memory_ownership WHERE memory_id=?').get(legacy.memoryId), undefined,
       'owner-management writes stay unowned even when the current conversation has a fish');
+    assert.equal(service.store.meta('schema_version'), '1',
+      'an H store with only owner-management legacy data stays readable by older builds');
     assert.equal(service.confirm(ownerScope, legacy.memoryId).ok, true);
 
     const owned = service.addCandidate(aScope, {
@@ -65,6 +67,8 @@ test('R1-01: owner-bound H writes receive live ownership; lookup, tombstones and
     assert.equal(source.sessionId, 'session-a');
     assert.equal(source.channelRevision, 1);
     assert.equal(service.confirm(aScope, owned.memoryId).ok, true);
+    assert.equal(service.store.meta('schema_version'), '2',
+      'the first owner-attributed row engages the downgrade barrier');
 
     assert.equal(service.continuityLookup({ workspaceId: WS, ownerId: FISH_A, idempotencyKey: 'fish-a-key' }).found, true);
     assert.equal(service.continuityLookup({ workspaceId: WS, ownerId: FISH_B, idempotencyKey: 'fish-a-key' }).found, false);

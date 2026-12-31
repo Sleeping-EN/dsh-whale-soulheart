@@ -28,6 +28,23 @@ async function confirmTestScope(call) {
   return confirmed;
 }
 
+async function bindTestFish(call, scope, label = '测试鱼') {
+  const preview = await call('console.createIndividualPreview', { label });
+  assert.equal(preview.ok, true, JSON.stringify(preview));
+  const applied = await call('console.createIndividualApply', {
+    previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+  });
+  assert.equal(applied.ok, true, JSON.stringify(applied));
+  const individualId = applied.individual.individualId;
+  const bindPreview = await call('console.bindChannelPreview', {
+    individualId, target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+  });
+  assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
+  const bound = await call('console.bindChannelApply', { previewId: bindPreview.previewId, reassignConfirmed: true });
+  assert.equal(bound.ok, true, JSON.stringify(bound));
+  return individualId;
+}
+
 async function callApply(dir, { withTools, existingHeartbeat = false, withWorkspaceContext = false, registryRows = null, workingDirectory = dir, approval = null }) {
   const { apply } = await import('../src/host/index.js');
   const previous = process.env.SOULHEART_CONFIG_FILE;
@@ -198,6 +215,7 @@ test('a duplicate Host apply sees the existing heartbeat provider and registers 
 test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/cancel work through the page channel', async () => {
   await withTempDir(async (dir) => {
     const run = await callApply(dir, { withTools: true, withWorkspaceContext: true });
+    try {
     const fetchRpc = run.rpcRegistrations[0].fetch;
     let requestNumber = 0;
     async function call(method, payload = {}) {
@@ -213,6 +231,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     const diaryContext = (await call('snapshot')).diaryContext;
     assert.ok(diaryContext?.workspaceId && diaryContext?.sessionId, 'host must issue a workspace/session diary context');
     const diaryScope = { ...diaryContext, contextAudience: 'owner' };
+    await bindTestFish(call, diaryScope, '4.6 F 自主测试鱼');
     const missingScope = await call('diary.view', { contextAudience: 'owner' });
     assert.equal(missingScope.ok, false);
     assert.equal(missingScope.code, 'diary-scope-required');
@@ -264,7 +283,7 @@ test('4.6 Host RPC: F diary preview/confirm/readback and autonomy preview/apply/
     assert.equal(diaryRevoked.sessionId, diaryScope.sessionId);
     assert.equal(diaryRevoked.affectedCount, 1);
     assert.equal((await call('diary.view', diaryScope)).entries.length, 0);
-    await run.disposeAll();
+    } finally { await run.disposeAll(); }
   });
 });
 
@@ -292,6 +311,7 @@ test('4.7 Host RPC: G default off, preview/apply, due F timed review becomes one
     assert.equal(snapshot0.gProactive.reminders.length, 0);
     const diaryContext = snapshot0.diaryContext;
     const scope = { ...diaryContext, contextAudience: 'owner' };
+    await bindTestFish(call, scope, '4.7 G 测试鱼');
     assert.equal((await call('g.view', { contextAudience: 'owner' })).code, 'diary-scope-required');
     assert.equal((await call('g.view', { ...scope, workspaceId: 'not-a-host-workspace' })).code, 'scope-required');
     const draft = {
@@ -369,6 +389,7 @@ test('4.10 Host RPC: life scope is user-confirmed, presets preview without grant
       assert.equal(snapshot.autonomousLife.phase, 'off');
       assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
       const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
+      await bindTestFish(call, scope, '4.10 生活测试鱼');
       assert.equal((await call('life.view', { scope })).ok, true);
       assert.equal((await call('life.policyPreview', { preset: 'explore' })).code, 'life-scope-required');
       assert.equal((await call('life.policyPreview', { scope: { ...scope, workspaceId: 'not-a-host-workspace' }, preset: 'explore' })).code, 'scope-required');
@@ -404,8 +425,8 @@ test('4.11 Host RPC: continuity scope is user-confirmed; baseline, snapshot, app
     }
     try {
       await confirmTestScope(call);
-      const snapshot = await call('snapshot');
-      assert.ok(snapshot.diaryContext?.workspaceId && snapshot.diaryContext?.sessionId);
+      const beforeBinding = await call('snapshot');
+      assert.ok(beforeBinding.diaryContext?.workspaceId && beforeBinding.diaryContext?.sessionId);
       const fishPreview = await call('console.createIndividualPreview', { label: 'RPC 连续性个体' });
       assert.equal(fishPreview.ok, true, JSON.stringify(fishPreview));
       const fishApplied = await call('console.createIndividualApply', {
@@ -415,11 +436,12 @@ test('4.11 Host RPC: continuity scope is user-confirmed; baseline, snapshot, app
       const fishId = fishApplied.individual?.individualId ?? fishApplied.individual?.fishId;
       assert.ok(fishId);
       const bindPreview = await call('console.bindChannelPreview', {
-        individualId: fishId, target: { workspaceId: snapshot.diaryContext.workspaceId, sessionId: snapshot.diaryContext.sessionId },
+        individualId: fishId, target: { workspaceId: beforeBinding.diaryContext.workspaceId, sessionId: beforeBinding.diaryContext.sessionId },
       });
       assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
       const bindApplied = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
       assert.equal(bindApplied.ok, true, JSON.stringify(bindApplied));
+      const snapshot = await call('snapshot');
       assert.equal(snapshot.continuitySummary?.ok, true, JSON.stringify(snapshot.continuitySummary));
       assert.equal(snapshot.continuitySummary.autoCollect, false);
       const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
@@ -601,8 +623,10 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
     }
     try {
       await confirmTestScope(call);
+      const beforeBinding = await call('snapshot');
+      const scope = { ...beforeBinding.diaryContext, contextAudience: 'owner' };
+      const earlyOwnerId = await bindTestFish(call, scope, '甲');
       const snapshot = await call('snapshot');
-      const scope = { ...snapshot.diaryContext, contextAudience: 'owner' };
       assert.equal(snapshot.gContactStatus.ok, true, JSON.stringify(snapshot.gContactStatus));
       assert.equal(snapshot.gContactStatus.phase, 'off');
       assert.equal(snapshot.gEvaluationStatus.ok, true, JSON.stringify(snapshot.gEvaluationStatus));
@@ -674,15 +698,7 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       assert.equal(jCandidatePreview.preview.candidate.labels.provenance, 'learning-note');
       assert.match(jCandidatePreview.preview.candidate.content, /SQA learning content/);
 
-      const fishCreated = await call('console.createIndividual', { label: '甲', workspaceId: scope.workspaceId });
-      assert.equal(fishCreated.ok, true, JSON.stringify(fishCreated));
-      const individualId = fishCreated.individual.individualId;
-      const bindPreview = await call('console.bindChannelPreview', {
-        individualId, target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
-      });
-      assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
-      const bindApplied = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
-      assert.equal(bindApplied.ok, true, JSON.stringify(bindApplied));
+      const individualId = earlyOwnerId;
       const moodPreview = await call('mood.preview', {
         workspaceId: scope.workspaceId, ownerId: individualId, action: 'agent-enable', input: {},
       });

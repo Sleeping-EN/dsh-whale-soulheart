@@ -49,6 +49,11 @@ function validState(raw) {
   if (typeof raw.configured !== 'boolean' || !isRecord(raw.authorization)) return false;
   if (!['off', 'active', 'paused'].includes(raw.authorization.status) || !Number.isInteger(raw.authorization.version)) return false;
   if (raw.policy !== null) { const v = validateLifePolicy(raw.policy); if (!v.ok) return false; }
+  if (raw.policy !== null && raw.policy.owner !== undefined && raw.policy.owner !== null) {
+    if (!isRecord(raw.policy.owner) || !nonEmpty(raw.policy.owner.ownerId)) return false;
+    if (raw.policy.owner.channelRevision !== undefined && raw.policy.owner.channelRevision !== null
+      && !Number.isInteger(raw.policy.owner.channelRevision)) return false;
+  }
   for (const field of ['ledger', 'seenEventIds', 'pendingShares', 'drafts', 'dreams', 'wishes']) {
     if (!Array.isArray(raw[field])) return false;
   }
@@ -79,10 +84,12 @@ export function createAutonomousLifeService({
   withdrawShare = async () => ({ ok: true }),
   validateShare = async () => ({ ok: true }),
   canRecordDream = async () => ({ ok: true, allowed: true }),
+  resolveOwner = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createAutonomousLifeService requires statePath');
   const absolute = path.resolve(statePath);
   const previews = new Map();
+  const ownerEnforced = typeof resolveOwner === 'function';
   let state = emptyState();
   let loadError = null;
   let disposed = false;
@@ -154,10 +161,13 @@ export function createAutonomousLifeService({
     };
   }
   function scopeForPolicy(scopeInput, policy) {
+    const ownerId = isRecord(policy?.owner) && nonEmpty(policy.owner.ownerId) ? policy.owner.ownerId : null;
     if (isRecord(scopeInput) && nonEmpty(scopeInput.workspaceId) && nonEmpty(scopeInput.sessionId)) {
-      return { workspaceId: scopeInput.workspaceId, sessionId: scopeInput.sessionId, contextAudience: 'owner' };
+      return { workspaceId: scopeInput.workspaceId, sessionId: scopeInput.sessionId, contextAudience: 'owner',
+        ...(ownerId ? { ownerId } : {}) };
     }
-    if (policy) return { workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: policy.contextAudience ?? 'owner' };
+    if (policy) return { workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: policy.contextAudience ?? 'owner',
+      ...(ownerId ? { ownerId } : {}) };
     return null;
   }
   function persist(next) {
@@ -188,7 +198,8 @@ export function createAutonomousLifeService({
     const contextAudience = nonEmpty(scopeInput.contextAudience) ? scopeInput.contextAudience.trim() : 'owner';
     if (!workspaceId || !sessionId) return fail('life-scope-required');
     if (contextAudience !== 'owner') return fail('life-owner-audience-required');
-    return { ok: true, scope: { workspaceId, sessionId, contextAudience } };
+    return { ok: true, scope: { workspaceId, sessionId, contextAudience,
+      ...(nonEmpty(scopeInput.ownerId) ? { ownerId: scopeInput.ownerId.trim() } : {}) } };
   }
   function recordChange(next, policy, auth, nowMs) {
     next.lastChange = {
@@ -198,6 +209,72 @@ export function createAutonomousLifeService({
     next.policy = clone(policy);
     next.authorization = auth;
     next.configured = true;
+  }
+  function ownerFromResolved(resolved) {
+    if (!resolved || resolved.ok !== true) return null;
+    const ownerId = nonEmpty(resolved.individualId) ? resolved.individualId : (nonEmpty(resolved.ownerId) ? resolved.ownerId : null);
+    if (!ownerId) return null;
+    return {
+      ownerId,
+      ...(nonEmpty(resolved.channelKey) ? { channelKey: resolved.channelKey } : {}),
+      ...(resolved.channelId !== undefined ? { channelId: resolved.channelId ?? null } : {}),
+      channelRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+    };
+  }
+  function sameOwner(stored, current) {
+    if (!isRecord(stored) || !isRecord(current) || !nonEmpty(stored.ownerId) || stored.ownerId !== current.ownerId) return false;
+    if (Number.isInteger(stored.channelRevision)) {
+      if (!Number.isInteger(current.channelRevision)) return false;
+      if (stored.channelRevision !== current.channelRevision) return false;
+    }
+    return true;
+  }
+  function ownerOfRecord(policy = state.policy) {
+    return isRecord(policy?.owner) && nonEmpty(policy.owner.ownerId) ? policy.owner.ownerId : null;
+  }
+  function recordOwnerMatches(record, ownerId) {
+    if (!ownerEnforced) return true;
+    return (record?.ownerId ?? null) === (ownerId ?? null);
+  }
+  async function resolveCurrentOwner(scopeInput) {
+    if (!ownerEnforced) return { ok: true, enforced: false, owner: null };
+    if (!isRecord(scopeInput) || !nonEmpty(scopeInput.sessionId)) {
+      return { ok: false, enforced: true, owner: null, code: 'life-scope-required' };
+    }
+    try {
+      const resolved = await resolveOwner({
+        workspaceId: searchable(scopeInput.workspaceId), sessionId: scopeInput.sessionId,
+        contextAudience: nonEmpty(scopeInput.contextAudience) ? scopeInput.contextAudience : 'owner',
+      });
+      if (!resolved || resolved.ok !== true) {
+        return { ok: false, enforced: true, owner: null,
+          code: typeof resolved?.code === 'string' && resolved.code.trim() ? resolved.code.trim() : 'owner-unresolved' };
+      }
+      if (nonEmpty(resolved.workspaceId) && nonEmpty(scopeInput.workspaceId)
+        && resolved.workspaceId !== scopeInput.workspaceId) {
+        return { ok: false, enforced: true, owner: null, code: 'owner-workspace-mismatch' };
+      }
+      const owner = ownerFromResolved(resolved);
+      if (!owner) return { ok: false, enforced: true, owner: null, code: 'owner-required' };
+      return { ok: true, enforced: true, owner };
+    } catch { return { ok: false, enforced: true, owner: null, code: 'owner-resolution-failed' }; }
+  }
+  // searchable: value or undefined, never empty string.
+  function searchable(value) { return nonEmpty(value) ? value : undefined; }
+  function ownerProblem(policy, current) {
+    if (!ownerEnforced || !policy) return null;
+    if (!ownerOfRecord(policy)) return 'life-owner-authorization-required';
+    if (!current || current.ok !== true) return current?.code ?? 'owner-unresolved';
+    if (!sameOwner(policy.owner, current.owner)) return 'life-owner-changed';
+    return null;
+  }
+  async function verifyOwner(scopeInput) {
+    if (!ownerEnforced) return { ok: true, owner: null };
+    const current = await resolveCurrentOwner(scopeInput);
+    if (!current.ok) return { ok: false, code: current.code };
+    const problem = ownerProblem(state.policy, current);
+    if (problem) return { ok: false, code: problem };
+    return { ok: true, owner: current.owner };
   }
   async function buildCandidatePolicy(scope, input = {}) {
     const raw = isRecord(input?.policy) ? input.policy : input;
@@ -252,9 +329,11 @@ export function createAutonomousLifeService({
     const scope = scopeInput && isRecord(scopeInput) ? {
       workspaceId: scopeInput.workspaceId, sessionId: scopeInput.sessionId,
       contextAudience: scopeInput.contextAudience ?? 'owner',
+      ...(nonEmpty(scopeInput.ownerId) ? { ownerId: scopeInput.ownerId } : {}),
     } : null;
     if (scope && state.policy && (scope.workspaceId !== state.policy.workspaceId || scope.sessionId !== state.policy.sessionId
-      || scope.contextAudience !== state.policy.contextAudience)) {
+      || scope.contextAudience !== state.policy.contextAudience
+      || (ownerEnforced && ownerOfRecord() && scope.ownerId && scope.ownerId !== ownerOfRecord()))) {
       return {
         ok: true, scope: clone(scope), revision: state.revision, configured: false, phase: 'off',
         authorization: { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null },
@@ -264,21 +343,38 @@ export function createAutonomousLifeService({
       };
     }
     const policy = state.policy;
+    const policyOwner = ownerOfRecord();
+    let ownerBlock = null;
+    if (policy && ownerEnforced) {
+      // A legacy ownerless life policy is kept for reauthorization but never
+      // shown as the current fish's own activity or executed.
+      if (!policyOwner) ownerBlock = 'life-owner-authorization-required';
+      else if (scope && !nonEmpty(scope.ownerId)) ownerBlock = 'life-owner-verification-required';
+    }
+    const visibleOwner = ownerEnforced && !ownerBlock ? policyOwner : null;
+    const visible = (record) => !ownerBlock && recordOwnerMatches(record, visibleOwner);
     const budget = budgetNow(policy, at);
-    const phase = loadError ? 'needs-attention' : state.authorization.status;
+    const phase = loadError ? 'needs-attention' : (ownerBlock ?? state.authorization.status);
+    const ledger = ownerBlock ? [] : state.ledger.filter(visible);
+    const lastLearning = !ownerBlock && state.lastLearning && visible(state.lastLearning) ? state.lastLearning : null;
     return {
       ok: true, scope: scope ? clone(scope) : null, revision: state.revision, configured: state.configured,
       phase, authorization: clone(state.authorization),
+      ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
       policy: lifePolicyView(policy), permissions: policy ? lifePolicyPermissions(policy) : [],
-      budget, lastLearning: state.lastLearning ? clone(state.lastLearning) : null,
-      lastActivity: state.ledger.length ? summarizeLedger(state.ledger[state.ledger.length - 1]) : null,
-      recent: state.ledger.slice(-30).map(summarizeLedger),
-      pendingShares: state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)).slice(-20).map((item) => ({
+      budget,
+      lastActivity: ledger.length ? summarizeLedger(ledger[ledger.length - 1]) : null,
+      recent: ledger.slice(-30).map(summarizeLedger),
+      pendingShares: (ownerBlock ? [] : state.pendingShares.filter(visible))
+        .filter((item) => ['pending', 'delivered'].includes(item.status)).slice(-20).map((item) => ({
         id: item.id, noteId: item.noteId, directionId: item.directionId, topic: item.topic, status: item.status,
         createdAtUtcMs: item.createdAtUtcMs, expiresAtUtcMs: item.expiresAtUtcMs, lastAttempt: item.lastAttempt ? clone(item.lastAttempt) : null,
       })),
-      drafts: state.drafts.slice(-20).map(clone), dreams: state.dreams.slice(-20).map(clone),
-      wishes: state.wishes.slice(-20).map(clone), lastChange: state.lastChange ? {
+      drafts: (ownerBlock ? [] : state.drafts.filter(visible)).slice(-20).map(clone),
+      dreams: (ownerBlock ? [] : state.dreams.filter(visible)).slice(-20).map(clone),
+      wishes: (ownerBlock ? [] : state.wishes.filter(visible)).slice(-20).map(clone),
+      lastLearning: lastLearning ? clone(lastLearning) : null,
+      lastChange: state.lastChange ? {
         atUtcMs: state.lastChange.atUtcMs, beforeConfigured: state.lastChange.beforeConfigured,
         beforePolicy: state.lastChange.beforePolicy ? lifePolicyView(state.lastChange.beforePolicy) : null,
         beforeStatus: state.lastChange.beforeAuthorization?.status ?? 'off',
@@ -294,13 +390,24 @@ export function createAutonomousLifeService({
       if (disposed) return fail('life-disposed');
       const scope = readScope(scopeInput); if (!scope.ok) return scope;
       const checked = await buildCandidatePolicy(scope.scope, input); if (!checked.ok) return checked;
+      let currentOwner = { ok: true, enforced: false, owner: null };
+      if (ownerEnforced) {
+        currentOwner = await resolveCurrentOwner(scope.scope);
+        if (!currentOwner.ok) return fail(currentOwner.code);
+        // One life policy exists at a time. A different fish's policy is never
+        // silently overwritten; legacy ownerless policies may be reauthorized.
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== currentOwner.owner.ownerId) {
+          return fail('life-owner-policy-conflict');
+        }
+      }
       const nowMs = now();
       const previewId = idOf('lifeprev'); const confirmationToken = crypto.randomBytes(24).toString('base64url');
       const expiresAtUtcMs = nowMs + LIFE_PREVIEW_TTL_MS;
       const preset = input?.preset ?? input?.policy?.preset ?? null;
-      const policy = checked.policy;
+      const policy = { ...checked.policy, ...(ownerEnforced ? { owner: clone(currentOwner.owner) } : {}) };
       previews.set(previewId, {
         previewId, confirmationToken, expiresAtUtcMs, scope: scope.scope, policy,
+        ...(ownerEnforced ? { owner: clone(currentOwner.owner) } : {}),
         baseAuthorizationVersion: state.authorization.version, basePolicy: clone(state.policy),
         baseRevision: state.revision, preset, createdAtUtcMs: nowMs,
       });
@@ -329,14 +436,23 @@ export function createAutonomousLifeService({
   function dreamsForReview(scopeInput) {
     const bad = requireState(); if (bad) return bad;
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    if (ownerEnforced && (!ownerOfRecord() || scope.scope.ownerId !== ownerOfRecord())) {
+      return { ok: true, available: false, reason: 'life-owner-verification-required', dreams: [], count: 0 };
+    }
     const policy = state.policy;
     if (!policy || policy.workspaceId !== scope.scope.workspaceId
       || policy.sessionId !== scope.scope.sessionId
       || (policy.contextAudience ?? 'owner') !== scope.scope.contextAudience) {
       return { ok: true, available: false, reason: 'life-scope-mismatch', dreams: [], count: 0 };
     }
+    // B's owner-isolated loadLifeDreams requires each life dream to carry the
+    // fish ownerId. Only dreams attributed to the verified policy owner leave
+    // this review source; legacy unattributed dreams are not claimed.
+    const dreams = state.dreams
+      .filter((dream) => !ownerEnforced || (dream.ownerId ?? null) === ownerOfRecord())
+      .map((dream) => ({ ...clone(dream), ...(ownerEnforced ? { ownerId: ownerOfRecord() } : {}) }));
     return {
-      ok: true, available: true, simulated: true, dreams: state.dreams.map(clone), count: state.dreams.length,
+      ok: true, available: true, simulated: true, dreams, count: dreams.length,
     };
   }
 
@@ -348,6 +464,9 @@ export function createAutonomousLifeService({
   function activityForReview(scopeInput, refInput = {}) {
     const bad = requireState(); if (bad) return bad;
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    if (ownerEnforced && (!ownerOfRecord() || scope.scope.ownerId !== ownerOfRecord())) {
+      return { ok: false, code: 'life-entry-unavailable', found: false };
+    }
     const policy = state.policy;
     if (!policy || policy.workspaceId !== scope.scope.workspaceId
       || policy.sessionId !== scope.scope.sessionId
@@ -399,6 +518,15 @@ export function createAutonomousLifeService({
       if (confirmationToken !== preview.confirmationToken) return fail('life-preview-token-invalid');
       if (scopeInput && (preview.scope.workspaceId !== scopeInput.workspaceId || preview.scope.sessionId !== scopeInput.sessionId
         || preview.scope.contextAudience !== (scopeInput.contextAudience ?? 'owner'))) return fail('target-scope-mismatch');
+      let currentOwner = { ok: true, enforced: false, owner: null };
+      if (ownerEnforced) {
+        currentOwner = await resolveCurrentOwner(scopeInput ?? preview.scope);
+        if (!currentOwner.ok) return fail(currentOwner.code);
+        if (!preview.owner || !sameOwner(preview.owner, currentOwner.owner)) return fail('life-owner-changed');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== currentOwner.owner.ownerId) {
+          return fail('life-owner-policy-conflict');
+        }
+      }
       if (preview.baseAuthorizationVersion !== state.authorization.version
         || JSON.stringify(preview.basePolicy ?? null) !== JSON.stringify(state.policy ?? null)) {
         return fail('life-preview-stale', { requiresRepreview: true });
@@ -409,7 +537,9 @@ export function createAutonomousLifeService({
       const beforeShare = state.policy?.activities?.share === true;
       const afterShare = preview.policy.activities.share === true;
       bumpRevocations(next, revokedPermissions(beforePolicy, preview.policy));
-      recordChange(next, preview.policy, newAuthorization(state.authorization, 'active', nowMs), nowMs);
+      recordChange(next, { ...clone(preview.policy),
+        ...(ownerEnforced ? { owner: clone(currentOwner.owner) } : {}) },
+      newAuthorization(state.authorization, 'active', nowMs), nowMs);
       next.revision += 1;
       persist(next);
       previews.delete(previewId);
@@ -417,8 +547,10 @@ export function createAutonomousLifeService({
       return { ok: true, phase: 'active', withdrawnShareEventIds: withdrawn, view: viewState(preview.scope) };
     });
   }
-  async function withdrawAllShares(scope, reason) {
-    const targets = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)).map(clone);
+  async function withdrawAllShares(scope, reason, ownerId = null) {
+    const targetOwner = ownerEnforced ? (nonEmpty(ownerId) ? ownerId : (nonEmpty(scope?.ownerId) ? scope.ownerId : ownerOfRecord())) : null;
+    const targets = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)
+      && recordOwnerMatches(item, targetOwner)).map(clone);
     if (targets.length === 0) return [];
     const marked = [];
     const at = now();
@@ -446,8 +578,9 @@ export function createAutonomousLifeService({
     if (disposed) return fail('life-disposed');
     const bad = requireState(); if (bad) return bad;
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    const owner = await verifyOwner(scope.scope); if (!owner.ok) return fail(owner.code);
     return exclusive(async () => {
-      const withdrawn = await withdrawAllShares(scope.scope, reason);
+      const withdrawn = await withdrawAllShares(scope.scope, reason, ownerEnforced ? ownerOfRecord() : null);
       return { ok: true, withdrawnEventIds: withdrawn, count: withdrawn.length, learningPreserved: true };
     });
   }
@@ -462,6 +595,8 @@ export function createAutonomousLifeService({
   async function resume(scopeInput, { confirm } = {}) {
     return control(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
+      const owner = await verifyOwner(isRecord(scopeInput) && nonEmpty(scopeInput.sessionId) ? scopeInput : state.policy);
+      if (!owner.ok) return fail(owner.code);
       if (state.authorization.status !== 'paused' || !state.policy) return fail('life-not-paused');
       const next = clone(state); next.authorization = newAuthorization(state.authorization, 'active', now()); next.revision += 1; persist(next);
       return { ok: true, phase: 'active', view: viewState(scopeInput) };
@@ -490,6 +625,13 @@ export function createAutonomousLifeService({
       const beforeShare = beforePolicy?.activities?.share === true;
       const restoredPolicy = change.beforePolicy ? clone(change.beforePolicy) : null;
       const restoredStatus = change.beforeAuthorization?.status ?? 'off';
+      if (ownerEnforced) {
+        const current = await resolveCurrentOwner(isRecord(scopeInput) && nonEmpty(scopeInput.sessionId)
+          ? scopeInput : restoredPolicy);
+        if (!current.ok) return fail(current.code);
+        if (restoredPolicy && !sameOwner(restoredPolicy.owner, current.owner)) return fail('life-owner-changed');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+      }
       const next = clone(state);
       bumpRevocations(next, revokedPermissions(beforePolicy, restoredPolicy));
       next.policy = restoredPolicy;
@@ -509,9 +651,16 @@ export function createAutonomousLifeService({
       const bad = requireState(); if (bad) return bad;
       const scope = readScope(scopeInput); if (!scope.ok) return scope;
       const checked = await buildCandidatePolicy(scope.scope, input); if (!checked.ok) return checked;
+      if (ownerEnforced) {
+        const current = await resolveCurrentOwner(scope.scope);
+        if (!current.ok) return fail(current.code);
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+        checked.policy.owner = clone(current.owner);
+      }
       const nowMs = now();
       const wish = {
         id: idOf('lifewish'), source: input?.source === 'user' ? 'user' : 'agent', status: 'pending',
+        ownerId: ownerOfRecord(),
         reason: typeof input?.reason === 'string' ? input.reason.trim().slice(0, 500) : null,
         policy: checked.policy, permissions: lifePolicyPermissions(checked.policy),
         createdAtUtcMs: nowMs, updatedAtUtcMs: nowMs, deferredUntilUtcMs: null,
@@ -526,6 +675,12 @@ export function createAutonomousLifeService({
       const next = clone(state); const wish = next.wishes.find((item) => item.id === wishId);
       if (!wish || wish.status !== 'pending') return fail('life-wish-not-pending');
       if (wish.policy.workspaceId !== scopeInput?.workspaceId || wish.policy.sessionId !== scopeInput?.sessionId) return fail('target-scope-mismatch');
+      if (ownerEnforced) {
+        const current = await resolveCurrentOwner(isRecord(scopeInput) ? scopeInput : wish.policy);
+        if (!current.ok) return fail(current.code);
+        if ((wish.ownerId ?? wish.policy?.owner?.ownerId ?? null) !== current.owner.ownerId) return fail('life-owner-changed');
+        if (state.policy && ownerOfRecord() && ownerOfRecord() !== current.owner.ownerId) return fail('life-owner-policy-conflict');
+      }
       const nowMs = now();
       if (decision === 'reject') {
         wish.status = 'rejected'; wish.updatedAtUtcMs = nowMs; next.revision += 1; persist(trim(next));
@@ -548,7 +703,12 @@ export function createAutonomousLifeService({
           sleep: { ...wish.policy.sleep, ...(isRecord(merged?.sleep) ? merged.sleep : {}) },
           schedule: { ...wish.policy.schedule, ...(isRecord(merged?.schedule) ? merged.schedule : {}) } };
         const checked = validateLifePolicy(base, wish.policy); if (!checked.ok) return checked;
-        candidate = checked.policy;
+        candidate = { ...checked.policy, ...(wish.policy.owner ? { owner: clone(wish.policy.owner) } : {}) };
+      }
+      if (ownerEnforced && !candidate.owner) {
+        const current = await resolveCurrentOwner(isRecord(scopeInput) ? scopeInput : wish.policy);
+        if (!current.ok) return fail(current.code);
+        candidate = { ...candidate, owner: clone(current.owner) };
       }
       bumpRevocations(next, revokedPermissions(state.policy, candidate));
       recordChange(next, candidate, newAuthorization(state.authorization, 'active', nowMs), nowMs);
@@ -565,6 +725,7 @@ export function createAutonomousLifeService({
     if (existing) return existing;
     const share = {
       id: idOf('life-share'), eventId: `life-share_${crypto.randomBytes(9).toString('hex')}`,
+      ownerId: ownerEnforced ? ownerOfRecord(policy) : null,
       noteId: learning.noteId, directionId: learning.directionId, topic: learning.topic, title: learning.title,
       sourceIds: [...learning.sourceIds], sourceCount: learning.sourceCount, summary: learning.summary,
       status: 'pending', createdAtUtcMs: atUtcMs, expiresAtUtcMs: atUtcMs + LIFE_SHARE_TTL_MS, lastAttempt: null,
@@ -596,7 +757,8 @@ export function createAutonomousLifeService({
         mutateState((next) => {
           const target = next.pendingShares.find((item) => item.id === share.id);
           if (target) { target.status = reason === 'source-revoked' ? 'withdrawn' : 'invalid'; target.reason = reason; target.invalidatedAtUtcMs = atUtcMs; }
-          if (appendLedger) next.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
+          if (appendLedger) next.ledger.push({ id: idOf('lifelog'), ownerId: ownerEnforced ? ownerOfRecord() : null,
+            atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
             eventId, trigger, kind: 'share', reason, outcome: 'skipped', status: 'complete', acted: false, details: { shareId: share.id, noteId: share.noteId } });
         });
       } catch { return fail('life-persist-failed'); }
@@ -622,7 +784,8 @@ export function createAutonomousLifeService({
       else if (outcome === 'drop' || outcome === 'block' || result?.terminal === true) { target.status = 'closed'; target.reason = reason; target.closedAtUtcMs = atUtcMs; }
     }
     const acted = outcome === 'delivered';
-    if (appendLedger) now.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
+    if (appendLedger) now.ledger.push({ id: idOf('lifelog'), ownerId: ownerEnforced ? ownerOfRecord() : null,
+      atUtcMs, dayKey: localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC'),
       eventId, trigger, kind: 'share', reason, outcome: acted ? 'completed' : 'skipped', status: 'complete', acted,
       details: { shareId: share.id, noteId: share.noteId, delivered: acted, decision: result?.decision ?? null } });
     now.revision += 1;
@@ -633,9 +796,12 @@ export function createAutonomousLifeService({
     if (disposed) return fail('life-disposed');
     const bad = requireState(); if (bad) return bad;
     const scope = readScope(scopeInput); if (!scope.ok) return scope;
+    const owner = await verifyOwner(scope.scope); if (!owner.ok) return fail(owner.code);
+    const ownerId = ownerEnforced ? ownerOfRecord() : null;
     return exclusive(async () => {
       const at = Number.isFinite(atUtcMs) ? atUtcMs : now();
-      const activeIds = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)).map((item) => item.id);
+      const activeIds = state.pendingShares.filter((item) => ['pending', 'delivered'].includes(item.status)
+        && recordOwnerMatches(item, ownerId)).map((item) => item.id);
       if (activeIds.length === 0) return { ok: true, changed: 0, invalidated: [], expired: [] };
       const invalidated = []; const expired = []; let changed = 0;
       for (const id of activeIds) {
@@ -679,7 +845,15 @@ export function createAutonomousLifeService({
   }
   async function runHeartbeat(scope, eventId, atUtcMs, planEntryId) {
     const policy = clone(state.policy);
-    const scopeOwner = { ...scope, contextAudience: 'owner' };
+    const recordOwner = ownerEnforced ? ownerOfRecord(policy) : null;
+    const scopeOwner = { ...scope, contextAudience: 'owner', ...(recordOwner ? { ownerId: recordOwner } : {}) };
+    const ownerNow = async () => {
+      if (!ownerEnforced) return { ok: true };
+      const current = await resolveCurrentOwner(scopeOwner);
+      if (!current.ok) return { ok: false, reason: current.code };
+      if (!sameOwner(state.policy?.owner, current.owner)) return { ok: false, reason: 'life-owner-changed' };
+      return { ok: true };
+    };
     const initialAuthorizationVersion = state.authorization.version;
     const initialPolicyJson = JSON.stringify(state.policy);
     const initialRevocations = clone(state.permissionRevocations ?? {});
@@ -731,7 +905,9 @@ export function createAutonomousLifeService({
     }
     const dayKey = localDayKey(atUtcMs, policy.timeZone);
     const draftToday = state.drafts.some((draft) => draft.status === 'draft' && localDayKey(draft.createdAtUtcMs, policy.timeZone) === dayKey);
-    const pendingShare = state.pendingShares.find((share) => share.status === 'pending' && share.expiresAtUtcMs > atUtcMs);
+    const pendingShare = state.pendingShares.find((share) => share.status === 'pending' && share.expiresAtUtcMs > atUtcMs
+      && recordOwnerMatches(share, recordOwner));
+    const ownerLastLearning = state.lastLearning && recordOwnerMatches(state.lastLearning, recordOwner) ? state.lastLearning : null;
     let choice = { kind: 'quiet', reason: 'not-evaluated' };
     if (policy.sleep.during === 'stop' && asleep) choice = { kind: 'rest', reason: 'sleep-stop' };
     else if (cooldownBlocked) choice = { kind: 'quiet', reason: 'cooldown' };
@@ -740,20 +916,23 @@ export function createAutonomousLifeService({
     else {
       // If the last activity was learning and that exact confirmed direction still exists, continue it.
       let preferred = directions[0] ?? null;
-      if (state.lastLearning?.directionId) {
-        const continueDirection = directions.find((item) => item.id === state.lastLearning.directionId);
+      if (ownerLastLearning?.directionId) {
+        const continueDirection = directions.find((item) => item.id === ownerLastLearning.directionId);
         if (continueDirection) preferred = continueDirection;
       }
       const learningAvailable = Boolean(preferred);
       const reviewAvailable = diaryEntries.length > 0;
-      const draftAvailable = Boolean(state.lastLearning?.noteId) && !draftToday;
-      const lastKind = [...state.ledger].reverse().find((entry) => entry.acted === true)?.kind ?? null;
+      const draftAvailable = Boolean(ownerLastLearning?.noteId) && !draftToday;
+      const lastKind = [...state.ledger].reverse().find((entry) => entry.acted === true
+        && recordOwnerMatches(entry, recordOwner))?.kind ?? null;
       choice = chooseLifeActivity({ policy, asleep, agentEnergy, learningAvailable, reviewAvailable, draftAvailable,
         sharePending: Boolean(pendingShare), hasDraftToday: draftToday, lastKind });
       if (choice.kind === 'learning' && preferred) choice.direction = preferred;
-      if (choice.kind === 'learning' && state.lastLearning?.directionId === preferred.id) choice.continueLast = true;
+      if (choice.kind === 'learning' && ownerLastLearning?.directionId === preferred.id) choice.continueLast = true;
     }
+    const ownerBeforeStart = await ownerNow();
     const preCheck = (() => {
+      if (!ownerBeforeStart.ok) return { ok: false, abort: 'revoked', reason: ownerBeforeStart.reason ?? 'life-owner-changed' };
       if (disposed) return { ok: false, abort: 'revoked', reason: 'life-disposed' };
       if (state.authorization.status === 'paused') return { ok: false, abort: 'paused', reason: 'life-paused-before-activity' };
       if (state.authorization.status !== 'active' || !state.policy) return { ok: false, abort: 'revoked', reason: 'life-revoked-before-activity' };
@@ -784,17 +963,21 @@ export function createAutonomousLifeService({
         if (!direction) result = fail('j-direction-unavailable');
         else {
           const before = guard();
-          if (!before.ok) {
-            revoked = true; revocationReason = before.reason;
-            result = { ok: true, status: 'aborted', reason: before.reason };
+          const ownerBeforeLearning = await ownerNow();
+          if (!before.ok || !ownerBeforeLearning.ok) {
+            revoked = true;
+            revocationReason = !ownerBeforeLearning.ok ? ownerBeforeLearning.reason : before.reason;
+            result = { ok: true, status: 'aborted', reason: revocationReason };
           } else {
             result = await runLearning(scopeOwner, { directionId: direction.id, eventId: `life:${eventId}`, atUtcMs, trigger: 'autonomous-life', canCommit: guard })
               .catch((e) => fail('j-learning-failed', { detail: String(e?.message ?? e) }));
             const after = guard();
+            const ownerAfterLearning = await ownerNow();
             if (result?.ok && result.status === 'completed' && result.noteId) {
               acted = true;
               const evidence = Array.isArray(result.evidence) ? result.evidence : [];
               learningRecord = {
+                ownerId: recordOwner,
                 directionId: direction.id, topic: direction.topic, noteId: result.noteId,
                 sourceCount: Number.isFinite(result.sourceCount) ? result.sourceCount : evidence.length,
                 sourceIds: [...new Set(evidence.map((item) => item.sourceId).filter((id) => typeof id === 'string'))],
@@ -803,12 +986,16 @@ export function createAutonomousLifeService({
                 atUtcMs,
               };
               details = { directionId: direction.id, noteId: result.noteId, runId: result.runId ?? null, sourceCount: learningRecord.sourceCount, sources: learningRecord.sources, continued: choice.continueLast === true };
-              if (!after.ok) { committedWithRevoked = true; revoked = true; revocationReason = after.reason; details.revokedAfterCommit = true; }
+              if (!after.ok || !ownerAfterLearning.ok) {
+                committedWithRevoked = true; revoked = true;
+                revocationReason = !ownerAfterLearning.ok ? ownerAfterLearning.reason : after.reason;
+                details.revokedAfterCommit = true;
+              }
             } else {
               details = { directionId: direction.id, status: result?.status ?? 'failed', code: result?.code ?? null, reason: result?.reason ?? null, runId: result?.runId ?? null };
-              if (!after.ok) {
-                revoked = true; revocationReason = after.reason;
-                result = { ok: true, status: 'aborted', reason: after.reason, adapterResult: { status: result?.status ?? null, reason: result?.reason ?? null } };
+              if (!after.ok || !ownerAfterLearning.ok) {
+                revoked = true; revocationReason = !ownerAfterLearning.ok ? ownerAfterLearning.reason : after.reason;
+                result = { ok: true, status: 'aborted', reason: revocationReason, adapterResult: { status: result?.status ?? null, reason: result?.reason ?? null } };
               } else if (result?.reason === 'life-authorization-revoked' || result?.reason === 'life-permission-revoked') {
                 revoked = true; revocationReason = result.reason;
                 result = { ok: true, status: 'aborted', reason: result.reason, adapterResult: { status: result?.status ?? null, reason: result?.reason ?? null } };
@@ -817,7 +1004,7 @@ export function createAutonomousLifeService({
           }
         }
         if (learningRecord) {
-          const canQueue = !committedWithRevoked && guardFor('j:learning')().ok;
+          const canQueue = !committedWithRevoked && guardFor('j:learning')().ok && (await ownerNow()).ok;
           let queued = null;
           mutateState((next) => {
             next.lastLearning = clone(learningRecord);
@@ -828,8 +1015,9 @@ export function createAutonomousLifeService({
         }
       } else if (choice.kind === 'review') {
         const guard = guardFor('f:review');
-        if (!guard().ok) {
-          revoked = true; revocationReason = guard().reason;
+        const ownerReview = await ownerNow();
+        if (!guard().ok || !ownerReview.ok) {
+          revoked = true; revocationReason = !ownerReview.ok ? ownerReview.reason : guard().reason;
           result = { ok: true, status: 'aborted', reason: revocationReason };
         } else {
           result = { ok: true, status: 'completed' }; acted = true;
@@ -837,14 +1025,16 @@ export function createAutonomousLifeService({
         }
       } else if (choice.kind === 'diary-draft') {
         const guard = guardFor('f:draft-confirm');
-        if (!guard().ok) {
-          revoked = true; revocationReason = guard().reason;
+        const ownerDraft = await ownerNow();
+        if (!guard().ok || !ownerDraft.ok) {
+          revoked = true; revocationReason = !ownerDraft.ok ? ownerDraft.reason : guard().reason;
           result = { ok: true, status: 'aborted', reason: revocationReason };
-        } else if (!state.lastLearning) result = fail('diary-draft-no-material');
+        } else if (!ownerLastLearning) result = fail('diary-draft-no-material');
         else {
-          const learning = clone(state.lastLearning);
+          const learning = clone(ownerLastLearning);
           const body = `今天沿着「${learning.topic}」做了一次本地学习。\n\n${learning.summary}\n\n这是一条自主生活生成的日记草稿，尚未写入正式日记；确认后才成为 F 日记。`;
           const draft = { id: idOf('lifedraft'), status: 'draft', createdAtUtcMs: atUtcMs, atUtcMs, perspective: 'observation', author: 'agent',
+            ownerId: recordOwner,
             body, title: `${learning.topic} · 学习草稿`, directionId: learning.directionId, noteId: learning.noteId,
             sourceIds: [...(learning.sourceIds ?? [])], sourceKind: 'autonomous' };
           mutateState((next) => { next.drafts.push(draft); });
@@ -853,8 +1043,9 @@ export function createAutonomousLifeService({
         }
       } else if (choice.kind === 'dream') {
         const guard = guardFor('b:simulated-dream-record');
-        if (!guard().ok) {
-          revoked = true; revocationReason = guard().reason;
+        const ownerDream = await ownerNow();
+        if (!guard().ok || !ownerDream.ok) {
+          revoked = true; revocationReason = !ownerDream.ok ? ownerDream.reason : guard().reason;
           result = { ok: true, status: 'aborted', reason: revocationReason };
         } else {
           let dreamAllowed;
@@ -863,18 +1054,24 @@ export function createAutonomousLifeService({
           } catch {
             dreamAllowed = { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
           }
-          if (dreamAllowed?.ok === false || dreamAllowed?.allowed === false) {
+          const ownerAfterDream = await ownerNow();
+          if (!ownerAfterDream.ok) {
+            revoked = true; revocationReason = ownerAfterDream.reason;
+            result = { ok: true, status: 'aborted', reason: revocationReason };
+            details = { abortedAfterDreamCheck: true, abort: 'revoked' };
+          } else if (dreamAllowed?.ok === false || dreamAllowed?.allowed === false) {
             const reason = typeof dreamAllowed?.reason === 'string' && dreamAllowed.reason
               ? dreamAllowed.reason : 'dream-suppressed-tonight';
             result = { ok: true, status: 'quiet', reason };
             details = { dreamSuppressed: true, reason };
           } else {
-            const learning = state.lastLearning;
+            const learning = ownerLastLearning;
             const topic = learning?.topic ?? null;
             const text = topic
               ? `【模拟梦境】白天读到的「${topic}」和一点想象的画面在梦里拼在了一起。这不是实际发生的事，只是模拟的梦片段。`
               : '【模拟梦境】几个没有连起来的印象变成了想象的画面。这不是实际发生的事，只是模拟的梦片段。';
             const dream = { id: idOf('lifedream'), atUtcMs, createdAtUtcMs: atUtcMs, text, simulated: true, dream: true, fact: false,
+              ownerId: recordOwner,
               sourceKind: 'synthetic-dream-generator', basedOnNoteId: learning?.noteId ?? null, basedOnTopic: topic, imagination: true };
             mutateState((next) => { next.dreams.push(dream); });
             result = { ok: true, status: 'completed' }; acted = true;
@@ -883,14 +1080,22 @@ export function createAutonomousLifeService({
         }
       } else if (choice.kind === 'share') {
         const share = pendingShare; const guard = guardFor('g:local-reminder-candidate');
+        const ownerShare = await ownerNow();
         if (!share) result = fail('share-candidate-unavailable');
-        else if (!guard().ok) {
-          revoked = true; revocationReason = guard().reason;
+        else if (!guard().ok || !ownerShare.ok) {
+          revoked = true; revocationReason = !ownerShare.ok ? ownerShare.reason : guard().reason;
           result = { ok: true, status: 'aborted', reason: revocationReason };
         } else {
           const attempted = await attemptShare(scopeOwner, share, atUtcMs, 'a-heartbeat', `life:${eventId}`, { appendLedger: false, canCommit: guard });
+          const ownerAfterShare = await ownerNow();
           if (attempted?.revoked) { revoked = true; revocationReason = attempted.reason; result = attempted; }
           else { if (attempted?.ok && attempted.delivered) acted = true; result = attempted; }
+          if (!ownerAfterShare.ok) {
+            revoked = true; revocationReason = ownerAfterShare.reason;
+            if (!(attempted?.ok && attempted.delivered)) {
+              result = { ok: true, status: 'aborted', reason: ownerAfterShare.reason, adapterResult: attempted ?? null };
+            }
+          }
           details = { shareId: share.id, delivered: attempted.delivered === true, outcome: attempted.outcome ?? null, noteId: share.noteId,
             externalDelivery: attempted.externalDelivery ?? null };
         }
@@ -944,14 +1149,29 @@ export function createAutonomousLifeService({
       const dayKey = localDayKey(atUtcMs, state.policy?.timeZone ?? 'UTC');
       const addSkip = (kind, reason, outcome = 'skipped') => {
         const next = clone(state); next.seenEventIds.push(eventId);
-        next.ledger.push({ id: idOf('lifelog'), atUtcMs, dayKey, eventId, trigger: 'a-heartbeat', kind, reason, outcome, status: 'complete', acted: false });
+        next.ledger.push({ id: idOf('lifelog'), ownerId: ownerEnforced ? ownerOfRecord() : null,
+          atUtcMs, dayKey, eventId, trigger: 'a-heartbeat', kind, reason, outcome, status: 'complete', acted: false });
         next.revision += 1; persist(trim(next));
         return { ok: true, handled: true, eventId, kind, reason, outcome, acted: false };
       };
       if (state.authorization.status !== 'active' || !state.policy) return addSkip('none', `life-${state.authorization.status}`);
       if (nowMs - atUtcMs > LIFE_OPPORTUNITY_MAX_AGE_MS) return addSkip('none', 'stale-opportunity');
       if (event.sessionId && event.sessionId !== state.policy.sessionId) return addSkip('none', 'scope-mismatch');
-      const planEntry = { id: idOf('lifelog'), atUtcMs, dayKey, eventId, trigger: 'a-heartbeat', kind: 'pending', reason: null, outcome: 'in-progress', status: 'started', acted: false };
+      if (ownerEnforced) {
+        // R1-04: the A fan-out carries the verified owner. A heartbeat without
+        // one, or from a fish other than the policy owner, must not execute.
+        const activationOwnerId = isRecord(event.activationOwner) && nonEmpty(event.activationOwner.ownerId)
+          ? event.activationOwner.ownerId : null;
+        const policyOwnerId = ownerOfRecord();
+        if (!activationOwnerId) return addSkip('none', 'life-owner-required');
+        if (!policyOwnerId) return addSkip('none', 'life-owner-authorization-required');
+        if (activationOwnerId !== policyOwnerId) return addSkip('none', 'life-owner-changed');
+        const current = await resolveCurrentOwner(state.policy);
+        if (!current.ok) return addSkip('none', current.code);
+        if (!sameOwner(state.policy.owner, current.owner)) return addSkip('none', 'life-owner-changed');
+      }
+      const planEntry = { id: idOf('lifelog'), ownerId: ownerEnforced ? ownerOfRecord() : null,
+        atUtcMs, dayKey, eventId, trigger: 'a-heartbeat', kind: 'pending', reason: null, outcome: 'in-progress', status: 'started', acted: false };
       {
         const next = clone(state); next.seenEventIds.push(eventId); next.ledger.push(planEntry); next.revision += 1; persist(trim(next));
       }
@@ -970,8 +1190,10 @@ export function createAutonomousLifeService({
     return exclusive(async () => {
       const bad = requireState(); if (bad) return bad; if (confirm !== true) return fail('life-confirm-required');
       const scope = readScope(scopeInput); if (!scope.ok) return scope;
+      const owner = await verifyOwner(scope.scope); if (!owner.ok) return fail(owner.code);
       const draft = state.drafts.find((item) => item.id === draftId);
       if (!draft) return fail('life-draft-not-found');
+      if (ownerEnforced && !recordOwnerMatches(draft, ownerOfRecord())) return fail('life-draft-owner-mismatch');
       if (draft.status !== 'draft') return fail('life-draft-not-draft', { status: draft.status });
       if (draft.sourceIds?.length) {
         const valid = await validateShare(scope.scope, draft).catch(() => ({ ok: false, code: 'draft-source-check-failed' }));

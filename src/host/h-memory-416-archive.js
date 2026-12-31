@@ -11,12 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openHMemoryStore } from './h-memory-store.js';
 import { createHMemory416 } from './h-memory-416.js';
-import { H416_ARCHIVE_FORMAT, H416_ARCHIVE_SCHEMA_VERSION, H416_TABLES } from './h-memory-416-schema.js';
+import {
+  H416_ARCHIVE_FORMAT, H416_ARCHIVE_SCHEMA_VERSION, H416_TABLES, H419_ATTRIBUTION_VERSION,
+} from './h-memory-416-schema.js';
 
 const FIDELITY_BASE_TABLES = Object.freeze([
   'sources', 'memories', 'memoryVersions', 'memorySources', 'relations', 'memoryMarks', 'confirmations',
   'tombstones', 'reinforcementEvents', 'referenceSources', 'persons', 'personNames', 'utteranceEvents',
-  'claims', 'claimRoles', 'memoryDerivations', 'identityBindings',
+  'claims', 'claimRoles', 'memoryDerivations', 'identityBindings', 'memoryOwnership',
 ]);
 const FIDELITY_EXTRA_TABLES = Object.freeze([
   'memoryMeta', 'times', 'weights', 'legacyMeta', 'legacyBatches', 'legacyItems', 'events',
@@ -53,12 +55,16 @@ const FIELD_DOCS = Object.freeze([
   { field: 'extensions.weights.*', meaning: 'Original legacy weight/boosts and the explainable 4.16 mapping; disabling the mapping does not delete history.' },
   { field: 'extensions.memoryMeta.pinned/protected', meaning: 'Presentation/protection flags only; neither widens read authorization nor equals locked.' },
   { field: 'extensions.legacyMeta.rawRecordJson', meaning: 'Complete legacy source object including unknown extensions; share mode replaces this field.' },
+  { field: 'package.tables.memoryOwnership', meaning: '4.19 per-individual ownership attribution (owner, originating conversation, original audience, assignment actor/time), preserved for same-workspace round trips. Share mode drops this table entirely.' },
+  { field: 'manifest.attribution', meaning: 'Versioned summary of the ownership attribution above. Old archives without this marker import ownership as unknown/unassigned; they are never auto-matched by display name.' },
+  { field: 'package.tables.grants', meaning: 'Grant rows are kept for transparency but always imported inactive; 4.19 grant bindings are never exported.' },
   { field: 'tombstones/revocations', meaning: 'Deletion/revocation barriers. Rebuild never resurrects these objects and never restores grants as active.' },
   { field: 'checksum', meaning: 'SHA-256 of JSON.stringify of the fixed-order archive payload excluding checksum. The algorithm is documented in docs/4.16/4.16.0-exit-guide*.md.' },
 ]);
-const REDACT_KEY = /^(?:workspace_id|scope_id|workspaceId|scopeId|session_id|sessionId|source_ref|sourceRef|origin_ref|originRef|grant_id|grantId|created_by|createdBy|issued_by|issuedBy|confirmed_by|confirmedBy|decided_by|decidedBy|selected_by|selectedBy|set_by|setBy|revoked_by|revokedBy|actor|locator|file_digest|fileDigest|idempotency_key|idempotencyKey|sourceIdempotencyKey|external_id|externalId|callbacks)$/;
+const REDACT_KEY = /^(?:workspace_id|scope_id|workspaceId|scopeId|session_id|sessionId|source_ref|sourceRef|origin_ref|originRef|grant_id|grantId|created_by|createdBy|issued_by|issuedBy|confirmed_by|confirmedBy|decided_by|decidedBy|selected_by|selectedBy|set_by|setBy|revoked_by|revokedBy|actor|locator|file_digest|fileDigest|idempotency_key|idempotencyKey|sourceIdempotencyKey|candidateKey|candidate_key|external_id|externalId|source_external_id|sourceExternalId|source_library_id|sourceLibraryId|callbacks|owner_id|ownerId|assigned_by|assignedBy|added_by|addedBy|event_id|eventId|channel_key|channelKey|channel_id|channelId|channel_revision|channelRevision|source_conversation_json|source_conversation|sourceConversation|extraction_actor|extractionActor|target_audience|targetAudience)$/;
 const REDACT_JSON_COLUMNS = new Set(['audience', 'purposes', 'actions', 'origin_json', 'unknown_fields_json', 'data_json',
-  'plan_json', 'external_metadata', 'status_json', 'basis_json', 'raw_json', 'snapshot_json', 'meta_json']);
+  'plan_json', 'external_metadata', 'status_json', 'basis_json', 'raw_json', 'snapshot_json', 'meta_json',
+  'source_conversation_json', 'source_audience_json']);
 
 function sha256(value) { return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex'); }
 function clone(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
@@ -102,7 +108,11 @@ export function basePackageForScope(store, workspaceId) {
   const t = pkg.tables;
   const ids = new Set((t.memories ?? []).filter((m) => m.scope_id === workspaceId).map((m) => m.id));
   return {
-    ...pkg, scopeId: workspaceId, tables: {
+    ...pkg, scopeId: workspaceId,
+    // The wrapped base package is only part of a portable archive; the
+    // archive-level manifest carries the portable/share classification.
+    manifest: { ...pkg.manifest, exportKind: 'portable-base-package' },
+    tables: {
       ...t,
       sources: (t.sources ?? []).filter((s) => s.scope_id === workspaceId),
       memories: (t.memories ?? []).filter((m) => m.scope_id === workspaceId),
@@ -125,6 +135,7 @@ export function basePackageForScope(store, workspaceId) {
       })(),
       memoryDerivations: (t.memoryDerivations ?? []).filter((d) => ids.has(d.derived_memory_id)),
       identityBindings: (t.identityBindings ?? []).filter((b) => b.workspace_id === workspaceId),
+      memoryOwnership: (t.memoryOwnership ?? []).filter((row) => row.workspace_id === workspaceId && ids.has(row.memory_id)),
     },
   };
 }
@@ -132,7 +143,7 @@ export function basePackageForScope(store, workspaceId) {
 function countArchive(archive) {
   const base = archive.package?.tables ?? {};
   const ext = archive.extensions ?? {};
-  return {
+  const counts = {
     memories: base.memories?.length ?? 0, sources: base.sources?.length ?? 0,
     memoryVersions: base.memoryVersions?.length ?? 0, memorySources: base.memorySources?.length ?? 0,
     relations: base.relations?.length ?? 0, grants: base.grants?.length ?? 0,
@@ -149,6 +160,8 @@ function countArchive(archive) {
     eventGroups: ext.eventGroups?.length ?? 0, eventMembers: ext.eventMembers?.length ?? 0,
     usage: ext.usage?.length ?? 0,
   };
+  if (Array.isArray(base.memoryOwnership)) counts.memoryOwnership = base.memoryOwnership.length;
+  return counts;
 }
 function missingSummary(archive) {
   const t = archive.package.tables; const e = archive.extensions;
@@ -163,6 +176,7 @@ function missingSummary(archive) {
     memoriesWithoutAvailableEvidence: (t.memories ?? []).filter((m) => !(linked.get(m.id) > 0)).length,
     memoriesWithoutLegacyRawRecord: (t.memories ?? []).filter((m) => !(e.legacyMeta ?? []).some((lm) => lm.memory_id === m.id)).length,
     unknownLegacyFieldsRetained: (e.legacyMeta ?? []).reduce((sum, row) => { try { return sum + JSON.parse(row.unknown_fields_json).length; } catch { return sum; } }, 0),
+    memoriesWithoutOwnerAttribution: (t.memories ?? []).filter((m) => !(t.memoryOwnership ?? []).some((row) => row.memory_id === m.id)).length,
     tombstonesRetained: t.tombstones?.length ?? 0,
   };
 }
@@ -211,6 +225,7 @@ function renderReadable(base, extras, mode) {
     `- 格式：\`${H416_ARCHIVE_FORMAT}\` / schema v${H416_ARCHIVE_SCHEMA_VERSION}`,
     `- 模式：${mode === 'share' ? '分享（默认隐去私人定位，不可用于完整重建）' : '完整备份（可在干净目标重建）'}`,
     `- 范围：${mode === 'share' ? '已隐去工作区/会话等私人定位' : '一个工作区'}`,
+    `- 归属：${mode === 'share' ? '分享版已隐去 owner、渠道/会话与来源对话，且不携带授权绑定' : '机器 JSON 的 memoryOwnership 表与 manifest.attribution 保存版本化归属与来源；导入时按目标宿主映射恢复，无法确认时保持未归属'}`,
     `- 导出时间：${base.exportedAt}`,
     `- 记忆条数：${memories.length}；墓碑：${t.tombstones?.length ?? 0}；来源：${(t.sources ?? []).length}`,
     '- 校验摘要、字段说明、机器可读表与缺失项见同名机器 JSON；本文件可只用普通文本阅读器查看。',
@@ -318,13 +333,19 @@ export function createPortableArchive({ store, workspaceId, mode = 'backup', now
   const extension = ext ?? createHMemory416({ store, now });
   const base = basePackageForScope(store, workspaceId);
   const rawExtras = extension.exportExtras(workspaceId);
+  // Memory ids and ownership are read before any redaction so the manifest can
+  // describe how many memories are attributed and how many stay unowned.
+  const exportedMemories = base.tables.memories ?? [];
+  const exportedOwnership = base.tables.memoryOwnership ?? [];
+  const attributedMemoryIds = new Set(exportedOwnership.map((row) => row.memory_id));
+  const unownedMemoryCount = exportedMemories.filter((memory) => !attributedMemoryIds.has(memory.id)).length;
   let baseForArchive = clone(base);
   let extras = clone(rawExtras);
   if (mode === 'share') {
     baseForArchive = {
       ...baseForArchive, scopeId: 'shared-scope', dbId: '[redacted]',
       tables: Object.fromEntries(Object.entries(baseForArchive.tables).map(([name, rows]) => [name,
-        name === 'grants' ? [] : (rows ?? []).map((row) => redactRow(row, 'share'))])),
+        name === 'grants' || name === 'memoryOwnership' ? [] : (rows ?? []).map((row) => redactRow(row, 'share'))])),
     };
     extras = Object.fromEntries(Object.entries(extras).map(([name, rows]) => [name, (rows ?? []).map((row) => redactRow(row, 'share'))]));
   }
@@ -332,12 +353,22 @@ export function createPortableArchive({ store, workspaceId, mode = 'backup', now
     format: H416_ARCHIVE_FORMAT, schemaVersion: H416_ARCHIVE_SCHEMA_VERSION,
     archiveId: crypto.randomUUID(), exportedAt: new Date(nowMs).toISOString(), scopeId: mode === 'share' ? 'shared-scope' : workspaceId,
     generator: { name: 'Soulheart', version: '4.16.0', p000: 'Q600' }, mode,
-    privacy: { mode, redactLocators: mode === 'share', fieldsRedactedInShareMode: mode === 'share' ? ['workspace/scope/session ids', 'source/origin locators', 'actor/creator identifiers', 'audience labels', 'complete legacy raw record'] : [] },
+    privacy: {
+      mode, redactLocators: mode === 'share',
+      ownership: mode === 'share' ? 'redacted' : 'included-versioned',
+      grantBindings: 'never-included',
+      fieldsRedactedInShareMode: mode === 'share' ? [
+        'workspace/scope/session ids', 'source/origin locators', 'actor/creator identifiers', 'audience labels',
+        'complete legacy raw record', 'owner identifiers', 'ownership source conversation', 'grant rows and grant bindings',
+      ] : [],
+    },
     fieldDocs: FIELD_DOCS,
     limitations: [
       'This is a snapshot, not a live replication service; it cannot remove copies already exported elsewhere.',
       'The snapshot cannot know deletions or corrections that happen after export.',
       'Rebuild never restores grants, takeover state, preauthorization or autonomy policy.',
+      'Portable archives carry versioned ownership attribution for same-workspace round trips; imports never copy grant bindings and never restore active grants.',
+      'Share exports strip owner, channel/session and source-conversation attribution; an archive without attribution metadata imports ownership as unknown and those records stay owner-review only.',
       'No model, network, DSH Host or old plugin is required to read this archive; reconstructing H requires compatible Soulheart 4.16 offline code.',
       'P000 is an ongoing user right to keep/read/migrate/rebuild shared experiences, not a promise of permanent format compatibility or model-persona reproduction.',
     ],
@@ -345,8 +376,21 @@ export function createPortableArchive({ store, workspaceId, mode = 'backup', now
   };
   archive.manifest = {
     snapshotOnly: true, authorizationRestored: false, rebuildable: mode === 'backup',
+    classification: {
+      archiveKind: mode === 'share' ? 'share-export' : 'portable-archive',
+      wholeDatabaseBackup: false,
+      ownership: mode === 'share' ? 'redacted' : 'included-versioned',
+      grantBindingsIncluded: false,
+      note: 'This is a portable archive snapshot, not a raw whole-database copy. Whole-database snapshots use the base H export package (exportKind=whole-db-backup); share exports are redacted and are never rebuilt.',
+    },
+    attribution: mode === 'share'
+      ? { version: H419_ATTRIBUTION_VERSION, mode: 'share', redacted: true, ownershipRows: 0, owners: null, unownedMemories: null }
+      : { version: H419_ATTRIBUTION_VERSION, mode: 'backup', redacted: false, ownershipRows: exportedOwnership.length,
+        owners: new Set(exportedOwnership.map((row) => row.owner_id)).size, unownedMemories: unownedMemoryCount },
     counts: countArchive(archive), missing: missingSummary(archive), fields: FIELD_DOCS,
     versionEvolution: { schemaVersion: 1, support: 'unknown versions are rejected; no partial data is written by rebuild',
+      attributionVersion: H419_ATTRIBUTION_VERSION,
+      attributionSupport: 'archives without manifest.attribution are accepted and import ownership as unknown/unassigned; share exports never carry ownership rows',
       p000Tracking: 'Q600 is a long-term owner decision; this candidate covers its first acceptance step (offline reading, clean rebuild, field-level difference). Review records are kept outside the npm package.' },
   };
   archive.readable = { language: 'zh-CN', format: 'markdown-plain-text', markdown: renderReadable(baseForArchive, extras, mode) };
@@ -361,6 +405,12 @@ export function portableArchiveSummary(archive) {
     exportedAt: archive.exportedAt, scopeId: archive.scopeId, mode: archive.mode,
     rebuildable: archive.mode === 'backup', counts: archive.manifest?.counts ?? countArchive(archive),
     missing: archive.manifest?.missing ?? null, checksum: archive.checksum?.value ?? null,
+    attribution: isRecord(archive.manifest?.attribution)
+      ? { version: archive.manifest.attribution.version ?? null, known: true,
+        redacted: archive.manifest.attribution.redacted === true,
+        ownershipRows: archive.manifest.attribution.ownershipRows ?? null,
+        owners: archive.manifest.attribution.owners ?? null }
+      : { version: null, known: false, redacted: null, ownershipRows: null, owners: null },
     fieldsDocumented: Array.isArray(archive.fieldDocs) ? archive.fieldDocs.length : 0,
     readableBytes: typeof archive.readable?.markdown === 'string' ? Buffer.byteLength(archive.readable.markdown, 'utf8') : 0,
     limitations: archive.limitations ?? [],
@@ -384,7 +434,7 @@ export function validatePortableArchive(archive) {
     if (!hasString(archive.package.tables[name], name)) return fail('invalid-package-table', { table: name });
   }
   for (const name of ['referenceSources', 'persons', 'personNames', 'utteranceEvents', 'claims', 'claimRoles',
-    'memoryDerivations', 'identityBindings']) {
+    'memoryDerivations', 'identityBindings', 'memoryOwnership']) {
     if (archive.package.tables[name] !== undefined && !hasString(archive.package.tables[name], name)) return fail('invalid-package-table', { table: name });
   }
   for (const name of FIDELITY_EXTRA_TABLES) {
@@ -416,6 +466,52 @@ export function validatePortableArchive(archive) {
   for (const row of archive.extensions.weights) if (!ids.has(row.memory_id)) return fail('archive-orphan-weight', { memoryId: row.memory_id });
   if (archive.mode === 'backup') {
     for (const row of archive.extensions.legacyMeta ?? []) if (row.memory_id && !ids.has(row.memory_id)) return fail('archive-orphan-legacy-meta', { memoryId: row.memory_id });
+  }
+  const attribution = archive.manifest.attribution;
+  const ownershipRows = archive.package.tables.memoryOwnership;
+  if (archive.mode === 'share') {
+    if (Array.isArray(ownershipRows) && ownershipRows.length > 0) return fail('share-ownership-not-redacted');
+    if (attribution !== undefined) {
+      if (!isRecord(attribution) || attribution.version !== H419_ATTRIBUTION_VERSION) {
+        return fail('unsupported-attribution-version', { version: attribution?.version ?? null, supported: [H419_ATTRIBUTION_VERSION] });
+      }
+      if (attribution.mode !== 'share' || attribution.redacted !== true || attribution.ownershipRows !== 0 || attribution.owners !== null
+        || attribution.unownedMemories !== null) return fail('share-attribution-not-redacted');
+    }
+  } else if (attribution !== undefined) {
+    if (!isRecord(attribution) || attribution.version !== H419_ATTRIBUTION_VERSION) {
+      return fail('unsupported-attribution-version', { version: attribution?.version ?? null, supported: [H419_ATTRIBUTION_VERSION] });
+    }
+    if (attribution.mode !== 'backup' || attribution.redacted === true) return fail('archive-attribution-mode-mismatch');
+    if (!Array.isArray(ownershipRows)) return fail('archive-attribution-missing');
+    const seenOwnership = new Set();
+    for (const row of ownershipRows) {
+      if (!isRecord(row) || typeof row.memory_id !== 'string' || !ids.has(row.memory_id)) {
+        return fail('archive-orphan-ownership', { memoryId: row?.memory_id ?? null });
+      }
+      if (seenOwnership.has(row.memory_id)) return fail('duplicate-archive-ownership', { memoryId: row.memory_id });
+      seenOwnership.add(row.memory_id);
+      if (row.workspace_id !== archive.scopeId) return fail('archive-cross-scope-ownership', { memoryId: row.memory_id });
+      if (typeof row.owner_id !== 'string' || !row.owner_id || typeof row.assigned_at !== 'string' || !row.assigned_at
+        || typeof row.assigned_by !== 'string' || !row.assigned_by) return fail('invalid-archive-ownership', { memoryId: row.memory_id });
+      if (row.source_conversation_json !== null && row.source_conversation_json !== undefined) {
+        try { if (!isRecord(JSON.parse(row.source_conversation_json))) return fail('invalid-archive-ownership-source', { memoryId: row.memory_id }); }
+        catch { return fail('invalid-archive-ownership-source', { memoryId: row.memory_id }); }
+      }
+      if (row.source_audience_json !== null && row.source_audience_json !== undefined) {
+        try { if (!Array.isArray(JSON.parse(row.source_audience_json))) return fail('invalid-archive-ownership-audience', { memoryId: row.memory_id }); }
+        catch { return fail('invalid-archive-ownership-audience', { memoryId: row.memory_id }); }
+      }
+    }
+    const owners = new Set(ownershipRows.map((row) => row.owner_id)).size;
+    const unownedMemories = archive.package.tables.memories.filter((memory) => !seenOwnership.has(memory.id)).length;
+    if (attribution.ownershipRows !== ownershipRows.length || attribution.owners !== owners
+      || attribution.unownedMemories !== unownedMemories) {
+      return fail('archive-attribution-count-mismatch', { declared: attribution,
+        actual: { ownershipRows: ownershipRows.length, owners, unownedMemories } });
+    }
+  } else if (Array.isArray(ownershipRows) && ownershipRows.length > 0) {
+    return fail('archive-attribution-undeclared');
   }
   return { ok: true, summary: portableArchiveSummary(archive) };
 }
@@ -482,6 +578,7 @@ function fidelityProjection(archive) {
     claimRoles,
     memoryDerivations: (t.memoryDerivations ?? []).filter((row) => row && aliveMemory(row.derived_memory_id)),
     identityBindings: (t.identityBindings ?? []).filter((binding) => binding && personIds.has(binding.person_id)),
+    memoryOwnership: (t.memoryOwnership ?? []).filter((row) => row && aliveMemory(row.memory_id)),
   };
   const survivesMemoryTombstone = (id) => !(id && tomb.memory.has(id));
   const ext = {
@@ -583,7 +680,78 @@ function importExtensions(store, archive) {
   return counts;
 }
 
-export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now() }) {
+/**
+ * Resolve captured ownership against the target environment.
+ *
+ * - No resolver: owner ids are preserved verbatim. This is the same-workspace
+ *   round trip; the result records that the mapping is preserved-unverified.
+ * - With a resolver the Host must explicitly map source owner ids. Unknown,
+ *   archived or missing owners, and two source owners that would collapse into
+ *   one target owner, leave those rows unassigned instead of matching by name
+ *   or guessing.
+ */
+function resolveOwnershipForImport(archive, resolveOwner) {
+  const attribution = archive.manifest?.attribution;
+  const known = Boolean(isRecord(attribution) && attribution.version === H419_ATTRIBUTION_VERSION
+    && attribution.mode === 'backup' && attribution.redacted !== true);
+  const rows = Array.isArray(archive.package.tables.memoryOwnership) ? archive.package.tables.memoryOwnership : [];
+  const tombstoned = new Set((archive.package.tables.tombstones ?? [])
+    .filter((row) => row.kind === 'memory').map((row) => row.object_id));
+  const survivingMemories = (archive.package.tables.memories ?? []).filter((memory) => memory && !tombstoned.has(memory.id));
+  const surviving = new Set(survivingMemories.map((memory) => memory.id));
+  const decisions = [];
+  let skippedTombstoned = 0;
+  const cached = new Map();
+  const resolveFor = (ownerId) => {
+    if (cached.has(ownerId)) return cached.get(ownerId);
+    let result;
+    if (typeof resolveOwner !== 'function') result = { ok: true, ownerId };
+    else {
+      let raw;
+      try {
+        raw = resolveOwner({
+          sourceOwnerId: ownerId, workspaceId: archive.scopeId, archiveId: archive.archiveId,
+        });
+      } catch { raw = null; }
+      if (!raw || raw.ok !== true) result = { ok: false, code: raw?.code ?? 'owner-unresolved' };
+      else if (typeof raw.ownerId !== 'string' || !raw.ownerId) result = { ok: false, code: 'owner-unresolved' };
+      else if (raw.status !== undefined && raw.status !== 'active') result = { ok: false, code: `owner-${raw.status}` };
+      else result = { ok: true, ownerId: raw.ownerId };
+    }
+    cached.set(ownerId, result);
+    return result;
+  };
+  const pending = [];
+  for (const row of rows) {
+    if (!row || !surviving.has(row.memory_id)) { skippedTombstoned += 1; continue; }
+    const mapped = resolveFor(row.owner_id);
+    if (!mapped.ok) { decisions.push({ memoryId: row.memory_id, code: mapped.code }); continue; }
+    pending.push({ row, targetOwnerId: mapped.ownerId });
+  }
+  const sourceOwnersByTarget = new Map();
+  for (const item of pending) {
+    if (!sourceOwnersByTarget.has(item.targetOwnerId)) sourceOwnersByTarget.set(item.targetOwnerId, new Set());
+    sourceOwnersByTarget.get(item.targetOwnerId).add(item.row.owner_id);
+  }
+  const conflictingTargets = new Set();
+  for (const [target, sources] of sourceOwnersByTarget) if (sources.size > 1) conflictingTargets.add(target);
+  const imported = [];
+  for (const item of pending) {
+    if (conflictingTargets.has(item.targetOwnerId)) {
+      decisions.push({ memoryId: item.row.memory_id, code: 'owner-mapping-conflict' });
+      continue;
+    }
+    imported.push({ ...item.row, owner_id: item.targetOwnerId });
+  }
+  return {
+    known, rows: imported, decisions, skippedTombstoned,
+    unownedMemories: survivingMemories.length - imported.length,
+    mapping: !known && rows.length === 0 ? 'legacy-archive-unowned'
+      : (typeof resolveOwner === 'function' ? 'target-resolved' : 'preserved-unverified'),
+  };
+}
+
+export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(), resolveOwner = null }) {
   const valid = validatePortableArchive(archive);
   if (!valid.ok) return valid;
   if (archive.mode !== 'backup') return fail('redacted-archive-not-rebuildable', { mode: archive.mode,
@@ -591,12 +759,26 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
   if (typeof rootDir !== 'string' || !rootDir.trim()) return fail('target-directory-required');
   if (fs.existsSync(rootDir)) return fail('target-already-exists', { hint: 'Rebuild only into a brand-new directory; no existing data is overwritten.' });
   const resolved = path.resolve(rootDir);
+  const ownership = resolveOwnershipForImport(archive, resolveOwner);
+  const importTables = { ...archive.package.tables };
+  if (archive.package.tables.memoryOwnership !== undefined || ownership.rows.length > 0) {
+    importTables.memoryOwnership = ownership.rows;
+  }
+  const importPackage = { ...archive.package, tables: importTables };
+  const expectedArchive = { ...archive, package: importPackage };
   let store = null; let created = false;
   try {
     store = openHMemoryStore({ rootDir: resolved, now });
     created = true;
-    const importedBase = store.acceptImport(archive.package, { confirm: true, acknowledgeSnapshotRisk: true });
+    const importedBase = store.acceptImport(importPackage, { confirm: true, acknowledgeSnapshotRisk: true });
     if (!importedBase.ok) throw Object.assign(new Error(importedBase.code), { code: importedBase.code });
+    // Fail closed if an import ever produces reusable authorization. Grant
+    // rows are imported inactive by the base store, and grant bindings are
+    // never exported, so both counts must be zero/off at this point.
+    const bindingCount = store.db.prepare('SELECT COUNT(*) AS n FROM h419_grant_binding').get().n;
+    const activeGrantCount = store.db.prepare("SELECT COUNT(*) AS n FROM grants WHERE status='active'").get().n;
+    if (bindingCount !== 0) throw Object.assign(new Error('grant-bindings-imported'), { code: 'grant-bindings-imported' });
+    if (activeGrantCount !== 0) throw Object.assign(new Error('active-grant-imported'), { code: 'active-grant-imported' });
     const importedExtensions = importExtensions(store, archive);
     store.close(); store = null;
     const verifyStore = openHMemoryStore({ rootDir: resolved, now });
@@ -604,7 +786,12 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
       const ext = createHMemory416({ store: verifyStore, now });
       const actualResult = createPortableArchive({ store: verifyStore, workspaceId: archive.scopeId, mode: 'backup', now: now(), ext });
       if (!actualResult.ok) throw Object.assign(new Error(actualResult.code), { code: actualResult.code });
-      const diff = diffArchives(archive, actualResult.archive);
+      const actualAttribution = actualResult.archive.manifest?.attribution;
+      if (!isRecord(actualAttribution) || actualAttribution.version !== H419_ATTRIBUTION_VERSION
+        || actualAttribution.ownershipRows !== ownership.rows.length) {
+        throw Object.assign(new Error('rebuild-ownership-verification-failed'), { code: 'rebuild-ownership-verification-failed' });
+      }
+      const diff = diffArchives(expectedArchive, actualResult.archive);
       if (!diff.identical) {
         const verificationError = new Error('rebuild-verification-failed');
         verificationError.code = 'rebuild-verification-failed';
@@ -620,6 +807,13 @@ export function rebuildPortableArchive({ archive, rootDir, now = () => Date.now(
       return { ok: true, targetDirectory: resolved, dbFile: path.join(resolved, 'h-memory.sqlite'),
         archiveId: archive.archiveId, archiveSha256: archive.checksum.value, imported: { base: importedBase.imported, extensions: importedExtensions },
         authorizationRestored: false, grantsInactive: true, replay: false,
+        grantBindingsImported: 0,
+        ownership: {
+          version: H419_ATTRIBUTION_VERSION, known: ownership.known, mapping: ownership.mapping,
+          importedRows: ownership.rows.length, unassignedRows: ownership.decisions.length,
+          skippedTombstoned: ownership.skippedTombstoned, unownedMemories: ownership.unownedMemories,
+          decisions: ownership.decisions, resolverUsed: typeof resolveOwner === 'function',
+        },
         diff, verified: true, verifiedAt: new Date(now()).toISOString(), cleanup: null,
         limitations: archive.limitations };
     } finally { try { verifyStore.close(); } catch { /* ignore */ } }

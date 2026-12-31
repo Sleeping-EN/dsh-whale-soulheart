@@ -19,12 +19,15 @@ function withoutClientAuthority(value) {
   if (!isRecord(value)) return {};
   const blocked = new Set([
     'workspaceId', 'sessionId', 'contextAudience', 'scope', 'confirm', 'confirmedBy',
-    'approvedBy', 'actor', 'actorKind', 'decidedBy', 'owner', 'decision',
+    'approvedBy', 'actor', 'actorKind', 'decidedBy', 'owner', 'ownerId', 'ownerReview',
+    'decision',
   ]);
   return Object.fromEntries(Object.entries(value).filter(([key]) => !blocked.has(key)));
 }
 
-export function createSoulheartBdeTools({ dayPlan, dateOccasion, moodWorkspaces }) {
+export function createSoulheartBdeTools({
+  dayPlan, dateOccasion, moodWorkspaces, resolveOwner = null, requireOwner = false,
+}) {
   async function scopeFor(exec) {
     const session = exec?.agent?.session;
     if (!session || typeof session.id !== 'string' || !session.id) return failure('session-identity-required');
@@ -32,7 +35,22 @@ export function createSoulheartBdeTools({ dayPlan, dateOccasion, moodWorkspaces 
     try {
       const workspace = await moodWorkspaces.forSession(session);
       if (!workspace?.id) return failure('workspace-unavailable');
-      return { ok: true, scope: { workspaceId: workspace.id, sessionId: session.id, contextAudience: 'owner' }, sessionId: session.id };
+      const scope = { workspaceId: workspace.id, sessionId: session.id, contextAudience: 'owner' };
+      if (typeof resolveOwner === 'function') {
+        let resolved;
+        try { resolved = await resolveOwner({ workspaceId: workspace.id, sessionId: session.id }); }
+        catch { resolved = null; }
+        if (!resolved || resolved.ok !== true) {
+          return failure(typeof resolved?.code === 'string' && resolved.code ? resolved.code : 'owner-unresolved');
+        }
+        if (typeof resolved.individualId !== 'string' || !resolved.individualId.trim()) {
+          return failure('owner-required');
+        }
+        scope.ownerId = resolved.individualId.trim();
+      } else if (requireOwner === true) {
+        return failure('owner-resolver-unavailable');
+      }
+      return { ok: true, scope, sessionId: session.id };
     } catch { return failure('workspace-unavailable'); }
   }
   const safe = (work) => async (args, exec) => {

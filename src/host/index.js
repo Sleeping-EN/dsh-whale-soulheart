@@ -542,7 +542,10 @@ export function apply(ctx) {
       if (typeof individualConfigService?.individualForSession !== 'function') return { ownerId: null };
       const resolved = individualConfigService.individualForSession(sessionId);
       if (!resolved?.ok || resolved.workspaceId !== workspaceId) return { ownerId: null };
-      return { ownerId: resolved.individualId };
+      return {
+        ownerId: resolved.individualId,
+        ownerBindingRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+      };
     } catch { return { ownerId: null }; }
   }
   async function resolveDiaryScope(request) {
@@ -573,6 +576,7 @@ export function apply(ctx) {
         scope: {
           workspaceId: resolved.workspaceId, sessionId: resolved.sessionId, contextAudience: contextAudience.trim(),
           ownerId: ownerIdForDiaryScope(resolved.workspaceId, resolved.sessionId).ownerId,
+          ownerBindingRevision: ownerIdForDiaryScope(resolved.workspaceId, resolved.sessionId).ownerBindingRevision,
           ownerReview: request.ownerReview === true,
           ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
         },
@@ -598,6 +602,7 @@ export function apply(ctx) {
       scope: {
         workspaceId: canonicalWorkspaceId, sessionId, contextAudience: contextAudience.trim(),
         ownerId: ownerIdForDiaryScope(canonicalWorkspaceId, sessionId).ownerId,
+        ownerBindingRevision: ownerIdForDiaryScope(canonicalWorkspaceId, sessionId).ownerBindingRevision,
         ownerReview: request.ownerReview === true,
         ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
       },
@@ -659,6 +664,9 @@ export function apply(ctx) {
           : { ok: false, code: 'owner-resolver-unavailable' };
         if (!owner?.ok) return { ok: false, code: owner?.code ?? 'owner-unresolved' };
         if (owner.individualId !== scope.ownerId) return { ok: false, code: 'owner-changed' };
+        if (Number.isInteger(scope.ownerBindingRevision) && owner.channelRevision !== scope.ownerBindingRevision) {
+          return { ok: false, code: 'binding-changed' };
+        }
       }
       return { ok: true, bindingRevision: 1 };
     },
@@ -674,9 +682,12 @@ export function apply(ctx) {
     now: () => Date.now(),
     timerTimeout,
     invokeModel: autonomyModelInvoke,
-    writeDiaryEntry: async ({ policy, decision, atUtcMs }) => {
+    resolveOwner: resolveOwnerForC,
+    writeDiaryEntry: async ({ policy, ownerId, decision, atUtcMs }) => {
       const diary = decision?.diary;
       if (!diary || typeof diary !== 'object' || typeof diary.body !== 'string' || !diary.body.trim()) return { ok: false, code: 'invalid-diary-write' };
+      const resolvedOwnerId = typeof policy?.ownerId === 'string' && policy.ownerId ? policy.ownerId : null;
+      if (!resolvedOwnerId || (ownerId !== undefined && ownerId !== resolvedOwnerId)) return { ok: false, code: 'owner-required' };
       let guard = null;
       try {
         if (typeof authorizationGuard === 'function') {
@@ -690,6 +701,7 @@ export function apply(ctx) {
       const perspective = F_DIARY_PERSPECTIVES.includes(diary.perspective) ? diary.perspective : 'observation';
       const preview = fDiaryService.previewAction('add', {
         contextAudience: policy.audience, workspaceId: policy.workspaceId, sessionId: policy.sessionId,
+        ownerId: resolvedOwnerId,
         author: 'agent', perspective, body: diary.body, occurredAt: new Date(atUtcMs).toISOString(), sourceKind: 'autonomous',
       });
       if (!preview.ok) return preview;
@@ -697,12 +709,13 @@ export function apply(ctx) {
         previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
       });
       await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: applied.ok ? 'executed' : 'failed', reasonCode: applied.ok ? null : (applied.code ?? null) });
+      if (applied.ok && applied.entry?.ownerId !== resolvedOwnerId) return { ok: false, code: 'owner-mismatch' };
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
     buildContext: async ({ audience, candidates, policy }) => {
       let diary = [];
       if (candidates.includes('diary-review')) {
-        const view = fDiaryService.view({ workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: audience });
+        const view = fDiaryService.view({ workspaceId: policy.workspaceId, sessionId: policy.sessionId, contextAudience: audience, ownerId: policy.ownerId ?? null });
         diary = view.ok ? view.entries.map((entry) => ({ id: entry.id, perspective: entry.perspective, body: entry.body, audience: entry.audience })) : [];
       }
       return { audience, candidates, diary };
@@ -721,6 +734,7 @@ export function apply(ctx) {
     statePath: path.join(changeHistoryDir, 'g-proactive.json'),
     now: () => Date.now(),
     ordinaryArbiter: gOrdinaryArbiter,
+    resolveOwner: (scope) => resolvePersonaOwner(scope),
     listTimedReviewEvents: (scope) => fDiaryService.timedReviewEvents(scope),
     listDateReminderEvents: (scope) => {
       if (!dateOccasionService) return { ok: false, code: 'dates-service-unavailable', events: [] };
@@ -773,12 +787,13 @@ export function apply(ctx) {
   autonomousLifeService = createAutonomousLifeService({
     statePath: path.join(changeHistoryDir, 'autonomous-life.json'),
     now: () => Date.now(),
+    resolveOwner: (scope) => resolvePersonaOwner(scope),
     getRoutine: async () => routineService.viewState(),
     readAgentMood: async (scope) => readCMoodStateForHeartbeat(scope?.sessionId),
     readContextSummary: async (scope, which) => {
       let memory = null; let persona = null;
       if (which?.memory) {
-        try { const view = hMemoryService.view({ workspaceId: scope.workspaceId }); memory = { available: view?.ok === true, count: view?.summary?.count ?? null }; } catch { memory = { available: false }; }
+        try { const view = hMemoryService.view({ workspaceId: scope.workspaceId, ...(scope.ownerId ? { ownerId: scope.ownerId } : {}) }); memory = { available: view?.ok === true, count: view?.summary?.count ?? null }; } catch { memory = { available: false }; }
       }
       if (which?.persona) {
         try { const view = await personaService.summary(); persona = { available: view?.ok === true, preferenceCount: view?.preferenceCount ?? null }; } catch { persona = { available: false }; }
@@ -787,6 +802,7 @@ export function apply(ctx) {
     },
     listLearningDirections: async (scope) => jKnowledgeService.learningList({
       workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+      ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
     }),
     runLearning: async (scope, { directionId, eventId, canCommit }) => {
       let guard = null;
@@ -801,16 +817,19 @@ export function apply(ctx) {
       } catch { return { ok: false, code: 'authorization-guard-failed' }; }
       const result = jKnowledgeService.learningRun({
         workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+        ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
       }, { directionId, trigger: 'autonomous-life', eventId, canCommit });
       await recordCenterExecution(guard, { module: 'J', action: 'j.learning.run', result: result?.ok ? 'executed' : 'failed', reasonCode: result?.ok ? null : (result?.code ?? null) });
       return result;
     },
     readDiary: async (scope) => fDiaryService.view({
       workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      ownerId: scope.ownerId ?? null,
     }),
     validateShare: async (scope, item) => {
       const notes = jKnowledgeService.learningNotes({
         workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'j-autonomous-life',
+        ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
       });
       if (!notes?.ok) return notes ?? { ok: false, code: 'j-learning-note-check-failed' };
       const note = (notes.items ?? []).find((entry) => entry.id === item.noteId);
@@ -848,6 +867,7 @@ export function apply(ctx) {
       }
     },
     commitDiaryDraft: async (scope, draft) => {
+      if (!scope?.ownerId) return { ok: false, code: 'owner-required' };
       let guard = null;
       try {
         if (typeof authorizationGuard === 'function') {
@@ -860,6 +880,7 @@ export function apply(ctx) {
       } catch { return { ok: false, code: 'authorization-guard-failed' }; }
       const preview = fDiaryService.previewAction('add', {
         contextAudience: scope.contextAudience, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
+        ownerId: scope.ownerId,
         author: draft.author === 'agent' ? 'agent' : 'user', perspective: draft.perspective ?? 'observation',
         body: draft.body, occurredAt: new Date(draft.atUtcMs).toISOString(), sourceKind: 'autonomous',
       });
@@ -868,11 +889,13 @@ export function apply(ctx) {
         previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
       });
       await recordCenterExecution(guard, { module: 'F', action: 'f.diary.autonomous-write', result: applied.ok ? 'executed' : 'failed', reasonCode: applied.ok ? null : (applied.code ?? null) });
+      if (applied.ok && applied.entry?.ownerId !== scope.ownerId) return { ok: false, code: 'owner-mismatch' };
       return applied.ok ? { ok: true, entry: applied.entry } : applied;
     },
   });
   sleepDreamService = createSleepDreamService({
     statePath: path.join(changeHistoryDir, 'sleep-dream-state.json'),
+    ownerIsolation: true,
     readRoutine: async () => routineService.viewState(),
     readLifeDreams: async (scope) => autonomousLifeService.dreamsForReview(scope),
     readLegacy: async () => dataService.snapshot(),
@@ -935,6 +958,7 @@ export function apply(ctx) {
   gContactService = createGContactService({
     statePath: path.join(changeHistoryDir, 'g-contact.json'),
     now: () => Date.now(),
+    resolveOwner: (scope) => resolvePersonaOwner(scope),
     ordinaryArbiter: gOrdinaryArbiter,
     channelRegistry: contactChannelRegistry,
     verifyScope: verifyProactiveScope,
@@ -978,6 +1002,7 @@ export function apply(ctx) {
           if (typeof noteId !== 'string' || !noteId) return { ok: false, code: 'j-note-ref-required' };
           const notes = jKnowledgeService.learningNotes({
             workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'g-contact-share',
+            ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
           }, { directionId: typeof input.directionId === 'string' ? input.directionId : null });
           if (!notes?.ok) return { ok: false, code: notes?.code ?? 'j-source-unavailable' };
           const note = (notes.items ?? []).find((item) => item.id === noteId);
@@ -999,6 +1024,7 @@ export function apply(ctx) {
           const input = contactSourceRef(ref);
           const notes = jKnowledgeService.learningNotes({
             workspaceId: scope.workspaceId, contextAudience: 'owner', purpose: 'g-contact-share',
+            ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
           }, { directionId: typeof input.directionId === 'string' ? input.directionId : null });
           if (!notes?.ok) return { ok: false, code: notes?.code ?? 'j-source-unavailable', status: 'unavailable' };
           const note = (notes.items ?? []).find((item) => item.id === input.id);
@@ -1106,16 +1132,18 @@ export function apply(ctx) {
     now: () => Date.now(),
     verifyScope: verifyProactiveScope,
   });
-  async function continuityReferenceCandidates({ workspaceId, sessionId, contextAudience, modules }) {
+  async function continuityReferenceCandidates({ workspaceId, sessionId, contextAudience, modules, ownerId }) {
     const items = [];
     try {
-      const continuityOwner = typeof resolveOwnerForC === 'function'
-        ? await resolveOwnerForC({ workspaceId, sessionId })
-        : { ok: false };
+      let continuityOwnerId = typeof ownerId === 'string' && ownerId ? ownerId : null;
+      if (!continuityOwnerId && typeof resolveOwnerForC === 'function') {
+        const continuityOwner = await resolveOwnerForC({ workspaceId, sessionId });
+        if (continuityOwner?.ok) continuityOwnerId = continuityOwner.individualId;
+      }
+      if (!continuityOwnerId) return { ok: false, code: 'owner-required' };
       if (modules.includes('F')) {
         const view = fDiaryService.view({
-          workspaceId, sessionId, contextAudience,
-          ...(continuityOwner?.ok ? { ownerId: continuityOwner.individualId } : {}),
+          workspaceId, sessionId, contextAudience, ownerId: continuityOwnerId,
         });
         if (view?.ok) {
           for (const entry of (view.entries ?? []).slice(-200)) {
@@ -1123,12 +1151,16 @@ export function apply(ctx) {
               module: 'F', id: entry.id, label: `F 日记 ${String(entry.occurredAt ?? '').slice(0, 10) || entry.id}`,
               kind: 'diary-entry', subject: entry.author === 'agent' ? 'agent' : 'user',
               occurredAt: entry.occurredAt ?? 'unknown', available: true, content: entry.body,
+              ownerId: continuityOwnerId,
             });
           }
         }
       }
       if (contextAudience === 'owner' && modules.includes('J')) {
-        const notes = jKnowledgeService.learningNotes({ workspaceId, sessionId, contextAudience: 'owner', purpose: 'continuity-reference' });
+        const notes = jKnowledgeService.learningNotes({
+          workspaceId, sessionId, contextAudience: 'owner', purpose: 'continuity-reference',
+          ownerId: continuityOwnerId,
+        });
         if (notes?.ok) {
           for (const note of (notes.items ?? []).slice(0, 200)) {
             if (note.status !== 'active' || note.invalidated === true || typeof note.content !== 'string') continue;
@@ -1136,6 +1168,7 @@ export function apply(ctx) {
               module: 'J', id: note.id, label: note.title || `J 学习笔记 ${note.id}`,
               kind: 'learning-note', subject: note.authorKind === 'user' ? 'user' : 'agent',
               occurredAt: note.updatedAt ?? note.createdAt ?? 'unknown', available: true, content: note.content,
+              ownerId: continuityOwnerId,
             });
           }
         }
@@ -1143,7 +1176,7 @@ export function apply(ctx) {
       if (contextAudience === 'owner' && modules.includes('C')) {
         const workspace = await cMoodWorkspaces.getById(workspaceId);
         if (workspace) {
-          const view = await cMoodService.view(workspace, { ownerId: continuityOwner?.ok ? continuityOwner.individualId : null });
+          const view = await cMoodService.view(workspace, { ownerId: continuityOwnerId });
           if (view?.ok) {
             if (view.user?.status === 'ok') {
               const latest = (view.user.records ?? []).find((record) => typeof record.occurred_date === 'string');
@@ -1151,6 +1184,7 @@ export function apply(ctx) {
                 module: 'C', id: 'user-mood-ledger', label: 'C 用户心情账本状态', kind: 'c-user-state', subject: 'user',
                 occurredAt: latest?.occurred_date ?? 'unknown', available: true,
                 content: JSON.stringify({ status: view.user.status, records: view.user.records ?? [] }),
+                ownerId: continuityOwnerId,
               });
             }
             if (view.agent?.status === 'ok') {
@@ -1158,13 +1192,17 @@ export function apply(ctx) {
                 module: 'C', id: 'agent-simulated-state', label: 'C Agent 模拟状态', kind: 'c-agent-state', subject: 'agent',
                 occurredAt: 'unknown', available: true,
                 content: JSON.stringify({ status: view.agent.status, enabled: view.agent.enabled === true, derived: view.agent.derived ?? null }),
+                ownerId: continuityOwnerId,
               });
             }
           }
         }
       }
       if (contextAudience === 'owner' && modules.includes('life')) {
-        const view = autonomousLifeService.viewState({ workspaceId, sessionId, contextAudience: 'owner' });
+        const view = autonomousLifeService.viewState({
+          workspaceId, sessionId, contextAudience: 'owner',
+          ownerId: continuityOwnerId,
+        });
         if (view?.ok) {
           for (const entry of (view.recent ?? []).slice(-30)) {
             items.push({
@@ -1172,6 +1210,7 @@ export function apply(ctx) {
               kind: 'life-activity', subject: 'agent',
               occurredAt: Number.isFinite(entry.atUtcMs) ? new Date(entry.atUtcMs).toISOString() : 'unknown', available: true,
               content: JSON.stringify({ kind: entry.kind, outcome: entry.outcome, reason: entry.reason ?? null, status: entry.status, acted: entry.acted === true }),
+              ownerId: continuityOwnerId,
             });
           }
           for (const dream of (view.dreams ?? []).slice(-20)) {
@@ -1180,6 +1219,7 @@ export function apply(ctx) {
               kind: 'life-simulated-dream', subject: 'agent',
               occurredAt: Number.isFinite(dream.atUtcMs) ? new Date(dream.atUtcMs).toISOString() : 'unknown', available: true,
               content: JSON.stringify({ simulated: true, kind: dream.kind ?? 'dream', text: dream.text ?? dream.summary ?? null }),
+              ownerId: continuityOwnerId,
             });
           }
         }
@@ -1187,10 +1227,35 @@ export function apply(ctx) {
     } catch { return { ok: false, code: 'module-reference-read-failed' }; }
     return { ok: true, items };
   }
+  const resolveContinuityOwnerBinding = async (scope = {}) => {
+    const resolved = await resolveDiaryScope({
+      workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      ...(scope.bindingRevision !== undefined ? { bindingRevision: scope.bindingRevision } : {}),
+      ...(scope.viewId ? { viewId: scope.viewId } : {}),
+      ...(Number.isInteger(scope.viewRevision) ? { viewRevision: scope.viewRevision } : {}),
+    });
+    if (!resolved?.ok) return { ok: false, code: resolved?.code ?? 'owner-binding-unavailable' };
+    const ownerId = resolved.scope?.ownerId ?? null;
+    if (!ownerId) return { ok: false, code: 'persona-owner-unresolved' };
+    const owner = await resolvePersonaOwner({
+      workspaceId: resolved.scope.workspaceId, sessionId: resolved.scope.sessionId,
+      contextAudience: resolved.scope.contextAudience,
+    });
+    if (!owner?.ok) return { ok: false, code: owner?.code ?? 'persona-owner-unresolved' };
+    if (owner.individualId !== ownerId) return { ok: false, code: 'persona-owner-changed' };
+    return {
+      ok: true, ownerId, bindingRevision: resolved.bindingRevision,
+      workspaceId: resolved.scope.workspaceId, sessionId: resolved.scope.sessionId,
+      contextAudience: resolved.scope.contextAudience,
+      channelKey: owner.channelKey, channelId: owner.channelId ?? null, channelRevision: owner.channelRevision ?? null,
+    };
+  };
   const continuityService = createContinuityService({
     statePath: path.join(changeHistoryDir, 'continuity-state.json'),
     persona: personaService, hMemory: hMemoryService,
     resolvePersonaOwner,
+    ownerIsolation: true,
+    resolveOwnerBinding: resolveContinuityOwnerBinding,
     readReferences: continuityReferenceCandidates,
     getProvidedAdapters: async () => {
       try {
@@ -1454,7 +1519,10 @@ export function apply(ctx) {
         return { ok: true, present: settings || channels.length > 0, settings, overrides: channels.length, templatesReferencing };
       },
       probeSessionRecords: async ({ workspaceId, sessionId }) => {
-        const scope = { workspaceId, sessionId, contextAudience: 'owner', ownerReview: true };
+        const scope = {
+          workspaceId, sessionId, contextAudience: 'owner', ownerReview: true,
+          ownerId: ownerIdForDiaryScope(workspaceId, sessionId).ownerId,
+        };
         const modules = [];
         const errors = [];
         try {
@@ -1676,12 +1744,18 @@ export function apply(ctx) {
       jKnowledgeSummary = jView.ok ? { ok: true, summary: jView.summary, policy: jView.policy } : jView;
     } catch { jKnowledgeSummary = { ok: false, code: 'j-view-unavailable' }; }
   }
-  const autonomousLife = autonomousLifeService.viewState(diaryContext ? { ...diaryContext, contextAudience: 'owner' } : null);
+  const autonomousLife = autonomousLifeService.viewState(diaryContext ? {
+    ...diaryContext, contextAudience: 'owner',
+    ownerId: ownerIdForDiaryScope(diaryContext.workspaceId, diaryContext.sessionId).ownerId,
+  } : null);
       let sleepSummary = { ok: false, code: 'scope-unavailable' };
       let dayPlanSummary = { ok: false, code: 'scope-unavailable' };
       let datesSummary = { ok: false, code: 'scope-unavailable' };
       if (diaryContext) {
-        const bdeScope = { ...diaryContext, contextAudience: 'owner' };
+        const bdeScope = {
+          ...diaryContext, contextAudience: 'owner', ownerReview: true,
+          ownerId: ownerIdForDiaryScope(diaryContext.workspaceId, diaryContext.sessionId).ownerId,
+        };
         try {
           const sleepView = await sleepDreamService.view(bdeScope);
           if (sleepView?.ok) {
@@ -1744,8 +1818,12 @@ export function apply(ctx) {
       });
       let continuitySummary = { ok: false, code: 'scope-unavailable' };
       try {
-        const summaryWorkspaceId = workspaceScope?.workspaceId ?? diaryContext?.workspaceId ?? null;
-        if (summaryWorkspaceId) continuitySummary = await continuityService.summary({ workspaceId: summaryWorkspaceId });
+        if (diaryContext) {
+          continuitySummary = await continuityService.summary({
+            ...diaryContext, contextAudience: 'owner',
+            ownerId: ownerIdForDiaryScope(diaryContext.workspaceId, diaryContext.sessionId).ownerId,
+          });
+        }
         else continuitySummary = { ok: false, code: 'scope-unavailable' };
       } catch { continuitySummary = { ok: false, code: 'continuity-summary-unavailable' }; }
       let uiPreferences = null;
@@ -1915,6 +1993,7 @@ export function apply(ctx) {
     scope.effect(() => () => disposeConsoleViewTools(), 'soulheart.console-view-tools');
     const bdeTools = createSoulheartBdeTools({
       dayPlan: dayPlanService, dateOccasion: dateOccasionService, moodWorkspaces: cMoodWorkspaces,
+      resolveOwner: resolvePersonaOwner, requireOwner: true,
     });
     const disposeBdeTools = bdeTools.register(toolTarget);
     scope.effect(() => () => disposeBdeTools(), 'soulheart.bde-tools');

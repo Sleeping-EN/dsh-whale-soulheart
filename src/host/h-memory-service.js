@@ -104,6 +104,79 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (current.size === 0) return { ok: false, code: 'empty-audience-intersection' };
     return { ok: true, audiences: [...current].sort() };
   }
+  function ownershipGateOn() {
+    return Boolean(h416 && typeof h416.agentGateEnabled === 'function' && h416.agentGateEnabled());
+  }
+  function ownershipInfo(memoryId) {
+    if (!h416 || typeof h416.ownershipOf !== 'function') return null;
+    try { return h416.ownershipOf(memoryId); } catch { return null; }
+  }
+  function liveOwnerBinding(scope, workspaceId) {
+    const ownerId = typeof scope?.ownerId === 'string' && scope.ownerId ? scope.ownerId : null;
+    if (!ownershipGateOn()) return { ok: true, gate: false, ownerId, binding: null };
+    if (!ownerId) return fail('owner-required');
+    if (typeof scope?.sessionId !== 'string' || !scope.sessionId) return fail('owner-session-required');
+    let resolved;
+    try { resolved = resolveBinding(scope.sessionId); } catch { resolved = null; }
+    if (!resolved || resolved.ok !== true) return fail(resolved?.code ?? 'owner-unresolved');
+    const b = resolved.binding ?? resolved;
+    if (!b || typeof b.ownerId !== 'string' || !b.ownerId || typeof b.workspaceId !== 'string'
+      || typeof b.sessionId !== 'string' || b.sessionId !== scope.sessionId
+      || typeof b.channelKey !== 'string' || !b.channelKey) return fail('owner-binding-invalid');
+    if (b.workspaceId !== workspaceId) return fail('workspace-mismatch');
+    if (b.ownerId !== ownerId) return fail('persona-owner-changed');
+    if (!Number.isInteger(b.channelRevision)) return fail('binding-generation-required');
+    if (Number.isInteger(scope?.ownerBindingRevision) && scope.ownerBindingRevision !== b.channelRevision) {
+      return fail('binding-changed');
+    }
+    return {
+      ok: true, gate: true, ownerId,
+      binding: {
+        ownerId: b.ownerId, workspaceId: b.workspaceId, sessionId: b.sessionId,
+        channelKey: b.channelKey, channelId: b.channelId ?? null, channelRevision: b.channelRevision,
+      },
+    };
+  }
+  function ownedForScope(memoryId, scope, workspaceId) {
+    if (!ownershipGateOn()) return true;
+    const ownerId = typeof scope?.ownerId === 'string' && scope.ownerId ? scope.ownerId : null;
+    const ownership = ownershipInfo(memoryId);
+    return Boolean(ownerId && ownership && ownership.workspaceId === workspaceId && ownership.ownerId === ownerId);
+  }
+  /**
+   * 4.19 fail-closed source audit for synthesis and explicit derivations.
+   * When per-individual ownership is enabled, every source must be active,
+   * have live evidence and carry ownership for the same workspace and fish as
+   * the caller. Unknown, mixed or revoked sources never reach a derivation.
+   */
+  function auditDerivationSource(scope, memory) {
+    const workspaceId = scopeIdOf(scope);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    if (memory.status !== 'active') return fail('source-not-active', { memoryId: memory.id, status: memory.status });
+    const derived = store.derivedStatus(memory.id);
+    if (derived.isDerived && derived.stale) return fail('source-stale-derived', { memoryId: memory.id, derivedStatus: derived });
+    const linkIds = new Set([...store.sourceLinkIds(memory.id), ...(memory.current_source_id ? [memory.current_source_id] : [])]);
+    const liveSourceIds = [];
+    for (const sourceId of linkIds) {
+      const source = store.sourceRow(sourceId);
+      if (!source || source.scope_id !== workspaceId || source.revoked_at || source.purged_at) continue;
+      liveSourceIds.push(sourceId);
+    }
+    if (liveSourceIds.length === 0) return fail('source-unavailable', { memoryId: memory.id });
+    let ownership = null;
+    if (ownershipGateOn()) {
+      ownership = ownershipInfo(memory.id);
+      if (!ownership) return fail('ownership-unknown', { memoryId: memory.id });
+      if (ownership.workspaceId !== workspaceId) return fail('ownership-mismatch', { memoryId: memory.id });
+      const ownerId = typeof scope?.ownerId === 'string' && scope.ownerId ? scope.ownerId : null;
+      if (!ownerId) return fail('owner-required', { memoryId: memory.id });
+      if (ownership.ownerId !== ownerId) return fail('owner-mismatch', { memoryId: memory.id });
+    }
+    return { ok: true, liveSourceIds, ownership };
+  }
+  function derivationAudienceAllows(sourceAudience, derivedAudiences) {
+    return derivedAudiences.every((label) => sourceAudience.includes('*') || sourceAudience.includes(label));
+  }
   function renderRecordFor(memory, structured, view = {}) {
     return renderPerspective({
       memoryId: memory?.id ?? null, content: memory?.content ?? '',
@@ -182,6 +255,39 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     if (!store.hasCapacity()) return fail('memory-capacity-full', { capacity: store.capacity });
     const audience = Array.isArray(input.audience)
       ? input.audience : [typeof scope?.contextAudience === 'string' && scope.contextAudience ? scope.contextAudience : '*'];
+    const candidateAudience = normalizeAudience(audience);
+    if (!candidateAudience.ok) return fail('invalid-audience');
+    if (ownershipGateOn() && typeof scope?.ownerId === 'string' && scope.ownerId
+      && typeof input.ownerId === 'string' && input.ownerId && input.ownerId !== scope.ownerId) {
+      return fail('owner-mismatch');
+    }
+    let derivationOwner = null;
+    let derivationSourceIds = [];
+    if (input.derivations !== undefined && input.derivations !== null) {
+      if (!Array.isArray(input.derivations)) return fail('invalid-derivations');
+      const seenDerivations = new Set();
+      for (const raw of input.derivations) {
+        if (!raw || typeof raw !== 'object' || typeof raw.sourceMemoryId !== 'string' || !raw.sourceMemoryId) {
+          return fail('invalid-derivation');
+        }
+        if (seenDerivations.has(raw.sourceMemoryId)) return fail('invalid-derivation');
+        seenDerivations.add(raw.sourceMemoryId);
+        const sourceMemory = store.memoryRow(raw.sourceMemoryId);
+        if (!sourceMemory || sourceMemory.scope_id !== workspaceId) return fail('invalid-derivation-source');
+        const audit = auditDerivationSource(scope, sourceMemory);
+        if (!audit.ok) return audit;
+        if (!derivationAudienceAllows(memoryAudienceList(sourceMemory), candidateAudience.audiences)) {
+          return fail('derivation-audience-widened', { memoryId: sourceMemory.id });
+        }
+        if (audit.ownership) {
+          if (!derivationOwner) derivationOwner = audit.ownership;
+          else if (derivationOwner.ownerId !== audit.ownership.ownerId || derivationOwner.workspaceId !== audit.ownership.workspaceId) {
+            return fail('derivation-owner-mismatch');
+          }
+        }
+      }
+      derivationSourceIds = [...seenDerivations];
+    }
     if (input.utterance !== undefined && input.utterance !== null
       && (typeof input.utterance !== 'object' || Array.isArray(input.utterance))) return fail('invalid-utterance');
     const utteranceInput = input.utterance && typeof input.utterance === 'object' && !Array.isArray(input.utterance)
@@ -269,6 +375,45 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
         try { store.revokeSource({ sourceId: source.sourceId, actor: workspaceId, reason: 'candidate-create-failed' }); } catch { /* best effort; the memory was not created */ }
       }
       return { ...created, sourceId: source.sourceId };
+    }
+    if (!derivationOwner && ownershipGateOn() && input.ownerBoundWrite === true
+      && typeof scope?.ownerId === 'string' && scope.ownerId) {
+      const owner = liveOwnerBinding(scope, workspaceId);
+      if (!owner.ok) {
+        if (created.deduplicated !== true) {
+          try { store.deleteMemory({ memoryId: created.memoryId, actor: workspaceId, confirm: true,
+            reason: 'ownership-assignment-failed' }); } catch { /* fail closed */ }
+        }
+        return fail(owner.code ?? 'ownership-assignment-failed', { memoryId: created.memoryId });
+      }
+      const assigned = h416.assignOwnership(created.memoryId, owner.binding, candidateAudience.audiences);
+      if (!assigned.ok) {
+        if (created.deduplicated !== true) {
+          try { store.deleteMemory({ memoryId: created.memoryId, actor: workspaceId, confirm: true,
+            reason: 'ownership-assignment-failed' }); } catch { /* fail closed */ }
+        }
+        return fail(assigned.code ?? 'ownership-assignment-failed', { memoryId: created.memoryId });
+      }
+    }
+    if (derivationOwner) {
+      if (created.deduplicated === true) {
+        const existingOwnership = ownershipInfo(created.memoryId);
+        if (!existingOwnership || existingOwnership.ownerId !== derivationOwner.ownerId
+          || existingOwnership.workspaceId !== workspaceId) {
+          return fail('ownership-conflict', { memoryId: created.memoryId });
+        }
+      }
+      const assigned = h416.assignDerivedOwnership(created.memoryId, {
+        workspaceId, ownerId: derivationOwner.ownerId, sourceMemoryIds: derivationSourceIds,
+        audience: candidateAudience.audiences,
+      });
+      if (!assigned.ok) {
+        try {
+          store.deleteMemory({ memoryId: created.memoryId, actor: workspaceId, confirm: true,
+            reason: 'derivation-ownership-failed' });
+        } catch { /* fail closed: the candidate stays unowned and owner-only */ }
+        return fail(assigned.code ?? 'ownership-assignment-failed', { memoryId: created.memoryId });
+      }
     }
     emitChange({
       type: 'memory-changed', workspaceId, memoryId: created.memoryId, change: 'candidate-created',
@@ -517,6 +662,9 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       })(),
       memoryDerivations: (t.memoryDerivations ?? []).filter((d) => ids.has(d.derived_memory_id)),
       identityBindings: (t.identityBindings ?? []).filter((b) => b.workspace_id === workspaceId),
+      // Whole-database H backup: ownership travels with the records. Grant
+      // bindings never travel; grants are imported inactive by the store.
+      memoryOwnership: (t.memoryOwnership ?? []).filter((row) => row.workspace_id === workspaceId),
     } };
     return { ok: true, package: out, counts: store.exportCounts(out) };
   }
@@ -839,9 +987,11 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   function candidateForG(scope, input = {}) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
+    if (ownershipGateOn() && (typeof scope?.ownerId !== 'string' || !scope.ownerId)) return fail('owner-required');
     if (typeof scope?.sessionId !== 'string' || !scope.sessionId
       || typeof scope?.contextAudience !== 'string' || !scope.contextAudience) return fail('g-scope-required');
     if (typeof input.memoryId !== 'string' || !input.memoryId) return fail('memory-id-required');
+    if (ownershipGateOn() && !ownedForScope(input.memoryId, scope, workspaceId)) return fail('ownership-mismatch');
     const loaded = store.getMemory({ memoryId: input.memoryId, actor: workspaceId, purpose: null });
     if (!loaded.ok) return loaded;
     if (loaded.memory.scope_id !== workspaceId) return fail('not-found');
@@ -889,12 +1039,18 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     let input = maybeInput && typeof maybeInput === 'object' ? maybeInput : (scopeOrInput && typeof scopeOrInput === 'object' ? scopeOrInput : {});
     const workspaceId = scopeIdOf(scopeOrInput) ?? (typeof input.workspaceId === 'string' ? input.workspaceId : null);
     if (!workspaceId) return fail('h-scope-required');
+    if (ownershipGateOn() && (!scopeOrInput || typeof scopeOrInput.ownerId !== 'string' || !scopeOrInput.ownerId)) {
+      return { ok: false, valid: false, code: 'owner-required' };
+    }
     const sourceRef = input.sourceRef && typeof input.sourceRef === 'object' ? input.sourceRef : {};
     const memoryId = typeof input.memoryId === 'string' && input.memoryId ? input.memoryId
       : (typeof sourceRef.id === 'string' && sourceRef.id ? sourceRef.id : null);
     if (!memoryId) return { ok: false, valid: false, code: 'memory-id-required' };
     const memory = store.memoryRow(memoryId);
     if (!memory || memory.scope_id !== workspaceId) return { ok: false, valid: false, code: 'source-missing' };
+    if (ownershipGateOn() && !ownedForScope(memoryId, scopeOrInput, workspaceId)) {
+      return { ok: false, valid: false, code: 'ownership-mismatch', current: store.memoryRevisionToken(memoryId) };
+    }
     const current = store.memoryRevisionToken(memoryId);
     if (memory.status !== 'active') return { ok: false, valid: false, code: 'source-not-active', status: memory.status, current };
     if (store.activeMarks(memoryId).includes('no_proactive')) return { ok: false, valid: false, code: 'no-proactive', current };
@@ -1154,12 +1310,12 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     const audiences = [];
     const parts = [];
     const sourceIds = [];
+    let ownerId = null;
     for (const id of ids) {
       const memory = store.memoryRow(id);
       if (!memory || memory.scope_id !== workspaceId) return fail('not-found', { memoryId: id });
-      if (memory.status !== 'active') return fail('source-not-active', { memoryId: id, status: memory.status });
-      const derived = store.derivedStatus(id);
-      if (derived.isDerived && derived.stale) return fail('source-stale-derived', { memoryId: id, derivedStatus: derived });
+      const audit = auditDerivationSource(scope, memory);
+      if (!audit.ok) return audit;
       const revision = store.memoryRevisionToken(id);
       const structured = store.getStructured(id);
       const neutral = neutralViewFor(memory, structured, { language }).text || memory.content;
@@ -1167,10 +1323,10 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       sources.push({ memoryId: id, versionNo: revision?.versionNo ?? 0, revisionToken: revision?.token ?? null,
         contentHash: revision?.contentHash ?? null, content: memory.content });
       audiences.push(memoryAudienceList(memory));
-      const linkIds = new Set([...store.sourceLinkIds(id), ...(memory.current_source_id ? [memory.current_source_id] : [])]);
-      for (const sourceId of linkIds) {
-        const source = store.sourceRow(sourceId);
-        if (source && source.scope_id === workspaceId && !source.revoked_at && !source.purged_at) sourceIds.push(sourceId);
+      for (const sourceId of audit.liveSourceIds) sourceIds.push(sourceId);
+      if (audit.ownership) {
+        if (ownerId && ownerId !== audit.ownership.ownerId) return fail('derivation-owner-mismatch');
+        ownerId = audit.ownership.ownerId;
       }
     }
     const audience = intersectHAudiences(audiences);
@@ -1187,10 +1343,12 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     synthesisPreviews.set(previewId, {
       workspaceId, actor: workspaceId, sources, content, audience: audience.audiences,
       sourceIds: uniqueSourceIds, language, confirmationToken, expiresAtUtcMs, used: false,
+      ownerId,
     });
     return {
       ok: true, previewId, confirmationToken, expiresAtUtcMs, wrote: false, content,
       audience: audience.audiences, sources, sourceCount: sources.length,
+      ownership: { required: ownershipGateOn(), ownerId },
     };
   }
 
@@ -1213,6 +1371,16 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
         synthesisPreviews.delete(input.previewId);
         return fail('source-changed', { requiresRepreview: true, memoryId: source.memoryId });
       }
+      const audit = auditDerivationSource(scope, memory);
+      if (!audit.ok) {
+        synthesisPreviews.delete(input.previewId);
+        return fail('source-changed', { requiresRepreview: true, memoryId: source.memoryId, reason: audit.code });
+      }
+      if (entry.ownerId && (!audit.ownership || audit.ownership.ownerId !== entry.ownerId
+        || audit.ownership.workspaceId !== workspaceId)) {
+        synthesisPreviews.delete(input.previewId);
+        return fail('source-changed', { requiresRepreview: true, memoryId: source.memoryId, reason: 'ownership-changed' });
+      }
       const revision = store.memoryRevisionToken(source.memoryId);
       if (!revision || revision.versionNo !== source.versionNo
         || (source.revisionToken && revision.token !== source.revisionToken)) {
@@ -1231,6 +1399,26 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       })),
     });
     if (!created.ok) return created;
+    if (entry.ownerId) {
+      if (created.deduplicated === true) {
+        const existingOwnership = ownershipInfo(created.memoryId);
+        if (!existingOwnership || existingOwnership.ownerId !== entry.ownerId
+          || existingOwnership.workspaceId !== workspaceId) {
+          return fail('ownership-conflict', { memoryId: created.memoryId });
+        }
+      }
+      const assigned = h416.assignDerivedOwnership(created.memoryId, {
+        workspaceId, ownerId: entry.ownerId, sourceMemoryIds: entry.sources.map((source) => source.memoryId),
+        audience: entry.audience,
+      });
+      if (!assigned.ok) {
+        try {
+          store.deleteMemory({ memoryId: created.memoryId, actor: workspaceId, confirm: true,
+            reason: 'synthesis-ownership-failed' });
+        } catch { /* fail closed: unowned candidate stays owner-only */ }
+        return fail('ownership-assignment-failed', { memoryId: created.memoryId, cause: assigned.code ?? null });
+      }
+    }
     entry.used = true;
     synthesisPreviews.delete(input.previewId);
     emitChange({
@@ -1238,7 +1426,8 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       reason: 'synthesis-candidate', versionNo: 1, revisionToken: created.revisionToken ?? null,
       affectedMemoryIds: [], derivedDependents: [], sourceMemoryIds: entry.sources.map((source) => source.memoryId),
     });
-    return { ...created, status: 'candidate', versionNo: 1, sources: entry.sources, audience: entry.audience };
+    return { ...created, status: 'candidate', versionNo: 1, sources: entry.sources, audience: entry.audience,
+      ownership: { ownerId: entry.ownerId, workspaceId } };
   }
 
   /*
@@ -1293,30 +1482,48 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     return { ok: true, workspaceId, contextAudience, items, total: items.length };
   }
 
-  function continuityLookup({ workspaceId, idempotencyKey } = {}) {
+  function continuityLookup({ workspaceId, idempotencyKey, ownerId } = {}) {
     const missing = requireStore(); if (missing) return missing;
     if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
     if (typeof idempotencyKey !== 'string' || !idempotencyKey) return fail('idempotency-key-required');
+    if (ownershipGateOn() && (typeof ownerId !== 'string' || !ownerId)) return fail('owner-required');
     const row = store.db.prepare('SELECT * FROM memories WHERE scope_id=? AND idempotency_key=?').get(workspaceId, idempotencyKey);
-    if (!row) return { ok: true, found: false, memory: null };
+    if (!row || !ownedForScope(row.id, { ownerId }, workspaceId)) return { ok: true, found: false, memory: null };
     return { ok: true, found: true, memory: { ...row } };
   }
 
-  function continuityMemoryById({ workspaceId, memoryId } = {}) {
+  function continuityMemoryById({ workspaceId, memoryId, ownerId } = {}) {
     const missing = requireStore(); if (missing) return missing;
     if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
     if (typeof memoryId !== 'string' || !memoryId) return fail('memory-id-required');
+    if (ownershipGateOn() && (typeof ownerId !== 'string' || !ownerId)) return fail('owner-required');
     const row = store.memoryRow(memoryId);
-    if (!row || row.scope_id !== workspaceId) return { ok: true, found: false, memory: null };
+    if (!row || row.scope_id !== workspaceId || !ownedForScope(row.id, { ownerId }, workspaceId)) {
+      return { ok: true, found: false, memory: null };
+    }
     const versionCount = store.db.prepare('SELECT COALESCE(MAX(version_no),0) AS n FROM memory_versions WHERE memory_id=?').get(memoryId)?.n ?? 0;
     return { ok: true, found: true, memory: { ...row, versionCount } };
   }
 
-  function continuityTombstone({ workspaceId, contentHash } = {}) {
+  function continuityTombstone({ workspaceId, contentHash, ownerId } = {}) {
     const missing = requireStore(); if (missing) return missing;
     if (typeof workspaceId !== 'string' || !workspaceId) return fail('h-scope-required');
     if (typeof contentHash !== 'string' || !contentHash) return fail('content-hash-required');
-    const row = store.db.prepare("SELECT kind, object_id, scope_id, content_hash, deleted_at, reason FROM tombstones WHERE scope_id=? AND kind='memory' AND content_hash=? ORDER BY deleted_at DESC LIMIT 1").get(workspaceId, contentHash);
+    if (ownershipGateOn() && (typeof ownerId !== 'string' || !ownerId)) return fail('owner-required');
+    const rows = store.db.prepare("SELECT kind, object_id, scope_id, content_hash, deleted_at, reason, meta_json FROM tombstones WHERE scope_id=? AND kind='memory' AND content_hash=? ORDER BY deleted_at DESC").all(workspaceId, contentHash);
+    const ownedTombstone = (entry) => {
+      let meta = null;
+      try { meta = entry.meta_json ? JSON.parse(entry.meta_json) : null; } catch { meta = null; }
+      if (meta && typeof meta === 'object' && typeof meta.ownerId === 'string' && meta.ownerId
+        && typeof meta.workspaceId === 'string' && meta.workspaceId) {
+        return meta.ownerId === ownerId && meta.workspaceId === workspaceId;
+      }
+      return ownedForScope(entry.object_id, { ownerId }, workspaceId);
+    };
+    const row = ownershipGateOn()
+      ? rows.find(ownedTombstone) ?? null
+      : rows[0] ?? null;
+    if (row) delete row.meta_json;
     return { ok: true, tombstoned: Boolean(row), tombstone: row ? { ...row } : null };
   }
 

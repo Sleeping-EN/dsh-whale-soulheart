@@ -8,6 +8,13 @@
  * Scope is workspaceId + contextAudience "owner". The sessionId authenticates
  * the caller at the Host boundary and is retained as provenance only; records
  * are reachable from another session in the same workspace.
+ *
+ * R1 owner isolation (opt-in `ownerIsolation` / `requireOwner`): the store is
+ * keyed by (workspaceId, ownerId). A fish scope must name its stable ownerId;
+ * scopes without one are refused unless they are explicit owner review
+ * (`ownerReview: true`), which addresses the ownerless legacy workspace
+ * read-only. Legacy workspaces are never attributed to a fish and never
+ * satisfy or block a fish's unresolved sleep or dream suppression.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +22,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   SLEEP_DREAM_ACTIONS, SLEEP_DREAM_CONTEXT_AUDIENCE, SLEEP_DREAM_EXPORT_FORMAT,
   SLEEP_DREAM_EXPORT_VERSION, SLEEP_DREAM_LIMITS, SLEEP_DREAM_NIGHT_BOUNDARY_HOUR,
+  SLEEP_DREAM_OWNED_EXPORT_VERSION, SLEEP_DREAM_OWNED_SCHEMA_VERSION,
   SLEEP_DREAM_PREVIEW_TTL_MS, SLEEP_DREAM_SUBJECT,
   cloneJson, createSleepDreamWorkspace, defaultSleepSettings, emptySleepDreamState,
   isDateString, isRecord, nightDateFor, normalizeOptionalMeasure,
@@ -52,13 +60,41 @@ function systemTimeZone() {
   }
 }
 
-function normalizeScope(input) {
+function ownerWorkspaceId(workspace) {
+  return typeof workspace?.ownerId === 'string' && workspace.ownerId.trim()
+    ? workspace.ownerId.trim() : null;
+}
+
+function normalizeScope(input, enforceOwner = false) {
   if (!isRecord(input)) return failure('scope-required');
   const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
   const sessionId = typeof input.sessionId === 'string' ? input.sessionId.trim() : '';
   const contextAudience = typeof input.contextAudience === 'string' ? input.contextAudience.trim() : '';
   if (!workspaceId || !sessionId || !contextAudience) return failure('scope-required');
   if (contextAudience !== SLEEP_DREAM_CONTEXT_AUDIENCE) return failure('owner-audience-required');
+  if (enforceOwner) {
+    const rawOwner = input.ownerId;
+    let ownerId = null;
+    if (rawOwner !== undefined && rawOwner !== null) {
+      if (typeof rawOwner !== 'string') return failure('invalid-owner');
+      const text = rawOwner.trim();
+      if (text.length > SLEEP_DREAM_LIMITS.sourceText) return failure('invalid-owner');
+      ownerId = text || null;
+    }
+    const ownerReview = input.ownerReview === true;
+    if (!ownerId && !ownerReview) return failure('owner-required');
+    const revision = input.ownerBindingRevision;
+    if (revision !== undefined && revision !== null && !Number.isInteger(revision)) {
+      return failure('invalid-owner-binding-revision');
+    }
+    return {
+      ok: true,
+      scope: {
+        workspaceId, sessionId, contextAudience, ownerId, ownerReview,
+        ...(Number.isInteger(revision) ? { ownerBindingRevision: revision } : {}),
+      },
+    };
+  }
   return { ok: true, scope: { workspaceId, sessionId, contextAudience } };
 }
 
@@ -96,6 +132,8 @@ export function createSleepDreamService({
   readRoutine = null,
   readLifeDreams = null,
   readLegacy = null,
+  ownerIsolation = false,
+  requireOwner = false,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath.trim()) {
     throw new Error('createSleepDreamService requires statePath');
@@ -104,6 +142,7 @@ export function createSleepDreamService({
   const previews = new Map();
   let state = emptySleepDreamState();
   let loadError = null;
+  const configuredOwnerIsolation = ownerIsolation === true || requireOwner === true;
 
   // Missing file is an empty store. Read failures and malformed state are
   // durable errors until the operator repairs or explicitly restores the file;
@@ -124,10 +163,13 @@ export function createSleepDreamService({
           if (!validation.ok) loadError = 'sleep-dream-state-invalid';
           else {
             state = parsed;
+            const persistedOwnerAware = state.schemaVersion === SLEEP_DREAM_OWNED_SCHEMA_VERSION
+              || state.workspaces.some((workspace) => ownerWorkspaceId(workspace) !== null);
             // A persisted open session has no evidence of its end after a new
             // instance starts. Keep the start, mark it pending, never invent
-            // an end or a dream.
+            // an end or a dream. Ownerless legacy workspaces stay untouched.
             for (const workspace of state.workspaces) {
+              if ((configuredOwnerIsolation || persistedOwnerAware) && ownerWorkspaceId(workspace) === null) continue;
               for (const session of workspace.sessions) {
                 if (session.status === 'open') session.status = 'needs-confirmation';
               }
@@ -139,6 +181,11 @@ export function createSleepDreamService({
   } catch {
     loadError = 'sleep-dream-state-unreadable';
   }
+  // A state file that already carries per-fish workspace keys is never read
+  // back as workspace-shared data, even when a caller forgot to opt in.
+  const enforceOwner = configuredOwnerIsolation
+    || state.schemaVersion === SLEEP_DREAM_OWNED_SCHEMA_VERSION
+    || state.workspaces.some((workspace) => ownerWorkspaceId(workspace) !== null);
 
   let tail = Promise.resolve();
   function enqueue(task) {
@@ -155,14 +202,20 @@ export function createSleepDreamService({
     return Number.isFinite(milliseconds) ? Math.trunc(milliseconds) : NaN;
   }
 
-  function workspaceFor(targetState, workspaceId) {
-    return targetState.workspaces.find((item) => item.workspaceId === workspaceId) ?? null;
+  function workspaceFor(targetState, scope) {
+    const workspaceId = typeof scope === 'string' ? scope : scope?.workspaceId;
+    if (!enforceOwner) {
+      return targetState.workspaces.find((item) => item.workspaceId === workspaceId) ?? null;
+    }
+    const ownerId = typeof scope === 'string' ? null : (scope?.ownerId ?? null);
+    return targetState.workspaces.find((item) => item.workspaceId === workspaceId
+      && ownerWorkspaceId(item) === ownerId) ?? null;
   }
 
   function ensureWorkspace(targetState, scope, nowMs) {
-    let workspace = workspaceFor(targetState, scope.workspaceId);
+    let workspace = workspaceFor(targetState, scope);
     if (!workspace) {
-      workspace = createSleepDreamWorkspace(scope.workspaceId, nowMs);
+      workspace = createSleepDreamWorkspace(scope.workspaceId, nowMs, enforceOwner ? (scope.ownerId ?? null) : null);
       targetState.workspaces.push(workspace);
     }
     return workspace;
@@ -172,10 +225,11 @@ export function createSleepDreamService({
     return {
       scope: cloneJson(scope),
       workspaceId: scope.workspaceId,
+      ...(enforceOwner ? { ownerId: scope.ownerId ?? null, ownerReview: scope.ownerReview === true } : {}),
       contextAudience: scope.contextAudience,
       originSessionId: scope.sessionId,
       revision: state.revision,
-      workspaceRevision: workspaceFor(state, scope.workspaceId)?.revision ?? 0,
+      workspaceRevision: workspaceFor(state, scope)?.revision ?? 0,
     };
   }
 
@@ -185,6 +239,12 @@ export function createSleepDreamService({
 
   function okScoped(scope, extra = {}) {
     return { ok: true, ...(scope ? scopeContext(scope) : {}), ...extra };
+  }
+
+  // Ownerless legacy workspaces are review-only. Every write endpoint needs a
+  // real fish owner when isolation is enforced.
+  function ownerlessReviewFailure(scope) {
+    return enforceOwner && !scope.ownerId ? failScoped(scope, 'legacy-ownerless-read-only') : null;
   }
 
   function findUnresolved(workspace) {
@@ -437,7 +497,15 @@ export function createSleepDreamService({
     const seen = new Set();
     const dreams = [];
     let skipped = 0;
+    const ownerScoped = enforceOwner;
     list.forEach((item, index) => {
+      // Under owner isolation a life dream must name the same fish. Legacy
+      // unowned entries are not shown to a fish.
+      if (ownerScoped && !(isRecord(item) && typeof scope.ownerId === 'string'
+        && scope.ownerId.length > 0 && item.ownerId === scope.ownerId)) {
+        skipped += 1;
+        return;
+      }
       const normalized = normalizeLifeDreamEntry(item, index);
       if (!normalized || seen.has(normalized.id)) { skipped += 1; return; }
       seen.add(normalized.id);
@@ -1232,6 +1300,13 @@ export function createSleepDreamService({
     if (!normalized.ok) return normalized;
     const bundle = normalized.bundle;
     if (bundle.workspaceId !== scope.workspaceId) return failure('import-workspace-mismatch');
+    if (enforceOwner) {
+      // Ownerless legacy bundles stay review-only; another fish's bundle is
+      // never imported, even into the same workspace.
+      if (!scope.ownerId) return failure('legacy-ownerless-read-only');
+      if (!bundle.ownerId) return failure('import-ownerless-bundle');
+      if (bundle.ownerId !== scope.ownerId) return failure('import-owner-mismatch');
+    }
     const importedSessions = bundle.sessions.map((session) => {
       if (session.status !== 'open') return session;
       return { ...session, status: 'needs-confirmation' };
@@ -1395,7 +1470,7 @@ export function createSleepDreamService({
   }
 
   async function buildPlan(scope, action, input, actionId, nowMs) {
-    const workspace = workspaceFor(state, scope.workspaceId);
+    const workspace = workspaceFor(state, scope);
     switch (action) {
       case 'start-sleep': return await planStartSleep(scope, workspace, input, actionId, nowMs);
       case 'wake-sleep': return await planWakeSleep(scope, workspace, input, actionId, nowMs);
@@ -1543,6 +1618,7 @@ export function createSleepDreamService({
   }
 
   function saveState(targetState) {
+    if (enforceOwner) targetState.schemaVersion = SLEEP_DREAM_OWNED_SCHEMA_VERSION;
     const validation = validateSleepDreamState(targetState);
     if (!validation.ok) return failure(validation.code);
     const written = persist(targetState);
@@ -1594,7 +1670,7 @@ export function createSleepDreamService({
   // -----------------------------------------------------------------------
 
   async function view(scopeInput) {
-    const checked = normalizeScope(scopeInput);
+    const checked = normalizeScope(scopeInput, enforceOwner);
     if (!checked.ok) return checked;
     const scope = checked.scope;
     if (loadError) return failScoped(scope, loadError);
@@ -1604,7 +1680,7 @@ export function createSleepDreamService({
       const routineInfo = await loadRoutineInfo(scope, atMs);
       const lifeInfo = await loadLifeDreams(scope);
       const legacy = await loadLegacy(scope, routineInfo.legacyFallback);
-      const workspace = workspaceFor(state, scope.workspaceId);
+      const workspace = workspaceFor(state, scope);
       const settings = workspace?.settings ?? defaultSleepSettings();
       const sessions = workspace?.sessions ?? [];
       const dreams = workspace?.dreams ?? [];
@@ -1661,11 +1737,13 @@ export function createSleepDreamService({
 
   async function preview(scopeInput, action, inputArg = {}) {
     return enqueue(async () => {
-      const checked = normalizeScope(scopeInput);
+      const checked = normalizeScope(scopeInput, enforceOwner);
       if (!checked.ok) return checked;
       const scope = checked.scope;
       try {
         if (loadError) return failScoped(scope, loadError);
+        const ownerless = ownerlessReviewFailure(scope);
+        if (ownerless) return ownerless;
         if (typeof action !== 'string' || !ACTION_SET.has(action)) return failScoped(scope, 'invalid-action');
         if (inputArg === null || inputArg === undefined) inputArg = {};
         if (!isRecord(inputArg)) return failScoped(scope, 'invalid-input');
@@ -1683,7 +1761,7 @@ export function createSleepDreamService({
         if (!previewId) return failScoped(scope, 'preview-id-unavailable');
         const expiresAtUtcMs = nowMs + PREVIEW_TTL_MS;
         const confirmationToken = randomBytes(24).toString('base64url');
-        const baseWorkspaceRevision = workspaceFor(state, scope.workspaceId)?.revision ?? 0;
+        const baseWorkspaceRevision = workspaceFor(state, scope)?.revision ?? 0;
         const pending = {
           previewId, confirmationToken, action, actionId, createdAtUtcMs: nowMs,
           expiresAtUtcMs, baseStateRevision: state.revision, baseWorkspaceRevision,
@@ -1715,16 +1793,26 @@ export function createSleepDreamService({
 
   async function apply(scopeInput, previewId, options = {}) {
     return enqueue(async () => {
-      const checked = normalizeScope(scopeInput);
+      const checked = normalizeScope(scopeInput, enforceOwner);
       if (!checked.ok) return checked;
       const scope = checked.scope;
       try {
         if (loadError) return failScoped(scope, loadError);
+        const ownerless = ownerlessReviewFailure(scope);
+        if (ownerless) return ownerless;
         if (!isRecord(options) || options.confirm !== true) return failScoped(scope, 'confirmation-required');
         if (typeof previewId !== 'string' || !previews.has(previewId)) return failScoped(scope, 'preview-not-found');
         const pending = previews.get(previewId);
         if (pending.scope.workspaceId !== scope.workspaceId
-          || pending.scope.contextAudience !== scope.contextAudience) return failScoped(scope, 'preview-scope-mismatch');
+          || pending.scope.contextAudience !== scope.contextAudience
+          || (pending.scope.ownerId ?? null) !== (scope.ownerId ?? null)) {
+          return failScoped(scope, 'preview-scope-mismatch');
+        }
+        if (enforceOwner
+          && (pending.scope.ownerBindingRevision ?? null) !== (scope.ownerBindingRevision ?? null)) {
+          previews.delete(previewId);
+          return failScoped(scope, 'binding-changed');
+        }
         const nowMs = currentMs();
         if (!Number.isFinite(nowMs)) return failScoped(scope, 'invalid-clock');
         if (pending.expiresAtUtcMs <= nowMs) {
@@ -1734,7 +1822,7 @@ export function createSleepDreamService({
         if (pending.confirmationToken !== options.confirmationToken) {
           return failScoped(scope, 'confirmation-token-invalid');
         }
-        const currentWorkspace = workspaceFor(state, scope.workspaceId);
+        const currentWorkspace = workspaceFor(state, scope);
         if ((currentWorkspace?.revision ?? 0) !== pending.baseWorkspaceRevision) {
           previews.delete(previewId);
           return failScoped(scope, 'preview-stale', { requiresRepreview: true });
@@ -1755,7 +1843,7 @@ export function createSleepDreamService({
             return failScoped(scope, 'preview-stale', { requiresRepreview: true, reason: 'routine-source-changed' });
           }
         }
-        const afterReadWorkspace = workspaceFor(state, scope.workspaceId);
+        const afterReadWorkspace = workspaceFor(state, scope);
         if ((afterReadWorkspace?.revision ?? 0) !== pending.baseWorkspaceRevision) {
           previews.delete(previewId);
           return failScoped(scope, 'preview-stale', { requiresRepreview: true });
@@ -1773,6 +1861,7 @@ export function createSleepDreamService({
         next.revision = beforeRevision + 1;
         const actionRecord = {
           actionId: plan.actionId, action: plan.action,
+          ...(enforceOwner && scope.ownerId ? { ownerId: scope.ownerId } : {}),
           scope: cloneJson(scope), workspaceId: scope.workspaceId,
           contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE, originSessionId: scope.sessionId,
           createdAtUtcMs: plan.createdAtUtcMs, appliedAtUtcMs: nowMs,
@@ -1804,14 +1893,24 @@ export function createSleepDreamService({
   }
 
   function cancelPreview(scopeInput, previewId) {
-    const checked = normalizeScope(scopeInput);
+    const checked = normalizeScope(scopeInput, enforceOwner);
     if (!checked.ok) return checked;
     const scope = checked.scope;
     if (loadError) return failScoped(scope, loadError);
+    const ownerless = ownerlessReviewFailure(scope);
+    if (ownerless) return ownerless;
     const pending = previews.get(previewId);
     if (!pending) return failScoped(scope, 'preview-not-found');
     if (pending.scope.workspaceId !== scope.workspaceId
-      || pending.scope.contextAudience !== scope.contextAudience) return failScoped(scope, 'preview-scope-mismatch');
+      || pending.scope.contextAudience !== scope.contextAudience
+      || (pending.scope.ownerId ?? null) !== (scope.ownerId ?? null)) {
+      return failScoped(scope, 'preview-scope-mismatch');
+    }
+    if (enforceOwner
+      && (pending.scope.ownerBindingRevision ?? null) !== (scope.ownerBindingRevision ?? null)) {
+      previews.delete(previewId);
+      return failScoped(scope, 'binding-changed');
+    }
     if (pending.expiresAtUtcMs <= currentMs()) {
       previews.delete(previewId);
       return failScoped(scope, 'preview-expired');
@@ -1822,14 +1921,16 @@ export function createSleepDreamService({
 
   async function undo(scopeInput, actionId, options = {}) {
     return enqueue(async () => {
-      const checked = normalizeScope(scopeInput);
+      const checked = normalizeScope(scopeInput, enforceOwner);
       if (!checked.ok) return checked;
       const scope = checked.scope;
       try {
         if (loadError) return failScoped(scope, loadError);
+        const ownerless = ownerlessReviewFailure(scope);
+        if (ownerless) return ownerless;
         if (!isRecord(options) || options.confirm !== true) return failScoped(scope, 'confirmation-required');
         if (typeof actionId !== 'string' || !actionId.trim()) return failScoped(scope, 'action-not-found');
-        const workspace = workspaceFor(state, scope.workspaceId);
+        const workspace = workspaceFor(state, scope);
         const action = workspace?.actions?.find((item) => item.actionId === actionId.trim()) ?? null;
         if (!action) return failScoped(scope, 'action-not-found');
         if (action.status === 'undone') return failScoped(scope, 'action-already-undone', { action: action.action });
@@ -1843,7 +1944,7 @@ export function createSleepDreamService({
         if (!Number.isFinite(nowMs)) return failScoped(scope, 'invalid-clock');
         const beforeRevision = state.revision;
         const next = cloneJson(state);
-        const workspaceDraft = workspaceFor(next, scope.workspaceId);
+        const workspaceDraft = workspaceFor(next, scope);
         if (!workspaceDraft) return failScoped(scope, 'action-effect-missing');
         const actionDraft = workspaceDraft.actions.find((item) => item.actionId === action.actionId);
         const reverted = undoEffect(workspaceDraft, actionDraft, nowMs);
@@ -1866,12 +1967,14 @@ export function createSleepDreamService({
   }
 
   function verify(scopeInput, actionId) {
-    const checked = normalizeScope(scopeInput);
+    const checked = normalizeScope(scopeInput, enforceOwner);
     if (!checked.ok) return checked;
     const scope = checked.scope;
     if (loadError) return failScoped(scope, loadError);
+    const ownerless = ownerlessReviewFailure(scope);
+    if (ownerless) return ownerless;
     if (typeof actionId !== 'string' || !actionId.trim()) return failScoped(scope, 'action-not-found');
-    const workspace = workspaceFor(state, scope.workspaceId);
+    const workspace = workspaceFor(state, scope);
     const action = workspace?.actions?.find((item) => item.actionId === actionId.trim()) ?? null;
     if (!action) return failScoped(scope, 'action-not-found');
     if (action.status === 'undone') {
@@ -1887,19 +1990,21 @@ export function createSleepDreamService({
   }
 
   function exportScope(scopeInput) {
-    const checked = normalizeScope(scopeInput);
+    const checked = normalizeScope(scopeInput, enforceOwner);
     if (!checked.ok) return checked;
     const scope = checked.scope;
     if (loadError) return failScoped(scope, loadError);
-    const workspace = workspaceFor(state, scope.workspaceId);
+    const workspace = workspaceFor(state, scope);
     const settings = workspace?.settings ?? defaultSleepSettings();
     const nowMs = currentMs();
     if (!Number.isFinite(nowMs)) return failScoped(scope, 'invalid-clock');
     const bundle = {
       format: SLEEP_DREAM_EXPORT_FORMAT,
-      schemaVersion: SLEEP_DREAM_EXPORT_VERSION,
+      schemaVersion: enforceOwner && scope.ownerId
+        ? SLEEP_DREAM_OWNED_EXPORT_VERSION : SLEEP_DREAM_EXPORT_VERSION,
       exportedAtUtcMs: nowMs,
       workspaceId: scope.workspaceId,
+      ...(enforceOwner && scope.ownerId ? { ownerId: scope.ownerId } : {}),
       contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE,
       revision: state.revision,
       workspaceRevision: workspace?.revision ?? 0,
@@ -1925,7 +2030,7 @@ export function createSleepDreamService({
   }
 
   async function applyImport(scopeInput, previewId, options = {}) {
-    const checked = normalizeScope(scopeInput);
+    const checked = normalizeScope(scopeInput, enforceOwner);
     if (!checked.ok) return checked;
     const pending = previews.get(previewId);
     if (pending && pending.action !== 'import') return failScoped(checked.scope, 'preview-not-import');
@@ -1933,10 +2038,16 @@ export function createSleepDreamService({
   }
 
   function dreamSuppressionState(scopeInput, atUtcMs) {
-    const checked = normalizeScope(scopeInput);
-    if (!checked.ok || loadError) return { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
+    const checked = normalizeScope(scopeInput, enforceOwner);
+    if (!checked.ok) {
+      return { ok: false, allowed: false, reason: typeof checked.code === 'string' ? checked.code : 'dream-suppression-check-failed' };
+    }
+    if (loadError) return { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
     const scope = checked.scope;
-    const workspace = workspaceFor(state, scope.workspaceId);
+    if (enforceOwner && !scope.ownerId) {
+      return { ok: false, allowed: false, reason: 'legacy-ownerless-read-only' };
+    }
+    const workspace = workspaceFor(state, scope);
     if (!workspace) return { ok: true, allowed: true };
     const timing = Number.isFinite(atUtcMs) ? Math.trunc(atUtcMs) : currentMs();
     if (!Number.isFinite(timing)) return { ok: false, allowed: false, reason: 'dream-suppression-check-failed' };
@@ -1966,6 +2077,8 @@ export function createSleepDreamService({
       return dreamSuppressionState({
         workspaceId: scopeInput.workspaceId, sessionId: scopeInput.sessionId,
         contextAudience: scopeInput.contextAudience,
+        ...(hasOwn(scopeInput, 'ownerId') ? { ownerId: scopeInput.ownerId } : {}),
+        ...(scopeInput.ownerReview === true ? { ownerReview: true } : {}),
       }, scopeInput.atUtcMs);
     }
     return dreamSuppressionState(scopeInput, atUtcMs).allowed === true;
@@ -1981,11 +2094,14 @@ export function createSleepDreamService({
     return dreamSuppressionState({
       workspaceId: request.workspaceId, sessionId: request.sessionId,
       contextAudience: request.contextAudience,
+      ...(hasOwn(request, 'ownerId') ? { ownerId: request.ownerId } : {}),
+      ...(request.ownerReview === true ? { ownerReview: true } : {}),
     }, request.atUtcMs);
   }
 
   return {
     statePath: absolute,
+    ownerIsolation: enforceOwner,
     view,
     preview,
     apply,

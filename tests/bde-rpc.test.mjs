@@ -65,6 +65,7 @@ test('4.13 BDE RPC derives owner scope from Host, forwards explicit confirmation
     rejectCandidate: async (scope, candidateId, options) => { calls.push(['dates.rejectCandidate', scope, candidateId, options]); return { ok: true }; },
   };
   const trusted = { workspaceId: 'ws-bde', sessionId: 'sess-bde', contextAudience: 'owner' };
+  const forwarded = { ...trusted, ownerReview: true };
   let allow = true;
   const diaryScope = async (input) => {
     if (!allow) return { ok: false, code: 'diary-scope-denied' };
@@ -77,25 +78,25 @@ test('4.13 BDE RPC derives owner scope from Host, forwards explicit confirmation
   let response = await call(endpoint, 'sleep.view', { ...trusted, contextAudience: 'friend:spoof', options: { reveal: true }, scope: { workspaceId: 'evil' } });
   assert.equal(response.result.ok, true);
   assert.equal(calls.at(-1)[0], 'sleep.view');
-  assert.deepEqual(calls.at(-1)[1], trusted);
+  assert.deepEqual(calls.at(-1)[1], forwarded);
   assert.deepEqual(calls.at(-1)[2], { reveal: true });
 
   await call(endpoint, 'sleep.preview', { ...trusted, action: 'suppress-night', input: { timeZone: 'Asia/Shanghai' } });
-  assert.deepEqual(calls.at(-1), ['sleep.preview', trusted, 'suppress-night', { timeZone: 'Asia/Shanghai' }]);
+  assert.deepEqual(calls.at(-1), ['sleep.preview', forwarded, 'suppress-night', { timeZone: 'Asia/Shanghai' }]);
   await call(endpoint, 'sleep.apply', { ...trusted, previewId: 'sp', confirmationToken: 'tok', confirm: true });
-  assert.deepEqual(calls.at(-1), ['sleep.apply', trusted, 'sp', { confirmationToken: 'tok', confirm: true }]);
+  assert.deepEqual(calls.at(-1), ['sleep.apply', forwarded, 'sp', { confirmationToken: 'tok', confirm: true }]);
   await call(endpoint, 'sleep.undo', { ...trusted, actionId: 'act-1', confirm: true });
   assert.deepEqual(calls.at(-1)[2], 'act-1');
   assert.equal(calls.at(-1)[3].confirm, true);
 
   await call(endpoint, 'dayplan.acceptProposal', { ...trusted, proposalId: 'prop-1', confirm: true });
-  assert.deepEqual(calls.at(-1), ['dayplan.acceptProposal', trusted, 'prop-1', { confirm: true }]);
+  assert.deepEqual(calls.at(-1), ['dayplan.acceptProposal', forwarded, 'prop-1', { confirm: true }]);
   await call(endpoint, 'dayplan.rejectProposal', { ...trusted, proposalId: 'prop-2', confirm: false, reason: 'not now' });
   assert.equal(calls.at(-1)[3].confirm, false);
   assert.equal(calls.at(-1)[3].reason, 'not now');
 
   await call(endpoint, 'dates.acceptCandidate', { ...trusted, candidateId: 'cand-1', confirm: true });
-  assert.deepEqual(calls.at(-1), ['dates.acceptCandidate', trusted, 'cand-1', { confirm: true }]);
+  assert.deepEqual(calls.at(-1), ['dates.acceptCandidate', forwarded, 'cand-1', { confirm: true }]);
   await call(endpoint, 'dates.rejectCandidate', { ...trusted, candidateId: 'cand-2', confirm: true, reason: 'wrong start' });
   assert.equal(calls.at(-1)[3].confirm, true);
   assert.equal(calls.at(-1)[3].reason, 'wrong start');

@@ -343,6 +343,7 @@ export function createFDiaryService({
         scope.ownerId = null;
       }
       scope.ownerReview = input.ownerReview === true;
+      if (Number.isInteger(input.ownerBindingRevision)) scope.ownerBindingRevision = input.ownerBindingRevision;
     }
     return { ok: true, scope };
   }
@@ -377,6 +378,7 @@ export function createFDiaryService({
     if (!author) return fail('invalid-author');
     const sourceKind = input.sourceKind ?? 'manual';
     if (!F_DIARY_SOURCE_KINDS.includes(sourceKind)) return fail('invalid-source-kind');
+    if (ownerIsolation && sourceKind === 'autonomous' && !ownerId) return fail('owner-required');
     if (sourceKind === 'autonomous' && (typeof allowAutonomousWrite !== 'function' || allowAutonomousWrite() !== true)) {
       return fail('autonomous-write-unauthorized');
     }

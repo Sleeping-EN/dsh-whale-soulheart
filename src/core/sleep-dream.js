@@ -10,8 +10,12 @@ import {
 } from './rhythm-window.js';
 
 export const SLEEP_DREAM_SCHEMA_VERSION = 1;
+/** R1 owner-scoped state schema. Readers accept 1 (legacy) and 2; 4.18 rejects 2. */
+export const SLEEP_DREAM_OWNED_SCHEMA_VERSION = 2;
 export const SLEEP_DREAM_EXPORT_FORMAT = 'soulheart-sleep-dream-export';
 export const SLEEP_DREAM_EXPORT_VERSION = 1;
+/** R1 owned export version. Export version 2 always names its fish ownerId. */
+export const SLEEP_DREAM_OWNED_EXPORT_VERSION = 2;
 export const SLEEP_DREAM_SUBJECT = 'agent';
 export const SLEEP_DREAM_CONTEXT_AUDIENCE = 'owner';
 export const SLEEP_DREAM_NIGHT_BOUNDARY_HOUR = 6;
@@ -98,6 +102,19 @@ function optionalText(value, max = 1_000) {
   return { ok: true, value: text };
 }
 
+/**
+ * Stable fish ownerId. Absent/null/blank means the record is ownerless
+ * (legacy workspace-scoped data); anything else must be a bounded identifier.
+ */
+function optionalOwnerId(value) {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== 'string') return { ok: false };
+  const text = value.trim();
+  if (!text) return { ok: true, value: null };
+  if (text.length > SLEEP_DREAM_LIMITS.sourceText) return { ok: false };
+  return { ok: true, value: text };
+}
+
 function requiredText(value, max, code) {
   if (typeof value !== 'string') return { ok: false, code };
   const text = value.trim();
@@ -153,9 +170,10 @@ export function emptySleepDreamState() {
   return { schemaVersion: SLEEP_DREAM_SCHEMA_VERSION, revision: 0, workspaces: [] };
 }
 
-export function createSleepDreamWorkspace(workspaceId, nowMs) {
+export function createSleepDreamWorkspace(workspaceId, nowMs, ownerId = null) {
   return {
     workspaceId,
+    ...(typeof ownerId === 'string' && ownerId.trim() ? { ownerId: ownerId.trim() } : {}),
     contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE,
     revision: 0,
     createdAtUtcMs: nowMs,
@@ -443,6 +461,8 @@ export function normalizeActionRecord(raw) {
     || !Number.isInteger(raw.beforeRevision) || raw.beforeRevision < 0
     || !Number.isInteger(raw.afterRevision) || raw.afterRevision !== raw.beforeRevision + 1
     || !optionalInteger(raw.undoneAtUtcMs)) return { ok: false, code: 'invalid-action-record' };
+  const owner = optionalOwnerId(raw.ownerId);
+  if (!owner.ok) return { ok: false, code: 'invalid-action-record' };
   const undo = normalizeActionUndo(raw.undo);
   if (!undo) return { ok: false, code: 'invalid-action-record' };
   if (raw.status === 'undone' ? !finiteInteger(raw.undoneAtUtcMs) : raw.undoneAtUtcMs !== null) {
@@ -452,6 +472,7 @@ export function normalizeActionRecord(raw) {
     ok: true,
     record: {
       actionId: raw.actionId.trim(), action: raw.action,
+      ...(owner.value ? { ownerId: owner.value } : {}),
       scope: { workspaceId: raw.scope.workspaceId.trim(), sessionId: raw.scope.sessionId.trim(), contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE },
       workspaceId: raw.workspaceId, contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE,
       originSessionId: raw.originSessionId.trim(),
@@ -471,6 +492,8 @@ function normalizeWorkspaceForValidation(raw) {
     || !finiteInteger(raw.createdAtUtcMs) || !finiteInteger(raw.updatedAtUtcMs)
     || !Array.isArray(raw.sessions) || !Array.isArray(raw.dreams)
     || !Array.isArray(raw.directives) || !Array.isArray(raw.actions)) return null;
+  const owner = optionalOwnerId(raw.ownerId);
+  if (!owner.ok) return null;
   const settings = normalizeSettingsValue(raw.settings);
   if (!settings) return null;
   const sessionIds = new Set();
@@ -506,38 +529,45 @@ function normalizeWorkspaceForValidation(raw) {
   for (const action of raw.actions) {
     const normalized = normalizeActionRecord(action);
     if (!normalized.ok || normalized.record.workspaceId !== raw.workspaceId
+      || (normalized.record.ownerId ?? null) !== owner.value
       || actionIds.has(normalized.record.actionId)) return null;
     actionIds.add(normalized.record.actionId);
   }
   return {
-    workspaceId: raw.workspaceId.trim(), settings,
+    workspaceId: raw.workspaceId.trim(), ownerId: owner.value, settings,
     sessionIds, dreamIds, directiveIds, actionIds,
   };
 }
 
 export function validateSleepDreamState(raw) {
-  if (!isRecord(raw) || raw.schemaVersion !== SLEEP_DREAM_SCHEMA_VERSION
+  if (!isRecord(raw)
+    || ![SLEEP_DREAM_SCHEMA_VERSION, SLEEP_DREAM_OWNED_SCHEMA_VERSION].includes(raw.schemaVersion)
     || !Number.isInteger(raw.revision) || raw.revision < 0
     || !Array.isArray(raw.workspaces)) return { ok: false, code: 'sleep-dream-state-invalid' };
-  const workspaceIds = new Set();
+  const workspaceKeys = new Set();
   for (const workspace of raw.workspaces) {
     const normalized = normalizeWorkspaceForValidation(workspace);
-    if (!normalized || workspaceIds.has(normalized.workspaceId)) {
+    const key = normalized ? `${normalized.workspaceId}\u0000${normalized.ownerId ?? ''}` : null;
+    if (!normalized || workspaceKeys.has(key)) {
       return { ok: false, code: 'sleep-dream-state-invalid' };
     }
-    workspaceIds.add(normalized.workspaceId);
+    workspaceKeys.add(key);
   }
   return { ok: true };
 }
 
 export function normalizeSleepDreamBundle(raw) {
   if (!isRecord(raw) || raw.format !== SLEEP_DREAM_EXPORT_FORMAT
-    || raw.schemaVersion !== SLEEP_DREAM_EXPORT_VERSION
+    || ![SLEEP_DREAM_EXPORT_VERSION, SLEEP_DREAM_OWNED_EXPORT_VERSION].includes(raw.schemaVersion)
     || !nonEmptyText(raw.workspaceId, SLEEP_DREAM_LIMITS.sourceText)
     || raw.contextAudience !== SLEEP_DREAM_CONTEXT_AUDIENCE
     || !finiteInteger(raw.exportedAtUtcMs)
     || !Array.isArray(raw.sessions) || !Array.isArray(raw.dreams)
     || !Array.isArray(raw.directives)) return { ok: false, code: 'invalid-import-bundle' };
+  const owner = optionalOwnerId(raw.ownerId);
+  if (!owner.ok || (raw.schemaVersion === SLEEP_DREAM_OWNED_EXPORT_VERSION && !owner.value)) {
+    return { ok: false, code: 'invalid-import-bundle' };
+  }
   const topEnabled = raw.sleepTrackingEnabled;
   const nested = isRecord(raw.settings) ? raw.settings.sleepTrackingEnabled : undefined;
   const candidates = [topEnabled, nested].filter((value) => value !== undefined);
@@ -582,7 +612,8 @@ export function normalizeSleepDreamBundle(raw) {
   return {
     ok: true,
     bundle: {
-      format: SLEEP_DREAM_EXPORT_FORMAT, schemaVersion: SLEEP_DREAM_EXPORT_VERSION,
+      format: SLEEP_DREAM_EXPORT_FORMAT, schemaVersion: raw.schemaVersion,
+      ownerId: owner.value,
       exportedAtUtcMs: raw.exportedAtUtcMs, workspaceId,
       contextAudience: SLEEP_DREAM_CONTEXT_AUDIENCE,
       sleepTrackingEnabled: candidates[0],

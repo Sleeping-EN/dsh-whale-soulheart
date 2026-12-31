@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ensureHMemoryRoot, resolveInsideHMemoryRoot, HMemoryPathError } from './h-memory-paths.js';
 import { normalizeAudience } from '../core/audience.js';
-import { ensureHMemory416Schema, purgeHMemory416ForMemory } from './h-memory-416-schema.js';
+import { ensureHMemory416Schema, purgeHMemory416ForMemory, H419_ATTRIBUTION_VERSION } from './h-memory-416-schema.js';
 import {
   H_PERSON_KINDS, H_NAME_KINDS, H_QUOTE_POLICIES, H_CLAIM_ROLES, H_ROLE_RESOLUTIONS,
   H_CLAIM_CERTAINTIES, normalizePersonName, displayNameText,
@@ -1292,6 +1292,11 @@ class HMemoryStore {
     if (rows.length === 0) return { isDerived: false, stale: false, reasons: [], sources: [] };
     const derivedMemory = this.memoryRow(memoryId);
     const derivedAudience = safeJson(derivedMemory?.audience, []);
+    const ownership = (id) => {
+      try { return this.db.prepare('SELECT workspace_id,owner_id FROM h419_memory_ownership WHERE memory_id=?').get(id) ?? null; }
+      catch { return null; }
+    };
+    const derivedOwnership = ownership(memoryId);
     const reasons = [];
     const sources = [];
     for (const row of rows) {
@@ -1324,6 +1329,18 @@ class HMemoryStore {
       }
       if (this.activeMarks(source.id).some((mark) => mark === 'do_not_infer' || mark === 'reference_only')) {
         reasons.push(`source-inference-blocked:${row.sourceMemoryId}`);
+      }
+      // 4.19: a derived summary is only valid while every source belongs to
+      // the same owner as the summary itself. Missing attribution is not
+      // treated as "same owner": unknown/mixed ownership fails closed.
+      const sourceOwnership = ownership(row.sourceMemoryId);
+      if (derivedOwnership || sourceOwnership) {
+        if (!derivedOwnership) reasons.push(`derived-ownership-unknown:${memoryId}`);
+        else if (!sourceOwnership) reasons.push(`source-ownership-unknown:${row.sourceMemoryId}`);
+        else if (sourceOwnership.workspace_id !== derivedOwnership.workspace_id
+          || sourceOwnership.owner_id !== derivedOwnership.owner_id) {
+          reasons.push(`source-owner-mismatch:${row.sourceMemoryId}`);
+        }
       }
     }
     return { isDerived: true, stale: reasons.length > 0, reasons, sources };
@@ -2005,13 +2022,16 @@ class HMemoryStore {
     if (!preview.ok) return preview;
     if (!confirm) return { ok: false, code: 'confirmation-required', preview };
     const memory = this.memoryRow(memoryId);
+    const ownership = this.db.prepare('SELECT workspace_id, owner_id FROM h419_memory_ownership WHERE memory_id=?').get(memoryId) ?? null;
     const at = this.nowIso();
     const exclusiveIds = preview.exclusiveSources.map((s) => s.sourceId);
     const retainedSharedSourceIds = preview.sharedSources.map((s) => s.sourceId);
     const deletedSourceIds = purgeSourceCopies ? exclusiveIds : [];
     const perform = () => {
-      this.db.prepare("INSERT INTO tombstones(kind,object_id,scope_id,content_hash,deleted_at,reason) VALUES('memory',?,?,?,?,?)")
-        .run(memoryId, memory.scope_id, sha256(memory.content), at, reason);
+      const tombstoneMeta = ownership && ownership.workspace_id === memory.scope_id && typeof ownership.owner_id === 'string'
+        && ownership.owner_id ? JSON.stringify({ ownerId: ownership.owner_id, workspaceId: ownership.workspace_id }) : null;
+      this.db.prepare("INSERT INTO tombstones(kind,object_id,scope_id,content_hash,deleted_at,reason,meta_json) VALUES('memory',?,?,?,?,?,?)")
+        .run(memoryId, memory.scope_id, sha256(memory.content), at, reason, tombstoneMeta);
       this.rememberDeletion('memory', memoryId);
       this.db.prepare('DELETE FROM memory_marks WHERE memory_id=?').run(memoryId);
       this.db.prepare('DELETE FROM memory_sources WHERE memory_id=?').run(memoryId);
@@ -2113,7 +2133,7 @@ class HMemoryStore {
       reinforcementEvents: read('reinforcement_events'), referenceSources: read('reference_sources'),
       persons: read('persons'), personNames: read('person_names'), utteranceEvents: read('utterance_events'),
       claims: read('claims'), claimRoles: read('claim_roles'), memoryDerivations: read('memory_derivations'),
-      identityBindings: read('identity_bindings'),
+      identityBindings: read('identity_bindings'), memoryOwnership: read('h419_memory_ownership'),
     };
   }
 
@@ -2128,6 +2148,9 @@ class HMemoryStore {
       manifest: {
         snapshotOnly: true,
         authorizationRestored: false,
+        exportKind: 'whole-db-backup',
+        ownershipVersion: H419_ATTRIBUTION_VERSION,
+        grantBindingsExported: false,
         note: 'Snapshot cannot prove no later deletion/revocation occurred. Import is preview-only by default; acceptImport requires explicit acknowledgement; all imported grants are inactive.',
       },
       tables,
@@ -2177,6 +2200,7 @@ class HMemoryStore {
       utteranceEvents: t.utteranceEvents?.length ?? 0, claims: t.claims?.length ?? 0,
       claimRoles: t.claimRoles?.length ?? 0, memoryDerivations: t.memoryDerivations?.length ?? 0,
       identityBindings: t.identityBindings?.length ?? 0,
+      memoryOwnership: t.memoryOwnership?.length ?? 0,
     };
   }
 
@@ -2190,6 +2214,9 @@ class HMemoryStore {
     if (pkg.tables.referenceSources !== undefined && !Array.isArray(pkg.tables.referenceSources)) return { ok: false, code: 'invalid-export-tables' };
     for (const name of ['persons', 'personNames', 'utteranceEvents', 'claims', 'claimRoles', 'memoryDerivations', 'identityBindings']) {
       if (pkg.tables[name] !== undefined && !Array.isArray(pkg.tables[name])) return { ok: false, code: 'invalid-export-tables' };
+    }
+    if (pkg.tables.memoryOwnership !== undefined && !Array.isArray(pkg.tables.memoryOwnership)) {
+      return { ok: false, code: 'invalid-export-tables' };
     }
     return { ok: true };
   }
@@ -2209,7 +2236,10 @@ class HMemoryStore {
         exportedGrants: t.grants.length, exportedActiveGrants: activeGrants,
         persons: (t.persons ?? []).length, personNames: (t.personNames ?? []).length,
         utteranceEvents: (t.utteranceEvents ?? []).length, claims: (t.claims ?? []).length,
-        memoryDerivations: (t.memoryDerivations ?? []).length, identityBindings: (t.identityBindings ?? []).length },
+        memoryDerivations: (t.memoryDerivations ?? []).length, identityBindings: (t.identityBindings ?? []).length,
+        memoryOwnership: (t.memoryOwnership ?? []).length,
+        memoriesWithoutOwnership: importableMemories - t.memories.filter((m) => !tomb.memory.has(m.id)
+          && (t.memoryOwnership ?? []).some((row) => row?.memory_id === m.id && row?.workspace_id === m.scope_id)).length },
       authorizationRestored: false, grantsWillBeInactive: true,
       warning: 'This is a snapshot, not a live replica: it cannot prove later deletions or revocations did not occur. Nothing becomes active/searchable from previewImport; explicit acceptImport(acknowledgeSnapshotRisk=true) is required and imports all grants inactive.' };
   }
@@ -2231,7 +2261,7 @@ class HMemoryStore {
     for (const kind of ['memory', 'source', 'grant']) for (const id of this.tombstoneGuard[kind]) tomb[kind].add(id);
     let imported = { sources: 0, memories: 0, versions: 0, memorySources: 0, relations: 0, grants: 0, tombstones: 0,
       reinforcementEvents: 0, referenceSources: 0, persons: 0, personNames: 0, utteranceEvents: 0, claims: 0,
-      claimRoles: 0, memoryDerivations: 0, identityBindings: 0 };
+      claimRoles: 0, memoryDerivations: 0, identityBindings: 0, memoryOwnership: 0 };
     this.tx(() => {
       const insert = (sql, values) => this.db.prepare(sql).run(...values);
       for (const s of t.sources) {
@@ -2256,6 +2286,25 @@ class HMemoryStore {
         insert(`INSERT INTO memories(${fields.join(',')}) VALUES (${fields.map(() => '?').join(',')})`,
           fields.map((field) => restored[field] ?? null));
         imported.memories += 1;
+      }
+      // 4.19 ownership is carried by whole-database snapshots (and only by
+      // them; share/portable archives carry a versioned, redactable copy).
+      // It is restored one-to-one for imported memories and never backfilled
+      // for packages that predate the table. Grant bindings are never part of
+      // any export and therefore cannot be copied by an import.
+      if (Array.isArray(t.memoryOwnership)) {
+        const importedMemoryIds = new Set(t.memories.filter((m) => !tomb.memory.has(m.id)).map((m) => m.id));
+        const memoryScope = new Map(t.memories.map((m) => [m.id, m.scope_id]));
+        for (const row of t.memoryOwnership) {
+          if (!row || typeof row.memory_id !== 'string' || !importedMemoryIds.has(row.memory_id)) continue;
+          if (typeof row.owner_id !== 'string' || !row.owner_id || typeof row.workspace_id !== 'string'
+            || row.workspace_id !== memoryScope.get(row.memory_id)) continue;
+          insert(`INSERT OR IGNORE INTO h419_memory_ownership(memory_id,workspace_id,owner_id,source_conversation_json,
+            source_audience_json,assigned_at,assigned_by) VALUES (?,?,?,?,?,?,?)`,
+          [row.memory_id, row.workspace_id, row.owner_id, row.source_conversation_json ?? null,
+            row.source_audience_json ?? '[]', row.assigned_at ?? pkg.exportedAt, row.assigned_by ?? 'import']);
+          imported.memoryOwnership += 1;
+        }
       }
       for (const v of t.memoryVersions) {
         if (tomb.memory.has(v.memory_id)) continue;

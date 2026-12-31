@@ -124,8 +124,9 @@ export function createBackgroundStartup({ firstStartup, upgradeService, heartbea
         ...backgroundState, phase: 'starting', lastAttemptAt: isoNow(now), lastError: null,
         startAttempts: (backgroundState.startAttempts ?? 0) + 1,
       };
-      await attemptService('heartbeat', heartbeat);
-      await attemptService('autonomy', autonomy);
+      // F autonomy owns its timer. Starting both services concurrently means a
+      // slow or hanging A heartbeat start can never delay or block F arming.
+      await Promise.all([attemptService('heartbeat', heartbeat), attemptService('autonomy', autonomy)]);
       const live = await liveServicePhases();
       const heartbeatOk = backgroundState.heartbeatStart === 'ok';
       const autonomyOk = backgroundState.autonomyStart === 'ok';

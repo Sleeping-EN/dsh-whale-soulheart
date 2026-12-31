@@ -66,7 +66,7 @@ function constructItem({
   individualId, workspaceId, contextAudience, group, key, label, text, sampleKind,
   subject, subjectName = null, audience, targetScope = 'global', priority = 100,
   locked = false, allowedPurposes, source, model, occurredAt = unknown(), scene = 'default',
-  capturedAt, sourceRecordedAt = unknown(),
+  capturedAt, sourceRecordedAt = unknown(), personaOwnerId = null,
 }) {
   if (!CONTINUITY_GROUPS.includes(group)) return { ok: false, code: 'invalid-continuity-group' };
   if (typeof text !== 'string' || !text.trim() || text.length > 20000) return { ok: false, code: 'invalid-continuity-text' };
@@ -99,6 +99,7 @@ function constructItem({
       id: makeId('ci'),
       individualId,
       workspaceId,
+      ...(typeof personaOwnerId === 'string' && personaOwnerId ? { personaOwnerId } : {}),
       group, key: keyText, label: labelText,
       subject, subjectName: typeof subjectName === 'string' && subjectName.trim() ? subjectName.trim().slice(0, 200) : null,
       scene: cleanText(scene, 'default', 120),
@@ -138,6 +139,7 @@ export function normalizeManualContinuityItem(raw, context) {
     : { module: 'manual', type: raw.sourceType ?? 'manual', id: null, version: raw.sourceVersion ?? '1', recordedAt: context.nowIso };
   return constructItem({
     individualId: context.individualId, workspaceId: context.workspaceId, contextAudience: context.contextAudience,
+    personaOwnerId: context.personaOwnerId ?? null,
     group, key, label, text, sampleKind, subject, subjectName: raw.subjectName ?? null,
     audience: raw.audience, targetScope: raw.scope ?? raw.targetScope ?? 'global', priority: raw.priority ?? 100,
     locked: raw.locked === true, allowedPurposes: raw.allowedPurposes, source, model: raw.model ?? raw.capture ?? null,
@@ -163,6 +165,7 @@ export function buildContinuityItemsFromPersona(view, input, context, selection 
     const option = options[`I:source:${source.id}`] ?? options[source.id] ?? {};
     const built = constructItem({
       individualId: context.individualId, workspaceId: context.workspaceId, contextAudience: context.contextAudience,
+      personaOwnerId: context.personaOwnerId ?? null,
       group: option.group ?? inferPersonaGroup(source.key, source.label),
       key: option.key ?? source.key, label: option.label ?? source.label, text: option.text ?? source.text,
       sampleKind: option.sampleKind ?? 'verbatim', subject: option.subject ?? 'agent', subjectName: option.subjectName ?? null,
@@ -180,6 +183,7 @@ export function buildContinuityItemsFromPersona(view, input, context, selection 
     const prefKey = option.key ?? `preference-${simpleHash(pref.text).slice(0, 16)}`;
     const built = constructItem({
       individualId: context.individualId, workspaceId: context.workspaceId, contextAudience: context.contextAudience,
+      personaOwnerId: context.personaOwnerId ?? null,
       group: option.group ?? 'preference', key: prefKey, label: option.label ?? shortLabel(pref.text, 56), text: option.text ?? pref.text,
       sampleKind: option.sampleKind ?? 'summary', subject: option.subject ?? 'user', subjectName: option.subjectName ?? null,
       audience: option.audience, targetScope: option.targetScope ?? pref.scope, priority: option.priority ?? 100,
@@ -213,6 +217,7 @@ export function buildContinuityItemsFromH(rows, input, context, selection = null
     const option = options[`H:memory:${row.id}`] ?? options[row.id] ?? {};
     const built = constructItem({
       individualId: context.individualId, workspaceId: context.workspaceId, contextAudience: context.contextAudience,
+      personaOwnerId: context.personaOwnerId ?? null,
       group: option.group ?? inferHMemoryGroup(row.kind),
       key: option.key ?? row.id, label: option.label ?? shortLabel(row.content, 60), text: option.text ?? row.content,
       sampleKind: option.sampleKind ?? 'summary',
@@ -242,6 +247,7 @@ export function normalizeContinuityTimeline(input, context) {
       subjectName: typeof raw.subjectName === 'string' && raw.subjectName.trim() ? raw.subjectName.trim().slice(0, 200) : null,
       source: cleanText(raw.source, 'manual', 200), label: raw.label.trim().slice(0, 500),
       createdAt: context.nowIso,
+      ...(typeof context.personaOwnerId === 'string' && context.personaOwnerId ? { personaOwnerId: context.personaOwnerId } : {}),
     });
   }
   return { ok: true, entries };

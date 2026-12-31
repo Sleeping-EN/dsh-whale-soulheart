@@ -94,7 +94,7 @@ function dateCandidateId(eventId) {
   return `gcand_dates_${crypto.createHash('sha256').update(String(eventId)).digest('hex').slice(0, 24)}`;
 }
 function appendEvent(state, event) {
-  const fingerprint = [event.scopeKey, event.eventId ?? '', event.candidateId ?? '', event.decision ?? '', event.outcome ?? '', event.reason ?? ''].join('|');
+  const fingerprint = [event.scopeKey, event.ownerId ?? '', event.eventId ?? '', event.candidateId ?? '', event.decision ?? '', event.outcome ?? '', event.reason ?? ''].join('|');
   const exists = state.events.slice(-40).some((old) => old.fingerprint === fingerprint);
   if (exists) return false;
   state.events.push({ ...event, fingerprint });
@@ -118,15 +118,69 @@ function eventOutcome(decision) {
 export function createGProactiveService({
   statePath, now = () => Date.now(), listTimedReviewEvents = null,
   listDateReminderEvents = null, getAutonomyView = null, deliverLocal = null,
-  ordinaryArbiter = null,
+  ordinaryArbiter = null, resolveOwner = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createGProactiveService requires statePath');
   const absolute = path.resolve(statePath);
   const stopGuardPath = `${absolute}.stop-intent.json`;
   const previews = new Map();
   const stopBarriers = new Map();
+  // R1-04: when the Host supplies resolveOwner, a policy may only execute for
+  // the fish the trusted resolver reports for the same channel right now.
+  // Without the resolver the legacy (unowned) behaviour is preserved so old
+  // callers and tests keep working.
+  const ownerEnforced = typeof resolveOwner === 'function';
   let state = emptyState(); let loadError = null;
   let recovered = false;
+  function ownerFromResolved(resolved) {
+    if (!resolved || resolved.ok !== true) return null;
+    const ownerId = isText(resolved.individualId) ? resolved.individualId.trim()
+      : (isText(resolved.ownerId) ? resolved.ownerId.trim() : null);
+    if (!ownerId) return null;
+    return {
+      ownerId,
+      ...(isText(resolved.channelKey) ? { channelKey: resolved.channelKey.trim() } : {}),
+      ...(resolved.channelId !== undefined ? { channelId: resolved.channelId ?? null } : {}),
+      channelRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+    };
+  }
+  function sameOwner(stored, current) {
+    if (!stored || !current || !isText(stored.ownerId) || stored.ownerId !== current.ownerId) return false;
+    if (Number.isInteger(stored.channelRevision)) {
+      if (!Number.isInteger(current.channelRevision)) return false;
+      if (stored.channelRevision !== current.channelRevision) return false;
+    }
+    return true;
+  }
+  async function resolveCurrentOwner(scope) {
+    if (!ownerEnforced) return { ok: true, enforced: false, owner: null };
+    try {
+      const resolved = await resolveOwner({
+        workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      });
+      if (!resolved || resolved.ok !== true) {
+        return { ok: false, enforced: true, owner: null, code: isText(resolved?.code) ? resolved.code : 'owner-unresolved' };
+      }
+      if (isText(resolved.workspaceId) && resolved.workspaceId !== scope.workspaceId) {
+        return { ok: false, enforced: true, owner: null, code: 'owner-workspace-mismatch' };
+      }
+      const owner = ownerFromResolved(resolved);
+      if (!owner) return { ok: false, enforced: true, owner: null, code: 'owner-required' };
+      return { ok: true, enforced: true, owner };
+    } catch { return { ok: false, enforced: true, owner: null, code: 'owner-resolution-failed' }; }
+  }
+  function ownerOf(policy) { return isText(policy?.owner?.ownerId) ? policy.owner.ownerId : null; }
+  function ownerProblem(policy, current) {
+    if (!ownerEnforced || !policy) return null;
+    if (!isText(policy.owner?.ownerId)) return 'g-owner-authorization-required';
+    if (!current || current.ok !== true) return isText(current?.code) ? current.code : 'owner-unresolved';
+    if (!sameOwner(policy.owner, current.owner)) return 'g-owner-changed';
+    return null;
+  }
+  function ownerMatches(record, ownerId) {
+    if (!ownerEnforced) return true;
+    return (record?.ownerId ?? null) === (ownerId ?? null);
+  }
   try {
     if (fs.existsSync(absolute)) {
       const raw = JSON.parse(fs.readFileSync(absolute, 'utf8'));
@@ -228,23 +282,29 @@ export function createGProactiveService({
     return loadError ? fail(loadError) : null;
   }
   function policyFor(scope, key = gScopeKey(scope)) { return state.policies[key] ?? null; }
-  function phaseFor(policy, key) {
+  function phaseFor(policy, key, ownerBlock = null) {
     if (!policy) return 'off';
     if (stopBarriers.has(key) && policy.authorization?.status !== 'stopped') return 'stop-pending';
+    if (ownerBlock) return ownerBlock;
     return policy.authorization?.status ?? 'off';
   }
   function sameCandidateScope(candidate, scope) {
     return candidate?.workspaceId === scope.workspaceId && candidate?.sessionId === scope.sessionId
       && candidate?.contextAudience === scope.contextAudience;
   }
-  async function readSource(scope) {
+  async function readSource(scope, owner = null) {
     if (typeof listTimedReviewEvents !== 'function') return { ok: false, available: false, code: 'g-source-unavailable', reviews: [], blocked: false, reason: 'g-source-unavailable' };
+    const ownerId = isText(owner?.ownerId) ? owner.ownerId : null;
     try {
-      const raw = await listTimedReviewEvents(scope);
+      // R1-05: the trusted policy owner travels into the F query; F scopes the
+      // timed reviews to that fish. Never fetch with ownerReview/management.
+      const query = ownerId ? { ...scope, ownerId } : { ...scope };
+      const raw = await listTimedReviewEvents(query);
       if (Array.isArray(raw)) {
         // Test doubles may return a bare metadata array. The production F
         // adapter returns the structured object below.
-        const reviews = raw.filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.dueAtUtcMs) && Number.isFinite(item.createdAtUtcMs)).map((item) => ({
+        const reviews = raw.filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.dueAtUtcMs) && Number.isFinite(item.createdAtUtcMs)
+          && (!ownerId || !Object.prototype.hasOwnProperty.call(item, 'ownerId') || item.ownerId === ownerId)).map((item) => ({
           id: item.id, dueAtUtcMs: item.dueAtUtcMs, createdAtUtcMs: item.createdAtUtcMs,
         }));
         return { ok: true, available: true, blocked: false, reason: null, reviews };
@@ -254,6 +314,7 @@ export function createGProactiveService({
       const reviews = [];
       for (const item of Array.isArray(raw.reviews) ? raw.reviews : []) {
         if (!item || typeof item.id !== 'string' || !item.id || !Number.isFinite(item.dueAtUtcMs) || !Number.isFinite(item.createdAtUtcMs)) continue;
+        if (ownerId && Object.prototype.hasOwnProperty.call(item, 'ownerId') && item.ownerId !== ownerId) continue;
         if (item.workspaceId !== undefined && (item.workspaceId !== scope.workspaceId || item.sessionId !== scope.sessionId || item.contextAudience !== scope.contextAudience)) continue;
         reviews.push({ id: item.id, dueAtUtcMs: item.dueAtUtcMs, createdAtUtcMs: item.createdAtUtcMs });
       }
@@ -324,6 +385,7 @@ export function createGProactiveService({
     const candidate = {
       id: dateCandidateId(event.eventId), source: DATE_SOURCE, eventId: event.eventId,
       workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      ownerId: ownerOf(policy), ...(policy.owner ? { owner: clone(policy.owner) } : {}),
       channel: policy.channel, category: DATE_SOURCE, mergeGroup: null, kind: 'date-reminder',
       dueAtUtcMs: event.dueAtUtcMs,
       expiresAtUtcMs: event.dueAtUtcMs + policy.dueWindowMinutes * 60 * 1000,
@@ -363,16 +425,19 @@ export function createGProactiveService({
   }
   function buildContext(scopeKey, policy, nowMs, options = {}) {
     const excludeGroupId = options.excludeGroupId ?? null;
-    const reservations = state.reservations.filter((item) => item.scopeKey === scopeKey && item.groupId !== excludeGroupId);
+    const ownerId = ownerEnforced ? ownerOf(policy) : null;
+    const reservations = state.reservations.filter((item) => item.scopeKey === scopeKey && item.groupId !== excludeGroupId
+      && ownerMatches(item, ownerId));
     const delivered = reservations.filter((item) => ['stored-local', 'channel-accepted', 'delivered'].includes(item.status)).map((item) => item.eventId);
     const reserved = reservations.filter((item) => ['reserved', 'unknown'].includes(item.status)).map((item) => item.eventId);
     const cancelled = reservations.filter((item) => ['cancelled'].includes(item.status)).map((item) => item.eventId);
     return {
       nowUtcMs: nowMs,
-      authorization: { status: phaseFor(policy, scopeKey) === 'stop-pending' ? 'active' : policy.authorization.status, version: policy.authorization.version },
+      authorization: { status: phaseFor(policy, scopeKey, options.ownerBlock ?? null) === 'stop-pending' ? 'active' : policy.authorization.status, version: policy.authorization.version },
       stopBarrier: stopBarriers.has(scopeKey),
       deliveredEventIds: delivered, reservedEventIds: reserved, cancelledEventIds: cancelled,
-      terminalEventIds: (Array.isArray(state.terminalDecisions) ? state.terminalDecisions : []).filter((item) => item.scopeKey === scopeKey).map((item) => item.eventId),
+      terminalEventIds: (Array.isArray(state.terminalDecisions) ? state.terminalDecisions : []).filter((item) => item.scopeKey === scopeKey
+        && ownerMatches(item, ownerId)).map((item) => item.eventId),
       usage: usageFor(scopeKey, policy, nowMs, excludeGroupId, options.usageLane ?? 'all'),
       autonomyResting: options.autonomyResting === true,
       capabilities: { delegatedDecision: false, quietJudgment: false },
@@ -383,6 +448,7 @@ export function createGProactiveService({
     return {
       id: `gcand_${review.id}`, source: 'delegated-timed-review', eventId: review.id,
       workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      ownerId: ownerOf(policy), ...(policy.owner ? { owner: clone(policy.owner) } : {}),
       channel: policy.channel, category: 'timed-review', mergeGroup: 'timed-review',
       dueAtUtcMs: review.dueAtUtcMs, expiresAtUtcMs: review.dueAtUtcMs + policy.dueWindowMinutes * 60 * 1000,
       createdAtUtcMs: review.createdAtUtcMs, authorizationVersion: policy.authorization.version,
@@ -394,12 +460,13 @@ export function createGProactiveService({
     if (policy.includeExistingTimedReviews) return true;
     return Number.isFinite(review.createdAtUtcMs) && review.createdAtUtcMs >= (policy.authorization.appliedAtUtcMs ?? 0);
   }
-  function invalidateFromSource(next, scope, key, source, nowMs) {
+  function invalidateFromSource(next, scope, key, source, nowMs, ownerId = null) {
     if (!source.ok) return false; // unreadable is not proof of deletion; fail closed by not delivering, keep records
     const present = new Set(source.reviews.map((review) => review.id));
     let changed = false;
     for (const reminder of next.reminders) {
       if (reminder.scopeKey !== key || reminder.status === 'cancelled' || reminder.status === 'dismissed') continue;
+      if (ownerEnforced && !ownerMatches(reminder, ownerId)) continue;
       if (isDateReminder(reminder)) continue; // dates invalidates only its own source
       const ids = sourceIdsOf(reminder);
       if (source.blocked || ids.some((id) => !present.has(id))) {
@@ -407,18 +474,19 @@ export function createGProactiveService({
         reminder.invalidatedAtUtcMs = nowMs;
         reminder.invalidatedReason = source.blocked ? source.reason : 'source-missing';
         changed = true;
-        appendEvent(next, { scopeKey: key, eventId: ids[0] ?? null, decision: 'communicate', outcome: 'cancelled', reason: reminder.invalidatedReason, atUtcMs: nowMs, reminderId: reminder.id });
+        appendEvent(next, { scopeKey: key, ownerId, eventId: ids[0] ?? null, decision: 'communicate', outcome: 'cancelled', reason: reminder.invalidatedReason, atUtcMs: nowMs, reminderId: reminder.id });
       }
     }
     for (const reservation of next.reservations) {
       if (reservation.scopeKey !== key || reservation.status !== 'reserved') continue;
+      if (ownerEnforced && !ownerMatches(reservation, ownerId)) continue;
       if (isDateReservation(reservation)) continue; // dates invalidates only its own source
       if (source.blocked || !present.has(reservation.eventId)) {
         reservation.status = 'cancelled';
         reservation.reason = source.blocked ? source.reason : 'source-missing';
         reservation.cancelledAtUtcMs = nowMs;
         changed = true;
-        appendEvent(next, { scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId, decision: 'communicate', outcome: 'cancelled', reason: reservation.reason, atUtcMs: nowMs, groupId: reservation.groupId });
+        appendEvent(next, { scopeKey: key, ownerId, eventId: reservation.eventId, candidateId: reservation.candidateId, decision: 'communicate', outcome: 'cancelled', reason: reservation.reason, atUtcMs: nowMs, groupId: reservation.groupId });
       }
     }
     return changed;
@@ -463,7 +531,7 @@ export function createGProactiveService({
     const ref = dateRefsOf(reminder)[0];
     return ref ? `${ref.id}:${ref.occurrenceDate ?? ''}:${ref.node ?? ''}` : null;
   }
-  function invalidateDateSource(next, key, source, nowMs) {
+  function invalidateDateSource(next, key, source, nowMs, ownerId = null) {
     if (!source.ok) return false; // unavailable is not proof of deletion; keep records
     const events = source.blocked ? [] : source.events;
     const byId = new Map(events.map((event) => [event.eventId, event]));
@@ -476,6 +544,7 @@ export function createGProactiveService({
     let changed = false;
     for (const reminder of next.reminders) {
       if (reminder.scopeKey !== key || !isDateReminder(reminder)) continue;
+      if (ownerEnforced && !ownerMatches(reminder, ownerId)) continue;
       const reason = staleReason(reminder);
       if (reason) {
         if (reminder.status !== 'cancelled' && reminder.status !== 'dismissed') {
@@ -484,7 +553,7 @@ export function createGProactiveService({
           reminder.invalidatedReason = reason;
           changed = true;
           appendEvent(next, {
-            scopeKey: key, eventId: reminderDateEventId(reminder), decision: 'communicate',
+            scopeKey: key, ownerId, eventId: reminderDateEventId(reminder), decision: 'communicate',
             outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id,
           });
         }
@@ -498,6 +567,7 @@ export function createGProactiveService({
     }
     for (const reservation of next.reservations) {
       if (reservation.scopeKey !== key || !isDateReservation(reservation)) continue;
+      if (ownerEnforced && !ownerMatches(reservation, ownerId)) continue;
       // Successfully delivered/stored reservations stay as dedupe evidence.
       // Only an in-flight or crashed reservation is cancelled as stale.
       if (!['reserved', 'unknown'].includes(reservation.status)) continue;
@@ -518,7 +588,7 @@ export function createGProactiveService({
       reservation.cancelledAtUtcMs = nowMs;
       changed = true;
       appendEvent(next, {
-        scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId,
+        scopeKey: key, ownerId, eventId: reservation.eventId, candidateId: reservation.candidateId,
         decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, groupId: reservation.groupId,
       });
     }
@@ -531,18 +601,19 @@ export function createGProactiveService({
    * enough to cancel and redact, while delivered date reservations stay as
    * dedupe evidence and F records are never touched.
    */
-  function invalidateDisabledDateSource(next, key, nowMs) {
+  function invalidateDisabledDateSource(next, key, nowMs, ownerId = null) {
     const reason = 'source-disabled';
     let changed = false;
     for (const reminder of next.reminders) {
       if (reminder.scopeKey !== key || !isDateReminder(reminder)) continue;
+      if (ownerEnforced && !ownerMatches(reminder, ownerId)) continue;
       if (reminder.status !== 'cancelled' && reminder.status !== 'dismissed') {
         reminder.status = 'cancelled';
         reminder.invalidatedAtUtcMs = nowMs;
         reminder.invalidatedReason = reason;
         changed = true;
         appendEvent(next, {
-          scopeKey: key, eventId: reminderDateEventId(reminder), decision: 'communicate',
+          scopeKey: key, ownerId, eventId: reminderDateEventId(reminder), decision: 'communicate',
           outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id,
         });
       }
@@ -552,6 +623,7 @@ export function createGProactiveService({
     }
     for (const reservation of next.reservations) {
       if (reservation.scopeKey !== key || !isDateReservation(reservation)) continue;
+      if (ownerEnforced && !ownerMatches(reservation, ownerId)) continue;
       // Delivered/stored date reservations remain for replay prevention. Only
       // an in-flight or crashed reservation is cancelled.
       if (!['reserved', 'unknown'].includes(reservation.status)) continue;
@@ -560,7 +632,7 @@ export function createGProactiveService({
       reservation.cancelledAtUtcMs = nowMs;
       changed = true;
       appendEvent(next, {
-        scopeKey: key, eventId: reservation.eventId, candidateId: reservation.candidateId,
+        scopeKey: key, ownerId, eventId: reservation.eventId, candidateId: reservation.candidateId,
         decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, groupId: reservation.groupId,
       });
     }
@@ -570,13 +642,13 @@ export function createGProactiveService({
     if (typeof getAutonomyView !== 'function') return false;
     try { const view = await getAutonomyView(); return view?.phase === 'resting'; } catch { return false; }
   }
-  async function revalidateDelivery(scope, key, group, policyVersion) {
+  async function revalidateDelivery(scope, key, group, policyVersion, owner = null) {
     const policy = state.policies[key];
     if (!policy || policy.authorization.status !== 'active' || policy.authorization.version !== policyVersion) return { ok: false, reason: 'authorization-changed' };
     if (stopBarriers.has(key)) return { ok: false, reason: 'stop-pending' };
     const reviewCandidates = group.candidates.filter((candidate) => candidate.source === 'delegated-timed-review');
     if (reviewCandidates.length > 0) {
-      const source = await readSource(scope);
+      const source = await readSource(scope, owner ?? policy.owner ?? null);
       if (!source.ok) return { ok: false, reason: source.reason ?? 'source-unavailable' };
       if (source.blocked) return { ok: false, reason: source.reason };
       const byId = new Map(source.reviews.map((review) => [review.id, review]));
@@ -611,26 +683,36 @@ export function createGProactiveService({
     next.usage[key] = next.usage[key].filter((item) => item?.groupId !== groupId);
     return next.usage[key].length !== before;
   }
-  function releaseReservedGroup(next, key, groupId, decisions, candidatesById, nowMs, reason) {
+  function releaseReservedGroup(next, key, groupId, decisions, candidatesById, nowMs, reason, ownerId = null) {
     let changed = false;
     for (const reservation of next.reservations) if (reservation.scopeKey === key && reservation.groupId === groupId && reservation.status === 'reserved') {
       reservation.status = 'released'; reservation.reason = reason; reservation.releasedAtUtcMs = nowMs; changed = true;
     }
     changed = removeGroupUsage(next, key, groupId) || changed;
-    return logNoDelivery(next, key, decisions, candidatesById, nowMs) || changed;
+    return logNoDelivery(next, key, decisions, candidatesById, nowMs, ownerId) || changed;
   }
   async function deliverGroup(scope, key, policy, decisions, candidatesById, primary, { canCommit = null } = {}) {
     const groupCandidates = [primary, ...decisions.filter((item) => item.outcome === 'merge' && item.mergeWith === primary.candidateId)].map((item) => candidatesById.get(item.candidateId)).filter(Boolean);
     if (groupCandidates.length === 0 || groupCandidates.some((item) => !sameCandidateScope(item, scope))) return { ok: false, code: 'invalid-merge-group' };
     if (groupCandidates.length > 1 && (new Set(groupCandidates.map((item) => item.channel)).size !== 1
       || new Set(groupCandidates.map((item) => `${item.workspaceId}\u0000${item.sessionId}\u0000${item.contextAudience}`)).size !== 1)) return { ok: false, code: 'merge-scope-mismatch' };
+    const ownerId = ownerEnforced ? ownerOf(policy) : null;
+    const ownerSnapshot = policy.owner && typeof policy.owner === 'object' ? clone(policy.owner) : null;
+    if (ownerEnforced) {
+      const before = await resolveCurrentOwner(scope);
+      const problem = ownerProblem(state.policies[key] ?? policy, before);
+      if (problem) return { ok: false, code: 'g-delivery-cancelled', reason: problem, pending: false, persisted: false };
+    }
     const groupId = newId('ggrp'); const reminderId = newId('grem');
     const reservedAtMs = clock();
     const reserved = clone(state);
     for (const candidate of groupCandidates) {
-      if (reserved.reservations.some((item) => item.scopeKey === key && item.eventId === candidate.eventId && item.status !== 'released')) return { ok: false, code: 'duplicate-reservation' };
+      if (reserved.reservations.some((item) => item.scopeKey === key && item.eventId === candidate.eventId
+        && (ownerEnforced ? (item.ownerId ?? null) === (ownerId ?? null) : true) && item.status !== 'released')) return { ok: false, code: 'duplicate-reservation' };
       reserved.reservations.push({
-        dedupeKey: `${key}:${candidate.eventId}`, scopeKey: key, groupId, reminderId,
+        dedupeKey: `${key}:${ownerId ?? ''}:${candidate.eventId}`, scopeKey: key, ownerId,
+        ...(ownerSnapshot ? { owner: clone(ownerSnapshot) } : {}),
+        groupId, reminderId,
         eventId: candidate.eventId, candidateId: candidate.id, sourceType: candidate.source,
         sourceRef: candidate.sourceRef ?? null, status: 'reserved', atUtcMs: reservedAtMs,
         ...(candidate.sourceRevision !== undefined ? { sourceRevision: candidate.sourceRevision } : {}),
@@ -641,23 +723,35 @@ export function createGProactiveService({
     reserved.usage[key].push({ atUtcMs: reservedAtMs, groupId });
     reserved.revision += 1;
     try { persist(reserved); } catch (error) { return { ok: false, code: persistCode(error), detail: String(error?.message ?? error), delivery: 'not-attempted', persisted: false }; }
-    const recheck = await revalidateDelivery(scope, key, { candidates: groupCandidates }, policy.authorization.version);
-    if (!recheck.ok) {
+    const cancelReserved = (reason, code = 'g-delivery-cancelled', extra = {}) => {
       const cancelled = clone(state);
       const cancelNow = clock();
       for (const reservation of cancelled.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
-        reservation.status = 'cancelled'; reservation.reason = recheck.reason; reservation.cancelledAtUtcMs = cancelNow;
+        reservation.status = 'cancelled'; reservation.reason = reason; reservation.cancelledAtUtcMs = cancelNow;
       }
       removeGroupUsage(cancelled, key, groupId);
-      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: recheck.reason, atUtcMs: cancelNow, groupId, reminderId });
+      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, ownerId, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: cancelNow, groupId, reminderId });
       cancelled.revision += 1;
       try { persist(cancelled); } catch { /* the reservation is already on disk and must not be resent */ }
-      return { ok: false, code: 'g-delivery-cancelled', reason: recheck.reason };
+      return { ok: false, code, reason, ...extra };
+    };
+    const recheck = await revalidateDelivery(scope, key, { candidates: groupCandidates }, policy.authorization.version, ownerSnapshot);
+    if (!recheck.ok) return cancelReserved(recheck.reason);
+    if (ownerEnforced) {
+      const ownerAfterSource = await resolveCurrentOwner(scope);
+      const problem = ownerProblem(state.policies[key] ?? null, ownerAfterSource);
+      if (problem) return cancelReserved(problem, 'g-delivery-cancelled', { pending: false, persisted: true });
     }
     const restingAfter = await autonomyResting();
     const afterAwaits = stateGuard(); if (afterAwaits) return { ok: false, code: afterAwaits.code, pending: true, persisted: true };
     const atMs = clock();
     const livePolicy = state.policies[key] ?? null;
+    let ownerAfterRest = null;
+    if (ownerEnforced) {
+      ownerAfterRest = await resolveCurrentOwner(scope);
+      const problem = ownerProblem(livePolicy, ownerAfterRest);
+      if (problem) return cancelReserved(problem, 'g-delivery-cancelled', { pending: false, persisted: true });
+    }
     let redecided;
     if (!livePolicy || livePolicy.authorization.status !== 'active' || livePolicy.authorization.version !== policy.authorization.version) {
       redecided = { ok: false, decisions: groupCandidates.map((candidate) => ({ candidateId: candidate.id, outcome: 'wait', reason: 'authorization-changed' })) };
@@ -682,29 +776,26 @@ export function createGProactiveService({
         return item && !['communicate', 'merge'].includes(item.outcome) ? item : { ...fallback, candidateId: candidate.id };
       });
       const next = clone(state);
-      releaseReservedGroup(next, key, groupId, noDelivery, candidatesById, atMs, fallback.reason);
+      releaseReservedGroup(next, key, groupId, noDelivery, candidatesById, atMs, fallback.reason, ownerId);
       next.revision += 1;
       try { persist(next); } catch (error) { return { ok: false, code: persistCode(error), detail: String(error?.message ?? error), pending: true, persisted: false }; }
       return { ok: false, code: fallback.outcome === 'drop' ? 'g-delivery-dropped' : 'g-delivery-deferred', reason: fallback.reason, retryAtUtcMs: fallback.retryAtUtcMs ?? null, persisted: true, pending: false };
     }
     const preDelivery = stateGuard(); if (preDelivery) return { ok: false, code: preDelivery.code, pending: true, persisted: true };
+    if (ownerEnforced) {
+      const ownerBeforeDelivery = await resolveCurrentOwner(scope);
+      const problem = ownerProblem(state.policies[key] ?? null, ownerBeforeDelivery);
+      if (problem) return cancelReserved(problem, 'g-delivery-cancelled', { pending: false, persisted: true });
+    }
     const lifeGate = lifeCommitGate(canCommit);
     if (!lifeGate.ok) {
-      const cancelled = clone(state);
-      const cancelNow = clock();
-      for (const reservation of cancelled.reservations) if (reservation.groupId === groupId && reservation.status === 'reserved') {
-        reservation.status = 'cancelled'; reservation.reason = lifeGate.reason ?? 'life-authorization-revoked'; reservation.cancelledAtUtcMs = cancelNow;
-      }
-      removeGroupUsage(cancelled, key, groupId);
-      for (const candidate of groupCandidates) appendEvent(cancelled, { scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate', outcome: 'cancelled', reason: lifeGate.reason ?? 'life-authorization-revoked', atUtcMs: cancelNow, groupId, reminderId });
-      cancelled.revision += 1;
-      try { persist(cancelled); } catch { /* the reservation is already on disk and must not be resent */ }
-      return { ok: false, code: 'g-delivery-cancelled', reason: lifeGate.reason ?? 'life-authorization-revoked', pending: false, persisted: true };
+      return cancelReserved(lifeGate.reason ?? 'life-authorization-revoked', 'g-delivery-cancelled', { pending: false, persisted: true });
     }
     const primaryCandidate = groupCandidates[0];
     const baseReminder = {
       id: reminderId, scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
-      contextAudience: scope.contextAudience, channel: policy.channel,
+      contextAudience: scope.contextAudience, channel: policy.channel, ownerId,
+      ...(ownerSnapshot ? { owner: clone(ownerSnapshot) } : {}),
       kind: typeof primaryCandidate?.kind === 'string' && primaryCandidate.kind ? primaryCandidate.kind : 'timed-review-due',
       sourceRefs: groupCandidates.map((item) => item.sourceRef ?? { kind: 'f-timed-review', id: item.eventId }),
       ...(primaryCandidate?.source === DATE_SOURCE && primaryCandidate?.eventId ? { eventId: primaryCandidate.eventId } : {}),
@@ -719,6 +810,13 @@ export function createGProactiveService({
     let delivery = { status: 'stored-local' };
     if (typeof deliverLocal === 'function') {
       try { delivery = await deliverLocal(baseReminder); } catch { delivery = { status: 'unknown', reason: 'channel-timeout-or-error' }; }
+    }
+    if (ownerEnforced) {
+      // Re-check the binding after the delivery await and before committing
+      // the reminder/usage. A rebound or revoked owner leaves no stored record.
+      const ownerAfterDelivery = await resolveCurrentOwner(scope);
+      const problem = ownerProblem(state.policies[key] ?? null, ownerAfterDelivery);
+      if (problem) return cancelReserved(problem, 'g-delivery-cancelled', { pending: false, persisted: true, delivery: 'not-committed' });
     }
     const allowed = ['stored-local', 'channel-accepted', 'delivered', 'unknown', 'failed'];
     const status = allowed.includes(delivery?.status) ? delivery.status : 'unknown';
@@ -738,7 +836,7 @@ export function createGProactiveService({
     for (let index = 0; index < groupCandidates.length; index += 1) {
       const candidate = groupCandidates[index];
       appendEvent(next, {
-        scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate',
+        scopeKey: key, ownerId, eventId: candidate.eventId, candidateId: candidate.id, decision: 'communicate',
         outcome: success ? (index === 0 ? status : 'merged') : status,
         reason: success ? (index === 0 ? 'allowed' : 'merged-same-authorization-scope') : (delivery?.reason ?? status),
         atUtcMs: commitAtMs, groupId, reminderId: success ? reminderId : null,
@@ -752,25 +850,26 @@ export function createGProactiveService({
     }
     return { ok: success, delivery: status, reminderId: success ? reminderId : null, groupId, mergedCount: groupCandidates.length };
   }
-  function appendTerminal(next, key, candidate, reason, atUtcMs) {
+  function appendTerminal(next, key, candidate, reason, atUtcMs, ownerId = null) {
     if (!Array.isArray(next.terminalDecisions)) next.terminalDecisions = [];
-    if (next.terminalDecisions.some((item) => item.scopeKey === key && item.eventId === candidate.eventId)) return false;
+    if (next.terminalDecisions.some((item) => item.scopeKey === key && item.eventId === candidate.eventId
+      && (ownerEnforced ? (item.ownerId ?? null) === (ownerId ?? null) : true))) return false;
     next.terminalDecisions.push({
-      scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id, reason,
+      scopeKey: key, ownerId, eventId: candidate.eventId, candidateId: candidate.id, reason,
       atUtcMs, authorizationVersion: candidate.authorizationVersion ?? null,
     });
     return true;
   }
-  function logNoDelivery(next, key, decisions, candidatesById, nowMs) {
+  function logNoDelivery(next, key, decisions, candidatesById, nowMs, ownerId = null) {
     let changed = false;
     for (const decision of decisions) {
       if (decision.outcome === 'communicate' || decision.outcome === 'merge' || decision.reason === 'not-due') continue;
       const candidate = candidatesById.get(decision.candidateId);
       if (!candidate) continue;
       if (decision.reason === 'previously-dropped') continue;
-      if (decision.outcome === 'drop') changed = appendTerminal(next, key, candidate, decision.reason, nowMs) || changed;
+      if (decision.outcome === 'drop') changed = appendTerminal(next, key, candidate, decision.reason, nowMs, ownerId) || changed;
       const added = appendEvent(next, {
-        scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id,
+        scopeKey: key, ownerId, eventId: candidate.eventId, candidateId: candidate.id,
         decision: decision.outcome, outcome: eventOutcome(decision), reason: decision.reason,
         atUtcMs: nowMs, ...(Number.isFinite(decision.retryAtUtcMs) ? { retryAtUtcMs: decision.retryAtUtcMs } : {}),
       });
@@ -778,31 +877,51 @@ export function createGProactiveService({
     }
     return changed;
   }
-  async function evaluateScope(scope) {
+  async function evaluateScope(scope, initialOwner = { ok: true, enforced: false, owner: null }) {
     const key = gScopeKey(scope); let nowMs = clock();
     // E is consulted only while the stored policy explicitly authorizes dates.
     // When the toggle is off, cleanup reads only stored G metadata and never
     // calls the dates source.
     const policyBeforeRead = state.policies[key] ?? null;
+    const ownerBefore = initialOwner;
+    const ownerBlockBefore = ownerProblem(policyBeforeRead, ownerBefore);
+    // R1-04: after a rebind the old policy must neither execute nor cause the
+    // new fish's F/E records to be read into this scope. Legacy ownerless
+    // policies are kept for reauthorization but not evaluated.
+    const readsAllowed = !ownerEnforced || ownerBlockBefore === null
+      || (!policyBeforeRead && ownerBefore.ok === true);
+    const readOwner = policyBeforeRead ? (policyBeforeRead.owner ?? null)
+      : (ownerEnforced && ownerBefore.ok === true ? ownerBefore.owner : null);
     const datesWereAuthorized = datesAuthorized(policyBeforeRead);
-    const source = await readSource(scope);
-    const dateSource = datesWereAuthorized
+    const blockedSource = (code) => ({ ok: false, available: false, code, reviews: [], blocked: false, reason: code });
+    const source = readsAllowed ? await readSource(scope, readOwner) : blockedSource(ownerBlockBefore ?? 'owner-unresolved');
+    const dateSource = datesWereAuthorized && readsAllowed
       ? await readDateSource(scope)
       : { ok: false, available: false, blocked: false, code: 'source-disabled', reason: null, events: [] };
     nowMs = clock();
     const interruptedAfterRead = invalid();
-    if (interruptedAfterRead) return { key, source, dateSource, nowMs, error: interruptedAfterRead.code };
+    if (interruptedAfterRead) return { key, source, dateSource, nowMs, currentOwner: ownerBefore, error: interruptedAfterRead.code };
+    let currentOwner = ownerBefore;
+    if (ownerEnforced) {
+      currentOwner = await resolveCurrentOwner(scope);
+      if (ownerProblem(policyBeforeRead, currentOwner)) {
+        // Binding changed while the source was being read. Stop before any
+        // invalidation/decision write; the view hides owner-blocked records.
+        return { key, source, dateSource, nowMs, currentOwner };
+      }
+    }
+    const ownerId = ownerEnforced ? ownerOf(policyBeforeRead) : null;
     const next = clone(state);
     let invalidated = false;
     // F and dates are invalidated independently. A failed or missing source is
     // never proof of deletion, and neither source's invalidation can hide the
     // other source's reminders.
-    if (source.ok) invalidated = invalidateFromSource(next, scope, key, source, nowMs) || invalidated;
+    if (source.ok) invalidated = invalidateFromSource(next, scope, key, source, nowMs, ownerId) || invalidated;
     const livePolicy = state.policies[key] ?? null;
     if (datesAuthorized(livePolicy)) {
-      if (datesWereAuthorized && dateSource.ok) invalidated = invalidateDateSource(next, key, dateSource, nowMs) || invalidated;
+      if (datesWereAuthorized && dateSource.ok) invalidated = invalidateDateSource(next, key, dateSource, nowMs, ownerId) || invalidated;
     } else {
-      invalidated = invalidateDisabledDateSource(next, key, nowMs) || invalidated;
+      invalidated = invalidateDisabledDateSource(next, key, nowMs, ownerId) || invalidated;
     }
     if (invalidated) {
       next.revision += 1;
@@ -813,8 +932,9 @@ export function createGProactiveService({
       }
     }
     const policy = state.policies[key] ?? null;
-    const phase = phaseFor(policy, key);
-    if (!policy || phase !== 'active') return { key, source, dateSource, nowMs };
+    const ownerBlock = ownerProblem(policy, currentOwner);
+    const phase = phaseFor(policy, key, ownerBlock);
+    if (!policy || phase !== 'active') return { key, source, dateSource, nowMs, currentOwner };
     const fEnabled = policy.sources.timedReview === true;
     const datesEnabled = datesAuthorized(policy);
     if (!fEnabled && !datesEnabled) return { key, source, dateSource, nowMs };
@@ -833,25 +953,30 @@ export function createGProactiveService({
         candidates.push(candidateForDateEvent(event, policy, scope));
       }
     }
-    if (candidates.length === 0) return { key, source, dateSource, nowMs };
+    if (candidates.length === 0) return { key, source, dateSource, nowMs, currentOwner };
     const candidatesById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
     const resting = await autonomyResting();
     nowMs = clock();
     const interruptedAfterRest = invalid();
     if (interruptedAfterRest) return { key, source, dateSource, nowMs, error: interruptedAfterRest.code };
+    if (ownerEnforced) {
+      currentOwner = await resolveCurrentOwner(scope);
+      if (ownerProblem(state.policies[key] ?? policy, currentOwner)) return { key, source, dateSource, nowMs, currentOwner };
+    }
     let remaining = candidates.slice();
     let lastDelivery = null;
     while (remaining.length > 0) {
       const livePolicy = state.policies[key] ?? null;
-      if (!livePolicy || phaseFor(livePolicy, key) !== 'active') break;
+      const loopOwnerBlock = ownerProblem(livePolicy, currentOwner);
+      if (!livePolicy || phaseFor(livePolicy, key, loopOwnerBlock) !== 'active') break;
       const loopNow = clock();
-      const context = buildContext(key, livePolicy, loopNow, { autonomyResting: resting, usageLane: 'protected' });
+      const context = buildContext(key, livePolicy, loopNow, { autonomyResting: resting, usageLane: 'protected', ownerBlock: loopOwnerBlock });
       const evaluation = evaluateGProactive({ candidates: remaining, policy: livePolicy, context });
       const decisions = evaluation.ok ? evaluation.decisions : [];
       const primary = decisions.find((item) => item.outcome === 'communicate');
       if (!primary) {
         const next = clone(state);
-        if (logNoDelivery(next, key, decisions, candidatesById, loopNow)) {
+        if (logNoDelivery(next, key, decisions, candidatesById, loopNow, ownerOf(livePolicy))) {
           next.revision += 1;
           try { persist(next); } catch (error) {
             const code = persistCode(error);
@@ -866,7 +991,7 @@ export function createGProactiveService({
       const noActionIds = new Set(noAction.map((item) => item.candidateId));
       if (noAction.length > 0) {
         const next = clone(state);
-        if (logNoDelivery(next, key, noAction, candidatesById, loopNow)) {
+        if (logNoDelivery(next, key, noAction, candidatesById, loopNow, ownerOf(livePolicy))) {
           next.revision += 1;
           try { persist(next); } catch (error) {
             const code = persistCode(error);
@@ -886,11 +1011,13 @@ export function createGProactiveService({
       deliveryErrors.delete(key);
       remaining = remaining.filter((candidate) => !groupIds.has(candidate.id) && !noActionIds.has(candidate.id));
     }
-    return { key, source, dateSource, nowMs, delivery: lastDelivery };
+    return { key, source, dateSource, nowMs, delivery: lastDelivery, currentOwner };
   }
-  function buildView(scope, source, evaluatedAtMs = clock(), dateSource = { ok: false, blocked: false, reason: 'g-dates-source-unavailable', events: [] }) {
+  function buildView(scope, source, evaluatedAtMs = clock(), dateSource = { ok: false, blocked: false, reason: 'g-dates-source-unavailable', events: [] }, currentOwner = { ok: true, enforced: false, owner: null }) {
     const key = gScopeKey(scope); const policy = state.policies[key] ?? null;
-    const phase = phaseFor(policy, key); const nowMs = clock();
+    const ownerBlock = ownerProblem(policy, currentOwner);
+    const ownerId = ownerEnforced ? ownerOf(policy) : null;
+    const phase = phaseFor(policy, key, ownerBlock); const nowMs = clock();
     const barrier = stopBarriers.get(key) ?? null;
     const stopProtection = phase === 'stop-pending' && barrier ? {
       pending: true,
@@ -912,14 +1039,17 @@ export function createGProactiveService({
     for (const event of eligibleDateEvents) {
       if (event.dueAtUtcMs > nowMs && (nextDateAt === null || event.dueAtUtcMs < nextDateAt)) nextDateAt = event.dueAtUtcMs;
     }
-    const visibleReminders = phase === 'off' || phase === 'stopped' ? [] : state.reminders.filter((item) => item.scopeKey === key
+    const visibleReminders = ownerBlock || phase === 'off' || phase === 'stopped' ? [] : state.reminders.filter((item) => item.scopeKey === key
+      && (!ownerEnforced || ownerMatches(item, ownerId))
       && (item.status === 'stored-local' || item.status === 'channel-accepted' || item.status === 'delivered')
       // A read-time guard is required in addition to persisted invalidation:
       // stale state or a failed cleanup write must never expose date content
       // without current, explicit date authorization.
       && (dateEnabled || !isDateReminder(item)));
-    const events = state.events.filter((item) => item.scopeKey === key).slice(-30).map(clone);
-    const pending = state.reservations.filter((item) => item.scopeKey === key && ['reserved', 'unknown'].includes(item.status)
+    const events = ownerBlock ? [] : state.events.filter((item) => item.scopeKey === key
+      && (!ownerEnforced || ownerMatches(item, ownerId))).slice(-30).map(clone);
+    const pending = ownerBlock ? [] : state.reservations.filter((item) => item.scopeKey === key && ['reserved', 'unknown'].includes(item.status)
+      && (!ownerEnforced || ownerMatches(item, ownerId))
       && (dateEnabled || !isDateReservation(item)))
       .map((item) => ({ eventId: item.eventId, status: item.status, atUtcMs: item.atUtcMs, reason: item.reason ?? null }));
     const retries = events.filter((item) => Number.isFinite(item.retryAtUtcMs) && item.retryAtUtcMs > nowMs).map((item) => item.retryAtUtcMs);
@@ -927,7 +1057,8 @@ export function createGProactiveService({
       .filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null;
     return {
       ok: true, evaluatedAtUtcMs: evaluatedAtMs, revision: state.revision, scope,
-      phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : null,
+      phase, reason: phase === 'stop-pending' ? 'stop-pending' : phase === 'off' ? 'not-enabled' : (ownerBlock ?? null),
+      ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
       stopProtection, restartProtected: stopProtection ? stopProtection.restartProtected : null,
       authorization: policy ? clone(policy.authorization) : { status: 'off', version: 0, appliedAtUtcMs: null, updatedAtUtcMs: null },
       policy: policy ? clone(policy) : null,
@@ -956,6 +1087,8 @@ export function createGProactiveService({
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
+      const current = await resolveCurrentOwner(scope);
+      if (ownerEnforced && !current.ok) return fail(current.code);
       const normalized = normalizeDraft(scope, input); if (!normalized.ok) return normalized;
       let draft = normalized.base;
       let parsed = null;
@@ -969,21 +1102,34 @@ export function createGProactiveService({
         delete draft.daytime;
       }
       const checked = validateGPolicy(draft, scope); if (!checked.ok) return checked;
-      const source = await readSource(scope);
+      const source = await readSource(scope, ownerEnforced ? current.owner : null);
+      let ownerAtPreview = current;
+      if (ownerEnforced) {
+        // The binding may have changed while the source was read; the previous
+        // fish's policy is never silently overwritten by the next fish.
+        ownerAtPreview = await resolveCurrentOwner(scope);
+        if (!ownerAtPreview.ok) return fail(ownerAtPreview.code);
+      }
       const nowMs = clock(); const key = gScopeKey(scope);
       const previous = state.policies[key] ?? null;
+      if (ownerEnforced && previous && isText(previous.owner?.ownerId)
+        && previous.owner.ownerId !== ownerAtPreview.owner.ownerId) return fail('g-owner-policy-conflict');
+      const policy = { ...checked.policy, ...(ownerEnforced ? { owner: clone(ownerAtPreview.owner) } : {}) };
       const version = (previous?.authorization?.version ?? 0) + 1;
       const previewId = newId('gprev'); const confirmationToken = token();
       const expiresAtUtcMs = nowMs + G_PREVIEW_TTL_MS;
-      previews.set(previewId, { previewId, confirmationToken, expiresAtUtcMs, scope, key, policy: checked.policy, baseRevision: state.revision, version, createdAtUtcMs: nowMs });
+      previews.set(previewId, { previewId, confirmationToken, expiresAtUtcMs, scope, key, policy,
+        ...(ownerEnforced ? { owner: clone(ownerAtPreview.owner) } : {}),
+        baseRevision: state.revision, version, createdAtUtcMs: nowMs });
       const preview = {
-        policy: clone(checked.policy), summary: describeGPolicy(checked.policy), allowedWindowText: gAllowedWindowText(checked.policy),
+        policy: clone(policy), summary: describeGPolicy(policy), allowedWindowText: gAllowedWindowText(policy),
         scope, source: { available: source.ok, blocked: source.blocked === true, reason: source.reason ?? null, timedReviewCount: source.ok ? source.reviews.length : 0 },
         nextAuthorizationVersion: version, includesExistingTimedReviews: checked.policy.includeExistingTimedReviews,
         grants: ['local-reminder-center'], externalDelivery: false, backgroundDelivery: false,
         realtime: false, appliesTo: 'future confirmed timed reviews unless includeExisting is true',
         parsedText: parsed ? { daytime: parsed.patch.daytime === true } : null,
-        previous: previous ? { phase: previous.authorization.status, version: previous.authorization.version } : null,
+        previous: previous ? { phase: previous.authorization.status, version: previous.authorization.version,
+          ...(previous.owner?.ownerId ? { ownerId: previous.owner.ownerId } : {}) } : null,
       };
       return { ok: true, previewId, confirmationToken, expiresAtUtcMs, preview, summary: preview.summary };
     });
@@ -998,15 +1144,24 @@ export function createGProactiveService({
       if (clock() > pending.expiresAtUtcMs) { previews.delete(previewId); return fail('preview-expired'); }
       if (pending.baseRevision !== state.revision) { previews.delete(previewId); return fail('revision-conflict'); }
       if (stopBarriers.has(pending.key)) return fail('g-stop-pending');
+      let ownerAtApply = null;
+      if (ownerEnforced) {
+        ownerAtApply = await resolveCurrentOwner(pending.scope);
+        if (!ownerAtApply.ok) { previews.delete(previewId); return fail(ownerAtApply.code); }
+        if (!pending.owner || !sameOwner(pending.owner, ownerAtApply.owner)) { previews.delete(previewId); return fail('owner-changed'); }
+      }
       const next = clone(state);
       const previous = next.policies[pending.key] ?? null;
+      if (ownerEnforced && previous && isText(previous.owner?.ownerId)
+        && previous.owner.ownerId !== ownerAtApply.owner.ownerId) return fail('g-owner-policy-conflict');
       const nowMs = clock();
-      next.policies[pending.key] = { ...clone(pending.policy), authorization: {
+      next.policies[pending.key] = { ...clone(pending.policy),
+        ...(ownerEnforced ? { owner: clone(ownerAtApply.owner) } : {}), authorization: {
         status: 'active', version: pending.version, appliedAtUtcMs: nowMs, updatedAtUtcMs: nowMs,
       } };
       // Turning the dates toggle off (or applying a policy that never grants
       // it) invalidates stored date records immediately, before the next view.
-      if (!datesAuthorized(next.policies[pending.key])) invalidateDisabledDateSource(next, pending.key, nowMs);
+      if (!datesAuthorized(next.policies[pending.key])) invalidateDisabledDateSource(next, pending.key, nowMs, ownerOf(next.policies[pending.key]));
       next.revision += 1;
       try { persist(next); } catch (error) { return fail('g-persist-failed', String(error?.message ?? error)); }
       previews.delete(previewId);
@@ -1022,6 +1177,12 @@ export function createGProactiveService({
       if (!policy) return fail('g-not-enabled');
       if (expectedVersion !== undefined && expectedVersion !== null && policy.authorization.version !== expectedVersion) return fail('g-authorization-changed');
       if (stopBarriers.has(key)) return fail('g-stop-pending');
+      if (action === 'resume' && ownerEnforced) {
+        const current = await resolveCurrentOwner(scope);
+        const problem = ownerProblem(policy, current);
+        if (problem) return fail(problem);
+        if (current.ok && !sameOwner(policy.owner, current.owner)) return fail('g-owner-changed');
+      }
       if (action === 'resume') {
         if (policy.authorization.status === 'stopped') return fail('g-preview-required');
         if (policy.authorization.status !== 'paused') return fail('g-not-paused');
@@ -1052,7 +1213,7 @@ export function createGProactiveService({
       for (const reminder of next.reminders) if (reminder.scopeKey === key && !['cancelled', 'dismissed'].includes(reminder.status)) {
         reminder.status = 'cancelled'; reminder.invalidatedAtUtcMs = nowMs; reminder.invalidatedReason = 'g-stopped';
         if (isDateReminder(reminder)) redactDateReminder(reminder);
-        appendEvent(next, { scopeKey: key, eventId: sourceIdsOf(reminder)[0] ?? reminder.eventId ?? null, decision: 'communicate', outcome: 'cancelled', reason: 'g-stopped', atUtcMs: nowMs, reminderId: reminder.id });
+        appendEvent(next, { scopeKey: key, ownerId: ownerOf(target), eventId: sourceIdsOf(reminder)[0] ?? reminder.eventId ?? null, decision: 'communicate', outcome: 'cancelled', reason: 'g-stopped', atUtcMs: nowMs, reminderId: reminder.id });
       }
       for (const reservation of next.reservations) if (reservation.scopeKey === key && reservation.status === 'reserved') {
         reservation.status = 'cancelled'; reservation.reason = 'g-stopped'; reservation.cancelledAtUtcMs = nowMs;
@@ -1076,7 +1237,9 @@ export function createGProactiveService({
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       if (confirm !== true) return fail('confirm-required');
       const key = gScopeKey(scope); const next = clone(state);
-      const reminder = next.reminders.find((item) => item.scopeKey === key && item.id === reminderId && ['stored-local', 'channel-accepted', 'delivered'].includes(item.status));
+      const policy = state.policies[key] ?? null;
+      const reminder = next.reminders.find((item) => item.scopeKey === key && item.id === reminderId
+        && ownerMatches(item, ownerOf(policy)) && ['stored-local', 'channel-accepted', 'delivered'].includes(item.status));
       if (!reminder) return fail('reminder-not-found');
       reminder.status = 'dismissed'; reminder.dismissedAtUtcMs = clock();
       next.revision += 1;
@@ -1090,12 +1253,18 @@ export function createGProactiveService({
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       const key = gScopeKey(scope); const policy = state.policies[key];
       if (!policy) return fail('g-not-enabled');
+      if (ownerEnforced) {
+        const current = await resolveCurrentOwner(scope);
+        const problem = ownerProblem(policy, current);
+        if (problem) return fail(problem);
+      }
       const nowMs = clock();
       const rawList = Array.isArray(input?.candidates) ? input.candidates : [input?.candidate ?? input];
       const candidates = rawList.filter((item) => item && typeof item === 'object').map((raw, index) => ({
         ...raw,
         id: raw.id ?? `synthetic_${index + 1}`,
         workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+        ownerId: ownerOf(policy), ...(policy.owner ? { owner: clone(policy.owner) } : {}),
         channel: policy.channel, source: raw.source ?? 'autonomous-synthetic',
         authorizationVersion: policy.authorization.version,
         dueAtUtcMs: Number.isFinite(raw.dueAtUtcMs) ? raw.dueAtUtcMs : nowMs,
@@ -1123,7 +1292,13 @@ export function createGProactiveService({
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       const key = gScopeKey(scope); const policy = state.policies[key];
       if (!policy) return fail('g-not-enabled');
-      const phase = phaseFor(policy, key);
+      let current = { ok: true, enforced: false, owner: null };
+      if (ownerEnforced) {
+        current = await resolveCurrentOwner(scope);
+        const problem = ownerProblem(policy, current);
+        if (problem) return fail(problem);
+      }
+      const phase = phaseFor(policy, key, null);
       if (phase !== 'active') return fail(phase === 'stop-pending' ? 'g-stop-pending' : 'g-not-active');
       if (!isText(input?.eventId)) return fail('g-share-event-id-required');
       const nowMs = clock();
@@ -1140,6 +1315,7 @@ export function createGProactiveService({
         ...input, id: typeof input?.id === 'string' && input.id ? input.id : newId('gcand_share'),
         source: sourceKind, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
         contextAudience: scope.contextAudience, channel: policy.channel,
+        ownerId: ownerOf(policy), ...(policy.owner ? { owner: clone(policy.owner) } : {}),
         category: sourceKind === 'local-advice' ? 'feedback-suggestion' : 'autonomous-share', mergeGroup,
         kind: typeof input?.kind === 'string' && input.kind ? input.kind : sourceKind === 'local-advice' ? 'feedback-suggestion' : 'learning-share',
         dueAtUtcMs, expiresAtUtcMs, createdAtUtcMs: Number.isFinite(input?.createdAtUtcMs) ? input.createdAtUtcMs : nowMs,
@@ -1147,6 +1323,11 @@ export function createGProactiveService({
         sourceRef: { kind: sourceKind, id: input.eventId },
       };
       const resting = await autonomyResting();
+      if (ownerEnforced) {
+        const latest = await resolveCurrentOwner(scope);
+        const problem = ownerProblem(state.policies[key] ?? null, latest);
+        if (problem) return fail(problem);
+      }
       const initialGate = lifeCommitGate(canCommit);
       if (sourceKind !== 'local-advice' && !initialGate.ok) {
         return { ok: true, delivered: false, decision: { candidateId: candidate.id, outcome: 'wait', reason: initialGate.reason ?? 'life-authorization-revoked' },
@@ -1158,7 +1339,7 @@ export function createGProactiveService({
       const decision = evaluation.decisions[0] ?? { candidateId: candidate.id, outcome: 'block', reason: 'no-decision' };
       if (decision.outcome !== 'communicate' && decision.outcome !== 'merge') {
         const next = clone(state);
-        const changed = logNoDelivery(next, key, [decision], new Map([[candidate.id, candidate]]), nowMs);
+        const changed = logNoDelivery(next, key, [decision], new Map([[candidate.id, candidate]]), nowMs, ownerOf(policy));
         if (changed) {
           next.revision += 1;
           try { persist(next); } catch (error) { return { ok: false, code: persistCode(error), reason: decision.reason, decision, delivered: false }; }
@@ -1183,10 +1364,10 @@ export function createGProactiveService({
           const next = clone(state);
           const changed = merged
             ? appendEvent(next, {
-              scopeKey: key, eventId: candidate.eventId, candidateId: candidate.id,
+              scopeKey: key, ownerId: ownerOf(policy), eventId: candidate.eventId, candidateId: candidate.id,
               decision: 'merge', outcome: 'merged', reason: gateDecision.reason, atUtcMs: nowMs,
             })
-            : logNoDelivery(next, key, [gateDecision], new Map([[candidate.id, candidate]]), nowMs);
+            : logNoDelivery(next, key, [gateDecision], new Map([[candidate.id, candidate]]), nowMs, ownerOf(policy));
           if (changed) {
             next.revision += 1;
             try { persist(next); } catch (error) {
@@ -1241,15 +1422,27 @@ export function createGProactiveService({
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
       const key = gScopeKey(scope); const eventId = typeof input === 'string' ? input : input?.eventId;
       if (!isText(eventId)) return fail('g-share-event-id-required');
+      const policy = state.policies[key] ?? null;
+      const ownerId = ownerOf(policy);
+      if (ownerEnforced) {
+        const current = await resolveCurrentOwner(scope);
+        if (current.ok && isText(policy?.owner?.ownerId) && !sameOwner(policy.owner, current.owner)) {
+          // A rebound channel cannot revoke the previous fish's records, but it
+          // also cannot revoke records of the new fish under the old policy.
+          return fail('g-owner-changed');
+        }
+      }
       const nowMs = clock(); const next = clone(state); let changed = false;
       for (const reminder of next.reminders) {
         if (reminder.scopeKey !== key || ['cancelled', 'dismissed'].includes(reminder.status)) continue;
+        if (ownerEnforced && !ownerMatches(reminder, ownerId)) continue;
         if (!(Array.isArray(reminder.sourceRefs) && reminder.sourceRefs.some((ref) => ref?.kind === 'autonomous-share' && ref.id === eventId))) continue;
         reminder.status = 'cancelled'; reminder.invalidatedAtUtcMs = nowMs; reminder.invalidatedReason = reason; changed = true;
-        appendEvent(next, { scopeKey: key, eventId, candidateId: null, decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id });
+        appendEvent(next, { scopeKey: key, ownerId, eventId, candidateId: null, decision: 'communicate', outcome: 'cancelled', reason, atUtcMs: nowMs, reminderId: reminder.id });
       }
       for (const reservation of next.reservations) {
         if (reservation.scopeKey !== key || reservation.eventId !== eventId || !['reserved', 'unknown'].includes(reservation.status)) continue;
+        if (ownerEnforced && !ownerMatches(reservation, ownerId)) continue;
         reservation.status = 'cancelled'; reservation.reason = reason; reservation.cancelledAtUtcMs = nowMs; changed = true;
       }
       if (!changed) return { ok: true, changed: false, eventId };
@@ -1289,10 +1482,11 @@ export function createGProactiveService({
     return exclusive(async () => {
       const bad = invalid(); if (bad) return bad;
       const scope = scopeOf(scopeInput); if (!scope) return fail('g-scope-required');
-      const evaluated = await evaluateScope(scope);
+      const initialOwner = await resolveCurrentOwner(scope);
+      const evaluated = await evaluateScope(scope, initialOwner);
       if (evaluated.error === 'g-instance-disposed' || evaluated.error === 'g-state-changed') return fail(evaluated.error);
       const late = invalid(); if (late) return late;
-      return buildView(scope, evaluated.source, clock(), evaluated.dateSource);
+      return buildView(scope, evaluated.source, clock(), evaluated.dateSource, evaluated.currentOwner ?? { ok: true, enforced: false, owner: null });
     });
   }
   function dispose() { runtime.disposed = true; previews.clear(); }

@@ -9,6 +9,10 @@
 export const H416_SCHEMA_VERSION = 1;
 export const H416_ARCHIVE_FORMAT = 'soulheart-h-memory-portable';
 export const H416_ARCHIVE_SCHEMA_VERSION = 1;
+// 4.19 additive ownership attribution carried by local exports. The value is
+// stored in manifest metadata so an archive reader can tell whether ownership
+// was captured without changing the portable archive schema version.
+export const H419_ATTRIBUTION_VERSION = 1;
 export const H416_TABLES = Object.freeze([
   'h416_policy', 'h416_memory_meta', 'h416_times', 'h416_weights', 'h416_legacy_meta',
   'h416_events', 'h416_understandings', 'h416_conflicts', 'h416_providers',

@@ -24,16 +24,41 @@ function evidenceList(value) {
   return out;
 }
 
-export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
+export function createSoulheartContinuityTools({ continuity, moodWorkspaces, resolveOwner = null }) {
   async function scopeFor(exec) {
     const session = exec?.agent?.session;
     if (!session || typeof session.id !== 'string' || !session.id) return fail('session-identity-required');
     if (!moodWorkspaces || typeof moodWorkspaces.forSession !== 'function') return fail('workspace-unavailable');
+    let workspace;
     try {
-      const workspace = await moodWorkspaces.forSession(session);
+      workspace = await moodWorkspaces.forSession(session);
       if (!workspace?.id) return fail('workspace-unavailable');
-      return { ok: true, workspaceId: workspace.id, sessionId: session.id, contextAudience: 'owner' };
     } catch { return fail('workspace-unavailable'); }
+    const base = { workspaceId: workspace.id, sessionId: session.id, contextAudience: 'owner' };
+    const isolated = continuity?.ownerIsolation === true;
+    const resolver = isolated && continuity && typeof continuity.resolveOwnerScope === 'function'
+      ? (scope) => continuity.resolveOwnerScope(scope)
+      : (typeof resolveOwner === 'function' ? resolveOwner : null);
+    if (!resolver) {
+      // Legacy ownerless fixtures keep their old behavior. A service with
+      // ownership enforcement enabled fails closed without a Host resolver.
+      return isolated ? fail('owner-binding-unavailable') : { ok: true, ...base };
+    }
+    let resolved;
+    try { resolved = await resolver(base); }
+    catch { return fail('owner-unresolved'); }
+    if (!resolved || resolved.ok !== true) return fail(resolved?.code ?? 'owner-unresolved');
+    const ownerId = typeof resolved.ownerId === 'string' && resolved.ownerId ? resolved.ownerId
+      : (typeof resolved.individualId === 'string' && resolved.individualId ? resolved.individualId : null);
+    if (!ownerId) return fail('owner-unresolved');
+    if (isolated && (resolved.bindingRevision === undefined || resolved.bindingRevision === null)) {
+      return fail('owner-binding-revision-required');
+    }
+    return {
+      ok: true, ...base, ownerId,
+      ...(resolved.bindingRevision !== undefined && resolved.bindingRevision !== null
+        ? { bindingRevision: resolved.bindingRevision } : {}),
+    };
   }
   const safe = (work) => async (args, exec) => {
     try { return await work(args && typeof args === 'object' ? args : {}, exec ?? {}); }
@@ -48,7 +73,7 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
       execute: safe(async (_args, exec) => {
         if (!continuity) return fail('continuity-unavailable');
         const scope = await scopeFor(exec); if (!scope.ok) return scope;
-        const view = await continuity.view({ workspaceId: scope.workspaceId });
+        const view = await continuity.view(scope);
         return view?.ok ? { ...view, scope: { workspaceId: scope.workspaceId } } : view;
       }),
     },
@@ -82,7 +107,7 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
         if (!proposedText) return fail('invalid-continuity-text');
         const evidence = evidenceList(args.evidence);
         const result = await continuity.proposeGrowth({
-          workspaceId: scope.workspaceId, author: 'agent', targetItemId: args.targetItemId ?? null,
+          ...scope, author: 'agent', targetItemId: args.targetItemId ?? null,
           group: args.group, key: args.key, proposedText, sampleKind: args.sampleKind,
           rationale, evidenceClass: args.evidenceClass ?? (evidence && evidence.length === 0 ? 'subjective' : undefined),
           subject: args.subject, evidence,
@@ -108,14 +133,14 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         if (!continuity) return fail('continuity-unavailable');
         const scope = await scopeFor(exec); if (!scope.ok) return scope;
-        const view = await continuity.view({ workspaceId: scope.workspaceId });
+        const view = await continuity.view(scope);
         if (!view?.ok) return view;
         const existing = view.growthCandidates.find((candidate) => candidate.id === args.candidateId);
         if (!existing) return fail('candidate-not-found');
         if (existing.author !== 'agent') return fail('not-your-proposal');
         const evidence = evidenceList(args.evidence);
         const result = await continuity.reviseGrowth({
-          workspaceId: scope.workspaceId, candidateId: args.candidateId, author: 'agent',
+          ...scope, candidateId: args.candidateId, author: 'agent',
           proposedText: args.proposedText === undefined ? undefined : clean(args.proposedText, 20000),
           rationale: args.rationale === undefined ? undefined : clean(args.rationale, 2000),
           evidenceClass: args.evidenceClass, evidence,
@@ -131,12 +156,12 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         if (!continuity) return fail('continuity-unavailable');
         const scope = await scopeFor(exec); if (!scope.ok) return scope;
-        const view = await continuity.view({ workspaceId: scope.workspaceId });
+        const view = await continuity.view(scope);
         if (!view?.ok) return view;
         const existing = view.growthCandidates.find((candidate) => candidate.id === args.candidateId);
         if (!existing) return fail('candidate-not-found');
         if (existing.author !== 'agent') return fail('not-your-proposal');
-        const result = await continuity.withdrawGrowth({ workspaceId: scope.workspaceId, candidateId: args.candidateId });
+        const result = await continuity.withdrawGrowth({ ...scope, candidateId: args.candidateId });
         return result?.ok ? { ...result, applied: false } : result;
       }),
     },
@@ -152,7 +177,7 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
         if (!continuity) return fail('continuity-unavailable');
         const scope = await scopeFor(exec); if (!scope.ok) return scope;
         const result = await continuity.proposeMark({
-          workspaceId: scope.workspaceId, recordId: args.recordId, label: clean(args.label, 200),
+          ...scope, recordId: args.recordId, label: clean(args.label, 200),
           kind: clean(args.kind, 80) || 'anniversary', date: clean(args.date, 80) || 'unknown', actor: 'agent',
         });
         return result?.ok ? { ...result, ownerActionRequired: true, authorized: false } : result;
@@ -172,7 +197,7 @@ export function createSoulheartContinuityTools({ continuity, moodWorkspaces }) {
         const content = clean(args.text, 2000);
         if (!content) return fail('feedback-text-required');
         const result = await continuity.recordSubjectiveFeedback({
-          workspaceId: scope.workspaceId, adaptationId: args.adaptationId, author: 'agent', subject: 'agent', text: content,
+          ...scope, adaptationId: args.adaptationId, author: 'agent', subject: 'agent', text: content,
         });
         return result?.ok ? { ...result, notFact: true, appliedToMemory: false } : result;
       }),

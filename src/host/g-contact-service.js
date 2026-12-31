@@ -322,6 +322,14 @@ function validStoredPolicy(raw, key) {
   const auth = raw.authorization;
   if (!isRecord(auth) || !['off', 'active', 'paused', 'stopped'].includes(auth.status)
     || !Number.isInteger(auth.version) || auth.version < 0) return false;
+  // R1-04: the optional fish owner and channel generation stored with the
+  // policy. Legacy policies without an owner stay readable (for review and
+  // reauthorization) but never execute while an owner resolver is enabled.
+  if (raw.owner !== undefined && raw.owner !== null) {
+    if (!isRecord(raw.owner) || !nonEmpty(raw.owner.ownerId)) return false;
+    if (raw.owner.channelRevision !== undefined && raw.owner.channelRevision !== null
+      && !Number.isInteger(raw.owner.channelRevision)) return false;
+  }
   if (raw.temporaryPause !== undefined && raw.temporaryPause !== null) {
     if (!isRecord(raw.temporaryPause) || !Number.isFinite(raw.temporaryPause.untilUtcMs)
       || !cleanTimeZone(raw.temporaryPause.timeZone)) return false;
@@ -432,6 +440,7 @@ export function createGContactService({
   verifyScope = null, describeScope = null,
   sourceAdapters = {}, decisionProvider = null, contentProvider = null,
   ordinaryArbiter = null,
+  resolveOwner = null,
   maxAttempts = G_CONTACT_DEFAULT_MAX_ATTEMPTS,
   previewTtlMs = G_CONTACT_PREVIEW_TTL_MS,
   onContactStopped = null,
@@ -441,6 +450,7 @@ export function createGContactService({
   const absolute = path.resolve(statePath);
   const registry = channelRegistry ?? createGChannelRegistry({});
   const previews = new Map();
+  const ownerEnforced = typeof resolveOwner === 'function';
   let state = emptyState();
   let loadError = null;
   let recovered = false;
@@ -531,6 +541,57 @@ export function createGContactService({
     return null;
   }
 
+  function ownerFromResolved(resolved) {
+    if (!resolved || resolved.ok !== true) return null;
+    const ownerId = nonEmpty(resolved.individualId) ?? nonEmpty(resolved.ownerId);
+    if (!ownerId) return null;
+    return {
+      ownerId,
+      ...(nonEmpty(resolved.channelKey) ? { channelKey: nonEmpty(resolved.channelKey) } : {}),
+      ...(resolved.channelId !== undefined ? { channelId: resolved.channelId ?? null } : {}),
+      channelRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+    };
+  }
+  function sameOwner(stored, current) {
+    if (!stored || !current || !nonEmpty(stored.ownerId) || stored.ownerId !== current.ownerId) return false;
+    if (Number.isInteger(stored.channelRevision)) {
+      if (!Number.isInteger(current.channelRevision)) return false;
+      if (stored.channelRevision !== current.channelRevision) return false;
+    }
+    return true;
+  }
+  async function resolveCurrentOwner(scope) {
+    if (!ownerEnforced) return { ok: true, enforced: false, owner: null };
+    try {
+      const resolved = await resolveOwner({
+        workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
+      });
+      if (!resolved || resolved.ok !== true) {
+        return { ok: false, enforced: true, owner: null, code: nonEmpty(resolved?.code) ?? 'owner-unresolved' };
+      }
+      if (nonEmpty(resolved.workspaceId) && resolved.workspaceId !== scope.workspaceId) {
+        return { ok: false, enforced: true, owner: null, code: 'owner-workspace-mismatch' };
+      }
+      const owner = ownerFromResolved(resolved);
+      if (!owner) return { ok: false, enforced: true, owner: null, code: 'owner-required' };
+      return { ok: true, enforced: true, owner };
+    } catch { return { ok: false, enforced: true, owner: null, code: 'owner-resolution-failed' }; }
+  }
+  function ownerOf(policy) { return nonEmpty(policy?.owner?.ownerId); }
+  function ownerProblem(policy, owner) {
+    if (!ownerEnforced || !policy) return null;
+    if (!ownerOf(policy)) return 'g-contact-owner-authorization-required';
+    // `owner` is either the raw verified owner or the resolver envelope.
+    let current = owner;
+    if (isRecord(owner) && Object.prototype.hasOwnProperty.call(owner, 'ok')) {
+      if (owner.ok !== true) return nonEmpty(owner.code) ?? 'owner-unresolved';
+      current = owner.owner;
+    }
+    if (!isRecord(current) || !nonEmpty(current.ownerId)) return 'owner-unresolved';
+    if (!sameOwner(policy.owner, current)) return 'g-contact-owner-changed';
+    return null;
+  }
+
   function serialized(fn) {
     const run = tail.then(async () => {
       const bad = invalid(); if (bad) return bad;
@@ -571,10 +632,21 @@ export function createGContactService({
     }
     let verified;
     try { verified = await verifyScope(normalized); } catch { return fail('scope-check-failed'); }
-    if (verified === true) return { ok: true, scope: normalized };
+    // R1-04: the trusted fish for this channel. When the Host supplies a
+    // resolver the confirmed ownerId is attached to the scope passed to source
+    // adapters (B/H/J) and stored on the policy; legacy callers are unchanged.
+    let owner = null;
+    let scoped = normalized;
+    if (ownerEnforced) {
+      const current = await resolveCurrentOwner(normalized);
+      if (!current.ok) return fail(current.code);
+      owner = current.owner;
+      scoped = { ...normalized, ownerId: owner.ownerId };
+    }
+    if (verified === true) return { ok: true, scope: scoped, ...(owner ? { owner } : {}) };
     if (isRecord(verified) && verified.ok === true) {
       return {
-        ok: true, scope: normalized,
+        ok: true, scope: scoped, ...(owner ? { owner } : {}),
         ...(verified.bindingRevision !== undefined ? { bindingRevision: verified.bindingRevision } : {}),
         ...(verified.policyVersion !== undefined ? { policyVersion: verified.policyVersion } : {}),
       };
@@ -632,6 +704,7 @@ export function createGContactService({
       limits: clone(policy.limits),
       model: clone(policy.model),
       candidateTtlMs: policy.candidateTtlMs,
+      owner: policy.owner ? clone(policy.owner) : null,
       ...(policy.settingsSnapshot ? { hasSettingsSnapshot: true } : {}),
       configured: true,
     };
@@ -746,7 +819,7 @@ export function createGContactService({
     const key = contactScopeKey(scope);
     const entry = {
       id: newId('gcdec'), scopeKey: key, workspaceId: scope.workspaceId, sessionId: scope.sessionId,
-      contextAudience: scope.contextAudience, atUtcMs: Number(now()),
+      contextAudience: scope.contextAudience, ownerId: nonEmpty(scope.ownerId) ?? null, atUtcMs: Number(now()),
       opportunityId: fields.opportunityId ?? null,
       source: fields.source ?? null,
       decision: fields.decision?.decision ?? null,
@@ -841,12 +914,20 @@ export function createGContactService({
     const draft = isRecord(input?.policy) ? input.policy : input;
     const normalized = normalizePolicyDraft(checkedScope.scope, draft);
     if (!normalized.ok) return normalized;
+    if (ownerEnforced) {
+      // Store the verified fish with the policy and never silently overwrite
+      // another fish's policy on the same channel.
+      if (!checkedScope.owner) return fail('owner-required');
+      normalized.policy.owner = clone(checkedScope.owner);
+    }
     const channel = await describeChannel(normalized.policy.channel);
     if (!channel.ok) {
       return fail('channel-capability-unavailable', { channel: normalized.policy.channel, capability: channel.capability });
     }
     const key = contactScopeKey(checkedScope.scope);
     const previous = state.policies[key] ?? null;
+    if (ownerEnforced && previous && ownerOf(previous)
+      && previous.owner.ownerId !== checkedScope.owner.ownerId) return fail('g-contact-owner-policy-conflict');
     const nowMs = Number(now());
     const previewId = newId('gcp');
     const confirmationToken = token();
@@ -903,7 +984,8 @@ export function createGContactService({
           ? 'A working target model is required for an assistant reply; receipt means inbox persistence only.'
           : 'Local storage never counts as native delivery.',
       ],
-      previous: previous ? { status: previous.authorization.status, version: previous.authorization.version } : null,
+      previous: previous ? { status: previous.authorization.status, version: previous.authorization.version,
+        ...(previous.owner?.ownerId ? { ownerId: previous.owner.ownerId } : {}) } : null,
     };
     return { ok: true, previewId, confirmationToken, expiresAtUtcMs, preview };
   }
@@ -921,13 +1003,39 @@ export function createGContactService({
       previews.delete(previewId);
       return fail('binding-changed');
     }
+    if (ownerEnforced) {
+      if (!checkedScope.owner || !pending.policy?.owner || !sameOwner(pending.policy.owner, checkedScope.owner)) {
+        previews.delete(previewId);
+        return fail('owner-changed');
+      }
+      const currentPolicy = state.policies[pending.scopeKey] ?? null;
+      if (currentPolicy && ownerOf(currentPolicy) && currentPolicy.owner.ownerId !== checkedScope.owner.ownerId) {
+        return fail('g-contact-owner-policy-conflict');
+      }
+    }
     const channel = await describeChannel(pending.policy.channel);
     if (!channel.ok) return fail('channel-capability-unavailable', { channel: pending.policy.channel, capability: channel.capability });
+    if (ownerEnforced) {
+      // Re-check the binding after the capability await, immediately before
+      // the policy write.
+      const ownerAfter = await resolveCurrentOwner(pending.scope);
+      if (!ownerAfter.ok) { previews.delete(previewId); return fail(ownerAfter.code); }
+      if (!checkedScope.owner || !sameOwner(checkedScope.owner, ownerAfter.owner)) {
+        previews.delete(previewId);
+        return fail('owner-changed');
+      }
+      const replayed = state.policies[pending.scopeKey] ?? null;
+      if (replayed && ownerOf(replayed) && replayed.owner.ownerId !== ownerAfter.owner.ownerId) {
+        previews.delete(previewId);
+        return fail('g-contact-owner-policy-conflict');
+      }
+    }
     const committed = await mutateState((next) => {
       if (pending.baseRevision !== state.revision) return { commit: false, value: fail('revision-conflict') };
       const previous = next.policies[pending.scopeKey] ?? null;
       const policy = {
         ...clone(pending.policy),
+        ...(ownerEnforced && checkedScope.owner ? { owner: clone(checkedScope.owner) } : {}),
         authorization: {
           status: 'active',
           version: (previous?.authorization?.version ?? 0) + 1,
@@ -989,6 +1097,8 @@ export function createGContactService({
     return await mutateState((next) => {
       const policy = next.policies[key];
       if (!policy) return { commit: false, value: fail('contact-not-enabled') };
+      const ownerIssue = ownerProblem(policy, checkedScope.owner);
+      if (ownerIssue) return { commit: false, value: fail(ownerIssue) };
       if (policy.authorization.status === 'stopped') return { commit: false, value: fail('policy-preview-required') };
       if (policy.authorization.status !== 'paused') return { commit: false, value: fail('contact-not-paused') };
       policy.authorization.status = 'active';
@@ -1150,6 +1260,8 @@ export function createGContactService({
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key];
     if (!policy) return fail('contact-off', { reasonClass: 'system', policyExists: false });
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) return fail(ownerIssue, { reasonClass: 'system' });
     if (policy.hostWorkspaceId && checkedScope.scope.hostWorkspaceId
       && policy.hostWorkspaceId !== checkedScope.scope.hostWorkspaceId) {
       return fail('target-scope-mismatch', { reasonClass: 'system' });
@@ -1192,6 +1304,8 @@ export function createGContactService({
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key];
     if (!policy) return fail('contact-off', { reasonClass: 'system' });
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) return fail(ownerIssue, { reasonClass: 'system' });
     if (policy.authorization.version !== pre.policyVersion) return fail('authorization-changed', { reasonClass: 'system' });
     if (policy.channel !== pre.channelName) return fail('channel-changed', { reasonClass: 'system' });
     const sync = syncEligibility(state, key, policy, nowMs, draft.category);
@@ -1214,7 +1328,7 @@ export function createGContactService({
     if (!channel.ok) return fail('channel-capability-unavailable', { reasonClass: 'system' });
     const source = await verifyDraftSource(checkedScope.scope, draft, policy, nowMs);
     if (!source.ok) return { ...source, reasonClass: 'system' };
-    return { ok: true, policy: clone(policy), bindingRevision: checkedScope.bindingRevision };
+    return { ok: true, policy: clone(policy), bindingRevision: checkedScope.bindingRevision, owner: checkedScope.owner ?? null };
   }
 
   // ---- model budget and hidden providers -------------------------------------
@@ -1438,9 +1552,9 @@ export function createGContactService({
     };
   }
 
-  function candidateIdFor(scopeKey, draft, opportunityId) {
+  function candidateIdFor(scopeKey, draft, opportunityId, ownerId = null) {
     const refText = typeof draft.sourceRef === 'string' ? draft.sourceRef : JSON.stringify(draft.sourceRef ?? null);
-    return `gcand_${shortHash(scopeKey, draft.source, opportunityId, refText)}`;
+    return `gcand_${shortHash(scopeKey, ownerId ?? '', draft.source, opportunityId, refText)}`;
   }
 
   function decisionOutcome(decision) {
@@ -1452,9 +1566,10 @@ export function createGContactService({
   async function processDraft(scope, draft, meta) {
     const key = contactScopeKey(scope);
     const nowMs = Number(now());
+    const ownerId = nonEmpty(scope.ownerId) ?? null;
     const opportunityId = meta.opportunityId;
-    const candidateId = candidateIdFor(key, draft, opportunityId);
-    const dedupeKey = `${key}|${draft.source}|${opportunityId}`;
+    const candidateId = candidateIdFor(key, draft, opportunityId, ownerId);
+    const dedupeKey = `${key}|${ownerId ?? ''}|${draft.source}|${opportunityId}`;
     const existing = state.candidates.find((candidate) => candidate.dedupeKey === dedupeKey || candidate.id === candidateId);
     if (existing) {
       return {
@@ -1463,6 +1578,7 @@ export function createGContactService({
       };
     }
     const priorSilence = [...state.decisions].reverse().find((entry) => entry.scopeKey === key
+      && (!ownerEnforced || (entry.ownerId ?? null) === ownerId)
       && entry.opportunityId === opportunityId && entry.source === draft.source
       && entry.reasonClass === 'voluntary'
       && ['rest', 'defer', 'keep-thought', 'abandon'].includes(entry.decision));
@@ -1561,6 +1677,16 @@ export function createGContactService({
         });
         return { value: { ok: false, code: 'authorization-changed' } };
       }
+      if (ownerEnforced) {
+        const ownerIssue = ownerProblem(livePolicy, finalAsync.owner);
+        if (ownerIssue) {
+          appendDecision(next, scope, {
+            opportunityId, source: draft.source, reasonCode: ownerIssue,
+            reasonClass: 'system', decisionSource: 'system', candidateId,
+          });
+          return { value: { ok: false, code: ownerIssue } };
+        }
+      }
       if (pre.bindingRevision !== undefined && finalAsync.bindingRevision !== pre.bindingRevision) {
         appendDecision(next, scope, {
           opportunityId, source: draft.source, reasonCode: 'binding-changed',
@@ -1606,6 +1732,7 @@ export function createGContactService({
       };
       const candidate = {
         id: candidateId, dedupeKey, scopeKey: key,
+        ownerId, ...(livePolicy.owner ? { owner: clone(livePolicy.owner) } : {}),
         workspaceId: scope.workspaceId, sessionId: scope.sessionId, contextAudience: scope.contextAudience,
         ...(livePolicy.hostWorkspaceId ? { hostWorkspaceId: livePolicy.hostWorkspaceId } : {}),
         target,
@@ -1729,6 +1856,10 @@ export function createGContactService({
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key];
     if (!policy) return fail('contact-off', { reasonClass: 'system' });
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) return fail(ownerIssue, { reasonClass: 'system' });
+    if (ownerEnforced && candidate.ownerId !== undefined && candidate.ownerId !== null
+      && candidate.ownerId !== checkedScope.owner?.ownerId) return fail('g-contact-owner-changed', { reasonClass: 'system' });
     if (policy.authorization.version !== candidate.authorizationVersion) return fail('authorization-changed', { reasonClass: 'system' });
     if (runtime.controlPending.has(key)) return fail('control-pending', { reasonClass: 'system' });
     const sync = syncEligibility(state, key, policy, nowMs, candidate.category);
@@ -1770,9 +1901,9 @@ export function createGContactService({
         });
       } catch { gate = { ok: false, code: 'ordinary-arbiter-unavailable', reasonClass: 'system' }; }
       if (!gate.ok) return { ...gate, reasonClass: 'system' };
-      return { ok: true, ordinaryReservationId: gate.reservationId };
+      return { ok: true, ordinaryReservationId: gate.reservationId, owner: checkedScope.owner ?? null };
     }
-    return { ok: true };
+    return { ok: true, owner: checkedScope.owner ?? null };
   }
 
   function candidateSummary(candidate) {
@@ -1965,6 +2096,31 @@ export function createGContactService({
         };
       }
       const { attempt, target, content, channel } = prepared.value;
+      if (ownerEnforced) {
+        // Re-check the trusted binding after every await and immediately before
+        // the channel adapter runs. Nothing is sent once the owner changed.
+        const lateOwner = await resolveCurrentOwner(scope);
+        const issue = ownerProblem(state.policies[key] ?? null, lateOwner);
+        if (issue) {
+          await settleOrdinary('cancelled');
+          await mutateState((next) => {
+            const cur = next.candidates.find((item) => item.id === candidateId);
+            if (!cur) return { commit: false, value: null };
+            const att = cur.attempts.find((item) => item.attemptId === attempt.attemptId);
+            const at = Number(now());
+            if (att) { att.status = 'cancelled'; att.result = 'cancelled'; att.reason = issue; att.completedAtUtcMs = at; }
+            cur.status = 'cancelled'; cur.reason = issue; cur.reasonClass = 'system';
+            cur.updatedAtUtcMs = at; cur.cancelledAtUtcMs = at;
+            if (cur.content) { cur.contentHash = cur.contentHash ?? sha256(cur.content); cur.content = null; cur.contentRedacted = true; }
+            return { value: null };
+          });
+          return { ok: true, value: {
+            outcome: 'contact-blocked', sent: false,
+            candidate: candidateSummary(state.candidates.find((item) => item.id === candidateId) ?? candidate),
+            reasonCode: issue, reasonClass: 'system', delivery: null,
+          } };
+        }
+      }
       const controller = new AbortController();
       runtime.inflight.set(attempt.attemptId, { controller, scopeKey: key, candidateId });
       if (runtime.controlPending.has(key)) {
@@ -2021,7 +2177,7 @@ export function createGContactService({
           current.receipt = receipt;
           if (normalized.status === 'stored-local') {
             next.localReminders.push({
-              id: newId('grem2'), candidateId: current.id, scopeKey: current.scopeKey,
+              id: newId('grem2'), candidateId: current.id, scopeKey: current.scopeKey, ownerId: current.ownerId ?? null,
               content: content, contentSource: current.contentSource, contentHash: current.contentHash,
               createdAtUtcMs: resultNow, status: 'stored-local', channel,
             });
@@ -2126,6 +2282,8 @@ export function createGContactService({
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key];
     if (!policy) return fail('contact-not-enabled');
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) return fail(ownerIssue);
     const nowMs = Number(now());
     const built = await buildDraft(checkedScope.scope, request, policy, { nowMs });
     if (!built.ok) return built;
@@ -2151,6 +2309,7 @@ export function createGContactService({
     const expiresAtUtcMs = nowMs + previewTtlMs;
     previews.set(previewId, {
       kind: 'candidate', previewId, confirmationToken, expiresAtUtcMs, scope: checkedScope.scope, scopeKey: key,
+      owner: checkedScope.owner ?? null,
       bindingRevision: checkedScope.bindingRevision, policyVersion: policy.authorization.version,
       baseRevision: state.revision, policyChannel: policy.channel, draft, createdAtUtcMs: nowMs,
     });
@@ -2194,6 +2353,9 @@ export function createGContactService({
     if (!checkedScope.ok) return checkedScope;
     if (pending.scopeKey !== contactScopeKey(checkedScope.scope)) return fail('target-scope-mismatch');
     previews.delete(previewId);
+    if (ownerEnforced && (!pending.owner || !checkedScope.owner || !sameOwner(pending.owner, checkedScope.owner))) {
+      return fail('owner-changed');
+    }
     let sourceHook = { ok: true, skipped: true };
     if (pending.draft.source !== 'greeting') {
       const adapter = adapterFor(pending.draft.source, pending.draft.requestSource);
@@ -2224,8 +2386,13 @@ export function createGContactService({
     if (pending.bindingRevision !== undefined && checkedScope.bindingRevision !== pending.bindingRevision) {
       return fail('binding-changed');
     }
+    if (ownerEnforced && (!pending.owner || !checkedScope.owner || !sameOwner(pending.owner, checkedScope.owner))) {
+      return fail('owner-changed');
+    }
     const policy = state.policies[pending.scopeKey];
     if (!policy) return fail('contact-not-enabled');
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) return fail(ownerIssue);
     if (policy.authorization.version !== pending.policyVersion) return fail('preview-stale');
     if (policy.channel !== pending.policyChannel) return fail('preview-stale');
     return await processDraft(checkedScope.scope, pending.draft, {
@@ -2246,6 +2413,11 @@ export function createGContactService({
         ok: true, handled: true, outcome: 'contact-disabled', sent: false, candidate: null,
         decision: null, reasonCode: 'contact-off', reasonClass: 'system', delivery: null,
       };
+    }
+    const ownerIssue = ownerProblem(policy, checkedScope.owner);
+    if (ownerIssue) {
+      return { ok: true, handled: true, outcome: 'contact-blocked', sent: false, candidate: null,
+        decision: null, reasonCode: ownerIssue, reasonClass: 'system', delivery: null };
     }
     const nowMs = Number(now());
     const built = await buildDraft(checkedScope.scope, opportunity, policy, { nowMs });
@@ -2274,6 +2446,8 @@ export function createGContactService({
     const candidate = state.candidates.find((item) => item.id === candidateId);
     if (!candidate) return fail('candidate-not-found');
     if (candidate.scopeKey !== key) return fail('target-scope-mismatch');
+    if (ownerEnforced && candidate.ownerId !== undefined && candidate.ownerId !== null
+      && candidate.ownerId !== checkedScope.owner?.ownerId) return fail('g-contact-owner-changed');
     if (['delivered', 'stored-local'].includes(candidate.status)) {
       return { ok: true, changed: false, candidate: candidateSummary(candidate), readback: null };
     }
@@ -2336,7 +2510,7 @@ export function createGContactService({
             const exists = (next.localReminders ?? []).some((reminder) => reminder.candidateId === current.id);
             if (!exists && current.content !== null) {
               next.localReminders.push({
-                id: newId('grem2'), candidateId: current.id, scopeKey: current.scopeKey,
+                id: newId('grem2'), candidateId: current.id, scopeKey: current.scopeKey, ownerId: current.ownerId ?? null,
                 content: current.content, contentSource: current.contentSource, contentHash: current.contentHash,
                 createdAtUtcMs: at, status: 'stored-local', channel: current.channel,
               });
@@ -2385,6 +2559,8 @@ export function createGContactService({
     const candidate = state.candidates.find((item) => item.id === candidateId);
     if (!candidate) return fail('candidate-not-found');
     if (candidate.scopeKey !== key) return fail('target-scope-mismatch');
+    if (ownerEnforced && candidate.ownerId !== undefined && candidate.ownerId !== null
+      && candidate.ownerId !== checkedScope.owner?.ownerId) return fail('g-contact-owner-changed');
     if (['delivered', 'stored-local'].includes(candidate.status)) {
       return fail('cannot-cancel-after-delivery', { candidate: candidateSummary(candidate) });
     }
@@ -2578,6 +2754,12 @@ export function createGContactService({
         if (!policy) return { commit: false, value: fail('contact-not-enabled') };
         const nowMs = Number(now());
         const action = pending.action;
+        const ownerIssue = ownerProblem(policy, checkedScope.owner);
+        // Stopping/temporarily pausing is always allowed; changing settings or
+        // the channel requires the verified fish that owns the policy.
+        if (ownerIssue && !['contact-stop-keep-learning-heartbeat', 'temporary-pause'].includes(action.action)) {
+          return { commit: false, value: fail(ownerIssue) };
+        }
         if (action.action === 'temporary-pause') {
           policy.temporaryPause = {
             untilUtcMs: action.expiresAtUtcMs, timeZone: action.timeZone, setAtUtcMs: nowMs,
@@ -2690,13 +2872,16 @@ export function createGContactService({
     if (!checkedScope.ok) return checkedScope;
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key] ?? null;
+    const ownerBlock = policy ? ownerProblem(policy, checkedScope.owner) : null;
+    const ownerId = ownerEnforced ? ownerOf(policy) : null;
     const nowMs = Number(now());
     let capabilities = [];
     try {
       const all = await registry.describeAll();
       capabilities = Array.isArray(all) ? all.map((item) => (isRecord(item) ? clone(item) : item)) : [];
     } catch { capabilities = []; }
-    const scoped = state.candidates.filter((candidate) => candidate.scopeKey === key);
+    const scoped = ownerBlock ? [] : state.candidates.filter((candidate) => candidate.scopeKey === key
+      && (!ownerEnforced || (candidate.ownerId ?? null) === ownerId));
     const counts = {
       pending: 0, waiting: 0, submitted: 0, delivered: 0, deliveredLocal: 0,
       unknown: 0, failed: 0, cancelled: 0, storedLocal: 0, expired: 0, abandoned: 0, total: scoped.length,
@@ -2708,7 +2893,8 @@ export function createGContactService({
     }
     counts.deliveredLocal = scoped.filter((candidate) => candidate.status === 'stored-local'
       && candidate.channel === G_CONTACT_CHANNEL_LOCAL).length;
-    const lastDecision = [...state.decisions].reverse().find((entry) => entry.scopeKey === key) ?? null;
+    const lastDecision = ownerBlock ? null : [...state.decisions].reverse().find((entry) => entry.scopeKey === key
+      && (!ownerEnforced || (entry.ownerId ?? null) === ownerId)) ?? null;
     const delivered = [...scoped]
       .filter((candidate) => candidate.receipt || candidate.sentAtUtcMs || candidate.attempts?.some((attempt) => attempt.messageId))
       .sort((left, right) => (right.updatedAtUtcMs ?? 0) - (left.updatedAtUtcMs ?? 0))[0] ?? null;
@@ -2723,7 +2909,8 @@ export function createGContactService({
       ok: true,
       scope: await targetView(checkedScope.scope, policy),
       configured: Boolean(policy),
-      phase: policy ? policy.authorization.status : 'off',
+      phase: policy ? (ownerBlock ?? policy.authorization.status) : 'off',
+      ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
       authorization: authorizationOf(policy),
       temporaryPause,
       quietNow: policy ? quietStateAt(nowMs, policy.quiet, policy.timeZone) : { active: false, nextEndAtUtcMs: null },
@@ -2755,19 +2942,25 @@ export function createGContactService({
     if (!checkedScope.ok) return checkedScope;
     const key = contactScopeKey(checkedScope.scope);
     const policy = state.policies[key] ?? null;
+    const ownerBlock = policy ? ownerProblem(policy, checkedScope.owner) : null;
+    const ownerId = ownerEnforced ? ownerOf(policy) : null;
     const nowMs = Number(now());
     const target = await targetView(checkedScope.scope, policy);
     return {
       ok: true,
       scope: target,
       policy: policyView(policy, nowMs),
-      candidates: state.candidates.filter((candidate) => candidate.scopeKey === key).slice(-200).map(candidateSummary),
-      localReminders: (state.localReminders ?? []).filter((reminder) => reminder.scopeKey === key
+      ownerRequired: Boolean(ownerBlock), ownerBlockReason: ownerBlock,
+      candidates: ownerBlock ? [] : state.candidates.filter((candidate) => candidate.scopeKey === key
+        && (!ownerEnforced || (candidate.ownerId ?? null) === ownerId)).slice(-200).map(candidateSummary),
+      localReminders: ownerBlock ? [] : (state.localReminders ?? []).filter((reminder) => reminder.scopeKey === key
+        && (!ownerEnforced || (reminder.ownerId ?? null) === ownerId)
         && reminder.status === 'stored-local').slice(-100).map((reminder) => ({
         ...clone(reminder),
         ...(includeLocalContent === false ? { content: null, contentRedacted: true } : {}),
       })),
-      decisions: state.decisions.filter((entry) => entry.scopeKey === key).slice(-30).map(clone),
+      decisions: ownerBlock ? [] : state.decisions.filter((entry) => entry.scopeKey === key
+        && (!ownerEnforced || (entry.ownerId ?? null) === ownerId)).slice(-30).map(clone),
       readOnly: true,
       note: 'view/status never evaluate a candidate, call a channel adapter or generate content.',
     };

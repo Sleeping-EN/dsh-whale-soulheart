@@ -52,6 +52,9 @@ function groupCounts(items) {
   for (const item of items) if (Object.hasOwn(counts, item.group)) counts[item.group] += 1;
   return counts;
 }
+function ownerOfRecord(record) {
+  return isRecord(record) && typeof record.personaOwnerId === 'string' && record.personaOwnerId ? record.personaOwnerId : null;
+}
 function trimList(list, max) { return list.length > max ? list.slice(list.length - max) : list; }
 function emptyState() {
   return {
@@ -80,6 +83,7 @@ function baselineGroups(items) { return groupCounts(items ?? []); }
 function itemSummary(item) {
   return {
     id: item.id, individualId: item.individualId, workspaceId: item.workspaceId, group: item.group,
+    ...(item.personaOwnerId ? { personaOwnerId: item.personaOwnerId } : {}),
     key: item.key, label: item.label, subject: item.subject, subjectName: item.subjectName ?? null,
     scene: item.scene, occurredAt: item.occurredAt, audience: item.audience ?? [],
     targetScope: item.targetScope ?? 'global', priority: item.priority ?? 100, locked: item.locked === true,
@@ -104,9 +108,11 @@ function baselineView(baseline, includeItems = true) {
     ...(includeItems ? { items: baseline.items.map(itemSummary) } : {}),
   };
 }
-function latestActiveBaseline(state, workspaceId, individualId = null) {
+function latestActiveBaseline(state, workspaceId, individualId = null, ownerId = null, ownerIsolated = false) {
   const rows = state.baselines.filter((baseline) => baseline.status === 'active'
-    && baseline.workspaceId === workspaceId && (!individualId || baseline.individualId === individualId));
+    && baseline.workspaceId === workspaceId && (!individualId || baseline.individualId === individualId)
+    && (!ownerIsolated || (ownerId && ownerOfRecord(baseline) === ownerId
+      && (Array.isArray(baseline.items) ? baseline.items : []).every((item) => ownerOfRecord(item) === ownerId))));
   rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || (b.version ?? 0) - (a.version ?? 0));
   return rows[0] ?? null;
 }
@@ -209,15 +215,201 @@ function planSummary(plan) {
 export function createContinuityService({
   statePath, persona = null, hMemory = null, readReferences = null, getProvidedAdapters = null,
   resolvePersonaOwner = null,
+  ownerIsolation = false, resolveOwnerBinding = null,
   appVersion = '4.11.0', now = () => Date.now(), planTtlMs = CONTINUITY_PLAN_TTL_MS,
   randomToken = makeToken, faults = null,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('continuity statePath is required');
   const absolutePath = path.resolve(statePath);
+  const isolated = ownerIsolation === true;
   const plans = new Map();
   const usedPlans = new Map();
   let queue = Promise.resolve();
   let closed = false;
+
+  function cleanOwnerId(value) {
+    return typeof value === 'string' && value.trim() && value.length <= 200 ? value.trim() : null;
+  }
+  function sameOwner(left, right) {
+    return cleanOwnerId(left) !== null && cleanOwnerId(left) === cleanOwnerId(right);
+  }
+  /*
+   * 4.19 R1-01: opt-in per-fish ownership. The Host hook returns the current
+   * fish binding for a conversation; the caller's ownerId and bindingRevision
+   * are only claims that must match it. Without the hook the isolated service
+   * fails closed, and without ownerIsolation it keeps the legacy behavior.
+   */
+  async function currentOwnerBinding(scope = {}, { generation = true } = {}) {
+    if (!isolated) {
+      return {
+        ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null,
+        resolverConfigured: typeof resolveOwnerBinding === 'function',
+      };
+    }
+    if (typeof resolveOwnerBinding !== 'function') return fail('owner-binding-unavailable');
+    const workspaceId = text(scope.workspaceId, 200);
+    const sessionId = text(scope.sessionId, 200);
+    const contextAudience = text(scope.contextAudience, 160);
+    if (!workspaceId || !sessionId || !contextAudience) return fail('scope-required');
+    const expectedOwner = cleanOwnerId(scope.ownerId);
+    const expectedRevision = scope.bindingRevision ?? null;
+    if (expectedRevision !== null && typeof expectedRevision !== 'number' && typeof expectedRevision !== 'string') {
+      return fail('invalid-owner-binding');
+    }
+    let resolved;
+    try {
+      resolved = await resolveOwnerBinding({
+        workspaceId, sessionId, contextAudience,
+        ...(expectedOwner ? { ownerId: expectedOwner } : {}),
+        ...(expectedRevision !== null ? { bindingRevision: expectedRevision } : {}),
+        ...(scope.ownerReview === true ? { ownerReview: true } : {}),
+      });
+    } catch { return fail('owner-binding-check-failed'); }
+    if (!resolved || resolved.ok !== true) return fail(resolved?.code ?? 'owner-binding-unavailable');
+    const resolvedTarget = isRecord(resolved.target) ? resolved.target : {};
+    const ownerId = cleanOwnerId(resolved.ownerId) ?? cleanOwnerId(resolved.individualId)
+      ?? cleanOwnerId(resolvedTarget.individualId);
+    if (!ownerId) return fail('persona-owner-unresolved');
+    if (expectedOwner && !sameOwner(expectedOwner, ownerId)) return fail('persona-owner-changed');
+    const resolvedWorkspaceId = text(resolved.workspaceId, 200);
+    const resolvedSessionId = text(resolved.sessionId, 200);
+    const resolvedAudience = text(resolved.contextAudience, 160);
+    if (resolvedWorkspaceId && resolvedWorkspaceId !== workspaceId) return fail('workspace-mismatch');
+    if (resolvedSessionId && resolvedSessionId !== sessionId) return fail('session-mismatch');
+    if (resolvedAudience && resolvedAudience !== contextAudience) return fail('audience-mismatch');
+    // Reuse the existing I persona owner resolver for the channel generation
+    // too: the Host hook may only know the selection binding revision, while
+    // channelRevision changes on every bind -> unbind -> rebind (A→B→A).
+    let ownerTarget = null;
+    if (typeof resolvePersonaOwner === 'function') {
+      let resolvedOwner;
+      try { resolvedOwner = await resolvePersonaOwner({ workspaceId, sessionId, contextAudience }); }
+      catch { return fail('persona-owner-lookup-failed'); }
+      if (!resolvedOwner || resolvedOwner.ok !== true) return fail(resolvedOwner?.code ?? 'persona-owner-unresolved');
+      const ownerFromPersona = cleanOwnerId(resolvedOwner.individualId) ?? cleanOwnerId(resolvedOwner.ownerId);
+      if (!ownerFromPersona || !sameOwner(ownerFromPersona, ownerId)) return fail('persona-owner-changed');
+      ownerTarget = {
+        channelKey: text(resolvedOwner.channelKey, 300) || null,
+        channelId: text(resolvedOwner.channelId, 200) || null,
+        channelRevision: resolvedOwner.channelRevision ?? null,
+      };
+    }
+    const bindingRevision = resolved.bindingRevision ?? null;
+    if (bindingRevision === null && generation) return fail('owner-binding-revision-required');
+    if (expectedRevision !== null && bindingRevision !== null && String(expectedRevision) !== String(bindingRevision)) {
+      return fail('binding-changed');
+    }
+    const ownChannelKey = text(resolved.channelKey, 300) || text(resolvedTarget.channelKey, 300) || null;
+    const ownChannelId = text(resolved.channelId, 200) || text(resolvedTarget.channelId, 200) || null;
+    const ownChannelRevision = resolved.channelRevision ?? resolvedTarget.channelRevision ?? null;
+    if (ownerTarget) {
+      for (const [left, right] of [
+        [ownChannelKey, ownerTarget.channelKey], [ownChannelId, ownerTarget.channelId],
+        [ownChannelRevision, ownerTarget.channelRevision],
+      ]) {
+        if (left !== null && right !== null && String(left) !== String(right)) return fail('persona-owner-target-changed');
+      }
+    }
+    const channelKey = ownChannelKey ?? ownerTarget?.channelKey ?? null;
+    const channelId = ownChannelId ?? ownerTarget?.channelId ?? null;
+    const rawChannelRevision = ownChannelRevision ?? ownerTarget?.channelRevision ?? null;
+    const target = {
+      individualId: ownerId,
+      workspaceId: resolvedWorkspaceId || workspaceId,
+      sessionId: resolvedSessionId || sessionId,
+      ...(channelKey ? { channelKey } : {}),
+      ...(channelId ? { channelId } : {}),
+      ...(rawChannelRevision !== undefined && rawChannelRevision !== null ? { channelRevision: rawChannelRevision } : {}),
+    };
+    return { ok: true, enforced: true, ownerId, bindingRevision, target };
+  }
+  function ownerCheckFrom(scope, binding) {
+    return {
+      workspaceId: text(scope?.workspaceId, 200), sessionId: text(scope?.sessionId, 200),
+      contextAudience: text(scope?.contextAudience, 160),
+      ownerId: binding?.ownerId ?? null, bindingRevision: binding?.bindingRevision ?? null,
+      personaTarget: clone(binding?.target ?? null),
+    };
+  }
+  async function verifyOwnerCheck(check) {
+    if (!isolated) return { ok: true, enforced: false, ownerId: null, target: null, bindingRevision: null };
+    if (!isRecord(check) || !cleanOwnerId(check.ownerId) || check.bindingRevision === null || check.bindingRevision === undefined) {
+      return fail('owner-binding-check-required');
+    }
+    const current = await currentOwnerBinding({
+      workspaceId: check.workspaceId, sessionId: check.sessionId, contextAudience: check.contextAudience,
+      ownerId: check.ownerId, bindingRevision: check.bindingRevision,
+    }, { generation: true });
+    if (!current.ok) return current;
+    if (!sameOwner(current.ownerId, check.ownerId)) return fail('persona-owner-changed');
+    if (String(current.bindingRevision) !== String(check.bindingRevision)) return fail('binding-changed');
+    if (check.personaTarget && current.target && !samePersonaTarget(check.personaTarget, current.target)) {
+      return fail('persona-owner-target-changed');
+    }
+    return { ok: true, enforced: true, ownerId: current.ownerId, target: current.target, bindingRevision: current.bindingRevision };
+  }
+  async function commitOwnerCheck(plan, check = null) {
+    if (!isolated) return { ok: true, enforced: false, ownerId: null, target: null };
+    const verified = await verifyOwnerCheck(check ?? plan?.data?.ownerCheck);
+    if (!verified.ok) plans.delete(plan.id);
+    return verified;
+  }
+  function ownerAllows(record, ownerId) {
+    return !isolated || (Boolean(ownerId) && ownerOfRecord(record) === ownerId);
+  }
+  // Legacy 4.19 candidates set only the outer owner. They may also contain
+  // ownerless H rows, so fish-side reads require every inner record to carry
+  // the same stable owner before the baseline/snapshot/adaptation is visible.
+  function fishBaseline(baseline, ownerId) {
+    return !isolated || (Boolean(ownerId) && ownerOfRecord(baseline) === ownerId
+      && (Array.isArray(baseline.items) ? baseline.items : []).every((item) => ownerOfRecord(item) === ownerId));
+  }
+  function fishSnapshot(snapshot, ownerId) {
+    if (!isolated) return true;
+    if (!ownerId || ownerOfRecord(snapshot) !== ownerId) return false;
+    return (Array.isArray(snapshot.items) ? snapshot.items : []).every((entry) =>
+      ownerOfRecord(entry) === ownerId && (!entry.item || ownerOfRecord(entry.item) === ownerId))
+      && (Array.isArray(snapshot.markers) ? snapshot.markers : []).every((mark) => ownerOfRecord(mark) === ownerId)
+      && (Array.isArray(snapshot.timeline) ? snapshot.timeline : []).every((entry) => ownerOfRecord(entry) === ownerId);
+  }
+  function fishAdaptation(adaptation, ownerId) {
+    return !isolated || (Boolean(ownerId) && ownerOfRecord(adaptation) === ownerId
+      && adaptation.ownerBindingRevision !== undefined && adaptation.ownerBindingRevision !== null);
+  }
+  function scopeOwnerId(binding) {
+    return isolated ? (binding?.ownerId ?? null) : null;
+  }
+  function hOwnerScope(ownerId, extra = {}) {
+    return { ...extra, ...(isolated && ownerId ? { ownerId } : {}) };
+  }
+  function hOwnershipEnforced() {
+    try {
+      return Boolean(hMemory && hMemory.h416 && typeof hMemory.h416.agentGateEnabled === 'function'
+        && hMemory.h416.agentGateEnabled());
+    } catch { return false; }
+  }
+  function hOwnedBy(adaptation, memoryId) {
+    try {
+      const h416 = hMemory?.h416;
+      if (!h416 || typeof h416.ownershipOf !== 'function') return fail('h-owner-assignment-unverifiable');
+      const ownership = h416.ownershipOf(memoryId);
+      if (!ownership || ownership.ownerId !== adaptation?.personaOwnerId
+        || ownership.workspaceId !== adaptation?.workspaceId) return fail('h-memory-owner-mismatch');
+      return { ok: true };
+    } catch { return fail('h-owner-assignment-unverifiable'); }
+  }
+  function candidateAllowed(state, candidate, ownerId) {
+    if (!isolated) return true;
+    if (!ownerAllows(candidate, ownerId)) return false;
+    const baseline = findBaseline(state, candidate.baselineId);
+    return !baseline || fishBaseline(baseline, ownerId);
+  }
+  function markAllowed(state, mark, ownerId) {
+    if (!isolated) return true;
+    if (!ownerAllows(mark, ownerId)) return false;
+    const baseline = findBaseline(state, mark.baselineId);
+    return !baseline || fishBaseline(baseline, ownerId);
+  }
 
   async function resolvePersonaScope(scope, { required = false } = {}) {
     if (typeof resolvePersonaOwner !== 'function') return { ok: true, ownerId: null, target: null, resolverConfigured: false };
@@ -260,6 +452,19 @@ export function createContinuityService({
   }
 
   async function adaptationPersonaOwner(adaptation, { required = false, generation = true } = {}) {
+    if (isolated) {
+      const verified = await verifyOwnerCheck({
+        workspaceId: adaptation?.workspaceId, sessionId: adaptation?.sessionId,
+        contextAudience: adaptation?.contextAudience, ownerId: adaptation?.personaOwnerId ?? null,
+        bindingRevision: adaptation?.ownerBindingRevision ?? null, personaTarget: adaptation?.personaTarget ?? null,
+      });
+      if (!verified.ok) return verified;
+      if (generation && verified.bindingRevision === null) return fail('owner-binding-revision-required');
+      return {
+        ok: true, ownerId: verified.ownerId, target: clone(verified.target ?? null),
+        resolverConfigured: true, bindingRevision: verified.bindingRevision,
+      };
+    }
     const owner = await resolvePersonaScope({
       workspaceId: adaptation?.workspaceId, sessionId: adaptation?.sessionId, contextAudience: adaptation?.contextAudience,
     }, { required });
@@ -317,7 +522,10 @@ export function createContinuityService({
   }
   function consume(plan, result) {
     plans.delete(plan.id);
-    usedPlans.set(plan.id, { result: clone(result), atMs: now() });
+    usedPlans.set(plan.id, {
+      result: clone(result), atMs: now(),
+      ...(isolated ? { ownerCheck: clone(plan.data?.ownerCheck ?? null) } : {}),
+    });
     if (usedPlans.size > 100) {
       const oldest = [...usedPlans.entries()].sort((a, b) => a[1].atMs - b[1].atMs)[0]?.[0];
       if (oldest) usedPlans.delete(oldest);
@@ -328,6 +536,13 @@ export function createContinuityService({
     const entry = usedPlans.get(planId);
     if (!entry) return null;
     return { ...clone(entry.result), duplicate: true };
+  }
+  async function duplicateResult(planId) {
+    if (typeof planId !== 'string' || !usedPlans.has(planId)) return null;
+    if (!isolated) return usedResult(planId);
+    const verified = await verifyOwnerCheck(usedPlans.get(planId).ownerCheck);
+    if (!verified.ok) return verified;
+    return usedResult(planId);
   }
   function stagePlan(type, data, baseRevision) {
     prunePlans();
@@ -346,15 +561,16 @@ export function createContinuityService({
     };
   }
 
-  function resolveBaseline(state, input = {}) {
+  function resolveBaseline(state, input = {}, ownerId = null) {
     if (typeof input.baselineId === 'string' && input.baselineId) {
       const baseline = findBaseline(state, input.baselineId);
-      if (!baseline) return fail('baseline-not-found');
+      if (!baseline || !fishBaseline(baseline, ownerId)) return fail('baseline-not-found');
       if (input.workspaceId && baseline.workspaceId !== input.workspaceId) return fail('baseline-workspace-mismatch');
       return { ok: true, baseline };
     }
     if (typeof input.workspaceId !== 'string' || !input.workspaceId) return fail('workspace-required');
-    const baseline = latestActiveBaseline(state, input.workspaceId);
+    if (isolated && !cleanOwnerId(ownerId)) return fail('persona-owner-unresolved');
+    const baseline = latestActiveBaseline(state, input.workspaceId, null, ownerId, isolated);
     if (!baseline) return fail('baseline-not-found');
     return { ok: true, baseline };
   }
@@ -377,25 +593,41 @@ export function createContinuityService({
     const sourceGroups = [...new Set(rawGroups)];
     if (sourceGroups.length > 0 && authorize.read !== true) return fail('authorization-required', { missing: ['read'] });
 
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding({
+        workspaceId, sessionId, contextAudience, ownerId: input.ownerId, bindingRevision: input.bindingRevision,
+      }, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
+
     let individual = null;
     if (typeof input.individualId === 'string' && input.individualId) {
-      individual = state.individuals.find((entry) => entry.id === input.individualId) ?? null;
+      individual = state.individuals.find((entry) => entry.id === input.individualId && ownerAllows(entry, ownerId)) ?? null;
       if (!individual) return fail('individual-not-found');
     } else if (input.newIndividual !== true) {
-      const previous = latestActiveBaseline(state, workspaceId);
-      if (previous) individual = state.individuals.find((entry) => entry.id === previous.individualId) ?? null;
+      const previous = latestActiveBaseline(state, workspaceId, null, ownerId, isolated);
+      if (previous) {
+        individual = state.individuals.find((entry) => entry.id === previous.individualId && ownerAllows(entry, ownerId)) ?? null;
+      }
     }
     const individualId = individual?.id ?? makeId('ind');
     const individualLabel = text(input.individualLabel, 120) || individual?.label || '我的连续性档案';
     const individualLabelProvided = typeof input.individualLabel === 'string' && text(input.individualLabel, 120).length > 0;
-    const maxVersion = state.baselines.filter((baseline) => baseline.individualId === individualId && baseline.workspaceId === workspaceId)
+    const maxVersion = state.baselines.filter((baseline) => baseline.individualId === individualId && baseline.workspaceId === workspaceId
+      && ownerAllows(baseline, ownerId))
       .reduce((max, baseline) => Math.max(max, Number(baseline.version) || 0), 0);
     const version = maxVersion + 1;
-    const previous = state.baselines.filter((baseline) => baseline.individualId === individualId && baseline.workspaceId === workspaceId)
+    const previous = state.baselines.filter((baseline) => baseline.individualId === individualId && baseline.workspaceId === workspaceId
+      && ownerAllows(baseline, ownerId))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] ?? null;
     const baselineId = makeId('bl');
     const capturedAt = iso(now());
-    const context = { individualId, workspaceId, contextAudience, nowIso: capturedAt, scene: text(input.scene, 120) || 'default' };
+    const context = {
+      individualId, workspaceId, contextAudience, nowIso: capturedAt, scene: text(input.scene, 120) || 'default',
+      ...(ownerId ? { personaOwnerId: ownerId } : {}),
+    };
     const selection = selectionFromInput(input);
     const items = [];
     const skipped = [];
@@ -405,7 +637,9 @@ export function createContinuityService({
     let personaOwner = { ok: true, ownerId: null, target: null, resolverConfigured: false };
     if (sourceGroups.includes('I')) {
       if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
-      personaOwner = await resolvePersonaScope({ workspaceId, sessionId, contextAudience }, { required: true });
+      personaOwner = isolated
+        ? { ok: true, ownerId, target: clone(binding.target ?? null), resolverConfigured: true, bindingRevision: binding.bindingRevision }
+        : await resolvePersonaScope({ workspaceId, sessionId, contextAudience }, { required: true });
       if (!personaOwner.ok) return personaOwner;
       personaView = await persona.view(personaOwner.ownerId);
       if (!personaView?.ok) return fail(personaView?.code ?? 'persona-unavailable');
@@ -415,7 +649,8 @@ export function createContinuityService({
     }
     if (sourceGroups.includes('H')) {
       if (!hMemory || typeof hMemory.continuityCandidates !== 'function') return fail('h-memory-unavailable');
-      hRows = hMemory.continuityCandidates({ workspaceId, contextAudience });
+      if (isolated && !hOwnershipEnforced()) return fail('h-owner-isolation-unavailable');
+      hRows = hMemory.continuityCandidates(hOwnerScope(ownerId, { workspaceId, contextAudience }));
       if (!hRows?.ok) return fail(hRows?.code ?? 'h-memory-unavailable');
       const built = buildContinuityItemsFromH(hRows, input, context, selection);
       if (!built.ok) return fail(built.code);
@@ -434,19 +669,22 @@ export function createContinuityService({
     const baselineLabel = text(input.label, 160) || `个体档案 v${version}`;
     const plan = stagePlan('baseline', {
       individualId, individualExisting: Boolean(individual), individualLabel, individualLabelProvided,
-      individualProvisional: individual ? clone(individual) : { id: individualId, label: individualLabel, createdAt: capturedAt, updatedAt: capturedAt },
+      individualProvisional: individual ? clone(individual)
+        : { id: individualId, label: individualLabel, createdAt: capturedAt, updatedAt: capturedAt, ...(ownerId ? { personaOwnerId: ownerId } : {}) },
       baseline: {
         id: baselineId, individualId, workspaceId, sessionId, contextAudience, label: baselineLabel, version,
         previousBaselineId: previous?.id ?? null, authorizations: authorize, timelineEnabled,
         timeline: timeline.entries,
-        personaOwnerId: personaOwner.ownerId ?? null, personaTarget: clone(personaOwner.target ?? null),
+        personaOwnerId: ownerId ?? personaOwner.ownerId ?? null, personaTarget: clone(binding.target ?? personaOwner.target ?? null),
       },
       items, skipped, sourceGroups, authorize,
+      ...(isolated ? { ownerCheck: ownerCheckFrom({ workspaceId, sessionId, contextAudience }, binding) } : {}),
     }, state.revision);
     const groups = baselineGroups(items);
     return publicPlan(plan, {
       mode: 'baseline', individualId, individualLabel, individualExisting: Boolean(individual),
       baselineId, version, scope: { workspaceId, sessionId, contextAudience }, sourceGroups,
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
       authorize, applyReady: authorize.sample === true, missingAuthorization: authorize.sample === true ? [] : ['sample'],
       items: items.map(itemSummary), itemCount: items.length, groups, skipped,
       timelineEnabled, timeline: timeline.entries, warnings: [
@@ -459,7 +697,8 @@ export function createContinuityService({
 
   async function applyBaseline(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -471,6 +710,8 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity', { currentRevision: state.revision });
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
       if (plan.data.authorize.sample !== true) return fail('authorization-required', { missing: ['sample'] });
       const exclude = new Set(optionArray(input.excludeItemIds) ?? []);
       const items = clone(plan.data.items).filter((item) => !exclude.has(item.id));
@@ -478,22 +719,34 @@ export function createContinuityService({
       if (items.some((item) => exclude.has(item.id))) return fail('invalid-exclusion');
       const next = clone(state);
       const at = iso(now());
+      const ownerId = isolated ? owner.ownerId : null;
+      if (isolated && plan.data.baseline.personaOwnerId !== ownerId) return fail('persona-owner-changed');
+      if (isolated && items.some((item) => !ownerAllows(item, ownerId))) return fail('persona-owner-changed');
+      if (isolated && items.some((item) => !item.personaOwnerId)) return fail('persona-owner-required');
       let individual = next.individuals.find((entry) => entry.id === plan.data.individualId) ?? null;
       if (!individual) {
         individual = { ...clone(plan.data.individualProvisional), createdAt: at, updatedAt: at };
+        if (isolated) individual.personaOwnerId = ownerId;
         next.individuals.push(individual);
       } else if (plan.data.individualLabelProvided) {
+        if (!ownerAllows(individual, ownerId)) return fail('persona-owner-changed');
         individual.label = plan.data.individualLabel;
         individual.updatedAt = at;
       }
+      if (isolated && !ownerAllows(individual, ownerId)) return fail('persona-owner-changed');
       if (next.baselines.some((entry) => entry.id === plan.data.baseline.id)) return fail('baseline-id-conflict');
       const baseline = {
         ...clone(plan.data.baseline), status: 'active', revision: 1, createdAt: at, updatedAt: at, confirmedAt: at,
+        ...(isolated ? { personaOwnerId: ownerId } : {}),
         items, history: [{ revision: 1, at, action: 'created', summary: `确认保存个体档案 v${plan.data.baseline.version}`, itemCount: items.length, itemVersions: Object.fromEntries(items.map((item) => [item.id, item.version])) }],
       };
       next.baselines.push(baseline);
-      audit(next, 'baseline.created', { baselineId: baseline.id, individualId: baseline.individualId, itemCount: items.length, version: baseline.version });
+      audit(next, 'baseline.created', { baselineId: baseline.id, individualId: baseline.individualId, itemCount: items.length, version: baseline.version, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       const result = {
         ok: true, baselineId: baseline.id, individualId: baseline.individualId, version: baseline.version,
@@ -505,10 +758,16 @@ export function createContinuityService({
 
   async function previewItemAction(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
-    const resolved = resolveBaseline(state, input);
+    const resolved = resolveBaseline(state, input, ownerId);
     if (!resolved.ok) return resolved;
     const baseline = resolved.baseline;
     if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -542,17 +801,20 @@ export function createContinuityService({
     const plan = stagePlan('itemAction', {
       baselineId: baseline.id, itemId: item.id, action, text: nextText, sampleKind: nextKind,
       rationale: text(input.rationale, 500), requiresLockedConfirmation,
+      ...(isolated ? { ownerCheck: ownerCheckFrom(input, binding) } : {}),
     }, state.revision);
     return publicPlan(plan, {
       mode: 'item', action, baselineId: baseline.id, baselineRevision: baseline.revision,
       item: itemSummary(item), proposed: { text: nextText, sampleKind: nextKind }, summary,
       requiresLockedConfirmation, confirmable: true,
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
     });
   }
 
   async function applyItemAction(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -564,9 +826,13 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
       const next = clone(state);
       const baseline = findBaseline(next, plan.data.baselineId);
-      if (!baseline || baseline.status !== 'active') return fail('baseline-not-active');
+      if (!baseline || !fishBaseline(baseline, ownerId)) return fail('baseline-not-active');
+      if (baseline.status !== 'active') return fail('baseline-not-active');
       const item = findItem(baseline, plan.data.itemId);
       if (!item) return fail('item-not-found');
       if (plan.data.requiresLockedConfirmation && input.confirmLocked !== true) return fail('locked-confirmation-required');
@@ -598,6 +864,7 @@ export function createContinuityService({
         next.tombstones.push({
           kind: 'item', id: item.id, baselineId: baseline.id, workspaceId: baseline.workspaceId,
           contentHash, deletedAt: at, reason: plan.data.rationale || 'user-delete',
+          ...(ownerId ? { personaOwnerId: ownerId } : {}),
         });
         deletedItemId = item.id;
         for (const snapshot of next.snapshots) {
@@ -622,8 +889,12 @@ export function createContinuityService({
       reconcileGrowth(next, baseline.id, at);
       baseline.revision += 1; baseline.updatedAt = at;
       pushBaselineHistory(baseline, action, `${planSummary(plan).type}:${action}`, at);
-      audit(next, `baseline.item.${action}`, { baselineId: baseline.id, itemId: item.id, deleted: action === 'delete' });
+      audit(next, `baseline.item.${action}`, { baselineId: baseline.id, itemId: item.id, deleted: action === 'delete', ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       const result = {
         ok: true, action, baselineId: baseline.id, baselineRevision: baseline.revision,
@@ -650,7 +921,7 @@ export function createContinuityService({
         continue;
       }
       const item = findItem(baseline, raw.itemId);
-      if (!item) return fail('evidence-item-unavailable');
+      if (!item || (isolated && !ownerAllows(item, ownerOfRecord(baseline)))) return fail('evidence-item-unavailable');
       if (item.status !== 'active') return fail('evidence-item-unavailable');
       out.push({ relation, itemId: item.id, version: raw.version === undefined ? item.version : raw.version });
     }
@@ -660,6 +931,7 @@ export function createContinuityService({
     const author = input.author ?? existing?.author ?? 'user';
     if (!['user', 'agent'].includes(author)) return fail('invalid-growth-author');
     let targetItem = input.targetItemId !== undefined ? findItem(baseline, input.targetItemId) : (existing?.targetItemId ? findItem(baseline, existing.targetItemId) : null);
+    if (isolated && targetItem && !ownerAllows(targetItem, ownerOfRecord(baseline))) targetItem = null;
     if (input.targetItemId !== undefined && input.targetItemId !== null && !targetItem) return fail('target-item-not-found');
     const group = input.group ?? targetItem?.group ?? existing?.targetGroup ?? null;
     if (!CONTINUITY_GROUPS.includes(group)) return fail('invalid-continuity-group');
@@ -686,11 +958,19 @@ export function createContinuityService({
   }
   async function proposeGrowth(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
-      const resolved = input.baselineId ? resolveBaseline(state, { baselineId: input.baselineId, workspaceId: input.workspaceId }) : resolveBaseline(state, input);
+      const resolved = input.baselineId
+        ? resolveBaseline(state, { baselineId: input.baselineId, workspaceId: input.workspaceId }, ownerId)
+        : resolveBaseline(state, input, ownerId);
       if (!resolved.ok) return resolved;
       const baseline = resolved.baseline;
       if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -700,6 +980,7 @@ export function createContinuityService({
       const at = iso(now());
       const candidate = {
         id: makeId('gc'), baselineId: baseline.id, workspaceId: baseline.workspaceId, individualId: baseline.individualId,
+        ...(ownerId ? { personaOwnerId: ownerId } : {}),
         targetItemId: draft.targetItemId, targetGroup: draft.group, targetKey: draft.key, previousText: draft.previousText,
         proposedText: draft.proposedText, sampleKind: draft.sampleKind, rationale: draft.rationale,
         author: draft.author, subject: draft.subject, subjectName: draft.subjectName,
@@ -712,8 +993,12 @@ export function createContinuityService({
       const next = clone(state);
       next.growthCandidates.push(candidate);
       reconcileGrowth(next, baseline.id, at);
-      audit(next, 'growth.proposed', { candidateId: candidate.id, baselineId: baseline.id, author: draft.author, evidenceClass: draft.evidenceClass });
+      audit(next, 'growth.proposed', { candidateId: candidate.id, baselineId: baseline.id, author: draft.author, evidenceClass: draft.evidenceClass, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, candidate: growthCandidateView(next, candidate) };
     });
@@ -731,18 +1016,24 @@ export function createContinuityService({
   }
   async function reviseGrowth(input = {}) {
     if (!text(input.candidateId, 120)) return fail('candidate-id-required');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
       const candidate = state.growthCandidates.find((entry) => entry.id === input.candidateId);
-      if (!candidate) return fail('candidate-not-found');
+      if (!candidate || !candidateAllowed(state, candidate, ownerId)) return fail('candidate-not-found');
       if (input.workspaceId && candidate.workspaceId !== input.workspaceId) return fail('candidate-workspace-mismatch');
       if (candidate.locked) return fail('candidate-locked');
       if (!['proposed', 'deferred'].includes(candidate.decisionStatus)) return fail('growth-already-decided');
       if (input.expectedVersion !== undefined && input.expectedVersion !== candidate.versions.length) return fail('growth-version-mismatch');
       const baseline = findBaseline(state, candidate.baselineId);
-      if (!baseline || baseline.status !== 'active') return fail('baseline-not-active');
+      if (!baseline || !fishBaseline(baseline, ownerId) || baseline.status !== 'active') return fail('baseline-not-active');
       const draft = normalizeGrowthDraft({ ...input, targetItemId: candidate.targetItemId, author: input.author ?? candidate.author }, baseline, candidate);
       if (!draft.ok) return draft;
       if (!draft.rationale) return fail('growth-rationale-required');
@@ -757,20 +1048,30 @@ export function createContinuityService({
       target.decisionStatus = 'proposed'; target.reviewStatus = 'ok'; target.reviewReason = null; target.reviewDetails = [];
       target.updatedAt = at; target.decidedAt = null; target.decidedBy = null; target.deferUntilUtcMs = null;
       reconcileGrowth(next, target.baselineId, at);
-      audit(next, 'growth.revised', { candidateId: target.id, version: target.versions.length });
+      audit(next, 'growth.revised', { candidateId: target.id, version: target.versions.length, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, candidate: growthCandidateView(next, target) };
     });
   }
   async function withdrawGrowth(input = {}) {
     if (!text(input.candidateId, 120)) return fail('candidate-id-required');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
       const candidate = state.growthCandidates.find((entry) => entry.id === input.candidateId);
-      if (!candidate) return fail('candidate-not-found');
+      if (!candidate || !candidateAllowed(state, candidate, ownerId)) return fail('candidate-not-found');
       if (input.workspaceId && candidate.workspaceId !== input.workspaceId) return fail('candidate-workspace-mismatch');
       if (candidate.locked) return fail('candidate-locked');
       if (!['proposed', 'deferred'].includes(candidate.decisionStatus)) return fail('growth-already-decided');
@@ -778,24 +1079,34 @@ export function createContinuityService({
       const target = next.growthCandidates.find((entry) => entry.id === candidate.id);
       const at = iso(now());
       target.decisionStatus = 'withdrawn'; target.updatedAt = at; target.decidedAt = at; target.decidedBy = target.author;
-      audit(next, 'growth.withdrawn', { candidateId: target.id });
+      audit(next, 'growth.withdrawn', { candidateId: target.id, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, candidate: growthCandidateView(next, target) };
     });
   }
   async function previewGrowthDecision(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
     const candidate = state.growthCandidates.find((entry) => entry.id === input.candidateId);
-    if (!candidate) return fail('candidate-not-found');
+    if (!candidate || !candidateAllowed(state, candidate, ownerId)) return fail('candidate-not-found');
     if (input.workspaceId && candidate.workspaceId !== input.workspaceId) return fail('candidate-workspace-mismatch');
     const decision = input.decision;
     if (!['accept', 'reject', 'defer', 'lock', 'unlock'].includes(decision)) return fail('invalid-growth-decision');
     const baseline = findBaseline(state, candidate.baselineId);
-    if (!baseline) return fail('baseline-not-found');
+    if (!baseline || !fishBaseline(baseline, ownerId)) return fail('baseline-not-found');
     if (['accept', 'reject', 'defer'].includes(decision) && !['proposed', 'deferred'].includes(candidate.decisionStatus)) return fail('growth-already-decided');
     if (decision === 'accept' && candidate.reviewStatus !== 'ok') return fail('growth-pending-review');
     if (decision === 'accept') {
@@ -820,16 +1131,19 @@ export function createContinuityService({
       candidateId: candidate.id, decision, modifiedText, rationale, sampleKind, requiresLockedConfirmation,
       candidateVersion: candidate.versions.length, targetItemId: candidate.targetItemId,
       deferUntilUtcMs: input.deferUntilUtcMs ?? null,
+      ...(isolated ? { ownerCheck: ownerCheckFrom(input, binding) } : {}),
     }, state.revision);
     return publicPlan(plan, {
       mode: 'growth', candidateId: candidate.id, decision, previousText: target?.current?.text ?? candidate.previousText,
       proposedText: modifiedText, rationale, sampleKind, evidenceClass: candidate.evidenceClass,
       requiresLockedConfirmation, candidate: growthCandidateView(state, candidate),
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
     });
   }
   async function applyGrowthDecision(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -841,12 +1155,15 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
       const next = clone(state);
       const candidate = next.growthCandidates.find((entry) => entry.id === plan.data.candidateId);
-      if (!candidate) return fail('candidate-not-found');
+      if (!candidate || !candidateAllowed(next, candidate, ownerId)) return fail('candidate-not-found');
       if (candidate.versions.length !== plan.data.candidateVersion) return fail('stale-continuity');
       const baseline = findBaseline(next, candidate.baselineId);
-      if (!baseline) return fail('baseline-not-found');
+      if (!baseline || !fishBaseline(baseline, ownerId)) return fail('baseline-not-found');
       const at = iso(now());
       const decision = plan.data.decision;
       if (plan.data.requiresLockedConfirmation && input.confirmLocked !== true) return fail('locked-confirmation-required');
@@ -884,8 +1201,12 @@ export function createContinuityService({
             allowedPurposes: [...CONTINUITY_PURPOSES],
             source: { module: 'continuity-growth', type: 'growth-accepted', id: candidate.id, version: '1', recordedAt: at },
             rationale: plan.data.rationale,
-          }, { individualId: baseline.individualId, workspaceId: baseline.workspaceId, contextAudience: baseline.contextAudience, nowIso: at, scene: 'growth' });
+          }, {
+            individualId: baseline.individualId, workspaceId: baseline.workspaceId, contextAudience: baseline.contextAudience,
+            nowIso: at, scene: 'growth', ...(ownerId ? { personaOwnerId: ownerId } : {}),
+          });
           if (!built.ok) return built;
+          if (isolated) built.item.personaOwnerId = ownerId;
           built.item.growth = { candidateId: candidate.id, why: plan.data.rationale, evidenceClass: candidate.evidenceClass, evidence: clone(candidate.evidence), acceptedAt: at };
           built.item.versions[0].action = 'growth-accepted';
           built.item.versions[0].candidateId = candidate.id;
@@ -911,8 +1232,12 @@ export function createContinuityService({
         candidate.locked = false; candidate.updatedAt = at;
       }
       reconcileGrowth(next, baseline.id, at);
-      audit(next, `growth.${decision}`, { candidateId: candidate.id, baselineId: baseline.id, author: candidate.author, appliedItemId: candidate.appliedItemId ?? null });
+      audit(next, `growth.${decision}`, { candidateId: candidate.id, baselineId: baseline.id, author: candidate.author, appliedItemId: candidate.appliedItemId ?? null, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       const result = { ok: true, decision, candidate: growthCandidateView(next, candidate), baseline: baselineView(baseline), appliedItemId: candidate.appliedItemId ?? null };
       return consume(plan, result);
@@ -920,15 +1245,21 @@ export function createContinuityService({
   }
   async function recheckGrowthCandidate(input = {}) {
     if (!text(input.candidateId, 120)) return fail('candidate-id-required');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
       const candidate = state.growthCandidates.find((entry) => entry.id === input.candidateId);
-      if (!candidate) return fail('candidate-not-found');
+      if (!candidate || !candidateAllowed(state, candidate, ownerId)) return fail('candidate-not-found');
       if (input.workspaceId && candidate.workspaceId !== input.workspaceId) return fail('candidate-workspace-mismatch');
       const baseline = findBaseline(state, candidate.baselineId);
-      if (!baseline) return fail('baseline-not-found');
+      if (!baseline || !fishBaseline(baseline, ownerId)) return fail('baseline-not-found');
       const at = iso(now());
       const next = clone(state);
       const target = next.growthCandidates.find((entry) => entry.id === candidate.id);
@@ -940,8 +1271,12 @@ export function createContinuityService({
         target.reviewStatus = 'pending-review'; target.reviewReason = validity.reasons[0]?.code ?? 'evidence-unavailable';
       }
       reconcileGrowth(next, baseline.id, at);
-      audit(next, 'growth.rechecked', { candidateId: target.id, valid: validity.ok });
+      audit(next, 'growth.rechecked', { candidateId: target.id, valid: validity.ok, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, candidate: growthCandidateView(next, target) };
     });
@@ -951,11 +1286,17 @@ export function createContinuityService({
    * Relationship marks and optional timeline (overlay only)
    * ------------------------------------------------------------------- */
   async function proposeMark(input = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
-      const resolved = resolveBaseline(state, input);
+      const resolved = resolveBaseline(state, input, ownerId);
       if (!resolved.ok) return resolved;
       const baseline = resolved.baseline;
       if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -968,13 +1309,18 @@ export function createContinuityService({
       const at = iso(now());
       const mark = {
         id: makeId('mark'), baselineId: baseline.id, workspaceId: baseline.workspaceId, recordId: item.id,
+        ...(ownerId ? { personaOwnerId: ownerId } : {}),
         label, kind: text(input.kind, 80) || 'anniversary', date: text(input.date, 80) || 'unknown',
         status: 'proposed', proposedBy: actor, proposedAt: at, decidedBy: null, decidedAt: null, cancelReason: null,
       };
       const next = clone(state);
       next.marks.push(mark);
-      audit(next, 'mark.proposed', { markId: mark.id, recordId: item.id, actor });
+      audit(next, 'mark.proposed', { markId: mark.id, recordId: item.id, actor, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, mark: markerView(mark) };
     });
@@ -983,12 +1329,18 @@ export function createContinuityService({
     if (input.confirm !== true) return fail('confirmation-required');
     if (!['confirm', 'cancel', 'reject'].includes(input.decision)) return fail('invalid-mark-decision');
     if (!text(input.markId, 120)) return fail('mark-id-required');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
       const mark = state.marks.find((entry) => entry.id === input.markId);
-      if (!mark) return fail('mark-not-found');
+      if (!mark || !markAllowed(state, mark, ownerId)) return fail('mark-not-found');
       if (input.workspaceId && mark.workspaceId !== input.workspaceId) return fail('mark-workspace-mismatch');
       const actor = input.actor ?? 'user';
       if (!['user', 'agent'].includes(actor)) return fail('invalid-actor');
@@ -1007,8 +1359,12 @@ export function createContinuityService({
         target.decidedBy = actor; target.decidedAt = at;
         target.cancelReason = text(input.reason, 300) || null;
       }
-      audit(next, `mark.${input.decision}`, { markId: target.id, recordId: target.recordId, actor });
+      audit(next, `mark.${input.decision}`, { markId: target.id, recordId: target.recordId, actor, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, mark: markerView(target), recordPreserved: Boolean(findItem(findBaseline(next, target.baselineId), target.recordId)) };
     });
@@ -1031,6 +1387,7 @@ export function createContinuityService({
       timelineCount: Array.isArray(snapshot.timeline) ? snapshot.timeline.length : 0,
       imported: snapshot.imported === true, verification: snapshot.verification ?? 'same-store',
       originSnapshotId: snapshot.originSnapshotId ?? null, originStoreId: snapshot.originStoreId ?? null,
+      personaOwnerId: snapshot.personaOwnerId ?? null,
       redactedItemIds: clone(snapshot.redactedItemIds ?? []),
       integrityHistory: clone(snapshot.integrityHistory ?? []),
       copyItemIds: items.filter((entry) => entry.carryMode === 'copy' && entry.item && !entry.item.redacted && !entry.originRedacted).map((entry) => entry.sourceItemId),
@@ -1041,6 +1398,7 @@ export function createContinuityService({
         sourceItemId: entry.sourceItemId, sourceVersion: entry.sourceVersion, group: entry.group,
         subject: entry.subject, carryMode: entry.carryMode, originRedacted: entry.originRedacted === true,
         unverified: entry.unverified === true, reference: entry.reference ?? null,
+        ...(entry.personaOwnerId ? { personaOwnerId: entry.personaOwnerId } : {}),
         ...(entry.item ? { item: clone(entry.item) } : {}),
       }));
       summary.moduleReferences = clone(snapshot.moduleReferences ?? []);
@@ -1052,6 +1410,7 @@ export function createContinuityService({
   }
   async function buildModuleReferences(input, baseline) {
     const modules = optionArray(input.includeModuleReferences) ?? [];
+    const ownerId = isolated ? ownerOfRecord(baseline) : null;
     const allowedModules = new Set(['F', 'J', 'C', 'life']);
     if (modules.some((module) => !allowedModules.has(module))) return fail('invalid-reference-module');
     const copyIds = new Set(optionArray(input.copyReferenceIds) ?? []);
@@ -1063,7 +1422,7 @@ export function createContinuityService({
     try {
       result = await readReferences({
         workspaceId: baseline.workspaceId, sessionId: baseline.sessionId, contextAudience: baseline.contextAudience,
-        modules, baselineId: baseline.id,
+        modules, baselineId: baseline.id, ...(ownerId ? { ownerId } : {}),
       });
     } catch { return fail('module-reference-read-failed'); }
     if (!result || result.ok !== true || !Array.isArray(result.items)) return fail('module-reference-read-failed');
@@ -1074,6 +1433,9 @@ export function createContinuityService({
     for (const raw of result.items) {
       if (!isRecord(raw)) continue;
       if (!modules.includes(raw.module)) continue;
+      // A cross-module reference must name the same verified fish. Until the
+      // Host reader supplies that attribution the reference is not previewed.
+      if (isolated && raw.ownerId !== ownerId) continue;
       const originId = text(raw.id ?? raw.refId, 200);
       if (!originId) continue;
       const identity = raw.key ?? originId;
@@ -1094,10 +1456,16 @@ export function createContinuityService({
   }
   async function previewSnapshot(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
-    const resolved = resolveBaseline(state, input);
+    const resolved = resolveBaseline(state, input, ownerId);
     if (!resolved.ok) return resolved;
     const baseline = resolved.baseline;
     if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -1127,6 +1495,7 @@ export function createContinuityService({
     const warnings = [...moduleResult.warnings];
     const selectedItemIds = [];
     for (const item of selectedItems) {
+      if (!ownerAllows(item, ownerId)) return fail('empty-selection');
       selectedItemIds.push(item.id);
       const canCopyItem = includeCopies && baseline.authorizations?.export === true
         && (item.allowedPurposes ?? []).includes('export');
@@ -1135,6 +1504,7 @@ export function createContinuityService({
         sourceItemId: item.id, sourceVersion: item.version, group: item.group, subject: item.subject,
         carryMode,
         reference: { baselineId: baseline.id, workspaceId: baseline.workspaceId, itemId: item.id, version: item.version },
+        ...(ownerId ? { personaOwnerId: ownerId } : {}),
       };
       if (carryMode === 'copy') entry.item = clone(item);
       else {
@@ -1144,14 +1514,18 @@ export function createContinuityService({
       entries.push(entry);
     }
     const markers = state.marks.filter((mark) => mark.baselineId === baseline.id && mark.status === 'confirmed' && selectedItemIds.includes(mark.recordId))
-      .map((mark) => clone({ id: mark.id, label: mark.label, kind: mark.kind, date: mark.date, recordId: mark.recordId, proposedBy: mark.proposedBy, decidedBy: mark.decidedBy, decidedAt: mark.decidedAt }));
+      .map((mark) => clone({
+        id: mark.id, label: mark.label, kind: mark.kind, date: mark.date, recordId: mark.recordId,
+        proposedBy: mark.proposedBy, decidedBy: mark.decidedBy, decidedAt: mark.decidedAt,
+        ...(ownerId ? { personaOwnerId: ownerId } : {}),
+      }));
     const timeline = baseline.timelineEnabled === true ? clone(baseline.timeline ?? []) : [];
     const createdAt = iso(now());
     const snapshot = {
       format: CONTINUITY_SNAPSHOT_FORMAT, schemaVersion: CONTINUITY_SCHEMA_VERSION,
       snapshotId: makeId('snap'), title: text(input.title, 200) || `${baseline.label} v${baseline.version}`,
       individualId: baseline.individualId, baselineId: baseline.id, baselineRevision: baseline.revision,
-      personaOwnerId: baseline.personaOwnerId ?? null,
+      personaOwnerId: ownerId ?? baseline.personaOwnerId ?? null,
       workspaceId: baseline.workspaceId, sourceVersion: appVersion, createdAt,
       status: 'pending-confirmation', imported: false, verification: 'same-store',
       originStoreId: state.storeId ?? null,
@@ -1159,9 +1533,13 @@ export function createContinuityService({
       selectedItemIds, skippedItems: clone(skippedItems), warnings: [...new Set(warnings)],
     };
     snapshot.integrity = continuitySnapshotIntegrity(snapshot);
-    const plan = stagePlan('snapshot', { snapshot, baselineId: baseline.id, localReferenceCount: localReferences.length }, state.revision);
+    const plan = stagePlan('snapshot', {
+      snapshot, baselineId: baseline.id, localReferenceCount: localReferences.length,
+      ...(isolated ? { ownerCheck: ownerCheckFrom(input, binding) } : {}),
+    }, state.revision);
     return publicPlan(plan, {
       mode: 'snapshot', baselineId: baseline.id, baselineRevision: baseline.revision,
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
       snapshot: snapshotSummary(snapshot, true), integrity: snapshot.integrity,
       itemCount: entries.length, copyCount: entries.filter((entry) => entry.carryMode === 'copy').length,
       referenceCount: localReferences.length, localReferences, moduleReferences: moduleResult.references,
@@ -1171,7 +1549,8 @@ export function createContinuityService({
   }
   async function applySnapshot(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -1183,8 +1562,16 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
+      if (isolated) {
+        if (!plan.data.snapshot.personaOwnerId) return fail('snapshot-owner-required');
+        if (plan.data.snapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+        if (!fishSnapshot(plan.data.snapshot, ownerId)) return fail('snapshot-owner-mismatch');
+      }
       const baseline = findBaseline(state, plan.data.snapshot.baselineId);
-      if (!baseline || baseline.status !== 'active') return fail('baseline-not-active');
+      if (!baseline || !fishBaseline(baseline, ownerId) || baseline.status !== 'active') return fail('baseline-not-active');
       if (plan.data.snapshot.items.some((entry) => entry.carryMode === 'copy') && baseline.authorizations?.export !== true) {
         return fail('authorization-required', { missing: ['export'] });
       }
@@ -1201,6 +1588,10 @@ export function createContinuityService({
       next.snapshots.push(snapshot);
       audit(next, 'snapshot.confirmed', { snapshotId: snapshot.snapshotId, baselineId: snapshot.baselineId, itemCount: snapshot.items.length, copyCount: snapshot.items.filter((entry) => entry.carryMode === 'copy').length });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       const result = { ok: true, snapshotId: snapshot.snapshotId, snapshot: snapshotSummary(snapshot, true), integrity: snapshot.integrity };
       return consume(plan, result);
@@ -1223,8 +1614,12 @@ export function createContinuityService({
       fieldsUnknown: isRecord(raw.fieldsUnknown) ? clone(raw.fieldsUnknown) : {},
     };
   }
-  function sanitizeImportedItem(raw) {
+  function sanitizeImportedItem(raw, ownerId = null) {
     if (!isRecord(raw)) return fail('invalid-import-item');
+    if (isolated) {
+      if (!raw.personaOwnerId) return fail('snapshot-item-owner-required');
+      if (raw.personaOwnerId !== ownerId) return fail('snapshot-item-owner-mismatch');
+    }
     if (!CONTINUITY_GROUPS.includes(raw.group)) return fail('invalid-import-item');
     if (!CONTINUITY_SAMPLE_KINDS.includes(raw.sampleKind)) return fail('invalid-import-item');
     if (!CONTINUITY_SUBJECT_ROLES.includes(raw.subject)) return fail('invalid-import-item');
@@ -1256,6 +1651,7 @@ export function createContinuityService({
       ok: true,
       item: {
         id: text(raw.id, 120) || makeId('ci'), individualId: text(raw.individualId, 120), workspaceId: text(raw.workspaceId, 200),
+        ...(isolated ? { personaOwnerId: ownerId } : {}),
         group: raw.group, key: text(raw.key, 120) || `imported-${makeId('k').slice(2)}`, label: text(raw.label, 120) || '[imported]',
         subject: raw.subject, subjectName: text(raw.subjectName, 200) || null, scene: text(raw.scene, 120) || 'imported',
         occurredAt: text(raw.occurredAt, 80) || 'unknown', audience: audience.audiences,
@@ -1281,7 +1677,7 @@ export function createContinuityService({
       },
     };
   }
-  function sanitizeImportedSnapshot(document, targetWorkspaceId, selectedItemIds) {
+  function sanitizeImportedSnapshot(document, targetWorkspaceId, selectedItemIds, ownerId = null) {
     const rawSnapshot = continuitySnapshotFromDocument(document);
     if (!rawSnapshot) return fail('invalid-or-unsupported-snapshot');
     if (rawSnapshot.format !== CONTINUITY_SNAPSHOT_FORMAT || rawSnapshot.schemaVersion !== CONTINUITY_SCHEMA_VERSION) return fail('unsupported-snapshot-version');
@@ -1296,6 +1692,29 @@ export function createContinuityService({
     if (rawSnapshot.status !== 'confirmed' || !validTime(rawSnapshot.confirmedAt)) return fail('snapshot-not-confirmed');
     if (!Array.isArray(rawSnapshot.items) || rawSnapshot.items.length === 0) return fail('empty-snapshot');
     if (rawSnapshot.items.length > 500 || (rawSnapshot.moduleReferences?.length ?? 0) > 500 || (rawSnapshot.timeline?.length ?? 0) > 100 || (rawSnapshot.markers?.length ?? 0) > 200) return fail('snapshot-too-large');
+    if (isolated) {
+      if (!rawSnapshot.personaOwnerId) return fail('snapshot-owner-required');
+      if (rawSnapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+      for (const rawEntry of rawSnapshot.items) {
+        if (!isRecord(rawEntry)) continue;
+        if (!rawEntry.personaOwnerId) return fail('snapshot-entry-owner-required');
+        if (rawEntry.personaOwnerId !== ownerId) return fail('snapshot-entry-owner-mismatch');
+        if (rawEntry.item) {
+          if (!rawEntry.item.personaOwnerId) return fail('snapshot-item-owner-required');
+          if (rawEntry.item.personaOwnerId !== ownerId) return fail('snapshot-item-owner-mismatch');
+        }
+      }
+      for (const rawMarker of Array.isArray(rawSnapshot.markers) ? rawSnapshot.markers : []) {
+        if (!isRecord(rawMarker)) continue;
+        if (!rawMarker.personaOwnerId) return fail('snapshot-marker-owner-required');
+        if (rawMarker.personaOwnerId !== ownerId) return fail('snapshot-marker-owner-mismatch');
+      }
+      for (const rawTimeline of Array.isArray(rawSnapshot.timeline) ? rawSnapshot.timeline : []) {
+        if (!isRecord(rawTimeline)) continue;
+        if (!rawTimeline.personaOwnerId) return fail('snapshot-timeline-owner-required');
+        if (rawTimeline.personaOwnerId !== ownerId) return fail('snapshot-timeline-owner-mismatch');
+      }
+    }
     const selected = optionArray(selectedItemIds);
     const selectedSet = selected === null ? null : new Set(selected);
     const items = [];
@@ -1313,10 +1732,11 @@ export function createContinuityService({
           version: Number.isInteger(rawEntry.reference.version) ? rawEntry.reference.version : 1,
         }) : null,
         unverified: true, originRedacted: rawEntry.originRedacted === true,
+        ...(isolated ? { personaOwnerId: ownerId } : {}),
       };
       if (rawEntry.carryMode === 'copy') {
         if (!isRecord(rawEntry.item) || rawEntry.item.redacted === true) { items.push({ ...entry, item: null, unavailable: 'redacted' }); gaps.push({ sourceItemId: entry.sourceItemId, code: 'redacted-or-missing-copy' }); continue; }
-        const sanitized = sanitizeImportedItem(rawEntry.item);
+        const sanitized = sanitizeImportedItem(rawEntry.item, ownerId);
         if (!sanitized.ok) return sanitized;
         sanitized.item.id = entry.sourceItemId;
         entry.item = sanitized.item;
@@ -1345,6 +1765,7 @@ export function createContinuityService({
       subject: CONTINUITY_SUBJECT_ROLES.includes(entry?.subject) ? entry.subject : 'other',
       subjectName: text(entry?.subjectName, 200) || null, source: text(entry?.source, 200) || 'unknown',
       label: text(entry?.label, 500) || '[imported]', createdAt: text(entry?.createdAt, 80) || 'unknown',
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
     }));
     const markers = (Array.isArray(rawSnapshot.markers) ? rawSnapshot.markers : []).map((entry) => ({
       id: text(entry?.id, 120) || makeId('mark'), baselineId: 'imported', workspaceId: targetWorkspaceId,
@@ -1353,6 +1774,7 @@ export function createContinuityService({
       status: 'confirmed', proposedBy: text(entry?.proposedBy, 40) || 'unknown',
       decidedBy: text(entry?.decidedBy, 40) || 'unknown', decidedAt: text(entry?.decidedAt, 80) || 'unknown',
       importedUnverified: true,
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
     }));
     const at = iso(now());
     const createdAt = validTime(rawSnapshot.createdAt) ? rawSnapshot.createdAt : at;
@@ -1360,6 +1782,7 @@ export function createContinuityService({
       format: CONTINUITY_SNAPSHOT_FORMAT, schemaVersion: CONTINUITY_SCHEMA_VERSION,
       snapshotId: makeId('snap'), title: text(rawSnapshot.title, 200) || 'Imported profile',
       individualId: text(rawSnapshot.individualId, 120) || makeId('ind'),
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
       baselineId: text(rawSnapshot.baselineId, 120) || 'imported-baseline',
       baselineRevision: Number.isInteger(rawSnapshot.baselineRevision) ? rawSnapshot.baselineRevision : 1,
       workspaceId: targetWorkspaceId, sourceVersion: text(rawSnapshot.sourceVersion, 80) || 'unknown',
@@ -1375,17 +1798,26 @@ export function createContinuityService({
   }
   async function previewImportSnapshot(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const workspaceId = text(input.workspaceId, 200);
     if (!workspaceId) return fail('workspace-required');
-    const sanitized = sanitizeImportedSnapshot(input.document, workspaceId, input.selectedItemIds);
+    const sanitized = sanitizeImportedSnapshot(input.document, workspaceId, input.selectedItemIds, ownerId);
     if (!sanitized.ok) return sanitized;
     const snapshot = sanitized.snapshot;
-    const plan = stagePlan('importSnapshot', { snapshot }, read.state.revision);
+    const plan = stagePlan('importSnapshot', {
+      snapshot, ...(isolated ? { ownerCheck: ownerCheckFrom({ ...input, workspaceId }, binding) } : {}),
+    }, read.state.revision);
     const unverifiedIds = snapshot.items.filter((entry) => entry.carryMode === 'copy' && entry.item).map((entry) => entry.sourceItemId);
     return publicPlan(plan, {
       mode: 'import-snapshot', snapshot: snapshotSummary(snapshot, true), integrity: snapshot.integrity,
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
       originSnapshotId: snapshot.originSnapshotId, originIntegrity: snapshot.originIntegrity,
       itemCount: snapshot.items.length, copyCount: snapshot.items.filter((entry) => entry.carryMode === 'copy' && entry.item).length,
       referenceCount: snapshot.items.filter((entry) => entry.carryMode !== 'copy' || !entry.item).length,
@@ -1396,7 +1828,8 @@ export function createContinuityService({
   }
   async function applyImportSnapshot(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -1409,36 +1842,64 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
       const next = clone(state);
       const at = iso(now());
       const snapshot = clone(plan.data.snapshot);
+      if (isolated) {
+        if (!snapshot.personaOwnerId) return fail('snapshot-owner-required');
+        if (snapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+        if (!fishSnapshot(snapshot, ownerId)) return fail('snapshot-owner-mismatch');
+      }
       snapshot.status = 'confirmed'; snapshot.confirmedAt = at; snapshot.confirmedBy = 'user';
       snapshot.verification = 'source-unavailable'; snapshot.imported = true;
       snapshot.integrity = continuitySnapshotIntegrity(snapshot);
       if (next.snapshots.some((entry) => entry.snapshotId === snapshot.snapshotId)) return fail('snapshot-id-conflict');
       next.snapshots.push(snapshot);
       for (const mark of snapshot.markers ?? []) {
-        if (mark?.recordId) next.marks.push({ ...clone(mark), baselineId: snapshot.baselineId });
+        if (mark?.recordId) {
+          next.marks.push({
+            ...clone(mark), baselineId: snapshot.baselineId,
+            ...(ownerId ? { personaOwnerId: ownerId } : {}),
+          });
+        }
       }
-      audit(next, 'snapshot.imported-quarantined', { snapshotId: snapshot.snapshotId, originSnapshotId: snapshot.originSnapshotId, itemCount: snapshot.items.length, acknowledged: true });
+      audit(next, 'snapshot.imported-quarantined', { snapshotId: snapshot.snapshotId, originSnapshotId: snapshot.originSnapshotId, itemCount: snapshot.items.length, acknowledged: true, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       const result = { ok: true, snapshotId: snapshot.snapshotId, snapshot: snapshotSummary(snapshot, true), integrity: snapshot.integrity, quarantined: true, acknowledgedUnverified: true };
       return consume(plan, result);
     });
   }
   async function exportProfile(input = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
     const snapshot = state.snapshots.find((entry) => entry.snapshotId === input.snapshotId);
-    if (!snapshot) return fail('snapshot-not-found');
+    if (!snapshot || !ownerAllows(snapshot, ownerId)) return fail('snapshot-not-found');
     if (input.workspaceId && snapshot.workspaceId && snapshot.workspaceId !== input.workspaceId) return fail('snapshot-workspace-mismatch');
     if (snapshot.status !== 'confirmed') return fail('snapshot-not-confirmed');
     if (!verifyContinuitySnapshotIntegrity(snapshot)) return fail('snapshot-integrity-failed');
+    if (isolated) {
+      if (!snapshot.personaOwnerId) return fail('snapshot-owner-required');
+      if (snapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+      if (!fishSnapshot(snapshot, ownerId)) return fail('snapshot-owner-mismatch');
+    }
     const baseline = findBaseline(state, snapshot.baselineId);
     if (!snapshot.imported) {
-      if (!baseline || baseline.status !== 'active') return fail('baseline-not-active');
+      if (!baseline || !fishBaseline(baseline, ownerId) || baseline.status !== 'active') return fail('baseline-not-active');
       if (baseline.authorizations?.export !== true) return fail('authorization-required', { missing: ['export'] });
     }
     const lang = input.lang === 'en' ? 'en' : 'zh';
@@ -1532,11 +1993,15 @@ export function createContinuityService({
     if (!workspaceId || !contextAudience) return fail('scope-required');
     const sessionId = text(input.sessionId, 200) || null;
     if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
-    const personaOwner = ownerResult ?? await resolvePersonaScope(
-      { workspaceId, sessionId, contextAudience },
-      { required: input.personaOwnerRequired === true },
-    );
+    const personaOwner = ownerResult ?? (isolated
+      ? await currentOwnerBinding({ ...input, workspaceId, sessionId, contextAudience }, { generation: true })
+      : await resolvePersonaScope(
+        { workspaceId, sessionId, contextAudience },
+        { required: input.personaOwnerRequired === true },
+      ));
     if (!personaOwner.ok) return personaOwner;
+    if (isolated && !cleanOwnerId(personaOwner.ownerId)) return fail('persona-owner-unresolved');
+    const ownerId = isolated ? personaOwner.ownerId : null;
     let personaView = null;
     let personaRevision = null;
     let personaHash = null;
@@ -1548,7 +2013,8 @@ export function createContinuityService({
     }
     let hRows = null;
     if (hMemory && typeof hMemory.continuityCandidates === 'function') {
-      hRows = hMemory.continuityCandidates({ workspaceId, contextAudience });
+      if (isolated && !hOwnershipEnforced()) return fail('h-owner-isolation-unavailable');
+      hRows = hMemory.continuityCandidates(hOwnerScope(ownerId, { workspaceId, contextAudience }));
       if (!hRows?.ok) return fail(hRows?.code ?? 'h-memory-unavailable');
     }
     return {
@@ -1582,11 +2048,11 @@ export function createContinuityService({
     if (item.group === 'experience') {
       if (!hMemory || typeof hMemory.continuityTombstone !== 'function') return { ok: false, outcome: 'blocked', reason: 'h-memory-unavailable' };
       const contentHash = continuitySha256(item.current.text);
-      const tomb = hMemory.continuityTombstone({ workspaceId: target.workspaceId, contentHash });
+      const tomb = hMemory.continuityTombstone(hOwnerScope(target.personaOwnerId, { workspaceId: target.workspaceId, contentHash }));
       if (!tomb?.ok) return { ok: false, outcome: 'blocked', reason: tomb?.code ?? 'h-memory-unavailable' };
       if (tomb.tombstoned) return { ok: true, outcome: 'conflict', reason: 'target-tombstoned' };
       if (item.source?.module === 'H' && item.source.id && typeof hMemory.continuityMemoryById === 'function') {
-        const existingSource = hMemory.continuityMemoryById({ workspaceId: target.workspaceId, memoryId: item.source.id });
+        const existingSource = hMemory.continuityMemoryById(hOwnerScope(target.personaOwnerId, { workspaceId: target.workspaceId, memoryId: item.source.id }));
         if (existingSource?.ok && existingSource.found) {
           const row = existingSource.memory;
           if (row.status === 'active' && row.archived_at == null && row.content === item.current.text) {
@@ -1650,10 +2116,21 @@ export function createContinuityService({
     const workspaceId = text(input.workspaceId, 200) || snapshot.workspaceId || '';
     const contextAudience = text(input.contextAudience, 160);
     if (!workspaceId || !contextAudience) return fail('scope-required');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding({ ...input, workspaceId, contextAudience }, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const local = snapshot.imported !== true && Boolean(snapshot.originStoreId) && snapshot.originStoreId === state.storeId;
     const baseline = local ? findBaseline(state, snapshot.baselineId) : null;
+    if (isolated) {
+      if (!snapshot.personaOwnerId) return fail('snapshot-owner-required');
+      if (snapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+      if (!fishSnapshot(snapshot, ownerId)) return fail('snapshot-owner-mismatch');
+    }
     if (local) {
-      if (!baseline) return fail('source-baseline-missing');
+      if (!baseline || !fishBaseline(baseline, ownerId)) return fail('source-baseline-missing');
       if (baseline.status !== 'active') return fail('source-baseline-withdrawn');
       if (baseline.authorizations?.apply !== true) return fail('authorization-required', { missing: ['apply'] });
     } else if (input.authorizeApply !== true) {
@@ -1664,10 +2141,12 @@ export function createContinuityService({
     const selectedSet = selectedIds === null ? null : new Set(selectedIds);
     const selectionExplicit = selectedSet !== null;
     const personaSelected = snapshot.items.some((entry) => entry.group !== 'experience' && (!selectedSet || selectedSet.has(entry.sourceItemId)));
-    const personaOwner = await resolvePersonaScope(
-      { workspaceId, sessionId: text(input.sessionId, 200), contextAudience },
-      { required: personaSelected },
-    );
+    const personaOwner = isolated
+      ? { ok: true, ownerId, target: clone(binding.target ?? null), resolverConfigured: true, bindingRevision: binding.bindingRevision }
+      : await resolvePersonaScope(
+        { workspaceId, sessionId: text(input.sessionId, 200), contextAudience },
+        { required: personaSelected },
+      );
     if (!personaOwner.ok) return personaOwner;
     const target = await targetState({ ...input, workspaceId, contextAudience, personaOwnerRequired: personaSelected }, snapshot, personaOwner);
     if (!target.ok) return target;
@@ -1779,7 +2258,8 @@ export function createContinuityService({
       noChanges: effects.length === 0,
       targetCheck: { personaRevision: target.personaRevision, personaHash: target.personaHash, hDigest: target.hDigest },
       personaOwnerId: target.personaOwnerId ?? null, personaTarget: clone(target.personaTarget ?? null),
-      personaOwnerRequired: personaSelected,
+      personaOwnerRequired: isolated ? true : personaSelected,
+      ...(isolated ? { ownerCheck: ownerCheckFrom({ ...input, workspaceId, contextAudience }, binding), ownerBindingRevision: binding.bindingRevision } : {}),
       authorizeApply: input.authorizeApply === true,
     };
     return { ok: true, planData, target };
@@ -1799,6 +2279,8 @@ export function createContinuityService({
       blockingConflictItemIds: planData.blockingConflictItemIds, readyToApply: planData.readyToApply,
       noChanges: planData.noChanges,
       targetCheck: { personaRevision: planData.targetCheck.personaRevision, hDigestPrefix: (planData.targetCheck.hDigest ?? '').slice(0, 12) || null },
+      personaOwnerId: planData.personaOwnerId ?? null,
+      ...(planData.ownerBindingRevision !== undefined ? { ownerBindingRevision: planData.ownerBindingRevision } : {}),
     };
   }
   async function previewApply(input = {}) {
@@ -1821,7 +2303,18 @@ export function createContinuityService({
     });
   }
   async function performSingleEffect(effect, adaptation, state, mode) {
-    const targetScope = { workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience };
+    if (isolated) {
+      const verified = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+      if (!verified.ok) return verified;
+    }
+    const targetScope = {
+      workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience,
+      ...(isolated && adaptation.personaOwnerId ? {
+        ownerId: adaptation.personaOwnerId,
+        ...(adaptation.ownerBindingRevision !== undefined && adaptation.ownerBindingRevision !== null
+          ? { bindingRevision: adaptation.ownerBindingRevision } : {}),
+      } : {}),
+    };
     if (effect.type === 'i-source') {
       if (!persona || typeof persona.previewAction !== 'function') return fail('persona-unavailable');
       const personaOwner = await adaptationPersonaOwner(adaptation, { required: true });
@@ -1854,6 +2347,10 @@ export function createContinuityService({
         priority: effect.priority, locked: effect.locked === true,
       }, { entry: 'dashboard', actor: 'user', ownerId, target: ownerTarget });
       if (!preview?.ok) return fail(preview?.code ?? 'persona-preview-failed');
+      if (isolated) {
+        const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+        if (!again.ok) return again;
+      }
       const applied = await persona.applyPlanFromDashboard(preview.planId, {
         confirmationToken: preview.confirmationToken, ownerId, target: ownerTarget,
       });
@@ -1882,6 +2379,10 @@ export function createContinuityService({
         entry: 'dashboard', actor: 'user', ownerId, target: ownerTarget,
       });
       if (!preview?.ok) return fail(preview?.code ?? 'persona-preview-failed');
+      if (isolated) {
+        const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+        if (!again.ok) return again;
+      }
       const applied = await persona.applyPlanFromDashboard(preview.planId, {
         confirmationToken: preview.confirmationToken, ownerId, target: ownerTarget,
       });
@@ -1893,11 +2394,16 @@ export function createContinuityService({
     }
     if (effect.type === 'h-memory') {
       if (!hMemory || typeof hMemory.addCandidate !== 'function') return fail('h-memory-unavailable');
+      if (isolated && !hOwnershipEnforced()) return fail('h-owner-isolation-unavailable');
       const idempotencyKey = `continuity:${adaptation.id}:${effect.itemId}`;
-      const lookup = hMemory.continuityLookup({ workspaceId: adaptation.workspaceId, idempotencyKey });
+      const lookup = hMemory.continuityLookup(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, idempotencyKey }));
       if (!lookup?.ok) return fail(lookup?.code ?? 'h-memory-lookup-failed');
       if (lookup.found) {
         const existing = lookup.memory;
+        if (isolated) {
+          const owned = hOwnedBy(adaptation, existing.id);
+          if (!owned.ok) return owned;
+        }
         if (existing.content !== effect.text) return fail('generated-memory-changed');
         if (existing.status === 'candidate') {
           const confirmed = hMemory.confirm(targetScope, existing.id);
@@ -1913,9 +2419,9 @@ export function createContinuityService({
           const marked = hMemory.setMark(targetScope, existing.id, 'do_not_infer');
           if (!marked?.ok) return fail(marked?.code ?? 'h-memory-mark-failed');
         }
-        const afterRows = hMemory.continuityCandidates({ workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience });
+        const afterRows = hMemory.continuityCandidates(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience }));
         if (!afterRows?.ok) return fail(afterRows?.code ?? 'h-memory-read-failed');
-        const stateRow = hMemory.continuityMemoryById({ workspaceId: adaptation.workspaceId, memoryId: existing.id });
+        const stateRow = hMemory.continuityMemoryById(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, memoryId: existing.id }));
         if (!stateRow?.ok || !stateRow.found) return fail('h-memory-verify-failed');
         return {
           ok: true, status: 'applied', outcome: mode === 'resume' ? 'recovered-after-interruption' : 'written',
@@ -1923,12 +2429,12 @@ export function createContinuityService({
           appliedVersionCount: stateRow.memory.versionCount, afterHDigest: hRowsDigest(afterRows),
         };
       }
-      const currentRows = hMemory.continuityCandidates({ workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience });
+      const currentRows = hMemory.continuityCandidates(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience }));
       if (!currentRows?.ok) return fail(currentRows?.code ?? 'h-memory-read-failed');
       if (adaptation.hDigestAfter !== undefined && adaptation.hDigestAfter !== null && hRowsDigest(currentRows) !== adaptation.hDigestAfter) {
         return fail('target-changed-during-resume');
       }
-      const tombstone = hMemory.continuityTombstone({ workspaceId: adaptation.workspaceId, contentHash: continuitySha256(effect.text) });
+      const tombstone = hMemory.continuityTombstone(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, contentHash: continuitySha256(effect.text) }));
       if (!tombstone?.ok) return fail(tombstone?.code ?? 'h-memory-tombstone-check-failed');
       if (tombstone.tombstoned) return fail('target-tombstoned');
       const added = hMemory.addCandidate(targetScope, {
@@ -1938,8 +2444,27 @@ export function createContinuityService({
         epistemic: effect.subjective === true ? 'observed' : (effect.subjectKind === 'user' ? 'user_stated' : 'observed'),
         confidence: 'confirmed', importance: effect.importance ?? 'important',
         idempotencyKey, sourceRef: `continuity:${adaptation.snapshotId}:${effect.itemId}`,
+        ...(isolated && adaptation.personaOwnerId ? { ownerId: adaptation.personaOwnerId } : {}),
+        ...(isolated ? { ownerBoundWrite: true } : {}),
       });
       if (!added?.ok) return fail(added?.code ?? 'h-memory-add-failed');
+      if (isolated) {
+        const owned = hOwnedBy(adaptation, added.memoryId);
+        if (!owned.ok) {
+          // H did not attribute the candidate to this fish. Never leave an
+          // unowned confirmation behind; remove the candidate and fail closed.
+          let cleaned = false;
+          try {
+            const removed = hMemory.deleteMemory(targetScope, added.memoryId, {
+              confirm: true, purgeSourceCopies: true, reason: 'continuity-ownership-assignment-failed',
+            });
+            cleaned = removed?.ok === true;
+          } catch { cleaned = false; }
+          return fail('h-memory-owner-assignment-failed', {
+            memoryId: added.memoryId, ownerAssignment: owned.code ?? 'owner-mismatch', cleanupConfirmed: cleaned,
+          });
+        }
+      }
       let confirmResult = { ok: true };
       if (added.status === 'candidate') confirmResult = hMemory.confirm(targetScope, added.memoryId);
       if (!confirmResult?.ok) return fail(confirmResult?.code ?? 'h-memory-confirm-failed');
@@ -1951,9 +2476,9 @@ export function createContinuityService({
         const marked = hMemory.setMark(targetScope, added.memoryId, 'do_not_infer');
         if (!marked?.ok) return fail(marked?.code ?? 'h-memory-mark-failed');
       }
-      const afterRows = hMemory.continuityCandidates({ workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience });
+      const afterRows = hMemory.continuityCandidates(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, contextAudience: adaptation.contextAudience }));
       if (!afterRows?.ok) return fail(afterRows?.code ?? 'h-memory-read-failed');
-      const stateRow = hMemory.continuityMemoryById({ workspaceId: adaptation.workspaceId, memoryId: added.memoryId });
+      const stateRow = hMemory.continuityMemoryById(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, memoryId: added.memoryId }));
       if (!stateRow?.ok || !stateRow.found) return fail('h-memory-verify-failed');
       if (stateRow.memory.content !== effect.text) return fail('h-memory-verify-failed');
       return {
@@ -1969,6 +2494,9 @@ export function createContinuityService({
       adaptationId: adaptation.id, id: adaptation.id, baselineId: adaptation.baselineId, snapshotId: adaptation.snapshotId,
     individualId: adaptation.individualId, workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId,
     contextAudience: adaptation.contextAudience, retentionMode: adaptation.retentionMode, status: adaptation.status,
+    personaOwnerId: adaptation.personaOwnerId ?? null,
+    ownerBindingRevision: adaptation.ownerBindingRevision ?? null,
+    personaTarget: clone(adaptation.personaTarget ?? null),
     retentionPolicy: adaptation.retentionPolicy ? clone(adaptation.retentionPolicy) : null,
     selectionExplicit: adaptation.selectionExplicit === true,
     createdAt: adaptation.createdAt, updatedAt: adaptation.updatedAt, completedAt: adaptation.completedAt ?? null,
@@ -2042,7 +2570,8 @@ export function createContinuityService({
   }
   async function applyAdaptation(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -2054,6 +2583,9 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
       const pd = plan.data;
       if (pd.conflicts.length > 0 || !pd.readyToApply) {
         if (pd.conflicts.length > 0) return fail('apply-not-ready', { conflicts: pd.conflicts, blockingConflictItemIds: pd.blockingConflictItemIds });
@@ -2064,9 +2596,15 @@ export function createContinuityService({
       if (!snapshot) return fail('snapshot-not-found');
       if (!verifyContinuitySnapshotIntegrity(snapshot)) return fail('snapshot-integrity-failed');
       if (snapshot.status !== 'confirmed') return fail('snapshot-not-confirmed');
+      if (isolated) {
+        if (!snapshot.personaOwnerId) return fail('snapshot-owner-required');
+        if (snapshot.personaOwnerId !== ownerId) return fail('snapshot-owner-mismatch');
+        if (!fishSnapshot(snapshot, ownerId)) return fail('snapshot-owner-mismatch');
+        if (pd.personaOwnerId !== ownerId) return fail('persona-owner-changed');
+      }
       if (pd.local) {
         const baseline = findBaseline(state, snapshot.baselineId);
-        if (!baseline || baseline.status !== 'active') return fail('source-baseline-not-active');
+        if (!baseline || !fishBaseline(baseline, ownerId) || baseline.status !== 'active') return fail('source-baseline-not-active');
         if (baseline.authorizations?.apply !== true) return fail('authorization-required', { missing: ['apply'] });
         for (const effect of pd.effects) {
           const verdict = evaluateSnapshotEntry(state, snapshot, snapshot.items.find((entry) => entry.sourceItemId === effect.itemId));
@@ -2075,12 +2613,14 @@ export function createContinuityService({
       } else if (pd.authorizeApply !== true) {
         return fail('authorization-required', { missing: ['apply'] });
       }
-      const personaOwner = await resolvePersonaScope(
-        { workspaceId: pd.workspaceId, sessionId: pd.sessionId, contextAudience: pd.contextAudience },
-        { required: pd.personaOwnerRequired === true },
-      );
+      const personaOwner = isolated
+        ? { ok: true, ownerId, target: clone(owner.target ?? null), resolverConfigured: true, bindingRevision: owner.bindingRevision }
+        : await resolvePersonaScope(
+          { workspaceId: pd.workspaceId, sessionId: pd.sessionId, contextAudience: pd.contextAudience },
+          { required: pd.personaOwnerRequired === true },
+        );
       if (!personaOwner.ok) return personaOwner;
-      if (personaOwner.resolverConfigured && pd.personaOwnerRequired === true) {
+      if (!isolated && personaOwner.resolverConfigured && pd.personaOwnerRequired === true) {
         if ((pd.personaOwnerId ?? null) !== personaOwner.ownerId) return fail('persona-owner-changed');
         if (!samePersonaTarget(pd.personaTarget ?? null, personaOwner.target ?? null)) return fail('persona-owner-target-changed');
       }
@@ -2098,6 +2638,7 @@ export function createContinuityService({
         individualId: snapshot.individualId, workspaceId: pd.workspaceId, sessionId: pd.sessionId,
         contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
         personaOwnerId: target.personaOwnerId ?? null, personaTarget: clone(target.personaTarget ?? null),
+        ...(isolated ? { ownerBindingRevision: owner.bindingRevision } : {}),
         retentionPolicy: clone(pd.retentionPolicy ?? continuityRetentionPolicy(pd.retentionMode)),
     selectionExplicit: pd.selectionExplicit === true,
     createdAt: at, updatedAt: at, completedAt: null,
@@ -2111,8 +2652,12 @@ export function createContinuityService({
         rollbackEvents: [], subjectiveFeedback: [],
       };
       next.adaptations.push(adaptation);
-      audit(next, 'adaptation.started', { adaptationId: adaptation.id, snapshotId: snapshot.snapshotId, effectCount: adaptation.effects.length });
+      audit(next, 'adaptation.started', { adaptationId: adaptation.id, snapshotId: snapshot.snapshotId, effectCount: adaptation.effects.length, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(pd.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       await writeState(next);
       const result = await runEffects(next, adaptation, { resume: false });
       const statusResult = {
@@ -2130,6 +2675,9 @@ export function createContinuityService({
   function pendingEffectsStillValid(state, adaptation) {
     const snapshot = state.snapshots.find((entry) => entry.snapshotId === adaptation.snapshotId);
     if (!snapshot || snapshot.status !== 'confirmed' || !verifyContinuitySnapshotIntegrity(snapshot)) return { ok: false, reason: 'snapshot-unavailable-or-invalid' };
+    if (isolated && (!snapshot.personaOwnerId || snapshot.personaOwnerId !== adaptation.personaOwnerId)) {
+      return { ok: false, reason: 'snapshot-owner-mismatch' };
+    }
     const pending = adaptation.effects.filter((effect) => !['applied', 'reused-existing', 'skipped'].includes(effect.status));
     if (pending.length === 0) return { ok: true };
     const local = snapshot.imported !== true && snapshot.originStoreId === state.storeId;
@@ -2158,6 +2706,10 @@ export function createContinuityService({
       if (input.workspaceId && existing.workspaceId !== input.workspaceId) return fail('adaptation-workspace-mismatch');
       if (existing.status === 'applied') return { ok: true, alreadyCompleted: true, adaptation: adaptationSummary(existing), modelSwitch: clone(existing.modelSwitch) };
       if (!['applying', 'interrupted'].includes(existing.status)) return fail('adaptation-not-resumable', { status: existing.status });
+      if (isolated) {
+        const verified = await adaptationPersonaOwner(existing, { required: true, generation: true });
+        if (!verified.ok) return verified;
+      }
       if ((existing.effects ?? []).some((effect) => effect.type === 'i-source' || effect.type === 'i-preference')) {
         const personaOwner = await adaptationPersonaOwner(existing, { required: true });
         if (!personaOwner.ok) return personaOwner;
@@ -2188,8 +2740,13 @@ export function createContinuityService({
   }
   async function computeRollbackActions(state, adaptation, itemIds = null) {
     if (!persona || typeof persona.view !== 'function') return fail('persona-unavailable');
+    if (isolated && (adaptation.effects ?? []).some((effect) => effect.createdMemoryId) && !hOwnershipEnforced()) {
+      return fail('h-owner-isolation-unavailable');
+    }
     const hasPersonaEffects = (adaptation.effects ?? []).some((effect) => effect.createdSourceId || effect.createdPreferenceId);
-    const personaOwner = await adaptationPersonaOwner(adaptation, { required: hasPersonaEffects, generation: false });
+    const personaOwner = await adaptationPersonaOwner(adaptation, {
+      required: isolated ? true : hasPersonaEffects, generation: isolated,
+    });
     if (!personaOwner.ok) return personaOwner;
     let pv = { ok: true, sources: [], preferences: [] };
     if (personaOwner.ownerId || !personaOwner.resolverConfigured) {
@@ -2218,9 +2775,13 @@ export function createContinuityService({
         actions.push({ ...base, action: 'rollback', type: 'i-remove-preference', preferenceId: pref.id });
       } else if (effect.createdMemoryId) {
         if (!hMemory || typeof hMemory.continuityMemoryById !== 'function') { preserved.push({ ...base, reason: 'h-memory-unavailable' }); continue; }
-        const lookup = hMemory.continuityMemoryById({ workspaceId: adaptation.workspaceId, memoryId: effect.createdMemoryId });
+        const lookup = hMemory.continuityMemoryById(hOwnerScope(adaptation.personaOwnerId, { workspaceId: adaptation.workspaceId, memoryId: effect.createdMemoryId }));
         if (!lookup?.ok) { preserved.push({ ...base, reason: lookup?.code ?? 'h-memory-lookup-failed' }); continue; }
         if (!lookup.found) { actions.push({ ...base, action: 'already-absent', type: 'noop', reason: 'memory-already-removed' }); continue; }
+        if (isolated) {
+          const owned = hOwnedBy(adaptation, effect.createdMemoryId);
+          if (!owned.ok) { preserved.push({ ...base, reason: owned.code ?? 'h-memory-owner-mismatch' }); continue; }
+        }
         const row = lookup.memory;
         const changed = row.content !== effect.text || row.updated_at !== effect.targetUpdatedAt || row.archived_at != null
           || row.status !== 'active' || (row.locked === 1) !== (effect.locked === true)
@@ -2239,11 +2800,17 @@ export function createContinuityService({
   }
   async function previewRollback(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
     const adaptation = state.adaptations.find((entry) => entry.id === input.adaptationId);
-    if (!adaptation) return fail('adaptation-not-found');
+    if (!adaptation || !fishAdaptation(adaptation, ownerId)) return fail('adaptation-not-found');
     if (input.workspaceId && adaptation.workspaceId !== input.workspaceId) return fail('adaptation-workspace-mismatch');
     const computed = await computeRollbackActions(state, adaptation, input.itemIds);
     if (!computed.ok) return computed;
@@ -2255,6 +2822,14 @@ export function createContinuityService({
       personaOwnerId: computed.personaOwnerId ?? null,
       personaTarget: clone(computed.personaTarget ?? null),
       personaInvolved: (adaptation.effects ?? []).some((effect) => effect.createdSourceId || effect.createdPreferenceId),
+      ...(isolated ? {
+        ownerCheck: ownerCheckFrom(input, binding),
+        adaptationCheck: {
+          workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience,
+          ownerId: adaptation.personaOwnerId ?? null, bindingRevision: adaptation.ownerBindingRevision ?? null,
+          personaTarget: clone(adaptation.personaTarget ?? null),
+        },
+      } : {}),
     }, state.revision);
     return publicPlan(plan, {
       mode: 'rollback', adaptationId: adaptation.id, adaptationStatus: adaptation.status,
@@ -2262,13 +2837,15 @@ export function createContinuityService({
       rollbackCount: computed.actions.filter((action) => action.action === 'rollback').length,
       alreadyAbsentCount: computed.actions.filter((action) => action.action === 'already-absent').length,
       preservedCount: computed.preserved.length,
+      ...(isolated ? { personaOwnerId: ownerId, ownerBindingRevision: binding.bindingRevision } : {}),
       summary: '仅撤销此次适配由本系统写入且仍保持原样的内容；之后的独立新增与修改会保留。',
       recordDeleteWarning: '删除只发生在本轮适配创建且未被后续修改的 I/H 条目；不会删除 F/J/C/A/G 或恢复旧授权。',
     });
   }
   async function applyRollback(input = {}) {
     const previewId = input.previewId;
-    if (typeof previewId === 'string' && usedPlans.has(previewId)) return usedResult(previewId);
+    const duplicate = await duplicateResult(previewId);
+    if (duplicate) return duplicate;
     const active = activePlan(previewId);
     if (!active.ok) return active;
     const plan = active.plan;
@@ -2280,17 +2857,28 @@ export function createContinuityService({
       if (!read.ok) return read;
       const state = read.state;
       if (state.revision !== plan.baseRevision) return fail('stale-continuity');
+      const owner = await commitOwnerCheck(plan);
+      if (!owner.ok) return owner;
+      const ownerId = isolated ? owner.ownerId : null;
       const next = clone(state);
       const adaptation = next.adaptations.find((entry) => entry.id === plan.data.adaptationId);
-      if (!adaptation) return fail('adaptation-not-found');
+      if (!adaptation || !fishAdaptation(adaptation, ownerId)) return fail('adaptation-not-found');
       const current = await computeRollbackActions(next, adaptation, plan.data.itemIds);
       if (!current.ok) return current;
-      if (plan.data.personaInvolved === true && current.personaOwnerId) {
+      if (isolated) {
+        if ((plan.data.personaOwnerId ?? null) !== (current.personaOwnerId ?? null)) return fail('persona-owner-changed');
+        if (!samePersonaTarget(plan.data.personaTarget ?? null, current.personaTarget ?? null)) return fail('persona-owner-target-changed');
+        const adaptationCurrent = await verifyOwnerCheck(plan.data.adaptationCheck);
+        if (!adaptationCurrent.ok) { plans.delete(plan.id); return adaptationCurrent; }
+      } else if (plan.data.personaInvolved === true && current.personaOwnerId) {
         if ((plan.data.personaOwnerId ?? null) !== current.personaOwnerId) return fail('persona-owner-changed');
         if (!samePersonaTarget(plan.data.personaTarget ?? null, current.personaTarget ?? null)) return fail('persona-owner-target-changed');
       }
       if (rollbackSignature(current.actions) !== plan.data.signature) return fail('rollback-stale', { requiresPreview: true });
-      const targetScope = { workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience };
+      const targetScope = {
+        workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience,
+        ...(isolated && adaptation.personaOwnerId ? { ownerId: adaptation.personaOwnerId } : {}),
+      };
       const rollbackOwnerId = current.personaOwnerId ?? null;
       const rollbackTarget = current.personaTarget ?? null;
       const rollbackContext = { entry: 'dashboard', actor: 'user', ownerId: rollbackOwnerId, target: rollbackTarget };
@@ -2299,6 +2887,12 @@ export function createContinuityService({
       for (const action of current.actions) {
         const effect = adaptation.effects[action.effectIndex];
         if (!effect) continue;
+        if (isolated) {
+          const callerAgain = await verifyOwnerCheck(plan.data.ownerCheck);
+          if (!callerAgain.ok) { plans.delete(plan.id); return callerAgain; }
+          const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+          if (!again.ok) return again;
+        }
         let outcome = 'already-absent';
         if (action.action === 'rollback') {
           if (action.type === 'i-remove-source') {
@@ -2309,6 +2903,10 @@ export function createContinuityService({
             else if (source.locked === true) {
               const unlock = await persona.previewAction('source-lock', { sourceId: action.sourceId, locked: false }, rollbackContext);
               if (!unlock?.ok) return fail(unlock?.code ?? 'rollback-failed', { itemId: effect.itemId });
+              if (isolated) {
+                const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+                if (!again.ok) return again;
+              }
               const unlocked = await persona.applyPlanFromDashboard(unlock.planId, {
                 confirmationToken: unlock.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
               });
@@ -2316,6 +2914,10 @@ export function createContinuityService({
             }
             const remove = await persona.previewAction('source-remove', { sourceId: action.sourceId }, rollbackContext);
             if (!remove?.ok) return fail(remove?.code ?? 'rollback-failed', { itemId: effect.itemId });
+            if (isolated) {
+              const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+              if (!again.ok) return again;
+            }
             const removed = await persona.applyPlanFromDashboard(remove.planId, {
               confirmationToken: remove.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
             });
@@ -2324,6 +2926,10 @@ export function createContinuityService({
           } else if (action.type === 'i-remove-preference') {
             const remove = await persona.previewAction('preference-remove', { preferenceId: action.preferenceId }, rollbackContext);
             if (!remove?.ok) return fail(remove?.code ?? 'rollback-failed', { itemId: effect.itemId });
+            if (isolated) {
+              const again = await adaptationPersonaOwner(adaptation, { required: true, generation: true });
+              if (!again.ok) return again;
+            }
             const removed = await persona.applyPlanFromDashboard(remove.planId, {
               confirmationToken: remove.confirmationToken, ownerId: rollbackOwnerId, target: rollbackTarget,
             });
@@ -2344,7 +2950,7 @@ export function createContinuityService({
         effect.rollback = { status: outcome, at, actionType: action.type };
         const event = { effectIndex: action.effectIndex, itemId: effect.itemId, type: action.type, outcome, at };
         adaptation.rollbackEvents.push(event); events.push(event);
-        audit(next, 'adaptation.rollback-step', { adaptationId: adaptation.id, itemId: effect.itemId, outcome });
+        audit(next, 'adaptation.rollback-step', { adaptationId: adaptation.id, itemId: effect.itemId, outcome, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
         next.revision += 1; next.updatedAt = at;
         await writeState(next);
       }
@@ -2357,8 +2963,12 @@ export function createContinuityService({
       const rolled = written.filter((effect) => ['rolled-back', 'already-absent'].includes(effect.rollback?.status));
       adaptation.status = rolled.length === written.length ? 'rolled-back' : 'partially-rolled-back';
       adaptation.rolledBackAt = at; adaptation.updatedAt = at;
-      audit(next, 'adaptation.rollback-applied', { adaptationId: adaptation.id, rolledBackCount: rolled.length, writtenEffectCount: written.length, preservedCount: current.preserved.length });
+      audit(next, 'adaptation.rollback-applied', { adaptationId: adaptation.id, rolledBackCount: rolled.length, writtenEffectCount: written.length, preservedCount: current.preserved.length, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(plan.data.ownerCheck);
+        if (!finalOwner.ok) { plans.delete(plan.id); return finalOwner; }
+      }
       await writeState(next);
       const result = {
         ok: true, adaptationId: adaptation.id, status: adaptation.status,
@@ -2370,6 +2980,12 @@ export function createContinuityService({
   }
   async function previewRecovery(input = {}) {
     prunePlans();
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
@@ -2377,7 +2993,8 @@ export function createContinuityService({
     if (!workspaceId) return fail('workspace-required');
     const candidates = state.snapshots.filter((snapshot) => snapshot.status === 'confirmed'
       && snapshot.imported !== true && snapshot.originStoreId === state.storeId
-      && snapshot.workspaceId === workspaceId && verifyContinuitySnapshotIntegrity(snapshot))
+      && snapshot.workspaceId === workspaceId && fishSnapshot(snapshot, ownerId)
+      && verifyContinuitySnapshotIntegrity(snapshot))
       .sort((a, b) => String(b.confirmedAt ?? '').localeCompare(String(a.confirmedAt ?? '')));
     if (candidates.length === 0) {
       return fail('no-confirmed-snapshot', {
@@ -2389,11 +3006,13 @@ export function createContinuityService({
     const snapshot = candidates[0];
     const targetWorkspaceId = text(input.targetWorkspaceId, 200) || workspaceId;
     const baseline = findBaseline(state, snapshot.baselineId);
+    if (isolated && (!baseline || !ownerAllows(baseline, ownerId))) return fail('source-baseline-missing');
     const targetContextAudience = text(input.targetContextAudience, 160) || text(input.contextAudience, 160) || baseline?.contextAudience || 'owner';
     const result = await previewApply({
       ...input, snapshotId: snapshot.snapshotId, workspaceId: targetWorkspaceId,
       sessionId: text(input.targetSessionId, 200) || text(input.sessionId, 200) || null,
       contextAudience: targetContextAudience,
+      ...(isolated ? { ownerId, bindingRevision: binding.bindingRevision } : {}),
     });
     if (!result.ok) return result;
     const plan = plans.get(result.previewId);
@@ -2412,10 +3031,16 @@ export function createContinuityService({
    * Authorized contexts, original lookup, comparison, feedback and views
    * ------------------------------------------------------------------- */
   async function buildModelContext(input = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
-    const resolved = resolveBaseline(state, input);
+    const resolved = resolveBaseline(state, input, ownerId);
     if (!resolved.ok) return resolved;
     const baseline = resolved.baseline;
     if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -2461,16 +3086,23 @@ export function createContinuityService({
     ];
     return {
       ok: true, individualId: baseline.individualId, baselineId: baseline.id, baselineRevision: baseline.revision,
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
       workspaceId, sessionId: text(input.sessionId, 200) || baseline.sessionId, contextAudience, purpose,
       items, skipped, itemCount: items.length, empty: items.length === 0, contextDigest,
       contextText: lines.join('\n'), noAutoInject: true, authorization: { sendToModel: true },
     };
   }
   async function recallOriginal(input = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
-    const resolved = resolveBaseline(state, input);
+    const resolved = resolveBaseline(state, input, ownerId);
     if (!resolved.ok) return resolved;
     const baseline = resolved.baseline;
     if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -2517,6 +3149,7 @@ export function createContinuityService({
     };
     return {
       ok: true, baselineId: baseline.id, baselineRevision: baseline.revision, individualId: baseline.individualId,
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
       key: key || null, query: query || null, status, archiveSearchable: matches.length > 0,
       originalAvailable: verbatimHits.length > 0, verbatimHits, reconstructedHits, summaries,
       matchCount: matches.length, message: messages[status], contextIncluded: false,
@@ -2528,16 +3161,22 @@ export function createContinuityService({
     const author = ['user', 'agent'].includes(input.author ?? 'agent') ? (input.author ?? 'agent') : null;
     const subject = ['user', 'agent'].includes(input.subject ?? author) ? (input.subject ?? author) : null;
     if (!author || !subject) return fail('invalid-feedback-attribution');
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     return await serialized(async () => {
       const read = await readState();
       if (!read.ok) return read;
       const state = read.state;
       let adaptation = input.adaptationId ? state.adaptations.find((entry) => entry.id === input.adaptationId) : null;
       if (!adaptation && input.workspaceId) {
-        adaptation = [...state.adaptations].filter((entry) => entry.workspaceId === input.workspaceId)
+        adaptation = [...state.adaptations].filter((entry) => entry.workspaceId === input.workspaceId && ownerAllows(entry, ownerId))
           .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] ?? null;
       }
-      if (!adaptation) return fail('adaptation-not-found');
+      if (!adaptation || !fishAdaptation(adaptation, ownerId)) return fail('adaptation-not-found');
       if (input.workspaceId && adaptation.workspaceId !== input.workspaceId) return fail('adaptation-workspace-mismatch');
       const at = iso(now());
       const feedback = {
@@ -2548,17 +3187,27 @@ export function createContinuityService({
       const target = next.adaptations.find((entry) => entry.id === adaptation.id);
       target.subjectiveFeedback = [...(target.subjectiveFeedback ?? []), feedback];
       target.updatedAt = at;
-      audit(next, 'adaptation.subjective-feedback', { adaptationId: target.id, author, subject });
+      audit(next, 'adaptation.subjective-feedback', { adaptationId: target.id, author, subject, ...(ownerId ? { personaOwnerId: ownerId } : {}) });
       next.revision += 1; next.updatedAt = at;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
       return { ok: true, feedback: clone(feedback), adaptationId: target.id, subjective: true, notFact: true };
     });
   }
   async function runComparison(input = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(input, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
-    const resolved = resolveBaseline(state, input);
+    const resolved = resolveBaseline(state, input, ownerId);
     if (!resolved.ok) return resolved;
     const baseline = resolved.baseline;
     if (baseline.status !== 'active') return fail('baseline-not-active');
@@ -2596,6 +3245,7 @@ export function createContinuityService({
     const context = await buildModelContext({
       baselineId: baseline.id, workspaceId: baseline.workspaceId, sessionId: input.sessionId,
       contextAudience: input.contextAudience || baseline.contextAudience, purpose: 'compare',
+      ...(isolated ? { ownerId, bindingRevision: binding.bindingRevision } : {}),
     });
     if (!context.ok) return context;
     const scenarioDigest = continuitySha256(continuityCanonicalJson(scenario));
@@ -2657,6 +3307,7 @@ export function createContinuityService({
       id: makeId('cmp'), format: 'soulheart-continuity-comparison', schemaVersion: 1,
       workspaceId: baseline.workspaceId, baselineId: baseline.id, baselineRevision: baseline.revision,
       individualId: baseline.individualId, scenario, scenarioDigest, contextDigest: context.contextDigest,
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
       contextItemIds: context.items.map((item) => item.id), contextPurpose: context.purpose,
       mode, retentionMode, requestedSampleCount: sampleCount, configVersion,
       adapters: adapterRecords, analysis, oldModelAvailable: true,
@@ -2665,6 +3316,10 @@ export function createContinuityService({
     return await serialized(async () => {
       const fresh = await readState();
       if (!fresh.ok) return fresh;
+      if (isolated) {
+        const finalOwner = await verifyOwnerCheck(ownerCheckFrom(input, binding));
+        if (!finalOwner.ok) return finalOwner;
+      }
       const next = clone(fresh.state);
       next.comparisons.push(report);
       next.comparisons = trimList(next.comparisons, 60);
@@ -2674,7 +3329,7 @@ export function createContinuityService({
       stored.baselineChangedDuringRun = !stillSame;
       audit(next, 'comparison.recorded', {
         reportId: report.id, baselineId: baseline.id, mode, sampleCount, sourceKinds: adapterRecords.map((entry) => entry.declared.sourceKind),
-        comparisonStatus: analysis.comparisonStatus,
+        comparisonStatus: analysis.comparisonStatus, ...(ownerId ? { personaOwnerId: ownerId } : {}),
       });
       next.revision += 1; next.updatedAt = at;
       try { await writeState(next); } catch { return fail('continuity-write-failed'); }
@@ -2687,23 +3342,31 @@ export function createContinuityService({
   }
   function comparisonView(report) { return clone(report); }
   async function view(scope = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(scope, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
     const workspaceId = typeof scope.workspaceId === 'string' && scope.workspaceId ? scope.workspaceId : null;
-    const baselines = state.baselines.filter((baseline) => !workspaceId || baseline.workspaceId === workspaceId)
+    const baselines = state.baselines.filter((baseline) => (!workspaceId || baseline.workspaceId === workspaceId) && fishBaseline(baseline, ownerId))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || (b.version ?? 0) - (a.version ?? 0));
     const relevantIds = new Set(baselines.map((baseline) => baseline.individualId));
-    const candidates = state.growthCandidates.filter((candidate) => !workspaceId || candidate.workspaceId === workspaceId);
-    const snapshots = state.snapshots.filter((snapshot) => !workspaceId || snapshot.workspaceId === workspaceId);
-    const adaptations = state.adaptations.filter((adaptation) => !workspaceId || adaptation.workspaceId === workspaceId);
-    const marks = state.marks.filter((mark) => !workspaceId || mark.workspaceId === workspaceId);
-    const comparisons = state.comparisons.filter((report) => !workspaceId || report.workspaceId === workspaceId);
-    const active = workspaceId ? latestActiveBaseline(state, workspaceId) : null;
+    const candidates = state.growthCandidates.filter((candidate) => (!workspaceId || candidate.workspaceId === workspaceId)
+      && candidateAllowed(state, candidate, ownerId));
+    const snapshots = state.snapshots.filter((snapshot) => (!workspaceId || snapshot.workspaceId === workspaceId) && fishSnapshot(snapshot, ownerId));
+    const adaptations = state.adaptations.filter((adaptation) => (!workspaceId || adaptation.workspaceId === workspaceId) && fishAdaptation(adaptation, ownerId));
+    const marks = state.marks.filter((mark) => (!workspaceId || mark.workspaceId === workspaceId) && markAllowed(state, mark, ownerId));
+    const comparisons = state.comparisons.filter((report) => (!workspaceId || report.workspaceId === workspaceId) && ownerAllows(report, ownerId));
+    const active = workspaceId ? latestActiveBaseline(state, workspaceId, null, ownerId, isolated) : null;
     return {
       ok: true, initialized: read.exists, revision: state.revision, updatedAt: state.updatedAt,
       workspaceId, activeBaselineId: active?.id ?? null,
-      individuals: state.individuals.filter((individual) => !workspaceId || relevantIds.has(individual.id)).map((individual) => clone(individual)),
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
+      individuals: state.individuals.filter((individual) => (!workspaceId || relevantIds.has(individual.id)) && ownerAllows(individual, ownerId)).map((individual) => clone(individual)),
       baselines: baselines.map((baseline) => baselineView(baseline)),
       growthCandidates: candidates.map((candidate) => growthCandidateView(state, candidate)),
       snapshots: snapshots.map((snapshot) => snapshotSummary(snapshot)),
@@ -2719,19 +3382,27 @@ export function createContinuityService({
     };
   }
   async function summary(scope = {}) {
+    let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
+    if (isolated) {
+      binding = await currentOwnerBinding(scope, { generation: true });
+      if (!binding.ok) return binding;
+    }
+    const ownerId = scopeOwnerId(binding);
     const read = await readState();
     if (!read.ok) return read;
     const state = read.state;
     const workspaceId = typeof scope.workspaceId === 'string' && scope.workspaceId ? scope.workspaceId : null;
-    const baselines = state.baselines.filter((baseline) => !workspaceId || baseline.workspaceId === workspaceId);
-    const active = workspaceId ? latestActiveBaseline(state, workspaceId) : null;
-    const snapshots = state.snapshots.filter((snapshot) => !workspaceId || snapshot.workspaceId === workspaceId);
-    const adaptations = state.adaptations.filter((adaptation) => !workspaceId || adaptation.workspaceId === workspaceId);
-    const candidates = state.growthCandidates.filter((candidate) => !workspaceId || candidate.workspaceId === workspaceId);
-    const comparisons = state.comparisons.filter((report) => !workspaceId || report.workspaceId === workspaceId);
+    const baselines = state.baselines.filter((baseline) => (!workspaceId || baseline.workspaceId === workspaceId) && fishBaseline(baseline, ownerId));
+    const active = workspaceId ? latestActiveBaseline(state, workspaceId, null, ownerId, isolated) : null;
+    const snapshots = state.snapshots.filter((snapshot) => (!workspaceId || snapshot.workspaceId === workspaceId) && fishSnapshot(snapshot, ownerId));
+    const adaptations = state.adaptations.filter((adaptation) => (!workspaceId || adaptation.workspaceId === workspaceId) && fishAdaptation(adaptation, ownerId));
+    const candidates = state.growthCandidates.filter((candidate) => (!workspaceId || candidate.workspaceId === workspaceId)
+      && candidateAllowed(state, candidate, ownerId));
+    const comparisons = state.comparisons.filter((report) => (!workspaceId || report.workspaceId === workspaceId) && ownerAllows(report, ownerId));
     const latestAdaptation = [...adaptations].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] ?? null;
     return {
       ok: true, initialized: read.exists, revision: state.revision,
+      ...(isolated ? { personaOwnerId: ownerId } : {}),
       activeBaselineId: active?.id ?? null, activeBaselineVersion: active?.version ?? null,
       activeBaselineItemCount: active?.items?.length ?? 0,
       baselineCount: baselines.length, pendingGrowthCount: candidates.filter((candidate) => ['proposed', 'deferred', 'needs-review'].includes(candidateEffectiveStatus(candidate))).length,
@@ -2743,21 +3414,35 @@ export function createContinuityService({
       offlineLocalOperations: true, autoCollect: false, autoApply: false, restoresPermissions: false,
     };
   }
-  function cancelPreview(planId) {
+  async function cancelPreview(planId, scope = {}) {
     prunePlans();
     if (typeof planId !== 'string' || !planId) return fail('preview-id-required');
     if (usedPlans.has(planId)) return fail('preview-used');
     if (!plans.has(planId)) return fail('preview-not-found');
+    if (isolated) {
+      const binding = await currentOwnerBinding(scope, { generation: true });
+      if (!binding.ok) return binding;
+      const plan = plans.get(planId);
+      if (!plan?.data?.ownerCheck || plan.data.ownerCheck.ownerId !== binding.ownerId) return fail('preview-not-found');
+    }
     plans.delete(planId);
     return { ok: true, cancelled: true, previewId: planId };
   }
-  async function latestBaselineId(workspaceId) {
+  async function latestBaselineId(workspaceId, scope = null) {
+    let ownerId = null;
+    if (isolated) {
+      const binding = await currentOwnerBinding(scope ?? {}, { generation: true });
+      if (!binding.ok) return null;
+      ownerId = binding.ownerId;
+    }
     const read = await readState();
     if (!read.ok) return null;
-    return latestActiveBaseline(read.state, workspaceId)?.id ?? null;
+    return latestActiveBaseline(read.state, workspaceId, null, ownerId, isolated)?.id ?? null;
   }
   return {
     path: absolutePath,
+    ownerIsolation: isolated,
+    resolveOwnerScope: (scope) => currentOwnerBinding(scope ?? {}, { generation: true }),
     view, summary, latestBaselineId, cancelPreview,
     previewBaseline, applyBaseline,
     previewItemAction, applyItemAction,

@@ -33,6 +33,7 @@ function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
 function sha256(value) { return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex'); }
 function iso(ms) { return new Date(ms).toISOString(); }
 function safeJson(text, fallback) { try { return JSON.parse(text); } catch { return fallback; } }
+function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 function validIso(value) { return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Date.parse(value)); }
 function workspaceOf(scope) {
@@ -105,6 +106,69 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       }),
       JSON.stringify(Array.isArray(audience) ? audience : []), nowIso(), `agent:${binding.sessionId}`);
     return true;
+  }
+  // 4.19 R1: assign ownership to a newly created non-derived H record. The
+  // caller must have verified the live channel binding; this helper only
+  // refuses to overwrite an existing attribution.
+  function assignOwnership(memoryId, binding, audience = []) {
+    if (!gateEnabled()) return fail('ownership-gate-disabled');
+    if (typeof memoryId !== 'string' || !memoryId || !isRecord(binding)
+      || typeof binding.ownerId !== 'string' || !binding.ownerId
+      || typeof binding.workspaceId !== 'string' || !binding.workspaceId
+      || typeof binding.sessionId !== 'string' || !binding.sessionId
+      || typeof binding.channelKey !== 'string' || !binding.channelKey
+      || !Number.isInteger(binding.channelRevision)) return fail('invalid-ownership-binding');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== binding.workspaceId) return fail('not-found');
+    const existing = ownershipRow(memoryId);
+    if (existing) {
+      return existing.workspace_id === binding.workspaceId && existing.owner_id === binding.ownerId
+        ? { ok: true, existing: true } : fail('ownership-conflict');
+    }
+    if (!recordOwnership(memoryId, binding, audience)) return fail('ownership-assignment-failed');
+    return { ok: true, existing: false };
+  }
+  function ownershipOf(memoryId) {
+    const row = ownershipRow(memoryId);
+    if (!row) return null;
+    const sourceConversation = safeJson(row.source_conversation_json, null);
+    return {
+      memoryId: row.memory_id, workspaceId: row.workspace_id, ownerId: row.owner_id,
+      sourceConversation: isRecord(sourceConversation) ? sourceConversation : null,
+      sourceAudience: safeJson(row.source_audience_json, []),
+      assignedAt: row.assigned_at, assignedBy: row.assigned_by,
+    };
+  }
+  // 4.19: a derived summary inherits exactly one owner from verified sources.
+  // The sources are re-checked here so a stale preview cannot create a summary
+  // whose attribution no longer matches its sources.
+  function assignDerivedOwnership(memoryId, { workspaceId, ownerId, sourceMemoryIds = [], audience = [] } = {}) {
+    if (typeof memoryId !== 'string' || !memoryId || typeof workspaceId !== 'string' || !workspaceId
+      || typeof ownerId !== 'string' || !ownerId) return fail('invalid-ownership');
+    if (!Array.isArray(sourceMemoryIds) || sourceMemoryIds.length === 0) return fail('ownership-source-required');
+    const memory = store.memoryRow(memoryId);
+    if (!memory || memory.scope_id !== workspaceId) return fail('not-found');
+    const uniqueSources = [...new Set(sourceMemoryIds.filter((id) => typeof id === 'string' && id))];
+    const conversations = [];
+    for (const sourceId of uniqueSources) {
+      const row = ownershipRow(sourceId);
+      if (!row || row.workspace_id !== workspaceId || row.owner_id !== ownerId) {
+        return fail('ownership-source-mismatch', { memoryId: sourceId });
+      }
+      const conversation = safeJson(row.source_conversation_json, null);
+      if (isRecord(conversation)) conversations.push(conversation);
+    }
+    const existing = ownershipRow(memoryId);
+    if (existing) {
+      return existing.workspace_id === workspaceId && existing.owner_id === ownerId
+        ? { ok: true, existing: true } : fail('ownership-conflict');
+    }
+    db.prepare(`INSERT INTO h419_memory_ownership(memory_id,workspace_id,owner_id,source_conversation_json,source_audience_json,assigned_at,assigned_by)
+      VALUES (?,?,?,?,?,?,?)`).run(
+      memoryId, workspaceId, ownerId,
+      JSON.stringify({ kind: 'derivation', sourceMemoryIds: uniqueSources, sourceConversations: conversations }),
+      JSON.stringify(Array.isArray(audience) ? audience : []), nowIso(), 'synthesis');
+    return { ok: true, existing: false };
   }
   function grantBindingRow(grantId) {
     return db.prepare('SELECT * FROM h419_grant_binding WHERE grant_id=?').get(grantId) ?? null;
@@ -1413,7 +1477,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
 
   return {
     schemaVersion: store.meta('h416_schema_version'),
-    agentGateEnabled: gateEnabled, authorizeAgent, ownsMemory: memoryOwnedBy, bindGrant,
+    agentGateEnabled: gateEnabled, authorizeAgent, ownsMemory: memoryOwnedBy, ownershipOf, assignOwnership, assignDerivedOwnership, bindGrant,
     policy, setPolicy, detail, setProtection, setEventTime, setEmotionTags, setWeightMapping,
     onConfirmed, proposeCandidate, autonomousReinforce, onHeartbeatOpportunity,
     recallMemory, contextForSession, hasContextCandidate,

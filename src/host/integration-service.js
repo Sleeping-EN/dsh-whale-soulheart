@@ -100,6 +100,8 @@ function cleanScope(scope) {
     workspaceId: scope.workspaceId,
     sessionId: scope.sessionId,
     contextAudience: typeof scope.contextAudience === 'string' && scope.contextAudience ? scope.contextAudience : 'owner',
+    ...(typeof scope.ownerId === 'string' && scope.ownerId ? { ownerId: scope.ownerId } : {}),
+    ...(scope.ownerReview === true ? { ownerReview: true } : {}),
   };
 }
 
@@ -208,6 +210,19 @@ export function createIntegrationService({
     const run = queue.then(task, task);
     queue = run.then(() => undefined, () => undefined);
     return run;
+  }
+  async function verifiedContinuityScope(scope) {
+    const base = { ...scope, contextAudience: scope.contextAudience ?? 'owner' };
+    if (continuity?.ownerIsolation !== true) return { ok: true, scope: base };
+    if (typeof continuity.resolveOwnerScope !== 'function') return fail('continuity-scope-unavailable');
+    const resolved = await continuity.resolveOwnerScope({
+      workspaceId: base.workspaceId, sessionId: base.sessionId, contextAudience: base.contextAudience,
+    });
+    if (!resolved?.ok) return resolved ?? fail('continuity-scope-unavailable');
+    return {
+      ok: true,
+      scope: { ...base, ownerId: resolved.ownerId, bindingRevision: resolved.bindingRevision },
+    };
   }
 
   async function loadState() {
@@ -2229,7 +2244,12 @@ export function createIntegrationService({
     await run('fDiary', async () => fDiary ? { summary: await fDiary.summary({ ...scope, contextAudience: scope.contextAudience }) } : fail('diary-service-unavailable'));
     await run('hMemory', async () => hMemory ? { summary: (await hMemory.view({ workspaceId: scope.workspaceId })).summary } : fail('h-service-unavailable'));
     await run('jKnowledge', async () => jKnowledge ? { view: await jKnowledge.view({ ...scope, purpose: 'owner' }) } : fail('j-service-unavailable'));
-    await run('continuity', async () => continuity ? { summary: await continuity.summary({ workspaceId: scope.workspaceId }) } : fail('continuity-unavailable'));
+    await run('continuity', async () => {
+      if (!continuity) return fail('continuity-unavailable');
+      const scoped = await verifiedContinuityScope(scope);
+      if (!scoped.ok) return scoped;
+      return { summary: await continuity.summary(scoped.scope) };
+    });
     if (cMood && cMoodWorkspaces) {
       await run('mood', async () => {
         const workspace = await cMoodWorkspaces.getById(scope.workspaceId);
@@ -3281,7 +3301,8 @@ export function createIntegrationService({
       } else push({ id: 'j-knowledge', module: 'J', ok: false, status: 'unavailable', code: 'j-service-unavailable' });
       if (continuity) {
         try {
-          const summary = await continuity.summary({ workspaceId: scope.workspaceId });
+          const scoped = await verifiedContinuityScope(scope);
+          const summary = scoped.ok ? await continuity.summary(scoped.scope) : scoped;
           push({ id: 'continuity', module: 'continuity', ok: summary?.ok !== false, status: summary?.ok === false ? 'unreadable' : 'ready', code: summary?.ok === false ? (summary.code ?? 'continuity-unavailable') : null, summary: summary?.ok === false ? null : clone(summary) });
         } catch { push({ id: 'continuity', module: 'continuity', ok: false, status: 'unreadable', code: 'continuity-unavailable' }); }
       } else push({ id: 'continuity', module: 'continuity', ok: false, status: 'unavailable', code: 'continuity-service-unavailable' });
@@ -3611,7 +3632,10 @@ export function createIntegrationService({
     if (autonomy) await collect('autonomy', () => autonomy.viewState());
     if (life) await collect('life', () => life.viewState(scope));
     if (jKnowledge) await collect('jKnowledge', () => jKnowledge.exportData({ ...scope, purpose: 'owner' }));
-    if (continuity) await collect('continuity', () => continuity.exportProfile({ workspaceId: scope.workspaceId, contextAudience: scope.contextAudience }));
+    if (continuity) await collect('continuity', async () => {
+      const scoped = await verifiedContinuityScope(scope);
+      return scoped.ok ? await continuity.exportProfile(scoped.scope) : scoped;
+    });
     if (cMood && cMoodWorkspaces) await collect('cMood', async () => {
       const workspace = await cMoodWorkspaces.getById(scope.workspaceId);
       return workspace ? await cMood.view(workspace) : fail('workspace-unavailable');

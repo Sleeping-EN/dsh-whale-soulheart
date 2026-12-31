@@ -20,7 +20,8 @@ function renderResult(_args, value) { return text(value); }
 function result(code, extra = {}) { return { ok: false, code, ...extra }; }
 function sameScope(a, b) {
   return Boolean(a && b) && a.workspaceId === b.workspaceId && a.sessionId === b.sessionId && a.contextAudience === b.contextAudience
-    && (a.ownerId ?? null) === (b.ownerId ?? null);
+    && (a.ownerId ?? null) === (b.ownerId ?? null)
+    && (a.ownerBindingRevision ?? null) === (b.ownerBindingRevision ?? null);
 }
 
 export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces, resolveOwner = null }) {
@@ -45,6 +46,7 @@ export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces, resolv
       if (!resolved || resolved.ok !== true) return result(resolved?.code ?? 'owner-unresolved');
       if (typeof resolved.individualId !== 'string' || !resolved.individualId) return result('owner-required');
       scope.ownerId = resolved.individualId;
+      if (Number.isInteger(resolved.channelRevision)) scope.ownerBindingRevision = resolved.channelRevision;
     }
     return { ok: true, scope };
   }

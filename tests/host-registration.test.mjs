@@ -982,3 +982,68 @@ test('4.19 C Agent apply re-resolves the fish after the Host approval prompt', a
     } finally { await run.disposeAll(); }
   });
 });
+
+test('R1 Host RPC keeps two bound fish in one workspace separate for sleep and dreams', async () => {
+  await withTempDir(async (dir) => {
+    const rows = [{
+      id: 'registry-host-ws', path: dir, title: 'host-workspace',
+      sessionIds: ['host-session', 'host-session-2'],
+    }];
+    const run = await callApply(dir, { withTools: true, withWorkspaceContext: true, registryRows: rows });
+    try {
+      const call = async (method, payload = {}) => {
+        const response = await run.rpcRegistrations[0].fetch(new Request('http://localhost/api/soulheart', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ type: 'client-request', method: 'soulheart', rpcId: `r1-sleep-${Math.random()}`, payload: { method, payload } }),
+        }));
+        const envelope = await response.json();
+        assert.equal(envelope.result.ok, true, JSON.stringify(envelope));
+        return envelope.result.value;
+      };
+      await confirmTestScope(call);
+      const base = (await call('snapshot')).diaryContext;
+      const W = base.workspaceId;
+      const S1 = 'host-session';
+      const S2 = 'host-session-2';
+      const confirm = async (sessionId) => {
+        const confirmed = await call('scope.confirm', { workspaceId: W, sessionId });
+        assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+      };
+      const scope1 = { workspaceId: W, sessionId: S1, contextAudience: 'owner' };
+      const scope2 = { workspaceId: W, sessionId: S2, contextAudience: 'owner' };
+      await confirm(S2);
+      await bindTestFish(call, scope1, 'R1 B 睡眠甲');
+      await confirm(S2);
+      await bindTestFish(call, scope2, 'R1 B 睡眠乙');
+      const commitSleep = async (scope, action, input = {}) => {
+        await confirm(scope.sessionId);
+        const preview = await call('sleep.preview', { ...scope, action, input });
+        assert.equal(preview.ok, true, `${action}: ${JSON.stringify(preview)}`);
+        const applied = await call('sleep.apply', {
+          ...scope, previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+        });
+        assert.equal(applied.ok, true, `${action}: ${JSON.stringify(applied)}`);
+        return applied;
+      };
+      await commitSleep(scope1, 'start-sleep', { timeZone: 'Asia/Shanghai' });
+      await commitSleep(scope2, 'start-sleep', { timeZone: 'Asia/Shanghai' });
+      await commitSleep(scope1, 'save-dream', { text: 'R1_HOST_SLEEP_A_DREAM' });
+      await commitSleep(scope2, 'save-dream', { text: 'R1_HOST_SLEEP_B_DREAM' });
+      await commitSleep(scope2, 'wake-sleep', {});
+      await confirm(S1);
+      const viewA = await call('sleep.view', scope1);
+      await confirm(S2);
+      const viewB = await call('sleep.view', scope2);
+      assert.equal(viewA.ok, true, JSON.stringify(viewA));
+      assert.equal(viewB.ok, true, JSON.stringify(viewB));
+      assert.equal(viewA.ownerId !== viewB.ownerId, true);
+      assert.equal(viewA.currentSession?.status, 'open');
+      assert.equal(viewB.currentSession, null);
+      assert.equal(viewB.sessions.some((session) => session.status === 'closed' && session.originSessionId === S2), true);
+      assert.equal(JSON.stringify(viewA).includes('R1_HOST_SLEEP_A_DREAM'), true);
+      assert.equal(JSON.stringify(viewA).includes('R1_HOST_SLEEP_B_DREAM'), false);
+      assert.equal(JSON.stringify(viewB).includes('R1_HOST_SLEEP_B_DREAM'), true);
+      assert.equal(JSON.stringify(viewB).includes('R1_HOST_SLEEP_A_DREAM'), false);
+    } finally { await run.disposeAll(); }
+  });
+});

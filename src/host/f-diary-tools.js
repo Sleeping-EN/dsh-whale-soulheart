@@ -19,10 +19,11 @@ function text(value) { return [{ type: 'text', text: typeof value === 'string' ?
 function renderResult(_args, value) { return text(value); }
 function result(code, extra = {}) { return { ok: false, code, ...extra }; }
 function sameScope(a, b) {
-  return Boolean(a && b) && a.workspaceId === b.workspaceId && a.sessionId === b.sessionId && a.contextAudience === b.contextAudience;
+  return Boolean(a && b) && a.workspaceId === b.workspaceId && a.sessionId === b.sessionId && a.contextAudience === b.contextAudience
+    && (a.ownerId ?? null) === (b.ownerId ?? null);
 }
 
-export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces }) {
+export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces, resolveOwner = null }) {
   const pending = new Map();
   let sequence = 0;
   function safe(work) {
@@ -37,7 +38,15 @@ export function createSoulheartFDiaryTools({ ctx, fDiary, moodWorkspaces }) {
     if (!moodWorkspaces || typeof moodWorkspaces.forSession !== 'function') return result('workspace-unavailable');
     const workspace = await moodWorkspaces.forSession(session);
     if (!workspace?.id) return result('workspace-unavailable');
-    return { ok: true, scope: { workspaceId: workspace.id, sessionId: session.id, contextAudience: `session:${session.id}` } };
+    const scope = { workspaceId: workspace.id, sessionId: session.id, contextAudience: `session:${session.id}` };
+    if (typeof resolveOwner === 'function') {
+      let resolved;
+      try { resolved = await resolveOwner({ workspaceId: workspace.id, sessionId: session.id }); } catch { resolved = null; }
+      if (!resolved || resolved.ok !== true) return result(resolved?.code ?? 'owner-unresolved');
+      if (typeof resolved.individualId !== 'string' || !resolved.individualId) return result('owner-required');
+      scope.ownerId = resolved.individualId;
+    }
+    return { ok: true, scope };
   }
   function pendingPlan(planId, scope) {
     if (typeof planId !== 'string' || !planId) return null;

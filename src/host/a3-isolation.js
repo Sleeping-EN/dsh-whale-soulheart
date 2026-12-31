@@ -101,6 +101,7 @@ export function createA3Isolation({
       && record.intervalMinutes === activation.intervalMinutes
       && (record.mode ?? 'fixed') === (activation.mode ?? 'fixed')
       && JSON.stringify(record.policy ?? null) === JSON.stringify(activation.policy ?? null)
+      && JSON.stringify(record.owner ?? null) === JSON.stringify(activation.owner ?? null)
       && record.authorizationVersion === activation.authorizationVersion;
   }
 
@@ -144,6 +145,7 @@ export function createA3Isolation({
       createdAt: activation.createdAt,
       updatedAt: activation.updatedAt,
       ...(activation.mode === 'dynamic' ? { mode: activation.mode, policy: activation.policy ?? null } : {}),
+      ...(activation.owner ? { owner: JSON.parse(JSON.stringify(activation.owner)) } : {}),
       ...(activation.pausedAt !== undefined ? { pausedAt: activation.pausedAt } : {}),
       ...(activation.resumedAt !== undefined ? { resumedAt: activation.resumedAt } : {}),
       ...(activation.revokedAt !== undefined ? { revokedAt: activation.revokedAt } : {}),
@@ -159,7 +161,7 @@ export function createA3Isolation({
     return activation.anchorUtcMs + n * step;
   }
 
-  async function authorize({ sessionId, intervalMinutes = 60, nowUtcMs = nowMs(), mode = 'fixed', policy = null } = {}) {
+  async function authorize({ sessionId, intervalMinutes = 60, nowUtcMs = nowMs(), mode = 'fixed', policy = null, owner = null } = {}) {
     if (typeof sessionId !== 'string' || sessionId.trim().length === 0) return { ok: false, code: 'session-id-required' };
     if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 1440) {
       return { ok: false, code: 'invalid-interval-minutes' };
@@ -189,6 +191,7 @@ export function createA3Isolation({
         intervalMinutes,
         createdAt: nowUtcMs,
         ...(mode === 'dynamic' ? { mode, policy } : {}),
+        ...(owner ? { owner } : {}),
       });
       const activation = { ...issued };
       const activationId = activation.activationId;

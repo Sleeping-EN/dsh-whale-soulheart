@@ -17,6 +17,7 @@ import path from 'node:path';
 import { APPROVAL_GRANT } from './setup-plan-service.js';
 import { makeWorkspaceIdentity } from './c-mood-workspace.js';
 import {
+  C_MOOD_OWNER_ID,
   cMoodLedgerPaths,
   readCMoodLedger,
   commitCMoodLedger,
@@ -152,6 +153,8 @@ function planPublic(plan) {
   if (plan.targetEventRevision !== undefined) out.targetEventRevision = plan.targetEventRevision;
   if (plan.restoreRevision !== undefined) out.restoreRevision = plan.restoreRevision;
   if (plan.backupName) out.backupName = plan.backupName;
+  if (plan.ownerId) out.ownerId = plan.ownerId;
+  if (Number.isInteger(plan.bindingRevision)) out.bindingRevision = plan.bindingRevision;
   return out;
 }
 
@@ -185,6 +188,7 @@ export function createCMoodService({
   now = () => Date.now(),
   randomToken = () => randomBytes(16).toString('hex'),
   planTtlMs = C_MOOD_PLAN_TTL_MS,
+  ownerMode = false,
 }) {
   if (typeof dataRoot !== 'string' || dataRoot.trim().length === 0) throw new Error('C mood dataRoot is required');
   const absoluteDataRoot = path.resolve(dataRoot);
@@ -198,8 +202,21 @@ export function createCMoodService({
     return normalizeWorkspace(workspace);
   }
 
-  function pathsOf(workspace) {
-    return cMoodLedgerPaths(absoluteDataRoot, workspace);
+  function normalizeOwnerId(value) {
+    return typeof value === 'string' && C_MOOD_OWNER_ID.test(value) ? value : null;
+  }
+
+  function userPathsOf(workspace) {
+    return cMoodLedgerPaths(absoluteDataRoot, workspace, null);
+  }
+
+  // In owner mode an Agent ledger is only reachable through a valid fish id.
+  // The legacy workspace-level Agent file is never an implicit fallback.
+  function pathsOf(workspace, ownerId = null) {
+    if (!ownerMode) return cMoodLedgerPaths(absoluteDataRoot, workspace, null);
+    const owner = normalizeOwnerId(ownerId);
+    if (!owner) return null;
+    return cMoodLedgerPaths(absoluteDataRoot, workspace, owner);
   }
 
   function prunePlans(currentMs = now()) {
@@ -207,11 +224,14 @@ export function createCMoodService({
   }
 
   async function readUser(workspace) {
-    return readCMoodLedger(pathsOf(workspace).user, 'user', workspace);
+    return readCMoodLedger(userPathsOf(workspace).user, 'user', workspace);
   }
 
-  async function readAgent(workspace) {
-    return readCMoodLedger(pathsOf(workspace).agent, 'agent', workspace);
+  async function readAgent(workspace, ownerId = null) {
+    if (ownerMode && !normalizeOwnerId(ownerId)) return { status: 'owner-required', filePath: null, revision: null, value: null };
+    const paths = pathsOf(workspace, ownerId);
+    if (!paths) return { status: 'owner-required', filePath: null, revision: null, value: null };
+    return readCMoodLedger(paths.agent, 'agent', workspace, ownerMode ? normalizeOwnerId(ownerId) : null);
   }
 
   function errorFromRead(read) {
@@ -253,37 +273,60 @@ export function createCMoodService({
     };
   }
 
-  async function view(workspace) {
+  function ownerRequiredView() {
+    return { status: 'owner-required', exists: false, revision: null };
+  }
+
+  async function view(workspace, options = {}) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
     const userRead = await readUser(ws);
-    const agentRead = await readAgent(ws);
+    let agentView;
+    let ownerId = null;
+    if (ownerMode) {
+      ownerId = normalizeOwnerId(options?.ownerId);
+      if (!ownerId) agentView = ownerRequiredView();
+      else agentView = viewAgent(await readAgent(ws, ownerId), ws);
+    } else {
+      agentView = viewAgent(await readAgent(ws), ws);
+    }
     return {
       ok: true,
       workspace: { id: ws.id, root: ws.root, ...(ws.title ? { title: ws.title } : {}) },
+      ...(ownerMode ? { ownerId, agentOwnerRequired: !ownerId } : {}),
       user: viewUser(userRead),
-      agent: viewAgent(agentRead, ws),
+      agent: agentView,
     };
   }
 
   // Narrow read for callers whose only input is the Agent's derived C state.
   // It must not open the independent user self-report ledger.
-  async function agentStateView(workspace) {
+  async function agentStateView(workspace, ownerId = null) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
-    const agentRead = await readAgent(ws);
+    if (ownerMode && !normalizeOwnerId(ownerId)) return fail('owner-required');
+    const agentRead = await readAgent(ws, ownerId);
     return {
       ok: true,
       workspace: { id: ws.id, root: ws.root, ...(ws.title ? { title: ws.title } : {}) },
+      ...(ownerMode ? { ownerId: normalizeOwnerId(ownerId) } : {}),
       agent: viewAgent(agentRead, ws),
     };
   }
 
-  async function listBackups(workspace) {
+  async function listBackups(workspace, ownerId = null) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
-    const p = pathsOf(ws);
-    return { ok: true, workspaceId: ws.id, user: await listCMoodBackups(p.user), agent: await listCMoodBackups(p.agent) };
+    const userPath = userPathsOf(ws);
+    if (ownerMode && !normalizeOwnerId(ownerId)) {
+      return { ok: true, workspaceId: ws.id, ownerId: null, ownerRequired: true, user: await listCMoodBackups(userPath.user), agent: [] };
+    }
+    const p = pathsOf(ws, ownerId);
+    return {
+      ok: true, workspaceId: ws.id,
+      ...(ownerMode ? { ownerId: normalizeOwnerId(ownerId), ownerRequired: false } : {}),
+      user: await listCMoodBackups(userPath.user), agent: await listCMoodBackups(p.agent),
+    };
   }
 
   function stagePlan({ workspace, action, context, baseRevision, before, after, recordId, eventId, targetRevision, targetEventRevision, restoreRevision, backupName, summary, stateSnapshot, nextData, settingsRevision, targetEnabled }) {
@@ -294,6 +337,8 @@ export function createCMoodService({
     const plan = {
       id, workspace: { id: workspace.id, root: workspace.root, ...(workspace.title ? { title: workspace.title } : {}) },
       action, entry: context.entry, actor: context.actor ?? 'user', sessionId: context.sessionId ?? null,
+      ownerId: ownerMode ? normalizeOwnerId(context.ownerId) : null,
+      bindingRevision: Number.isInteger(context.bindingRevision) ? context.bindingRevision : null,
       createdAt: msToIso(createdMs), expiresAt: msToIso(createdMs + planTtlMs), expiresAtMs: createdMs + planTtlMs,
       baseRevision: baseRevision ?? null, before: before ?? null, after: after ?? null,
       recordId, eventId, targetRevision, targetEventRevision, restoreRevision, backupName, summary,
@@ -310,6 +355,12 @@ export function createCMoodService({
     if (typeof action !== 'string') return fail('invalid-action');
     if (!['dashboard', 'document-mode', 'conversation'].includes(context.entry)) return fail('untrusted-preview-entry');
     const ctx = { ...context, actor: context.actor ?? 'user' };
+    if (ownerMode) ctx.ownerId = normalizeOwnerId(context.ownerId);
+    const agentAction = action.startsWith('agent-');
+    if (ownerMode && agentAction && !ctx.ownerId) return fail('owner-required');
+    if (ownerMode && agentAction && ctx.entry === 'conversation') {
+      if (!Number.isInteger(ctx.bindingRevision)) return fail('binding-required');
+    }
     const channel = ctx.entry;
     const nowMs = now();
     const data = isRecord(input) ? input : {};
@@ -389,7 +440,7 @@ export function createCMoodService({
     }
 
     if (action === 'agent-enable' || action === 'agent-disable') {
-      const read = await readAgent(ws);
+      const read = await readAgent(ws, ctx.ownerId);
       const err = errorFromRead(read);
       if (err) return err;
       const exists = read.status === 'ok';
@@ -407,7 +458,7 @@ export function createCMoodService({
     }
 
     if (action === 'agent-settings') {
-      const read = await readAgent(ws);
+      const read = await readAgent(ws, ctx.ownerId);
       const err = errorFromRead(read);
       if (err) return err;
       const existing = read.status === 'ok';
@@ -426,7 +477,7 @@ export function createCMoodService({
     }
 
     if (action === 'agent-reset') {
-      const read = await readAgent(ws);
+      const read = await readAgent(ws, ctx.ownerId);
       const err = errorFromRead(read);
       if (err) return err;
       if (read.status === 'missing') return fail('agent-not-initialized');
@@ -441,7 +492,7 @@ export function createCMoodService({
     }
 
     if (action === 'agent-event-void' || action === 'agent-event-restore') {
-      const read = await readAgent(ws);
+      const read = await readAgent(ws, ctx.ownerId);
       const err = errorFromRead(read);
       if (err) return err;
       if (read.status !== 'ok') return fail('event-not-found');
@@ -460,10 +511,12 @@ export function createCMoodService({
 
     if (action === 'user-restore-backup' || action === 'agent-restore-backup') {
       const subject = action === 'user-restore-backup' ? 'user' : 'agent';
-      const read = subject === 'user' ? await readUser(ws) : await readAgent(ws);
+      const read = subject === 'user' ? await readUser(ws) : await readAgent(ws, ctx.ownerId);
       const err = errorFromRead(read);
       if (err) return err;
-      const backup = await readCMoodBackup(pathsOf(ws)[subject], subject, ws, data.backupName);
+      const subjectPath = subject === 'user' ? userPathsOf(ws).user : pathsOf(ws, ctx.ownerId)?.agent;
+      if (!subjectPath) return fail('owner-required');
+      const backup = await readCMoodBackup(subjectPath, subject, ws, data.backupName, ownerMode && subject === 'agent' ? ctx.ownerId : null);
       if (backup.status !== 'ok') return fail('backup-unavailable', { detail: backup.status });
       if (read.status === 'ok' && read.revision === backup.revision) return fail('no-change');
       return stagePlan({
@@ -492,32 +545,50 @@ export function createCMoodService({
     return { ok: true, plan: planPublic(got.plan) };
   }
 
-  function cancelPlan(planId, workspace = null) {
+  function cancelPlan(planId, workspace = null, ownerId = null) {
     const got = getActive(planId);
     if (!got.ok) return got;
     if (workspace) {
       const ws = normalizeForCall(workspace);
       if (!ws || !sameWorkspace(ws, got.plan.workspace)) return fail('workspace-mismatch');
     }
+    if (ownerMode && got.plan.action.startsWith('agent-') && normalizeOwnerId(got.plan.ownerId)
+      && normalizeOwnerId(ownerId) !== normalizeOwnerId(got.plan.ownerId)) return fail('owner-mismatch');
     plans.delete(planId);
     return { ok: true, cancelled: true, planId };
   }
 
   function prepareAgentLedger(current, plan) {
     if (current) return current;
-    return emptyAgentLedger(plan.workspace);
+    return emptyAgentLedger(plan.workspace, plan.ownerId ?? null);
   }
 
-  async function applyPlanCore(plan, workspace) {
+  async function applyPlanCore(plan, workspace, actorContext = {}) {
     const ws = normalizeForCall(workspace);
     if (!ws) return fail('workspace-unavailable');
     if (!sameWorkspace(ws, plan.workspace)) return fail('workspace-mismatch');
-    const p = pathsOf(ws);
+    const agentPlan = plan.action.startsWith('agent-');
+    const planOwner = ownerMode ? normalizeOwnerId(plan.ownerId) : null;
+    if (ownerMode && agentPlan) {
+      if (!planOwner) return fail('owner-required');
+      const actorOwner = normalizeOwnerId(actorContext.ownerId);
+      if (!actorOwner) return fail('owner-required');
+      if (actorOwner !== planOwner) return fail('owner-mismatch');
+      if (plan.entry === 'conversation') {
+        if (!Number.isInteger(plan.bindingRevision) || !Number.isInteger(actorContext.bindingRevision)) return fail('binding-required');
+        if (actorContext.bindingRevision !== plan.bindingRevision) return fail('binding-changed');
+      }
+    }
+    const userPath = userPathsOf(ws).user;
+    const agentPaths = agentPlan ? pathsOf(ws, planOwner) : null;
+    if (agentPlan && !agentPaths) return fail('owner-required');
+    const ownerForCommit = ownerMode && agentPlan ? planOwner : null;
+    const finalView = () => view(ws, { ownerId: planOwner });
     const nowMs = now();
 
     if (plan.action.startsWith('user-') && plan.action !== 'user-restore-backup') {
       const result = await commitCMoodLedger({
-        filePath: p.user, kind: 'user', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: userPath, kind: 'user', workspace: ws, expectedRevision: plan.baseRevision, now,
         mutate(current) {
           const ledger = current ? cloneJson(current) : {
             schema_version: 1, kind: 'c-user-mood', subject: 'user',
@@ -550,32 +621,32 @@ export function createCMoodService({
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'user-restore-backup') {
       const result = await commitCMoodLedger({
-        filePath: p.user, kind: 'user', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: userPath, kind: 'user', workspace: ws, expectedRevision: plan.baseRevision, now,
         mutate() { return { ok: true, value: cloneJson(plan.stateSnapshot) }; },
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'agent-restore-backup') {
       const result = await commitCMoodLedger({
-        filePath: p.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: agentPaths.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now, ownerId: ownerForCommit,
         mutate() { return { ok: true, value: cloneJson(plan.stateSnapshot) }; },
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'agent-enable' || plan.action === 'agent-disable') {
       const result = await commitCMoodLedger({
-        filePath: p.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: agentPaths.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now, ownerId: ownerForCommit,
         mutate(current) {
           const ledger = prepareAgentLedger(current, plan);
           ledger.enabled = plan.targetEnabled;
@@ -584,12 +655,12 @@ export function createCMoodService({
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'agent-settings') {
       const result = await commitCMoodLedger({
-        filePath: p.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: agentPaths.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now, ownerId: ownerForCommit,
         mutate(current) {
           const ledger = prepareAgentLedger(current, plan);
           ledger.settings = cloneJson(plan.stateSnapshot);
@@ -599,12 +670,12 @@ export function createCMoodService({
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'agent-reset') {
       const result = await commitCMoodLedger({
-        filePath: p.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: agentPaths.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now, ownerId: ownerForCommit,
         mutate(current) {
           if (!current) return fail('agent-not-initialized');
           return { ok: true, value: { ...current, epoch: current.epoch + 1, epoch_started_at: msToIso(nowMs) } };
@@ -612,12 +683,12 @@ export function createCMoodService({
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     if (plan.action === 'agent-event-void' || plan.action === 'agent-event-restore') {
       const result = await commitCMoodLedger({
-        filePath: p.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now,
+        filePath: agentPaths.agent, kind: 'agent', workspace: ws, expectedRevision: plan.baseRevision, now, ownerId: ownerForCommit,
         mutate(current) {
           if (!current) return fail('event-not-found');
           const index = current.events.findIndex((event) => event.id === plan.eventId);
@@ -630,13 +701,13 @@ export function createCMoodService({
       });
       if (!result.ok) return result;
       plans.delete(plan.id);
-      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+      return { ok: true, action: plan.action, planId: plan.id, revision: result.revision, backupPath: result.backupPath, view: await finalView() };
     }
 
     return fail('unknown-action');
   }
 
-  async function applyPlanFromDashboard(planId, { workspace, confirmationToken, hardDelete = false } = {}) {
+  async function applyPlanFromDashboard(planId, { workspace, confirmationToken, hardDelete = false, ownerId = null, bindingRevision = null } = {}) {
     const got = getActive(planId);
     if (!got.ok) return got;
     const ws = normalizeForCall(workspace);
@@ -646,7 +717,7 @@ export function createCMoodService({
     }
     if (got.plan.action === 'user-purge' && hardDelete !== true) return fail('separate-confirmation-required');
     if (got.plan.action !== 'user-purge' && hardDelete === true) return fail('invalid-hard-delete');
-    return applyPlanCore(got.plan, ws);
+    return applyPlanCore(got.plan, ws, { ownerId, bindingRevision });
   }
 
   async function applyPlanFromDocumentMode(planId, { workspace, confirmationToken, hardDelete = false } = {}) {
@@ -659,10 +730,10 @@ export function createCMoodService({
     }
     if (got.plan.action === 'user-purge' && hardDelete !== true) return fail('separate-confirmation-required');
     if (got.plan.action !== 'user-purge' && hardDelete === true) return fail('invalid-hard-delete');
-    return applyPlanCore(got.plan, ws);
+    return applyPlanCore(got.plan, ws, {});
   }
 
-  async function applyPlanAfterHostApproval(planId, { workspace, approvalOutcome, hardDelete = false } = {}) {
+  async function applyPlanAfterHostApproval(planId, { workspace, approvalOutcome, hardDelete = false, ownerId = null, bindingRevision = null } = {}) {
     if (approvalOutcome !== APPROVAL_GRANT) return fail('approval-not-granted', { outcome: approvalOutcome ?? null });
     const got = getActive(planId);
     if (!got.ok) return got;
@@ -670,7 +741,7 @@ export function createCMoodService({
     if (!ws || !sameWorkspace(ws, got.plan.workspace)) return fail('workspace-mismatch');
     if (got.plan.action === 'user-purge' && hardDelete !== true) return fail('separate-confirmation-required');
     if (got.plan.action !== 'user-purge' && hardDelete === true) return fail('invalid-hard-delete');
-    return applyPlanCore(got.plan, ws);
+    return applyPlanCore(got.plan, ws, { ownerId, bindingRevision });
   }
 
   /**
@@ -683,9 +754,12 @@ export function createCMoodService({
     if (!ws) return fail('workspace-unavailable');
     if (context.entry !== 'conversation' || context.actor !== 'agent') return fail('agent-event-source-not-allowed');
     if (typeof context.sessionId !== 'string' || context.sessionId.length === 0) return fail('agent-session-unavailable');
+    const ownerId = ownerMode ? normalizeOwnerId(context.ownerId) : null;
+    if (ownerMode && !ownerId) return fail('owner-required');
+    if (ownerMode && !Number.isInteger(context.bindingRevision)) return fail('binding-required');
     const valid = eventInputValid(input);
     if (!valid.ok) return valid;
-    const read = await readAgent(ws);
+    const read = await readAgent(ws, ownerId);
     const err = errorFromRead(read);
     if (err) return err;
     if (read.status === 'missing') return fail('agent-not-initialized');
@@ -699,7 +773,8 @@ export function createCMoodService({
       status: 'active', epoch: read.value.epoch, revision: 1,
     };
     const result = await commitCMoodLedger({
-      filePath: pathsOf(ws).agent, kind: 'agent', workspace: ws, expectedRevision: read.revision, now,
+      filePath: pathsOf(ws, ownerId).agent, kind: 'agent', workspace: ws, expectedRevision: read.revision, now,
+      ownerId: ownerMode ? ownerId : null,
       mutate(current) {
         if (!current) return fail('agent-not-initialized');
         if (!current.enabled) return fail('agent-disabled');
@@ -708,7 +783,7 @@ export function createCMoodService({
       },
     });
     if (!result.ok) return result;
-    return { ok: true, event: eventView(event), revision: result.revision, backupPath: result.backupPath, view: await view(ws) };
+    return { ok: true, event: eventView(event), revision: result.revision, backupPath: result.backupPath, view: await view(ws, { ownerId }) };
   }
 
   return {

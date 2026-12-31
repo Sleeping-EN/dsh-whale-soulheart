@@ -77,6 +77,7 @@ export function createAHeartbeatService({
   now = () => Date.now(), timerTimeout,
   isSessionValid = null, listSessions = async () => [], listSessionCandidates = null,
   dynamicStatePath, readCMoodState = null, random = Math.random, onInternalEvent = null,
+  resolveOwner = null,
 } = {}) {
   if (typeof configPath !== 'string' || !configPath) throw new Error('createAHeartbeatService requires configPath');
   if (typeof ledgerPath !== 'string' || !ledgerPath) throw new Error('createAHeartbeatService requires ledgerPath');
@@ -86,6 +87,29 @@ export function createAHeartbeatService({
   const absoluteDynamic = path.resolve(dynamicStatePath || path.join(path.dirname(absoluteLedger), 'a-heartbeat-dynamic.json'));
   let dynamicState = null;
   let dynamicStateError = null;
+  async function ownerForSession(sessionId) {
+    if (typeof resolveOwner !== 'function') return { ok: true, owner: null };
+    try {
+      const resolved = await resolveOwner(sessionId);
+      if (!resolved?.ok) return { ok: false, code: resolved?.code ?? 'owner-unresolved' };
+      if (typeof resolved.individualId !== 'string' || !resolved.individualId) return { ok: false, code: 'owner-required' };
+      return {
+        ok: true,
+        owner: {
+          ownerId: resolved.individualId,
+          channelRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+        },
+      };
+    } catch { return { ok: false, code: 'owner-resolution-failed' }; }
+  }
+  function ownerMatchesActivation(activation, owner) {
+    if (!owner) return true;
+    const stored = activation?.owner ?? null;
+    if (!stored || stored.ownerId !== owner.ownerId) return false;
+    if (Number.isInteger(stored.channelRevision) && Number.isInteger(owner.channelRevision)
+      && stored.channelRevision !== owner.channelRevision) return false;
+    return true;
+  }
   try { dynamicState = loadDynamicStateFile(absoluteDynamic); } catch (error) {
     dynamicStateError = safeCode(error, 'dynamic-state-invalid');
   }
@@ -222,6 +246,7 @@ export function createAHeartbeatService({
       && record.intervalMinutes === activation.intervalMinutes
       && (record.mode ?? 'fixed') === (activation.mode ?? 'fixed')
       && JSON.stringify(record.policy ?? null) === JSON.stringify(activation.policy ?? null)
+      && JSON.stringify(record.owner ?? null) === JSON.stringify(activation.owner ?? null)
       && record.authorizationVersion === activation.authorizationVersion;
   }
 
@@ -281,6 +306,16 @@ export function createAHeartbeatService({
 
   async function deliverySessionCheck(activation) {
     if (!activation || activation.status !== 'active') return undefined;
+    if (typeof resolveOwner === 'function') {
+      const invalid = (code) => ({
+        activationId: activation.activationId, sessionId: activation.sessionId, valid: false, code,
+      });
+      const owner = await ownerForSession(activation.sessionId);
+      if (!owner.ok) return invalid(owner.code);
+      if (!ownerMatchesActivation(activation, owner.owner)) {
+        return invalid(activation.owner ? 'target-owner-changed' : 'owner-authorization-required');
+      }
+    }
     const session = await checkSession(activation.sessionId);
     return {
       activationId: activation.activationId,
@@ -525,6 +560,8 @@ export function createAHeartbeatService({
           try {
             await onInternalEvent({
               atUtcMs: now(), sessionId: before?.activation?.sessionId ?? null,
+              activationId: before?.activation?.activationId ?? null,
+              activationOwner: before?.activation?.owner ?? null,
               decisions: accepted.map((item) => ({ callbackId: item.callbackId, status: item.status, reason: item.reason })),
             });
           } catch { /* J opportunity failure must not alter A heartbeat processing */ }
@@ -963,6 +1000,9 @@ export function createAHeartbeatService({
       if (!session.valid) return { ok: false, code: session.code };
       const eligibility = await sessionEligibilityProblem(sessionId.trim());
       if (eligibility) return { ok: false, code: eligibility };
+      const ownerResult = await ownerForSession(sessionId.trim());
+      if (!ownerResult.ok) return { ok: false, code: ownerResult.code };
+      const owner = ownerResult.owner;
       const inspected = await inspect();
       if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
       const policy = {
@@ -980,7 +1020,8 @@ export function createAHeartbeatService({
         && Boolean(hostRecord) && ['active', 'paused'].includes(hostRecord.status);
       const sameDynamic = Boolean(activation) && activation.mode === 'dynamic'
         && activation.sessionId === sessionId.trim()
-        && JSON.stringify(activation.policy ?? null) === JSON.stringify(policy);
+        && JSON.stringify(activation.policy ?? null) === JSON.stringify(policy)
+        && ownerMatchesActivation(activation, owner);
       if (activation && activation.status === 'active' && liveExisting && sameDynamic && inspected.health.ok) {
         const armed = await armNextUnlocked();
         return armed.ok
@@ -1001,6 +1042,7 @@ export function createAHeartbeatService({
         issued = await harness.authorize({
           sessionId: sessionId.trim(), intervalMinutes: checked.plan.baseMinutes,
           nowUtcMs: now(), mode: 'dynamic', policy,
+          ...(owner ? { owner } : {}),
         });
       } catch (error) {
         issued = { ok: false, code: safeCode(error, 'dynamic-authorization-failed') };
@@ -1012,6 +1054,7 @@ export function createAHeartbeatService({
             const previousAuthorize = {
               sessionId: previousLive.sessionId, intervalMinutes: previousLive.intervalMinutes, nowUtcMs: now(),
               ...(previousLive.mode === 'dynamic' ? { mode: 'dynamic', policy: previousLive.policy } : {}),
+              ...(previousLive.owner ? { owner: previousLive.owner } : {}),
             };
             const restored = await harness.authorize(previousAuthorize);
             if (restored.ok) {
@@ -1070,6 +1113,9 @@ export function createAHeartbeatService({
       if (!session.valid) return { ok: false, code: session.code };
       const eligibility = await sessionEligibilityProblem(sessionId.trim());
       if (eligibility) return { ok: false, code: eligibility };
+      const ownerResult = await ownerForSession(sessionId.trim());
+      if (!ownerResult.ok) return { ok: false, code: ownerResult.code };
+      const owner = ownerResult.owner;
       const inspected = await inspect();
       if (!inspected.status) return { ok: false, code: inspected.health.code ?? 'ledger-invalid' };
       let status = inspected.status;
@@ -1084,19 +1130,25 @@ export function createAHeartbeatService({
         && Boolean(hostRecord) && ['active', 'paused'].includes(hostRecord.status);
       if (activation && activation.status === 'active' && liveExisting
         && activation.sessionId === sessionId.trim() && activation.intervalMinutes === intervalMinutes
-        && activation.configRevision === read.revision && inspected.health.ok) {
+        && activation.configRevision === read.revision && inspected.health.ok
+        && ownerMatchesActivation(activation, owner)) {
         const armed = await armNextUnlocked();
         return armed.ok
           ? { ok: true, alreadyActive: true, activation, nextDueAtUtcMs: armed.dueAtUtcMs }
           : { ok: false, code: 'timer-arm-failed', detail: armed.code, activation };
       }
       if (activation && ['active', 'paused'].includes(activation.status) && liveExisting) {
-        if (activation.status === 'active') return { ok: false, code: 'activation-already-exists', activation };
+        if (activation.status === 'active' && ownerMatchesActivation(activation, owner)) {
+          return { ok: false, code: 'activation-already-exists', activation };
+        }
         const revoked = await harness.revoke({ nowUtcMs: now() });
         if (!revoked.ok) return { ok: false, code: revoked.code ?? 'authorization-revoke-failed' };
         clearTimer();
       }
-      const issued = await harness.authorize({ sessionId: sessionId.trim(), intervalMinutes, nowUtcMs: now() });
+      const issued = await harness.authorize({
+        sessionId: sessionId.trim(), intervalMinutes, nowUtcMs: now(),
+        ...(owner ? { owner } : {}),
+      });
       if (!issued.ok) return { ok: false, code: issued.code ?? 'authorization-failed', activation: issued.activation ?? null };
       clearDynamicOneShot('superseded-by-fixed');
       try { await harness.setCompatibilityVersion(1); } catch { /* the fixed runtime still works; old downgrade stays fail-closed */ }

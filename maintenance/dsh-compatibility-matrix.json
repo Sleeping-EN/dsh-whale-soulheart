@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "hostPackage": "@deepseek-ai/dsh",
-  "asOfDate": "2026-12-30",
-  "source": "Official npm registry packument for @deepseek-ai/dsh (queried 2026-12-30T04:43:06+08:00). GitHub release assets were not verified and are not used as a source here.",
+  "asOfDate": "2026-12-31",
+  "source": "Official npm registry packument for @deepseek-ai/dsh (queried 2026-12-30T04:43:06+08:00; dist-tags and artifact metadata are retained from that query). GitHub release assets were not verified and are not used as a source here.",
   "candidate": {
-    "soulheartVersion": "4.17.0",
+    "soulheartVersion": "4.19.0",
     "enginesDsh": "^0.4.0-rc.1",
-    "status": "released",
-    "note": "范围接受不等于实测兼容。R1 在隔离 qa profile 上完成 4.17.0 的 Web/CLI 真实 Host 验证（合成数据，win32 x64）：0.4.0-rc.1 有 V08 主链、V01/V07 升级往返、V10 性能对照与 V11 真实浏览器走查；0.4.0-rc.2 只有 V08 主链与重启回读（另记录 4.16.1 被 engines.dsh 拒绝）。两版均为 partial，未验证 Desktop、真实模型、真实 QQ、非 Windows 与长期运行。"
+    "status": "candidate",
+    "note": "4.19.0 本地候选，尚未正式发布；范围接受不等于实测兼容。源稿把 0.4.0-rc.1 与 0.4.0-rc.2 的 4.19.0 记录登记为 partial，限定为隔离 Windows x64 Web/CLI 与合成数据；真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络与重启回读、非 Windows 与长期运行未验证。4.19 真实包 QA 与性能结果待 4.19 研究回执补充。4.18.0 发布时未更新本矩阵（candidate 与记录仍停在 4.17.0），该缺口在 md 中披露；旧记录保持不变。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -105,6 +105,64 @@
       "limitations": [
         "Partial verification: rc.2 main chain only (isolated Web/CLI Host; V08: load, version recognition, prompt assembly, binding, R1-01 prompt readback, templates, Q636 read-only impact and restart). No rc.2 upgrade round trip, performance or real-browser run; rc.1 results are not extrapolated.",
         "Soulheart 4.16.1 is rejected by engines.dsh on rc.2; only 4.17.0 ran there.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+      ]
+    },
+    {
+      "version": "0.4.0-rc.1",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "partial",
+      "soulheartVersions": ["4.19.0"],
+      "verifiedAt": "2026-12-31",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz",
+        "integrity": "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ==",
+        "shasum": "2475e5f02b71d56bdaa28451397114878433368e",
+        "fileCount": 947,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": ["docs/4.19/4.19.0-verification.md"],
+      "limitations": [
+        "Partial verification: isolated Windows Web/CLI only (win32 x64, synthetic data); 4.19 real-package QA and performance results are pending in the 4.19 research receipt.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
+      ]
+    },
+    {
+      "version": "0.4.0-rc.2",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "partial",
+      "soulheartVersions": ["4.19.0"],
+      "verifiedAt": "2026-12-31",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.2.tgz",
+        "integrity": "sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg==",
+        "shasum": "cba542cd39ccc41c36def240825557eb2bed5e31",
+        "fileCount": 949,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": ["docs/4.19/4.19.0-verification.md"],
+      "limitations": [
+        "Partial verification: isolated Windows Web/CLI only (win32 x64, synthetic data); 4.19 real-package QA and performance results are pending in the 4.19 research receipt.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified"

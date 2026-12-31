@@ -1179,8 +1179,8 @@ window.__ModuleLoader__.load({
       Object.freeze({ id: 'memory', pages: ['h', 'persona', 'j', 'continuity'] }),
       Object.freeze({ id: 'settings', pages: ['start', 'guide', 'source', 'updates', 'backup', 'appearance'] }),
     ]);
-const VERSION = "4.18.0";
-const RELEASE_STAGE = "released";
+const VERSION = "4.19.0";
+const RELEASE_STAGE = "candidate";
 const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
     function soulheartObserveSidebar() {
@@ -1571,8 +1571,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     'mood.loading': '正在读取 C 心情账本…',
     'mood.failed': '操作没有完成：{code}',
     'mood.applied': '已应用，页面已回读更新。',
-    'mood.workspace': '工作区（账本绑定）',
-    'mood.workspaceHint': '每个工作区只能访问自己的账本；切换工作区是显式操作。',
+'mood.workspace': '工作区（账本绑定）',
+'mood.workspaceHint': '每个工作区只能访问自己的账本；切换工作区是显式操作。',
+'mood.owner': '个体（Agent 账本归属）',
+'mood.ownerHint': 'Agent 心情按鱼独立存储；这里选择所有者管理视角查看哪条鱼。用户心情账本仍由工作区共享，切换个体不改变它。',
+'mood.noOwner': '未找到个体（只显示用户账本）',
+'mood.agentOwnerRequired': '当前工作区没有选定的个体，或该对话没有绑定个体；只显示工作区共享的用户账本，不读取任何 Agent 心情账本。',
     'mood.noWorkspace': '没有可用工作区；账本访问默认关闭。',
     'mood.refresh': '重新读取',
     'mood.legacyTitle': '旧版 rhythm.json.mood · 主体未确认',
@@ -2470,8 +2474,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     'mood.loading': 'Reading the C mood ledgers…',
     'mood.failed': 'The action did not complete: {code}',
     'mood.applied': 'Applied and read back from disk.',
-    'mood.workspace': 'Workspace (ledger binding)',
-    'mood.workspaceHint': 'Each workspace can access only its own ledgers; switching workspace is an explicit action.',
+'mood.workspace': 'Workspace (ledger binding)',
+'mood.workspaceHint': 'Each workspace can access only its own ledgers; switching workspace is an explicit action.',
+'mood.owner': 'Individual (Agent ledger owner)',
+'mood.ownerHint': 'Agent mood is stored separately for each fish. Choose which fish to inspect in this owner-management view. The user mood ledger stays shared by workspace and is not changed by this selection.',
+'mood.noOwner': 'No individual found (user ledger only)',
+'mood.agentOwnerRequired': 'No individual is selected for this workspace, or this conversation is not bound to one. Only the workspace-shared user ledger is shown; no Agent mood ledger is read.',
     'mood.noWorkspace': 'No available workspace; ledger access is closed by default.',
     'mood.refresh': 'Read again',
     'mood.legacyTitle': 'Legacy rhythm.json.mood · subject unconfirmed',
@@ -6128,6 +6136,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       const [overview, setOverview] = React.useState(null);
       const [workspaceId, setWorkspaceId] = React.useState('');
+      const [ownerId, setOwnerId] = React.useState('');
       const [view, setView] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
       const [busy, setBusy] = React.useState(false);
@@ -6146,7 +6155,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const result = await call('mood.overview');
           if (result?.ok !== true) { setOverview(null); setView(null); setError(failText(result)); return; }
           setOverview(result);
-          setWorkspaceId(result.defaultWorkspaceId || '');
+          const firstWorkspace = result.defaultWorkspaceId || '';
+          const firstOwners = (result.workspaces || []).find((item) => item.id === firstWorkspace)?.owners || [];
+          setWorkspaceId(firstWorkspace);
+          setOwnerId(result.defaultOwnerId || firstOwners[0]?.individualId || '');
           setView(result.view || null);
           setPreview(null);
         } catch (err) { setError(err?.message ?? String(err)); }
@@ -6161,9 +6173,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       async function switchWorkspace(nextId) {
         setWorkspaceId(nextId); setPreview(null); setError(''); setMessage('');
         if (!nextId) { setView(null); return; }
+        const owners = (overview?.workspaces || []).find((item) => item.id === nextId)?.owners || [];
+        const nextOwnerId = owners[0]?.individualId || '';
+        setOwnerId(nextOwnerId);
         setBusy(true);
         try {
-          const result = await call('mood.view', { workspaceId: nextId });
+          const result = await call('mood.view', { workspaceId: nextId, ...(nextOwnerId ? { ownerId: nextOwnerId } : {}) });
+          if (result?.ok !== true) setError(failText(result));
+          else { setView(result); setEditingId(''); setForm(moodBlankForm()); }
+        } catch (err) { setError(err?.message ?? String(err)); }
+        finally { setBusy(false); }
+      }
+      async function switchOwner(nextOwnerId) {
+        setOwnerId(nextOwnerId); setPreview(null); setError(''); setMessage('');
+        if (!workspaceId) return;
+        setBusy(true);
+        try {
+          const result = await call('mood.view', { workspaceId, ...(nextOwnerId ? { ownerId: nextOwnerId } : {}) });
           if (result?.ok !== true) setError(failText(result));
           else { setView(result); setEditingId(''); setForm(moodBlankForm()); }
         } catch (err) { setError(err?.message ?? String(err)); }
@@ -6173,7 +6199,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (!workspaceId) return;
         setBusy(true); setError(''); setMessage('');
         try {
-          const result = await call('mood.preview', { workspaceId, action, input });
+          const result = await call('mood.preview', { workspaceId, ...(ownerId ? { ownerId } : {}), action, input });
           if (result?.ok !== true) { setError(failText(result)); return; }
           setPreview(result);
         } catch (err) { setError(err?.message ?? String(err)); }
@@ -6185,7 +6211,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         try {
           const method = preview.plan.requiresHardDelete ? 'mood.purgeApply' : 'mood.apply';
           const result = await call(method, {
-            workspaceId, planId: preview.planId, confirmationToken: preview.confirmationToken,
+            workspaceId, ...(ownerId ? { ownerId } : {}), planId: preview.planId, confirmationToken: preview.confirmationToken,
           });
           if (result?.ok !== true) { setError(failText(result)); return; }
           setView(result.view); setPreview(null); setMessage(t('mood.applied'));
@@ -6197,7 +6223,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (!preview || !workspaceId) return;
         setBusy(true); setError('');
         try {
-          const result = await call('mood.cancel', { workspaceId, planId: preview.planId });
+          const result = await call('mood.cancel', { workspaceId, ...(ownerId ? { ownerId } : {}), planId: preview.planId });
           if (result?.ok !== true) setError(failText(result));
           else { setPreview(null); setMessage(''); }
         } catch (err) { setError(err?.message ?? String(err)); }
@@ -6255,6 +6281,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             ...workspaceOptions),
           h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', onClick: loadOverview, disabled: disabled }, t('mood.refresh'))),
         h('p', { className: 'soulheart-source-copy' }, t('mood.workspaceHint')));
+      const currentOwners = (overview.workspaces || []).find((item) => item.id === workspaceId)?.owners || [];
+      const ownerBar = h('section', { className: 'soulheart-source-card' },
+        h('label', { className: 'soulheart-field-label', htmlFor: 'soulheart-mood-owner' }, t('mood.owner')),
+        h('select', {
+          id: 'soulheart-mood-owner', className: 'soulheart-input', style: { width: '100%' },
+          value: ownerId, disabled: disabled || currentOwners.length === 0, onChange: (event) => switchOwner(event.target.value),
+        },
+          currentOwners.length === 0 ? h('option', { value: '' }, t('mood.noOwner')) : null,
+          ...currentOwners.map((item) => h('option', { key: item.individualId, value: item.individualId }, item.label || item.individualId))),
+        h('p', { className: 'soulheart-source-copy' }, t('mood.ownerHint')));
 
       const legacyCard = h('section', { className: 'soulheart-source-card' },
         h('h3', { className: 'soulheart-source-title' }, t('mood.legacyTitle')),
@@ -6272,7 +6308,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       if (!view) return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
-        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')), ...lines, workspaceBar, legacyCard);
+        h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')), ...lines, workspaceBar, ownerBar, legacyCard);
 
       const records = view.user?.records || [];
       const userTitle = h('h3', { className: 'soulheart-source-title' }, t('mood.userTitle'));
@@ -6324,6 +6360,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       ];
 
       const agent = view.agent;
+      const agentOwnerRequired = agent?.status === 'owner-required';
       const agentKnown = agent?.status === 'ok' || agent?.status === 'missing';
       const agentDerived = agent?.derived || { state: { valence: 50, energy: 50, tension: 50 }, baseline: { valence: 50, energy: 50, tension: 50 }, contributions: [] };
       const agentSettingField = (key, label) => field(`soulheart-agent-${key}`, label, 'input', agentFields[key], editAgentField(key));
@@ -6367,6 +6404,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 }, ev.status === 'active' ? t('mood.eventVoid') : t('mood.eventRestore')))))
             : h('p', { key: 'agent-no-events', className: 'soulheart-source-copy' }, t('mood.noEvents')),
         ]
+        : agentOwnerRequired
+        ? [h('p', { key: 'agent-owner-required', className: 'soulheart-source-copy' }, t('mood.agentOwnerRequired'))]
         : [
           h('div', { key: 'agent-unreadable', className: 'soulheart-message soulheart-message-error', role: 'alert' }, t('mood.agentUnreadable', { status: agent?.status || 'unknown' })),
           h('p', { key: 'agent-unknown', className: 'soulheart-source-copy' }, t('mood.agentEnableUnknown')),
@@ -6379,7 +6418,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return h('div', panelProps,
         h('h2', { className: 'soulheart-section-title' }, t('mood.title')),
         h('p', { className: 'soulheart-section-sub' }, t('mood.subtitle')),
-        ...lines, workspaceBar, previewCard, legacyCard, ...userSection, agentSection);
+        ...lines, workspaceBar, ownerBar, previewCard, legacyCard, ...userSection, agentSection);
     }
 
     function StartPanel({ t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo }) {

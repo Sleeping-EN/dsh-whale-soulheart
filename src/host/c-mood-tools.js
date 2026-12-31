@@ -26,7 +26,7 @@ const AGENT_ACTIONS = Object.freeze({
 });
 const RESTORE_ACTIONS = Object.freeze({ user: 'user-restore-backup', agent: 'agent-restore-backup' });
 
-export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
+export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces, resolveOwner = null }) {
   function safe(work) {
     return async (args, exec) => {
       try { return await work(args && typeof args === 'object' ? args : {}, exec ?? {}); }
@@ -40,9 +40,28 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
     return await moodWorkspaces.forSession(session);
   }
 
-  function contextFor(exec) {
+  async function ownerFor(exec, workspace) {
+    if (typeof resolveOwner !== 'function') return { ok: true, ownerId: null, bindingRevision: null };
+    const sessionId = typeof exec?.agent?.session?.id === 'string' ? exec.agent.session.id : '';
+    if (!sessionId) return result('session-identity-required');
+    try {
+      const resolved = await resolveOwner({ workspaceId: workspace?.id, sessionId });
+      if (!resolved?.ok) return result(resolved?.code ?? 'owner-unresolved');
+      return {
+        ok: true,
+        ownerId: typeof resolved.individualId === 'string' && resolved.individualId ? resolved.individualId : null,
+        bindingRevision: Number.isInteger(resolved.channelRevision) ? resolved.channelRevision : null,
+      };
+    } catch { return result('owner-unresolved'); }
+  }
+
+  function contextFor(exec, owner = {}) {
     const sessionId = exec?.agent?.session?.id;
-    return { entry: 'conversation', actor: 'agent', ...(typeof sessionId === 'string' ? { sessionId } : {}) };
+    return {
+      entry: 'conversation', actor: 'agent', ...(typeof sessionId === 'string' ? { sessionId } : {}),
+      ...(owner.ownerId ? { ownerId: owner.ownerId } : {}),
+      ...(Number.isInteger(owner.bindingRevision) ? { bindingRevision: owner.bindingRevision } : {}),
+    };
   }
 
   function approvablePlan(plan) {
@@ -56,10 +75,13 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
     if (typeof planId !== 'string' || planId.length === 0) return result('plan-not-found');
     const workspace = await workspaceFor(exec);
     if (!workspace) return result('workspace-unavailable');
+    const owner = await ownerFor(exec, workspace);
     const described = moodService.describePlan(planId);
     if (!described.ok) return described;
     const plan = described.plan;
     if (workspace.id !== plan.workspaceId) return result('workspace-mismatch');
+    if (plan.action.startsWith('agent-') && !owner.ok) return owner;
+    if (typeof resolveOwner === 'function' && plan.action.startsWith('agent-') && !owner.ownerId) return result('owner-required');
     if (purge) {
       if (plan.action !== 'user-purge') return result('not-a-purge-plan');
     } else if (approvablePlan(plan)) return result(approvablePlan(plan));
@@ -75,6 +97,7 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
         if (denied) return denied;
     return await moodService.applyPlanAfterHostApproval(planId, {
       workspace, approvalOutcome: approval.outcome, hardDelete: purge,
+      ownerId: owner.ok ? (owner.ownerId ?? null) : null, bindingRevision: owner.ok ? (owner.bindingRevision ?? null) : null,
     });
   }
 
@@ -87,9 +110,11 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (_args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
-        const view = await moodService.view(workspace);
+        const owner = await ownerFor(exec, workspace);
+        const ownerId = owner.ok ? owner.ownerId : null;
+        const view = await moodService.view(workspace, { ownerId });
         if (!view.ok) return view;
-        return { ok: true, view, backups: await moodService.listBackups(workspace) };
+        return { ok: true, view, backups: await moodService.listBackups(workspace, ownerId) };
       }),
     },
     {
@@ -113,11 +138,12 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
+        const owner = await ownerFor(exec, workspace);
         const action = USER_ACTIONS[args.action];
         if (!action) return result('invalid-action');
         const input = { ...args };
         delete input.action;
-        return await moodService.previewAction(workspace, action, input, contextFor(exec));
+        return await moodService.previewAction(workspace, action, input, contextFor(exec, owner.ok ? owner : {}));
       }),
     },
     {
@@ -143,11 +169,14 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
+        const owner = await ownerFor(exec, workspace);
+        if (!owner.ok) return owner;
+        if (typeof resolveOwner === 'function' && !owner.ownerId) return result('owner-required');
         const action = AGENT_ACTIONS[args.action];
         if (!action) return result('invalid-action');
         const input = { ...args };
         delete input.action;
-        return await moodService.previewAction(workspace, action, input, contextFor(exec));
+        return await moodService.previewAction(workspace, action, input, contextFor(exec, owner));
       }),
     },
     {
@@ -184,7 +213,8 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
-        return moodService.cancelPlan(args.planId, workspace);
+        const owner = await ownerFor(exec, workspace);
+        return moodService.cancelPlan(args.planId, workspace, owner.ok ? owner.ownerId : null);
       }),
     },
     {
@@ -211,9 +241,12 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
+        const owner = await ownerFor(exec, workspace);
+        if (!owner.ok) return owner;
+        if (typeof resolveOwner === 'function' && !owner.ownerId) return result('owner-required');
         return await moodService.recordAgentEvent(workspace, {
           summary: args.summary, appraisal: args.appraisal, impact: args.impact,
-        }, contextFor(exec));
+        }, contextFor(exec, owner));
       }),
     },
     {
@@ -231,9 +264,11 @@ export function createSoulheartMoodTools({ ctx, moodService, moodWorkspaces }) {
       execute: safe(async (args, exec) => {
         const workspace = await workspaceFor(exec);
         if (!workspace) return result('workspace-unavailable');
+        const owner = await ownerFor(exec, workspace);
+        if (!owner.ok && args.subject === 'agent') return owner;
         const action = RESTORE_ACTIONS[args.subject];
         if (!action) return result('invalid-action');
-        return await moodService.previewAction(workspace, action, { backupName: args.backupName }, contextFor(exec));
+        return await moodService.previewAction(workspace, action, { backupName: args.backupName }, contextFor(exec, owner.ok ? owner : {}));
       }),
     },
   ];

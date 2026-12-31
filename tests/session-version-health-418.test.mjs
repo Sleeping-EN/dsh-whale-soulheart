@@ -182,7 +182,7 @@ test('Q662: five entry stages are separate; missing observations are unknown; fa
   assert.equal(before.autoRepair.reinstall, false);
   assert.equal(before.autoRepair.resetConfig, false);
   assert.equal(before.autoRepair.restart, false);
-  assert.equal(before.guidance.readmeTroubleshooting, 'docs/4.18/4.18.0-troubleshooting.md');
+    assert.equal(before.guidance.readmeTroubleshooting, 'docs/4.19/4.19.0-troubleshooting.md');
   assert.equal(before.guidance.agentTool, 'soulheart_entry_health');
   assert.equal(before.guidance.orderedSteps.length, 4);
   assert.equal((await health.reportClient({ clientId: 'x', stages: { mainPanelAvailable: true } })).ok, false, 'client id validation');

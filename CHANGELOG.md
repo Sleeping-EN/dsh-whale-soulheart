@@ -2,7 +2,24 @@
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留 **4.18.0（已正式发布）**、**4.17.0（已正式发布）**、**4.16.1（已正式发布）**、**4.16.0（已正式发布）**、**4.15.0（已正式发布）**、更早正式版 **4.14.0**、**4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留 **4.19.0（本地候选，尚未正式发布）**、**4.18.0（已正式发布）**、**4.17.0（已正式发布）**、**4.16.1（已正式发布）**、**4.16.0（已正式发布）**、**4.15.0（已正式发布）**、更早正式版 **4.14.0**、**4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [4.19.0] - 2026-12-31 (local candidate)
+
+> **本地候选，尚未正式发布。** 本分支只交付本地候选包等待复审，不推送、不发布、不合并 main、不打标签、不同步 Wiki。公开稳定版仍是 4.18.0；详细范围、限制与撤销/回退见 [4.19.0 Release Notes](docs/4.19/4.19.0-release-notes.md)。
+
+### Added
+
+- **C 心情按鱼 Agent 账本（PA419-01/02）**：Agent 账本迁到 `dataRoot/<ws>/agents/<fishId>/c-agent-state.json`，用户账本仍为工作区共享 `c-user-mood.json`；C 工具的 Agent 操作需要当前绑定鱼；C 面板 RPC 取显式 `ownerId` 并按当前鱼目录校验，面板提供个体选择器；Agent 预览记录 `ownerId` 与 `bindingRevision`，换鱼或改绑后拒绝应用。4.18 工作区级 `c-agent-state.json` 逐字节保留、owner-mode 代码不读取、不自动归属（4.20 负责人确认）。
+- **H 记忆归属层（PA419-04/05）**：新增 `h419_memory_ownership` 与 `h419_grant_binding`；Agent propose/reinforce 需要有效渠道绑定，以及与同一鱼、渠道 key、`channelRevision` 绑定的 grant；recall、上下文注入、history、search 按归属过滤并保留受众检查；换鱼或渠道代次变化使旧 grant 失效，甲→乙→甲需要新 grant；旧的无归属 H 行对 Agent 路径不可见，负责人侧 H 界面/搜索仍可见工作区；Agent 候选去重键按 owner 加命名空间。归属尚未复制进 H 可移植档案/分享导出，综合/派生继承未完成。
+- **F 日记 owner 校验（PA419-06）**：Host ownerIsolation 下新条目/回顾/撤销带 `ownerId`；Agent 工具从绑定鱼推导 owner，未绑定会话失败；视图/搜索/修订/删除/恢复/备份/定时回顾做 owner 校验，预览在应用时重核当前鱼；Dashboard 负责人评审（`ownerReview`）可看所寻址会话全部条目（含旧无 owner 行）；旧条目不向鱼工具显示、不自动归属；逐记录归属 UI 未提供。
+- **A 心跳 owner 绑定（PA419-03 部分）**：激活记录 `owner`（`ownerId`、`channelRevision`）；授权需解析出鱼；投递/触发时阻止未绑定、改绑或 4.18 无 owner 旧激活（如 `target-owner-changed`、`owner-authorization-required`）；Host 心跳向自主生活/J/H/G 的扇出要求激活 owner 等于当前绑定；旧激活需重新授权，失败关闭。
+
+### Not included
+
+- B 睡眠/梦境、连续性与成长未完整按鱼隔离；G/G-contact/自主生活的策略对象未存鱼 owner，A 扇出已门控，但 F 自主行为仍只读旧/未归属 F 行并可写无 owner 草稿。
+- 负责人逐记录归属/认领、B/F/成长旧数据归属、H 档案归属转移、H 综合/派生 owner 冲突、H 原生主与外部提供者默认行为、Document Mode C Agent 行为、完整 4.20 UI/负责人管理与 5.0 项均未交付。
+- 4.19 真实包 QA 与性能结果待 4.19 研究回执（`C:\Users\gse20\.dsh-qqbot\workspace\a-research\Soulheart-4.19.0-Single-PA-20261231`）补充，不填入未核实的数字。DSH 兼容范围保持 `^0.4.0-rc.1`；DSH 审批仍每次询问；H/J 按个体共享保持关闭。
 
 ## [4.18.0] - 2026-12-31
 

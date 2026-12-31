@@ -673,12 +673,21 @@ test('4.14 Host G contact and Q501 RPC: confirmation previews, local-only delive
       assert.equal(jCandidatePreview.preview.candidate.labels.provenance, 'learning-note');
       assert.match(jCandidatePreview.preview.candidate.content, /SQA learning content/);
 
+      const fishCreated = await call('console.createIndividual', { label: '甲', workspaceId: scope.workspaceId });
+      assert.equal(fishCreated.ok, true, JSON.stringify(fishCreated));
+      const individualId = fishCreated.individual.individualId;
+      const bindPreview = await call('console.bindChannelPreview', {
+        individualId, target: { workspaceId: scope.workspaceId, sessionId: scope.sessionId },
+      });
+      assert.equal(bindPreview.ok, true, JSON.stringify(bindPreview));
+      const bindApplied = await call('console.bindChannelApply', { previewId: bindPreview.previewId });
+      assert.equal(bindApplied.ok, true, JSON.stringify(bindApplied));
       const moodPreview = await call('mood.preview', {
-        workspaceId: scope.workspaceId, action: 'agent-enable', input: {},
+        workspaceId: scope.workspaceId, ownerId: individualId, action: 'agent-enable', input: {},
       });
       assert.equal(moodPreview.ok, true, JSON.stringify(moodPreview));
       const moodApplied = await call('mood.apply', {
-        workspaceId: scope.workspaceId, planId: moodPreview.planId, confirmationToken: moodPreview.confirmationToken,
+        workspaceId: scope.workspaceId, ownerId: individualId, planId: moodPreview.planId, confirmationToken: moodPreview.confirmationToken,
       });
       assert.equal(moodApplied.ok, true, JSON.stringify(moodApplied));
       const cCandidatePreview = await call('gContact.previewCandidate', {

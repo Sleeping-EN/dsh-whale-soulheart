@@ -52,20 +52,38 @@ test('Host heartbeat dynamic authorization reads only the C agent ledger while a
     try {
       await fsp.writeFile(path.join(dir, 'a-routine.json'), `${JSON.stringify(routineConfig(), null, 2)}\n`);
       const workspace = makeWorkspaceIdentity(dir, 'Test workspace');
+      const fishId = `fish_${'a'.repeat(32)}`;
+      await fsp.writeFile(path.join(dir, 'console-views.json'), `${JSON.stringify({
+        schemaVersion: 1, directoryRevision: 0, nextViewNumber: 1, views: {},
+        fish: { [fishId]: { fishId, workspaceId: workspace.id, workspaceNameHint: 'Test workspace', label: '甲', addedAt: '2026-12-30T00:00:00.000Z' } },
+        channels: {
+          [`${workspace.id}|session-a`]: {
+            channelId: 'ch_heartbeat_test', workspaceId: workspace.id, sessionId: 'session-a',
+            individualId: fishId, status: 'active', source: 'test', createdAt: '2026-12-30T00:00:00.000Z',
+            updatedAt: '2026-12-30T00:00:00.000Z', revision: 1, previousBindings: [],
+          },
+        },
+        accesses: {},
+        preferences: { lastSelectedViewId: null, homeViewId: null, tabBarHidden: false, unreadCountsEnabled: false },
+        legacy: { initialized: true, imported: {} },
+        proposals: [], displayGrants: [], operations: {},
+      }, null, 2)}\n`);
       const dataRoot = path.join(dir, 'c-mood');
-      const cmood = createCMoodService({ dataRoot, now: () => Date.now() });
-      const enable = await cmood.previewAction(workspace, 'agent-enable', {}, { entry: 'dashboard' });
+      const cmood = createCMoodService({ dataRoot, now: () => Date.now(), ownerMode: true });
+      const enable = await cmood.previewAction(workspace, 'agent-enable', {}, { entry: 'dashboard', ownerId: fishId });
       assert.equal(enable.ok, true, JSON.stringify(enable));
-      assert.equal((await cmood.applyPlanFromDashboard(enable.planId, { workspace, confirmationToken: enable.confirmationToken })).ok, true);
+      assert.equal((await cmood.applyPlanFromDashboard(enable.planId, { workspace, confirmationToken: enable.confirmationToken, ownerId: fishId })).ok, true);
       const user = await cmood.previewAction(workspace, 'user-add', {
         occurred_date: '2026-12-24', occurred_time: '09:00', time_zone: 'Asia/Shanghai', text: '合成用户自述：不应被心跳读取',
-      }, { entry: 'dashboard' });
+      }, { entry: 'dashboard', ownerId: fishId });
       assert.equal(user.ok, true, JSON.stringify(user));
-      assert.equal((await cmood.applyPlanFromDashboard(user.planId, { workspace, confirmationToken: user.confirmationToken })).ok, true);
+      assert.equal((await cmood.applyPlanFromDashboard(user.planId, { workspace, confirmationToken: user.confirmationToken, ownerId: fishId })).ok, true);
       const userLedger = path.join(dataRoot, workspace.id, 'c-user-mood.json');
-      const agentLedger = path.join(dataRoot, workspace.id, 'c-agent-state.json');
+      const agentLedger = path.join(dataRoot, workspace.id, 'agents', fishId, 'c-agent-state.json');
+      const legacyAgentLedger = path.join(dataRoot, workspace.id, 'c-agent-state.json');
       assert.ok((await fsp.stat(userLedger)).isFile());
       assert.ok((await fsp.stat(agentLedger)).isFile());
+      assert.equal(await fsp.stat(legacyAgentLedger).then(() => true).catch(() => false), false);
 
       const { apply } = await import('../src/host/index.js');
       apply(ctx);

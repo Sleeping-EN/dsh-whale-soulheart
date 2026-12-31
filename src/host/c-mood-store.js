@@ -23,6 +23,7 @@ import {
 
 const LOCK_TIMEOUT_MS = 5000;
 const LOCK_RETRY_MS = 25;
+export const C_MOOD_OWNER_ID = /^fish_[a-f0-9]{16,32}$/;
 
 function errorCode(error) {
   return error && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'UNKNOWN';
@@ -112,15 +113,30 @@ export async function withCMoodLock(filePath, task, options = {}) {
   }, options);
 }
 
-export function cMoodLedgerPaths(dataRoot, workspace) {
+export function cMoodLedgerPaths(dataRoot, workspace, ownerId = null) {
   if (!workspace || typeof workspace.id !== 'string' || !/^ws_[a-f0-9]{32}$/.test(workspace.id)) {
     throw new Error('invalid C mood workspace identity');
   }
-  const dir = path.join(path.resolve(dataRoot), workspace.id);
+  const base = path.join(path.resolve(dataRoot), workspace.id);
+  const legacyAgent = path.join(base, 'c-agent-state.json');
+  if (ownerId !== null && ownerId !== undefined) {
+    if (typeof ownerId !== 'string' || !C_MOOD_OWNER_ID.test(ownerId)) {
+      throw new Error('invalid C mood owner identity');
+    }
+    const dir = path.join(base, 'agents', ownerId);
+    return {
+      dir,
+      user: path.join(base, 'c-user-mood.json'),
+      agent: path.join(dir, 'c-agent-state.json'),
+      legacyAgent,
+    };
+  }
+  const dir = base;
   return {
     dir,
     user: path.join(dir, 'c-user-mood.json'),
-    agent: path.join(dir, 'c-agent-state.json'),
+    agent: legacyAgent,
+    legacyAgent,
   };
 }
 
@@ -128,7 +144,7 @@ function validatorFor(kind) {
   return kind === 'user' ? validateUserLedger : validateAgentLedger;
 }
 
-export async function readCMoodLedger(filePath, kind, workspace = null) {
+export async function readCMoodLedger(filePath, kind, workspace = null, ownerId = null) {
   let text;
   try {
     text = await fsp.readFile(filePath, 'utf8');
@@ -147,7 +163,7 @@ export async function readCMoodLedger(filePath, kind, workspace = null) {
     && (value.workspace.id !== workspace.id || value.workspace.root !== workspace.root)) {
     return { status: 'workspace-mismatch', filePath, revision, text, value: null };
   }
-  const check = validatorFor(kind)(value, workspace);
+  const check = validatorFor(kind)(value, workspace, ownerId);
   if (!check.ok) {
     return { status: check.code === 'incompatible-version' ? 'incompatible-version' : 'invalid-ledger', filePath, revision, text, value: null, issues: check.issues };
   }
@@ -182,12 +198,12 @@ export async function listCMoodBackups(filePath) {
  * and must return `{ok:true, value}`. Missing base must be spelled exactly as
  * `expectedRevision: null`.
  */
-export async function commitCMoodLedger({ filePath, kind, workspace, expectedRevision, mutate, now = () => Date.now(), random = () => randomBytes(5).toString('hex') }) {
+export async function commitCMoodLedger({ filePath, kind, workspace, expectedRevision, mutate, ownerId = null, now = () => Date.now(), random = () => randomBytes(5).toString('hex') }) {
   try { await fsp.mkdir(path.dirname(filePath), { recursive: true }); } catch (error) {
     return { ok: false, code: 'mkdir-failed', detail: errorCode(error) };
   }
   return withCMoodLock(filePath, async (canonical) => {
-    const current = await readCMoodLedger(canonical, kind, workspace);
+    const current = await readCMoodLedger(canonical, kind, workspace, ownerId);
     if (current.status === 'unreadable') return { ok: false, code: 'read-failed', detail: current.code };
     if (current.status !== 'ok' && current.status !== 'missing') {
       return { ok: false, code: current.status === 'invalid-ledger' ? 'ledger-invalid' : current.status, issues: current.issues ?? [] };
@@ -199,7 +215,7 @@ export async function commitCMoodLedger({ filePath, kind, workspace, expectedRev
     try { next = await mutate(current.status === 'ok' ? current.value : null); }
     catch { return { ok: false, code: 'mutation-failed' }; }
     if (!next || next.ok !== true) return next ?? { ok: false, code: 'mutation-failed' };
-    const check = validatorFor(kind)(next.value, workspace);
+    const check = validatorFor(kind)(next.value, workspace, ownerId);
     if (!check.ok) return { ok: false, code: 'invalid-ledger', issues: check.issues };
     const nextText = formatCMoodLedger(next.value);
     if (current.revision === contentRevision(nextText)) return { ok: false, code: 'no-change' };
@@ -228,14 +244,14 @@ export async function commitCMoodLedger({ filePath, kind, workspace, expectedRev
 
       // Re-read before replacing. Other cooperative C writers are excluded by
       // the lock; this still detects an uncooperative external edit.
-      const latest = await readCMoodLedger(canonical, kind, workspace);
+      const latest = await readCMoodLedger(canonical, kind, workspace, ownerId);
       const latestRevision = latest.status === 'missing' ? null : latest.revision;
       if (latestRevision !== expectedRevision) {
         return { ok: false, code: 'revision-conflict', currentRevision: latestRevision, stage: 'before-replace', backupPath };
       }
       try { await fsp.rename(tempPath, canonical); tempCreated = false; }
       catch (error) { return { ok: false, code: 'rename-failed', detail: errorCode(error), backupPath }; }
-      const readback = await readCMoodLedger(canonical, kind, workspace);
+      const readback = await readCMoodLedger(canonical, kind, workspace, ownerId);
       if (readback.status !== 'ok' || readback.revision !== contentRevision(nextText)) {
         return { ok: false, code: 'verify-failed', revision: readback.revision ?? null, backupPath };
       }
@@ -246,12 +262,12 @@ export async function commitCMoodLedger({ filePath, kind, workspace, expectedRev
   }, { lockTimeoutMs: 5000 });
 }
 
-export async function readCMoodBackup(filePath, kind, workspace, backupName) {
+export async function readCMoodBackup(filePath, kind, workspace, backupName, ownerId = null) {
   if (typeof backupName !== 'string' || backupName.length === 0 || path.basename(backupName) !== backupName
     || !backupName.startsWith(path.basename(filePath) + '.bak-')) {
     return { status: 'invalid-backup-name', value: null };
   }
   const backupPath = path.join(path.dirname(filePath), backupName);
-  const read = await readCMoodLedger(backupPath, kind, workspace);
+  const read = await readCMoodLedger(backupPath, kind, workspace, ownerId);
   return read;
 }

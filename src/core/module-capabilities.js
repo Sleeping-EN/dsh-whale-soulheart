@@ -56,7 +56,10 @@ function cStatuses(cMood) {
   }
   const userStatus = cMood.user?.status;
   const agentStatus = cMood.agent?.status;
-  const readable = [userStatus, agentStatus].every((status) => status === 'ok' || status === 'missing');
+  // In per-individual mode an unselected session gets status owner-required:
+  // the user ledger is still readable and no Agent enablement is claimed.
+  const readable = (userStatus === 'ok' || userStatus === 'missing')
+    && ['ok', 'missing', 'owner-required'].includes(agentStatus);
   // Only a successfully read ledger (ok) or a confirmed-absent ledger (missing,
   // whose documented default is off) can reveal enablement. Invalid/corrupt/
   // unreadable statuses omit `enabled`; they must stay unknown, not become off.

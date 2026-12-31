@@ -51,7 +51,7 @@ function actorAudienceMismatch(actor, contextAudience) {
   return actor.slice('agent:'.length) !== contextAudience.slice('session:'.length);
 }
 
-export function createHMemory416({ store, now = () => Date.now(), onChange = null } = {}) {
+export function createHMemory416({ store, now = () => Date.now(), onChange = null, resolveBinding = null } = {}) {
   if (!store || !store.db) throw new Error('H memory store required');
   ensureHMemory416Schema(store.db);
   const db = store.db;
@@ -59,6 +59,98 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   const nowMs = () => Number(now());
   const nowIso = () => iso(nowMs());
   const emit = (event) => { if (typeof onChange === 'function') { try { onChange(event); } catch { /* observers cannot break H */ } } };
+
+  // 4.19 additive ownership. When the Host configures resolveBinding, every
+  // agent-facing read/write/injection path below requires the live channel
+  // binding and an ownership row that matches it. Unit fixtures without a
+  // resolver keep the pre-4.19 behavior; the Host always passes one.
+  function gateEnabled() { return typeof resolveBinding === 'function'; }
+  function bindingFromSession(sessionId) {
+    if (!gateEnabled()) return { ok: true, legacy: true, binding: null };
+    if (typeof sessionId !== 'string' || !sessionId) return fail('owner-session-required');
+    let raw;
+    try { raw = resolveBinding(sessionId); } catch { return fail('owner-binding-failed'); }
+    if (!raw || raw.ok !== true) return fail(raw?.code ?? 'owner-unresolved');
+    const b = raw.binding ?? raw;
+    if (!b || typeof b.ownerId !== 'string' || !b.ownerId || typeof b.workspaceId !== 'string' || !b.workspaceId
+      || typeof b.sessionId !== 'string' || b.sessionId !== sessionId
+      || typeof b.channelKey !== 'string' || !b.channelKey) return fail('owner-binding-invalid');
+    if (!Number.isInteger(b.channelRevision)) return fail('binding-generation-required');
+    return {
+      ok: true, legacy: false,
+      binding: {
+        ownerId: b.ownerId, workspaceId: b.workspaceId, sessionId: b.sessionId, channelKey: b.channelKey,
+        channelId: b.channelId ?? null, channelRevision: b.channelRevision,
+      },
+    };
+  }
+  function ownershipRow(memoryId) {
+    return db.prepare('SELECT * FROM h419_memory_ownership WHERE memory_id=?').get(memoryId) ?? null;
+  }
+  function memoryOwnedBy(memoryId, binding) {
+    if (!binding) return false;
+    const row = ownershipRow(memoryId);
+    return Boolean(row) && row.workspace_id === binding.workspaceId && row.owner_id === binding.ownerId;
+  }
+  function recordOwnership(memoryId, binding, audience = []) {
+    if (!binding) return false;
+    const existing = ownershipRow(memoryId);
+    if (existing) return existing.workspace_id === binding.workspaceId && existing.owner_id === binding.ownerId;
+    db.prepare(`INSERT INTO h419_memory_ownership(memory_id,workspace_id,owner_id,source_conversation_json,source_audience_json,assigned_at,assigned_by)
+      VALUES (?,?,?,?,?,?,?)`).run(
+      memoryId, binding.workspaceId, binding.ownerId,
+      JSON.stringify({
+        sessionId: binding.sessionId, channelKey: binding.channelKey,
+        channelId: binding.channelId ?? null, channelRevision: binding.channelRevision,
+      }),
+      JSON.stringify(Array.isArray(audience) ? audience : []), nowIso(), `agent:${binding.sessionId}`);
+    return true;
+  }
+  function grantBindingRow(grantId) {
+    return db.prepare('SELECT * FROM h419_grant_binding WHERE grant_id=?').get(grantId) ?? null;
+  }
+  function grantMatchesBinding(grant, binding) {
+    const row = grantBindingRow(grant.id);
+    return Boolean(row) && row.workspace_id === grant.scope_id && row.workspace_id === binding.workspaceId
+      && row.owner_id === binding.ownerId && row.session_id === binding.sessionId
+      && row.channel_key === binding.channelKey && (row.channel_id ?? null) === (binding.channelId ?? null)
+      && Number(row.channel_revision) === binding.channelRevision;
+  }
+  function bindGrant(grantId, binding) {
+    if (!grantId || !binding) return fail('grant-binding-required');
+    const existing = grantBindingRow(grantId);
+    if (existing) {
+      const grant = store.grantRow(grantId);
+      return grant && grantMatchesBinding(grant, binding) ? { ok: true, existing: true } : fail('grant-owner-conflict');
+    }
+    db.prepare(`INSERT INTO h419_grant_binding(grant_id,workspace_id,owner_id,session_id,channel_key,channel_id,channel_revision,bound_at)
+      VALUES (?,?,?,?,?,?,?,?)`).run(
+      grantId, binding.workspaceId, binding.ownerId, binding.sessionId, binding.channelKey,
+      binding.channelId ?? null, binding.channelRevision, nowIso());
+    return { ok: true, existing: false };
+  }
+  function activeAgentGrantFor(binding, action, purpose = null) {
+    const actor = `agent:${binding.sessionId}`;
+    const grants = db.prepare("SELECT * FROM grants WHERE subject_id=? AND scope_id=? AND status='active' ORDER BY issued_at,id")
+      .all(actor, binding.workspaceId)
+      .filter((grant) => !grant.expires_at || Date.parse(grant.expires_at) > nowMs());
+    for (const grant of grants) {
+      if (!grantMatchesBinding(grant, binding)) continue;
+      if (!store.grantAction(grant, action, purpose)) continue;
+      return grant;
+    }
+    return null;
+  }
+  function authorizeAgent(sessionId, workspaceId, action, purpose = null) {
+    if (!gateEnabled()) return { ok: true, legacy: true, binding: null, grantId: null };
+    const resolved = bindingFromSession(sessionId);
+    if (!resolved.ok) return resolved;
+    const binding = resolved.binding;
+    if (workspaceId && binding.workspaceId !== workspaceId) return fail('workspace-mismatch');
+    const grant = activeAgentGrantFor(binding, action, purpose);
+    if (!grant) return fail('not-authorized');
+    return { ok: true, legacy: false, binding, grantId: grant.id };
+  }
 
   function workspaceFromScope(scope) {
     const workspaceId = workspaceOf(scope);
@@ -853,6 +945,13 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const actor = typeof input.actor === 'string' && input.actor ? input.actor : ws.workspaceId;
     const purpose = typeof input.purpose === 'string' && input.purpose.trim() ? input.purpose.trim() : null;
     if (actor !== ws.workspaceId && !purpose) return fail('purpose-required');
+    let binding = null;
+    if (gateEnabled() && typeof actor === 'string' && actor.startsWith('agent:')) {
+      const resolved = bindingFromSession(actor.slice('agent:'.length));
+      if (!resolved.ok) return resolved;
+      binding = resolved.binding;
+      if (binding.workspaceId !== ws.workspaceId) return fail('workspace-mismatch');
+    }
     const p = policy(ws.workspaceId);
     if (!p.discoveryEnabled || !p.autoMemoryEnabled) return fail('autonomy-disabled', { discoveryEnabled: p.discoveryEnabled, autoMemoryEnabled: p.autoMemoryEnabled });
     const sourceKind = typeof input.sourceKind === 'string' && input.sourceKind.trim() ? input.sourceKind.trim() : 'conversation';
@@ -862,7 +961,11 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (currentPrimaryWrite(ws.workspaceId) && currentPrimaryWrite(ws.workspaceId) !== 'soulheart') {
       return fail('primary-provider-is-external');
     }
-    if (actor !== ws.workspaceId && !store.hasPermission(actor, ws.workspaceId, 'write', purpose)) return fail('not-authorized');
+    if (actor !== ws.workspaceId) {
+      if (binding) {
+        if (!activeAgentGrantFor(binding, 'write', purpose)) return fail('not-authorized');
+      } else if (!store.hasPermission(actor, ws.workspaceId, 'write', purpose)) return fail('not-authorized');
+    }
     const content = typeof input.content === 'string' ? input.content.trim() : '';
     if (!content || content.length > 20000) return fail('empty-or-oversized-candidate');
     const kind = KINDS.has(input.kind) ? input.kind : 'event';
@@ -870,10 +973,11 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (!evidenceText) return fail('evidence-required');
     if (evidenceText.length > 8000) return fail('evidence-too-long');
     if (input.subjectKind !== undefined && !['user', 'agent', 'shared', 'other'].includes(input.subjectKind)) return fail('invalid-subject-kind');
-    const candidateKey = `h416-auto:${sha256(content)}`;
+    const candidateKey = `h416-auto:${binding ? `${binding.ownerId}:` : ''}${sha256(content)}`;
     const existing = db.prepare('SELECT * FROM memories WHERE scope_id=? AND idempotency_key=?').get(ws.workspaceId, candidateKey);
     if (existing) {
       ensureMeta({ memory: existing, layer: 'candidate' });
+      if (binding && !memoryOwnedBy(existing.id, binding)) return fail('ownership-conflict');
       if (existing.status !== 'candidate') {
         return { ok: true, stored: false, deduplicated: true, memoryId: existing.id, status: existing.status,
           layer: metaFor(existing).layer, autoConfirmed: false, note: 'already finalized; repeated observation never upgrades or reopens it' };
@@ -916,6 +1020,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     store.tx(() => {
       ensureMeta({ memory: store.memoryRow(created.memoryId), layer: 'candidate', source: 'autonomous-proposal', at,
         occurrenceCount: 1, firstSeenAt: at, lastSeenAt: at });
+      recordOwnership(created.memoryId, binding, ['owner']);
       db.prepare(`INSERT INTO h416_weights(memory_id,scope_id,source_library_id,source_external_id,historical_weight,
         historical_boosts,mapping_base,mapping_policy,mapping_enabled,updated_at) VALUES (?,?,NULL,NULL,NULL,0,0.5,?,1,?)`)
         .run(created.memoryId, ws.workspaceId, WEIGHT_POLICY, at);
@@ -936,11 +1041,23 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const actor = typeof input.actor === 'string' && input.actor ? input.actor : ws.workspaceId;
     const purpose = typeof input.purpose === 'string' && input.purpose.trim() ? input.purpose.trim() : null;
     if (actor !== ws.workspaceId && !purpose) return fail('purpose-required');
+    let binding = null;
+    if (gateEnabled() && typeof actor === 'string' && actor.startsWith('agent:')) {
+      const resolved = bindingFromSession(actor.slice('agent:'.length));
+      if (!resolved.ok) return resolved;
+      binding = resolved.binding;
+      if (binding.workspaceId !== ws.workspaceId) return fail('workspace-mismatch');
+    }
     const p = policy(ws.workspaceId);
     if (!p.autoReinforceEnabled) return fail('autonomous-reinforce-disabled');
     if (currentPrimaryWrite(ws.workspaceId) && currentPrimaryWrite(ws.workspaceId) !== 'soulheart') return fail('primary-provider-is-external');
-    if (actor !== ws.workspaceId && !store.hasPermission(actor, ws.workspaceId, 'reinforce', purpose)) return fail('not-authorized');
+    if (actor !== ws.workspaceId) {
+      if (binding) {
+        if (!activeAgentGrantFor(binding, 'reinforce', purpose)) return fail('not-authorized');
+      } else if (!store.hasPermission(actor, ws.workspaceId, 'reinforce', purpose)) return fail('not-authorized');
+    }
     const scoped = memoryScoped(ws, input.memoryId); if (!scoped.ok) return scoped;
+    if (binding && !memoryOwnedBy(scoped.memory.id, binding)) return fail('not-authorized');
     if (actor !== ws.workspaceId && !store.canAccessMemory(actor, scoped.memory, {
       action: 'reinforce', purpose, contextAudience: typeof input.contextAudience === 'string' ? input.contextAudience : null,
     })) return fail('not-authorized');
@@ -1007,11 +1124,24 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const mode = input.mode === 'accurate' ? 'accurate' : 'natural';
     const action = input.action === 'context' ? 'context' : 'read';
     const purpose = typeof input.purpose === 'string' && input.purpose.trim() ? input.purpose.trim() : null;
+    let binding = null;
+    if (gateEnabled() && typeof actor === 'string' && actor.startsWith('agent:')) {
+      const resolved = bindingFromSession(actor.slice('agent:'.length));
+      if (!resolved.ok) return resolved;
+      binding = resolved.binding;
+      if (binding.workspaceId !== ws.workspaceId) return fail('workspace-mismatch');
+    }
     if (actor !== ws.workspaceId && !purpose) return fail('purpose-required');
     if (input.contextAudience !== undefined && input.contextAudience !== null && typeof input.contextAudience !== 'string') return fail('invalid-audience');
     if (actorAudienceMismatch(actor, input.contextAudience ?? null)) return fail('audience-session-mismatch');
-    if (actor !== ws.workspaceId && action === 'read' && !store.hasPermission(actor, ws.workspaceId, 'read', purpose)) return fail('not-authorized');
-    if (actor !== ws.workspaceId && action === 'context' && !store.hasPermission(actor, ws.workspaceId, 'context', purpose)) return fail('not-authorized');
+    if (actor !== ws.workspaceId) {
+      if (binding) {
+        if (!activeAgentGrantFor(binding, action, purpose)) return fail('not-authorized');
+      } else {
+        if (action === 'read' && !store.hasPermission(actor, ws.workspaceId, 'read', purpose)) return fail('not-authorized');
+        if (action === 'context' && !store.hasPermission(actor, ws.workspaceId, 'context', purpose)) return fail('not-authorized');
+      }
+    }
     const query = typeof input.query === 'string' ? input.query.trim() : '';
     if (!query) return { ok: true, items: [], total: 0, mode };
     const parsed = queryTerms(query);
@@ -1021,6 +1151,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     const includeFaded = input.includeFaded === true;
     let rows = db.prepare("SELECT * FROM memories WHERE scope_id=? AND status='active' ORDER BY updated_at DESC,id DESC").all(ws.workspaceId);
     rows = rows.filter((row) => store.canAccessMemory(actor, row, { action, purpose, contextAudience: input.contextAudience ?? null }));
+    if (binding) rows = rows.filter((row) => memoryOwnedBy(row.id, binding));
     rows = rows.filter((row) => !store.activeMarks(row.id).includes('reference_only'));
     rows = rows.filter((row) => {
       const derived = store.derivedStatus(row.id);
@@ -1092,15 +1223,25 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
   // can never authorize more than the real assembly would.
   function eligibleContextGrants(sessionId) {
     if (typeof sessionId !== 'string' || !sessionId) return [];
+    let binding = null;
+    if (gateEnabled()) {
+      const resolved = bindingFromSession(sessionId);
+      if (!resolved.ok) return [];
+      binding = resolved.binding;
+    }
     const actor = `agent:${sessionId}`;
     const grants = db.prepare("SELECT * FROM grants WHERE subject_id=? AND status='active' ORDER BY issued_at,id").all(actor)
       .filter((grant) => !grant.expires_at || Date.parse(grant.expires_at) > nowMs());
     const eligible = [];
     for (const grant of grants) {
+      if (binding) {
+        if (grant.scope_id !== binding.workspaceId) continue;
+        if (!grantMatchesBinding(grant, binding)) continue;
+      }
       const p = policy(grant.scope_id);
       if (!p.contextEnabled) continue;
       if (!store.grantAction(grant, 'context', p.contextPurpose)) continue;
-      eligible.push({ grant, policy: p });
+      eligible.push({ grant, policy: p, binding });
     }
     return eligible;
   }
@@ -1272,6 +1413,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
 
   return {
     schemaVersion: store.meta('h416_schema_version'),
+    agentGateEnabled: gateEnabled, authorizeAgent, ownsMemory: memoryOwnedBy, bindGrant,
     policy, setPolicy, detail, setProtection, setEventTime, setEmotionTags, setWeightMapping,
     onConfirmed, proposeCandidate, autonomousReinforce, onHeartbeatOpportunity,
     recallMemory, contextForSession, hasContextCandidate,

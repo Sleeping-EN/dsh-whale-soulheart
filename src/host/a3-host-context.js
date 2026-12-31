@@ -118,7 +118,7 @@ export function createA3HostContext({ statePath } = {}) {
    */
   function issueActivation({
     configIdentity, ledgerIdentity: boundLedgerIdentity, sessionId, taskId, configRevision,
-    anchorUtcMs, intervalMinutes, createdAt, mode, policy,
+    anchorUtcMs, intervalMinutes, createdAt, mode, policy, owner,
   }) {
     reload();
     const activationId = `a3-activation-${crypto.randomUUID()}`;
@@ -127,6 +127,9 @@ export function createA3HostContext({ statePath } = {}) {
       sessionId, taskId, configRevision, anchorUtcMs, intervalMinutes,
       authorizationVersion: 1, status: 'active', createdAt, updatedAt: createdAt,
       ...(mode === 'dynamic' ? { mode, policy: policy === undefined ? null : JSON.parse(JSON.stringify(policy)) } : {}),
+      ...(owner && typeof owner.ownerId === 'string' && owner.ownerId
+        ? { owner: { ownerId: owner.ownerId, channelRevision: Number.isInteger(owner.channelRevision) ? owner.channelRevision : null } }
+        : {}),
     };
     state.activations[activationId] = record;
     save(state);

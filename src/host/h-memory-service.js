@@ -23,7 +23,7 @@ function scopeIdOf(scope) {
     ? scope.workspaceId : null;
 }
 
-export function createHMemoryService({ dataDir, now = () => Date.now(), capacity = 5000, reinforcementPolicy = {}, openStore = openHMemoryStore } = {}) {
+export function createHMemoryService({ dataDir, now = () => Date.now(), capacity = 5000, reinforcementPolicy = {}, openStore = openHMemoryStore, resolveBinding = null } = {}) {
   let store = null;
   let unavailableCode = null;
   const legacyPreviews = new Map();
@@ -67,7 +67,7 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
       try { listener(event); } catch { /* consumers must not break H writes */ }
     }
   }
-  const h416 = store ? createHMemory416({ store, now, onChange: (event) => emitChange(event) }) : null;
+  const h416 = store ? createHMemory416({ store, now, onChange: (event) => emitChange(event), resolveBinding }) : null;
   function derivedDependents(memoryId) {
     try { return store.listDerivedMemories(memoryId); } catch { return []; }
   }
@@ -393,8 +393,31 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
   function grant(scope, input = {}) {
     const missing = requireStore(); if (missing) return missing;
     const workspaceId = scopeIdOf(scope); if (!workspaceId) return fail('h-scope-required');
-    return store.addGrant({ scopeId: workspaceId, actor: workspaceId, subjectId: input.subjectId,
+    let binding = null;
+    if (typeof resolveBinding === 'function' && typeof input.subjectId === 'string' && input.subjectId.startsWith('agent:')) {
+      const sessionId = input.subjectId.slice('agent:'.length);
+      let resolved;
+      try { resolved = resolveBinding(sessionId); } catch { resolved = null; }
+      if (!resolved || resolved.ok !== true) return fail(resolved?.code ?? 'owner-unresolved');
+      const b = resolved.binding ?? resolved;
+      if (!b || typeof b.ownerId !== 'string' || !b.ownerId || typeof b.workspaceId !== 'string'
+        || typeof b.sessionId !== 'string' || b.sessionId !== sessionId || typeof b.channelKey !== 'string' || !b.channelKey) {
+        return fail('owner-binding-invalid');
+      }
+      if (b.workspaceId !== workspaceId) return fail('workspace-mismatch');
+      if (!Number.isInteger(b.channelRevision)) return fail('binding-generation-required');
+      binding = {
+        ownerId: b.ownerId, workspaceId: b.workspaceId, sessionId: b.sessionId,
+        channelKey: b.channelKey, channelId: b.channelId ?? null, channelRevision: b.channelRevision,
+      };
+    }
+    const result = store.addGrant({ scopeId: workspaceId, actor: workspaceId, subjectId: input.subjectId,
       actions: input.actions, purposes: input.purposes ?? ['*'], expiresAt: input.expiresAt ?? null, note: input.note ?? null });
+    if (!result.ok || !binding) return result;
+    const bound = h416?.bindGrant?.(result.grantId, binding);
+    if (bound?.ok) return result;
+    try { store.revokeGrant({ grantId: result.grantId, actor: workspaceId }); } catch { /* invalidate the unusable grant */ }
+    return bound ?? fail('grant-binding-unavailable');
   }
   function revokeGrant(scope, grantId) {
     const missing = requireStore(); if (missing) return missing;
@@ -1234,6 +1257,19 @@ export function createHMemoryService({ dataDir, now = () => Date.now(), capacity
     try {
       rows = store.db.prepare("SELECT * FROM memories WHERE scope_id=? AND status='active' AND archived_at IS NULL ORDER BY updated_at DESC, id DESC").all(workspaceId);
     } catch { return fail('h-continuity-read-failed'); }
+    // 4.19: with per-individual ownership enabled, a continuity read without an
+    // owner only sees unassigned (owner-review) records. A fish-scoped read
+    // must name its owner; unknown/other-owner rows never enter the baseline.
+    try {
+      if (h416 && typeof h416.agentGateEnabled === 'function' && h416.agentGateEnabled()) {
+        const ownerId = typeof scope?.ownerId === 'string' && scope.ownerId ? scope.ownerId : null;
+        rows = rows.filter((row) => {
+          if (ownerId) return h416.ownsMemory(row.id, { workspaceId, ownerId });
+          const owned = store.db.prepare('SELECT 1 AS n FROM h419_memory_ownership WHERE memory_id=? AND workspace_id=?').get(row.id, workspaceId);
+          return !owned;
+        });
+      }
+    } catch { return fail('h-continuity-ownership-read-failed'); }
     const versionQuery = store.db.prepare('SELECT COALESCE(MAX(version_no),0) AS n FROM memory_versions WHERE memory_id=?');
     const markQuery = store.db.prepare('SELECT mark FROM memory_marks WHERE memory_id=? AND revoked_at IS NULL');
     const items = [];

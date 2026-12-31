@@ -238,6 +238,29 @@ CREATE TABLE IF NOT EXISTS h416_archive_imports (
   counts_json TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 0
 );
+-- 4.19: additive per-individual ownership. Existing rows without an ownership
+-- row stay unassigned for explicit owner review; nothing is backfilled.
+CREATE TABLE IF NOT EXISTS h419_memory_ownership (
+  memory_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  source_conversation_json TEXT,
+  source_audience_json TEXT,
+  assigned_at TEXT NOT NULL,
+  assigned_by TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h419_ownership_owner ON h419_memory_ownership(workspace_id, owner_id);
+CREATE TABLE IF NOT EXISTS h419_grant_binding (
+  grant_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  channel_key TEXT NOT NULL,
+  channel_id TEXT,
+  channel_revision INTEGER NOT NULL,
+  bound_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_h419_grant_binding_owner ON h419_grant_binding(workspace_id, owner_id);
 `;
 
 export function ensureHMemory416Schema(db) {
@@ -266,4 +289,5 @@ export function purgeHMemory416ForMemory(db, memoryId, deletedAt = new Date().to
   db.prepare('DELETE FROM h416_understandings WHERE target_memory_id=? OR basis_json LIKE ?').run(memoryId, `%"${memoryId}"%`);
   db.prepare('DELETE FROM h416_conflicts WHERE memory_a_id=? OR memory_b_id=?').run(memoryId, memoryId);
   db.prepare('DELETE FROM h416_takeover_baseline WHERE memory_id=?').run(memoryId);
+  db.prepare('DELETE FROM h419_memory_ownership WHERE memory_id=?').run(memoryId);
 }

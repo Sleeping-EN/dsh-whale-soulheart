@@ -248,12 +248,21 @@ export function validateAgentEvent(value, ledgerEpoch = null) {
   return issues.length ? { ok: false, issues } : { ok: true };
 }
 
-export function validateAgentLedger(value, workspace = null) {
+export function validateAgentLedger(value, workspace = null, ownerId = null) {
   if (!isRecord(value)) return { ok: false, code: 'invalid-agent-ledger', issues: ['ledger must be an object'] };
   if (value.schema_version !== C_MOOD_SCHEMA_VERSION) return { ok: false, code: 'incompatible-version', issues: ['unsupported schema_version'] };
   const issues = [];
   if (value.kind !== C_AGENT_LEDGER_KIND) issues.push('kind must be c-agent-state');
   if (value.subject !== 'agent') issues.push('subject must be agent');
+  if (ownerId !== null && ownerId !== undefined) {
+    if (!isRecord(value.owner) || value.owner.kind !== 'individual' || value.owner.id !== ownerId) {
+      issues.push('ledger is bound to another individual');
+    }
+  } else if (value.owner !== undefined) {
+    // A per-individual ledger copied into the legacy workspace path must not
+    // become a shared Agent ledger again.
+    issues.push('per-individual ledger cannot be read without its owner');
+  }
   const ws = validateWorkspaceBinding(value.workspace);
   if (!ws.ok) issues.push(...ws.issues);
   if (workspace && ws.ok) {
@@ -280,11 +289,12 @@ export function validateAgentLedger(value, workspace = null) {
   return issues.length ? { ok: false, code: 'invalid-agent-ledger', issues } : { ok: true };
 }
 
-export function emptyAgentLedger(workspace) {
+export function emptyAgentLedger(workspace, ownerId = null) {
   return {
     schema_version: C_MOOD_SCHEMA_VERSION,
     kind: C_AGENT_LEDGER_KIND,
     subject: 'agent',
+    ...(ownerId ? { owner: { kind: 'individual', id: ownerId } } : {}),
     workspace: { id: workspace.id, root: workspace.root },
     enabled: false,
     settings: cloneJson(C_DEFAULT_AGENT_SETTINGS),

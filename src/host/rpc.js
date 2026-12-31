@@ -257,49 +257,89 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 return await mood.workspaces.defaultWorkspace();
               };
               const moodFailure = (code) => ({ ok: false, code });
+              const moodOwnersOf = async (workspaceId) => {
+                if (typeof mood.ownersForWorkspace !== 'function') return [];
+                try {
+                  const listed = await mood.ownersForWorkspace(workspaceId);
+                  return Array.isArray(listed?.owners) ? listed.owners : [];
+                } catch { return []; }
+              };
+              const moodOwner = async (payload, workspace, { fallbackFirst = false } = {}) => {
+                const explicit = typeof payload?.ownerId === 'string' && payload.ownerId ? payload.ownerId : null;
+                if (!explicit) {
+                  if (!fallbackFirst) return { ok: true, ownerId: null };
+                  const owners = await moodOwnersOf(workspace.id);
+                  return { ok: true, ownerId: owners[0]?.individualId ?? null };
+                }
+                const owners = await moodOwnersOf(workspace.id);
+                if (owners.length === 0) return moodFailure('owner-invalid');
+                if (!owners.some((owner) => owner.individualId === explicit)) return moodFailure('owner-invalid');
+                return { ok: true, ownerId: explicit };
+              };
               handlers['mood.overview'] = async () => {
-                const workspaces = (await mood.workspaces.list()).map((workspace) => ({
-                  id: workspace.id, root: workspace.root, title: workspace.title ?? null,
-                }));
+                const listedWorkspaces = await mood.workspaces.list();
+                const workspaces = [];
+                for (const workspace of listedWorkspaces) {
+                  workspaces.push({
+                    id: workspace.id, root: workspace.root, title: workspace.title ?? null,
+                    owners: await moodOwnersOf(workspace.id),
+                  });
+                }
                 const fallback = await mood.workspaces.defaultWorkspace();
+                const fallbackOwner = fallback ? (await moodOwner({}, fallback, { fallbackFirst: true })).ownerId ?? null : null;
                 return {
                   ok: true, workspaces, defaultWorkspaceId: fallback?.id ?? null,
-                  view: fallback ? await mood.service.view(fallback) : null,
+                  ...(fallback ? { defaultOwnerId: fallbackOwner } : {}),
+                  view: fallback ? await mood.service.view(fallback, { ownerId: fallbackOwner }) : null,
                 };
               };
               handlers['mood.view'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
-                return await mood.service.view(workspace);
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                return await mood.service.view(workspace, { ownerId: owner.ownerId });
               };
               handlers['mood.preview'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
-                return await mood.service.previewAction(workspace, payload.action, payload.input ?? {}, { entry: 'dashboard', actor: 'user' });
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                return await mood.service.previewAction(workspace, payload.action, payload.input ?? {}, {
+                  entry: 'dashboard', actor: 'user', ownerId: owner.ownerId,
+                });
               };
               handlers['mood.apply'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
                 return await mood.service.applyPlanFromDashboard(payload.planId, {
-                  workspace, confirmationToken: payload.confirmationToken,
+                  workspace, confirmationToken: payload.confirmationToken, ownerId: owner.ownerId,
                 });
               };
               handlers['mood.purgeApply'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
                 return await mood.service.applyPlanFromDashboard(payload.planId, {
-                  workspace, confirmationToken: payload.confirmationToken, hardDelete: true,
+                  workspace, confirmationToken: payload.confirmationToken, hardDelete: true, ownerId: owner.ownerId,
                 });
               };
               handlers['mood.cancel'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
-                return mood.service.cancelPlan(payload.planId, workspace);
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                return mood.service.cancelPlan(payload.planId, workspace, owner.ownerId);
               };
               handlers['mood.backups'] = async (payload) => {
                 const workspace = await moodWorkspace(payload);
                 if (!workspace) return moodFailure('workspace-unavailable');
-                return await mood.service.listBackups(workspace);
+                const owner = await moodOwner(payload, workspace);
+                if (!owner.ok) return owner;
+                return await mood.service.listBackups(workspace, owner.ownerId);
               };
             }
             if (persona) {
@@ -367,7 +407,12 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
             if (fDiary) {
               const resolveScope = async (payload) => {
                 if (typeof diaryScope !== 'function') return { ok: false, code: 'diary-scope-unavailable' };
-                return await diaryScope(payload ?? {});
+                const resolved = await diaryScope(payload ?? {});
+                if (!resolved?.ok || !resolved.scope) return resolved;
+                // Dashboard RPC is owner management: it may review legacy and
+                // owner-tagged rows for the addressed session. Agent tools never
+                // use this path and remain limited to the current fish.
+                return { ...resolved, scope: { ...resolved.scope, ownerReview: true } };
               };
               handlers['diary.view'] = async (payload) => {
                 const scope = await resolveScope(payload); if (!scope.ok) return scope;

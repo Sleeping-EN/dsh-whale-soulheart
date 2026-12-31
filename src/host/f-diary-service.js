@@ -16,6 +16,7 @@ export const F_DIARY_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const F_DIARY_PERSPECTIVES = Object.freeze(['fact', 'observation', 'inference', 'feeling']);
 export const F_DIARY_SOURCE_KINDS = Object.freeze(['manual', 'timed', 'autonomous', 'review', 'import', 'migration']);
 export const F_DIARY_SOURCE_STATUSES = Object.freeze(['fresh', 'corrected', 'deleted', 'unavailable', 'unknown']);
+export const F_DIARY_OWNER_ID = /^fish_[a-f0-9]{16,32}$/;
 export const F_DIARY_LIMITS = Object.freeze({
   bodyMax: 20000, workspaceMax: 200, sessionMax: 200,
   sourceRefsMax: 16, sourceRefIdMax: 200, sourceRefKindMax: 32, sourceRefTokenMax: 256, sourceRefHashMax: 128,
@@ -129,6 +130,7 @@ function publicEntry(entry, statusFor = null) {
     id: entry.id, kind: entry.kind, author: entry.author,
     createdAt: entry.createdAt, updatedAt: entry.updatedAt, occurredAt: entry.occurredAt,
     workspaceId: entry.workspaceId, sessionId: entry.sessionId,
+    ...(entry.ownerId !== undefined ? { ownerId: entry.ownerId } : {}),
     source: entry.source, perspective: entry.perspective, body: entry.body,
     audience: entry.audience, audienceState: entry.audienceState,
     parentId: entry.parentId ?? null, derivedFrom: entry.derivedFrom ?? [],
@@ -207,7 +209,7 @@ function descendantClosure(entries, seedIds) {
  */
 export function createFDiaryService({
   statePath, now = () => Date.now(), allowAutonomousWrite = null, checkSourceFreshness = null,
-  verifyPreviewScope = null,
+  verifyPreviewScope = null, ownerIsolation = false,
 } = {}) {
   if (typeof statePath !== 'string' || !statePath) throw new Error('createFDiaryService requires statePath');
   const absolute = path.resolve(statePath);
@@ -263,17 +265,36 @@ export function createFDiaryService({
     state = next;
   }
   function sameRevocation(left, right) {
-    return left.workspaceId === right.workspaceId && left.sessionId === right.sessionId && left.audience === right.audience;
+    if (!(left.workspaceId === right.workspaceId && left.sessionId === right.sessionId && left.audience === right.audience)) return false;
+    if (!ownerIsolation) return true;
+    const leftOwned = Object.prototype.hasOwnProperty.call(left, 'ownerId');
+    const rightOwned = Object.prototype.hasOwnProperty.call(right, 'ownerId');
+    if (leftOwned && rightOwned) return (left.ownerId ?? null) === (right.ownerId ?? null);
+    return true;
   }
   function effectiveRevoked(scope) {
     const revoked = new Set(Array.isArray(state.revokedAudiences) ? state.revokedAudiences : []);
     for (const item of [...(state.revocations ?? []), ...protectedRevocations]) {
-      if (item.workspaceId === scope.workspaceId && item.sessionId === scope.sessionId) revoked.add(item.audience);
+      if (item.workspaceId !== scope.workspaceId || item.sessionId !== scope.sessionId) continue;
+      if (ownerIsolation && Object.prototype.hasOwnProperty.call(item, 'ownerId')
+        && (item.ownerId ?? null) !== (scope.ownerId ?? null)) continue;
+      revoked.add(item.audience);
     }
     return [...revoked];
   }
+  function reviewInScope(review, scope) {
+    if (!(review.workspaceId === scope.workspaceId && review.sessionId === scope.sessionId
+      && review.contextAudience === scope.contextAudience)) return false;
+    if (!ownerIsolation || scope.ownerReview === true) return true;
+    if (typeof scope.ownerId === 'string' && scope.ownerId.length > 0) return (review.ownerId ?? null) === scope.ownerId;
+    // Legacy owner-managed timed reviews (no fish attribution) remain usable by
+    // the G reminder owner path; they are never attributed to any fish.
+    return (review.ownerId ?? null) === null;
+  }
   function inScope(entry, scope) {
-    return entry?.workspaceId === scope.workspaceId && entry?.sessionId === scope.sessionId;
+    if (!(entry?.workspaceId === scope.workspaceId && entry?.sessionId === scope.sessionId)) return false;
+    if (!ownerIsolation || scope?.ownerReview === true) return true;
+    return typeof scope?.ownerId === 'string' && scope.ownerId.length > 0 && entry?.ownerId === scope.ownerId;
   }
   function closureForScope(scope) {
     const revoked = effectiveRevoked(scope);
@@ -312,7 +333,18 @@ export function createFDiaryService({
     const audience = audiencesFor(input); if (!audience.ok) return audience;
     const workspace = checkedText(input.workspaceId, F_DIARY_LIMITS.workspaceMax, 'workspace-required'); if (!workspace.ok) return workspace;
     const session = checkedText(input.sessionId, F_DIARY_LIMITS.sessionMax, 'session-required'); if (!session.ok) return session;
-    return { ok: true, scope: { workspaceId: workspace.text, sessionId: session.text, contextAudience: audience.audiences[0] } };
+    const scope = { workspaceId: workspace.text, sessionId: session.text, contextAudience: audience.audiences[0] };
+    if (ownerIsolation) {
+      const rawOwner = input.ownerId;
+      if (rawOwner !== undefined && rawOwner !== null && rawOwner !== '') {
+        if (typeof rawOwner !== 'string' || !F_DIARY_OWNER_ID.test(rawOwner)) return fail('invalid-owner');
+        scope.ownerId = rawOwner;
+      } else {
+        scope.ownerId = null;
+      }
+      scope.ownerReview = input.ownerReview === true;
+    }
+    return { ok: true, scope };
   }
   function visibleEntries(scope) {
     const { revoked, hidden } = closureForScope(scope);
@@ -331,6 +363,14 @@ export function createFDiaryService({
     const session = typeof input.sessionId === 'string' && input.sessionId.trim()
       ? { ok: true, text: input.sessionId.trim() } : { ok: false, code: 'session-required' };
     if (!session.ok) return session;
+    let ownerId = null;
+    if (ownerIsolation) {
+      const rawOwner = input.ownerId;
+      if (rawOwner !== undefined && rawOwner !== null && rawOwner !== '') {
+        if (typeof rawOwner !== 'string' || !F_DIARY_OWNER_ID.test(rawOwner)) return fail('invalid-owner');
+        ownerId = rawOwner;
+      }
+    }
     if (!F_DIARY_PERSPECTIVES.includes(input.perspective)) return fail('invalid-perspective');
     if (typeof input.body !== 'string' || !input.body.trim() || input.body.length > F_DIARY_LIMITS.bodyMax) return fail('invalid-body');
     const author = input.author === 'agent' ? 'agent' : input.author === 'user' ? 'user' : null;
@@ -350,7 +390,11 @@ export function createFDiaryService({
       if (!explicit.audiences.includes(ctx.audiences[0])) return fail('audience-denied');
       allowed = explicit.audiences;
     }
-    return { ok: true, draft: { contextAudience: ctx.audiences[0], workspaceId: workspace.text, sessionId: session.text, author, perspective: input.perspective, body: input.body, occurredAt, sourceKind, audience: allowed, sourceRefs: refs.refs } };
+    return { ok: true, draft: {
+      contextAudience: ctx.audiences[0], workspaceId: workspace.text, sessionId: session.text,
+      author, perspective: input.perspective, body: input.body, occurredAt, sourceKind, audience: allowed, sourceRefs: refs.refs,
+      ...(ownerIsolation ? { ownerId } : {}),
+    } };
   }
 
   function buildAdd(input) {
@@ -359,6 +403,7 @@ export function createFDiaryService({
     const entry = {
       id: id('fd'), kind: 'diary', author: d.author, createdAt: iso, updatedAt: iso,
       occurredAt: d.occurredAt, workspaceId: d.workspaceId, sessionId: d.sessionId, source: { kind: d.sourceKind },
+      ...(ownerIsolation ? { ownerId: d.ownerId ?? null } : {}),
       perspective: d.perspective, body: d.body, audience: d.audience, audienceState: 'verified',
       parentId: null, derivedFrom: [], revision: 1,
       revisions: [{ revision: 1, at: iso, body: d.body, perspective: d.perspective, author: d.author, source: { kind: d.sourceKind }, audience: d.audience }],
@@ -411,6 +456,7 @@ export function createFDiaryService({
       id: id('fd'), kind: 'reflection', author: input.author === 'agent' ? 'agent' : 'user', createdAt: iso, updatedAt: iso,
       occurredAt: validTime(input.occurredAt) ? input.occurredAt : iso, workspaceId: parent.workspaceId,
       sessionId: parent.sessionId, source: { kind: F_DIARY_SOURCE_KINDS.includes(input.sourceKind) ? input.sourceKind : 'manual' },
+      ...(ownerIsolation ? { ownerId: parent.ownerId ?? null } : {}),
       perspective: input.perspective, body: input.body, audience: allowed, audienceState: 'verified',
       parentId: parent.id, derivedFrom: [parent.id], revision: 1,
       revisions: [{ revision: 1, at: iso, body: input.body, perspective: input.perspective, author: input.author === 'agent' ? 'agent' : 'user', source: { kind: 'manual' }, audience: allowed }],
@@ -440,6 +486,7 @@ export function createFDiaryService({
     const plan = {
       id: id('fdrv'), kind: 'timed-review', dueAtUtcMs, createdAtUtcMs: clock(),
       workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience,
+      ...(ownerIsolation ? { ownerId: ctx.scope.ownerId ?? null } : {}),
     };
     return { ok: true, plan, summary: '预约定时回顾（单列授权；到点只提醒，不自动写，不调用模型）' };
   }
@@ -452,6 +499,9 @@ export function createFDiaryService({
     if (!isRecord(backup) || backup.format !== 'soulheart-f-diary-backup' || backup.version !== 1 || !Array.isArray(backup.entries)) return fail('invalid-backup');
     if (backup.workspaceId !== scope.workspaceId || backup.sessionId !== scope.sessionId || backup.contextAudience !== scope.contextAudience) {
       return fail('backup-scope-mismatch');
+    }
+    if (ownerIsolation && scope.ownerReview !== true && (backup.ownerId ?? null) !== (scope.ownerId ?? null)) {
+      return fail('backup-owner-mismatch');
     }
     const revoked = effectiveRevoked(scope);
     const localVisible = new Map(visibleEntries(scope).map((entry) => [entry.id, entry]));
@@ -471,6 +521,7 @@ export function createFDiaryService({
       if ((backupIds.get(entry.id) ?? 0) > 1) { reject(entry, 'duplicate-backup-id'); continue; }
       if (entry.audienceState !== 'verified') { reject(entry, 'not-verified'); continue; }
       if (entry.workspaceId !== scope.workspaceId || entry.sessionId !== scope.sessionId) { reject(entry, 'scope-mismatch'); continue; }
+      if (ownerIsolation && scope.ownerReview !== true && (entry.ownerId ?? null) !== (scope.ownerId ?? null)) { reject(entry, 'owner-mismatch'); continue; }
       if (!audienceAllows(entry.audience, scope.contextAudience)) { reject(entry, 'audience-not-visible-here'); continue; }
       if (deleted.has(entry.id)) { reject(entry, 'deleted-tombstone'); continue; }
       if (entry.audience.some((audience) => revoked.includes(audience))) { reject(entry, 'audience-revoked'); continue; }
@@ -633,8 +684,7 @@ export function createFDiaryService({
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const entries = visibleEntries(ctx.scope).map((entry) => publicEntry(entry, (item) => sourceStatusFor(item, ctx.scope)));
     const quarantinedCount = quarantinedCountFor(ctx.scope);
-    const mine = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
-      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience);
+    const mine = state.timedReviews.filter((review) => reviewInScope(review, ctx.scope));
     const dueReviewCount = mine.filter((review) => review.dueAtUtcMs <= clock()).length;
     const nextTimedReviewAtUtcMs = mine.reduce((best, review) => !Number.isFinite(best) || review.dueAtUtcMs < best ? review.dueAtUtcMs : best, NaN);
     return { ok: true, revision: state.revision, contextAudience: ctx.scope.contextAudience, workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, entries, quarantinedCount,
@@ -657,8 +707,7 @@ export function createFDiaryService({
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const entries = visibleEntries(ctx.scope);
     const latest = entries.reduce((best, e) => !best || Date.parse(e.occurredAt) > Date.parse(best) ? e.occurredAt : best, null);
-    const dueReviewCount = state.timedReviews.filter((review) => review.workspaceId === ctx.scope.workspaceId
-      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience && review.dueAtUtcMs <= clock()).length;
+    const dueReviewCount = state.timedReviews.filter((review) => reviewInScope(review, ctx.scope) && review.dueAtUtcMs <= clock()).length;
     return { ok: true, count: entries.length, latestOccurredAt: latest, quarantinedCount: quarantinedCountFor(ctx.scope), hiddenCountAvailable: ctx.scope.contextAudience === 'owner', dueReviewCount };
   }
   function exportDiary(input = {}) {
@@ -685,7 +734,10 @@ export function createFDiaryService({
     const normalized = normalizeAudience([input.audience]); if (!normalized.ok) return normalized;
     const target = normalized.audiences[0];
     const scope = ctx.scope;
-    const record = { workspaceId: scope.workspaceId, sessionId: scope.sessionId, audience: target, atUtcMs: clock() };
+    const record = {
+      workspaceId: scope.workspaceId, sessionId: scope.sessionId, audience: target, atUtcMs: clock(),
+      ...(ownerIsolation ? { ownerId: scope.ownerId ?? null } : {}),
+    };
     const next = clone(state);
     if (!next.revocations.some((item) => sameRevocation(item, record))) next.revocations.push(record);
     const scoped = next.entries.filter((entry) => inScope(entry, scope));
@@ -710,8 +762,10 @@ export function createFDiaryService({
     const entries = visibleEntries(ctx.scope).map(clone);
     return { ok: true, format: 'soulheart-f-diary-backup', version: 1, generatedAtUtcMs: clock(),
       workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience,
+      ...(ownerIsolation ? { ownerId: ctx.scope.ownerId ?? null } : {}),
       count: entries.length, backup: { format: 'soulheart-f-diary-backup', version: 1, generatedAtUtcMs: clock(),
-        workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience, entries } };
+        workspaceId: ctx.scope.workspaceId, sessionId: ctx.scope.sessionId, contextAudience: ctx.scope.contextAudience,
+        ...(ownerIsolation ? { ownerId: ctx.scope.ownerId ?? null } : {}), entries } };
   }
 
   function cancelTimedReview(input = {}) {
@@ -720,8 +774,7 @@ export function createFDiaryService({
     if (input.confirm !== true) return fail('confirm-required');
     const next = clone(state);
     const before = next.timedReviews.length;
-    next.timedReviews = next.timedReviews.filter((review) => !(review.workspaceId === ctx.scope.workspaceId
-      && review.sessionId === ctx.scope.sessionId && review.contextAudience === ctx.scope.contextAudience));
+    next.timedReviews = next.timedReviews.filter((review) => !reviewInScope(review, ctx.scope));
     const removedCount = before - next.timedReviews.length;
     next.revision += 1;
     try { save(next); } catch (error) { return fail('diary-persist-failed', String(error?.message ?? error)); }
@@ -733,8 +786,7 @@ export function createFDiaryService({
     const ctx = scopeFor(input); if (!ctx.ok) return ctx;
     const scope = ctx.scope;
     const blocked = effectiveRevoked(scope).includes(scope.contextAudience);
-    const reviews = blocked ? [] : state.timedReviews.filter((review) => review.workspaceId === scope.workspaceId
-      && review.sessionId === scope.sessionId && review.contextAudience === scope.contextAudience)
+    const reviews = blocked ? [] : state.timedReviews.filter((review) => reviewInScope(review, scope))
       .map((review) => ({ id: review.id, dueAtUtcMs: review.dueAtUtcMs, createdAtUtcMs: review.createdAtUtcMs }));
     return { ok: true, blocked, reason: blocked ? 'audience-revoked' : null, reviews };
   }

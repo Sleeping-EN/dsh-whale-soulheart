@@ -1,8 +1,8 @@
 # Soulheart A–J 模块状态
 
-**当前公开稳定版：4.20.0（2026-12-31，已正式发布）；上一正式版：4.19.0。** 本页描述 4.20.0 正式版的实现与边界，并注明 5.0.0 本地候选的说明，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
+**当前公开稳定版：5.0.0（2027-01-01，已正式发布）；上一正式版：4.20.0（2026-12-31）。** 本页描述 5.0.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-**5.0.0 目前是本地候选，尚未正式发布。** 公开稳定版仍为 4.20.0。5.0.0 不改变 A–J 实现阶段与职责；它以 W1–W6 的核实与最小修复为主，重点为确认全新的空白工作区可经预览→确认→重启回读初始化原生 H 主库（不伪造记忆、不自动授予鱼读写/上下文/注入、不迁移数据、不停用旧插件），旧状态、旧资料与外部历史保守保留，既有 H 记忆路径与显式主库、故障接管、恢复语义保持；DSH 兼容范围保持 `^0.4.0-rc.1`（矩阵 5.0.0 记录为 partial）。验证进行中，数字以最终候选回执为准；详见 [5.0.0 Release Notes](5.0/5.0.0-release-notes.md)。
+**5.0.0 已于 2027-01-01 正式发布。** 5.0.0 不改变 A–J 实现阶段与职责；它以 W1–W6 的核实与最小修复为主，重点为确认全新的空白工作区可经预览→确认→重启回读初始化原生 H 主库（不伪造记忆、不自动授予鱼读写/上下文/注入、不迁移数据、不停用旧插件），旧状态、旧资料与外部历史保守保留，既有 H 记忆路径与显式主库、故障接管、恢复语义保持；DSH 兼容范围保持 `^0.4.0-rc.1`（矩阵 5.0.0 记录为 partial）。验证数字以最终正式回执为准；详见 [5.0.0 Release Notes](5.0/5.0.0-release-notes.md)。
 
 **4.19.0 R1 已在 2026-12-31 正式发布。** R1 在初始 4.19 交付的 C/H/F/A 按鱼归属基础上，补齐 R1-01 至 R1-06：成长与连续性、F 自主行为、B 睡眠与梦境、G/G-contact/自主生活、F→G 定时回顾与 H 档案/综合派生，并为 B/F/H 与 G/G-contact/自主生活/自主行为/连续性/A 心跳增加降级屏障。A–J 实现阶段不变。仍待完成：负责人逐记录认领/导入界面、连续性负责人审阅界面、H 离线 CLI 目标 owner 解析器、H 原生主与外部提供者默认行为、Document Mode C Agent 行为、完整 4.20 UI/负责人管理与 5.0。对带 owner 的 R1 数据，4.18 直接回退按模块硬阻断、没有跨鱼暴露，但仍不是安全恢复路径。详见 [4.19.0 Release Notes](4.19/4.19.0-release-notes.md) 与 [4.19.0 验证记录](4.19/4.19.0-verification.md)。
 
@@ -197,8 +197,8 @@ Dashboard 将 **实现、启用、授权、运行** 分开显示，四者是不�
 
 ## 相关文档
 
-- 4.20.0 正式版（当前公开稳定版）：[用户指南](4.20/4.20.0-user-guide.md) · [Release Notes](4.20/4.20.0-release-notes.md) · [验证记录](4.20/4.20.0-verification.md) · [Wiki 源快照](4.20/wiki-scope-and-status.md)
-- 5.0.0 本地候选（尚未正式发布）：[用户指南](5.0/5.0.0-user-guide.md) · [Release Notes](5.0/5.0.0-release-notes.md) · [验证记录](5.0/5.0.0-verification.md) · [勘误](5.0/5.0.0-errata.md) · [Wiki 源快照](5.0/wiki-scope-and-status.md)
+- 5.0.0 正式版（当前公开稳定版）：[用户指南](5.0/5.0.0-user-guide.md) · [Release Notes](5.0/5.0.0-release-notes.md) · [验证记录](5.0/5.0.0-verification.md) · [勘误](5.0/5.0.0-errata.md) · [Wiki 源快照](5.0/wiki-scope-and-status.md)
+- 4.20.0 正式版（上一正式版）：[用户指南](4.20/4.20.0-user-guide.md) · [Release Notes](4.20/4.20.0-release-notes.md) · [验证记录](4.20/4.20.0-verification.md) · [Wiki 源快照](4.20/wiki-scope-and-status.md)
 - 4.19.0 正式版：[用户指南](4.19/4.19.0-user-guide.md) · [Release Notes](4.19/4.19.0-release-notes.md) · [验证记录](4.19/4.19.0-verification.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)
 - 4.18.0 正式版：[用户指南](4.18/4.18.0-user-guide.md) · [Release Notes](4.18/4.18.0-release-notes.md) · [验证记录](4.18/4.18.0-verification.md) · [排障页](4.18/4.18.0-troubleshooting.md) · [Wiki 源快照](4.18/wiki-scope-and-status.md)
 - 4.17.0 正式版：[用户指南](4.17/4.17.0-user-guide.md) · [Release Notes](4.17/4.17.0-release-notes.md) · [验证记录](4.17/4.17.0-verification.md) · [共享与迁移设计说明](4.17/4.17.0-sharing-design.md) · [Wiki 源快照](4.17/wiki-scope-and-status.md)
@@ -207,5 +207,5 @@ Dashboard 将 **实现、启用、授权、运行** 分开显示，四者是不�
 - 4.15.0 正式版：[用户指南](4.15/4.15.0-user-guide.md) · [Release Notes](4.15/4.15.0-release-notes.md) · [验证记录](4.15/4.15.0-verification.md) · [Wiki 源快照](4.15/wiki-scope-and-status.md)
 - 4.14.0 正式版：[用户指南](4.14/4.14.0-user-guide.md) · [Release Notes](4.14/4.14.0-release-notes.md) · [验证记录](4.14/4.14.0-verification.md) · [Wiki 源快照](4.14/wiki-scope-and-status.md)
 - [4.13.0 用户指南](4.13/4.13.0-user-guide.md) · [Release Notes](4.13/4.13.0-release-notes.md) · [验证记录](4.13/4.13.0-verification.md)
-- [当前 Wiki 源快照（5.0.0 本地候选）](5.0/wiki-scope-and-status.md)
+- [当前 Wiki 源快照（5.0.0 正式版；远端尚未同步）](5.0/wiki-scope-and-status.md)
 - 历史资料：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（4.4.1 不改变模块阶段）

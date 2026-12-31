@@ -1,20 +1,20 @@
 # Soulheart 文档导航
 
-**当前公开稳定版：4.20.0（2026-12-31，已正式发布）。** 上一正式版：4.19.0。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.18.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
+**当前公开稳定版：5.0.0（2027-01-01，已正式发布）。** 上一正式版：4.20.0（2026-12-31）。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.19.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
-**5.0.0 候选文档（尚未正式发布）：** [Release Notes](5.0/5.0.0-release-notes.md) · [English](5.0/5.0.0-release-notes.en.md) · [用户指南](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) · [验证记录](5.0/5.0.0-verification.md) · [English](5.0/5.0.0-verification.en.md) · [勘误](5.0/5.0.0-errata.md) · [Wiki 源快照](5.0/wiki-scope-and-status.md)。公开稳定入口仍为 4.20.0；5.0.0 未发布、未推送。
+**5.0.0 当前正式文档：** [Release Notes](5.0/5.0.0-release-notes.md) · [English](5.0/5.0.0-release-notes.en.md) · [用户指南](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) · [验证记录](5.0/5.0.0-verification.md) · [English](5.0/5.0.0-verification.en.md) · [勘误](5.0/5.0.0-errata.md) · [Wiki 源快照](5.0/wiki-scope-and-status.md)。公开稳定入口为 5.0.0；远端 Wiki 尚未同步。
 
-**4.20.0 文档：** [Release Notes](4.20/4.20.0-release-notes.md) · [English](4.20/4.20.0-release-notes.en.md) · [用户指南](4.20/4.20.0-user-guide.md) · [English](4.20/4.20.0-user-guide.en.md) · [验证记录](4.20/4.20.0-verification.md) · [English](4.20/4.20.0-verification.en.md) · [Wiki 源快照](4.20/wiki-scope-and-status.md)。
+**4.20.0 文档（上一正式版）：** [Release Notes](4.20/4.20.0-release-notes.md) · [English](4.20/4.20.0-release-notes.en.md) · [用户指南](4.20/4.20.0-user-guide.md) · [English](4.20/4.20.0-user-guide.en.md) · [验证记录](4.20/4.20.0-verification.md) · [English](4.20/4.20.0-verification.en.md) · [Wiki 源快照](4.20/wiki-scope-and-status.md)。
 
 **4.19.0 文档：** [Release Notes](4.19/4.19.0-release-notes.md) · [English](4.19/4.19.0-release-notes.en.md) · [用户指南](4.19/4.19.0-user-guide.md) · [English](4.19/4.19.0-user-guide.en.md) · [验证记录](4.19/4.19.0-verification.md) · [English](4.19/4.19.0-verification.en.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [English](4.19/4.19.0-troubleshooting.en.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)。
 
 ## 快速开始
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。
-- [4.20.0 用户指南（当前版本）](4.20/4.20.0-user-guide.md) · [English](4.20/4.20.0-user-guide.en.md) — 4.20 的旧资料认领、显式主库选择、对话视角与例外、五问向导、R1 定向修补的界面入口，以及限制与回退。
-- [4.20.0 Release Notes](4.20/4.20.0-release-notes.md) · [English](4.20/4.20.0-release-notes.en.md) · [验证记录](4.20/4.20.0-verification.md) · [English](4.20/4.20.0-verification.en.md) — 本版变化、R1 定向修补、真实 Host 证据与已披露限制。
-- [5.0.0 候选用户指南（尚未正式发布）](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) — 候选试用、空白 H 主库初始化、旧提供者保护、退出与恢复；当前公开稳定仍为 4.20.0。
-- [5.0.0 Release Notes](5.0/5.0.0-release-notes.md) · [English](5.0/5.0.0-release-notes.en.md) · [验证记录](5.0/5.0.0-verification.md) · [English](5.0/5.0.0-verification.en.md) · [勘误](5.0/5.0.0-errata.md) — 5.0 成熟版本地候选的范围、W2 变化、验证模板与 W6 清理记录；数字以最终候选回执为准。
+- [5.0.0 用户指南（当前版本）](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) — 安装、空白 H 主库初始化、旧提供者保护、升级与恢复、已知限制。
+- [5.0.0 Release Notes](5.0/5.0.0-release-notes.md) · [English](5.0/5.0.0-release-notes.en.md) · [验证记录](5.0/5.0.0-verification.md) · [English](5.0/5.0.0-verification.en.md) · [勘误](5.0/5.0.0-errata.md) — 5.0 正式版范围、W2 变化、验证记录与 W6 清理记录；数字以最终正式回执为准。
+- [4.20.0 用户指南（上一正式版）](4.20/4.20.0-user-guide.md) · [English](4.20/4.20.0-user-guide.en.md) — 上一版的旧资料认领、显式主库选择、对话视角与例外、五问向导、R1 定向修补的界面入口，以及限制与回退。
+- [4.20.0 Release Notes](4.20/4.20.0-release-notes.md) · [English](4.20/4.20.0-release-notes.en.md) · [验证记录](4.20/4.20.0-verification.md) · [English](4.20/4.20.0-verification.en.md) — 4.20 上一正式版的变化、R1 定向修补、真实 Host 证据与已披露限制。
 - [4.16.0 迁出指南](4.16/4.16.0-exit-guide.md) · [English](4.16/4.16.0-exit-guide.en.md) — Q600/P000 开放档案格式、离线读取、干净目录重建和差异对账。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md) — 已声明版本、实测范围与平台边界。
 - [A–J 模块状态](a-h-module-status.md) — 实现阶段、真实授权、入口、默认值与限制。
@@ -36,7 +36,7 @@
 - [贡献指南](../CONTRIBUTING.md) — 提交、隐私与检查要求。
 - [README 维护规范](maintenance/readme-style.md) — 双语首页、版本入口、稳定版绑定与图片规则。
 - [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)
-- [Wiki 源快照（5.0.0 候选，尚未同步）](5.0/wiki-scope-and-status.md)、[4.20.0](4.20/wiki-scope-and-status.md) — 5.0.0 本地候选的 Wiki 源稿（按当前授权，远端 Wiki 尚未同步）与 4.20.0 的 Wiki 同步源稿；[4.19.0 快照](4.19/wiki-scope-and-status.md)、[4.18.0 快照](4.18/wiki-scope-and-status.md)、[4.17.0 快照](4.17/wiki-scope-and-status.md) 与更早公开快照保留为历史来源。
+- [Wiki 源快照（5.0.0，当前版本；远端尚未同步）](5.0/wiki-scope-and-status.md)、[4.20.0](4.20/wiki-scope-and-status.md) — 5.0.0 的 Wiki 源稿（按当前授权，远端 Wiki 尚未同步）与 4.20.0 的 Wiki 历史源稿；[4.19.0 快照](4.19/wiki-scope-and-status.md)、[4.18.0 快照](4.18/wiki-scope-and-status.md)、[4.17.0 快照](4.17/wiki-scope-and-status.md) 与更早公开快照保留为历史来源。
 - 历史证据保留在仓库的 `docs/evidence/`，不随安装包分发。
 
 ## 历史版本

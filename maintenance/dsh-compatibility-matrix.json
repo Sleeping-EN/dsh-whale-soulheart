@@ -6,8 +6,8 @@
   "candidate": {
     "soulheartVersion": "5.0.0",
     "enginesDsh": "^0.4.0-rc.1",
-    "status": "candidate",
-    "note": "5.0.0 本地候选，尚未正式发布。公开稳定版仍为 4.20.0（2026-12-31 已正式发布）。候选以 W1–W6 核实与最小修复为主，重点为确认全新的空白工作区经预览→确认→重启回读初始化原生 H 主库（不伪造记忆、不自动授予鱼读写/上下文/注入、不迁移数据、不停用旧插件），旧状态、旧资料与外部历史保守保留；既有 H 记忆与显式主库、故障接管、恢复语义保持；不新增 K 模块、第二调度器、第二套存储、跨鱼共享、个体合并拆分、多计划并行或新模型平台。DSH 兼容范围保持 ^0.4.0-rc.1，0.4.0-rc.1/0.4.0-rc.2 的 5.0.0 记录为 partial（候选阶段，Windows x64 隔离 Web/CLI 子集）；0.4.1-alpha.1 的纳入与否按维护规则原文核对并记录。验证进行中，数字与候选包身份/SHA-256 以最终候选回执与 docs/5.0/5.0.0-verification.md 为准，本记录不预写通过数。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。"
+    "status": "released",
+    "note": "5.0.0 已正式发布（2027-01-01）。当前公开稳定版为 5.0.0，上一正式版为 4.20.0（2026-12-31 已正式发布）。5.0.0 以 W1–W6 核实与最小修复为主，重点为确认全新的空白工作区经预览→确认→重启回读初始化原生 H 主库（不伪造记忆、不自动授予鱼读写/上下文/注入、不迁移数据、不停用旧插件），旧状态、旧资料与外部历史保守保留；既有 H 记忆与显式主库、故障接管、恢复语义保持；不新增 K 模块、第二调度器、第二套存储、跨鱼共享、个体合并拆分、多计划并行或新模型平台。DSH 兼容范围保持 ^0.4.0-rc.1，0.4.0-rc.1/0.4.0-rc.2 的 5.0.0 记录为 partial（Windows x64 隔离 Web/CLI 子集）；0.4.1-alpha.1 的纳入与否按维护规则原文核对并记录。Q618 部分通过、继续待验证、P000 未解除；项目负责人晟恩 2027-01-01 批准给予本次 5.0.0 发布豁免，后续继续验证，不虚报通过。验证数字与正式包身份/SHA-256 以最终正式回执与 docs/5.0/5.0.0-verification.md 为准，本记录不预写通过数。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -285,7 +285,7 @@
         "docs/5.0/5.0.0-verification.md"
       ],
       "limitations": [
-        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and candidate package SHA-256 are recorded in the final candidate receipt and the verification record; pending final receipt.",
+        "Released 5.0.0 partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and official package SHA-256 are recorded in the final formal receipt and the verification record; see the out-of-package final formal receipt.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
@@ -319,7 +319,7 @@
         "docs/5.0/5.0.0-verification.md"
       ],
       "limitations": [
-        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and candidate package SHA-256 are recorded in the final candidate receipt and the verification record; pending final receipt.",
+        "Released 5.0.0 partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and official package SHA-256 are recorded in the final formal receipt and the verification record; see the out-of-package final formal receipt.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified",

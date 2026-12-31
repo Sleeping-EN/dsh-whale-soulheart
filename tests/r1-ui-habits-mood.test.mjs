@@ -18,7 +18,35 @@ const habitsSlice = source.slice(habitsStart, daysStart);
 const daysSlice = source.slice(daysStart, daysEnd);
 const moodSlice = source.slice(moodStart, startPanel);
 
-function makeHarness(callImplementation) {
+// U11: fixed instant at which Asia/Shanghai is already 2027-01-01 while UTC is still 2026-12-31.
+const CROSS_YEAR_INSTANT_UTC_MS = Date.parse('2026-12-31T16:30:00.000Z');
+
+function fixedClockDate(nowMs) {
+  return class FixedDate extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(nowMs);
+      else super(...args);
+    }
+    static now() { return nowMs; }
+  };
+}
+
+function fixedZoneIntl(defaultTimeZone) {
+  if (!defaultTimeZone) return Intl;
+  const RealDateTimeFormat = Intl.DateTimeFormat;
+  return new Proxy(Intl, {
+    get(target, property, receiver) {
+      if (property !== 'DateTimeFormat') return Reflect.get(target, property, receiver);
+      return function DateTimeFormat(locales, options) {
+        const resolved = { ...(options || {}) };
+        if (!resolved.timeZone) resolved.timeZone = defaultTimeZone;
+        return new RealDateTimeFormat(locales, resolved);
+      };
+    },
+  });
+}
+
+function makeHarness(callImplementation, options = {}) {
   let script = source;
   const marker = 'return plugin;';
   const last = script.lastIndexOf(marker);
@@ -55,7 +83,10 @@ function makeHarness(callImplementation) {
   };
   const sandbox = {
     window: { __ModuleLoader__: { load(value) { definition = value; } } },
-    console, setTimeout, clearTimeout, Intl, Date, Math, JSON, URL, Promise, structuredClone,
+    console, setTimeout, clearTimeout,
+    Intl: fixedZoneIntl(options.defaultTimeZone),
+    Date: typeof options.now === 'number' ? fixedClockDate(options.now) : Date,
+    Math, JSON, URL, Promise, structuredClone,
   };
   vm.runInNewContext(script, sandbox, { filename: 'client-r1-habits-mood-smoke.js' });
   assert.ok(definition && typeof definition.factory === 'function');
@@ -226,7 +257,7 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
     if (method === 'habit.cancelPreview') return { ok: true, cancelled: true };
     return { ok: true };
   };
-  const harness = makeHarness(call);
+  const harness = makeHarness(call, { now: CROSS_YEAR_INSTANT_UTC_MS, defaultTimeZone: 'Asia/Shanghai' });
   const data = {
     consoleContext: { workspaceId: 'ws1', sessionId: 's1' },
     diaryContext: { workspaceId: 'ws1', sessionId: 's1' },
@@ -239,6 +270,7 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
   const props = { lang: 'zh', call, data, onRefresh: async () => { onRefreshCount += 1; } };
   let tree = await harness.render(harness.components.HabitsSection, props);
   assert.ok(harness.findById(tree, 'soulheart-habits').length > 0);
+  assert.equal(harness.findById(tree, 'soulheart-habit-exception-date')[0].props.value, '2027-01-01', 'default exception date must be derived from the fixed clock, not the real runtime date');
   const viewCall = calls.find(([method]) => method === 'habit.view');
   assert.ok(viewCall);
   assert.equal(viewCall[1].workspaceId, 'ws1');
@@ -262,6 +294,7 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
   const todayCall = calls.filter(([method]) => method === 'habit.todayWindows');
   assert.ok(todayCall.some(([, payload]) => payload.date === '2026-12-31' && payload.timeZone === 'Asia/Shanghai'));
   assert.ok(todayCall.some(([, payload]) => payload.date === '2027-01-01'));
+  assert.equal(harness.findById(tree, 'soulheart-habit-exception-date')[0].props.value, '2027-01-01', 'the schedule query date must not overwrite the exception date input');
 
   // Preview and confirm a new habit.
   await harness.invoke(tree, 'soulheart-habit-title', 'onChange', { target: { value: '新的习惯' } });
@@ -281,6 +314,9 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
   assert.ok(onRefreshCount >= 1);
 
   // Clarification-required from a question/hypothesis is shown, not confirmed.
+  // Set the exception date explicitly to a value different from both the fixed default day and the schedule query date, so a date mix-up is detected.
+  await harness.invoke(tree, 'soulheart-habit-exception-date', 'onChange', { target: { value: '2027-01-02' } });
+  tree = await harness.render(harness.components.HabitsSection, props);
   await harness.invoke(tree, 'soulheart-habit-exception-text', 'onChange', { target: { value: '今天休假吗？' } });
   tree = await harness.render(harness.components.HabitsSection, props);
   await harness.invoke(tree, 'soulheart-habit-preview-exception', 'onClick');
@@ -291,7 +327,7 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
   assert.equal(events.includes('add-exception'), false, 'clarification-required must not apply');
   const previewCall = calls.filter(([method]) => method === 'habit.preview').at(-1);
   assert.equal(previewCall[1].action, 'add-exception');
-  assert.equal(previewCall[1].input.date, '2026-12-31');
+  assert.equal(previewCall[1].input.date, '2027-01-02');
   assert.equal(previewCall[1].input.kind, 'leave');
   assert.equal(previewCall[1].input.ownerId, undefined, 'ownerId stays in scope, not in the action input');
 
@@ -312,6 +348,47 @@ test('R1-02 UI smoke (habits): view/today windows + next-day recovery, preview/c
   assert.equal(events.includes('cancel-exception'), false, 'cancelling the preview must not write');
   // No A routine / heartbeat / authorization call anywhere.
   assert.equal(calls.some(([method]) => /^(routine\.|heartbeat\.|authorization\.)/.test(method)), false);
+});
+
+test('R1-02 UI smoke (habits): default-day resolution uses the clock and time zone at the year boundary (Asia/Shanghai vs UTC)', async () => {
+  for (const expected of [
+    { zone: 'Asia/Shanghai', today: '2027-01-01', tomorrow: '2027-01-02' },
+    { zone: 'UTC', today: '2026-12-31', tomorrow: '2027-01-01' },
+  ]) {
+    const calls = [];
+    const call = async (method, payload = {}) => {
+      calls.push([method, payload]);
+      if (method === 'habit.view') {
+        return { ok: true, schemaVersion: 1, revision: 1, workspaceId: payload.workspaceId, ownerId: payload.ownerId, contextAudience: 'owner', habits: [], exceptions: [], capabilities: { scheduler: false, timer: false, autoInject: false, touchesARoutine: false, touchesAAuthorization: false } };
+      }
+      if (method === 'habit.todayWindows') {
+        return { ok: true, revision: 1, date: payload.date, timeZone: payload.timeZone, windows: [], exceptions: [], needsReconfirmation: [], reconfirmationRequired: false };
+      }
+      return { ok: true };
+    };
+    const harness = makeHarness(call, { now: CROSS_YEAR_INSTANT_UTC_MS, defaultTimeZone: expected.zone });
+    const data = {
+      consoleContext: { workspaceId: 'ws1', sessionId: 's1' },
+      diaryContext: { workspaceId: 'ws1', sessionId: 's1' },
+      consoleDirectory: {
+        individuals: [{ individualId: 'fish_a', label: '甲一', shortId: 'aaaaaa', status: 'active' }],
+        channels: [{ workspaceId: 'ws1', sessionId: 's1', individualId: 'fish_a', status: 'active', revision: 1 }],
+      },
+    };
+    const props = { lang: 'zh', call, data, onRefresh: async () => {} };
+    let tree = await harness.render(harness.components.HabitsSection, props);
+    assert.equal(harness.findById(tree, 'soulheart-habit-exception-date')[0].props.value, expected.today, `default exception date must follow ${expected.zone} at the fixed instant`);
+    const initialTodayCalls = calls.filter(([method]) => method === 'habit.todayWindows');
+    assert.ok(initialTodayCalls.some(([, payload]) => payload.date === expected.today && payload.timeZone === expected.zone));
+    assert.ok(initialTodayCalls.some(([, payload]) => payload.date === expected.tomorrow && payload.timeZone === expected.zone));
+    // Refresh with a blank query date: today/tomorrow must still come from the fixed clock and zone.
+    await harness.invoke(tree, 'soulheart-habit-today-refresh', 'onClick');
+    tree = await harness.render(harness.components.HabitsSection, props);
+    const refreshedCalls = calls.filter(([method]) => method === 'habit.todayWindows').slice(initialTodayCalls.length);
+    assert.ok(refreshedCalls.some(([, payload]) => payload.date === expected.today && payload.timeZone === expected.zone));
+    assert.ok(refreshedCalls.some(([, payload]) => payload.date === expected.tomorrow && payload.timeZone === expected.zone));
+    assert.equal(harness.findById(tree, 'soulheart-habit-exception-date')[0].props.value, expected.today);
+  }
 });
 
 test('R1-02 UI (C mood): conversation sharing panel calls conversationView/setConversationSharing, reads back, and avoids "独立账本"', () => {

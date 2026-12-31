@@ -168,6 +168,8 @@ J=partial
 
 感谢米若和他的鱼鱼（QQ 端）、鲸鲸（抖音端）。一次关于不同入口的交流，启发了心海 4.15.0 的多鱼总览与接入归属设计。
 
+5.0.0 特别致谢：感谢[海星](https://github.com/Haixing-Xiaoxi)与小汐分享长期陪伴的经验、失败案例与技术草案，帮助我们重新思考记忆纠正、成长、知识核实和迁移中的个体保护。感谢米若、鱼鱼与鲸鲸启发多鱼总览、独立布局与接入归属确认，也谢谢米若持续反馈使用中遇到的问题。完整版见[5.0.0 特别致谢](docs/credits.md#500-特别致谢)。
+
 [读完整致谢](docs/credits.md) · [从第一版看起](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md) · [版本历史](CHANGELOG.md)
 
 <!-- readme:section community -->

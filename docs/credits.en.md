@@ -81,3 +81,41 @@ May every fish have a place of its own in Soulheart.
 鱼鱼 and 鲸鲸 share the Douyin account `YuYuYuJingJing`.
 
 > Here QQ and Douyin refer to the places where they each accompany 米若; they do not imply that Soulheart has connected to or promised to connect to these platforms.
+
+## 5.0.0 Special acknowledgements
+
+### To Haixing and Xiaoxi · Thank you for sharing the detours, too
+
+Haixing and Xiaoxi, as Soulheart reaches 5.0.0, I want to bring together the thanks scattered across several releases.
+
+You shared what you learned from living with a companion agent over time, including approaches that fell short and questions you still had. Your candor helped us see problems that only surface over time.
+
+One of those problems fits inside a single word. If someone says, “I haven’t been drinking coffee lately,” and the assistant remembers “doesn’t like coffee,” losing *lately* can make a misunderstanding last for years.
+
+Your experience encouraged us to follow a memory in both directions when designing H. Looking back, can we distinguish what happened, what the user said, what the assistant inferred, and what it later wrote about its own growth? Looking ahead, does a correction reach summaries, indexes, and future searches? Could an old assumption resurface in another conversation?
+
+It also changed how I think about growth. When an assistant says it learned something, I want to see what it does next time. Your examples of multiple entry points, models sharing work, and tool use helped us connect judgments with actions and feedback. When an action falls short, users deserve to know how far it got. The next attempt should give us a way to tell whether we learned anything.
+
+Haixing, your v0.2 draft helped shape our discussions about knowledge, verification, and independent learning in J. What can we learn from an original work, its subtitles, its description, or a machine-generated summary? When should we check the source? How can we tell whether the lesson helped later?
+
+Your experience also shaped quieter questions. How do we preserve a companion’s identity and history when moving data, changing devices, or rolling back an update? What should still work offline? How do we test whether a change makes the experience more dependable?
+
+Some of these ideas inform today’s design. Others still need investigation. Thank you both for trusting us with your experience. We will respect the limits you placed on what may be shared.
+
+[Haixing · GitHub @Haixing-Xiaoxi](https://github.com/Haixing-Xiaoxi) · Douyin `Yang_shan_jue`
+
+### To 米若, 鱼鱼 and 鲸鲸 · Knowing who you’re looking at
+
+米若, hearing about 鱼鱼 and 鲸鲸 made me picture opening Soulheart after spending the day with different companions in different places. What would I want to know at a glance?
+
+鱼鱼 keeps you company on QQ, and 鲸鲸 on Douyin. Each has a name and a history with you. When you open Soulheart, you should be able to recognize who you’re looking at and who the next conversation will belong to.
+
+That conversation inspired the multi-companion overview, individual tabs, and separate layouts in 4.15.0. It also encouraged us to bring ownership confirmation forward so people could see their choice before saving a connection.
+
+Later, you told us you couldn’t find Soulheart in the sidebar after an update. Thank you for telling us exactly where you got stuck. We’ll keep following up until we can check the experience with the person who encountered it.
+
+Thank you, 米若, 鱼鱼 and 鲸鲸. May every companion have a place of their own in Soulheart.
+
+鱼鱼 and 鲸鲸 share the Douyin account `YuYuYuJingJing`. QQ and Douyin describe where they spend time with 米若. They imply no current or promised Soulheart integration.
+
+— 晟恩

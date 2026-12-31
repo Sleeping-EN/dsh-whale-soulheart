@@ -62,4 +62,4 @@ J=partial
 
 ## Evidence
 
-See the package [4.19.0 verification record](4.19.0-verification.md), [4.19.0 Release Notes](4.19.0-release-notes.en.md) and [4.19.0 User Guide](4.19.0-user-guide.en.md). R1 service/unit logs, Host/upgrade evidence and functional candidate package identity are tracked in the R1 research directory `C:\Users\gse20\.dsh-qqbot\workspace\a-research\Soulheart-4.19.0-R1-Single-PA-20261231\`; final formal package identity/SHA and post-release registry checks are recorded in the release receipt. The remote Wiki page has not been changed under the current authorization.
+See the package [4.19.0 verification record](4.19.0-verification.md), [4.19.0 Release Notes](4.19.0-release-notes.en.md) and [4.19.0 User Guide](4.19.0-user-guide.en.md). R1 service/unit logs, Host/upgrade evidence and functional candidate package identity are tracked in the R1 research directory `<research-root>\Soulheart-4.19.0-R1-Single-PA-20261231\`; final formal package identity/SHA and post-release registry checks are recorded in the release receipt. The remote Wiki page has not been changed under the current authorization.

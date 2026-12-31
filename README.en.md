@@ -168,6 +168,8 @@ Thank you to [Ethostella](https://github.com/Ethostella) and his Ethos, who used
 
 Thank you to 米若 and his 鱼鱼 (QQ) and 鲸鲸 (Douyin). A conversation about different entry points inspired the design of Soulheart 4.15.0’s multi-fish overview and the confirmation of which fish a connection belongs to.
 
+5.0.0 special acknowledgements: Thank you to [Haixing](https://github.com/Haixing-Xiaoxi) and Xiaoxi for sharing their experience, setbacks, and design ideas on memory correction, growth, source verification, and preserving identity during migration. Thank you to 米若, 鱼鱼 and 鲸鲸 for inspiring the multi-companion overview, separate layouts, and ownership confirmation, and to 米若 for continued feedback. Read the [full 5.0.0 acknowledgements](docs/credits.en.md#500-special-acknowledgements).
+
 [Read the full credits](docs/credits.en.md) · [Start from the first release](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md) · [Version history](CHANGELOG.md)
 
 <!-- readme:section community -->

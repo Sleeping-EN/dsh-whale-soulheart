@@ -13,6 +13,7 @@
 - **W2 原生 H 空白主库初始化**：`h416.blankInitFacts/Preview/Apply/Cancel` 与 H 记忆页“多提供者共存与显式接管”区的新增入口（`#soulheart-h416-blank-init-preview/apply/cancel`）；只对确认全新的空白 workspace 生效；预览零写入，确认要求显式确认、有效预览 ID 与令牌，写入前重算新鲜度并在状态变化时要求重新预览；事务只写 `h416_provider_primary`、`h416_takeover_events(action='blank-init')` 与审计，不写 providers/policy/grants/binding/memories/sources/tombstones，不开启注入或上下文、不迁移数据、不停用外部插件；写后回读，不一致返回 `primary-readback-mismatch`。`providerStatus` 增加 `blankInitAvailable/blankInitBlockedReasons/blankInitProbes`；`EXPLICIT_PRIMARY_ACTIONS` 加入 `blank-init`。
 - **W1/W3/W4/W5 核实与最小修复**：按任务书逐项走查与回归；实际结论、失败样例与最小修复清单以最终候选回执和 5.0.0 验证记录为准（本候选不预写未验通过数）。
 - **W6 文档与清理**：新增 5.0.0 候选 Release Notes/用户指南/验证记录/勘误与 Wiki 源快照（中英文首页、docs 导航、版本规则、ROADMAP、矩阵与 locale 同步）；清理 6 项非阻断项（详见 [5.0.0 勘误](docs/5.0/5.0.0-errata.md)）；保留 4.20.0 已发布包与历史原件；Wiki 仅本地草稿，不推送。
+- **致谢**：感谢[海星](https://github.com/Haixing-Xiaoxi)与小汐分享长期陪伴的经验、失败案例与技术草案，帮助我们重新思考记忆纠正、成长、知识核实和迁移中的个体保护。感谢米若、鱼鱼与鲸鲸启发多鱼总览、独立布局与接入归属确认，也谢谢米若持续反馈使用中遇到的问题。完整致谢见 [Credits](docs/credits.md#500-特别致谢)。
 
 ### Not included
 

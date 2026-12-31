@@ -178,9 +178,9 @@ test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0
   assert.equal(classifyDshVersion(matrix.distTagsAtQuery.latest).prerelease, true);
 });
 
-test('4.19 candidate matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
+test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
   assert.equal(matrix.candidate.soulheartVersion, '4.19.0');
-  assert.equal(matrix.candidate.status, 'candidate');
+  assert.equal(matrix.candidate.status, 'released');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
       && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('4.19.0'));

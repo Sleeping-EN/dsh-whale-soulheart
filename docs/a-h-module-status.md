@@ -1,10 +1,10 @@
 # Soulheart A–J 模块状态
 
-**当前公开稳定版：4.18.0（2026-12-31，已正式发布）；上一正式版：4.17.0。** 本页描述 4.18.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
+**当前公开稳定版：4.19.0（2026-12-31，已正式发布）；上一正式版：4.18.0。** 本页描述 4.19.0 正式版的实现与边界，不构成后续版本承诺。实现阶段来自 `protocol/modules.json` 的 `capabilityStage`，并与 Dashboard、README 中英文及当前 Wiki 源快照中的 marker 同步。实现阶段不等于启用、授权或正在运行；读取失败时保留“未知”，不推断为未启用，也不会因此启用或授权模块。
 
-**4.19.0 R1 为本地候选，尚未正式发布；公开稳定版仍为 4.18.0。** R1 在先前 4.19 候选的 C/H/F/A 按鱼归属基础上，补齐 R1-01 至 R1-06：成长与连续性、F 自主行为、B 睡眠与梦境、G/G-contact/自主生活、F→G 定时回顾与 H 档案/综合派生，并为 B/F/H 与 G/G-contact/自主生活/自主行为/连续性/A 心跳增加降级屏障。A–J 实现阶段不变。仍待完成：负责人逐记录认领/导入界面、连续性负责人审阅界面、H 离线 CLI 目标 owner 解析器、H 原生主与外部提供者默认行为、Document Mode C Agent 行为、完整 4.20 UI/负责人管理与 5.0。对带 owner 的 R1 数据，4.18 直接回退按模块硬阻断、没有跨鱼暴露，但仍不是安全恢复路径。详见 [4.19.0 Release Notes](4.19/4.19.0-release-notes.md) 与 [4.19.0 验证记录](4.19/4.19.0-verification.md)。
+**4.19.0 R1 已在 2026-12-31 正式发布。** R1 在初始 4.19 交付的 C/H/F/A 按鱼归属基础上，补齐 R1-01 至 R1-06：成长与连续性、F 自主行为、B 睡眠与梦境、G/G-contact/自主生活、F→G 定时回顾与 H 档案/综合派生，并为 B/F/H 与 G/G-contact/自主生活/自主行为/连续性/A 心跳增加降级屏障。A–J 实现阶段不变。仍待完成：负责人逐记录认领/导入界面、连续性负责人审阅界面、H 离线 CLI 目标 owner 解析器、H 原生主与外部提供者默认行为、Document Mode C Agent 行为、完整 4.20 UI/负责人管理与 5.0。对带 owner 的 R1 数据，4.18 直接回退按模块硬阻断、没有跨鱼暴露，但仍不是安全恢复路径。详见 [4.19.0 Release Notes](4.19/4.19.0-release-notes.md) 与 [4.19.0 验证记录](4.19/4.19.0-verification.md)。
 
-**4.18.0 正式版不改变 A–J 实现阶段或职责。** 新增的是个体管理、长期授权中心、统一会话名称、更新版本状态与入口健康检查，以及 R1–R3 的规则所有权、分层暂停/归档结果、基础人设按稳定个体归属、旧历史回滚、切鱼草稿与共享范围提示修复。DSH 审批仍每次询问，长期规则不替代 H/J 模块授权、受众、用途或 Host 条件；H/J 按个体共享保持关闭，Q632/Q633/Q637 保持延期或关闭，Q636 只提供只读影响报告。证据与限制见 [4.18.0 验证记录](4.18/4.18.0-verification.md)。
+**上一正式版 4.18.0 不改变 A–J 实现阶段或职责。** 新增的是个体管理、长期授权中心、统一会话名称、更新版本状态与入口健康检查，以及 R1–R3 的规则所有权、分层暂停/归档结果、基础人设按稳定个体归属、旧历史回滚、切鱼草稿与共享范围提示修复。DSH 审批仍每次询问，长期规则不替代 H/J 模块授权、受众、用途或 Host 条件；H/J 按个体共享保持关闭，Q632/Q633/Q637 保持延期或关闭，Q636 只提供只读影响报告。证据与限制见 [4.18.0 验证记录](4.18/4.18.0-verification.md)。
 
 <!-- soulheart:module-status:v1
 A=implemented
@@ -68,7 +68,7 @@ J=partial
 - **授权**：心跳授权保存在 Host，Dashboard 读取真实的 active / paused / revoked / none / unknown；配置变化、会话失效或撤权后停止或暂停，重新启用须重新确认。
 - **限制**：只产生内部节律事件，不唤醒 Agent、不调用模型、不发送消息，也不创建 DSH 原生定时任务；向自主生活协调层只提供一个有界内部机会；4.14.0 正式版在不存在明确委托回调时还可向 G 提供一次联系机会，不另建调度器或第二心跳。
 
-  **4.19.0 候选**：激活记录 `owner`（`ownerId`、`channelRevision`），授权需解析出当前鱼；投递/触发时阻止未绑定、改绑或 4.18 无 owner 的旧激活（如 `target-owner-changed`、`owner-authorization-required`），旧激活需重新授权。本节仅描述 A 自身；R1 的 B/G/自主生活等按鱼归属见对应小节。
+  **4.19.0**：激活记录 `owner`（`ownerId`、`channelRevision`），授权需解析出当前鱼；投递/触发时阻止未绑定、改绑或 4.18 无 owner 的旧激活（如 `target-owner-changed`、`owner-authorization-required`），旧激活需重新授权。本节仅描述 A 自身；R1 的 B/G/自主生活等按鱼归属见对应小节。
 
 ### B. 梦与睡眠
 
@@ -79,7 +79,7 @@ J=partial
 - **授权**：每次操作单独确认，无长期模块授权；睡眠记录开关属于启用偏好，不是授权。Dashboard 的 `authorization` 显示 `per-action`。
 - **限制**：不做睡眠监测，不在后台生成内容，不自动写入 H/I/C/F/J；真实宿主唤醒、延迟回复、消息排队、多来源自动生成与经单独许可向 H 提交梦境经历仍未实现。
 
-  **4.19.0 R1 候选**：睡眠派生状态、设置、未决睡眠、梦境、历史、导入导出与生活选择抑制按 `(workspaceId, ownerId)` 隔离；用户共享作息不变。旧工作区数据保持无归属、仅供负责人只读审阅，鱼不继承；跨鱼导入拒绝。R1 写入后状态为 schema v2；4.18 拒绝 v2，回退后 B 在重新升级到 R1 前不可用；R1 读取 v1/旧格式。
+  **4.19.0 R1**：睡眠派生状态、设置、未决睡眠、梦境、历史、导入导出与生活选择抑制按 `(workspaceId, ownerId)` 隔离；用户共享作息不变。旧工作区数据保持无归属、仅供负责人只读审阅，鱼不继承；跨鱼导入拒绝。R1 写入后状态为 schema v2；4.18 拒绝 v2，回退后 B 在重新升级到 R1 前不可用；R1 读取 v1/旧格式。
 
 ### C. 心情
 
@@ -90,7 +90,7 @@ J=partial
 - **授权**：每次操作单独确认，无长期授权；Agent 动态开关只是启用偏好。读取账本失败时启用状态显示未知、运行状态显示需要处理，不回退为“未启用”或基线值。
 - **限制**：无深度联动，不自动推断用户情绪，不接 H/G/F；Agent 状态不是真实情感，也不是关于用户的事实。B 的睡眠质量不写入 C 用户心情账本或自动改变 C 能量。
 
-  **4.19.0 候选**：Agent 账本位于 `dataRoot/<ws>/agents/<fishId>/c-agent-state.json`，用户账本仍为工作区共享的 `c-user-mood.json`；4.18 的工作区级 `c-agent-state.json` 逐字节保留但不被 owner-mode 代码读取、也不自动归属。C 工具的 Agent 操作需要当前绑定鱼；C 面板 RPC 取显式 `ownerId` 并按当前鱼目录校验，面板提供个体选择器；预览记录 `ownerId` 与 `bindingRevision`，换鱼或改绑后拒绝应用。
+  **4.19.0**：Agent 账本位于 `dataRoot/<ws>/agents/<fishId>/c-agent-state.json`，用户账本仍为工作区共享的 `c-user-mood.json`；4.18 的工作区级 `c-agent-state.json` 逐字节保留但不被 owner-mode 代码读取、也不自动归属。C 工具的 Agent 操作需要当前绑定鱼；C 面板 RPC 取显式 `ownerId` 并按当前鱼目录校验，面板提供个体选择器；预览记录 `ownerId` 与 `bindingRevision`，换鱼或改绑后拒绝应用。
 
 ### D. 小日子与日常计划
 
@@ -119,7 +119,7 @@ J=partial
 - **授权**：手动操作每次单独确认；定时回顾是单独授权；自主行为另有独立授权与预算。Dashboard 的 F `authorization` 在自主行为活跃时显示 `autonomous-authorized`，否则为 `per-action`；它只是摘要，不枚举所有 F 授权。
 - **限制**：不自动写入 H，不复制全文到 C；Agent 工具只在当前 Host 会话作用域可用并需 Host 审批；一个周期只合并一次唤醒，休息期不调用模型；撤权只作用于对应的 Host 作用域，不复活删除内容；4.14.0 正式版的来源标注不扩大工作区/会话/受众访问，也不把引用检查器看到的正文传给日记。
 
-  **4.19.0 候选**：Host ownerIsolation 下新条目/回顾/撤销带 `ownerId`；Agent 工具从绑定鱼推导 owner，未绑定会话失败；视图/搜索/修订/删除/恢复/备份/定时回顾做 owner 校验，预览在应用时重核当前鱼。Dashboard 的 `ownerReview` 是负责人管理，可评审所寻址会话的全部条目（含旧无 owner 行）；旧条目不向鱼工具显示、也不自动归属。负责人评审界面为最小实现，无逐记录归属 UI（4.20）。R1 起 F 日记在任意 R1 保存后为 schema v2（R1 读取 v1 并升级，4.18 拒绝 v2）；F 自主行为使用独立计时器并在预览/应用/启动/到期/上下文/调用前/写入前/日记写入重核 owner，旧无归属策略不执行。
+  **4.19.0**：Host ownerIsolation 下新条目/回顾/撤销带 `ownerId`；Agent 工具从绑定鱼推导 owner，未绑定会话失败；视图/搜索/修订/删除/恢复/备份/定时回顾做 owner 校验，预览在应用时重核当前鱼。Dashboard 的 `ownerReview` 是负责人管理，可评审所寻址会话的全部条目（含旧无 owner 行）；旧条目不向鱼工具显示、也不自动归属。负责人评审界面为最小实现，无逐记录归属 UI（4.20）。R1 起 F 日记在任意 R1 保存后为 schema v2（R1 读取 v1 并升级，4.18 拒绝 v2）；F 自主行为使用独立计时器并在预览/应用/启动/到期/上下文/调用前/写入前/日记写入重核 owner，旧无归属策略不执行。
 
 ### G. 主动沟通
 
@@ -130,7 +130,7 @@ J=partial
 - **授权**：G 原有策略状态（active / paused / revoked / off 等）继续由 Dashboard 摘要读取；4.14.0 正式版的联系策略另有独立的预览/确认授权（工作区、会话、受众、通道、来源、时段、频率、费用、停止办法）。不迁移旧授权；停止后再次启用须重新预览确认；来源、绑定或授权版本变化会使旧候选失效。原生通道没有已读回执或撤回保证，`flush` 只证明收件箱持久化，目标回复仍需目标模型。
 - **限制**：4.14.0 正式版保留插件内本地提醒中心，并新增原生会话通知：只在已确认绑定的 DSH 会话中写入带插件来源的 user-role 上下文/回合触发通知，不是助手回复、不是人类输入；QQ/微信/飞书等外部消息通道不接入，不新增第二心跳或调度器。没有获批的真实隐藏模型决策/内容提供者，规则回退可用；Q501 评价独立且默认中性/关闭，Q503/Q504 只在用户请求时向控制台提供简短状态，不保存私人想法。V03 已在 DSH 0.4.0-rc.1 与 0.3.0-rc.5 的真实 Host 通过（目标恰好一条通知、对照零条、助手回复单独计数，`flush` 仅证明收件箱持久化）；V04 仅在 0.4 上以合成隐藏 QA provider 通过；V05–V07 为限定通过（未做真实浏览器 Q501 应用、真实 Host 故障注入/重启可靠性运行或真实浏览器候选提交）；V08/V09 在确定性服务/Host 范围内通过。R1-01 最终内容门禁、R1-02 普通路径统一（明确委托/到期提醒 protected 独立）与 R2-01 多行静默占位符门禁已纳入（R0 849 → R1 862 → R2 866；V05–V07 限定边界不变）。
 
-  **4.19.0 R1 候选**：G、G-contact 与自主生活的策略存储 `ownerId` 与 `channelRevision`；记录、候选、队列、去重、预算与冷却按鱼区分。每个受支持 scope/全局只允许一个活动策略，为另一鱼创建或覆盖返回 `g-owner-policy-conflict`、`g-contact-owner-policy-conflict` 或 `life-owner-policy-conflict`；用户级用量/总上限不放大。旧无归属策略与激活保留但不执行，需显式重新授权。A 扇出要求激活 owner 匹配，自主生活同时要求 `activationOwner` 与当前 owner 匹配。G 使用策略中的可信鱼 owner 查询/消费/失效 F 定时回顾，不使用 `ownerReview` 管理视角；一次预约一条最小本地提醒、不复制正文；真实 Host 的 1 分钟 A/F 计时器、重启与 F→G 提醒已通过 R1 的 35/35 Host 脚本。
+  **4.19.0 R1**：G、G-contact 与自主生活的策略存储 `ownerId` 与 `channelRevision`；记录、候选、队列、去重、预算与冷却按鱼区分。每个受支持 scope/全局只允许一个活动策略，为另一鱼创建或覆盖返回 `g-owner-policy-conflict`、`g-contact-owner-policy-conflict` 或 `life-owner-policy-conflict`；用户级用量/总上限不放大。旧无归属策略与激活保留但不执行，需显式重新授权。A 扇出要求激活 owner 匹配，自主生活同时要求 `activationOwner` 与当前 owner 匹配。G 使用策略中的可信鱼 owner 查询/消费/失效 F 定时回顾，不使用 `ownerReview` 管理视角；一次预约一条最小本地提醒、不复制正文；真实 Host 的 1 分钟 A/F 计时器、重启与 F→G 提醒已通过 R1 的 35/35 Host 脚本。
 
 ### H. 记忆管理与长期理解
 
@@ -141,7 +141,7 @@ J=partial
 - **授权**：owner 确认/纠正等仍是明确操作；Agent 动作需要 H store 的独立 active grants（工作区、主体、动作、用途、有效期），上下文注入另需 `context` grant，不因 read grant 获得；普通搜索不触发加强；负责人可撤回 grant、预授权和加强事件。Dashboard 的 `authorization` 仍只是粗粒度 `per-action` 摘要。
 - **限制**：H 仍为部分实现。真实模型自动抽取/引用、真实上下文压缩、真实 Desktop profile、外部旧提供者独立注入、跨实例同步与远端擦除未验证；接管只改变 H 内部主读写选择，不停用旧插件、不保证全局去重。4.16.0 不自动迁移真实私人记忆；验证使用隔离环境和合成数据。真实 QQBot 会话绑定现场复验、真实审批弹窗完整交互尚未完成；面板焦点异常未能复现；H 记录级受众独立编辑能力尚未提供。R2-06 的 71 个工具全量注册及请求体开销列入 4.16.1 优先治理。H-0/H-1 仍是包外研究原型，旧快照不能复活删除/撤回内容，完整知识库仍未接入。
 
-  **4.19.0 R1 候选**：新增增量表 `h419_memory_ownership` 与 `h419_grant_binding`；Agent propose/reinforce 需要有效渠道绑定，以及与同一鱼、渠道 key、`channelRevision` 绑定的 grant；recall、上下文注入、history、search 按归属过滤并保留受众检查；换鱼或渠道代次变化使旧 grant 失效（甲→乙→甲需新 grant）。旧 H 行没有归属行时保持未归属、对 Agent 路径不可见，负责人侧 H 界面与搜索仍可见工作区；Agent 候选去重键按 owner 加命名空间。R1 已补齐可移植档案、分享导出与整库备份的归属/脱敏/综合规则：可移植档案携带版本化归属表与 `manifest.attribution` 版本 1，同一稳定鱼 ID 默认保留但未核实；分享导出隐去 owner/会话/渠道/来源且不携带 grant；导入一对一恢复归属、不激活授权、不复活删除项；综合/派生要求同工作区、同 owner、有效/未撤销/未过期、受众取交集。旧无归属档案导入为未归属。H 原生主与外部提供者默认行为仍开放；H 离线 CLI 尚无目标 owner 解析器。
+  **4.19.0 R1**：新增增量表 `h419_memory_ownership` 与 `h419_grant_binding`；Agent propose/reinforce 需要有效渠道绑定，以及与同一鱼、渠道 key、`channelRevision` 绑定的 grant；recall、上下文注入、history、search 按归属过滤并保留受众检查；换鱼或渠道代次变化使旧 grant 失效（甲→乙→甲需新 grant）。旧 H 行没有归属行时保持未归属、对 Agent 路径不可见，负责人侧 H 界面与搜索仍可见工作区；Agent 候选去重键按 owner 加命名空间。R1 已补齐可移植档案、分享导出与整库备份的归属/脱敏/综合规则：可移植档案携带版本化归属表与 `manifest.attribution` 版本 1，同一稳定鱼 ID 默认保留但未核实；分享导出隐去 owner/会话/渠道/来源且不携带 grant；导入一对一恢复归属、不激活授权、不复活删除项；综合/派生要求同工作区、同 owner、有效/未撤销/未过期、受众取交集。旧无归属档案导入为未归属。H 原生主与外部提供者默认行为仍开放；H 离线 CLI 尚无目标 owner 解析器。
 
 ### I. 人设与表达
 
@@ -195,13 +195,13 @@ Dashboard 将 **实现、启用、授权、运行** 分开显示，四者是不�
 
 ## 相关文档
 
-- 4.19.0 R1 本地候选（尚未正式发布）：[用户指南](4.19/4.19.0-user-guide.md) · [Release Notes](4.19/4.19.0-release-notes.md) · [验证记录](4.19/4.19.0-verification.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)
-- 4.18.0 正式版（当前版本）：[用户指南](4.18/4.18.0-user-guide.md) · [Release Notes](4.18/4.18.0-release-notes.md) · [验证记录](4.18/4.18.0-verification.md) · [排障页](4.18/4.18.0-troubleshooting.md) · [Wiki 源快照](4.18/wiki-scope-and-status.md)
-- 4.17.0 上一正式版：[用户指南](4.17/4.17.0-user-guide.md) · [Release Notes](4.17/4.17.0-release-notes.md) · [验证记录](4.17/4.17.0-verification.md) · [共享与迁移设计说明](4.17/4.17.0-sharing-design.md) · [Wiki 源快照](4.17/wiki-scope-and-status.md)
+- 4.19.0 正式版（当前版本）：[用户指南](4.19/4.19.0-user-guide.md) · [Release Notes](4.19/4.19.0-release-notes.md) · [验证记录](4.19/4.19.0-verification.md) · [排障页](4.19/4.19.0-troubleshooting.md) · [Wiki 源快照](4.19/wiki-scope-and-status.md)
+- 4.18.0 正式版：[用户指南](4.18/4.18.0-user-guide.md) · [Release Notes](4.18/4.18.0-release-notes.md) · [验证记录](4.18/4.18.0-verification.md) · [排障页](4.18/4.18.0-troubleshooting.md) · [Wiki 源快照](4.18/wiki-scope-and-status.md)
+- 4.17.0 正式版：[用户指南](4.17/4.17.0-user-guide.md) · [Release Notes](4.17/4.17.0-release-notes.md) · [验证记录](4.17/4.17.0-verification.md) · [共享与迁移设计说明](4.17/4.17.0-sharing-design.md) · [Wiki 源快照](4.17/wiki-scope-and-status.md)
 - 4.16.1 正式版：[用户指南](4.16/4.16.1-user-guide.md) · [Release Notes](4.16/4.16.1-release-notes.md) · [验证记录](4.16/4.16.1-verification.md) · [Wiki 源快照](4.16/wiki-4.16.1-scope-and-status.md)
 - 4.16.0 正式版：[用户指南](4.16/4.16.0-user-guide.md) · [Release Notes](4.16/4.16.0-release-notes.md) · [验证记录](4.16/4.16.0-verification.md) · [迁出指南](4.16/4.16.0-exit-guide.md) · [Wiki 源快照](4.16/wiki-scope-and-status.md)
 - 4.15.0 正式版：[用户指南](4.15/4.15.0-user-guide.md) · [Release Notes](4.15/4.15.0-release-notes.md) · [验证记录](4.15/4.15.0-verification.md) · [Wiki 源快照](4.15/wiki-scope-and-status.md)
 - 4.14.0 正式版：[用户指南](4.14/4.14.0-user-guide.md) · [Release Notes](4.14/4.14.0-release-notes.md) · [验证记录](4.14/4.14.0-verification.md) · [Wiki 源快照](4.14/wiki-scope-and-status.md)
 - [4.13.0 用户指南](4.13/4.13.0-user-guide.md) · [Release Notes](4.13/4.13.0-release-notes.md) · [验证记录](4.13/4.13.0-verification.md)
-- [当前 Wiki 源快照](4.18/wiki-scope-and-status.md)
+- [当前 Wiki 源快照](4.19/wiki-scope-and-status.md)
 - 历史资料：[4.4.1 用户指南](4.4/4.4.1-user-guide.md) · [4.4.1 Release Notes](4.4/4.4.1-release-notes.md) · [4.4.0 用户指南](4.4/4.4.0-user-guide.md)（4.4.1 不改变模块阶段）

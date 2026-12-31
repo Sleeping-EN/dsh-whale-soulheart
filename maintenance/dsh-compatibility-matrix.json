@@ -6,8 +6,8 @@
   "candidate": {
     "soulheartVersion": "4.19.0",
     "enginesDsh": "^0.4.0-rc.1",
-    "status": "candidate",
-    "note": "4.19.0 R1 本地候选，尚未正式发布；范围接受不等于实测兼容。0.4.0-rc.1 与 0.4.0-rc.2 的 4.19.0 记录为 partial：两版均完成隔离 Windows x64 Web/CLI 的 R1 六项真实 Host 脚本（各 35/35，含真实 1 分钟 A/F 计时器、重启与 F→G 提醒）；同一脚本在 R1 之前的 4.19 候选上为 9 PASS / 26 FAIL；rc.1 owner QA 32/32；原 19 项旧数据只读 19/19；带 owner 的 4.18→R1→4.18→R1 链 71/71、unsafeExposure=[]；4.19 候选→R1 20/20；直接 4.18 回退对带 owner 的 R1 数据硬阻断。最终包身份/SHA 与最终包复跑（含 rc.2 owner、徽标/兼容卡、19 项升级、性能与浏览器）记录在外部 R1 交付回执中，本矩阵不预填 9/9。真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络与重启回读、非 Windows 与长期运行未验证。4.18.0 发布时未更新本矩阵（candidate 与记录仍停在 4.17.0），该缺口在 md 中披露；旧记录保持不变。"
+    "status": "released",
+    "note": "4.19.0 R1 已正式发布；范围接受不等于实测兼容。0.4.0-rc.1 与 0.4.0-rc.2 的 4.19.0 记录为 partial：两版均完成隔离 Windows x64 Web/CLI 的 R1 六项真实 Host 脚本（各 35/35，含真实 1 分钟 A/F 计时器、重启与 F→G 提醒）；同一脚本在 R1 之前的 4.19 候选上为 9 PASS / 26 FAIL；原 owner QA 两版各 32/32；原 19 项旧数据只读升级两版各 19/19；徽标/兼容卡双语回读通过；带 owner 的 4.18→R1→4.18→R1 链 71/71、unsafeExposure=[]；初始 4.19 交付→R1 20/20；性能 9/9 组目标通过（R1 H 命中新增中位 7.38 ms / P95 17.98 ms，397 字符/轮，30/30 命中）。最终正式包身份/SHA 与发布后注册表核对记录在发布回执中。真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络与重启回读、非 Windows 与长期运行未验证。4.18.0 发布时未更新本矩阵（源稿字段与记录仍停在 4.17.0），该缺口在 md 中披露；旧记录保持不变。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -133,7 +133,7 @@
       },
       "evidence": ["docs/4.19/4.19.0-verification.md"],
       "limitations": [
-        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). R1 six-item Host 35/35 (R1-01 6/6, R1-02 5/5, R1-03 6/6, R1-04 5/5, R1-05 3/3, R1-06 7/7, host/setup 3/3); original 19-item legacy-only upgrade 19/19; owner-tagged 4.18→R1→4.18→R1 chain 71/71 with unsafeExposure=[]; 4.19 candidate→R1 20/20; original owner QA rc.1 32/32; real 1-minute A/F timers, restart, F→G reminders and H archive tests passed. Final-package badges/compat, 19-item upgrade and performance reruns are recorded in the external R1 delivery receipt; this matrix does not prefill 9/9.",
+        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). R1 six-item Host 35/35 (R1-01 6/6, R1-02 5/5, R1-03 6/6, R1-04 5/5, R1-05 3/3, R1-06 7/7, host/setup 3/3); original 19-item legacy-only upgrade 19/19; owner-tagged 4.18→R1→4.18→R1 chain 71/71 with unsafeExposure=[]; initial 4.19→R1 20/20; original owner QA 32/32; badge/compat bilingual pass; real 1-minute A/F timers, restart, F→G reminders and H archive tests passed; performance 9/9 group targets (R1 H-hit added median 7.38 ms/P95 17.98 ms, 397 chars/round, 30/30 hit), not a real-model end-to-end result. Final formal package identity/SHA and post-release registry checks are in the release receipt.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified"
@@ -162,7 +162,7 @@
       },
       "evidence": ["docs/4.19/4.19.0-verification.md"],
       "limitations": [
-        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). R1 six-item Host 35/35 (same breakdown); real 1-minute A/F timers, restart, F→G reminders and H archive tests passed. rc.2 owner, badge/compat and 19-item final-package reruns are recorded in the external R1 delivery receipt; the performance final-package rerun is recorded there and is not prefilled or claimed as 9/9.",
+        "Partial verification: isolated Windows x64 Web/CLI only (synthetic data). R1 six-item Host 35/35 (same breakdown); original owner QA 32/32; original 19-item legacy-only upgrade 19/19; badge/compat bilingual pass; real 1-minute A/F timers, restart, F→G reminders and H archive tests passed. Performance 9/9 group targets are recorded in the verification record and are not a real-model end-to-end result. Final formal package identity/SHA and post-release registry checks are in the release receipt.",
         "Real Desktop profile not verified",
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified"

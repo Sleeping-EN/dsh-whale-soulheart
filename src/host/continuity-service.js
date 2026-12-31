@@ -33,6 +33,10 @@ import {
 import { createSyntheticContinuityAdapters, normalizeContinuityAdapterDescriptors } from './continuity-synthetic-adapters.js';
 
 export const CONTINUITY_PLAN_TTL_MS = 10 * 60 * 1000;
+// The local state file uses a distinct storage marker. Snapshot/export formats
+// keep CONTINUITY_SCHEMA_VERSION (1); owner-aware Host state writes v2 so an
+// older build rejects it rather than exposing every fish's records.
+const CONTINUITY_STATE_STORAGE_VERSION = 2;
 
 function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function fail(code, extra = {}) { return { ok: false, code, ...extra }; }
@@ -64,7 +68,8 @@ function emptyState() {
   };
 }
 function validState(raw) {
-  if (!isRecord(raw) || raw.schemaVersion !== CONTINUITY_SCHEMA_VERSION) return false;
+  if (!isRecord(raw) || (raw.schemaVersion !== CONTINUITY_SCHEMA_VERSION
+    && raw.schemaVersion !== CONTINUITY_STATE_STORAGE_VERSION)) return false;
   if (!Number.isInteger(raw.revision) || raw.revision < 0) return false;
   if (raw.storeId !== null && typeof raw.storeId !== 'string') return false;
   for (const key of ['individuals', 'baselines', 'growthCandidates', 'snapshots', 'adaptations', 'marks', 'comparisons', 'tombstones', 'audit']) {
@@ -492,6 +497,7 @@ export function createContinuityService({
   async function writeState(state) {
     if (closed) throw new Error('continuity-service-closed');
     ensureStoreId(state);
+    if (isolated) state.schemaVersion = CONTINUITY_STATE_STORAGE_VERSION;
     const content = `${JSON.stringify(state, null, 2)}\n`;
     await fsp.mkdir(path.dirname(absolutePath), { recursive: true });
     const temp = `${absolutePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;

@@ -21,7 +21,10 @@ import { resolveAt } from '../core/rhythm-window.js';
 import { evaluateA3DeliveryGate } from '../core/a3-delivery-gate.js';
 
 const LEDGER_VERSION = 1;
-const COMPATIBLE_LEDGER_VERSIONS = new Set([1, 2]);
+// R1 owner-tagged activations use version 3. Versions 1 and 2 remain readable
+// for legacy and non-owner ledgers; version 3 is a hard downgrade barrier for
+// older builds that would ignore the activation owner.
+const COMPATIBLE_LEDGER_VERSIONS = new Set([1, 2, 3]);
 const REAL_HOST_TASK_MUTATIONS = 0;
 
 function emptyState(label) {
@@ -69,6 +72,21 @@ export function createA3Isolation({
     }
     const parsed = JSON.parse(text);
     if (!COMPATIBLE_LEDGER_VERSIONS.has(parsed?.version)) throw new Error('A3 isolation ledger version unsupported');
+    const ownerBound = Object.values(parsed.activations ?? {}).some((activation) =>
+      activation && typeof activation === 'object' && activation.owner
+      && typeof activation.owner === 'object' && typeof activation.owner.ownerId === 'string'
+      && activation.owner.ownerId);
+    if (ownerBound && parsed.version < 3) {
+      parsed.version = 3;
+      const temp = `${absoluteLedger}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+      try {
+        fs.writeFileSync(temp, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+        fs.renameSync(temp, absoluteLedger);
+      } catch (error) {
+        try { fs.rmSync(temp, { force: true }); } catch { /* original error is useful */ }
+        throw error;
+      }
+    }
     if (!parsed.periods) parsed.periods = {};
     if (!parsed.counters) parsed.counters = { simulatedSinkCalls: 0, sinkClaims: 0, blocked: 0, missed: 0 };
     return parsed;

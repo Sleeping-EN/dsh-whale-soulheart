@@ -39,6 +39,8 @@ import {
 } from './g-channel-adapters.js';
 
 export const G_CONTACT_STATE_SCHEMA_VERSION = 1;
+// R1 owner-aware Host state uses v2; older builds fail closed on the marker.
+const G_CONTACT_STATE_STORAGE_VERSION = 2;
 export const G_CONTACT_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const G_CONTACT_SOURCE_POLICY_KEYS = Object.freeze(['greeting', 'jLearning', 'bDreams', 'cAgentState', 'hMemory']);
 export const G_CONTACT_DEFAULT_MAX_ATTEMPTS = 2;
@@ -338,7 +340,8 @@ function validStoredPolicy(raw, key) {
 }
 
 function validState(raw) {
-  if (!isRecord(raw) || raw.schemaVersion !== G_CONTACT_STATE_SCHEMA_VERSION
+  if (!isRecord(raw) || (raw.schemaVersion !== G_CONTACT_STATE_SCHEMA_VERSION
+    && raw.schemaVersion !== G_CONTACT_STATE_STORAGE_VERSION)
     || !Number.isInteger(raw.revision) || raw.revision < 0) return false;
   if (!isRecord(raw.policies) || !Array.isArray(raw.candidates) || !Array.isArray(raw.localReminders)
     || !Array.isArray(raw.decisions) || !isRecord(raw.usage)) return false;
@@ -525,14 +528,15 @@ export function createGContactService({
     if (changed) throw stateError('g-contact-state-changed');
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    const stored = ownerEnforced ? { ...next, schemaVersion: G_CONTACT_STATE_STORAGE_VERSION } : next;
     try {
-      fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+      fs.writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, 'utf8');
       fs.renameSync(temp, absolute);
     } catch (error) {
       try { fs.rmSync(temp, { force: true }); } catch { /* best effort */ }
       throw error;
     }
-    state = next;
+    state = stored;
   }
 
   function invalid() {

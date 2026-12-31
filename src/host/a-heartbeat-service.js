@@ -1077,7 +1077,7 @@ export function createAHeartbeatService({
       }
       clearDynamicOneShot('superseded-on-authorization');
       try {
-        const barrier = await harness.setCompatibilityVersion(2);
+        const barrier = await harness.setCompatibilityVersion(owner ? 3 : 2);
         if (!barrier.ok) throw new Error(barrier.code ?? 'downgrade-barrier-failed');
       } catch (error) {
         try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the barrier failure below */ }
@@ -1151,7 +1151,18 @@ export function createAHeartbeatService({
       });
       if (!issued.ok) return { ok: false, code: issued.code ?? 'authorization-failed', activation: issued.activation ?? null };
       clearDynamicOneShot('superseded-by-fixed');
-      try { await harness.setCompatibilityVersion(1); } catch { /* the fixed runtime still works; old downgrade stays fail-closed */ }
+      try {
+        const barrier = await harness.setCompatibilityVersion(owner ? 3 : 1);
+        if (!barrier.ok) throw new Error(barrier.code ?? 'downgrade-barrier-failed');
+      } catch (error) {
+        if (owner) {
+          try { await harness.pause({ nowUtcMs: now() }); } catch { /* pause is best effort after barrier failure */ }
+          return {
+            ok: false, code: 'downgrade-barrier-failed', detail: safeCode(error, 'downgrade-barrier-failed'),
+            activation: (await harness.status()).activation,
+          };
+        }
+      }
       const armed = await armNextUnlocked();
       if (!armed.ok) {
         try { await harness.pause({ nowUtcMs: now() }); } catch { /* record the arm failure below */ }

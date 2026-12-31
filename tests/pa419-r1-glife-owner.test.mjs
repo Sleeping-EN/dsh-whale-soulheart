@@ -106,6 +106,7 @@ test('PA419 R1-04 G: policy stores the verified fish, reauthorizes only the same
     await gEnable(service, SCOPE, gDraft(SCOPE, { limits: { daily: 1, weekly: null, minIntervalMs: 0 } }));
     const key = gScopeKey(SCOPE);
     let stored = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.equal(stored.schemaVersion, 2, 'owner-aware G state engages the downgrade barrier');
     assert.equal(stored.policies[key].owner.ownerId, 'fish_aaaaaaaaaaaaaaaa');
     assert.equal(stored.policies[key].owner.channelRevision, 1);
 
@@ -294,6 +295,7 @@ test('PA419 R1-04 G-contact: owner policy, candidate/dedupe isolation, conflict 
     });
     assert.equal(applied.ok, true, JSON.stringify(applied));
     const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.equal(raw.schemaVersion, 2, 'owner-aware G-contact state engages the downgrade barrier');
     assert.equal(raw.policies[service.scopeKeyFor(SCOPE)].owner.ownerId, 'fish_aaaaaaaaaaaaaaaa');
 
     const first = await service.runOpportunity(SCOPE, { opportunityId: 'opp-1', source: 'greeting', trigger: 'test' });
@@ -448,6 +450,7 @@ test('PA419 R1-04 life: policy owner is stored, one policy only, heartbeat owner
     });
     assert.equal(applied.ok, true, JSON.stringify(applied));
     const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.equal(raw.schemaVersion, 2, 'owner-aware life state engages the downgrade barrier');
     assert.equal(raw.policy.owner.ownerId, 'fish_aaaaaaaaaaaaaaaa');
 
     const viewA = service.viewState(scopeA);

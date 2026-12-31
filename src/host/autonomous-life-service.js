@@ -15,6 +15,9 @@ const MAX_SEEN = 3000;
 const MAX_DRAFTS = 100;
 const MAX_DREAMS = 60;
 const MAX_WISHES = 100;
+// R1 owner-aware Host state uses v2; 4.18 fails closed on the marker rather
+// than reading another fish's owner-tagged life policy and ledger.
+const LIFE_STATE_STORAGE_VERSION = 2;
 
 const EMPTY_ACTIVITIES = Object.freeze({ learning: false, review: false, diaryDraft: false, share: false, dream: false });
 const EMPTY_CONTEXT = Object.freeze({ agentMood: false, memorySummary: false, personaSummary: false });
@@ -45,7 +48,8 @@ function emptyState() {
 }
 
 function validState(raw) {
-  if (!isRecord(raw) || raw.schemaVersion !== AUTONOMOUS_LIFE_SCHEMA_VERSION || !Number.isInteger(raw.revision)) return false;
+  if (!isRecord(raw) || (raw.schemaVersion !== AUTONOMOUS_LIFE_SCHEMA_VERSION
+    && raw.schemaVersion !== LIFE_STATE_STORAGE_VERSION) || !Number.isInteger(raw.revision)) return false;
   if (typeof raw.configured !== 'boolean' || !isRecord(raw.authorization)) return false;
   if (!['off', 'active', 'paused'].includes(raw.authorization.status) || !Number.isInteger(raw.authorization.version)) return false;
   if (raw.policy !== null) { const v = validateLifePolicy(raw.policy); if (!v.ok) return false; }
@@ -173,14 +177,15 @@ export function createAutonomousLifeService({
   function persist(next) {
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    const stored = ownerEnforced ? { ...next, schemaVersion: LIFE_STATE_STORAGE_VERSION } : next;
     try {
-      fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+      fs.writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, 'utf8');
       fs.renameSync(temp, absolute);
     } catch (error) {
       try { fs.rmSync(temp, { force: true }); } catch { /* original write error is useful */ }
       throw error;
     }
-    state = next;
+    state = stored;
   }
   function trim(next) {
     if (next.ledger.length > MAX_LEDGER) next.ledger = next.ledger.slice(-MAX_LEDGER);

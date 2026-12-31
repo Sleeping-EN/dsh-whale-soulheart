@@ -350,6 +350,8 @@ test('PA419 R1-01: same-named I/H/manual samples stay with their fish across bas
   assert.equal(previewB.items.every((entry) => entry.personaOwnerId === FISH_B), true);
 
   const baselineA = await applyBaseline(f, previewA);
+  const continuityOnDisk = JSON.parse(fs.readFileSync(f.statePath, 'utf8'));
+  assert.equal(continuityOnDisk.schemaVersion, 2, 'owner-isolated continuity state engages the downgrade barrier');
   const previewB2 = await previewBaseline(f, SESSION_B, {
     sourceGroups: ['I', 'H'], manualItems: [item('MARK_B_MANUAL')],
   });

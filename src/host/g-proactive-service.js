@@ -18,6 +18,9 @@ import {
 
 export const G_PREVIEW_TTL_MS = 10 * 60 * 1000;
 export const G_PROACTIVE_STATE_SCHEMA_VERSION = 1;
+// R1 owner-aware Host state uses v2; 4.18 rejects it instead of ignoring the
+// fish and execution-generation fields on policies and records.
+const G_PROACTIVE_STATE_STORAGE_VERSION = 2;
 const MAX_EVENTS = 200;
 const ORDINARY_SOURCE_TYPES = new Set(['autonomous-share', 'local-advice', 'autonomous-synthetic']);
 
@@ -48,7 +51,8 @@ function emptyState() {
   return { schemaVersion: G_PROACTIVE_STATE_SCHEMA_VERSION, revision: 0, policies: {}, reminders: [], reservations: [], events: [], usage: {}, terminalDecisions: [] };
 }
 function validState(raw) {
-  if (!raw || raw.schemaVersion !== G_PROACTIVE_STATE_SCHEMA_VERSION) return false;
+  if (!raw || (raw.schemaVersion !== G_PROACTIVE_STATE_SCHEMA_VERSION
+    && raw.schemaVersion !== G_PROACTIVE_STATE_STORAGE_VERSION)) return false;
   if (!Number.isInteger(raw.revision) || !raw.policies || typeof raw.policies !== 'object' || Array.isArray(raw.policies)) return false;
   if (!Array.isArray(raw.reminders) || !Array.isArray(raw.reservations) || !Array.isArray(raw.events)) return false;
   if (!raw.usage || typeof raw.usage !== 'object' || Array.isArray(raw.usage)) return false;
@@ -256,9 +260,10 @@ export function createGProactiveService({
     if (changed) { stateStale = true; throw stateError('g-state-changed'); }
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-    try { fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute); }
+    const stored = ownerEnforced ? { ...next, schemaVersion: G_PROACTIVE_STATE_STORAGE_VERSION } : next;
+    try { fs.writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, 'utf8'); fs.renameSync(temp, absolute); }
     catch (error) { try { fs.rmSync(temp, { force: true }); } catch { /* original error is the useful one */ } throw error; }
-    state = next;
+    state = stored;
   }
   function writeStopGuard() {
     try {

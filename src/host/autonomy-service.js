@@ -15,6 +15,9 @@ import { validateAutonomyPolicy, decisionIntent, AUTONOMY_SCHEMA_VERSION } from 
 export const AUTONOMY_PREVIEW_TTL_MS = 10 * 60 * 1000;
 const PREVIEW_TTL = AUTONOMY_PREVIEW_TTL_MS;
 const CANDIDATE_LABELS = Object.freeze({ 'diary-review': 'diaryReview', 'plan-check': 'planCheck' });
+// R1 owner-aware Host state uses v2; policy.schemaVersion stays 1. Older
+// builds reject the state marker instead of running an owner-tagged policy.
+const AUTONOMY_STATE_STORAGE_VERSION = 2;
 
 function iso(ms) { return new Date(ms).toISOString(); }
 function fail(code, detail = null) { return { ok: false, code, ...(detail === null ? {} : { detail }) }; }
@@ -39,7 +42,8 @@ function emptyState() {
   };
 }
 function validState(raw) {
-  return raw && raw.schemaVersion === AUTONOMY_SCHEMA_VERSION && raw.policy && typeof raw.authorization?.status === 'string'
+  return raw && (raw.schemaVersion === AUTONOMY_SCHEMA_VERSION
+    || raw.schemaVersion === AUTONOMY_STATE_STORAGE_VERSION) && raw.policy && typeof raw.authorization?.status === 'string'
     && Number.isFinite(raw.authorization.version) && raw.budget && Array.isArray(raw.decisions) && Array.isArray(raw.wishes);
 }
 function newId(prefix) { return `${prefix}_${crypto.randomBytes(9).toString('hex')}`; }
@@ -106,14 +110,16 @@ export function createAutonomyService({
   function persist(next) {
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
     const temp = `${absolute}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    const stored = typeof resolveOwner === 'function'
+      ? { ...next, schemaVersion: AUTONOMY_STATE_STORAGE_VERSION } : next;
     try {
-      fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+      fs.writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, 'utf8');
       fs.renameSync(temp, absolute);
     } catch (error) {
       try { fs.rmSync(temp, { force: true }); } catch { /* original write error is the useful one */ }
       throw error;
     }
-    state = next;
+    state = stored;
   }
   function writeStopIntent(kind) {
     try {

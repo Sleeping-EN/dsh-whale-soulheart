@@ -118,6 +118,9 @@ test('R1-02: preview/apply resolve the current fish and store ownerId + channel 
     previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
   });
   assert.equal(applied.ok, true, JSON.stringify(applied));
+  const onDisk = JSON.parse(await fs.readFile(h.statePath, 'utf8'));
+  assert.equal(onDisk.schemaVersion, 2, 'owner-aware autonomy state engages the downgrade barrier');
+  assert.equal(onDisk.policy.schemaVersion, 1, 'the policy format itself stays schema 1');
   assert.equal(applied.policy.ownerId, FISH_A);
   assert.equal(applied.policy.owner.channelRevision, 3);
   const view = h.service.viewState();

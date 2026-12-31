@@ -88,6 +88,8 @@ test('PA419-03/04: heartbeat authorization stores the fish and generation; rebin
       const granted = await h.service.authorize({ sessionId: 'session-a', intervalMinutes: 60, confirmation: DASH });
       assert.equal(granted.ok, true, JSON.stringify(granted));
       assert.deepEqual(granted.activation.owner, { ownerId: 'fish_a', channelRevision: 1 });
+      assert.equal(JSON.parse(await fsp.readFile(h.ledgerPath, 'utf8')).version, 3,
+        'an owner-bound A ledger uses the v3 downgrade barrier');
       const firstDue = granted.nextDueAtUtcMs;
       await h.clock.advance(firstDue - h.clock.now() + 4);
       let view = await h.service.viewState();
@@ -115,6 +117,7 @@ test('PA419-03/04: heartbeat authorization stores the fish and generation; rebin
       assert.equal(regrant.ok, true, JSON.stringify(regrant));
       assert.equal(regrant.alreadyActive, undefined);
       assert.deepEqual(regrant.activation.owner, { ownerId: 'fish_b', channelRevision: 2 });
+      assert.equal(JSON.parse(await fsp.readFile(h.ledgerPath, 'utf8')).version, 3);
     } finally {
       await h.service.dispose?.();
     }

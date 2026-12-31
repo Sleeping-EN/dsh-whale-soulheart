@@ -158,7 +158,8 @@ test('Q639 compatibility: exact version + platform + release matching yields ver
 });
 
 test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0 partial record; rc.2 is partial for 4.17.0', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
+  // The candidate pointer follows the package version (5.0.0 local candidate); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.0.0');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   const rc1Records = matrix.records.filter((record) => record.version === '0.4.0-rc.1');
   const rc1 = rc1Records.find((record) => record.soulheartVersions.includes('4.16.1'));
@@ -179,8 +180,9 @@ test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0
 });
 
 test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
-  assert.equal(matrix.candidate.status, 'released');
+  // The candidate pointer follows the package version (5.0.0 local candidate); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.0.0');
+  assert.equal(matrix.candidate.status, 'candidate');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
       && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('4.19.0'));
@@ -219,8 +221,9 @@ test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines 
 });
 
 test('4.20 released matrix: rc.1 and rc.2 carry partial 4.20.0 records and the released status is recorded', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '4.20.0');
-  assert.equal(matrix.candidate.status, 'released');
+  // The candidate pointer follows the package version (5.0.0 local candidate); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.0.0');
+  assert.equal(matrix.candidate.status, 'candidate');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version

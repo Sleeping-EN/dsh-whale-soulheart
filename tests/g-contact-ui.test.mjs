@@ -277,11 +277,13 @@ test('F diary shows sourceStatus badges for entries, search and review with hone
   assert.ok(diaryPanel.includes('sourceStatusBadge(entry)'));
   assert.ok(diaryPanel.includes("call('diary.search'") && diaryPanel.includes('soulheart-diary-query'));
   assert.ok(diaryPanel.includes('搜索当前受众日记') && diaryPanel.includes('Search this audience’s diary'));
-  // stale meta copy must now describe the released 4.19.0 version and previous stable path honestly.
-  assert.ok(source.includes('4.19.0 正式版带来按鱼归属'));
-  assert.ok(source.includes('4.18.0 为上一正式版，带来个体管理'));
-  assert.ok(source.includes('The Soulheart 4.19.0 release brings per-fish ownership'));
-  assert.ok(source.includes('the previous public release, 4.18.0, brings individual management'));
+  // runtime limits copy names the current released 4.20.0 and the previous 4.19.0 honestly.
+  assert.ok(source.includes('4.20.0 正式版带来'));
+  assert.ok(source.includes('4.19.0 为上一正式版，带来按鱼归属'));
+  assert.ok(source.includes('The Soulheart 4.20.0 release brings'));
+  assert.ok(source.includes('the previous public release, 4.19.0, brings per-fish ownership'));
+  assert.equal(source.includes('4.19.0 正式版带来按鱼归属'), false, '4.19.0 is no longer the current release in runtime limits copy');
+  assert.equal(source.includes('The Soulheart 4.19.0 release brings per-fish ownership'), false, '4.19.0 is no longer the current release in runtime limits copy');
   assert.equal(source.includes('4.18.0 正式版带来个体管理、长期授权中心'), false);
   assert.equal(source.includes('The Soulheart 4.18.0 release brings individual management'), false);
   assert.equal(source.includes('不接真实 H 记忆、F 日记正文或 G 主动消息'), false);

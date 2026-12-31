@@ -18,6 +18,8 @@ const PROVIDER_STATES = new Set(['active', 'unavailable', 'restored', 'unknown']
 const LAYERS = new Set(['candidate', 'observation', 'confirmed', 'imported']);
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const WEIGHT_POLICY = '4.16-weight-map-v1';
+const BLANK_INIT_NOTE = 'Blank H initialization selects the native H store as the primary read/write provider for this workspace only. It creates no memory, source, grant, provider row, policy, context or injection, migrates no data, disables no external provider and grants no fish access.';
+const BLANK_INIT_NOT_FRESH_NOTE = 'Blank H initialization is offered only for a workspace verified fresh: no primary provider and no memory, source, grant, tombstone, legacy, provider-event, preauth, archive, ownership, identity or policy history. Nothing was changed. Verify ownership or use an explicit primary selection; no history is deleted or migrated.';
 const DEFAULT_POLICY = Object.freeze({
   revision: 0, discoveryEnabled: false, autoMemoryEnabled: false, autoReinforceEnabled: false,
   autoReviewEnabled: false, contextEnabled: false, contextMaxItems: 6, contextBudgetChars: 1600,
@@ -567,10 +569,78 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
         WHERE ms.memory_id=m.id AND s.revoked_at IS NULL AND s.purged_at IS NULL)`).get(workspaceId);
     return { count: row?.n ?? 0, latest: row?.latest ?? null };
   }
+  // 5.0.0 W2: blank H initialization freshness probes. "Fresh" means this
+  // workspace has no primary, no provider declaration and no memory, source,
+  // grant, tombstone, legacy, H-event, archive, ownership, identity or policy
+  // history. usableCopies === 0 is never treated as fresh on its own: every
+  // probe below is a workspace-scoped COUNT(*) and any non-zero value blocks
+  // the blank initialization with a stable reason. Nothing is deleted or
+  // migrated; an ambiguous or historically used workspace keeps its state and
+  // must verify ownership or use an explicit primary selection instead.
+  const BLANK_INIT_PROBES = Object.freeze([
+    { key: 'primary', reason: 'primary-selected', sql: 'SELECT COUNT(*) AS n FROM h416_provider_primary WHERE workspace_id=?' },
+    { key: 'providers', reason: 'external-provider-history', sql: 'SELECT COUNT(*) AS n FROM h416_providers WHERE workspace_id=?' },
+    { key: 'memories', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM memories WHERE scope_id=?' },
+    { key: 'memoryVersions', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM memory_versions v WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND m.id=v.memory_id)' },
+    { key: 'memorySources', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM memory_sources ms WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND m.id=ms.memory_id)' },
+    { key: 'relations', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM relations r WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND (m.id=r.from_memory_id OR m.id=r.to_memory_id))' },
+    { key: 'memoryMarks', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM memory_marks k WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND m.id=k.memory_id)' },
+    { key: 'reinforcementEvents', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM reinforcement_events e WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND m.id=e.memory_id)' },
+    { key: 'memoryDerivations', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM memory_derivations d WHERE EXISTS (SELECT 1 FROM memories m WHERE m.scope_id=? AND (m.id=d.derived_memory_id OR m.id=d.source_memory_id))' },
+    { key: 'confirmations', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM confirmations WHERE scope_id=?' },
+    { key: 'sources', reason: 'memory-sources', sql: 'SELECT COUNT(*) AS n FROM sources WHERE scope_id=?' },
+    { key: 'referenceSources', reason: 'memory-sources', sql: 'SELECT COUNT(*) AS n FROM reference_sources WHERE scope_id=?' },
+    { key: 'grants', reason: 'grants', sql: 'SELECT COUNT(*) AS n FROM grants WHERE scope_id=?' },
+    { key: 'tombstones', reason: 'tombstones', sql: 'SELECT COUNT(*) AS n FROM tombstones WHERE scope_id=?' },
+    { key: 'legacyBatches', reason: 'legacy-batches', sql: 'SELECT COUNT(*) AS n FROM legacy_batches WHERE workspace_id=?' },
+    { key: 'legacyItems', reason: 'legacy-batches', sql: 'SELECT COUNT(*) AS n FROM legacy_items i WHERE EXISTS (SELECT 1 FROM legacy_batches b WHERE b.workspace_id=? AND b.id=i.batch_id)' },
+    { key: 'events', reason: 'h-events', sql: 'SELECT COUNT(*) AS n FROM h416_events WHERE workspace_id=?' },
+    { key: 'takeoverEvents', reason: 'h-takeover-events', sql: 'SELECT COUNT(*) AS n FROM h416_takeover_events WHERE workspace_id=?' },
+    { key: 'takeoverBaseline', reason: 'h-takeover-events', sql: 'SELECT COUNT(*) AS n FROM h416_takeover_baseline WHERE workspace_id=?' },
+    { key: 'takeoverDeleted', reason: 'h-takeover-events', sql: 'SELECT COUNT(*) AS n FROM h416_takeover_deleted WHERE workspace_id=?' },
+    { key: 'preauth', reason: 'h-preauth', sql: 'SELECT COUNT(*) AS n FROM h416_preauth WHERE workspace_id=?' },
+    { key: 'archiveImports', reason: 'archive-imports', sql: 'SELECT COUNT(*) AS n FROM h416_archive_imports WHERE scope_id=?' },
+    { key: 'legacyMeta', reason: 'legacy-meta', sql: 'SELECT COUNT(*) AS n FROM h416_legacy_meta WHERE scope_id=?' },
+    { key: 'memoryMeta', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_memory_meta WHERE scope_id=?' },
+    { key: 'memoryTimes', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_times WHERE scope_id=?' },
+    { key: 'memoryWeights', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_weights WHERE scope_id=?' },
+    { key: 'understandings', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_understandings WHERE scope_id=?' },
+    { key: 'conflicts', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_conflicts WHERE scope_id=?' },
+    { key: 'eventGroups', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_event_groups WHERE scope_id=?' },
+    { key: 'eventMembers', reason: 'memory-data', sql: 'SELECT COUNT(*) AS n FROM h416_event_members em WHERE EXISTS (SELECT 1 FROM h416_event_groups g WHERE g.scope_id=? AND g.id=em.group_id)' },
+    { key: 'ownership', reason: 'ownership-history', sql: 'SELECT COUNT(*) AS n FROM h419_memory_ownership WHERE workspace_id=?' },
+    { key: 'ownershipPreserved', reason: 'ownership-history', sql: 'SELECT COUNT(*) AS n FROM h419_ownership_preserved WHERE workspace_id=?' },
+    { key: 'grantBindings', reason: 'grant-bindings', sql: 'SELECT COUNT(*) AS n FROM h419_grant_binding WHERE workspace_id=?' },
+    { key: 'policyConfigured', reason: 'policy-configured', sql: 'SELECT COUNT(*) AS n FROM h416_policy WHERE workspace_id=?' },
+    { key: 'contextAudit', reason: 'context-audit', sql: 'SELECT COUNT(*) AS n FROM h416_context_audit WHERE workspace_id=?' },
+    { key: 'usage', reason: 'h-usage', sql: 'SELECT COUNT(*) AS n FROM h416_usage WHERE scope_id=?' },
+    { key: 'persons', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM persons WHERE workspace_id=?' },
+    { key: 'personNames', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM person_names WHERE workspace_id=?' },
+    { key: 'utteranceEvents', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM utterance_events WHERE workspace_id=?' },
+    { key: 'claims', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM claims WHERE workspace_id=?' },
+    { key: 'claimRoles', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM claim_roles cr WHERE EXISTS (SELECT 1 FROM claims c WHERE c.workspace_id=? AND c.id=cr.claim_id)' },
+    { key: 'identityBindings', reason: 'identity-history', sql: 'SELECT COUNT(*) AS n FROM identity_bindings WHERE workspace_id=?' },
+    { key: 'authorityBindings', reason: 'authority-config', sql: 'SELECT COUNT(*) AS n FROM authority_bindings WHERE workspace_id=?' },
+    { key: 'auditEvents', reason: 'audit-history', sql: 'SELECT COUNT(*) AS n FROM audit_events WHERE scope_id=?' },
+  ]);
+  function blankInitProbeState(workspaceId) {
+    const probes = {};
+    const blockedReasons = [];
+    for (const probe of BLANK_INIT_PROBES) {
+      const count = Number(db.prepare(probe.sql).get(workspaceId)?.n ?? 0);
+      probes[probe.key] = count;
+      if (count > 0 && !blockedReasons.includes(probe.reason)) blockedReasons.push(probe.reason);
+    }
+    const primary = primaryRow(workspaceId);
+    const copies = usableCopies(workspaceId);
+    return { workspaceId, primary, fresh: blockedReasons.length === 0 && primary === null, blockedReasons, probes,
+      usableCopies: copies.count, alreadyH: primary?.write_provider === 'soulheart' };
+  }
   // 4.20 W2/R1-01: purely advisory readback and primary-source classification.
   // External detection is still unavailable; declarations and actual capability
   // are kept separate and "possible" is a workspace-level warning, not a probe.
-  const EXPLICIT_PRIMARY_ACTIONS = ['takeover', 'restore-no-writeback', 'primary-select'];
+  // 5.0.0 W2 adds 'blank-init' as a fourth explicit owner selection action.
+  const EXPLICIT_PRIMARY_ACTIONS = ['takeover', 'restore-no-writeback', 'primary-select', 'blank-init'];
   function primarySelectionInfo(workspaceId, primary) {
     if (!primary) {
       return { state: 'undecided', source: null, needsConfirmation: false, primaryUnavailable: false, undecided: true };
@@ -660,6 +730,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       .map((row) => ({ id: row.id, action: row.action, targetProvider: row.target_provider, expiresAt: row.expires_at,
         issuedBy: row.issued_by, issuedAt: row.issued_at, note: row.note }));
     const copies = usableCopies(ws.workspaceId);
+    const blankInit = blankInitProbeState(ws.workspaceId);
     const lastReconcile = db.prepare("SELECT * FROM h416_events WHERE workspace_id=? AND kind='legacy-reconciled' ORDER BY created_at DESC,id DESC LIMIT 1").get(ws.workspaceId);
     const wsPolicy = policy(ws.workspaceId);
     const hContextInjectionEnabled = wsPolicy.contextEnabled === true;
@@ -692,6 +763,9 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
       possibleDuplicateInjection,
       possibleDuplicateInjectionNote: 'H context injection does not check the primary provider; an external provider may also inject and the two cannot be globally deduplicated. possibleDuplicateInjection is a workspace-level possibility, not detection.',
       usableCopies: copies.count, latestUsableCopyAt: copies.latest,
+      blankInitAvailable: blankInit.fresh && blankInit.primary === null,
+      blankInitBlockedReasons: blankInit.blockedReasons,
+      blankInitProbes: blankInit.probes,
       externalInjectionObservable: false, globalDeduplicationGuaranteed: false,
       stateSource: 'owner-manual-declaration', externalDetectorAvailable: false,
       readWriteCoexistenceNote: 'Only the explicit primary read/write provider is selected here. A provider that injects outside this Host cannot be observed or globally deduplicated.',
@@ -1156,6 +1230,152 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     if (!entry) return fail('preview-not-found');
     if (entry.workspaceId !== ws.workspaceId) return fail('preview-scope-mismatch');
     if (entry.kind !== 'primary-select') return fail('preview-kind-mismatch');
+    previews.delete(previewId);
+    return { ok: true, previewId, cancelled: true, wrote: false };
+  }
+  // 5.0.0 W2: owner-scoped blank H initialization. It is offered only for a
+  // provably fresh workspace and changes only the primary read/write pointer,
+  // one explicit selection event and its audit row. It never creates a memory,
+  // source, grant, provider row, policy or injection, never migrates data and
+  // never disables an external provider.
+  function blankInitFacts(scope) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    const facts = blankInitProbeState(ws.workspaceId);
+    return { ok: true, workspaceId: ws.workspaceId, fresh: facts.fresh, blockedReasons: facts.blockedReasons,
+      probes: facts.probes, usableCopies: facts.usableCopies, alreadyH: facts.alreadyH };
+  }
+  function blankInitPreview(scope) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    const facts = blankInitProbeState(ws.workspaceId);
+    const primary = facts.primary;
+    if (primary) {
+      const primaryBefore = { read: primary.read_provider ?? null, write: primary.write_provider ?? null, since: primary.since ?? null };
+      if (primary.write_provider === 'soulheart') {
+        return fail('already-h-primary', { workspaceId: ws.workspaceId, fresh: false, alreadyH: true,
+          blockedReasons: facts.blockedReasons, probes: facts.probes, usableCopies: facts.usableCopies, primaryBefore,
+          note: 'H is already the primary read/write provider for this workspace; blank initialization writes nothing.' });
+      }
+      return fail('blank-init-not-fresh', { workspaceId: ws.workspaceId, fresh: false, alreadyH: false,
+        reasons: facts.blockedReasons, probes: facts.probes, usableCopies: facts.usableCopies, primaryBefore,
+        nextActions: ['verify-ownership', 'explicit-primary-select'], note: BLANK_INIT_NOT_FRESH_NOTE });
+    }
+    if (!facts.fresh) {
+      return fail('blank-init-not-fresh', { workspaceId: ws.workspaceId, fresh: false, alreadyH: false,
+        reasons: facts.blockedReasons, probes: facts.probes, usableCopies: facts.usableCopies,
+        nextActions: ['verify-ownership', 'explicit-primary-select'], note: BLANK_INIT_NOT_FRESH_NOTE });
+    }
+    const previewId = `bip_${crypto.randomUUID()}`;
+    const confirmationToken = crypto.randomBytes(24).toString('base64url');
+    const expiresAtUtcMs = nowMs() + PREVIEW_TTL_MS;
+    const entry = { kind: 'blank-init', workspaceId: ws.workspaceId, confirmationToken, expiresAtUtcMs,
+      probes: { ...facts.probes }, signature: sha256(JSON.stringify(facts.probes)),
+      primaryBefore: { read: null, write: null, since: null }, used: false };
+    previews.set(previewId, entry);
+    return { ok: true, previewOnly: true, wrote: false, previewId, confirmationToken, expiresAtUtcMs,
+      workspaceId: ws.workspaceId, fresh: true, probes: { ...facts.probes }, usableCopies: facts.usableCopies,
+      alreadyH: false, primaryBefore: { ...entry.primaryBefore },
+      effects: { primaryRead: 'soulheart', primaryWrite: 'soulheart', memoriesCreated: 0, grantsCreated: 0,
+        contextInjectionEnabled: false, injectionEnabled: false, dataMigrated: false, oldProviderDisabled: false },
+      noDataMigration: true, noAutomaticDisable: true, selectionGrantsNoAuthorization: true, grantsChanged: false,
+      externalInjectionObservable: false, globalDeduplicationGuaranteed: false, externalDetectorAvailable: false,
+      stateSource: 'owner-manual-declaration', note: BLANK_INIT_NOTE };
+  }
+  function blankInitApply(scope, input = {}) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    if (input.confirm !== true) return fail('confirmation-required');
+    const checked = consumePreview(input.previewId, input.confirmationToken, 'blank-init', ws.workspaceId);
+    if (!checked.ok) return checked;
+    const entry = checked.entry;
+    // Recompute the facts and the primary row before any write. A changed
+    // workspace must be previewed again; nothing is written on this path.
+    const facts = blankInitProbeState(ws.workspaceId);
+    const current = facts.primary;
+    const currentPrimary = { read: current?.read_provider ?? null, write: current?.write_provider ?? null,
+      since: current?.since ?? null };
+    const signatureNow = sha256(JSON.stringify(facts.probes));
+    if (currentPrimary.read !== entry.primaryBefore.read || currentPrimary.write !== entry.primaryBefore.write
+      || currentPrimary.since !== entry.primaryBefore.since || !facts.fresh || signatureNow !== entry.signature) {
+      previews.delete(input.previewId);
+      return fail('blank-init-state-changed-repreview-required', { requiresRepreview: true,
+        current: { primaryRead: currentPrimary.read, primaryWrite: currentPrimary.write, primarySince: currentPrimary.since,
+          fresh: facts.fresh, blockedReasons: facts.blockedReasons, probes: facts.probes,
+          usableCopies: facts.usableCopies, alreadyH: facts.alreadyH, signature: signatureNow } });
+    }
+    const grantsBefore = db.prepare('SELECT COUNT(*) AS n FROM grants WHERE scope_id=?').get(ws.workspaceId).n;
+    const policyBefore = policyRow(ws.workspaceId);
+    const memoriesBefore = db.prepare('SELECT COUNT(*) AS n FROM memories WHERE scope_id=?').get(ws.workspaceId).n;
+    const providersBefore = db.prepare('SELECT COUNT(*) AS n FROM h416_providers WHERE workspace_id=?').get(ws.workspaceId).n;
+    const at = nowIso();
+    let eventId = null;
+    let txFailure = null;
+    try {
+      store.tx(() => {
+        db.prepare('INSERT INTO h416_provider_primary(workspace_id,read_provider,write_provider,since,updated_by) VALUES (?,?,?,?,?)')
+          .run(ws.workspaceId, 'soulheart', 'soulheart', at, ws.workspaceId);
+        eventId = `hte_${crypto.randomUUID()}`;
+        db.prepare(`INSERT INTO h416_takeover_events(id,workspace_id,action,from_provider,to_provider,authorization_id,actor,h_only_json,at)
+          VALUES (?,?,?,?,?,NULL,?,?,?)`).run(eventId, ws.workspaceId, 'blank-init', null, 'soulheart', ws.workspaceId, '[]', at);
+        store.audit({ actor: ws.workspaceId, action: 'h416.blank-init', objectId: eventId, scopeId: ws.workspaceId,
+          before: { primaryRead: null, primaryWrite: null },
+          after: { primaryRead: 'soulheart', primaryWrite: 'soulheart', initialization: 'blank-h', usableCopies: 0 } });
+      });
+    } catch (error) { txFailure = error; }
+    if (txFailure) {
+      previews.delete(input.previewId);
+      return fail(txFailure.code ?? 'blank-init-failed', { detail: String(txFailure.message ?? txFailure).slice(0, 300) });
+    }
+    entry.used = true; previews.delete(input.previewId);
+    // 5.0.0 W2: read the committed state back instead of trusting the
+    // in-transaction literals. A mismatch is reported, never claimed as success.
+    const statusAfter = providerStatus(ws);
+    const readback = providerReadbackSummary(statusAfter);
+    const grantsAfter = db.prepare('SELECT COUNT(*) AS n FROM grants WHERE scope_id=?').get(ws.workspaceId).n;
+    const policyAfter = policyRow(ws.workspaceId);
+    const memoriesAfter = db.prepare('SELECT COUNT(*) AS n FROM memories WHERE scope_id=?').get(ws.workspaceId).n;
+    const providersAfter = db.prepare('SELECT COUNT(*) AS n FROM h416_providers WHERE workspace_id=?').get(ws.workspaceId).n;
+    const copiesAfter = usableCopies(ws.workspaceId).count;
+    const selection = statusAfter.ok ? statusAfter.primarySelection : null;
+    const verification = {
+      primaryRead: statusAfter.ok ? statusAfter.primaryRead : null,
+      primaryWrite: statusAfter.ok ? statusAfter.primaryWrite : null,
+      primarySelectionState: selection?.state ?? null, primarySelectionSource: selection?.source ?? null,
+      grantsBefore, grantsAfter,
+      policyBefore: policyBefore === null ? null : 'present', policyAfter: policyAfter === null ? null : 'present',
+      memoriesBefore, memoriesAfter, providersBefore, providersAfter,
+      usableCopies: copiesAfter,
+      contextInjectionEnabled: statusAfter.ok === true && statusAfter.hContextInjectionEnabled === true,
+    };
+    const expected = { primaryRead: 'soulheart', primaryWrite: 'soulheart',
+      primarySelection: { state: 'explicit', source: 'blank-init' },
+      grants: grantsBefore, policy: null, memories: 0, providers: providersBefore, usableCopies: 0 };
+    const verified = statusAfter.ok === true && statusAfter.primaryRead === 'soulheart'
+      && statusAfter.primaryWrite === 'soulheart' && selection?.state === 'explicit' && selection?.source === 'blank-init'
+      && grantsAfter === grantsBefore && policyBefore === null && policyAfter === null
+      && memoriesAfter === 0 && providersAfter === providersBefore && copiesAfter === 0
+      && verification.contextInjectionEnabled === false;
+    if (!verified) {
+      return fail('primary-readback-mismatch', { wrote: true, previewConsumed: true, expected, readback, verification });
+    }
+    const before = { primaryRead: null, primaryWrite: null, primarySince: null,
+      primarySelection: primarySelectionInfo(ws.workspaceId, null) };
+    const after = { primaryRead: statusAfter.primaryRead, primaryWrite: statusAfter.primaryWrite,
+      primarySince: statusAfter.primarySince, primarySelection: statusAfter.primarySelection,
+      primaryUndecided: statusAfter.primaryUndecided, primaryUnavailable: statusAfter.primaryUnavailable };
+    return { ok: true, previewOnly: false, wrote: true, providerId: 'soulheart', eventId, selectionEventId: eventId,
+      primaryRead: 'soulheart', primaryWrite: 'soulheart', before, after, readback, verification,
+      initialization: 'blank-h', usableCopies: 0, memoriesCreated: 0, grantsCreated: 0, grantsChanged: false,
+      contextInjectionEnabled: false, injectionEnabled: false, dataMigrated: false, noDataMigration: true,
+      oldProviderDisabled: false, noAutomaticDisable: true, selectionGrantsNoAuthorization: true,
+      globalDeduplicationGuaranteed: false, externalInjectionObservable: false, externalDetectorAvailable: false,
+      stateSource: 'owner-manual-declaration' };
+  }
+  function cancelBlankInitPreview(scope, previewId) {
+    const ws = workspaceFromScope(scope); if (!ws.ok) return ws;
+    if (typeof previewId !== 'string' || !previewId) return fail('preview-not-found');
+    const entry = previews.get(previewId);
+    if (!entry) return fail('preview-not-found');
+    if (entry.workspaceId !== ws.workspaceId) return fail('preview-scope-mismatch');
+    if (entry.kind !== 'blank-init') return fail('preview-kind-mismatch');
     previews.delete(previewId);
     return { ok: true, previewId, cancelled: true, wrote: false };
   }
@@ -2047,6 +2267,7 @@ export function createHMemory416({ store, now = () => Date.now(), onChange = nul
     recallMemory, contextForSession, hasContextCandidate,
     providerStatus, preauthorizeTakeover, revokePreauthorization, observeProvider, takeoverPreview, takeoverApply,
     primarySelectPreview, primarySelectApply, cancelPrimarySelectPreview,
+    blankInitFacts, blankInitPreview, blankInitApply, cancelBlankInitPreview,
     restorePreview, providerRestoreApply, recordReconciliation, markTakeoverSnapshotMismatch,
     currentPrimaryWrite, usableCopies,
     addUnderstanding, addConflict, getConflict, createSameEventGroup, getSameEventGroup,

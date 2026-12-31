@@ -242,7 +242,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.19.0 正式版带来按鱼归属的 C/H/F/A/B/G/G-contact/自主生活与成长连续性、F→G 定时回顾、H 档案/分享/综合归属，以及 B/F/H 与 G/G-contact/自主生活/自主行为/连续性/A 心跳的降级屏障；4.18.0 为上一正式版，带来个体管理、长期授权中心、统一会话名称、更新版本状态与入口健康检查；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '4.20.0 正式版带来待确认旧资料认领与撤销、H 离线解析/显式主库选择与隔离恢复、记忆视角/纠正/习惯例外、同鱼对话级 Agent 心情例外与单槽冲突保护，以及五问配置向导；4.19.0 为上一正式版，带来按鱼归属的 C/H/F/A/B/G/G-contact/自主生活与成长连续性、F→G 定时回顾与 H 档案/分享/综合归属；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
@@ -1145,7 +1145,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The Soulheart 4.19.0 release brings per-fish ownership for C/H/F/A/B/G/G-contact/autonomous life and growth/continuity, F→G timed reviews, H archive/share/synthesis ownership, and downgrade barriers for B/F/H and G/G-contact/autonomous life/autonomy/continuity/A heartbeat; the previous public release, 4.18.0, brings individual management, a long-term authorization centre, unified session names, update version state and entry health; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'The Soulheart 4.20.0 release brings owner-side review and claim/undo of pending legacy material, H offline parsing, explicit primary-provider selection and isolated recovery, memory perspective/correction and habit exceptions, per-conversation Agent mood exceptions for the same fish with single-slot conflict protection, and a five-question setup wizard; the previous public release, 4.19.0, brings per-fish ownership for C/H/F/A/B/G/G-contact/autonomous life and growth/continuity, F→G timed reviews and H archive/share/synthesis ownership; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',
@@ -8463,6 +8463,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [takeoverPreview, setTakeoverPreview] = React.useState(null);
       const [restorePreview, setRestorePreview] = React.useState(null);
       const [primaryPreview, setPrimaryPreview] = React.useState(null);
+      const [blankInitPreview, setBlankInitPreview] = React.useState(null);
       const [archiveSummary, setArchiveSummary] = React.useState(null);
 
       async function load() {
@@ -8479,7 +8480,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       React.useEffect(() => {
         setStatus(null); setEd(null); setRecallResult(null); setContextResult(null);
         setTakeoverPreview(null); setRestorePreview(null); setArchiveSummary(null);
-        setPrimaryPreview(null);
+        setPrimaryPreview(null); setBlankInitPreview(null);
         setError(''); setNotice('');
         void load().catch((err) => setError(err instanceof Error ? err.message : String(err)));
       }, [hctx?.workspaceId, hctx?.sessionId]);
@@ -8651,6 +8652,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       async function previewPrimarySelect(providerId) {
         const scope = fields(); if (!scope || typeof providerId !== 'string' || !providerId) return;
         await run(async () => {
+          setBlankInitPreview(null);
           const result = await call('h416.primarySelectPreview', { ...scope, providerId });
           if (!result?.ok) {
             setPrimaryPreview(null);
@@ -8682,6 +8684,47 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           await load(); if (typeof onRefresh === 'function') onRefresh();
         });
       }
+      async function previewBlankInit() {
+        const scope = fields(); if (!scope) return;
+        await run(async () => {
+          setPrimaryPreview(null);
+          const result = await call('h416.blankInitPreview', scope);
+          if (!result?.ok) {
+            setBlankInitPreview(null);
+            const code = result?.code || 'h416-blank-init-preview-failed';
+            setError(`${previewFailureText(code, code)} (${code})`);
+            await load(); if (typeof onRefresh === 'function') onRefresh();
+            return;
+          }
+          setBlankInitPreview(result);
+          setNotice('');
+        });
+      }
+      async function applyBlankInit() {
+        const scope = fields(); if (!scope || !blankInitPreview) return;
+        await run(async () => {
+          const result = await call('h416.blankInitApply', { ...scope, previewId: blankInitPreview.previewId,
+            confirmationToken: blankInitPreview.confirmationToken, confirm: true });
+          if (!result?.ok) {
+            const code = result?.code || 'h416-blank-init-failed';
+            setError(`${previewFailureText(code, code)} (${code})`);
+            if (/repreview-required|preview-expired|preview-not-found|preview-used|primary-readback-mismatch|blank-init-not-fresh/.test(String(code))) setBlankInitPreview(null);
+            await load(); if (typeof onRefresh === 'function') onRefresh();
+            return;
+          }
+          setBlankInitPreview(null);
+          const readback = result.readback ?? result.after ?? null;
+          setNotice(L(`空白 H 主库已初始化并回读${readback ? `（${primaryText(readback)}）` : ''}。没有创建任何记忆，没有授予任何权限，没有开启上下文或注入，没有迁移数据，没有停用旧插件。`,
+            `Blank H primary initialized and read back${readback ? ` (${primaryText(readback)})` : ''}. No memory was created, no permission was granted, no context or injection was enabled, no data was migrated and no old plugin was disabled.`));
+          await load(); if (typeof onRefresh === 'function') onRefresh();
+        });
+      }
+      async function cancelBlankInit() {
+        const scope = fields(); if (!scope || !blankInitPreview) return;
+        const previewId = blankInitPreview.previewId;
+        setBlankInitPreview(null);
+        try { await call('h416.blankInitCancel', { ...scope, previewId }); } catch { /* local preview is discarded regardless */ }
+      }
       async function preauthorize() {
         const scope = fields(); if (!scope) return;
         await run(async () => {
@@ -8709,6 +8752,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           'primary-readback-mismatch': L('写入后回读的主库与目标不一致，没有报告为成功；请刷新并核对当前主库。', 'The primary read back after writing does not match the target; this is not reported as success. Refresh and verify the current primary.'),
           'preview-used': L('这个预览已经使用过，请重新生成。', 'This preview was already used. Generate a new one.'),
           'no-usable-copy': L('选择原生 H 需要至少一份可用副本；当前没有可用副本。', 'Selecting native H requires at least one usable copy; none is available.'),
+          'blank-init-not-fresh': L('此工作区不是已确认全新的空白 H 存储（存在主库、旧资料、旧批次、外部历史或授权等）；不会初始化或覆盖任何数据。请先核实归属或显式选择主库。', 'This workspace is not a confirmed fresh blank H store (a primary, prior data, legacy batches, external history or grants exist); nothing is initialized or overwritten. Verify ownership first or select a primary explicitly.'),
+          'blank-init-state-changed-repreview-required': L('预览后工作区状态发生变化，空白初始化预览已失效；请重新生成预览。', 'The workspace state changed after the preview; the blank initialization preview is stale. Generate a new preview.'),
+          'already-h-primary': L('原生 H 已经是当前主库，无需空白初始化。', 'Native H is already the current primary; blank initialization is not needed.'),
           'target-provider-unavailable': L('目标外部提供者未声明为正常或已恢复，不能选为主库。', 'The target external provider is not declared active or restored and cannot be selected as primary.'),
           'provider-id-required': L('缺少目标提供者。', 'A target provider is required.'),
           'preview-scope-mismatch': L('预览属于另一个工作区，请重新生成。', 'The preview belongs to another workspace; generate a new one.'),
@@ -8725,6 +8771,33 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (providerId === 'soulheart') return L('原生 H', 'Native H');
         if (providerId === 'dsh-memory-engine') return L('旧记忆插件（外部声明）', 'Old memory plugin (external declaration)');
         return providerId || L('未知提供者', 'unknown provider');
+      }
+      function blankInitReasonText(reasons) {
+        const list = Array.isArray(reasons) ? reasons : [];
+        if (list.length === 0) return L('工作区不是确认全新的空白状态', 'the workspace is not a confirmed fresh blank state');
+        const map = {
+          'primary-selected': L('已有主库', 'a primary is already selected'),
+          'external-provider-history': L('存在外部提供者历史或声明', 'external provider history or declaration exists'),
+          'memory-data': L('存在记忆数据', 'memory data exists'),
+          'memory-sources': L('存在记忆来源', 'memory sources exist'),
+          'legacy-batches': L('存在旧导入批次', 'legacy import batches exist'),
+          'h-events': L('存在 H 事件历史', 'H event history exists'),
+          'h-takeover-events': L('存在接管或选择历史', 'takeover or selection history exists'),
+          'h-preauth': L('存在预授权记录', 'preauthorization records exist'),
+          'grants': L('存在授权记录', 'grant records exist'),
+          'tombstones': L('存在删除记录', 'tombstone records exist'),
+          'policy-configured': L('已保存过 H 策略', 'H policy was configured'),
+          'ownership-history': L('存在归属历史', 'ownership history exists'),
+          'grant-bindings': L('存在授权绑定', 'grant bindings exist'),
+          'archive-imports': L('存在档案导入历史', 'archive import history exists'),
+          'legacy-meta': L('存在旧记录元数据', 'legacy metadata exists'),
+          'context-audit': L('存在上下文调用历史', 'context audit history exists'),
+          'h-usage': L('存在 H 使用记录', 'H usage records exist'),
+          'identity-history': L('存在人物或身份历史', 'people or identity history exists'),
+          'authority-config': L('存在权威或授权配置', 'authority configuration exists'),
+          'audit-history': L('存在审计历史', 'audit history exists'),
+        };
+        return list.map((code) => map[code] ?? code).join(L('、', ', '));
       }
       function capabilityValue(value) {
         if (value === true) return L('是', 'yes');
@@ -8743,6 +8816,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function primarySourceLabel(source) {
         if (source === 'primary-select') return L('负责人明确选择', 'owner explicit selection');
+        if (source === 'blank-init') return L('负责人明确空白初始化', 'owner explicit blank initialization');
         if (source === 'takeover' || source === 'takeover-on-offline') return L('负责人明确接管', 'owner explicit takeover');
         if (source === 'restore-no-writeback') return L('负责人明确恢复', 'owner explicit restore');
         if (source === 'provider-auto-primary') return L('已移除的历史自动上位记录', 'removed legacy automatic-promotion record');
@@ -8774,7 +8848,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const id = entry?.providerId;
         if (id === 'soulheart') {
           const copies = Number(providerValue?.usableCopies ?? 0);
-          return copies > 0 ? { ok: true, reason: '' } : { ok: false, reason: L('需要至少一份可用副本', 'requires at least one usable copy') };
+          if (copies > 0) return { ok: true, reason: '' };
+          return { ok: false, reason: providerValue?.blankInitAvailable === true
+            ? L('没有可用副本；确认全新的空白工作区请用上方“初始化空白 H 主库”', 'No usable copies; for a confirmed fresh blank workspace use “Initialize blank H primary” above')
+            : L('需要至少一份可用副本（空白初始化仅对已确认全新的空库开放）', 'Requires at least one usable copy (blank initialization is only for a confirmed fresh empty store)') };
         }
         const declaration = entry?.declaration?.status ?? entry?.status ?? 'unknown';
         if (declaration === 'active' || declaration === 'restored') return { ok: true, reason: '' };
@@ -9030,6 +9107,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `primarySelection=${JSON.stringify(primarySelection)}`),
             primarySelection?.state === 'explicit' ? h('p', { className: 'soulheart-source-footnote', id: 'soulheart-h416-primary-explicit' }, L(`已明确选择主库；来源：${primarySourceLabel(primarySelection.source)}。`, `Primary explicitly selected; source: ${primarySourceLabel(primarySelection.source)}.`), h('span', { className: 'soulheart-advanced-only' }, ` · ${primarySelection.source || '—'}`)) : null,
             primaryState === 'undecided' ? h('p', { className: 'soulheart-source-copy', id: 'soulheart-h416-primary-undecided' }, L('主库未选择：记录提供者状态不会选择主库。新装推荐原生 H，但需要你显式选择（预览 → 确认 → 回读）；不会自动上位。', 'No primary is selected: recording a provider state never selects one. Native H is recommended for a fresh setup, but you must select it explicitly (preview → confirm → read back); nothing is promoted automatically.')) : null,
+            primaryState === 'undecided' && provider?.blankInitAvailable === true ? h('div', { className: 'soulheart-message', id: 'soulheart-h416-blank-init' },
+              h('p', { className: 'soulheart-source-copy' }, L('已核对：此工作区没有 H 主库、记忆数据、旧批次、外部历史或相关授权，属于确认全新的空白存储。可以初始化空白 H 主库，不必先伪造一条记忆。', 'Verified: this workspace has no H primary, memory data, legacy batches, external history or related grants, so it is a confirmed fresh blank store. You can initialize blank H primary without fabricating a memory first.')),
+              h('button', { type: 'button', id: 'soulheart-h416-blank-init-preview', className: 'soulheart-button', disabled: busy, onClick: () => void previewBlankInit() }, L('初始化空白 H 主库（先预览）', 'Initialize blank H primary (preview first)'))) : null,
+            primaryState === 'undecided' && provider?.blankInitAvailable !== true ? h('p', { className: 'soulheart-source-footnote', id: 'soulheart-h416-blank-init-blocked' }, L(`不能空白初始化：${blankInitReasonText(provider?.blankInitBlockedReasons)}。不会覆盖或删除任何旧资料；请先核实归属，或用上方“选择为主库（先预览）”显式选择。`, `Blank initialization is unavailable: ${blankInitReasonText(provider?.blankInitBlockedReasons)}. Nothing old is overwritten or deleted; verify ownership first, or use “Select as primary (preview first)” above.`)) : null,
             needsPrimaryConfirmation ? h('div', { className: 'soulheart-message', role: 'alert', id: 'soulheart-h416-primary-confirm-note' },
               h('strong', null, L('需要确认当前主库：', 'Current primary needs confirmation: ')),
               L('当前主库来自已移除的历史自动选择或来源不明；系统不会自动改库或迁库。请核对下面的提供者声明、实际能力与授权，再显式确认或改选。', 'The current primary came from the removed automatic promotion or an unknown source; nothing is changed or migrated automatically. Review declarations, actual capability and authorization below, then explicitly confirm or choose another provider.'),
@@ -9074,6 +9155,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 h('button', { type: 'button', id: 'soulheart-h416-primary-apply', className: 'soulheart-button', disabled: busy, onClick: () => void applyPrimarySelect() }, L('明确确认：选择此主库（只改主库选择）', 'Explicitly confirm: select this primary (primary selection only)')),
                 h('button', { type: 'button', id: 'soulheart-h416-primary-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => setPrimaryPreview(null) }, L('取消（不写入）', 'Cancel (write nothing)'))),
               h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${primaryPreview.previewId || ''}${primaryPreview.expiresAtUtcMs ? ` · ${new Date(primaryPreview.expiresAtUtcMs).toISOString()}` : ''}`)) : null) : null,
+            blankInitPreview ? h('div', { role: 'region', 'aria-label': L('空白 H 主库初始化预览', 'Blank H primary initialization preview'), className: 'soulheart-habit-card', id: 'soulheart-h416-blank-init-preview-panel' },
+              h('h4', { className: 'soulheart-source-title' }, L('空白 H 主库初始化预览（尚未写入）', 'Blank H primary initialization preview (nothing written yet)')),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('当前主库（预览时）：', 'Primary before: ')}`), primaryText(blankInitPreview.primaryBefore ?? null)),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('目标：', 'Target: ')}`), providerName('soulheart'), L('（空白，0 条记忆）', ' (blank, 0 memories)')),
+              h('p', { className: 'soulheart-source-copy' }, h('strong', null, `${L('新鲜度探针：', 'Freshness probes: ')}`), Object.entries(blankInitPreview.probes ?? {}).map(([key, value]) => `${key}=${value}`).join(' · ')),
+              h('p', { className: 'soulheart-source-copy' }, L('影响：只写入主读写来源（blank-init）与审计记录；不创建任何记忆、不授予任何鱼或会话权限、不开启上下文召回或注入、不修改受众或策略、不迁移数据、不停用外部插件。', 'Impact: only the primary read/write pointer (blank-init) and an audit record are written; no memory is created, no fish or session permission is granted, no context recall or injection is enabled, audience and policy are unchanged, no data is migrated and no external plugin is disabled.')),
+              h('p', { className: 'soulheart-source-footnote' }, L(`可用副本：${blankInitPreview.usableCopies ?? 0}；本次初始化不要求也绝不会伪造记忆。`, `Usable copies: ${blankInitPreview.usableCopies ?? 0}; this initialization neither requires nor fabricates a memory.`)),
+              blankInitPreview.noDataMigration === false || blankInitPreview.noAutomaticDisable === false || blankInitPreview.selectionGrantsNoAuthorization === false
+                ? h('p', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, L('注意：Host 的预览没有全部声明“不迁数据 / 不停用旧插件 / 不授权”；请停止并核对。', 'Note: the Host preview does not declare all of “no data migration / no automatic disable / no authorization”; stop and review.'))
+                : null,
+              h('div', { className: 'soulheart-actions' },
+                h('button', { type: 'button', id: 'soulheart-h416-blank-init-apply', className: 'soulheart-button', disabled: busy, onClick: () => void applyBlankInit() }, L('明确确认：初始化空白 H 主库（只设主库，不创建记忆）', 'Explicitly confirm: initialize blank H primary (primary only, no memory created)')),
+                h('button', { type: 'button', id: 'soulheart-h416-blank-init-cancel', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => void cancelBlankInit() }, L('取消（不写入）', 'Cancel (write nothing)'))),
+              h('p', { className: 'soulheart-source-footnote soulheart-advanced-only' }, `${blankInitPreview.previewId || ''}${blankInitPreview.expiresAtUtcMs ? ` · ${new Date(blankInitPreview.expiresAtUtcMs).toISOString()}` : ''}`)) : null,
           provider?.recentEvents?.length ? h('ul', null, ...provider.recentEvents.slice(0, 5).map((event) => h('li', { key: event.id, className: 'soulheart-source-footnote' }, `${event.at} · ${event.action} · ${event.fromProvider ?? '—'} → ${event.toProvider ?? '—'}${event.authorizationId ? ' · preauth ' + event.authorizationId : ''}`))) : null,
           provider?.activePreauth?.length ? h('div', null, ...provider.activePreauth.map((row) => h('p', { key: row.id, className: 'soulheart-source-footnote' }, `${L('有效预授权', 'Active preauth')} ${row.id} · ${L('到期', 'expires')} ${row.expiresAt ?? '—'} `, h('button', { type: 'button', className: 'soulheart-button soulheart-button-quiet', disabled: busy, onClick: () => revokePreauth(row.id) }, L('撤销预授权', 'Revoke preauth'))))) : null,
           h('div', { className: 'soulheart-grid' },

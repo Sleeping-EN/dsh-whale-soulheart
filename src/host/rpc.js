@@ -997,6 +997,27 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                 const h = requireH416(scope); if (!h.ok) return h;
                 return h.h416.cancelPrimarySelectPreview(scope.scope, payload?.previewId);
               };
+              handlers['h416.blankInitFacts'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.blankInitFacts(scope.scope);
+              };
+              handlers['h416.blankInitPreview'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.blankInitPreview(scope.scope);
+              };
+              handlers['h416.blankInitApply'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.blankInitApply(scope.scope, { previewId: payload?.previewId,
+                  confirmationToken: payload?.confirmationToken, confirm: payload?.confirm === true });
+              };
+              handlers['h416.blankInitCancel'] = async (payload) => {
+                const scope = await resolveHScope(payload); if (!scope.ok) return scope;
+                const h = requireH416(scope); if (!h.ok) return h;
+                return h.h416.cancelBlankInitPreview(scope.scope, payload?.previewId);
+              };
               handlers['h416.portableExport'] = async (payload) => {
                 const scope = await resolveHScope(payload); if (!scope.ok) return scope;
                 const h = requireH416(scope); if (!h.ok) return h;

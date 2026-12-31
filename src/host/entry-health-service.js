@@ -145,7 +145,7 @@ export function createEntryHealthService({
           { step: 3, zh: '重启后重新读取入口健康与版本，不自动重装或重置配置。', en: 'Re-read entry health and versions after restart; nothing is reinstalled or reset automatically.' },
           { step: 4, zh: '仍不可见时收集脱敏诊断：版本、平台、各阶段状态和错误码，不含私聊正文、日记内容或凭据。', en: 'If still invisible, collect redacted diagnostics: versions, platform, stage statuses and error codes, never private chat text, diary content or credentials.' },
         ],
-    readmeTroubleshooting: 'docs/4.19/4.19.0-troubleshooting.md',
+        readmeTroubleshooting: 'docs/4.20/4.20.0-user-guide.md',
         agentTool: 'soulheart_entry_health',
         readOnlyToolAvailable: true,
       },

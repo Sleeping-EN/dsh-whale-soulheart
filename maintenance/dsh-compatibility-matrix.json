@@ -4,10 +4,10 @@
   "asOfDate": "2026-12-31",
   "source": "Official npm registry packument for @deepseek-ai/dsh (queried 2026-12-30T04:43:06+08:00; dist-tags and artifact metadata are retained from that query). GitHub release assets were not verified and are not used as a source here. Re-queried on 2026-12-31 in this session: latest=0.4.0-rc.2 pre-release, alpha=0.4.1-alpha.1; artifact metadata retained from the 2026-12-30 query.",
   "candidate": {
-    "soulheartVersion": "4.20.0",
+    "soulheartVersion": "5.0.0",
     "enginesDsh": "^0.4.0-rc.1",
-    "status": "released",
-    "note": "4.20.0 已正式发布（2026-12-31，含 R1 定向修补）。全量 npm run check 1315/1315（0 失败/跳过）；042（0.4.0-rc.2）隔离 Windows x64 Web/CLI 子集：新功能 Host 脚本 58/58（W1 认领/撤销、W3 习惯/视角、W4 对话级例外与心跳冲突、W5 向导）、R1 Host 35/35、owner QA 32/32、4.18→4.20 链 71/71（unsafeExposure=[]）、4.19→4.20 适配 19/19、隔离快照恢复演练 47/47、真实保存失败恢复 10/10 与损坏状态 7/7、Web 沙盒回读（中英）9/9；040（0.4.0-rc.1）Web 沙盒回读 9/9。性能九组与候选包 SHA-256 见候选回执与验证记录。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。 R1 独立复审后定向修补（2026-12-31）：主库选择改为显式预览确认回读、登记提供者状态不再自动上位；历史自动选择或来源不明标记为待确认且不自动改库；故障接管仅限明确选择的外部主库+有效预授权+可用副本；新增习惯与例外、C 对话例外的操作界面及主库选择界面。R1 最终包上的复跑证据（全量 check、新功能 Host、升级/恢复、Web 界面与操作前后截图、性能九组）记录在包外 R1 回执与最终发布回执，不沿用上一包结果替代；最终正式包身份/SHA-256 与发布后注册表核对记录在最终发布回执。"
+    "status": "candidate",
+    "note": "5.0.0 本地候选，尚未正式发布。公开稳定版仍为 4.20.0（2026-12-31 已正式发布）。候选以 W1–W6 核实与最小修复为主，重点为确认全新的空白工作区经预览→确认→重启回读初始化原生 H 主库（不伪造记忆、不自动授予鱼读写/上下文/注入、不迁移数据、不停用旧插件），旧状态、旧资料与外部历史保守保留；既有 H 记忆与显式主库、故障接管、恢复语义保持；不新增 K 模块、第二调度器、第二套存储、跨鱼共享、个体合并拆分、多计划并行或新模型平台。DSH 兼容范围保持 ^0.4.0-rc.1，0.4.0-rc.1/0.4.0-rc.2 的 5.0.0 记录为 partial（候选阶段，Windows x64 隔离 Web/CLI 子集）；0.4.1-alpha.1 的纳入与否按维护规则原文核对并记录。验证进行中，数字与候选包身份/SHA-256 以最终候选回执与 docs/5.0/5.0.0-verification.md 为准，本记录不预写通过数。真实 Desktop、真实模型、QQ、审批弹窗、更新网络、非 Windows 与长期运行未验证。范围接受不等于逐版本验证。"
   },
   "policy": {
     "maxStableSeries": 2,
@@ -256,6 +256,74 @@
         "Non-Windows platforms not verified",
         "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
         "R1 targeted fixes (explicit primary selection, no auto-promotion; habits/exceptions UI; per-conversation mood-exception UI): final-package rerun evidence is in the final release receipt and the out-of-package R1 receipt."
+      ]
+    },
+    {
+      "version": "0.4.0-rc.1",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "partial",
+      "soulheartVersions": [
+        "5.0.0"
+      ],
+      "verifiedAt": "2026-12-31",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.1.tgz",
+        "integrity": "sha512-Z255EeeCHrUA7b/4Wp2nR0NvlpqN/rG2Yd3Axci4/7ddnvGd/gsjLcnGjVSIEDp07eav5ZRci3g16hSOmHbJfQ==",
+        "shasum": "2475e5f02b71d56bdaa28451397114878433368e",
+        "fileCount": 947,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": [
+        "docs/5.0/5.0.0-verification.md"
+      ],
+      "limitations": [
+        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and candidate package SHA-256 are recorded in the final candidate receipt and the verification record; pending final receipt.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
+        "Range acceptance is not per-version verification; 5.1 items (deep H extraction, Chinese indexing, three-state memory, semantic vector retrieval, bidirectional sync) are not implemented."
+      ]
+    },
+    {
+      "version": "0.4.0-rc.2",
+      "prerelease": true,
+      "channel": "prerelease",
+      "verification": "partial",
+      "soulheartVersions": [
+        "5.0.0"
+      ],
+      "verifiedAt": "2026-12-31",
+      "verifiedOn": {
+        "platform": "win32",
+        "arch": "x64",
+        "host": "dsh",
+        "profile": "isolated qa profile",
+        "kind": "web-not-desktop"
+      },
+      "artifact": {
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.4.0-rc.2.tgz",
+        "integrity": "sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg==",
+        "shasum": "cba542cd39ccc41c36def240825557eb2bed5e31",
+        "fileCount": 949,
+        "enginesNode": "^24.22.3 || >=26.13.1"
+      },
+      "evidence": [
+        "docs/5.0/5.0.0-verification.md"
+      ],
+      "limitations": [
+        "Candidate-stage (not yet published) partial verification: isolated Windows x64 Web/CLI subset with synthetic data. Detailed counts and candidate package SHA-256 are recorded in the final candidate receipt and the verification record; pending final receipt.",
+        "Real Desktop profile not verified",
+        "Non-Windows platforms not verified",
+        "Real model, real QQ, real approval dialog, real update network and long-running use not verified",
+        "Range acceptance is not per-version verification; 5.1 items (deep H extraction, Chinese indexing, three-state memory, semantic vector retrieval, bidirectional sync) are not implemented."
       ]
     }
   ]

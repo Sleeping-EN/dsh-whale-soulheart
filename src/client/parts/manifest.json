@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "orderedParts": [
+    "000-runtime.js",
+    "010-legacy-core.js",
+    "020-legacy-dashboard.js",
+    "030-legacy-plugin.js"
+  ]
+}

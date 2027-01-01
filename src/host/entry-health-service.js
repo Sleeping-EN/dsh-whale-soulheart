@@ -19,6 +19,16 @@ function stage(status, detail = null, extra = {}) {
   return { status, detail, ...extra };
 }
 
+// Redacted diagnostics always expose a complete `{ status, detail }` pair.
+// `hostModuleLoaded` keeps its original public string type in `stages`, so the
+// mapping layer (not the public field) adapts it and never emits undefined.
+function diagnosticStages(stages) {
+  return Object.fromEntries(Object.entries(stages).map(([name, value]) => {
+    if (typeof value === 'string') return [name, { status: value, detail: null }];
+    return [name, { status: typeof value?.status === 'string' ? value.status : 'unknown', detail: value?.detail ?? null }];
+  }));
+}
+
 function fromObservation(value, observedVia, reportAgeMs = null) {
   if (value === true) return stage('ok', null, { observedVia, ...(reportAgeMs === null ? {} : { reportAgeMs }) });
   if (value === false) return stage('failed', null, { observedVia, ...(reportAgeMs === null ? {} : { reportAgeMs }) });
@@ -102,7 +112,7 @@ export function createEntryHealthService({
       installed: manifest.ok
         ? stage('ok', null, { observedVia: 'host-file-read', installedVersion: manifest.version })
         : stage('unknown', manifest.code, { observedVia: 'host-file-read', installedVersion: null }),
-      hostModuleLoaded: stage(loaded ? 'ok' : 'unknown', loaded ? null : 'loaded-plugin-version-unavailable', { observedVia: 'loaded-plugin-version', loadedVersion: loaded }),
+      hostModuleLoaded: loaded ? 'ok' : 'unknown',
       backgroundLoad: bootstrap.state === 'ok'
         ? stage('ok', null, { observedVia: 'host-background-status', phase: bootstrap.phase })
         : bootstrap.state === 'failed'
@@ -160,7 +170,7 @@ export function createEntryHealthService({
           loadedVersion: versions.components.host.loaded?.version ?? null,
           loadedSource: versions.components.host.loaded?.source ?? null,
         } : null,
-        stages: Object.fromEntries(Object.entries(stages).map(([name, value]) => [name, { status: value.status, detail: value.detail ?? null }])),
+        stages: diagnosticStages(stages),
         clientReport: latest ? { receivedAt: latest.receivedAt, pluginVersion: latest.pluginVersion, renderError: latest.renderError ?? null, sidebarObservation: latest.sidebarObservation ?? null, mainObservation: latest.mainObservation ?? null } : null,
         privacy: 'no-private-content-no-credentials-no-paths',
       },

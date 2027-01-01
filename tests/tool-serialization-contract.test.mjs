@@ -720,7 +720,7 @@ test('serialization contract: soulheart_entry_health with the real entry-health 
   assert.ok(definition);
   const result = await checkTool(definition, {}, {}, 'soulheart_entry_health');
   assert.equal(result.ok, true);
-  assert.equal(result.stages.hostModuleLoaded.status, 'ok');
+  assert.equal(result.stages.hostModuleLoaded, 'ok');
   assert.deepStrictEqual(result.redactedDiagnostics.stages.hostModuleLoaded, { status: 'ok', detail: null });
   await sweepGuards(byName);
 });

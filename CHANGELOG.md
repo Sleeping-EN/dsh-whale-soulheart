@@ -10,9 +10,9 @@
 
 ### Fixed
 
-- **T1 入口健康工具无损 JSON**：`hostModuleLoaded` 改为与其它入口阶段一致的 stage 对象；`redactedDiagnostics` 不再因 `undefined` 丢字段，`soulheart_entry_health` 返回值可无损 JSON 往返、不再被 DSH 以 `value is not lossless JSON` 拒收；五个入口阶段、`overall` 与工具顶层字段保持兼容。
-- **T2 主面板连接失败**：4.18 在 Q660 会话目录的 snapshot 链中读取所有持久会话的完整冷日志以折叠标题；真实规模（约 119–126 会话/约 414–434MB 日志）下 `snapshot {consoleViews:true}` 可达 273.8 秒，超过客户端 5000ms 超时并显示“状态服务未连接”。5.0.1 新增 `session-title-reader`，优先读 DSH 持久化投影缓存 `sessionData.getStatesFromCache`（126/126 命中、约 4.26ms），live 会话保留内存标题，缺少缓存 API 时才回退旧 API；重会话隔离环境 `snapshot` 恢复至 780–837ms，名称指纹与 4.18 一致。详见 Release Notes。
-- **T4 序列化契约与 RPC 错误可观测性**：审计 14 个 `*-tools.js` 工厂的 75 个工具与 `soulheart_load_tools` 共 76 个定义；除 T1 外未发现其它现行工具常规路径缺陷；新增 `tests/tool-serialization-contract.test.mjs` 与 `tests/rpc-error-observability.test.mjs`。RPC handler 失败通过 `ctx.logger.warn` 记录结构化脱敏诊断（无 payload/stack），客户端兼容的 `soulheart/internal` 失败结构不变；修复 `day-plan-service` 无过滤时 `blank: undefined` 为省略字段（JSON 文本与既有行为不变，`tests/day-plan-413.test.mjs` 回归）。真实 Desktop 日志导出可见性待验证。
+- **T1 入口健康工具无损 JSON**：保留 `stages.hostModuleLoaded` 原有公开字符串类型（`'ok'`/`'unknown'`）；在 `redactedDiagnostics` 映射层把字符串阶段规范化为 `{ status, detail }`，不再因 `undefined` 丢字段；`soulheart_entry_health` 返回值可无损 JSON 往返、不再被 DSH 以 `value is not lossless JSON` 拒收；五个入口阶段、`overall` 与工具顶层字段保持兼容。
+- **T2 主面板连接失败**：4.18 在 Q660 会话目录的 snapshot 链中读取所有持久会话的完整冷日志以折叠标题；真实规模（约 119–126 会话/约 414–434MB 日志）下 `snapshot {consoleViews:true}` 可达 273.8 秒，超过客户端 5000ms 超时并显示“状态服务未连接”。5.0.1 新增 `session-title-reader`，优先读 DSH 持久化投影缓存 `sessionData.getStatesFromCache`（rc.2 126/126 命中、约 4.26ms；rc.1 探针 127/127 命中、约 4.5ms），live 会话保留内存标题；两类缓存读取都不可用才回退旧 API。重会话隔离环境修复后 `snapshot` 降至约 0.73–0.94 秒（rc.2 R0 最终包 727ms；rc.1 R1 临时包 942.8ms），名称指纹与 4.18 一致；缓存都不可用时回退旧冷读（rc.2 重数据实测 241.4s），详见 Release Notes。
+- **T4 序列化契约与 RPC 错误可观测性**：审计 14 个 `*-tools.js` 工厂的 75 个工具与 `soulheart_load_tools` 共 76 个定义；除 T1 外未发现其它现行工具常规路径缺陷；新增 `tests/tool-serialization-contract.test.mjs` 与 RPC 日志隐私回归 `tests/rpc-error-observability.test.mjs`。RPC handler 失败通过 `ctx.logger.warn` 只记录固定最小结构：固定事件、受限方法名（仅匹配注册 handler 时）、固定错误分类与允许列表内错误码；不记录自由格式异常 message、请求参数/payload、rpcId、堆栈、原始异常、路径、凭据或私人正文，客户端兼容的 `soulheart/internal` 失败结构不变。修复 `day-plan-service` 无过滤时 `blank: undefined` 为省略字段（JSON 文本与既有行为不变，`tests/day-plan-413.test.mjs` 回归）。真实 Desktop 日志导出可见性待验证。
 
 ### Not included
 

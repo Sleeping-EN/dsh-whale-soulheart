@@ -51,7 +51,7 @@ function runningBackground() {
   return { status: async () => ({ ok: true, background: { phase: 'running', started: true } }) };
 }
 
-test('entry health hostModuleLoaded is a lossless stage object when the plugin version is loaded', async (t) => {
+test('entry health keeps hostModuleLoaded as the original public string and maps diagnostics without undefined', async (t) => {
   const dir = fixture('5.0.0');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const health = createEntryHealthService({
@@ -77,31 +77,29 @@ test('entry health hostModuleLoaded is a lossless stage object when the plugin v
   assert.equal(Object.keys(before.stages).length, 6);
   assert.equal(before.unknownStages.includes('hostModuleLoaded'), false, 'hostModuleLoaded is not one of the five counted stages');
 
-  // hostModuleLoaded now has the same stage shape as the other stages.
-  const loadedStage = before.stages.hostModuleLoaded;
-  assert.equal(typeof loadedStage, 'object');
-  assert.equal(isStageObject(loadedStage), true);
-  assert.equal(loadedStage.status, 'ok');
-  assert.equal(loadedStage.detail, null);
-  assert.equal(loadedStage.observedVia, 'loaded-plugin-version');
-  assert.equal(loadedStage.loadedVersion, '5.0.0');
+  // hostModuleLoaded keeps the 4.18 public string type (compatibility), while
+  // the redacted diagnostic mapping still exposes a complete status/detail pair.
+  assert.equal(typeof before.stages.hostModuleLoaded, 'string');
+  assert.equal(before.stages.hostModuleLoaded, 'ok');
   assert.deepStrictEqual(before.redactedDiagnostics.stages.hostModuleLoaded, { status: 'ok', detail: null });
   assert.deepEqual(Object.keys(before.redactedDiagnostics.stages).sort(), [...STAGE_NAMES, 'hostModuleLoaded'].sort());
+  for (const name of Object.keys(before.redactedDiagnostics.stages)) {
+    assert.equal(typeof before.redactedDiagnostics.stages[name].status, 'string', `${name} diagnostic status is defined`);
+    assert.equal(Object.hasOwn(before.redactedDiagnostics.stages[name], 'detail'), true);
+  }
   assertLosslessJson('health output with loaded plugin version', before);
 
   // Tool output keeps the exact same top-level field set and is lossless too.
   const result = await toolDefinition(health).execute({});
   assert.equal(result.ok, true);
   assert.deepEqual(Object.keys(result).sort(), TOOL_KEYS);
-  assert.equal(isStageObject(result.stages.hostModuleLoaded), true);
-  assert.equal(result.stages.hostModuleLoaded.status, 'ok');
-  assert.equal(result.stages.hostModuleLoaded.loadedVersion, '5.0.0');
+  assert.equal(result.stages.hostModuleLoaded, 'ok');
   assert.deepStrictEqual(result.redactedDiagnostics.stages.hostModuleLoaded, { status: 'ok', detail: null });
   assert.equal(result.redactedDiagnostics.plugin.loadedVersion, '5.0.0');
   assertLosslessJson('soulheart_entry_health tool result with loaded plugin version', result);
 });
 
-test('entry health hostModuleLoaded is unknown (never failed) and lossless when no loaded version is known', async (t) => {
+test('entry health hostModuleLoaded stays the string unknown (never failed) and lossless when no loaded version is known', async (t) => {
   const dir = fixture('5.0.0');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const services = [
@@ -112,24 +110,21 @@ test('entry health hostModuleLoaded is unknown (never failed) and lossless when 
   for (const [index, health] of services.entries()) {
     const label = index === 0 ? 'explicit null loadedPluginVersion' : 'omitted loadedPluginVersion';
     const before = await health.health({});
-    const unknownStage = before.stages.hostModuleLoaded;
-    assert.equal(isStageObject(unknownStage), true, `${label}: hostModuleLoaded is a stage object`);
-    assert.equal(unknownStage.status, 'unknown', `${label}: missing loaded version is unknown, not failed`);
-    assert.equal(unknownStage.detail, 'loaded-plugin-version-unavailable', `${label}: detail is a defined reason code`);
-    assert.equal(unknownStage.observedVia, 'loaded-plugin-version', `${label}: observedVia kept`);
-    assert.equal(unknownStage.loadedVersion, null);
+    assert.equal(typeof before.stages.hostModuleLoaded, 'string', `${label}: hostModuleLoaded keeps the public string type`);
+    assert.equal(before.stages.hostModuleLoaded, 'unknown', `${label}: missing loaded version is unknown, not failed`);
     assert.equal(before.overall, 'unknown');
     assert.deepEqual(before.failedStages, [], `${label}: hostModuleLoaded never contributes a failure`);
     assert.equal(before.unknownStages.includes('hostModuleLoaded'), false);
-    assert.deepStrictEqual(before.redactedDiagnostics.stages.hostModuleLoaded, { status: 'unknown', detail: 'loaded-plugin-version-unavailable' });
+    assert.deepStrictEqual(before.redactedDiagnostics.stages.hostModuleLoaded, { status: 'unknown', detail: null });
+    assert.equal(before.redactedDiagnostics.plugin.loadedVersion, null);
     assertLosslessJson(`health output (${label})`, before);
 
     const result = await toolDefinition(health).execute({});
     assert.equal(result.ok, true);
     assert.deepEqual(Object.keys(result).sort(), TOOL_KEYS);
-    assert.equal(result.stages.hostModuleLoaded.status, 'unknown');
-    assert.equal(result.stages.hostModuleLoaded.detail, 'loaded-plugin-version-unavailable');
+    assert.equal(result.stages.hostModuleLoaded, 'unknown');
     assert.equal(result.redactedDiagnostics.stages.hostModuleLoaded.status, 'unknown');
+    assert.equal(result.redactedDiagnostics.stages.hostModuleLoaded.detail, null);
     assertLosslessJson(`soulheart_entry_health tool result (${label})`, result);
   }
 });
@@ -170,6 +165,7 @@ test('entry health with populated versions and a client report stays JSON-lossle
 
   const result = await toolDefinition(health).execute({});
   assert.deepEqual(Object.keys(result).sort(), TOOL_KEYS);
+  assert.equal(result.stages.hostModuleLoaded, 'ok');
   assert.equal(result.redactedDiagnostics.host.loadedVersion, '0.4.0-rc.2');
   assert.equal(result.redactedDiagnostics.host.loadedSource, 'profile-context');
   assert.equal(result.redactedDiagnostics.clientReport.sidebarObservation, 'visible');

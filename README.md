@@ -9,17 +9,13 @@
 
 Soulheart（心海）是以 DSH 原生插件为核心的本地优先陪伴连续性方案：让作息、心情、日记、记忆与日常记录有处安放，每次写入都先预览、由你确认。
 
-简体中文 · [English](README.en.md)　｜　[安装指南](docs/5.0/5.0.0-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
+简体中文 · [English](README.en.md)　｜　[安装指南](docs/5.0/5.0.1-user-guide.md) · [Wiki](https://github.com/Sleeping-EN/dsh-whale-soulheart/wiki) · [更新日志](CHANGELOG.md) · [致谢](docs/credits.md)
 
 ```powershell
-dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.0
+dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.1
 ```
 
-当前公开稳定版 **5.0.0**（2027-01-01） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v5.0.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/5.0.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [5.0.0 Release Notes](docs/5.0/5.0.0-release-notes.md)
-
-<!-- candidate-status:start -->
-> **开发状态：5.0.1 尚未正式发布（本地候选）。** 公开稳定入口仍为 5.0.0。5.0.1 紧急修补候选说明见 [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.md)。
-<!-- candidate-status:end -->
+当前公开稳定版 **5.0.1**（2027-01-01） · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v5.0.1) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/5.0.1) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.md)
 
 <!-- readme:section experience -->
 ## 从一次心跳开始
@@ -33,7 +29,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.0
 
 ![Soulheart 4.2.2 作息页的只读预测：23:00–07:00 静默，自 22:30 起每 60 分钟；18:46 时下一次预计心跳为 22:30](.github/assets/readme/soulheart-routine-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 5.0.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.2.2，仅作历史对照；当前行为以 5.0.1 用户指南为准。
 
 </details>
 
@@ -42,7 +38,7 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.0
 
 ![Soulheart 4.3.1 的 C 心情页：上下分区展示用户自述与 Agent 自身模拟状态，包含记录修订、衰减贡献和事件](.github/assets/readme/soulheart-mood-preview.png)
 
-截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 5.0.0 用户指南为准。
+截图来自 DSH 0.3.0-rc.5 与 Soulheart 4.3.1，仅作历史对照；当前行为以 5.0.1 用户指南为准。
 
 </details>
 
@@ -53,9 +49,9 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.0
 
 请先确认，你现在打开的是想接入心海的那条鱼的对话吗？如果养了多条鱼，请分别进入对应对话接入。插件已经安装过的话，我们先看看已有绑定，避免重复安装。要继续为当前这条鱼接入吗？
 
-把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 5.0.0**（英文界面为 **Stable · 5.0.0**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[5.0.0 用户指南](docs/5.0/5.0.0-user-guide.md)。
+把 `<profile>` 换成你的 DSH 配置名称，运行首屏的安装命令。启用后侧栏出现 **Soulheart**，页头应显示 **正式版 · 5.0.1**（英文界面为 **Stable · 5.0.1**）。新用户可以先打开“开始”页，按场景或预设逐项选择；已有鱼的用户不必重新初始化，原有作息、已确认的人设与旧记录保留。升级、备份与回退见[5.0.1 用户指南](docs/5.0/5.0.1-user-guide.md)。
 
-DSH 兼容范围为 **`^0.4.0-rc.1`**（0.3 系列不再接受）；0.4.0-rc.1 与 0.4.0-rc.2 有隔离验证记录，均为部分验证（Windows x64 的 Web/CLI 子集）。按版本的真实 Host/UI 验证范围与未验证项见 [5.0.0 验证记录](docs/5.0/5.0.0-verification.md)。
+DSH 兼容范围为 **`^0.4.0-rc.1`**（0.3 系列不再接受）；0.4.0-rc.1 与 0.4.0-rc.2 有隔离验证记录，均为部分验证（Windows x64 的 Web/CLI 子集）。按版本的真实 Host/UI 验证范围与未验证项见 [5.0.1 验证记录](docs/5.0/5.0.1-verification.md)。
 
 ### 在 DSH 里使用文档版
 
@@ -63,7 +59,7 @@ DSH 兼容范围为 **`^0.4.0-rc.1`**（0.3 系列不再接受）；0.4.0-rc.1 �
 
 ### 可选的本地文件工具
 
-准备 Node.js 22 或更高版本；需要时下载 [v5.0.0 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v5.0.0.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
+准备 Node.js 22 或更高版本；需要时下载 [v5.0.1 源码](https://github.com/Sleeping-EN/dsh-whale-soulheart/archive/refs/tags/v5.0.1.zip)，先在项目根目录安装唯一运行依赖（`npm install --omit=dev --ignore-scripts`），再执行：
 
 ```powershell
 node scripts/document-mode.mjs init .\soulheart-demo.json
@@ -90,7 +86,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 - **待确认资料与归属确认**：总控台“待确认资料”覆盖旧 C Agent 账本、无归属 H 记忆、F 日记、B 睡眠/梦境与成长/连续性；逐条或同目标批量预览、确认、暂不处理与撤销，只写归属，不授权、不改受众、不开注入或任务，保留正文、原始时间、旧 ID 与修改历史；已归属、已删除、已撤权或混合归属只读并解释。
 - **H 离线恢复与保留未核实归属**：可移植档案在无目标环境与确认映射时，归属仅保留为 `preserved-unverified`，保留负责人找回能力与未核验标识；Agent 路径观察为 0，普通按鱼查询默认隐藏；`preflight`、`rebuild --target --map` 与 `soulheart-restore-snapshot.mjs` 只写隔离目录。
 - **对话视角、习惯例外与单槽保护**：H 自动上下文与回读保留第一人称与转述主体（“你夸我好看”／“我夸小小汐好看”），未知主体不猜；长期习惯与单日例外分开保存于独立服务，不碰 A 作息与授权，“小日子”页提供操作界面。同鱼对话默认共享 Agent 心情，C 心情面板可对单个对话关闭或恢复共享读写；单槽冲突返回 `occupiedBy` 且不覆盖占用者；Document Mode 的 C 服务按鱼归属，不再读写旧工作区 Agent 账本。
-- **向导、验证与已知问题**：五问向导可跳过、可随时重开，写入只经现有预览/确认服务；普通模式、390px 样式与双语界面可用。验证范围、未验证项与已知问题见 [5.0.0 验证记录](docs/5.0/5.0.0-verification.md) 与 [5.0.0 Release Notes](docs/5.0/5.0.0-release-notes.md)。
+- **向导、验证与已知问题**：五问向导可跳过、可随时重开，写入只经现有预览/确认服务；普通模式、390px 样式与双语界面可用。验证范围、未验证项与已知问题见 [5.0.1 验证记录](docs/5.0/5.0.1-verification.md) 与 [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.md)。
 
 **工作区与会话**：F、G、H、J、自主生活、B/D/E 等使用你明确确认的已登记工作区和必要会话；选择只是定位，不是授权，失效后需要重新确认。
 
@@ -114,7 +110,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 - **个体管理**：新建个体先预览且名字非空，重名允许并由短 ID 区分；支持预设、Emoji 与本地图片头像（PNG/JPEG/WebP，≤96 KiB，本地保存不上传）。归档保留数据与历史、阻止新活动并暂停可证明的专属任务；恢复不自动恢复任务、暂停或已撤销的授权。永久删除需独立预览与再次确认，只处理归属唯一、范围明确且可验证的空个体；有数据时请归档。
 - **长期授权中心**：总控台一级入口集中显示目标、工作区/会话、操作、来源、期限与实际状态；支持禁止、每次询问、本次会话、限时、长期五种模式。Agent 只能提交待决定申请，由你修改后同意、拒绝、暂缓或撤销；预设与高度自主默认关闭。全局/单鱼暂停列出成功、失败、未知与跳过项，并分层核对恢复。长期规则不替代 H/J 模块授权、受众、用途或 Host 审批；DSH 仍逐次询问需要 Host 审批的工具。
 - **会话名称**：统一目录优先使用已保存的用户自定义名，其次宿主标题，最后短 ID；显示工作区与在线状态，重名加短 ID，支持按名称、工作区与 ID 搜索，不用聊天正文生成名称。
-- **更新状态与入口健康**：分别读取插件与 DSH 的已安装版本和实际加载版本；可靠不一致时提示保存工作并完整退出、重启 DSH，读不到可靠版本时显示待核实，不自动重启。入口按安装、后台加载、前端注册、侧栏可见、主面板可用分阶段显示，接口缺失或尚无报告为未知；不可见时查看 [5.0.0 用户指南](docs/5.0/5.0.0-user-guide.md) 或调用只读工具 `soulheart_entry_health`，不自动重装或重置。
+- **更新状态与入口健康**：分别读取插件与 DSH 的已安装版本和实际加载版本；可靠不一致时提示保存工作并完整退出、重启 DSH，读不到可靠版本时显示待核实，不自动重启。入口按安装、后台加载、前端注册、侧栏可见、主面板可用分阶段显示，接口缺失或尚无报告为未知；不可见时查看 [5.0.1 用户指南](docs/5.0/5.0.1-user-guide.md) 或调用只读工具 `soulheart_entry_health`，不自动重装或重置。
 
 ### 个体、渠道与表达偏好
 
@@ -141,7 +137,7 @@ node scripts/document-mode.mjs read .\soulheart-demo.json
 ### 本地提醒与共同边界
 
 - **G 主动联系**：主动联系默认关闭，须单独授权；可在插件内本地提醒中心显示已授权的 F 定时回顾、J 学习分享候选与 E 日期节点，也可通过 DSH 公共 Host Agent API 向已确认绑定的会话写入带插件来源的 user-role 上下文/回合触发的原生会话通知并唤醒目标 Agent。它不是助手回复或人类输入；`flush` 仅证明收件箱持久化，无已读回执、无撤回保证，目标回复仍需目标模型；普通分享/联系路径采用统一仲裁，明确委托的 F 定时回顾与到期 E 日期提醒使用独立 protected 用量；QQ、微信、飞书等外部通道不接入。
-- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权；本版不新增 K 模块、第二调度器或全局业务数据账本。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；H/J 按个体共享保持关闭，跨鱼许愿、鱼主动申请与合并/拆分经负责人确认延期（保留原编号与设计，不计完成）；真实模型措辞、跨会话采样与真实上下文压缩尚未验证；实机范围与未验证项详见 [5.0.0 验证记录](docs/5.0/5.0.0-verification.md)。
+- **共同边界**：各模块保持自己的账本与授权；默认关闭的入口不会自动启用或授权；本版不新增 K 模块、第二调度器或全局业务数据账本。H-0/H-1 仍是包外研究原型，永久删除不会自动清除已有备份或已导出的副本，离线副本不能保证远程擦除；H/J 按个体共享保持关闭，跨鱼许愿、鱼主动申请与合并/拆分经负责人确认延期（保留原编号与设计，不计完成）；真实模型措辞、跨会话采样与真实上下文压缩尚未验证；实机范围与未验证项详见 [5.0.1 验证记录](docs/5.0/5.0.1-verification.md)。
 - **路线与协议**：后续方向见[发展路线](ROADMAP.md)，模块与共享字段见[开放协议](protocol/README.md)；历史版本与完整变更见 [CHANGELOG.md](CHANGELOG.md) 和[文档目录](docs/README.md)。
 
 <!-- soulheart:module-status:v1

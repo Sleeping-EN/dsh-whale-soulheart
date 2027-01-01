@@ -17,6 +17,10 @@ dsh plugin --profile <profile> add dsh-whale-soulheart@5.0.0
 
 Current public stable **5.0.0** (2027-01-01) · [GitHub Release](https://github.com/Sleeping-EN/dsh-whale-soulheart/releases/tag/v5.0.0) · [npm](https://www.npmjs.com/package/dsh-whale-soulheart/v/5.0.0) · [MIT](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · [5.0.0 Release Notes](docs/5.0/5.0.0-release-notes.en.md)
 
+<!-- candidate-status:start -->
+> **Development status: Soulheart 5.0.1 is not yet published (local candidate).** The public stable entry remains 5.0.0. See the [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.en.md).
+<!-- candidate-status:end -->
+
 <!-- readme:section experience -->
 ## Starting with one heartbeat
 

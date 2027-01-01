@@ -18,6 +18,112 @@ function failure(code, message) {
   return { ok: false, error: { code, message, details: {} } };
 }
 
+// Host-side diagnostics for a failed RPC handler. The client keeps receiving
+// the same generic `soulheart/internal` failure: nothing here is echoed back
+// in the response. The log record never includes the request payload, stack
+// traces or raw error objects; the message is bounded and redacted.
+const RPC_DIAGNOSTIC_PREFIX = '[soulheart.rpc] handler failed';
+const RPC_ERROR_LOG_EVENT = 'rpc-handler-failed';
+const RPC_MESSAGE_MAX = 240;
+const RPC_MAX_PAYLOAD_STRINGS = 64;
+
+function logLabel(value, max) {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+  if (!cleaned) return undefined;
+  return cleaned.length > max ? `${cleaned.slice(0, max)}...` : cleaned;
+}
+
+function payloadStrings(value, out = [], depth = 0) {
+  if (out.length >= RPC_MAX_PAYLOAD_STRINGS || depth > 4
+    || value === null || typeof value !== 'object') return out;
+  let items;
+  try { items = Array.isArray(value) ? value : Object.values(value); } catch { return out; }
+  for (const item of items) {
+    if (out.length >= RPC_MAX_PAYLOAD_STRINGS) break;
+    if (typeof item === 'string') {
+      if (item.length >= 4) out.push(item.slice(0, 400));
+    } else if (item !== null && typeof item === 'object') {
+      payloadStrings(item, out, depth + 1);
+    }
+  }
+  return out;
+}
+
+function redactedLogMessage(message, payload) {
+  // An error thrown from a service may echo request values, credentials or a
+  // local path. Drop the message entirely when it appears to echo any request
+  // string: truncating a partially redacted message could still leak a prefix.
+  for (const secret of payloadStrings(payload)) {
+    if (secret.length < 4) continue;
+    if (message.includes(secret)) return '[redacted: echoed request payload]';
+    if (secret.length >= 24 && message.includes(secret.slice(0, 16))) return '[redacted: echoed request payload]';
+  }
+  return message
+    .replace(/\b[A-Za-z]:[\\/][^\s"'`),;]*/g, '[path]')
+    .replace(/\\\\[^\s"'`),;]+/g, '[path]');
+}
+
+function describeRpcFailure(call, error) {
+  const record = { event: RPC_ERROR_LOG_EVENT, method: 'unknown', rpcId: 'unknown' };
+  const method = logLabel(call?.method, 80);
+  if (method) record.method = method.replace(/[^A-Za-z0-9._-]+/g, '?');
+  const rpcId = logLabel(call?.rpcId, 96);
+  if (rpcId) record.rpcId = rpcId.replace(/[^A-Za-z0-9._:-]+/g, '?');
+  let name; let code; let message;
+  try {
+    if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
+      if (typeof error.name === 'string') name = error.name;
+      if (typeof error.code === 'string' || typeof error.code === 'number') code = String(error.code);
+      if (typeof error.message === 'string') message = error.message;
+    } else if (typeof error === 'string') {
+      message = error;
+    }
+  } catch { /* a hostile getter must not break logging or the response */ }
+  const errorName = logLabel(name, 60);
+  if (errorName) record.errorName = errorName.replace(/[^A-Za-z0-9._$-]+/g, '?');
+  else if (error === null) record.errorName = 'null';
+  else if (!name) record.errorName = typeof error;
+  const errorCode = logLabel(code, 80);
+  if (errorCode) record.errorCode = errorCode.replace(/[^A-Za-z0-9._-]+/g, '?');
+  const cleaned = typeof message === 'string'
+    ? message.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+  if (cleaned) {
+    const redacted = redactedLogMessage(cleaned, call?.payload);
+    record.message = redacted.length > RPC_MESSAGE_MAX ? `${redacted.slice(0, RPC_MESSAGE_MAX)}...` : redacted;
+  }
+  return record;
+}
+
+function logRpcFailure(ctx, call, error) {
+  // The DSH Host context exposes Cordis's `ctx.logger` (warn/error/info/debug)
+  // on every plugin context. Keep this best-effort and safe for hosts or unit
+  // tests that provide no logger: fall back to the ambient console, never to
+  // the RPC result.
+  try {
+    const record = describeRpcFailure(call, error);
+    const line = JSON.stringify(record);
+    let logger = ctx?.logger;
+    if (!logger && typeof ctx?.get === 'function') {
+      try { logger = ctx.get('logger'); } catch { logger = undefined; }
+    }
+    if (logger && typeof logger.warn === 'function') {
+      logger.warn(RPC_DIAGNOSTIC_PREFIX, line);
+      return;
+    }
+    if (typeof logger === 'function') {
+      const named = logger('soulheart.rpc');
+      if (named && typeof named.warn === 'function') {
+        named.warn(RPC_DIAGNOSTIC_PREFIX, line);
+        return;
+      }
+    }
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn(RPC_DIAGNOSTIC_PREFIX, line);
+    }
+  } catch { /* diagnostics must never change the RPC response */ }
+}
+
 function parseEnvelope(message) {
   if (!isRecord(message)
     || message.type !== 'client-request'
@@ -1542,7 +1648,8 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
               }
               result = { ok: true, value };
             }
-          } catch {
+          } catch (error) {
+            logRpcFailure(ctx, call, error);
             result = failure('soulheart/internal', 'The state service could not complete this request.');
           }
           return Response.json({ type: 'server-response', rpcId: call.rpcId, result });

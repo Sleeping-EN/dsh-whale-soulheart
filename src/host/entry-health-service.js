@@ -102,7 +102,7 @@ export function createEntryHealthService({
       installed: manifest.ok
         ? stage('ok', null, { observedVia: 'host-file-read', installedVersion: manifest.version })
         : stage('unknown', manifest.code, { observedVia: 'host-file-read', installedVersion: null }),
-      hostModuleLoaded: loaded ? 'ok' : 'unknown',
+      hostModuleLoaded: stage(loaded ? 'ok' : 'unknown', loaded ? null : 'loaded-plugin-version-unavailable', { observedVia: 'loaded-plugin-version', loadedVersion: loaded }),
       backgroundLoad: bootstrap.state === 'ok'
         ? stage('ok', null, { observedVia: 'host-background-status', phase: bootstrap.phase })
         : bootstrap.state === 'failed'

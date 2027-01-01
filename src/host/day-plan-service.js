@@ -1804,7 +1804,7 @@ export function createDayPlanBookService({
         ...scopeMeta(scope, state.revision),
         revision: state.revision,
         date: dayFilter ?? null,
-        blank: (dayFilter || fromDate || toDate) ? plans.length === 0 : undefined,
+        ...((dayFilter || fromDate || toDate) ? { blank: plans.length === 0 } : {}),
         plans: cloneJson(plans),
         interests: cloneJson(interests),
         proposals: cloneJson(proposals),

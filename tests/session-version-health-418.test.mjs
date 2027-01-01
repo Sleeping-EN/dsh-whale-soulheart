@@ -173,6 +173,9 @@ test('Q662: five entry stages are separate; missing observations are unknown; fa
   const before = await health.health({});
   assert.equal(before.ok, true);
   assert.equal(before.stages.installed.status, 'ok');
+  assert.equal(before.stages.hostModuleLoaded.status, 'ok', 'hostModuleLoaded reports through the stage object shape');
+  assert.equal(before.stages.hostModuleLoaded.detail, null);
+  assert.equal(before.stages.hostModuleLoaded.loadedVersion, '4.18.0');
   assert.equal(before.stages.backgroundLoad.status, 'ok');
   assert.equal(before.stages.frontendRegistered.status, 'unknown');
   assert.equal(before.stages.sidebarVisible.status, 'unknown');

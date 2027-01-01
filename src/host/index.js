@@ -25,6 +25,7 @@ import { createAHeartbeatService } from './a-heartbeat-service.js';
 import { createBackgroundStartup } from './background-startup.js';
 import { createHostSessionAccess } from './a-session-context.js';
 import { createHeartbeatSessionDirectory } from './a-heartbeat-sessions.js';
+import { createSessionTitleReader } from './session-title-reader.js';
 import { createCMoodService } from './c-mood-service.js';
 import { createHostCMoodWorkspaceAccess } from './c-mood-workspace.js';
 import { createScopeBindingService } from './scope-binding-service.js';
@@ -241,27 +242,7 @@ export function apply(ctx) {
   const cMoodWorkspaces = createHostCMoodWorkspaceAccess(ctx, {
     bindingsPath: path.join(changeHistoryDir, 'workspace-bindings.json'),
   });
-  async function readSessionTitleSnapshots(ids) {
-    try {
-      const query = ctx.get?.('sessionQuery');
-      if (query && typeof query.readTitleSnapshots === 'function') {
-        const rows = await query.readTitleSnapshots(ids);
-        return Array.isArray(rows) ? rows : [];
-      }
-      const sessionsService = ctx.get?.('sessions');
-      const titleService = ctx.get?.('sessionTitle');
-      const output = [];
-      if (sessionsService && typeof sessionsService.get === 'function' && titleService && typeof titleService.get === 'function') {
-        for (const id of ids) {
-          const session = sessionsService.get(id);
-          if (!session) continue;
-          const snapshot = titleService.get(session);
-          if (snapshot) output.push({ sessionId: id, title: snapshot, sourceKind: snapshot.source?.kind ?? null });
-        }
-      }
-      return output;
-    } catch { return []; }
-  }
+  const readSessionTitleSnapshots = createSessionTitleReader(ctx);
   async function listHostSessionRecords() {
     try {
       const query = ctx.get?.('sessionQuery');

@@ -1,8 +1,24 @@
-﻿# Changelog
+# Changelog
 
 本项目的所有重要变更都记录在这里。格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-> 本页保留 **5.0.0（已正式发布）**、**4.20.0（已正式发布）**、**4.19.0（已正式发布）**、**4.18.0（已正式发布）**、**4.17.0（已正式发布）**、**4.16.1（已正式发布）**、**4.16.0（已正式发布）**、**4.15.0（已正式发布）**、更早正式版 **4.14.0**、**4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+> 本页保留 **5.0.1（本地候选，尚未正式发布）**、**5.0.0（已正式发布）**、**4.20.0（已正式发布）**、**4.19.0（已正式发布）**、**4.18.0（已正式发布）**、**4.17.0（已正式发布）**、**4.16.1（已正式发布）**、**4.16.0（已正式发布）**、**4.15.0（已正式发布）**、更早正式版 **4.14.0**、**4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
+
+## [5.0.1] - 2027-01-01
+
+> **本地候选，尚未正式发布。** 5.0.0 后的紧急修补：修复入口健康工具无损 JSON 序列化缺陷（T1）与真实环境 4.17→4.18 升级后的主面板连接失败（T2），并完成 Agent 工具序列化契约审计、RPC 错误可观测性与回归（T4）。不新增功能，不改变授权、数据归属或迁移语义；公开稳定仍为 5.0.0。详见 [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.md)。
+
+### Fixed
+
+- **T1 入口健康工具无损 JSON**：`hostModuleLoaded` 改为与其它入口阶段一致的 stage 对象；`redactedDiagnostics` 不再因 `undefined` 丢字段，`soulheart_entry_health` 返回值可无损 JSON 往返、不再被 DSH 以 `value is not lossless JSON` 拒收；五个入口阶段、`overall` 与工具顶层字段保持兼容。
+- **T2 主面板连接失败**：4.18 在 Q660 会话目录的 snapshot 链中读取所有持久会话的完整冷日志以折叠标题；真实规模（约 119–126 会话/约 414–434MB 日志）下 `snapshot {consoleViews:true}` 可达 273.8 秒，超过客户端 5000ms 超时并显示“状态服务未连接”。5.0.1 新增 `session-title-reader`，优先读 DSH 持久化投影缓存 `sessionData.getStatesFromCache`（126/126 命中、约 4.26ms），live 会话保留内存标题，缺少缓存 API 时才回退旧 API；重会话隔离环境 `snapshot` 恢复至 780–837ms，名称指纹与 4.18 一致。详见 Release Notes。
+- **T4 序列化契约与 RPC 错误可观测性**：审计 14 个 `*-tools.js` 工厂的 75 个工具与 `soulheart_load_tools` 共 76 个定义；除 T1 外未发现其它现行工具常规路径缺陷；新增 `tests/tool-serialization-contract.test.mjs` 与 `tests/rpc-error-observability.test.mjs`。RPC handler 失败通过 `ctx.logger.warn` 记录结构化脱敏诊断（无 payload/stack），客户端兼容的 `soulheart/internal` 失败结构不变；修复 `day-plan-service` 无过滤时 `blank: undefined` 为省略字段（JSON 文本与既有行为不变，`tests/day-plan-413.test.mjs` 回归）。真实 Desktop 日志导出可见性待验证。
+
+### Not included
+
+- 不新增功能，不新增 K 模块、第二调度器/存储、跨鱼共享、个体合并拆分、多计划并行或新模型平台；不启动 5.1；不重开作者验收；不触碰真实用户数据。
+- 兼容范围保持 `^0.4.0-rc.1`，矩阵 5.0.0 记录保持 `partial`；真实模型、真实 QQ、真实 Desktop、审批弹窗、真实更新网络、非 Windows 与长期运行仍未验证。
+- Q618 部分通过、继续待验证、P000 未解除（5.0.0 发布豁免仅记录于 5.0.0 发布回执）；Q661 与其它历史裁定保留；U10 运行时旧 4.20 提示/排障未改；已知问题后续修复打磨、不承诺版本或日期。
 
 ## [5.0.0] - 2027-01-01
 

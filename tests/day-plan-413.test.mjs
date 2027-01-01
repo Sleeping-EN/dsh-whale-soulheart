@@ -410,6 +410,9 @@ test('moving across a day and a week preserves id, progress, links, ownership an
   assert.equal(afterBlank.plans.length, 1);
   assert.equal(afterBlank.plans[0].kind, 'blank');
   assert.equal(afterBlank.plans[0].planId, explicitBlank.applied.result.planId);
+  const unfiltered = await h.service.view(OWNER);
+  assert.equal(Object.hasOwn(unfiltered, 'blank'), false, 'unfiltered views omit blank instead of carrying undefined');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(unfiltered)), unfiltered, 'day-plan view is lossless JSON');
 });
 
 test('pause, reason, interruption snapshot, resume, cancel, restore, archive and undoable soft states', async (t) => {

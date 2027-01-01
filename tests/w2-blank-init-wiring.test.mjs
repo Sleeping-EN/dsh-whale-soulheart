@@ -50,14 +50,19 @@ test('W2 blank H initialization: client exposes preview/confirm/cancel UI only t
   assert.ok(!client.includes('useEffect(() => void applyBlankInit'), 'blank initialization must not be auto-applied by an effect');
 });
 
-test('W6 runtime stale 4.19 current-facing copy is cleaned while historical 4.19 facts remain', () => {
+test('W6 runtime stale 4.19/4.20 current-facing copy is cleaned to the 5.1.0 limits and current health guide', () => {
   const client = read('src/client/index.js');
-  assert.ok(client.includes('4.20.0 正式版带来'), 'limits.two zh should describe the current 4.20 release');
-  assert.ok(client.includes('4.19.0 为上一正式版'), 'limits.two zh should keep 4.19 as the previous release');
-  assert.ok(client.includes('The Soulheart 4.20.0 release brings'), 'limits.two en should describe the current 4.20 release');
-  assert.ok(client.includes('the previous public release, 4.19.0'), 'limits.two en should keep 4.19 as the previous release');
+  assert.ok(client.includes('5.1.0 控制中心重构带来'), 'limits.two zh should describe the current 5.1.0 control-centre refactor');
+  assert.ok(client.includes('5.0.1 为上一公开正式版'), 'limits.two zh should name 5.0.1 as the previous public stable release');
+  assert.ok(client.includes('The Soulheart 5.1.0 control-centre refactor brings'), 'limits.two en should describe the current 5.1.0 control-centre refactor');
+  assert.ok(client.includes('5.0.1 is the previous public stable release'), 'limits.two en should name 5.0.1 as the previous public stable release');
+  assert.equal(client.includes('4.20.0 正式版带来'), false, 'limits.two zh must not keep 4.20 as the current release');
+  assert.equal(client.includes('The Soulheart 4.20.0 release brings'), false, 'limits.two en must not keep 4.20 as the current release');
+  assert.equal(client.includes('4.19.0 为上一正式版'), false, 'limits.two zh must not keep 4.19 as the previous release');
+  assert.equal(client.includes('the previous public release, 4.19.0'), false, 'limits.two en must not keep 4.19 as the previous release');
   const health = read('src/host/entry-health-service.js');
-  assert.ok(health.includes("readmeTroubleshooting: 'docs/4.20/4.20.0-user-guide.md'"), 'entry health troubleshooting must point to a current doc that exists');
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs/4.20/4.20.0-user-guide.md')));
+  assert.ok(health.includes("readmeTroubleshooting: 'docs/5.1/5.1.0-user-guide.md'"), 'entry health troubleshooting must point to the current 5.1.0 guide');
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/5.1/5.1.0-user-guide.md')), 'entry health troubleshooting guide must exist');
+  assert.equal(health.includes("readmeTroubleshooting: 'docs/4.20/4.20.0-user-guide.md'"), false, 'entry health must not keep the 4.20 guide as current');
   assert.ok(!health.includes("docs/4.19/4.19.0-troubleshooting.md"), 'entry health must not point at the 4.19 troubleshooting page');
 });

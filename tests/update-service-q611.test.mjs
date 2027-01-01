@@ -681,3 +681,11 @@ test('Q611 source boundary: only the Host service is used; no child_process/http
   assert.match(source, /manager\.listBundles\(/);
   assert.match(source, /manager\.readBundleDetail\(/);
 });
+
+test('Q611 official management entry points to the current candidate guide (copy-only link correction)', () => {
+  assert.equal(OFFICIAL_MANAGEMENT_ENTRY.documentation, 'docs/5.1/5.1.0-user-guide.md');
+  assert.ok(fs.existsSync(path.join(ROOT, OFFICIAL_MANAGEMENT_ENTRY.documentation)), 'official management entry documentation must exist');
+  assert.equal(OFFICIAL_MANAGEMENT_ENTRY.kind, 'dsh-plugin-manager');
+  assert.equal(OFFICIAL_MANAGEMENT_ENTRY.tool, 'plugin_manager');
+  assert.match(OFFICIAL_MANAGEMENT_ENTRY.commandHint, /dsh plugin --profile <profile> add dsh-whale-soulheart@<version>/);
+});

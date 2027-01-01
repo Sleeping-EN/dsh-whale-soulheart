@@ -29,8 +29,10 @@ test('4.11 client exposes a bilingual optional continuity card and the dedicated
     const matches = source.match(new RegExp(`'${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}':`, 'g')) || [];
     assert.ok(matches.length >= 2, `${key} needs zh and en entries`);
   }
-  assert.match(source, /'header\.kicker': 'DSH 原生插件 · 4\.16 系列'/);
-  assert.match(source, /'header\.kicker': 'Native DSH plugin · 4\.16 series'/);
+  assert.match(source, /'header\.kicker': 'DSH 原生插件 · Soulheart 控制中心'/);
+  assert.match(source, /'header\.kicker': 'Native DSH plugin · Soulheart control centre'/);
+  assert.equal(source.includes("'header.kicker': 'DSH 原生插件 · 4.16 系列'"), false, 'header kicker must not hardcode the 4.16 series');
+  assert.equal(source.includes("'header.kicker': 'Native DSH plugin · 4.16 series'"), false, 'header kicker must not hardcode the 4.16 series');
   assert.match(source, /id: 'soulheart-tab-button-continuity'/);
   assert.match(source, /aria-controls': 'soulheart-tab-continuity'/);
   assert.match(source, /function ContinuityPanel/);

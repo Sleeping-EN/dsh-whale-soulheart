@@ -64,7 +64,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       zh: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart 状态与数据源面板',
-        'header.kicker': 'DSH 原生插件 · 4.16 系列',
+        'header.kicker': 'DSH 原生插件 · Soulheart 控制中心',
         'header.title': 'Soulheart',
         'header.lead': '当前个体、一键暂停、集中授权与按需工具，都在本地完成。',
     'header.badge': '正式版',
@@ -242,14 +242,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': '按 Host 确认的会话与工作区隔离访问；读不到时显示未知',
         'limits.title': '当前边界',
         'limits.one': 'A 内部心跳和 C 心情不会唤醒 Agent、调用模型或发送消息',
-        'limits.two': '4.20.0 正式版带来待确认旧资料认领与撤销、H 离线解析/显式主库选择与隔离恢复、记忆视角/纠正/习惯例外、同鱼对话级 Agent 心情例外与单槽冲突保护，以及五问配置向导；4.19.0 为上一正式版，带来按鱼归属的 C/H/F/A/B/G/G-contact/自主生活与成长连续性、F→G 定时回顾与 H 档案/分享/综合归属；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
+        'limits.two': '5.1.0 控制中心重构带来真实个体身份区、12 张能力卡与分类筛选、真实摘要、搜索、设置与全部功能入口，并保留旧 6 组 24 页与 23 张 Console 卡；支持单鱼单操作的授权预览、确认后应用与未保存保护、待办与许愿只读聚合入口、静默中心只读汇总 11 条来源，以及 H 旧 JSON 副本导入；5.0.1 为上一公开正式版，4.20.0 引入的旧资料认领、显式主库、记忆视角与习惯例外、对话级心情例外及五问向导继续保留；本页不会直接发送真实消息，原生通道取决于 Host 能力与单独授权',
         'limits.three': 'Agent 发起的写入需要 Host 逐次授权；工具不能自行确认',
         'footnote': '查看不写盘 · 写入需预览与确认并自动备份 · 读不到状态不推断为默认值',
         'lastLoaded': '读取于',
-    'modules.title': 'A–I 模块',
+    'modules.title': 'A–J 模块',
     'modules.subtitle': '能力阶段来自统一 manifest；启用、授权、运行读取当前 Host 状态。读不到时显示未知，不推断为未启用。',
     'modules.connected': '实现、启用、授权、运行是四类独立信息，不互相代替；本页不会启用或授权任何模块。',
-    'modules.overviewHelp': '详见 A–I 模块页；实现阶段、启用、授权与运行状态分开显示。',
+    'modules.overviewHelp': '详见 A–J 模块页；实现阶段、启用、授权与运行状态分开显示。',
     'modules.limit': '本页只读状态；不提供模块级启用、授权或权限修改。',
     'module.memory': '与长期记忆方向相关；当前实现与研究边界见模块说明。',
     'module.stageCounts': '已实现 {implemented} · 部分实现 {partial} · 规划 {planned} · 研究 {research}',
@@ -812,7 +812,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'console.card.dream.desc': '共享状态中的梦境记录；没有自动梦境生成。',
         'console.card.legacy-mood.desc': '旧版 rhythm.json.mood 原值；主体未确认，不迁移到 C 账本。',
         'console.card.dates.desc': '纪念日数量与最近日期；不提供提醒或调度。',
-        'console.card.modules.desc': 'A–I 各模块的统一实现阶段汇总；详细状态在模块页。',
+        'console.card.modules.desc': 'A–J 各模块的统一实现阶段汇总；详细状态在模块页。',
         'console.card.routine-summary.desc': 'A 独立作息的当前配置摘要；不授权心跳。',
         'console.card.mood-summary.desc': 'C 用户自述数量与 Agent 派生状态摘要，不显示原文。',
         'card.fDiary': 'F 日记摘要',
@@ -967,7 +967,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       en: {
         nav: 'Soulheart',
         'panel.aria': 'Soulheart state and data-source panel',
-        'header.kicker': 'Native DSH plugin · 4.16 series',
+        'header.kicker': 'Native DSH plugin · Soulheart control centre',
         'header.title': 'Soulheart',
         'header.lead': 'Current individual, one-click pause, authorizations and on-demand tools, all local.',
     'header.badge': 'Stable',
@@ -1145,14 +1145,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'scope.three': 'Respect Host-confirmed session and workspace isolation; unreadable state is unknown',
         'limits.title': 'Current boundaries',
         'limits.one': 'A internal heartbeat and C mood never wake an Agent, call a model or send messages',
-        'limits.two': 'The Soulheart 4.20.0 release brings owner-side review and claim/undo of pending legacy material, H offline parsing, explicit primary-provider selection and isolated recovery, memory perspective/correction and habit exceptions, per-conversation Agent mood exceptions for the same fish with single-slot conflict protection, and a five-question setup wizard; the previous public release, 4.19.0, brings per-fish ownership for C/H/F/A/B/G/G-contact/autonomous life and growth/continuity, F→G timed reviews and H archive/share/synthesis ownership; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
+        'limits.two': 'The Soulheart 5.1.0 control-centre refactor brings a real individual identity area, 12 capability cards with category filters, real summaries, search, settings and an all-features entry, while keeping the original 6 groups, 24 pages and 23 Console cards; it supports single-fish, single-operation authorization preview, confirmed apply and unsaved-change protection, read-only aggregation entries for pending items and wishes, a read-only quiet centre summarising 11 sources, and legacy H JSON copy import; 5.0.1 is the previous public stable release, and the legacy-data claim, explicit primary selection, memory perspective and habit exceptions, per-conversation Agent mood exceptions and five-question setup wizard introduced in 4.20.0 remain available; this page never sends real messages directly, and the native channel depends on Host capability and separate authorization',
         'limits.three': 'Agent-initiated writes need per-action Host approval; tools cannot confirm for themselves',
         'footnote': 'Viewing does not write · Writes need preview and confirmation with backups · Unreadable state is never shown as a default',
         'lastLoaded': 'Read at',
-    'modules.title': 'A–I modules',
+    'modules.title': 'A–J modules',
     'modules.subtitle': 'Capability stage comes from the shared manifest; enablement, authorization and runtime read current Host state. Unreadable state is shown as unknown, never as disabled.',
     'modules.connected': 'Implementation, enablement, authorization and runtime are four separate facts; this page never enables or authorizes a module.',
-    'modules.overviewHelp': 'See the A–I modules page; implementation, enablement, authorization and runtime are shown separately.',
+    'modules.overviewHelp': 'See the A–J modules page; implementation, enablement, authorization and runtime are shown separately.',
     'modules.limit': 'Read-only status page: no module-level enable, authorization or permission changes here.',
     'module.memory': 'Related to the long-term memory direction; see the module description for its current boundary.',
     'module.stageCounts': 'Implemented {implemented} · Partially implemented {partial} · Planned {planned} · Research {research}',
@@ -1715,7 +1715,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'console.card.dream.desc': 'Dream entries in shared state; no automatic dream generation.',
         'console.card.legacy-mood.desc': 'Legacy rhythm.json.mood value; subject unconfirmed, never migrated to C.',
         'console.card.dates.desc': 'Count and nearest date of anniversaries; no reminders or scheduling.',
-        'console.card.modules.desc': 'A–I implementation-stage summary; details live on the Modules page.',
+        'console.card.modules.desc': 'A–J implementation-stage summary; details live on the Modules page.',
         'console.card.routine-summary.desc': 'Current A routine summary; does not authorize the heartbeat.',
         'console.card.mood-summary.desc': 'C user-report count and Agent derived-state summary without source text.',
         'card.fDiary': 'F diary summary',
@@ -17045,7 +17045,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 `${item.id} · ${item.status}${item.guidance ? ` — ${item.guidance[lang] || item.guidance.zh}` : ''}`))))
           : null);
     }
-
     function Dashboard({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
       const [tab, setTab] = React.useState(null);
       const [viewManager, setViewManager] = React.useState(null);

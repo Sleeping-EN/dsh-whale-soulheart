@@ -28,7 +28,7 @@ export const OFFICIAL_MANAGEMENT_ENTRY = Object.freeze({
   kind: 'dsh-plugin-manager',
   tool: 'plugin_manager',
   commandHint: 'dsh plugin --profile <profile> add dsh-whale-soulheart@<version>',
-  documentation: 'docs/4.16/4.16.0-user-guide.md',
+  documentation: 'docs/5.1/5.1.0-user-guide.md',
   steps: Object.freeze([
     'Use the current DSH official plugin-management entry or CLI in the target profile.',
     'Choose the exact version and keep the existing Soulheart data.',

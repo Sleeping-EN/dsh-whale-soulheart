@@ -1,7 +1,7 @@
 /**
  * Soulheart 4.18 Q662 read-only entry health tool. It works even when the
  * sidebar/entry is invisible: the Agent can call it and read the same guidance
- * as docs/4.20/4.20.0-user-guide.md. It never reinstalls or resets.
+ * as docs/5.1/5.1.0-user-guide.md. It never reinstalls or resets.
  */
 const RESULT_SCHEMA = { type: 'object', additionalProperties: true };
 function text(value) { return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }]; }

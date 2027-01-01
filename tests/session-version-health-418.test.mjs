@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createSessionDirectoryService } from '../src/host/session-directory-service.js';
 import { createVersionStateService } from '../src/host/version-state-service.js';
 import { createEntryHealthService } from '../src/host/entry-health-service.js';
 import { createScopeBindingService } from '../src/host/scope-binding-service.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('Q660: unified session names prefer saved user name > host title > short id, merge live/persisted, add short id on conflicts, show workspace/online', async () => {
   const sessions = [
@@ -185,7 +188,8 @@ test('Q662: five entry stages are separate; missing observations are unknown; fa
   assert.equal(before.autoRepair.reinstall, false);
   assert.equal(before.autoRepair.resetConfig, false);
   assert.equal(before.autoRepair.restart, false);
-    assert.equal(before.guidance.readmeTroubleshooting, 'docs/4.20/4.20.0-user-guide.md');
+  assert.equal(before.guidance.readmeTroubleshooting, 'docs/5.1/5.1.0-user-guide.md');
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/5.1/5.1.0-user-guide.md')), 'entry health troubleshooting guide must exist');
   assert.equal(before.guidance.agentTool, 'soulheart_entry_health');
   assert.equal(before.guidance.orderedSteps.length, 4);
   assert.equal((await health.reportClient({ clientId: 'x', stages: { mainPanelAvailable: true } })).ok, false, 'client id validation');

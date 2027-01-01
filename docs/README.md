@@ -2,6 +2,8 @@
 
 **当前公开稳定版：5.0.1（2027-01-01，已正式发布）。** 上一正式版：5.0.0（2027-01-01）；更早正式版 4.20.0（2026-12-31）。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.19.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
+**5.1.0 候选文档（尚未正式发布，待独立复审）：** [Release Notes](5.1/5.1.0-release-notes.md) · [English](5.1/5.1.0-release-notes.en.md) · [用户指南](5.1/5.1.0-user-guide.md) · [English](5.1/5.1.0-user-guide.en.md) · [Wiki 源快照（5.1 系列）](5.1/wiki-scope-and-status.md) — 控制中心重构本地候选；公开稳定版的安装、下载与用户指南入口仍为 5.0.1。
+
 **5.0.1 当前正式文档：** [Release Notes](5.0/5.0.1-release-notes.md) · [English](5.0/5.0.1-release-notes.en.md) · [用户指南](5.0/5.0.1-user-guide.md) · [English](5.0/5.0.1-user-guide.en.md) · [验证记录](5.0/5.0.1-verification.md) · [English](5.0/5.0.1-verification.en.md) — 长历史会话导致的主面板连接超时、入口健康工具无损 JSON 与同类回归的紧急修补正式版。
 
 **5.0.0 文档（上一正式版）：** [Release Notes](5.0/5.0.0-release-notes.md) · [English](5.0/5.0.0-release-notes.en.md) · [用户指南](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) · [验证记录](5.0/5.0.0-verification.md) · [English](5.0/5.0.0-verification.en.md) · [勘误](5.0/5.0.0-errata.md) · [Wiki 源快照（5.0 系列）](5.0/wiki-scope-and-status.md)。

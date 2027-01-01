@@ -240,3 +240,15 @@ test('released status checks the current Wiki snapshot for stale candidate wordi
   assert.equal(released.ok, false);
   assert.ok(released.issues.some((issue) => issue.includes(wikiPath) && issue.includes('candidate wording')));
 });
+
+test('candidate README note sits outside the identity block and carries only the unpublished status', { skip: !candidatePackage }, () => {
+  for (const file of ['README.md', 'README.en.md']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    const block = /<!-- candidate-status:start -->([\s\S]*?)<!-- candidate-status:end -->/.exec(text);
+    assert.ok(block, `${file} must keep a candidate-status block while the package version is a candidate`);
+    const experience = text.indexOf('<!-- readme:section experience -->');
+    assert.ok(experience > 0, `${file} must keep the experience marker`);
+    assert.ok(text.indexOf('<!-- candidate-status:start -->') > experience, `${file} candidate note must sit outside the identity block`);
+    assert.equal(/控制中心重构|control-centre refactor|control center refactor/i.test(block[1]), false, `${file} candidate note must not summarise candidate capabilities`);
+  }
+});

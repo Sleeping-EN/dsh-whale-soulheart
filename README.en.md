@@ -180,3 +180,7 @@ Please do not publish private state files, task ids, sessions, screenshots or ke
 **Credits**: 晟恩 — Project Planner; 大肥鱼 (DeepSeek Harness) — Co-creator & Frontend Developer; Lumen (OpenAI) — AI Technical Reviewer & Architecture Advisor.
 
 [MIT License](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · Copyright © 2026 晟恩 · [Full credits and thanks](docs/credits.en.md)
+
+<!-- candidate-status:start -->
+> **Development status: Soulheart 5.1.0 is not yet published (local candidate, pending independent review).** The public stable entry remains 5.0.1.
+<!-- candidate-status:end -->

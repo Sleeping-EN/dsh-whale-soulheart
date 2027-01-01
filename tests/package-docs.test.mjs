@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkPackageDocs, getPackFiles, ROOT } from '../scripts/check-package-docs.mjs';
+import { ALLOWED_DOCS, REQUIRED_PACKAGE_FILES, checkPackageDocs, getPackFiles, ROOT } from '../scripts/check-package-docs.mjs';
 
 const packFiles = getPackFiles();
 const read = (rel, mutate) => {
@@ -68,4 +68,19 @@ test('package docs: current 4.16 release documents are shipped; the maintenance 
   }
   assert.equal(pkg.files.includes('docs/maintenance/module-status-template.md'), false);
   assert.equal(packFiles.includes('docs/maintenance/module-status-template.md'), false);
+});
+
+test('package docs: current 5.1.0 candidate documents are shipped and allowlisted', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const current = [
+    'docs/5.1/5.1.0-release-notes.md', 'docs/5.1/5.1.0-release-notes.en.md',
+    'docs/5.1/5.1.0-user-guide.md', 'docs/5.1/5.1.0-user-guide.en.md',
+    'docs/5.1/wiki-scope-and-status.md',
+  ];
+  for (const file of current) {
+    assert.ok(pkg.files.includes(file), `package files missing ${file}`);
+    assert.ok(packFiles.includes(file), `npm pack file list missing ${file}`);
+    assert.ok(ALLOWED_DOCS.has(file), `package docs allowlist missing ${file}`);
+    assert.ok(REQUIRED_PACKAGE_FILES.includes(file), `required package files missing ${file}`);
+  }
 });

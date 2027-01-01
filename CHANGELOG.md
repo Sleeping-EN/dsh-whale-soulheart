@@ -4,6 +4,39 @@
 
 > 本页保留 **5.0.1（已正式发布）**、**5.0.0（已正式发布）**、**4.20.0（已正式发布）**、**4.19.0（已正式发布）**、**4.18.0（已正式发布）**、**4.17.0（已正式发布）**、**4.16.1（已正式发布）**、**4.16.0（已正式发布）**、**4.15.0（已正式发布）**、更早正式版 **4.14.0**、**4.13.0**、**4.12.0**、**4.11.1**、**4.11.0**、**4.10.0**、**4.9.1**、**4.9.0**、**4.8.0**、**4.7.2** 与更早的正式版 **4.7.1**、**4.7.0**、**4.6.0**、**4.5.0** 与 **4.4.1**。**4.3.1 及更早的完整历史全文**见 [历史 CHANGELOG](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/CHANGELOG-archive-4.3.1-and-earlier.md)（仅仓库，需联网）；仓库内副本为 `CHANGELOG-archive-4.3.1-and-earlier.md`。
 
+## [5.1.0] - 2027-01-02
+
+> **尚未正式发布（本地候选，待独立复审）。** 5.1.0 是控制中心重构候选：只改客户端、构建、文案、测试与必要文档；不改 Host 行为、RPC、授权含义、数据格式与迁移，Host 文件仅更新三处旧文案/文档链接字符串（见 U10 与正式管理入口文档链接修正记录）。公开稳定版仍为 5.0.1，README 中英文的公开安装命令、Release/npm、源码 zip、当前指南与 Release Notes 继续指向 5.0.1；本候选尚未打 tag、未发布 npm/GitHub Release、未推送、未改远端 Wiki。候选验证范围、结果、失败与未完成项以包外交接记录为准；开发自审与检查通过不代替独立复审。详见 [5.1.0 Release Notes](docs/5.1/5.1.0-release-notes.md) 与 [5.1.0 用户指南](docs/5.1/5.1.0-user-guide.md)。
+
+### Added
+
+- **控制中心与个体总览（候选）**：新主面板顶栏提供个体总览、静默中心、许愿箱、搜索、设置与全部功能；总控台、授权清单与备份始终可达，更新入口单独保留。真实个体身份区显示头像、名称、工作区、已绑定对话与操作入口，区分正在查看的鱼与当前对话绑定的鱼；切换视图不改绑定，名称/头像仅在真实持久化可用时编辑；切换/新增/管理复用既有真实流程。
+- **12 张能力卡**：默认展示 12 张，分日常生活、记忆与成长、自主互动三类；成长归 `continuity`，长期理解留 H，自主生活含 life 与独立 autonomy 入口；卡面只放名称、一行真实动态、权限摘要与入口，无数据、未配置与读取失败分开，不编造示例值或趋势。旧 6 组 24 页、23 张 Console 卡与旧业务面板保留，经“全部功能”可达。
+- **搜索、设置与全部功能**：搜索只索引功能目录、12 张卡、关键设置入口与旧 24 页静态标签/别名，不读取 H/F/J 私人正文；有权访问但已隐藏的入口标注“已隐藏”，可进入且不改隐藏偏好。设置只整理入口；全部功能按旧 6 组列出 24 页并保留旧 Console 入口。
+- **单鱼单操作授权快捷编辑**：使用现有 `authorization.view/preview/apply` 的 set-rule 真实链路（预览 → 显式确认 → 应用 → 回读），保留五种模式与继承来源说明；模块授权、`control.grants` 与 Host 审批分别解释，不把长期规则显示为完全放行；B/D/E/continuity 等无中心规则卡只给设置入口，无可靠目标时只读。未保存保护：离开/切鱼/换作用域提供保存并离开、放弃、继续编辑；保存走真实链路，过期预览、目标变化、在途请求与迟到响应不覆盖新目标，失败保留输入，草稿不写入新的本地持久化。
+- **待办与许愿箱**：只读聚合现有来源（`authorization.view.pendingProposals`、`life.view.wishes`、`wizard.view.proposals`、`integration.view`、`console.owner.proposals` 等），保留来源、原始 ID、作用域、个体/全局区分与原处理动作入口；旧资料认领批次单列，不计入待办。不建通用申请账本、不新增批量审批、不把同意请求当已执行；来源失败显示未知/部分未知，顶栏不假报 0。
+- **静默中心（只读）**：逐项对照 11 条来源（A 睡眠窗动态心跳、B 今晚不记梦、G 主动沟通静默、GContact 静默、E 纪念日静默、D 单日休假/跳过、life 睡眠时段、autonomy 休息、console/control 暂停与 authorization 暂停层、mood 对话共享例外、guide/global 说明），显示来源、作用域、时区、当前状态、下一次变化（仅来源提供时）与原设置入口；不写统一策略、不新增个体例外、不杜撰综合结果或下一时刻。
+- **H 旧 JSON 副本导入**：新增前端导入页，用现有 `h.legacyPreview` / `h.legacyApply` 读取本地旧 `dsh-memory-engine` JSON 副本；服务端返回全量后前端筛选、搜索、分页与跨页选择（稳定 externalId），显示总选中数与筛选外数量，切源/换鱼/重新预览清空选择；零选中禁止提交，显式传 `selectedExternalIds`，仅选 `new`；提交前展示来源/数量/重复规则/归属结果，导入后回读并给后续认领路径；不写 `ownerId`、不继承或恢复旧授权，旧授权保持 inactive。H 整库、J、档案与接管保留原流程。
+- **多源 part 构建**：`src/client/entry.js` + `src/client/parts/manifest.json`（`schemaVersion: 1`、`orderedParts`）+ 有序 part 合成为单一 `src/client/index.js` 与 `client.js`，沿用宿主 React 与既有注入，不引入新打包器、JSX 或运行时依赖；生成产物不得手改，`build:check` 保留产物一致性检查。
+- **文档**：新增 5.1.0 Release Notes（中英）、5.1.0 用户指南（中英）与 Wiki 源快照；README 中英文、docs 索引、版本规则、ROADMAP 与模块状态页同步必要引用；包清单与 package-docs 白名单加入 5.1.0 候选文档。
+
+### Changed
+
+- **4.16 页头**：`header.kicker` 中英文由“4.16 系列 / 4.16 series”改为版本无关的“DSH 原生插件 · Soulheart 控制中心 / Native DSH plugin · Soulheart control centre”。
+- **A–J 模块范围**：`modules.title`、`modules.overviewHelp`、`console.card.modules.desc` 中英文由 A–I 统一为 A–J；保留 H/F 等既有准确表述；`scope.one` 已为 A–J。
+- **当前边界文案**：`limits.two` 中英文更新为 5.1.0 控制中心重构概述与“5.0.1 为上一公开正式版 / the previous public stable release, 5.0.1”，保留 4.20.0 引入能力仍可用的事实与不发真实消息的边界；历史 4.20/4.19 文档与条目不改。
+- **U10 入口健康排障与正式管理入口文档链接**：`readmeTroubleshooting` 与 `OFFICIAL_MANAGEMENT_ENTRY.documentation` 指向 `docs/5.1/5.1.0-user-guide.md`，`src/host/entry-health-tools.js` 注释同步；仅更新三处旧文案/链接字符串，不改 Host 行为、协议、字段结构或入口健康判定。
+- **模块状态滞后句**：`docs/a-h-module-status.md` 澄清 H 记录级受众独立编辑能力在 4.16.0 尚未提供、4.16.1 已交付。
+- **测试断言迁移**：`tests/g-contact-ui.test.mjs`、`tests/w2-blank-init-wiring.test.mjs`、`tests/continuity-ui.test.mjs`、`tests/session-version-health-418.test.mjs` 更新为 5.1.0 文案/新 guide 存在性/新中性 kicker，保留旧版本负面断言；`tests/package-docs.test.mjs` 增加 5.1.0 文档与白名单断言。
+
+### Not included
+
+- 不改 Host 行为、RPC、授权含义、数据格式与迁移（Host 文件仅更新三处旧文案/文档链接字符串）；不新增批量写入协议、第二调度器、第二套存储、K 模块或全局业务账本；不重画旧 24 页或 23 张 Console 卡。
+- 旧授权不恢复；旧资料认领与 H 导入不授予权限，不把同意请求当已执行；不写 `ownerId`、不复活已撤销/已删除内容。
+- 无 URL 路由/深链；面板路由与筛选只在本次挂载内保存，不新增本地持久化；刷新回 DSH 对话/默认面板；旧草稿不跨鱼恢复；搜索不索引私人正文。
+- 5.2.0 纪念版独立保留；5.0.0 未交付的 H 深度抽取、中文索引、记忆三态、语义向量检索、记忆分区重构与双向同步仍不在本候选内。
+- 真实 Desktop、真实模型、真实 QQ、真实审批弹窗、真实更新网络、非 Windows 与长期运行未验证；候选验证以包外交接记录与独立复审为准，未完成或未验证项不转绿；不发布、不推送、不打 tag、不改远端 Wiki。
+
 ## [5.0.1] - 2027-01-01
 
 > **已正式发布（2027-01-01）。** 5.0.0 后的紧急修补：修复长历史会话导致的主面板连接超时（T2）与入口健康工具无损 JSON 序列化缺陷（T1），并完成 Agent 工具序列化契约审计、RPC 错误可观测性与回归（T4）。不新增功能，不改变授权、数据归属或迁移语义。详见 [5.0.1 Release Notes](docs/5.0/5.0.1-release-notes.md)。

@@ -180,3 +180,7 @@ J=partial
 **署名**：晟恩 — Project Planner；大肥鱼（DeepSeek Harness）— Co-creator & Frontend Developer；Lumen（OpenAI）— AI Technical Reviewer & Architecture Advisor。
 
 [MIT License](https://github.com/Sleeping-EN/dsh-whale-soulheart/blob/main/LICENSE) · Copyright © 2026 晟恩 · [完整署名与致谢](docs/credits.md)
+
+<!-- candidate-status:start -->
+> **开发状态：5.1.0 尚未正式发布（本地候选，待独立复审）。** 公开稳定入口仍为 5.0.1。
+<!-- candidate-status:end -->

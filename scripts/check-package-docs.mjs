@@ -159,6 +159,9 @@ export const ALLOWED_DOCS = new Set([
   'docs/5.0/5.0.1-user-guide.md', 'docs/5.0/5.0.1-user-guide.en.md',
   'docs/5.0/5.0.1-verification.md', 'docs/5.0/5.0.1-verification.en.md',
   'docs/5.0/wiki-scope-and-status.md',
+  'docs/5.1/5.1.0-release-notes.md', 'docs/5.1/5.1.0-release-notes.en.md',
+  'docs/5.1/5.1.0-user-guide.md', 'docs/5.1/5.1.0-user-guide.en.md',
+  'docs/5.1/wiki-scope-and-status.md',
 ]);
 export const REQUIRED_PACKAGE_FILES = [
   'README.md', 'README.en.md', 'CHANGELOG.md', 'ROADMAP.md', 'CONTRIBUTING.md', 'LICENSE', 'AGENTS.md',
@@ -296,6 +299,9 @@ export const REQUIRED_PACKAGE_FILES = [
   'docs/5.0/5.0.1-user-guide.md', 'docs/5.0/5.0.1-user-guide.en.md',
   'docs/5.0/5.0.1-verification.md', 'docs/5.0/5.0.1-verification.en.md',
   'docs/5.0/wiki-scope-and-status.md',
+  'docs/5.1/5.1.0-release-notes.md', 'docs/5.1/5.1.0-release-notes.en.md',
+  'docs/5.1/5.1.0-user-guide.md', 'docs/5.1/5.1.0-user-guide.en.md',
+  'docs/5.1/wiki-scope-and-status.md',
   'protocol/README.md', 'protocol/modules.json', 'protocol/rhythm.schema.json',
   'locale/zh.json', 'locale/en.json', 'client.js', 'src/host/index.js', 'icon.png',
 ];

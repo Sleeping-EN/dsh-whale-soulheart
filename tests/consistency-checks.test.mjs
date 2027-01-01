@@ -136,3 +136,16 @@ test('4.14 contact metadata is honest about the native notice, default-off grant
   assert.equal(zh.description.includes('不发送主动消息'), false);
   assert.equal(en.description.includes('sends no external proactive messages'), false);
 });
+
+test('5.1.0 candidate metadata is synchronized across package and both locales without claiming a release', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/zh.json'), 'utf8')).meta.description;
+  const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/en.json'), 'utf8')).meta.description;
+  assert.equal(pkg.description, zh, 'package.json description must equal locale/zh.json meta.description');
+  assert.ok(zh.includes('5.1.0 为本地候选，尚未正式发布'), 'zh description should state the 5.1.0 local candidate status');
+  assert.ok(en.includes('Soulheart 5.1.0 is a local candidate (not yet published'), 'en description should state the 5.1.0 local candidate status');
+  assert.ok(zh.includes('5.0.1 为当前公开稳定版'), 'zh description should name 5.0.1 as the current public stable release');
+  assert.ok(en.includes('Soulheart 5.0.1 is the current public stable release'), 'en description should name 5.0.1 as the current public stable release');
+  assert.equal(zh.includes('5.1 项另列，不提前实施'), false, 'old 5.1 deferral wording must be removed from the zh description');
+  assert.equal(en.includes('5.1 items are listed separately and not started early'), false, 'old 5.1 deferral wording must be removed from the en description');
+});

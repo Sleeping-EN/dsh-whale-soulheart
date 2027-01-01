@@ -17563,7 +17563,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 renderError: String(err?.message ?? err ?? 'render-error').slice(0, 120),
               });
             },
-          }, h(Dashboard, {
+          }, h(Sh51Root, {
             t, lang, data, loading, error,
             onRefresh: refresh, onReloadDefault: reloadDefault, call,
             onSnapshot: applySnapshot, onActivateView: activateView,
@@ -17589,6 +17589,9267 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         });
       },
     };
+    /* Soulheart 5.1.0 control centre — shared visual system. Scoped to .sh51-*. */
+    const SH51_STYLE = `
+.sh51-root{height:100%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding-top:var(--dsh-frame-top-clearance,0px);background:var(--dsw-alias-bg-base,#f5f7fb);color:var(--dsw-alias-label-primary,#1f2a44);font-family:inherit;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
+.sh51-root *,.sh51-root *::before,.sh51-root *::after{box-sizing:border-box}
+.sh51-root button,.sh51-root input,.sh51-root select,.sh51-root textarea{font-family:inherit}
+.sh51-shell{min-height:100%}
+.sh51-topbar{position:sticky;top:0;z-index:80;background:color-mix(in srgb,var(--sh51-bg) 88%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--sh51-border)}
+.sh51-topbar-inner{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3.2vw,36px);min-height:66px;display:flex;align-items:center;gap:18px}
+.sh51-brand{display:flex;align-items:center;gap:11px;flex:none;min-width:0}
+.sh51-brand-mark{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(145deg,#5f8cf7,#7a6bea);box-shadow:0 6px 16px rgba(82,113,223,.28)}
+.sh51-brand-text{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.sh51-brand-name{font-size:14px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.sh51-brand-sub{font-size:10.5px;color:var(--sh51-muted);margin-top:3px;white-space:nowrap}
+.sh51-tabs{display:flex;align-items:stretch;gap:2px;min-width:0;align-self:stretch}
+.sh51-tab{appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--sh51-muted);font-size:13px;font-weight:600;line-height:1.3;padding:0 13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;position:relative;transition:color .16s ease,background .16s ease}
+.sh51-tab:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-brand) 6%,transparent)}
+.sh51-tab.active{color:var(--sh51-brand);border-bottom-color:var(--sh51-brand)}
+.sh51-tab:focus-visible,.sh51-iconbtn:focus-visible,.sh51-btn:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--sh51-brand) 14%,var(--sh51-surface));color:var(--sh51-brand);font-size:10.5px;font-weight:700}
+.sh51-tab-badge.warn{background:color-mix(in srgb,var(--sh51-warn) 16%,var(--sh51-surface));color:var(--sh51-warn)}
+.sh51-top-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.sh51-iconbtn{appearance:none;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--sh51-muted);width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.sh51-iconbtn:hover{background:var(--sh51-surface);color:var(--sh51-text);border-color:var(--sh51-border)}
+.sh51-iconbtn:disabled{opacity:.45;cursor:default}
+.sh51-iconbtn.spinning svg{animation:sh51-spin 1s linear infinite}
+.sh51-iconbtn.has-label{width:auto;padding:0 11px;gap:7px;font-size:12.5px;font-weight:600;border-color:var(--sh51-border);background:var(--sh51-surface);color:var(--sh51-text)}
+.sh51-iconbtn[aria-current="page"]{border-color:color-mix(in srgb,var(--sh51-brand) 28%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 9%,var(--sh51-surface));color:var(--sh51-brand)}
+.sh51-search-trigger{border:1px solid var(--sh51-border);background:var(--sh51-surface);border-radius:11px;height:36px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;color:var(--sh51-muted);font-size:12.5px;cursor:pointer;min-width:132px;justify-content:space-between;box-shadow:0 1px 2px rgba(40,60,100,.02)}
+.sh51-search-trigger:hover{color:var(--sh51-text);border-color:var(--sh51-border-strong)}
+.sh51-search-trigger:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-search-trigger-main{display:inline-flex;align-items:center;gap:7px}
+.sh51-kbd{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--sh51-border);border-radius:6px;background:var(--sh51-surface-2);padding:1px 5px;font-size:10px;line-height:1.5;color:var(--sh51-muted);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.sh51-version{font-size:11.5px;color:var(--sh51-muted);border:1px solid var(--sh51-border);border-radius:999px;padding:4px 9px;background:var(--sh51-surface);white-space:nowrap}
+.sh51-content{max-width:1240px;margin:0 auto;padding:26px clamp(16px,3.2vw,36px) 64px}
+.sh51-page{display:block}
+.sh51-page-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.sh51-page-head-main{min-width:0;flex:1}
+.sh51-page-title{margin:0;font-size:25px;line-height:1.25;font-weight:700;letter-spacing:-.025em;color:var(--sh51-text)}
+.sh51-page-title:focus,.sh51-page-title:focus-visible{outline:none}
+.sh51-page-lead{margin:7px 0 0;font-size:13px;line-height:1.65;color:var(--sh51-muted);max-width:760px}
+.sh51-page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 12px;font-size:12px;color:var(--sh51-muted)}
+.sh51-crumb{appearance:none;border:0;background:transparent;padding:2px 3px;color:inherit;font-size:inherit;cursor:pointer;border-radius:5px}
+.sh51-crumb:hover{color:var(--sh51-brand)}
+.sh51-crumb:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-crumb.current{color:var(--sh51-text);font-weight:600;cursor:default}
+.sh51-crumb-sep{opacity:.55}
+.sh51-section-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:24px 0 14px}
+.sh51-section-head-main{min-width:0;flex:1}
+.sh51-section-title{margin:0;font-size:17px;line-height:1.35;font-weight:700;letter-spacing:-.01em}
+.sh51-section-sub{margin:4px 0 0;font-size:12.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-btn{appearance:none;border:1px solid var(--sh51-border);border-radius:10px;background:var(--sh51-surface);color:var(--sh51-text);font-size:12.5px;font-weight:600;line-height:1.35;padding:8px 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease,transform .15s ease,box-shadow .15s ease;text-decoration:none}
+.sh51-btn:hover{background:var(--sh51-surface-2);border-color:var(--sh51-border-strong)}
+.sh51-btn:active{transform:translateY(1px)}
+.sh51-btn:disabled,.sh51-btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.sh51-btn--primary{background:var(--sh51-brand);border-color:transparent;color:#fff;box-shadow:0 5px 14px color-mix(in srgb,var(--sh51-brand) 26%,transparent)}
+.sh51-btn--primary:hover{background:color-mix(in srgb,var(--sh51-brand) 88%,#000);border-color:transparent}
+.sh51-btn--ghost,.sh51-btn--quiet{background:transparent;border-color:transparent;color:var(--sh51-muted)}
+.sh51-btn--ghost:hover,.sh51-btn--quiet:hover{background:var(--sh51-surface-2);border-color:transparent;color:var(--sh51-text)}
+.sh51-btn--danger{color:var(--sh51-error);border-color:color-mix(in srgb,var(--sh51-error) 28%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-error) 5%,var(--sh51-surface))}
+.sh51-btn--danger:hover{background:color-mix(in srgb,var(--sh51-error) 11%,var(--sh51-surface))}
+.sh51-btn--sm{padding:5px 9px;font-size:11.5px;border-radius:8px;gap:5px}
+.sh51-btn--lg{padding:11px 17px;font-size:13.5px;border-radius:12px}
+.sh51-btn--icon{padding:7px;width:32px;height:32px}
+.sh51-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:600;line-height:1.45;background:var(--sh51-surface-2);color:var(--sh51-muted);border:1px solid transparent;white-space:nowrap}
+.sh51-badge--brand{background:color-mix(in srgb,var(--sh51-brand) 12%,var(--sh51-surface));color:var(--sh51-brand)}
+.sh51-badge--ok{background:color-mix(in srgb,var(--sh51-ok) 12%,var(--sh51-surface));color:var(--sh51-ok)}
+.sh51-badge--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));color:var(--sh51-warn)}
+.sh51-badge--error{background:color-mix(in srgb,var(--sh51-error) 12%,var(--sh51-surface));color:var(--sh51-error)}
+.sh51-badge--outline{background:transparent;border-color:var(--sh51-border);color:var(--sh51-muted)}
+.sh51-card{border:1px solid var(--sh51-border);border-radius:var(--sh51-radius);background:var(--sh51-surface);padding:18px;box-shadow:0 1px 2px rgba(35,55,100,.025)}
+.sh51-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sh51-row--between{justify-content:space-between}
+.sh51-stack{display:flex;flex-direction:column;gap:12px}
+.sh51-muted{color:var(--sh51-muted)}
+.sh51-small{font-size:11.5px;line-height:1.55}
+.sh51-body-copy{margin:0;font-size:12.5px;line-height:1.65;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-strong{font-weight:700;color:var(--sh51-text)}
+.sh51-note{border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-surface-2);padding:10px 12px;font-size:12px;line-height:1.6;color:var(--sh51-muted);display:flex;gap:8px;align-items:flex-start}
+.sh51-note svg{flex:none;margin-top:2px}
+.sh51-note--info{border-color:color-mix(in srgb,var(--sh51-brand) 22%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 6%,var(--sh51-surface))}
+.sh51-note--ok{border-color:color-mix(in srgb,var(--sh51-ok) 28%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-ok) 7%,var(--sh51-surface))}
+.sh51-note--warn{border-color:color-mix(in srgb,var(--sh51-warn) 30%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 7%,var(--sh51-surface))}
+.sh51-note--error{border-color:color-mix(in srgb,var(--sh51-error) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-error) 6%,var(--sh51-surface));color:var(--sh51-error)}
+.sh51-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sh51-label{font-size:11.5px;line-height:1.5;font-weight:600;color:var(--sh51-text)}
+.sh51-help{font-size:11px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-input,.sh51-select,.sh51-textarea{display:block;width:100%;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-bg);color:var(--sh51-text);padding:8px 10px;font-size:12.5px;line-height:1.45;min-height:34px}
+.sh51-input::placeholder,.sh51-textarea::placeholder{color:var(--sh51-muted);opacity:.75}
+.sh51-textarea{resize:vertical;min-height:88px}
+.sh51-input:focus-visible,.sh51-select:focus-visible,.sh51-textarea:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px;border-color:transparent}
+.sh51-input:disabled,.sh51-select:disabled,.sh51-textarea:disabled{opacity:.55;cursor:not-allowed}
+.sh51-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--sh51-border);border-radius:999px;background:var(--sh51-surface);padding:5px 10px;font-size:11.5px;line-height:1.35;color:var(--sh51-text);max-width:100%}
+.sh51-chip button{appearance:none;border:0;background:transparent;color:var(--sh51-muted);padding:0;display:inline-flex;cursor:pointer;border-radius:50%}
+.sh51-chip button:hover{color:var(--sh51-error)}
+.sh51-chip button:focus-visible{outline:2px solid var(--sh51-brand)}
+.sh51-empty{border:1px dashed var(--sh51-border-strong);border-radius:14px;padding:24px 18px;text-align:center;color:var(--sh51-muted);background:color-mix(in srgb,var(--sh51-surface) 65%,transparent)}
+.sh51-empty-icon{margin:0 auto 9px;color:var(--sh51-muted);opacity:.65}
+.sh51-empty-title{margin:0;font-size:13.5px;font-weight:600;color:var(--sh51-text)}
+.sh51-empty-copy{margin:5px auto 0;font-size:12px;line-height:1.6;max-width:520px}
+.sh51-spinner{display:inline-flex;align-items:center;justify-content:center;color:var(--sh51-brand)}
+.sh51-spinner svg{animation:sh51-spin .9s linear infinite}
+.sh51-skeleton{display:block;border-radius:9px;background:linear-gradient(90deg,var(--sh51-surface-2),color-mix(in srgb,var(--sh51-surface-2) 45%,var(--sh51-surface)),var(--sh51-surface-2));background-size:200% 100%;animation:sh51-shimmer 1.5s ease-in-out infinite}
+.sh51-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.sh51-divider{height:1px;background:var(--sh51-border);border:0;margin:14px 0}
+.sh51-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;line-height:1.55;overflow-wrap:anywhere}
+.sh51-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.sh51-modal-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(17,26,48,.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px}
+.sh51-modal{width:min(100%,560px);max-height:min(86vh,760px);border-radius:20px;background:var(--sh51-overlay);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:var(--sh51-shadow-strong);display:flex;flex-direction:column;overflow:hidden}
+.sh51-modal-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 12px}
+.sh51-modal-head-main{flex:1;min-width:0}
+.sh51-modal-title{margin:0;font-size:16px;line-height:1.4;font-weight:700}
+.sh51-modal-sub{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-modal-body{padding:4px 20px 16px;overflow-y:auto;font-size:12.5px;line-height:1.65}
+.sh51-modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 20px 16px;border-top:1px solid var(--sh51-border);background:var(--sh51-surface)}
+.sh51-toast{position:sticky;bottom:16px;z-index:90;margin:14px auto 0;max-width:560px;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-overlay);box-shadow:var(--sh51-shadow);padding:10px 13px;font-size:12.5px;line-height:1.5;display:flex;align-items:flex-start;gap:9px}
+.sh51-toast--error{border-color:color-mix(in srgb,var(--sh51-error) 35%,var(--sh51-border));color:var(--sh51-error)}
+.sh51-toast--ok{border-color:color-mix(in srgb,var(--sh51-ok) 35%,var(--sh51-border))}
+.sh51-searchbackdrop{position:fixed;inset:0;z-index:1100;background:rgba(17,26,48,.32);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:min(12vh,110px) 18px 20px}
+.sh51-searchbox{width:min(100%,680px);max-height:min(78vh,700px);border-radius:20px;border:1px solid var(--sh51-border);background:var(--sh51-overlay);box-shadow:var(--sh51-shadow-strong);display:flex;flex-direction:column;overflow:hidden}
+.sh51-searchhead{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--sh51-border)}
+.sh51-searchhead input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--sh51-text);font-size:15px;line-height:1.4;padding:4px 0}
+.sh51-searchhead input::placeholder{color:var(--sh51-muted)}
+.sh51-searchresults{overflow-y:auto;padding:8px}
+.sh51-search-group-title{padding:8px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-searchresult{appearance:none;width:100%;border:0;border-radius:11px;background:transparent;color:var(--sh51-text);padding:9px 10px;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
+.sh51-searchresult:hover,.sh51-searchresult.active{background:color-mix(in srgb,var(--sh51-brand) 9%,var(--sh51-surface))}
+.sh51-searchresult:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:-2px}
+.sh51-searchresult-icon{flex:none;width:30px;height:30px;border-radius:9px;background:var(--sh51-surface-2);display:flex;align-items:center;justify-content:center;color:var(--sh51-brand)}
+.sh51-searchresult-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.sh51-searchresult-title{font-size:12.5px;font-weight:600;line-height:1.4;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh51-searchresult-sub{font-size:11.5px;color:var(--sh51-muted);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh51-searchfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 15px;border-top:1px solid var(--sh51-border);font-size:10.5px;color:var(--sh51-muted);background:var(--sh51-surface)}
+.sh51-banner{display:flex;align-items:flex-start;gap:10px;border-radius:13px;padding:10px 12px;border:1px solid var(--sh51-border);background:var(--sh51-surface);font-size:12px;line-height:1.55}
+.sh51-banner--error{border-color:color-mix(in srgb,var(--sh51-error) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-error) 5%,var(--sh51-surface))}
+.sh51-banner--warn{border-color:color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 6%,var(--sh51-surface))}
+.sh51-banner-main{flex:1;min-width:0}
+.sh51-legacy-panel{margin-top:6px}
+.sh51-root.sh51-mode-simple .soulheart-advanced-only{display:none}
+.sh51-root.sh51-mode-pro .soulheart-advanced-only{display:block}
+.sh51-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.sh51-setting-tile{appearance:none;width:100%;text-align:left;border:1px solid var(--sh51-border);border-radius:14px;background:var(--sh51-surface);padding:15px;display:flex;flex-direction:column;gap:7px;cursor:pointer;color:var(--sh51-text);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.sh51-setting-tile:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--sh51-brand) 32%,var(--sh51-border));box-shadow:var(--sh51-shadow)}
+.sh51-setting-tile:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-setting-icon{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-brand) 10%,var(--sh51-surface));color:var(--sh51-brand)}
+.sh51-setting-name{font-size:13px;font-weight:700}
+.sh51-setting-copy{font-size:11.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-group-block{margin-top:20px}
+.sh51-group-title{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:12.5px;font-weight:700;color:var(--sh51-text)}
+.sh51-group-count{font-size:10.5px;color:var(--sh51-muted);font-weight:500}
+.sh51-function-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.sh51-function-row{appearance:none;border:1px solid var(--sh51-border);border-radius:11px;background:var(--sh51-surface);padding:10px 11px;text-align:left;color:var(--sh51-text);cursor:pointer;display:flex;align-items:center;gap:9px}
+.sh51-function-row:hover{border-color:color-mix(in srgb,var(--sh51-brand) 30%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 4%,var(--sh51-surface))}
+.sh51-function-row:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-function-main{min-width:0;flex:1}
+.sh51-function-name{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh51-function-summary{font-size:10.5px;line-height:1.45;color:var(--sh51-muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-function-letter{flex:none;width:26px;height:26px;border-radius:8px;background:var(--sh51-surface-2);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:var(--sh51-brand)}
+@keyframes sh51-spin{to{transform:rotate(360deg)}}
+@keyframes sh51-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (max-width:1120px){.sh51-search-trigger{min-width:0}.sh51-search-trigger .sh51-search-trigger-label{display:none}.sh51-brand-sub{display:none}.sh51-tab{padding:0 10px}.sh51-top-action-label{display:none}.sh51-version{display:none}}
+@media (max-width:880px){.sh51-topbar-inner{flex-wrap:wrap;gap:8px 10px;padding-top:8px;min-height:0}.sh51-brand{order:1}.sh51-top-actions{order:2}.sh51-tabs{order:3;flex-basis:100%;overflow-x:auto;scrollbar-width:none;height:40px;margin:0 -4px;align-self:auto}.sh51-tabs::-webkit-scrollbar{display:none}.sh51-tab{padding:0 11px}.sh51-content{padding-top:20px}}
+@media (max-width:560px){.sh51-topbar-inner{padding-left:14px;padding-right:14px}.sh51-content{padding-left:14px;padding-right:14px;padding-bottom:44px}.sh51-page-title{font-size:22px}.sh51-brand-mark{width:34px;height:34px;border-radius:11px}.sh51-brand-name{font-size:13px}.sh51-iconbtn.has-label{display:none}.sh51-version{display:none}.sh51-search-trigger{width:36px;min-width:36px;padding:0;justify-content:center}.sh51-search-trigger .sh51-kbd{display:none}.sh51-modal-foot{flex-direction:column-reverse;align-items:stretch}.sh51-modal-foot .sh51-btn{width:100%}.sh51-searchbackdrop{padding:8vh 10px 12px}}
+@media (prefers-reduced-motion:reduce){.sh51-root *,.sh51-root *::before,.sh51-root *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+`;
+    const SH51_ICONS = {
+      logo: [['path', { d: 'M3 8.5c2.2 0 3.5-1.4 5.4-1.4S11.3 8.5 13.5 8.5s3.5-1.4 5.4-1.4S21.8 8.5 23 8.5' }], ['path', { d: 'M3 13.5c2.2 0 3.5-1.4 5.4-1.4s2.9 1.4 5.1 1.4 3.5-1.4 5.4-1.4 2.9 1.4 4.1 1.4' }], ['path', { d: 'M3 18.5c2.2 0 3.5-1.4 5.4-1.4s2.9 1.4 5.1 1.4 3.5-1.4 5.4-1.4 2.9 1.4 4.1 1.4' }]],
+      home: [['path', { d: 'M3.5 10.5 12 3.5l8.5 7' }], ['path', { d: 'M5.5 9.5v10h13v-10' }], ['path', { d: 'M9.5 19.5v-5.5h5v5.5' }]],
+      quiet: [['path', { d: 'M19.6 14.4A8.2 8.2 0 0 1 9.2 4.2 8.4 8.4 0 1 0 19.6 14.4Z' }]],
+      wishes: [['path', { d: 'M4 5.5h16v12.5H8.5L4 21V5.5Z' }], ['path', { d: 'm8.5 11 2.2 2.2 4.8-4.8' }]],
+      search: [['circle', { cx: 10.8, cy: 10.8, r: 6.8 }], ['path', { d: 'm16 16 4.5 4.5' }]],
+      settings: [['circle', { cx: 12, cy: 12, r: 3.2 }], ['path', { d: 'M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7' }]],
+      all: [['rect', { x: 3.5, y: 3.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 13.5, y: 3.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 3.5, y: 13.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 13.5, y: 13.5, width: 7, height: 7, rx: 2 }]],
+      grid: [['rect', { x: 3.5, y: 3.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 13.5, y: 3.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 3.5, y: 13.5, width: 7, height: 7, rx: 2 }], ['rect', { x: 13.5, y: 13.5, width: 7, height: 7, rx: 2 }]],
+      refresh: [['path', { d: 'M20 7v5h-5' }], ['path', { d: 'M19.2 12A7.5 7.5 0 1 0 17 17.2' }]],
+      'chevron-right': [['path', { d: 'm9 5 7 7-7 7' }]],
+      'chevron-left': [['path', { d: 'm15 5-7 7 7 7' }]],
+      'chevron-down': [['path', { d: 'm5 9 7 7 7-7' }]],
+      'arrow-left': [['path', { d: 'M20 12H4' }], ['path', { d: 'm10 6-6 6 6 6' }]],
+      close: [['path', { d: 'm6 6 12 12M18 6 6 18' }]],
+      check: [['path', { d: 'm4.5 12.5 4.7 4.7L19.5 6.8' }]],
+      alert: [['path', { d: 'M12 3.5 21 19.5H3L12 3.5Z' }], ['path', { d: 'M12 9v4.5M12 16.7v.4' }]],
+      info: [['circle', { cx: 12, cy: 12, r: 8.8 }], ['path', { d: 'M12 11v5.5M12 7.5v.4' }]],
+      shield: [['path', { d: 'M12 3 20 6v5.5c0 4.6-3 7.8-8 9.5-5-1.7-8-4.9-8-9.5V6l8-3Z' }], ['path', { d: 'm8.5 12 2.4 2.4 4.6-4.8' }]],
+      plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+      user: [['circle', { cx: 12, cy: 8, r: 3.6 }], ['path', { d: 'M5 20c.6-4 3.2-6 7-6s6.4 2 7 6' }]],
+      link: [['path', { d: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.4 1.4' }], ['path', { d: 'M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.4-1.4' }]],
+      edit: [['path', { d: 'm4 20 4.2-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z' }], ['path', { d: 'm14.5 6.5 3 3' }]],
+      camera: [['path', { d: 'M4 8h3l1.4-2h7.2L17 8h3v11H4V8Z' }], ['circle', { cx: 12, cy: 13, r: 3.2 }]],
+      trash: [['path', { d: 'M4 7h16M9 7V4.5h6V7M6.5 7l.8 13h9.4l.8-13' }], ['path', { d: 'M10 11v5M14 11v5' }]],
+      archive: [['rect', { x: 3.5, y: 4, width: 17, height: 5, rx: 1.5 }], ['path', { d: 'M5 9v10h14V9M9.5 13h5' }]],
+      moon: [['path', { d: 'M19.6 14.4A8.2 8.2 0 0 1 9.2 4.2 8.4 8.4 0 1 0 19.6 14.4Z' }]],
+      sun: [['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6' }]],
+      heart: [['path', { d: 'M12 20s-7.5-4.5-7.5-9.4A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.5 2.6C19.5 15.5 12 20 12 20Z' }]],
+      activity: [['path', { d: 'M2.5 12h4l2.2-5.5 4.1 11 2.7-7 1.7 3.5h4.3' }]],
+      smile: [['circle', { cx: 12, cy: 12, r: 8.7 }], ['path', { d: 'M8 14.3c1 1.5 2.3 2.3 4 2.3s3-.8 4-2.3M8.7 9.3h.4M14.9 9.3h.4' }]],
+      calendar: [['rect', { x: 3.8, y: 5.2, width: 16.4, height: 15, rx: 3 }], ['path', { d: 'M8 3v4M16 3v4M3.8 10.2h16.4' }]],
+      book: [['path', { d: 'M4 5.5c3-1 5.7-.8 8 1v13c-2.3-1.8-5-2-8-1v-13Z' }], ['path', { d: 'M20 5.5c-3-1-5.7-.8-8 1v13c2.3-1.8 5-2 8-1v-13Z' }]],
+      memory: [['path', { d: 'M9.5 5.2A3.2 3.2 0 0 0 6.3 8a3 3 0 0 0-2 5.3 3.1 3.1 0 0 0 2.2 5 3.2 3.2 0 0 0 5.8-1.1V6.8a3.1 3.1 0 0 0-2.8-1.6Z' }], ['path', { d: 'M14.5 5.2A3.2 3.2 0 0 1 17.7 8a3 3 0 0 1 2 5.3 3.1 3.1 0 0 1-2.2 5 3.2 3.2 0 0 1-5.8-1.1V6.8a3.1 3.1 0 0 1 2.8-1.6Z' }], ['path', { d: 'M7.5 10.5c1-.5 2-.3 2.5.3M14 10.8c.5-.6 1.5-.8 2.5-.3' }]],
+      knowledge: [['path', { d: 'M5 4.5h11.5a2.5 2.5 0 0 1 2.5 2.5v12.5H7.5A2.5 2.5 0 0 1 5 17V4.5Z' }], ['path', { d: 'M5 17a2.5 2.5 0 0 1 2.5-2.5H19M9 8.5h5.5M9 12h3.5' }]],
+      sprout: [['path', { d: 'M12 21v-8.5' }], ['path', { d: 'M12 12.5C12 8 8.8 5.2 4.5 5.2c0 4.3 2.8 7.3 7.5 7.3Z' }], ['path', { d: 'M12 10c0-3.3 2.3-5.5 6.5-5.5 0 3.5-2.3 5.5-6.5 5.5Z' }]],
+      persona: [['path', { d: 'M12 3.2c4.5 0 7.5 3.2 7.5 7.8 0 5.1-3.3 9.8-7.5 9.8s-7.5-4.7-7.5-9.8c0-4.6 3-7.8 7.5-7.8Z' }], ['path', { d: 'M8.5 11h.5M15 11h.5M8.7 15.2c2 1.2 4.6 1.2 6.6 0' }]],
+      chat: [['path', { d: 'M4 5h16v11H9l-5 4V5Z' }], ['path', { d: 'M8 9h8M8 12h5' }]],
+      coffee: [['path', { d: 'M4.5 9h12v6a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9Z' }], ['path', { d: 'M16.5 10H19a2.3 2.3 0 0 1 0 4.6h-2.5M7 3.5v2M11 3.5v2' }]],
+      more: [['circle', { cx: 5.5, cy: 12, r: 1 }], ['circle', { cx: 12, cy: 12, r: 1 }], ['circle', { cx: 18.5, cy: 12, r: 1 }]],
+      external: [['path', { d: 'M14 4h6v6M20 4l-9 9' }], ['path', { d: 'M18 14v5H5V6h5' }]],
+      filter: [['path', { d: 'M4 5h16l-6 7v6l-4 2v-8L4 5Z' }]],
+      page: [['path', { d: 'M6 3.5h8l4 4v13H6v-17Z' }], ['path', { d: 'M14 3.5v4h4M9 12h6M9 15.5h4' }]],
+      clock: [['circle', { cx: 12, cy: 12, r: 8.8 }], ['path', { d: 'M12 7v5.2l3.3 2' }]],
+      lock: [['rect', { x: 5, y: 10, width: 14, height: 10, rx: 3 }], ['path', { d: 'M8 10V7.5a4 4 0 0 1 8 0V10' }]],
+      download: [['path', { d: 'M12 3.5v11M7.5 10 12 14.5 16.5 10M4 19.5h16' }]],
+      upload: [['path', { d: 'M12 15V4M7.5 8.5 12 4l4.5 4.5M4 19.5h16' }]],
+      life: [['path', { d: 'M12 20.5V9' }], ['path', { d: 'M12 13c-4.5.1-7-2.6-7-7 4.7-.1 7 2.6 7 7ZM12 10.5c.1-3.7 2.5-5.8 6.5-5.8.1 3.7-2.4 5.8-6.5 5.8Z' }]],
+    };
+    function Sh51Icon({ name, size = 18, strokeWidth = 1.7, className = '', ...rest }) {
+      const shapes = SH51_ICONS[name] || SH51_ICONS.info;
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+        strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false',
+        className: `sh51-icon ${className}`.trim(), ...rest,
+      }, ...shapes.map((shape, index) => h(shape[0], { key: index, ...shape[1] })));
+    }
+    function Sh51Spinner({ label = '', size = 18 }) {
+      return h('span', { className: 'sh51-spinner', role: 'status', 'aria-live': 'polite', 'aria-label': label || undefined },
+        h(Sh51Icon, { name: 'refresh', size }), label ? h('span', { className: 'sh51-visually-hidden' }, label) : null);
+    }
+    function Sh51Button({ children, variant = 'secondary', size = 'md', icon = null, iconOnly = false, className = '', type = 'button', ...rest }) {
+      const classes = ['sh51-btn', variant && variant !== 'secondary' ? `sh51-btn--${variant}` : '', size && size !== 'md' ? `sh51-btn--${size}` : '', iconOnly ? 'sh51-btn--icon' : '', className].filter(Boolean).join(' ');
+      return h('button', { type, className: classes, ...rest },
+        icon ? h(Sh51Icon, { name: icon, size: size === 'sm' ? 14 : 16 }) : null, children);
+    }
+    function Sh51Badge({ tone = 'neutral', icon = null, children, className = '', ...rest }) {
+      return h('span', { className: `sh51-badge ${tone && tone !== 'neutral' ? `sh51-badge--${tone}` : ''} ${className}`.trim(), ...rest },
+        icon ? h(Sh51Icon, { name: icon, size: 12 }) : null, children);
+    }
+    function Sh51Card({ as = 'section', className = '', children, ...rest }) {
+      return h(as, { className: `sh51-card ${className}`.trim(), ...rest }, children);
+    }
+    function Sh51Empty({ icon = 'info', title = '', copy = '', children }) {
+      return h('div', { className: 'sh51-empty', role: 'status' },
+        h('div', { className: 'sh51-empty-icon' }, h(Sh51Icon, { name: icon, size: 28 })),
+        title ? h('p', { className: 'sh51-empty-title' }, title) : null,
+        copy ? h('p', { className: 'sh51-empty-copy' }, copy) : null, children || null);
+    }
+    function Sh51SectionHead({ title, sub = null, id = null, children }) {
+      return h('div', { className: 'sh51-section-head' },
+        h('div', { className: 'sh51-section-head-main' },
+          h('h2', { className: 'sh51-section-title', id: id || undefined }, title),
+          sub ? h('p', { className: 'sh51-section-sub' }, sub) : null),
+        children ? h('div', { className: 'sh51-row' }, children) : null);
+    }
+    function Sh51Note({ tone = 'neutral', icon = null, children, className = '', role = undefined }) {
+      return h('div', { className: `sh51-note ${tone && tone !== 'neutral' ? `sh51-note--${tone}` : ''} ${className}`.trim(), role },
+        h(Sh51Icon, { name: icon || (tone === 'error' || tone === 'warn' ? 'alert' : 'info'), size: 15 }),
+        h('div', { style: { minWidth: 0, flex: 1 } }, children));
+    }
+    function Sh51Modal({ open, title, subtitle = '', onClose = null, children, footer = null, width = 560, initialFocusRef = null }) {
+      const titleId = React.useId();
+      const panelRef = React.useRef(null);
+      const restoreRef = React.useRef(null);
+      React.useEffect(() => {
+        if (!open) return undefined;
+        restoreRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+        const timer = setTimeout(() => {
+          const focusTarget = initialFocusRef?.current || panelRef.current;
+          if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
+        }, 0);
+        function onKeyDown(event) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            if (typeof onClose === 'function') onClose();
+            return;
+          }
+          if (event.key !== 'Tab' || !panelRef.current) return;
+          const nodes = [...panelRef.current.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+            .filter((node) => node.getAttribute('aria-hidden') !== 'true' && node.getClientRects().length > 0);
+          if (nodes.length === 0) { event.preventDefault(); panelRef.current.focus(); return; }
+          const first = nodes[0]; const last = nodes[nodes.length - 1];
+          if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+        if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+        return () => {
+          clearTimeout(timer);
+          if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+          const restore = restoreRef.current;
+          if (restore && typeof restore.focus === 'function' && document.contains(restore)) { try { restore.focus(); } catch { /* focus restoration is best-effort */ } }
+        };
+      }, [open]);
+      if (!open) return null;
+      return h('div', {
+        className: 'sh51-modal-backdrop', onMouseDown: (event) => { if (event.target === event.currentTarget && typeof onClose === 'function') onClose(); },
+      }, h('div', {
+        className: 'sh51-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabIndex: -1,
+        ref: panelRef, style: { width: `min(100%, ${width}px)` },
+      },
+      h('div', { className: 'sh51-modal-head' },
+        h('div', { className: 'sh51-modal-head-main' },
+          h('h2', { className: 'sh51-modal-title', id: titleId }, title),
+          subtitle ? h('p', { className: 'sh51-modal-sub' }, subtitle) : null),
+        typeof onClose === 'function' ? h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': '关闭 / Close', onClick: onClose }, h(Sh51Icon, { name: 'close', size: 17 })) : null),
+      h('div', { className: 'sh51-modal-body' }, children),
+      footer ? h('div', { className: 'sh51-modal-foot' }, footer) : null));
+    }
+    /* Soulheart 5.1.0 control centre — read-only data adaptation and shared definitions. */
+    const SH51_VERSION_LABEL = typeof VERSION === 'string' ? VERSION : '5.1.0';
+    const SH51_CATEGORIES = [
+      { id: 'all', label: { zh: '全部', en: 'All' } },
+      { id: 'daily', label: { zh: '日常生活', en: 'Everyday life' } },
+      { id: 'memory', label: { zh: '记忆与成长', en: 'Memory & growth' } },
+      { id: 'auto', label: { zh: '自主互动', en: 'Autonomous' } },
+    ];
+    const SH51_CARDS = [
+      { id: 'routine', page: 'routine', moduleId: 'A', category: 'daily', color: '#e5577e', icon: 'activity', hasQuickAuth: true, name: { zh: '作息与心跳', en: 'Routines & heartbeat' }, summary: { zh: '作息、到点与内部心跳', en: 'Routine, due times and internal heartbeat' } },
+      { id: 'sleep', page: 'sleep', moduleId: 'B', category: 'daily', color: '#7763d8', icon: 'moon', hasQuickAuth: false, name: { zh: '睡眠与梦境', en: 'Sleep & dreams' }, summary: { zh: '睡眠记录、梦境和今晚不记梦', en: 'Sleep tracking, dreams and no-dream tonight' } },
+      { id: 'mood', page: 'mood', moduleId: 'C', category: 'daily', color: '#e59a25', icon: 'smile', hasQuickAuth: true, name: { zh: '心情', en: 'Mood' }, summary: { zh: '你与她的心情，以及各自的边界', en: 'Both moods and their own boundaries' } },
+      { id: 'days', page: 'days', moduleId: 'D', category: 'daily', color: '#d47a45', icon: 'sun', hasQuickAuth: false, name: { zh: '小日子', en: 'Small days' }, summary: { zh: '计划、兴趣与待确认候选', en: 'Plans, interests and pending proposals' } },
+      { id: 'dates', page: 'dates', moduleId: 'E', category: 'daily', color: '#c06a9f', icon: 'calendar', hasQuickAuth: false, name: { zh: '纪念日', en: 'Anniversaries' }, summary: { zh: '纪念日、提醒与一个安静的日子', en: 'Anniversaries, reminders and quiet dates' } },
+      { id: 'diary', page: 'diary', moduleId: 'F', category: 'daily', color: '#3d88cd', icon: 'book', hasQuickAuth: true, name: { zh: '日记', en: 'Diary' }, summary: { zh: '按本人或当前会话保存的日记', en: 'Entries saved for the owner or this session' } },
+      { id: 'h', page: 'h', moduleId: 'H', category: 'memory', color: '#9860d6', icon: 'memory', hasQuickAuth: true, name: { zh: '记忆', en: 'Memory' }, summary: { zh: '记忆正文、来源、受众与版本', en: 'Memory records, sources, audience and versions' } },
+      { id: 'j', page: 'j', moduleId: 'J', category: 'memory', color: '#418aaa', icon: 'knowledge', hasQuickAuth: true, name: { zh: '知识库', en: 'Knowledge' }, summary: { zh: '本地知识、出处与核实', en: 'Local knowledge, provenance and verification' } },
+      { id: 'continuity', page: 'continuity', moduleId: null, category: 'memory', color: '#1fa485', icon: 'sprout', hasQuickAuth: false, name: { zh: '成长', en: 'Growth' }, summary: { zh: '个体连续性、时间线与经历', en: 'Individual continuity, timeline and experience' } },
+      { id: 'persona', page: 'persona', moduleId: 'I', category: 'memory', color: '#3e8da5', icon: 'persona', hasQuickAuth: true, name: { zh: '人设与表达', en: 'Persona & voice' }, summary: { zh: '来源、锁定、确认偏好与表达', en: 'Sources, locks, confirmed preferences and voice' } },
+      { id: 'g', page: 'g', moduleId: 'G', category: 'auto', color: '#4b73df', icon: 'chat', hasQuickAuth: true, name: { zh: '主动沟通', en: 'Proactive contact' }, summary: { zh: '联系策略、提醒与发送审批', en: 'Contact policy, reminders and send approval' } },
+      { id: 'life', page: 'life', moduleId: 'life', category: 'auto', color: '#d77e48', icon: 'coffee', hasQuickAuth: true, name: { zh: '自主生活', en: 'Autonomous life' }, summary: { zh: '有界自主活动、休息与自主行为', en: 'Bounded activities, rest and autonomy' } },
+    ];
+    const SH51_SETTINGS_ENTRIES = [
+      { id: 'console', label: { zh: '总控台', en: 'Control centre' }, copy: { zh: '当前个体、影响范围、待确认与快捷操作。', en: 'Current individual, impact, pending items and quick actions.' }, icon: 'grid' },
+      { id: 'permissions', label: { zh: '授权清单', en: 'Authorizations' }, copy: { zh: '查看模块授权与控制授权；不扩大任何权限。', en: 'Inspect module and control grants; nothing is expanded.' }, icon: 'shield' },
+      { id: 'backup', label: { zh: '备份与恢复', en: 'Backup & restore' }, copy: { zh: '升级前快照、对账、恢复与退出路径。', en: 'Pre-upgrade snapshots, reconciliation, recovery and exit paths.' }, icon: 'archive' },
+      { id: 'updates', label: { zh: '更新', en: 'Updates' }, copy: { zh: '已装版本、检查更新和经 Host 更新。', en: 'Installed version, checks and Host-mediated updates.' }, icon: 'download' },
+      { id: 'appearance', label: { zh: '外观与显示', en: 'Appearance & display' }, copy: { zh: '简洁/专业、隐藏的页面与卡片。', en: 'Simple/Pro mode and hidden pages or cards.' }, icon: 'sun' },
+      { id: 'source', label: { zh: '数据源', en: 'Data source' }, copy: { zh: '读取本地来源与备份位置。', en: 'Read local source and backup locations.' }, icon: 'page' },
+      { id: 'start', label: { zh: '接入引导', en: 'Get started' }, copy: { zh: '接入、选择工作区与退出路径。', en: 'Onboarding, workspace choice and exit paths.' }, icon: 'link' },
+      { id: 'guide', label: { zh: '使用引导', en: 'Guide' }, copy: { zh: '四段体验、许愿与反馈。', en: 'Four guide sections, wishes and feedback.' }, icon: 'book' },
+    ];
+    function sh51CardById(id) { return SH51_CARDS.find((card) => card.id === id) || null; }
+    function sh51CategoryLabel(id, lang) {
+      const item = SH51_CATEGORIES.find((category) => category.id === id);
+      return item ? item.label[lang] || item.label.zh : id;
+    }
+    function sh51PageLabel(directory, id, lang, t) {
+      const pages = Array.isArray(directory?.pages) ? directory.pages : [];
+      const page = pages.find((item) => item.id === id);
+      if (page?.label) return page.label[lang] || page.label.zh || page.label.en || id;
+      if (typeof t === 'function') return t(`tab.${id}`);
+      return id;
+    }
+    function sh51PageSummary(directory, id, lang) {
+      const pages = Array.isArray(directory?.pages) ? directory.pages : [];
+      const page = pages.find((item) => item.id === id);
+      return page?.summary ? (page.summary[lang] || page.summary.zh || page.summary.en || '') : '';
+    }
+    function sh51GroupLabel(id, lang) {
+      const names = {
+        overview: { zh: '总览', en: 'Overview' }, console: { zh: '总控台', en: 'Control centre' },
+        daily: { zh: '日常生活', en: 'Everyday life' }, autonomous: { zh: '自主互动', en: 'Autonomous interaction' },
+        memory: { zh: '记忆与成长', en: 'Memory & growth' }, settings: { zh: '设置', en: 'Settings' },
+      };
+      return names[id]?.[lang] || id;
+    }
+    function sh51Lang(lang) { return (zh, en) => lang === 'zh' ? zh : en; }
+    function sh51Text(lang, value) {
+      if (value && typeof value === 'object') return value[lang] || value.zh || value.en || '';
+      return value === null || value === undefined ? '' : String(value);
+    }
+    function sh51ErrorText(error, fallback = '') {
+      if (!error) return fallback;
+      const raw = error instanceof Error ? error.message : String(error);
+      return raw.replace(/\s+/g, ' ').trim().slice(0, 260) || fallback;
+    }
+    function sh51ScopeKey(data) {
+      return `${data?.scopeStatus?.revision ?? 'none'}|${data?.diaryContext?.workspaceId ?? ''}|${data?.diaryContext?.sessionId ?? ''}|${data?.diaryContext?.contextAudience ?? ''}|${data?.workspaceContext?.workspaceId ?? ''}`;
+    }
+    function sh51CurrentView(data) {
+      const dir = data?.consoleDirectory;
+      if (!dir?.ok) return null;
+      const views = Array.isArray(dir.views) ? dir.views : [];
+      const candidates = [data?.consoleResolution?.viewId, dir.selectedViewId, dir.selection?.viewId, data?.consoleContext?.viewId];
+      const viewId = candidates.find((id) => typeof id === 'string' && id) || '';
+      if (!viewId) return null;
+      return views.find((view) => view?.viewId === viewId && !view.removed && !view.hidden) || null;
+    }
+    function sh51CurrentIndividual(data) {
+      const dir = data?.consoleDirectory;
+      const view = sh51CurrentView(data);
+      if (!dir?.ok || !view) return null;
+      const list = Array.isArray(dir.individuals) ? dir.individuals : [];
+      return list.find((item) => item.individualId === view.fishId || item.individualId === view.individualId) || null;
+    }
+    function sh51CurrentTarget(data) {
+      const view = sh51CurrentView(data);
+      if (!view?.viewId) return null;
+      const targetState = view.targetState;
+      if (targetState && targetState.valid === false) return null;
+      const resolution = data?.consoleResolution;
+      if (resolution && resolution.ok === false && resolution.viewId === view.viewId) return null;
+      if (view.fishId && !sh51CurrentIndividual(data)) return null;
+      return { viewId: view.viewId, individualId: view.fishId || view.individualId || '' };
+    }
+    function sh51IndividualNames(individuals, lang) {
+      const list = Array.isArray(individuals) ? individuals : [];
+      const labelOf = (item) => {
+        const value = item?.label ?? item?.display?.label ?? null;
+        return typeof value === 'string' && value.trim() ? value.trim() : '';
+      };
+      const unnamed = lang === 'zh' ? '未命名个体' : 'Unnamed individual';
+      const counts = new Map();
+      for (const item of list) {
+        const key = labelOf(item).toLowerCase();
+        if (key) counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      const names = new Map();
+      for (const item of list) {
+        const id = item?.individualId || item?.fishId || '';
+        const label = labelOf(item);
+        const tail = id ? String(id).slice(-6) : '';
+        const needsSuffix = !label || (counts.get(label.toLowerCase()) || 0) > 1;
+        const base = label || unnamed;
+        names.set(id, needsSuffix && tail ? `${base} · #${tail}` : base);
+      }
+      return names;
+    }
+    function sh51IndividualName(individual, lang, allIndividuals = null) {
+      const id = individual?.individualId || individual?.fishId || '';
+      if (Array.isArray(allIndividuals)) {
+        const names = sh51IndividualNames(allIndividuals, lang);
+        if (id && names.has(id)) return names.get(id);
+      }
+      const label = individual?.label ?? individual?.display?.label ?? null;
+      if (typeof label === 'string' && label.trim()) return label.trim();
+      const tail = id ? String(id).slice(-6) : '';
+      const base = lang === 'zh' ? '未命名个体' : 'Unnamed individual';
+      return tail ? `${base} · #${tail}` : base;
+    }
+    function sh51ViewName(view, individual, lang, allIndividuals = null) {
+      if (individual) return sh51IndividualName(individual, lang, allIndividuals);
+      const label = view?.customLabel ?? view?.display?.label;
+      if (typeof label === 'string' && label.trim()) return label.trim();
+      if (view?.label) return String(view.label);
+      return lang === 'zh' ? '未选择个体' : 'No individual selected';
+    }
+    function sh51AvatarUrl(individual) {
+      const value = individual?.avatarImage ?? individual?.display?.avatarImage ?? null;
+      return typeof value === 'string' && value ? value : null;
+    }
+    function sh51TargetKey(target) {
+      if (!target) return '';
+      if (target.viewId) return `view:${target.viewId}`;
+      if (target.individualId) return `individual:${target.individualId}`;
+      return '';
+    }
+    /**
+     * Read-only authorization view for the currently selected overview. One
+     * request per target/refresh, shared by all home cards and module pages.
+     * Missing or invalid targets stay read-only; no default channel is guessed.
+     */
+    function useSh51Authorization(lang, call, target, refreshKey = 0) {
+      const targetKey = sh51TargetKey(target);
+      const viewId = target?.viewId || '';
+      const individualId = target?.individualId || '';
+      const [state, setState] = React.useState({ view: null, loading: false, error: '', targetRequired: !targetKey, loadedKey: '' });
+      const seqRef = React.useRef(0);
+      const load = React.useCallback(async () => {
+        const requestId = ++seqRef.current;
+        if (!targetKey || typeof call !== 'function') {
+          setState({ view: null, loading: false, error: '', targetRequired: true, loadedKey: targetKey });
+          return;
+        }
+        setState({ view: null, loading: true, error: '', targetRequired: false, loadedKey: targetKey });
+        try {
+          const payload = viewId ? { viewId } : { individualId };
+          const result = await call('authorization.view', payload);
+          if (requestId !== seqRef.current) return;
+          if (!result?.ok) {
+            const code = result?.code || (result?.selectionRequired ? 'target-required' : 'authorization-view-failed');
+            setState({ view: null, loading: false, error: code, targetRequired: result?.selectionRequired === true || code === 'target-required', loadedKey: targetKey });
+            return;
+          }
+          setState({ view: result, loading: false, error: '', targetRequired: false, loadedKey: targetKey });
+        } catch (error) {
+          if (requestId !== seqRef.current) return;
+          setState({ view: null, loading: false, error: sh51ErrorText(error, 'authorization-view-failed'), targetRequired: false, loadedKey: targetKey });
+        }
+      }, [call, targetKey, viewId, individualId]);
+      React.useEffect(() => {
+        void load();
+        return () => { seqRef.current += 1; };
+      }, [load, refreshKey]);
+      const fresh = state.loadedKey === targetKey;
+      return {
+        view: fresh && targetKey ? state.view : null,
+        loading: !targetKey ? false : (!fresh || state.loading || state.loadedKey === ''),
+        error: fresh ? state.error : '',
+        targetRequired: !targetKey || (fresh && state.targetRequired),
+        targetKey,
+        reload: load,
+      };
+    }
+    function sh51CardModel(card, context) {
+      const { t, lang, data, loading, error } = context;
+      const read = (fn) => {
+        try { return fn(context) || null; } catch { return null; }
+      };
+      switch (card.id) {
+        case 'routine': return read(() => {
+          if (loading) return { label: card.name[lang], value: t('value.loading'), help: card.summary[lang] };
+          if (error) return { label: card.name[lang], value: t('value.disconnected'), help: card.summary[lang] };
+          const summary = readRoutineSummaryCard({ t, lang, data, loading, error });
+          const heartbeat = readHeartbeatCard({ t, data, loading, error });
+          const help = [summary?.value, heartbeat?.value].filter(Boolean).join(' · ') || card.summary[lang];
+          return { label: card.name[lang], value: summary?.value || heartbeat?.value || '—', help };
+        });
+        case 'sleep': return read(() => readSleepSummaryCard({ t, lang, data, loading, error }));
+        case 'mood': return read(() => readMoodSummaryCard({ t, lang, data, loading, error }));
+        case 'days': return read(() => readDayPlanSummaryCard({ t, lang, data, loading, error }));
+        case 'dates': return read(() => readDatesSummaryCard({ t, lang, data, loading, error }));
+        case 'diary': return read(() => readFDiarySummaryCard({ t, lang, data, loading, error }));
+        case 'j': return read(() => readJKnowledgeCard({ t, lang, data, loading, error }));
+        case 'continuity': return read(() => readContinuityCard({ t, lang, data, loading, error }));
+        case 'persona': return read(() => readPersonaStatusCard({ t, data, loading, error }));
+        case 'g': return read(() => readGProactiveCard({ t, lang, data, loading, error }));
+        case 'life': return read(() => readLifeStatusCard({ t, lang, data, loading, error }));
+        case 'h': {
+          if (loading) return { label: card.name[lang], value: t('value.loading'), help: card.summary[lang] };
+          if (error) return { label: card.name[lang], value: t('value.disconnected'), help: card.summary[lang] };
+          const summary = data?.hMemorySummary;
+          if (!summary?.ok) return { label: card.name[lang], value: t('value.unavailable'), help: card.summary[lang] };
+          const counts = summary.summary?.counts || {};
+          const active = Number(counts.active) || 0;
+          const pending = Number(counts.candidate) || 0;
+          const archived = Number(counts.archived) || 0;
+          return {
+            label: card.name[lang],
+            value: lang === 'zh' ? `已保存 ${active} 条记忆` : `${active} active memories`,
+            help: lang === 'zh' ? `候选 ${pending} · 归档 ${archived} · 当前工作区` : `Candidates ${pending} · archived ${archived} · current workspace`,
+          };
+        }
+        default: return { label: card.name[lang], value: '—', help: card.summary[lang] };
+      }
+    }
+    /* Soulheart 5.1.0 individual hero — real directory identity, conversations and guarded management. Owned by W3. */
+
+    const SH51_HERO_STYLE = `
+.sh51-hero-wrap{container-type:inline-size;container-name:sh51-hero;min-width:0}
+.sh51-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:24px 26px 20px;border:1px solid var(--sh51-border);border-color:color-mix(in srgb,var(--sh51-brand) 16%,var(--sh51-border));color:var(--sh51-text);background:linear-gradient(115deg,var(--sh51-surface),var(--sh51-surface-2));background:linear-gradient(115deg,color-mix(in srgb,#7cc8ff 24%,var(--sh51-surface)),color-mix(in srgb,#8ea8ff 28%,var(--sh51-surface)) 48%,color-mix(in srgb,#b89cff 26%,var(--sh51-surface)));box-shadow:0 16px 44px color-mix(in srgb,var(--sh51-brand) 10%,transparent)}
+.sh51-hero-waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;color:var(--sh51-surface)}
+.sh51-hero-alerts{position:relative;display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.sh51-hero-notice-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sh51-hero-notice-x{appearance:none;border:0;background:transparent;color:inherit;opacity:.75;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.sh51-hero-notice-x:hover{opacity:1;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent)}
+.sh51-hero-notice-x:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
+.sh51-hero-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:22px;align-items:start}
+.sh51-hero-body--single{grid-template-columns:minmax(0,1fr)}
+.sh51-hero-main{display:flex;align-items:flex-start;gap:18px;min-width:0}
+.sh51-hero-avatar{appearance:none;position:relative;flex:none;width:112px;height:112px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-blue,#6c8ff5) 28%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 30%,var(--sh51-surface)));color:var(--sh51-text);display:flex;align-items:center;justify-content:center;overflow:visible;box-shadow:0 0 0 4px color-mix(in srgb,var(--sh51-surface) 78%,transparent),0 12px 30px color-mix(in srgb,var(--sh51-brand) 16%,transparent);font-size:38px;line-height:1;font-weight:700;cursor:pointer}
+.sh51-hero-avatar:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:5px}
+.sh51-hero-avatar:disabled{cursor:default;opacity:.72}
+.sh51-hero-avatar--static{cursor:default;box-shadow:none;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent);border:1px dashed var(--sh51-border-strong);color:var(--sh51-muted);font-size:0}
+.sh51-hero-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.sh51-hero-avatar-glyph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;overflow:hidden;user-select:none}
+.sh51-hero-avatar-badge{position:absolute;right:-2px;bottom:2px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sh51-surface);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:0 2px 8px rgba(40,60,110,.12)}
+.sh51-hero-id{min-width:0;flex:1}
+.sh51-hero-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:20px}
+.sh51-hero-kicker{display:inline-flex;align-items:center;gap:6px;font-size:11px;line-height:1.4;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-hero-kicker--plain{letter-spacing:0;text-transform:none;font-size:11.5px}
+.sh51-hero-kicker-dot{width:7px;height:7px;border-radius:50%;background:var(--sh51-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-brand) 16%,transparent)}
+.sh51-hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;min-width:0}
+.sh51-hero-name{margin:0;font-size:clamp(24px,2.2vw,31px);line-height:1.14;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-name-edit{appearance:none;flex:none;width:30px;height:30px;border:1px solid transparent;border-radius:9px;background:color-mix(in srgb,var(--sh51-surface) 46%,transparent);color:var(--sh51-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.sh51-hero-name-edit:hover{background:color-mix(in srgb,var(--sh51-surface) 82%,transparent);color:var(--sh51-text);border-color:var(--sh51-border)}
+.sh51-hero-name-edit:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-targetline{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.sh51-hero-metapill{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 46%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 56%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-muted);min-width:0}
+.sh51-hero-metapill svg{flex:none}
+.sh51-hero-metapill span{min-width:0;overflow-wrap:anywhere}
+.sh51-hero-targetnote{margin-top:9px}
+.sh51-hero-chats{margin-top:12px;min-width:0}
+.sh51-hero-chats-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;line-height:1.45;color:var(--sh51-muted)}
+.sh51-hero-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;min-width:0}
+.sh51-hero-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 42%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-text);min-width:0}
+.sh51-hero-chip svg{flex:none;color:var(--sh51-muted)}
+.sh51-hero-chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(48vw,230px)}
+.sh51-hero-chip-tag{flex:none;font-size:10px;font-weight:700;color:var(--sh51-text)}
+.sh51-hero-chip--current{border-color:color-mix(in srgb,var(--sh51-brand) 36%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-surface) 84%,var(--sh51-brand) 9%)}
+.sh51-hero-chip-more{font-size:10.5px;color:var(--sh51-muted);align-self:center}
+.sh51-hero-chips-note{margin:7px 0 0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.sh51-hero-actions .sh51-btn{background:color-mix(in srgb,var(--sh51-surface) 62%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));box-shadow:none;font-size:11.5px;padding:6px 10px;border-radius:9px}
+.sh51-hero-actions .sh51-btn:hover{background:color-mix(in srgb,var(--sh51-surface) 90%,transparent);border-color:var(--sh51-border-strong)}
+.sh51-hero-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sh51-hero-sidecard{border:1px solid color-mix(in srgb,var(--sh51-surface) 38%,var(--sh51-border));border-radius:18px;background:color-mix(in srgb,var(--sh51-surface) 80%,transparent);padding:13px 14px;min-width:0;box-shadow:0 8px 26px color-mix(in srgb,var(--sh51-brand) 7%,transparent)}
+.sh51-hero-conv-head,.sh51-hero-wish-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.sh51-hero-conv-head .sh51-badge,.sh51-hero-wish-head .sh51-badge{margin-left:auto}
+.sh51-hero-conv-where{margin:7px 0 0;font-size:12px;line-height:1.5;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-conv-bound{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-conv-bound svg{flex:none;margin-top:2px;color:var(--sh51-muted)}
+.sh51-hero-compare{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:6px 8px;border-radius:10px;font-size:10.5px;line-height:1.5;background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent);color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-compare svg{flex:none;margin-top:1px}
+.sh51-hero-compare--ok{background:color-mix(in srgb,var(--sh51-ok) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-ok)}
+.sh51-hero-compare--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-warn)}
+.sh51-hero-compare--error{background:color-mix(in srgb,var(--sh51-error) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-error)}
+.sh51-hero-conv-note{margin:7px 0 0;font-size:10px;line-height:1.5;color:var(--sh51-muted)}
+.sh51-hero-wish-icon{width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-purple,#9b83ef) 15%,var(--sh51-surface));color:var(--sh51-purple,#9b83ef);flex:none}
+.sh51-hero-collapse{appearance:none;border:0;background:transparent;color:var(--sh51-muted);font:inherit;font-size:10.5px;line-height:1.4;padding:3px 5px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;flex:none}
+.sh51-hero-collapse:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent)}
+.sh51-hero-collapse:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
+.sh51-hero-wish-item{appearance:none;display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;margin-top:9px;padding:8px 9px;border:1px solid color-mix(in srgb,var(--sh51-brand) 20%,var(--sh51-border));border-radius:11px;background:color-mix(in srgb,var(--sh51-surface) 70%,transparent);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.5;cursor:pointer}
+.sh51-hero-wish-item:hover{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:color-mix(in srgb,var(--sh51-brand) 38%,var(--sh51-border))}
+.sh51-hero-wish-item:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-wish-item-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.sh51-hero-wish-source{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.02em;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-wish-title{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-wish-item>svg{flex:none;margin-top:3px;color:var(--sh51-muted)}
+.sh51-hero-wish-state{margin:9px 0 0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-wish-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.sh51-hero-wish-foot .sh51-btn{padding:5px 9px;font-size:11px}
+.sh51-hero-wish-hint{font-size:10px;line-height:1.45;color:var(--sh51-muted);margin-left:auto}
+.sh51-hero-foot{position:relative;display:flex;align-items:flex-start;gap:7px;margin-top:14px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-hero-foot svg{flex:none;margin-top:2px}
+.sh51-hero-legacy{font-size:12.5px;line-height:1.6;color:var(--sh51-text);--sh-font-page:1.75rem;--sh-font-section:1.375rem;--sh-font-title:1.125rem;--sh-font-body:.9375rem;--sh-font-help:.8125rem;--sh-control-border:var(--sh51-border-strong)}
+.sh51-hero-legacy .soulheart-actions>input,.sh51-hero-legacy .soulheart-actions>select{min-height:34px;max-width:100%;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-bg);color:var(--sh51-text);font:inherit;font-size:12px;padding:6px 9px}
+.sh51-hero-legacy .soulheart-actions>input:focus-visible,.sh51-hero-legacy .soulheart-actions>select:focus-visible,.sh51-hero-legacy .soulheart-view-field input:focus-visible,.sh51-hero-legacy .soulheart-view-field select:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
+.sh51-hero-dialog-lead{margin:0 0 10px;font-size:12px;line-height:1.6;color:var(--sh51-muted)}
+.sh51-hero-viewlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.sh51-hero-viewitem{appearance:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--sh51-border);border-radius:13px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;padding:10px 11px;cursor:pointer}
+.sh51-hero-viewitem:hover{border-color:color-mix(in srgb,var(--sh51-brand) 34%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 4%,var(--sh51-surface))}
+.sh51-hero-viewitem:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-viewitem:disabled{opacity:.56;cursor:not-allowed}
+.sh51-hero-viewitem--current{border-color:color-mix(in srgb,var(--sh51-brand) 45%,var(--sh51-border));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sh51-brand) 25%,transparent)}
+.sh51-hero-viewglyph{flex:none;width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;background:color-mix(in srgb,var(--sh51-brand) 9%,var(--sh51-surface));border:1px solid var(--sh51-border)}
+.sh51-hero-viewmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sh51-hero-viewname{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;line-height:1.45;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.sh51-hero-viewmeta{font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-viewarrow{flex:none;color:var(--sh51-muted);display:inline-flex}
+.sh51-hero-avatar-edit{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.sh51-hero-avatar-preview{flex:none;width:96px;height:96px;border-radius:50%;overflow:hidden;border:1px solid var(--sh51-border);background:var(--sh51-surface-2);display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--sh51-text)}
+.sh51-hero-avatar-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.sh51-hero-avatar-fields{flex:1;min-width:190px;display:flex;flex-direction:column;gap:8px}
+.sh51-hero-file{position:relative;display:inline-flex;align-items:center;gap:7px;align-self:flex-start;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-surface);color:var(--sh51-text);font-size:12px;line-height:1.4;font-weight:600;padding:7px 11px;cursor:pointer;overflow:hidden}
+.sh51-hero-file:hover{background:var(--sh51-surface-2);border-color:var(--sh51-border-strong)}
+.sh51-hero-file:focus-within{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sh51-hero-file--disabled{opacity:.5;cursor:not-allowed}
+.sh51-hero-file--disabled input{cursor:not-allowed}
+.sh51-hero-filemeta{margin:0;font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-formhelp{margin:0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-resetrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:9px;border-top:1px solid var(--sh51-border)}
+.sh51-hero-resetrow .sh51-small{flex:1;min-width:140px}
+.sh51-hero-warnnote{margin-bottom:10px}
+@container sh51-hero (max-width:840px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
+@container sh51-hero (max-width:560px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
+@container sh51-hero (max-width:400px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}.sh51-hero-chip-label{max-width:min(70vw,230px)}}
+@media (max-width:900px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
+@media (max-width:640px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-name{font-size:23px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
+@media (max-width:420px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}}
+`;
+
+    function sh51HeroSanitize(value, max = 200) {
+      const limit = typeof max === 'number' && max > 0 ? max : 200;
+      const raw = typeof value === 'string' ? value : (value === null || value === undefined ? '' : String(value));
+      return raw.replace(/\s+/g, ' ').trim().slice(0, limit);
+    }
+
+    function sh51HeroErrorText(code, lang) {
+      const key = typeof code === 'string' ? code : '';
+      const zh = {
+        'stale-directory': '目录刚被其他操作更新；请再试一次。',
+        'preview-stale': '预览已过期或目录已变化；请重新生成预览。',
+        'preview-expired': '预览已过期；请重新生成预览。',
+        'preview-not-found': '找不到这个预览（可能已被应用或清理）；请重新预览并核对结果。',
+        'confirmation-token-invalid': '确认信息无效；请重新生成预览。',
+        'label-too-long': '名称最多 60 个字符。',
+        'invalid-label': '名称包含不可用字符（如控制字符）。',
+        'individual-name-required': '名称不能为空。',
+        'fish-not-found': '这个个体已不在目录中；请刷新后重新选择。',
+        'individual-archived': '这个个体已归档；请先恢复它。',
+        'avatar-image-required': '没有读到图片数据；请重新选择文件。',
+        'avatar-image-invalid': '图片数据无效；请重新选择文件。',
+        'avatar-image-too-large': '图片超过 96 KiB 上限；请压缩后再试。',
+        'avatar-image-format-not-allowed': '仅支持 PNG / JPEG / WebP 图片。',
+        'avatar-image-content-mismatch': '文件内容与声明的图片格式不一致；请重新导出图片。',
+        'view-target-invalid': '这个总览的目标当前无法核实；请重绑或另选。',
+        'view-target-missing': '这个总览还没有绑定目标。',
+        'view-target-changed': '这个总览的目标版本已变化；请刷新后重试。',
+        'view-target-verification-unavailable': 'Host 暂时无法核实这个总览的目标；请稍后重试。',
+        'view-hidden': '这个总览已隐藏；请先在管理总览中恢复。',
+        'view-removed': '这个总览已被移除。',
+        'view-not-found': '找不到这个总览；请刷新。',
+        'view-select-failed': '切换总览没有完成；请重试。',
+        'stale-snapshot': '快照读取顺序已过期；页面会重新读取。',
+        'snapshot-failed': '快照读取没有完成；请重试或刷新。',
+        'host-unreachable': 'Host 连接暂不可用；请稍后重试。',
+        'console-resolution-failed': '读取当前查看对象失败；请刷新。',
+        'unknown-method': '当前 Host 未提供这个接口；其他模块仍可用。',
+        'soulheart/unknown-method': '当前 Host 未提供这个接口；其他模块仍可用。',
+        'method-not-found': '当前 Host 未提供这个接口；其他模块仍可用。',
+        'target-invalid': '这个目标暂时无法核实；请刷新或在管理总览中重绑。',
+        'target-verification-unavailable': 'Host 暂时无法核实这个目标；请稍后重试。',
+      };
+      const en = {
+        'stale-directory': 'The overview directory was just updated by another action; try again.',
+        'preview-stale': 'The preview is stale or the directory changed; generate a new preview.',
+        'preview-expired': 'The preview expired; generate a new preview.',
+        'preview-not-found': 'The preview was not found (it may have been applied or cleared); preview again and check the result.',
+        'confirmation-token-invalid': 'The confirmation is invalid; generate a new preview.',
+        'label-too-long': 'The name can be at most 60 characters.',
+        'invalid-label': 'The name contains characters that are not allowed (such as control characters).',
+        'individual-name-required': 'The name must not be empty.',
+        'fish-not-found': 'This individual is no longer in the directory; refresh and choose again.',
+        'individual-archived': 'This individual is archived; restore it first.',
+        'avatar-image-required': 'No image data was read; choose the file again.',
+        'avatar-image-invalid': 'The image data is invalid; choose the file again.',
+        'avatar-image-too-large': 'The image is larger than the 96 KiB limit; compress it and try again.',
+        'avatar-image-format-not-allowed': 'Only PNG / JPEG / WebP images are supported.',
+        'avatar-image-content-mismatch': 'The file content does not match its declared image format; export it again.',
+        'view-target-invalid': 'The target of this view cannot be verified right now; rebind it or choose another.',
+        'view-target-missing': 'This view has no bound target yet.',
+        'view-target-changed': 'The target version of this view changed; refresh and try again.',
+        'view-target-verification-unavailable': 'The Host cannot verify this view target right now; try again later.',
+        'view-hidden': 'This view is hidden; restore it in Manage overviews first.',
+        'view-removed': 'This view was removed.',
+        'view-not-found': 'The view was not found; refresh.',
+        'view-select-failed': 'Switching the view did not complete; try again.',
+        'stale-snapshot': 'The snapshot read is out of order; the page will read again.',
+        'snapshot-failed': 'The snapshot read did not complete; retry or refresh.',
+        'host-unreachable': 'The Host connection is unavailable; try again later.',
+        'console-resolution-failed': 'Reading the currently viewed object failed; refresh.',
+        'unknown-method': 'This Host does not provide that interface yet; other modules keep working.',
+        'soulheart/unknown-method': 'This Host does not provide that interface yet; other modules keep working.',
+        'method-not-found': 'This Host does not provide that interface yet; other modules keep working.',
+        'target-invalid': 'This target cannot be verified right now; refresh or rebind it in Manage overviews.',
+        'target-verification-unavailable': 'The Host cannot verify this target right now; try again later.',
+      };
+      const table = lang === 'zh' ? zh : en;
+      if (key && Object.prototype.hasOwnProperty.call(table, key)) return table[key];
+      if (!key) return lang === 'zh' ? '操作没有完成。' : 'The action did not complete.';
+      return sh51HeroSanitize(key, 120);
+    }
+
+    function sh51HeroThrownText(error, lang) {
+      if (error && typeof error === 'object' && typeof error.code === 'string' && error.code) return sh51HeroErrorText(error.code, lang);
+      const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : '';
+      const cleaned = sh51HeroSanitize(message, 200);
+      if (cleaned) return cleaned;
+      return lang === 'zh' ? '请求没有完成；请稍后重试。' : 'The request did not complete; try again.';
+    }
+
+    function sh51HeroReasonText(code, lang) {
+      const key = typeof code === 'string' && code ? code : '';
+      if (!key) return lang === 'zh' ? '需要先选择一个查看对象。' : 'Choose an object to view first.';
+      const legacy = consoleReasonText(key, lang);
+      if (legacy && legacy !== key) return legacy;
+      return sh51HeroErrorText(key, lang);
+    }
+
+    function sh51HeroViewCustomLabel(view) {
+      return view && typeof view.customLabel === 'string' && view.customLabel.trim() ? view.customLabel.trim() : '';
+    }
+
+    function sh51HeroViewName(view, lang) {
+      if (!view) return '';
+      const custom = sh51HeroViewCustomLabel(view);
+      if (custom) return custom;
+      const labels = view.labels && typeof view.labels === 'object' ? view.labels : null;
+      const label = labels ? (lang === 'zh' ? (labels.zh || labels.en) : (labels.en || labels.zh)) : '';
+      if (typeof label === 'string' && label.trim()) return label.trim();
+      if (typeof view.label === 'string' && view.label.trim()) return view.label.trim();
+      return lang === 'zh' ? `总览-${view.number ?? ''}` : `Overview ${view.number ?? ''}`;
+    }
+
+    function sh51HeroSessionRow(sessions, sessionId) {
+      if (!sessions || !sessions.byId || typeof sessionId !== 'string' || !sessionId) return null;
+      const row = sessions.byId.get(sessionId);
+      return row && typeof row === 'object' ? row : null;
+    }
+
+    function sh51HeroSessionName(sessions, sessionId, stored, lang) {
+      const row = sh51HeroSessionRow(sessions, sessionId);
+      const fromRow = row && typeof row.displayName === 'string' ? row.displayName.trim() : '';
+      const storedText = typeof stored === 'string' ? stored.trim() : '';
+      const shortId = typeof sessionId === 'string' && sessionId ? (sessionId.length <= 6 ? sessionId : sessionId.slice(-6)) : '';
+      if (fromRow) return fromRow;
+      if (storedText) return storedText;
+      if (shortId) return shortId;
+      return lang === 'zh' ? '仅工作区（未绑定会话）' : 'Workspace only (no session)';
+    }
+
+    function sh51HeroPendingEntry(item, lang) {
+      if (!item || typeof item !== 'object') return null;
+      const text = (value) => {
+        if (typeof value === 'string') return value.trim();
+        if (value && typeof value === 'object') {
+          const picked = value[lang] || value.zh || value.en || value.label || value.title || value.name || '';
+          return typeof picked === 'string' ? picked.trim() : '';
+        }
+        return '';
+      };
+      const title = text(item.title) || text(item.label) || text(item.name) || text(item.summary) || text(item.headline);
+      const sourceValue = item.source && typeof item.source === 'object'
+        ? (text(item.source.label) || text(item.source.name) || text(item.source.id) || text(item.source.kind)) : '';
+      // W6 items carry sourceLabel (localized display name) and source (RPC name):
+      // always prefer the human-readable label, never show the raw RPC name first.
+      const source = sourceValue || text(item.sourceLabel) || text(item.sourceName) || text(item.source) || text(item.group) || text(item.kind);
+      if (!title && !source) return null;
+      return { source, title: title || (lang === 'zh' ? '未提供标题' : 'Untitled item') };
+    }
+
+    function sh51HeroPendingModel(pending, lang) {
+      const L = sh51Lang(lang);
+      const total = pending && typeof pending.total === 'number' && Number.isFinite(pending.total) && pending.total >= 0
+        ? Math.floor(pending.total) : null;
+      const errors = Array.isArray(pending && pending.errors) ? pending.errors : [];
+      const unknownSources = Array.isArray(pending && pending.unknownSources) ? pending.unknownSources : [];
+      const loading = Boolean(pending && pending.loading);
+      const items = Array.isArray(pending && pending.items) ? pending.items : [];
+      let entry = null;
+      for (const item of items) {
+        const normalized = sh51HeroPendingEntry(item, lang);
+        if (normalized) { entry = normalized; break; }
+      }
+      const partial = errors.length > 0;
+      let label = '';
+      let tone = 'neutral';
+      if (partial) {
+        label = total !== null && total > 0 ? `${total}+?` : L('未知', 'Unknown');
+        tone = 'warn';
+      } else if (total !== null) {
+        label = String(total);
+        tone = total > 0 ? 'brand' : 'neutral';
+      } else if (loading) {
+        label = L('读取中…', 'Loading…');
+      } else {
+        label = L('未知', 'Unknown');
+        tone = 'warn';
+      }
+      let stateText = '';
+      if (entry) {
+        stateText = '';
+      } else if (partial) {
+        const failedCount = unknownSources.length || errors.length;
+        stateText = total !== null && total > 0
+          ? L(`已读到 ${total} 项待办，但部分来源读取失败，实际可能更多。`, `${total} pending item(s) were read, but some sources failed, so there may be more.`)
+          : L(`有 ${failedCount} 个来源读取失败或未读取，待办数量未知。`, `${failedCount} source(s) failed or have not loaded; the pending count is unknown.`);
+      } else if (total !== null && total > 0) {
+        stateText = L(`还有 ${total} 项待办，可打开许愿箱查看。`, `${total} pending item(s); open the wish box to review them.`);
+      } else if (total === 0) {
+        stateText = L('当前没有待处理项。', 'No pending items right now.');
+      } else if (loading) {
+        stateText = L('正在读取真实待办来源。', 'Reading the real pending sources.');
+      } else {
+        stateText = L('待办来源尚未读取或未提供总数；不显示猜测的 0。', 'Pending sources have not loaded or did not provide a total; no guessed 0 is shown.');
+      }
+      return { total, partial, loading, errors, unknownSourceCount: unknownSources.length || errors.length, entry, label, tone, stateText };
+    }
+
+    function sh51HeroAvatarModel(individual, brokenKey, lang, displayName) {
+      const image = sh51AvatarUrl(individual);
+      const id = individual && (individual.individualId || individual.fishId) ? (individual.individualId || individual.fishId) : '';
+      if (image && brokenKey !== `${id}|${image}`) return { kind: 'image', src: image };
+      const emoji = individual && individual.display ? individual.display.emoji : (individual && individual.emoji);
+      if (typeof emoji === 'string' && emoji.trim()) return { kind: 'text', text: emoji.trim() };
+      const preset = individual && individual.display ? individual.display.avatar : (individual && individual.avatar);
+      if (typeof preset === 'string' && preset && SOULHEART_VIEW_GLYPHS && Object.prototype.hasOwnProperty.call(SOULHEART_VIEW_GLYPHS, preset)) {
+        return { kind: 'text', text: SOULHEART_VIEW_GLYPHS[preset] };
+      }
+      const chars = Array.from(String(displayName || '').trim());
+      return { kind: 'text', text: chars.length ? chars[0] : (lang === 'zh' ? '鱼' : '?') };
+    }
+
+    function Sh51Hero(props) {
+      const {
+        lang, t, data, call, onRefresh, onActivateView, requestAction,
+        auth, authLoading, authError, reloadAuth, pending, onOpenWishes, onOpenModule, registerEditorGuard, scopeKey,
+      } = props;
+      // Optional pass-through already forwarded by Home (130): only used for the legacy
+      // manager's "reload default" path after a hidden/removed/detached current view.
+      const onReloadDefault = typeof props.onReloadDefault === 'function' ? props.onReloadDefault : null;
+      const L = sh51Lang(lang);
+      const colon = lang === 'zh' ? '：' : ': ';
+      const uid = React.useId();
+      const nameId = `${uid}-name`;
+      const renameInputId = `${uid}-rename`;
+      const renameHelpId = `${uid}-rename-help`;
+      const renameFormId = `${uid}-rename-form`;
+      const avatarInputId = `${uid}-avatar-file`;
+      const pendingBodyId = `${uid}-pending-body`;
+
+      const [sessions, setSessions] = React.useState({ byId: new Map(), status: 'idle', total: null, checkedAt: null, error: '' });
+      const [dialog, setDialog] = React.useState(null);
+      const [discardAsk, setDiscardAsk] = React.useState(false);
+      const [renameValue, setRenameValue] = React.useState('');
+      const [renameInitial, setRenameInitial] = React.useState('');
+      const [renameError, setRenameError] = React.useState('');
+      const [renameBusy, setRenameBusy] = React.useState(false);
+      const [avatarPick, setAvatarPick] = React.useState(null);
+      const [avatarPreview, setAvatarPreview] = React.useState(null);
+      const [avatarError, setAvatarError] = React.useState('');
+      const [avatarWarn, setAvatarWarn] = React.useState('');
+      const [avatarBusy, setAvatarBusy] = React.useState(false);
+      const [resetArm, setResetArm] = React.useState(false);
+      const [switching, setSwitching] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const [notice, setNotice] = React.useState('');
+      const [avatarBrokenKey, setAvatarBrokenKey] = React.useState('');
+      const [pendingCollapsed, setPendingCollapsed] = React.useState(false);
+
+      const closeDialogRef = React.useRef(null);
+      const renameInputRef = React.useRef(null);
+      const avatarInputRef = React.useRef(null);
+      const callRef = React.useRef(call);
+      callRef.current = call;
+      const dataRef = React.useRef(data);
+      dataRef.current = data;
+      const langRef = React.useRef(lang);
+      langRef.current = lang;
+      const refreshRef = React.useRef(onRefresh);
+      refreshRef.current = onRefresh;
+      const reloadRef = React.useRef(onReloadDefault);
+      reloadRef.current = onReloadDefault;
+      const requestActionRef = React.useRef(requestAction);
+      requestActionRef.current = requestAction;
+      const activateRef = React.useRef(onActivateView);
+      activateRef.current = onActivateView;
+      const registerGuardRef = React.useRef(registerEditorGuard);
+      registerGuardRef.current = registerEditorGuard;
+      const dialogRef = React.useRef(null);
+      dialogRef.current = dialog;
+      const switchLockRef = React.useRef(false);
+      const renameOpRef = React.useRef(false);
+      const avatarOpRef = React.useRef(false);
+      const avatarSeqRef = React.useRef(0);
+
+      const dir0 = data && data.consoleDirectory ? data.consoleDirectory : null;
+      const dirOk = Boolean(dir0 && dir0.ok === true);
+      const views = dirOk && Array.isArray(dir0.views) ? dir0.views : [];
+      const individuals = dirOk && Array.isArray(dir0.individuals) ? dir0.individuals : [];
+      const channels = dirOk && Array.isArray(dir0.channels) ? dir0.channels : [];
+      const view = dirOk ? (sh51CurrentView(data) || (data && data.consoleContext && data.consoleContext.viewId
+        ? (views.find((item) => item && item.viewId === data.consoleContext.viewId) || null) : null)) : null;
+      const individual = dirOk ? (sh51CurrentIndividual(data) || (view ? (individuals.find((item) => item && (item.individualId === view.fishId || item.individualId === view.individualId)) || null) : null)) : null;
+      const individualName = individual ? sh51IndividualName(individual, lang, individuals) : '';
+      const rawLabel = individual
+        ? (typeof individual.label === 'string' && individual.label
+          ? individual.label
+          : (individual.display && typeof individual.display.label === 'string' ? individual.display.label : ''))
+        : '';
+      const viewsCount = views.length;
+
+      const renameDirty = Boolean(dialog && dialog.type === 'rename' && renameValue.trim() !== renameInitial.trim());
+      const avatarDirty = Boolean(dialog && dialog.type === 'avatar' && (avatarPick !== null || avatarPreview !== null));
+      const dirty = Boolean(renameDirty || avatarDirty);
+      const draftRef = React.useRef({});
+      draftRef.current = {
+        dialogType: dialog ? dialog.type : '',
+        dialogIndividualId: dialog && dialog.individualId ? dialog.individualId : '',
+        renameDirty, avatarDirty, dirty,
+        renameValue, renameInitial, renameBusy,
+        avatarPick, avatarPreview, avatarBusy,
+      };
+      const handlersRef = React.useRef({});
+
+      const pendingModel = sh51HeroPendingModel(pending, lang);
+      const scopeStatus = data && data.scopeStatus ? data.scopeStatus : null;
+      const scopeBinding = scopeStatus && scopeStatus.binding && typeof scopeStatus.binding === 'object' ? scopeStatus.binding : null;
+      let conversation = null;
+      if (scopeBinding && (scopeBinding.workspaceId || scopeBinding.sessionId)) {
+        conversation = {
+          workspaceId: typeof scopeBinding.workspaceId === 'string' ? scopeBinding.workspaceId : '',
+          workspaceName: typeof scopeBinding.workspaceName === 'string' ? scopeBinding.workspaceName : '',
+          sessionId: (scopeBinding.sessionBound === true || (scopeBinding.sessionBound === undefined && typeof scopeBinding.sessionId === 'string' && scopeBinding.sessionId))
+            && typeof scopeBinding.sessionId === 'string' && scopeBinding.sessionId ? scopeBinding.sessionId : null,
+          sessionName: typeof scopeBinding.sessionName === 'string' ? scopeBinding.sessionName : '',
+          sessionLabel: typeof scopeBinding.sessionLabel === 'string' ? scopeBinding.sessionLabel : '',
+          valid: scopeBinding.valid === true,
+          workspaceValid: scopeBinding.workspaceValid !== false,
+          availability: typeof scopeBinding.sessionAvailability === 'string' ? scopeBinding.sessionAvailability : '',
+        };
+      }
+      const conversationChannels = conversation && conversation.sessionId
+        ? channels.filter((channel) => channel && channel.workspaceId === conversation.workspaceId && channel.sessionId === conversation.sessionId)
+        : [];
+      const conversationChannel = conversationChannels.find((channel) => channel.status === 'active') || conversationChannels[0] || null;
+      const conversationChannelActive = Boolean(conversationChannel && conversationChannel.status === 'active');
+      const conversationChannelKey = conversationChannelActive ? `${conversationChannel.workspaceId}|${conversationChannel.sessionId ?? ''}` : '';
+      const conversationIndividual = conversationChannelActive
+        ? (individuals.find((item) => item && item.individualId === conversationChannel.individualId) || null) : null;
+      const conversationIndividualName = conversationChannelActive
+        ? (conversationIndividual ? sh51IndividualName(conversationIndividual, lang, individuals)
+          : (conversationChannel.individualId ? `#${String(conversationChannel.individualId).slice(-6)}` : ''))
+        : '';
+      const conversationRow = conversation ? sh51HeroSessionRow(sessions, conversation.sessionId) : null;
+      const conversationSessionName = conversation
+        ? (conversation.sessionId
+          ? sh51HeroSessionName(sessions, conversation.sessionId, conversation.sessionName || conversation.sessionLabel, lang)
+          : L('仅工作区（未绑定会话）', 'Workspace only (no session)'))
+        : '';
+      const conversationWorkspaceName = conversation
+        ? (conversation.workspaceName || (conversationRow && conversationRow.workspaceName) || conversation.workspaceId || L('未知工作区', 'Unknown workspace'))
+        : '';
+      let scopeBadge = { tone: 'neutral', text: L('未提供', 'Not provided') };
+      if (scopeStatus) {
+        if (!conversation) scopeBadge = { tone: 'warn', text: L('未绑定', 'Not bound') };
+        else if (!conversation.valid || !conversation.workspaceValid) scopeBadge = { tone: 'warn', text: L('需处理', 'Needs attention') };
+        else scopeBadge = { tone: 'ok', text: L('绑定有效', 'Binding valid') };
+      }
+      const viewedId = individual ? individual.individualId : (view && (view.fishId || view.individualId) ? (view.fishId || view.individualId) : '');
+      let compare = { tone: 'neutral', icon: 'info', text: L('Host 没有返回可信的当前对话绑定；无法确认当前对话。', 'The Host returned no trusted current-conversation binding, so it cannot be confirmed.') };
+      if (conversation) {
+        if (!conversation.sessionId) {
+          compare = { tone: 'neutral', icon: 'info', text: L('当前对话仅按工作区定位，没有会话可绑定到个体。', 'The current conversation is workspace-only; no session can bind to an individual.') };
+        } else if (!conversationChannelActive) {
+          compare = { tone: 'neutral', icon: 'info', text: conversationChannel
+            ? L('这个会话已解除绑定，当前没有绑定个体。', 'This session was unbound and is not bound to an individual now.')
+            : L('这个会话尚未绑定任何个体。', 'This session is not bound to any individual yet.') };
+        } else if (!viewedId) {
+          compare = { tone: 'neutral', icon: 'info', text: L('已绑定个体，但当前没有可对照的查看个体。', 'An individual is bound, but there is no viewed individual to compare.') };
+        } else if (viewedId === conversationChannel.individualId) {
+          compare = { tone: 'ok', icon: 'check', text: L('与正在查看的鱼是同一个体。', 'It is the same individual you are viewing.') };
+        } else {
+          compare = { tone: 'warn', icon: 'alert', text: L('绑定的不是正在查看的鱼；切换查看对象不会改变这里的绑定。', 'The bound individual differs from the one you are viewing; switching the view does not change this binding.') };
+        }
+      }
+
+      React.useEffect(() => {
+        let alive = true;
+        if (typeof callRef.current !== 'function') {
+          setSessions({ byId: new Map(), status: 'unavailable', total: null, checkedAt: null, error: '' });
+          return () => { alive = false; };
+        }
+        setSessions((previous) => (previous.status === 'done' ? previous : { ...previous, status: 'loading' }));
+        void (async () => {
+          try {
+            const result = await callRef.current('sessions.directory', {});
+            if (!alive) return;
+            if (result && result.ok === true && Array.isArray(result.sessions)) {
+              const byId = new Map();
+              for (const row of result.sessions) {
+                if (row && typeof row.sessionId === 'string' && row.sessionId) byId.set(row.sessionId, row);
+              }
+              setSessions({
+                byId, status: 'done', total: typeof result.total === 'number' ? result.total : null,
+                checkedAt: typeof result.checkedAt === 'string' ? result.checkedAt : null, error: '',
+              });
+            } else {
+              setSessions({ byId: new Map(), status: 'error', total: null, checkedAt: null, error: result && result.code ? String(result.code) : 'session-directory-failed' });
+            }
+          } catch (err) {
+            if (alive) setSessions({ byId: new Map(), status: 'error', total: null, checkedAt: null, error: sh51HeroThrownText(err, langRef.current) });
+          }
+        })();
+        return () => { alive = false; };
+      }, []);
+
+      React.useEffect(() => {
+        if (!dirty && discardAsk) setDiscardAsk(false);
+      }, [dirty, discardAsk]);
+
+      React.useEffect(() => () => { avatarSeqRef.current += 1; }, []);
+
+      React.useEffect(() => {
+        if (!dirty) return undefined;
+        const register = registerGuardRef.current;
+        if (typeof register !== 'function') return undefined;
+        const guard = {
+          isDirty: () => Boolean(draftRef.current && draftRef.current.dirty),
+          saveAndLeave: () => handlersRef.current.saveAndLeave(),
+          discard: () => handlersRef.current.discard(),
+        };
+        register(guard);
+        return () => {
+          try { register(null); } catch (err) { /* the root owns the guard slot */ }
+        };
+      }, [dirty]);
+
+      async function safeRefresh() {
+        const fn = refreshRef.current;
+        if (typeof fn !== 'function') return true;
+        try {
+          const out = await fn();
+          return !(out && out.ok === false);
+        } catch (err) {
+          return false;
+        }
+      }
+
+      async function safeReloadDefault() {
+        const fn = reloadRef.current;
+        let ok = true;
+        if (typeof fn === 'function') {
+          try {
+            const out = await fn();
+            if (out && out.ok === false) ok = false;
+          } catch (err) { ok = false; }
+        }
+        const refreshed = await safeRefresh();
+        return ok && refreshed;
+      }
+
+      function runGuarded(action) {
+        const fn = requestActionRef.current;
+        if (typeof fn !== 'function') {
+          try { action(); return true; } catch (err) { setActionError(sh51HeroThrownText(err, langRef.current)); return false; }
+        }
+        try {
+          const out = fn(action);
+          if (out && typeof out.then === 'function') {
+            out.catch(() => { /* the root owns the guard flow */ });
+            return true;
+          }
+          return out !== false;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function closeDialogNow() {
+        avatarSeqRef.current += 1;
+        setDialog(null);
+        setDiscardAsk(false);
+        setRenameValue(''); setRenameInitial(''); setRenameError(''); setRenameBusy(false);
+        setAvatarPick(null); setAvatarPreview(null); setAvatarError(''); setAvatarWarn(''); setAvatarBusy(false); setResetArm(false);
+      }
+
+      function requestCloseDialog() {
+        const d = dialogRef.current;
+        if (!d) return;
+        const s = draftRef.current || {};
+        if ((d.type === 'rename' && s.renameBusy) || (d.type === 'avatar' && s.avatarBusy)) return;
+        if ((d.type === 'rename' && s.renameDirty) || (d.type === 'avatar' && s.avatarDirty)) {
+          setDiscardAsk(true);
+          return;
+        }
+        closeDialogNow();
+      }
+
+      function discardDraft() {
+        const d = dialogRef.current;
+        if (d && (d.type === 'rename' || d.type === 'avatar')) closeDialogNow();
+        else setDiscardAsk(false);
+      }
+
+      function labelForView(targetView) {
+        const dirNow = dataRef.current && dataRef.current.consoleDirectory ? dataRef.current.consoleDirectory : null;
+        const list = dirNow && Array.isArray(dirNow.individuals) ? dirNow.individuals : [];
+        const id = targetView ? (targetView.fishId || targetView.individualId) : '';
+        const found = list.find((item) => item && item.individualId === id) || null;
+        if (found) return sh51IndividualName(found, langRef.current, list);
+        return sh51HeroViewName(targetView, langRef.current);
+      }
+
+      async function doActivateView(targetView, opts) {
+        if (!targetView || typeof targetView.viewId !== 'string' || !targetView.viewId) return { ok: false, code: 'view-required' };
+        if (switchLockRef.current) return { ok: false, code: 'busy' };
+        switchLockRef.current = true;
+        setSwitching(targetView.viewId);
+        setActionError('');
+        try {
+          const activate = activateRef.current;
+          if (typeof activate !== 'function') {
+            setActionError(L('当前外壳没有提供切换查看对象的接口；没有执行切换。', 'The shell provides no view-switch interface; nothing was switched.'));
+            return { ok: false, code: 'activate-unavailable' };
+          }
+          let result;
+          try { result = await activate(targetView); }
+          catch (err) {
+            setActionError(L(`切换没有完成：${sh51HeroThrownText(err, langRef.current)}`, `Switch did not complete: ${sh51HeroThrownText(err, langRef.current)}`));
+            await safeRefresh();
+            return { ok: false, code: 'switch-failed' };
+          }
+          if (result && result.ok === false) {
+            const code = result.code || result.reason || 'view-select-failed';
+            if (code === 'stale-snapshot' || code === 'snapshot-failed' || code === 'host-unreachable') {
+              setActionError(L(`切换请求已提交，但快照读取失败（${code}）：${sh51HeroErrorText(code, langRef.current)}`, `The switch was submitted, but reading the snapshot failed (${code}): ${sh51HeroErrorText(code, langRef.current)}`));
+            } else {
+              setActionError(L(`切换没有完成（${code}）：${sh51HeroErrorText(code, langRef.current)}`, `Switch did not complete (${code}): ${sh51HeroErrorText(code, langRef.current)}`));
+            }
+            await safeRefresh();
+            return result;
+          }
+          if (opts && opts.closeChrome && dialogRef.current && (dialogRef.current.type === 'chooser' || dialogRef.current.type === 'manager')) closeDialogNow();
+          setNotice(L(`正在查看「${labelForView(targetView)}」。`, `Now viewing “${labelForView(targetView)}”.`));
+          return result || { ok: true };
+        } finally {
+          switchLockRef.current = false;
+          setSwitching('');
+        }
+      }
+
+      function requestActivate(targetView, opts) {
+        if (!targetView || typeof targetView.viewId !== 'string' || !targetView.viewId) return;
+        if (switchLockRef.current) return;
+        runGuarded(() => { void doActivateView(targetView, opts || { closeChrome: true }); });
+      }
+
+      function handleLegacyActivate(targetView) {
+        return new Promise((resolve) => {
+          const launched = runGuarded(() => {
+            void doActivateView(targetView, { closeChrome: true }).then(resolve).catch(() => resolve({ ok: false }));
+          });
+          if (!launched) resolve({ ok: false, code: 'action-deferred' });
+        });
+      }
+
+      function openDialog(next) {
+        runGuarded(() => {
+          setActionError('');
+          setDiscardAsk(false);
+          setResetArm(false);
+          setDialog(next);
+        });
+      }
+
+      function openChooser() {
+        if (!dirOk) return;
+        openDialog({ type: 'chooser' });
+      }
+
+      function openManager(section) {
+        if (!dirOk) return;
+        openDialog({ type: 'manager', section: section === 'add' ? 'add' : 'views' });
+      }
+
+      function openChannels() {
+        if (!dirOk) return;
+        openDialog({ type: 'channels' });
+      }
+
+      function openLifecycle() {
+        if (!dirOk) return;
+        openDialog({ type: 'lifecycle' });
+      }
+
+      function openRename() {
+        if (!dirOk || !individual) return;
+        const targetId = individual.individualId;
+        const initial = rawLabel || '';
+        openDialog({ type: 'rename', individualId: targetId });
+        setRenameValue(initial);
+        setRenameInitial(initial);
+        setRenameError('');
+      }
+
+      function openAvatar() {
+        if (!dirOk || !individual) return;
+        avatarSeqRef.current += 1;
+        setAvatarPick(null);
+        setAvatarPreview(null);
+        setAvatarError('');
+        setAvatarWarn('');
+        setResetArm(false);
+        openDialog({ type: 'avatar', individualId: individual.individualId });
+      }
+
+      function openWishes() {
+        if (typeof onOpenWishes !== 'function') return;
+        runGuarded(() => { onOpenWishes(); });
+      }
+
+      function openConsolePage() {
+        if (typeof onOpenModule !== 'function') return;
+        runGuarded(() => { onOpenModule('console'); });
+      }
+
+      async function saveRename() {
+        const d = dialogRef.current;
+        if (!d || d.type !== 'rename') return { ok: false };
+        if (renameOpRef.current) return { ok: false };
+        const s = draftRef.current || {};
+        const latestDir = dataRef.current && dataRef.current.consoleDirectory && dataRef.current.consoleDirectory.ok === true
+          ? dataRef.current.consoleDirectory : null;
+        const list = latestDir && Array.isArray(latestDir.individuals) ? latestDir.individuals : [];
+        const target = list.find((item) => item && item.individualId === d.individualId) || null;
+        if (!target) {
+          setRenameError(L('这个个体已不在当前目录中；请关闭并刷新后重新选择。', 'This individual is no longer in the current directory; close, refresh and choose again.'));
+          return { ok: false };
+        }
+        const value = typeof s.renameValue === 'string' ? s.renameValue.trim() : '';
+        if (Array.from(value).length > 60) {
+          setRenameError(L('名称最多 60 个字符。', 'The name can be at most 60 characters.'));
+          return { ok: false };
+        }
+        renameOpRef.current = true;
+        setRenameBusy(true);
+        setRenameError('');
+        try {
+          if (typeof callRef.current !== 'function') {
+            setRenameError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
+            return { ok: false };
+          }
+          const payload = { individualId: target.individualId, label: value || null };
+          if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
+          let result;
+          try { result = await callRef.current('console.setIndividualDisplay', payload); }
+          catch (err) {
+            await safeRefresh();
+            if (dialogRef.current && dialogRef.current.type === 'rename') {
+              setRenameError(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对名称后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the name before retrying.`));
+            }
+            return { ok: false };
+          }
+          if (!result || result.ok !== true) {
+            const code = result && result.code ? result.code : 'rename-failed';
+            if (code === 'stale-directory') {
+              await safeRefresh();
+              setRenameError(L('目录刚被其他操作更新；已重新读取，请再点一次保存（输入已保留）。', 'The directory was just updated by another action; it was re-read. Press save again (your input is kept).'));
+            } else {
+              setRenameError(L(`名称没有保存（${code}）：${sh51HeroErrorText(code, langRef.current)}`, `The name was not saved (${code}): ${sh51HeroErrorText(code, langRef.current)}`));
+            }
+            return { ok: false };
+          }
+          const refreshed = await safeRefresh();
+          if (dialogRef.current && dialogRef.current.type === 'rename' && dialogRef.current.individualId === target.individualId) closeDialogNow();
+          setNotice(refreshed ? L('名称已保存；已请求刷新面板。', 'Name saved; a panel refresh was requested.') : L('名称已保存；但刷新请求失败，请手动刷新。', 'Name saved; the refresh request failed, refresh manually.'));
+          return { ok: true };
+        } finally {
+          renameOpRef.current = false;
+          setRenameBusy(false);
+        }
+      }
+
+      async function previewAvatar(seq, individualId, dataUrl) {
+        if (avatarOpRef.current) return;
+        avatarOpRef.current = true;
+        setAvatarBusy(true);
+        setAvatarError('');
+        setAvatarWarn('');
+        try {
+          if (typeof callRef.current !== 'function') {
+            if (avatarSeqRef.current === seq) setAvatarError(L('当前没有可用的 Host 连接；没有生成预览。', 'No Host connection is available; no preview was generated.'));
+            return;
+          }
+          let result;
+          try {
+            result = await callRef.current('console.avatarPreview', { individualId, dataUrl });
+          } catch (err) {
+            if (avatarSeqRef.current === seq) {
+              setAvatarPreview(null);
+              setAvatarError(L(`头像预览没有完成：${sh51HeroThrownText(err, langRef.current)}；没有写入。可重试预览。`, `The avatar preview did not complete: ${sh51HeroThrownText(err, langRef.current)}; nothing was written. You can retry the preview.`));
+            }
+            return;
+          }
+          if (avatarSeqRef.current !== seq) return;
+          if (!result || result.ok !== true) {
+            const code = result && result.code ? result.code : 'avatar-preview-failed';
+            setAvatarPreview(null);
+            setAvatarError(L(`头像预览没有生成（${code}）：${sh51HeroErrorText(code, langRef.current)}；没有写入。`, `The avatar preview was not created (${code}): ${sh51HeroErrorText(code, langRef.current)}; nothing was written.`));
+            return;
+          }
+          if (typeof result.previewId !== 'string' || typeof result.confirmationToken !== 'string') {
+            setAvatarPreview(null);
+            setAvatarError(L('Host 没有返回可确认的预览信息；没有写入。', 'The Host returned no confirmable preview; nothing was written.'));
+            return;
+          }
+          setAvatarPreview(result);
+        } finally {
+          avatarOpRef.current = false;
+          if (avatarSeqRef.current === seq) setAvatarBusy(false);
+        }
+      }
+
+      function onAvatarFile(event) {
+        const input = event && event.target ? event.target : null;
+        const file = input && input.files && input.files[0] ? input.files[0] : null;
+        try { if (input) input.value = ''; } catch (err) { /* re-selecting the same file is best-effort */ }
+        if (!file) return;
+        if (avatarOpRef.current) return;
+        const d = dialogRef.current;
+        if (!d || d.type !== 'avatar') return;
+        const seq = ++avatarSeqRef.current;
+        const fileName = typeof file.name === 'string' ? file.name : '';
+        const size = typeof file.size === 'number' ? file.size : 0;
+        const type = typeof file.type === 'string' ? file.type.toLowerCase() : '';
+        const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+        setAvatarError('');
+        setAvatarWarn('');
+        setResetArm(false);
+        setAvatarPreview(null);
+        setDiscardAsk(false);
+        if (type && allowed.indexOf(type) === -1) {
+          setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'format' });
+          setAvatarError(L('只支持 PNG / JPEG / WebP 图片；没有生成预览，也没有写入。', 'Only PNG / JPEG / WebP images are supported; no preview was generated and nothing was written.'));
+          return;
+        }
+        if (size <= 0) {
+          setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'empty' });
+          setAvatarError(L('这个文件是空的；请重新选择有效的图片。', 'This file is empty; choose a valid image.'));
+          return;
+        }
+        if (size > 96 * 1024) {
+          setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'size' });
+          setAvatarError(L(`图片 ${(size / 1024).toFixed(1)} KiB，超过 96 KiB 上限；没有生成预览，也没有写入。请压缩后再试。`, `The image is ${(size / 1024).toFixed(1)} KiB, over the 96 KiB limit; no preview was generated and nothing was written. Compress it and try again.`));
+          return;
+        }
+        const Reader = globalThis.FileReader;
+        if (typeof Reader !== 'function') {
+          setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'reader' });
+          setAvatarError(L('当前浏览器不支持本地图片读取，无法生成预览。', 'This browser cannot read local images, so no preview can be generated.'));
+          return;
+        }
+        setAvatarPick({ name: fileName, size, dataUrl: '' });
+        const reader = new Reader();
+        reader.onload = () => {
+          if (avatarSeqRef.current !== seq) return;
+          const currentDialog = dialogRef.current;
+          if (!currentDialog || currentDialog.type !== 'avatar') return;
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl) {
+            setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'read' });
+            setAvatarError(L('读不到这个文件；请重新选择。', 'This file could not be read; choose it again.'));
+            return;
+          }
+          setAvatarPick({ name: fileName, size, dataUrl });
+          void previewAvatar(seq, currentDialog.individualId, dataUrl);
+        };
+        reader.onerror = () => {
+          if (avatarSeqRef.current !== seq) return;
+          setAvatarPick({ name: fileName, size, dataUrl: '', problem: 'read' });
+          setAvatarError(L('无法读取这个文件；请确认文件可访问后重试。', 'The file could not be read; make sure it is accessible and try again.'));
+        };
+        reader.readAsDataURL(file);
+      }
+
+      async function applyAvatar() {
+        const d = dialogRef.current;
+        if (!d || d.type !== 'avatar') return { ok: false };
+        if (avatarOpRef.current) return { ok: false };
+        const s = draftRef.current || {};
+        const preview = s.avatarPreview;
+        if (!preview || typeof preview.previewId !== 'string' || typeof preview.confirmationToken !== 'string') return { ok: false };
+        if (typeof callRef.current !== 'function') {
+          setAvatarError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
+          return { ok: false };
+        }
+        const seq = avatarSeqRef.current;
+        avatarOpRef.current = true;
+        setAvatarBusy(true);
+        setAvatarError('');
+        setAvatarWarn('');
+        try {
+          let result;
+          try {
+            result = await callRef.current('console.avatarApply', {
+              previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+            });
+          } catch (err) {
+            if (avatarSeqRef.current === seq) {
+              await safeRefresh();
+              setAvatarWarn(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+            }
+            return { ok: false };
+          }
+          if (avatarSeqRef.current !== seq) return { ok: false };
+          if (!result || result.ok !== true) {
+            const code = result && result.code ? result.code : 'avatar-apply-failed';
+            const staleList = ['preview-stale', 'preview-expired', 'preview-not-found', 'confirmation-token-invalid', 'stale-directory'];
+            if (staleList.indexOf(code) !== -1) {
+              await safeRefresh();
+              if (avatarSeqRef.current === seq) {
+                setAvatarPreview(null);
+                setAvatarError(code === 'preview-not-found'
+                  ? L('没有拿到可用的预览：预览已不存在（可能已被应用或清理）；已重新读取目录，请核对当前头像后再决定是否重新预览。', 'No usable preview is available: it no longer exists (it may have been applied or cleared). The directory was re-read; check the current avatar before previewing again.')
+                  : L(`头像没有替换（${code}）：预览已失效；已重新读取目录，请核对当前头像并重新预览。`, `The avatar was not replaced (${code}): the preview is invalid. The directory was re-read; check the current avatar and preview again.`));
+              }
+              return { ok: false };
+            }
+            setAvatarError(L(`头像没有替换（${code}）：${sh51HeroErrorText(code, langRef.current)}`, `The avatar was not replaced (${code}): ${sh51HeroErrorText(code, langRef.current)}`));
+            return { ok: false };
+          }
+          const refreshed = await safeRefresh();
+          if (dialogRef.current && dialogRef.current.type === 'avatar' && dialogRef.current.individualId === d.individualId) closeDialogNow();
+          setNotice(refreshed ? L('头像已替换并保存到本地；已请求刷新面板。', 'Avatar replaced and saved locally; a panel refresh was requested.') : L('头像已替换并保存到本地；但刷新请求失败，请手动刷新。', 'Avatar replaced and saved locally; the refresh request failed, refresh manually.'));
+          return { ok: true };
+        } finally {
+          avatarOpRef.current = false;
+          setAvatarBusy(false);
+        }
+      }
+
+      async function resetAvatar() {
+        const d = dialogRef.current;
+        if (!d || d.type !== 'avatar') return;
+        if (avatarOpRef.current) return;
+        if (typeof callRef.current !== 'function') {
+          setAvatarError(L('当前没有可用的 Host 连接；没有恢复默认头像。', 'No Host connection is available; the avatar was not reset.'));
+          return;
+        }
+        const latestDir = dataRef.current && dataRef.current.consoleDirectory && dataRef.current.consoleDirectory.ok === true
+          ? dataRef.current.consoleDirectory : null;
+        avatarOpRef.current = true;
+        setAvatarBusy(true);
+        setAvatarError('');
+        setAvatarWarn('');
+        try {
+          const payload = { individualId: d.individualId };
+          if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
+          let result;
+          try { result = await callRef.current('console.avatarReset', payload); }
+          catch (err) {
+            await safeRefresh();
+            setAvatarWarn(L(`恢复默认头像的结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The result of resetting the avatar is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+            return;
+          }
+          if (!result || result.ok !== true) {
+            const code = result && result.code ? result.code : 'avatar-reset-failed';
+            if (code === 'stale-directory') {
+              await safeRefresh();
+              setAvatarError(L('目录刚被其他操作更新；已重新读取，请再确认一次“恢复默认头像”。', 'The directory was just updated by another action; it was re-read. Confirm “reset avatar” once more.'));
+            } else {
+              setAvatarError(L(`头像没有恢复默认（${code}）：${sh51HeroErrorText(code, langRef.current)}`, `The avatar was not reset (${code}): ${sh51HeroErrorText(code, langRef.current)}`));
+            }
+            return;
+          }
+          const refreshed = await safeRefresh();
+          setResetArm(false);
+          if (dialogRef.current && dialogRef.current.type === 'avatar') closeDialogNow();
+          setNotice(refreshed ? L('头像已恢复默认；已请求刷新面板。', 'Avatar reset to default; a panel refresh was requested.') : L('头像已恢复默认；但刷新请求失败，请手动刷新。', 'Avatar reset to default; the refresh request failed, refresh manually.'));
+        } finally {
+          avatarOpRef.current = false;
+          setAvatarBusy(false);
+        }
+      }
+
+      async function guardSaveAndLeave() {
+        const s = draftRef.current || {};
+        const d = dialogRef.current;
+        if (!d) return { ok: true };
+        if (d.type === 'rename' && s.renameDirty) {
+          const res = await saveRename();
+          if (res && res.ok === true) return { ok: true };
+          return { ok: false, stay: true, message: L('名称还没有保存成功；请修正后再试，或继续编辑。', 'The name was not saved; fix it and retry, or keep editing.') };
+        }
+        if (d.type === 'avatar' && s.avatarDirty) {
+          const message = s.avatarPreview
+            ? L('头像预览需要你明确确认后才能保存；请先确认替换头像，或放弃本次选择。', 'The avatar preview still needs your explicit confirmation. Confirm the replacement or discard this selection first.')
+            : L('头像还没有可保存的预览；请先重新预览并确认，或放弃本次选择。', 'There is no saveable avatar preview yet. Preview and confirm it again, or discard this selection.');
+          setAvatarWarn(message);
+          return { ok: false, stay: true, message };
+        }
+        return { ok: true };
+      }
+
+      handlersRef.current = { saveAndLeave: guardSaveAndLeave, discard: discardDraft };
+
+      const resolution = data && data.consoleResolution ? data.consoleResolution : null;
+      const targetReasonCode = view
+        ? ((resolution && resolution.ok === false ? (resolution.reason || resolution.code || '') : '') || (view.targetState && view.targetState.reason ? view.targetState.reason : '') || (view.targetState && view.targetState.valid === true ? '' : 'target-invalid'))
+        : '';
+      const targetVerified = Boolean(view && view.targetState && view.targetState.valid === true && !(resolution && resolution.ok === false));
+      const targetReason = targetReasonCode ? sh51HeroReasonText(targetReasonCode, lang) : '';
+      const ts = view && view.targetState ? view.targetState : {};
+      const targetWorkspaceId = ts.workspaceId || (view && view.target ? view.target.workspaceId : '') || '';
+      const targetSessionId = ts.sessionId !== undefined && ts.sessionId !== null ? ts.sessionId : (view && view.target ? view.target.sessionId : null);
+      const targetWorkspace = ts.workspaceName || targetWorkspaceId || '';
+      const targetSession = targetSessionId
+        ? sh51HeroSessionName(sessions, targetSessionId, ts.sessionLabel || (view && view.target && view.target.sessionLabel) || '', lang)
+        : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+      const viewCustomLabel = sh51HeroViewCustomLabel(view);
+      const viewName = view ? sh51HeroViewName(view, lang) : '';
+      const viewRefText = view
+        ? (viewCustomLabel ? `${viewCustomLabel} · #${view.number ?? '—'}` : viewName)
+        : '';
+      const avatarModel = individual ? sh51HeroAvatarModel(individual, avatarBrokenKey, lang, individualName) : null;
+      const boundChannels = individual
+        ? channels.filter((channel) => channel && channel.status === 'active' && channel.individualId === individual.individualId)
+        : [];
+      const orderedChannels = conversationChannelKey
+        ? [...boundChannels].sort((left, right) => Number(`${right.workspaceId}|${right.sessionId ?? ''}` === conversationChannelKey) - Number(`${left.workspaceId}|${left.sessionId ?? ''}` === conversationChannelKey))
+        : boundChannels;
+      const shownChannels = orderedChannels.slice(0, 6);
+      const hiddenChannelCount = Math.max(0, orderedChannels.length - shownChannels.length);
+      const boundCount = boundChannels.length;
+
+      const noViewReasonCode = (resolution && resolution.ok === false ? (resolution.reason || resolution.code || '') : '')
+        || (dir0 && dir0.selection ? (dir0.selection.reason || (dir0.selection.status === 'empty' ? 'no-views' : 'choose-a-view')) : '')
+        || 'choose-a-view';
+      const noViewTitle = viewsCount === 0
+        ? L('还没有可查看的鱼', 'No fish to view yet')
+        : L('请选择要查看的鱼', 'Choose a fish to view');
+      const noViewReason = sh51HeroReasonText(noViewReasonCode, lang);
+      const dirErrorCode = data && data.consoleDirectory && data.consoleDirectory.ok === false
+        ? sh51HeroSanitize(data.consoleDirectory.code || data.consoleDirectory.message || '', 120) : '';
+      const scopeSummary = conversation
+        ? `${conversationWorkspaceName} · ${conversationSessionName}`
+        : '';
+      const conversationTarget = conversationChannelActive
+        ? (conversationIndividualName ? L(`绑定的个体：${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? '（已归档）' : ''}`, `Bound individual: ${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? ' (archived)' : ''}`)
+          : L('已有一个个体绑定，但目录中没有它的记录', 'An individual is bound, but it has no record in the directory'))
+        : '';
+      const sessionDirectoryState = sessions.status === 'error'
+        ? L(`会话目录暂不可用（${sessions.error || 'unavailable'}）；已回退已存名称或短 ID。`, `The session directory is unavailable (${sessions.error || 'unavailable'}); stored names or short IDs are used.`)
+        : sessions.status === 'done'
+          ? L('会话名来自 Host 会话目录（本次只读取一次，不轮询）；缺失时回退已存名称或短 ID，不读取聊天正文。', 'Session names come from the Host session directory (read once, not polled); missing names fall back to stored names or short IDs, never message content.')
+          : sessions.status === 'loading'
+            ? L('正在补充会话显示名；缺失时先显示已存名称或短 ID。', 'Adding session display names; stored names or short IDs are shown meanwhile.')
+            : '';
+
+      const renameTarget = dialog && dialog.type === 'rename'
+        ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
+      const avatarTarget = dialog && dialog.type === 'avatar'
+        ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
+      const dialogLead = dialog && dialog.type === 'rename'
+        ? L(`当前个体：${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '（已不在目录中）'}。名称写入真实个体显示设置；同名的其他个体会用短 ID 区分。`, `Current individual: ${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '(no longer in the directory)'}. The name is written to the real individual display settings; duplicates are distinguished by short ID.`)
+        : dialog && dialog.type === 'avatar'
+          ? L(`当前个体：${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '（已不在目录中）'}。仅支持 PNG / JPEG / WebP，文件不超过 96 KiB；预览确认后才保存到本地，不上传。`, `Current individual: ${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '(no longer in the directory)'}. PNG / JPEG / WebP only, up to 96 KiB; it is saved locally only after preview confirmation, never uploaded.`)
+          : '';
+      const renameValueTrim = renameValue.trim();
+      const renameDupCount = renameValueTrim && renameTarget
+        ? individuals.filter((item) => item && item.individualId !== renameTarget.individualId && String(item.label || (item.display && item.display.label) || '').trim() === renameValueTrim).length
+        : 0;
+      const avatarPreviewReady = Boolean(avatarPreview && typeof avatarPreview.previewId === 'string' && typeof avatarPreview.confirmationToken === 'string');
+      const avatarShownSrc = avatarPreview && typeof avatarPreview.previewDataUrl === 'string' && avatarPreview.previewDataUrl
+        ? avatarPreview.previewDataUrl
+        : (avatarPick && avatarPick.dataUrl ? avatarPick.dataUrl : '');
+      const avatarTargetModel = avatarTarget ? sh51HeroAvatarModel(avatarTarget, avatarBrokenKey, lang, sh51IndividualName(avatarTarget, lang, individuals)) : null;
+      const avatarFileMeta = avatarPick
+        ? `${avatarPick.name || L('（未命名文件）', '(unnamed file)')}${typeof avatarPick.size === 'number' && avatarPick.size >= 0 ? ` · ${(avatarPick.size / 1024).toFixed(1)} KiB` : ''}`
+        : '';
+      const avatarPickPending = Boolean(avatarPick && avatarPick.dataUrl && !avatarPreview && !avatarBusy);
+      const canOpenManager = dirOk;
+      const switchBusy = Boolean(switching);
+
+      const modalOnClose = () => {
+        const closer = closeDialogRef.current;
+        if (typeof closer === 'function') closer();
+      };
+      closeDialogRef.current = requestCloseDialog;
+
+      const waves = h('svg', {
+        className: 'sh51-hero-waves', viewBox: '0 0 1100 240', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false',
+      },
+      h('path', { fill: 'currentColor', opacity: 0.4, d: 'M0 150 Q150 235 370 170 T750 168 T1100 95V240H0Z' }),
+      h('path', { fill: 'var(--sh51-blue,#6c8ff5)', opacity: 0.12, d: 'M0 205 Q240 130 395 195 T700 178 T1100 168V240H0Z' }),
+      h('path', { stroke: 'currentColor', opacity: 0.5, fill: 'none', strokeWidth: 2, d: 'M0 170 Q115 245 350 186 T730 180 T1100 98' }));
+
+      const alerts = h('div', { className: 'sh51-hero-alerts' },
+        actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
+        notice ? h(Sh51Note, { tone: 'ok', role: 'status' }, h('div', { className: 'sh51-hero-notice-row' },
+          h('span', null, notice),
+          h('button', { type: 'button', className: 'sh51-hero-notice-x', 'aria-label': L('关闭提示', 'Dismiss notice'), onClick: () => setNotice('') }, h(Sh51Icon, { name: 'close', size: 14 })))) : null);
+
+      const discardNote = (kind) => h(Sh51Note, { tone: 'warn', role: 'alert', className: 'sh51-hero-warnnote' },
+        h('div', null,
+          h('div', { className: 'sh51-strong' }, kind === 'rename' ? L('名称还没有保存。', 'The name is not saved yet.') : L('头像选择还没有保存。', 'The avatar selection is not saved yet.')),
+          h('div', { className: 'sh51-row', style: { marginTop: 8 } },
+            h(Sh51Button, { size: 'sm', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: () => setDiscardAsk(false) }, L('继续编辑', 'Keep editing')),
+            h(Sh51Button, { size: 'sm', variant: 'danger', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: closeDialogNow }, L('放弃修改', 'Discard changes')))));
+
+      const renderPendingCard = () => {
+        if (typeof onOpenWishes !== 'function' && !pending) return null;
+        const body = [];
+        if (pendingModel.entry) {
+          body.push(h('button', {
+            key: 'item', type: 'button', className: 'sh51-hero-wish-item',
+            disabled: typeof onOpenWishes !== 'function',
+            onClick: openWishes, title: L('打开许愿箱查看待办来源与处理入口', 'Open the wish box for the pending source and handling entry'),
+          },
+          h('span', { className: 'sh51-hero-wish-item-main' },
+            pendingModel.entry.source ? h('span', { className: 'sh51-hero-wish-source' }, pendingModel.entry.source) : null,
+            h('span', { className: 'sh51-hero-wish-title' }, pendingModel.entry.title)),
+          h(Sh51Icon, { name: 'chevron-right', size: 15 })));
+        } else if (pendingModel.stateText) {
+          body.push(h('p', { key: 'state', className: 'sh51-hero-wish-state' }, pendingModel.stateText));
+        }
+        if (pendingModel.partial && pendingModel.entry) {
+          body.push(h('p', { key: 'partial', className: 'sh51-hero-wish-state' }, L(`部分来源读取失败（${pendingModel.unknownSourceCount} 个来源未读取），待办数量可能不完整。`, `Some sources failed (${pendingModel.unknownSourceCount} unread); the pending count may be incomplete.`)));
+        }
+        body.push(h('div', { key: 'foot', className: 'sh51-hero-wish-foot' },
+          typeof onOpenWishes === 'function'
+            ? h(Sh51Button, { size: 'sm', icon: 'wishes', onClick: openWishes }, L('打开许愿箱', 'Open wish box'))
+            : null,
+          h('span', { className: 'sh51-hero-wish-hint' }, L('只展示一条；收起不会丢弃待办', 'Only one item is shown; collapsing keeps it'))));
+        return h('section', { className: 'sh51-hero-sidecard sh51-hero-wish', 'aria-label': L('待办与许愿', 'Pending items and wishes') },
+          h('div', { className: 'sh51-hero-wish-head' },
+            h('span', { className: 'sh51-hero-wish-icon' }, h(Sh51Icon, { name: 'wishes', size: 16 })),
+            h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, L('待办与许愿', 'Pending & wishes')),
+            h(Sh51Badge, { tone: pendingModel.tone, 'aria-label': L(`待办数量：${pendingModel.label}`, `Pending count: ${pendingModel.label}`) }, pendingModel.label),
+            h('button', {
+              type: 'button', className: 'sh51-hero-collapse', 'aria-expanded': !pendingCollapsed, 'aria-controls': pendingBodyId,
+              onClick: () => setPendingCollapsed((value) => !value),
+            }, pendingCollapsed ? L('展开', 'Show') : L('收起', 'Hide'))),
+          h('div', { id: pendingBodyId }, pendingCollapsed ? null : body));
+      };
+
+      const renderConversationCard = () => h('section', { className: 'sh51-hero-sidecard sh51-hero-conv', 'aria-label': L('当前对话绑定的鱼', 'Fish bound to this conversation') },
+        h('div', { className: 'sh51-hero-conv-head' },
+          h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('当前对话绑定的鱼', 'Fish bound to this conversation')),
+          conversation ? h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)
+            : h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)),
+        conversation
+          ? h(React.Fragment, null,
+            h('p', { className: 'sh51-hero-conv-where', title: `${conversation.workspaceId || ''}${conversation.sessionId ? ` / ${conversation.sessionId}` : ''}` }, scopeSummary),
+            conversationTarget
+              ? h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'user', size: 14 }), h('span', null, conversationTarget))
+              : h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'link', size: 14 }), h('span', null, conversation.sessionId ? L('这个会话当前没有绑定个体。', 'This session has no individual bound right now.') : L('仅工作区，没有会话可以绑定个体。', 'Workspace only; there is no session to bind an individual.'))),
+            h('div', { className: 'sh51-hero-compare' + (compare.tone === 'ok' ? ' sh51-hero-compare--ok' : compare.tone === 'warn' ? ' sh51-hero-compare--warn' : '') },
+              h(Sh51Icon, { name: compare.icon, size: 13 }), h('span', null, compare.text)),
+            conversationRow && conversationRow.availability ? h('p', { className: 'sh51-hero-conv-note' }, `${L('会话状态来源：Host 会话目录', 'Session state source: Host session directory')} · ${conversationRow.live ? L('在线', 'live') : conversationRow.persisted ? L('离线/已持久化', 'offline/persisted') : L('不可用', 'unavailable')}`) : null,
+            h('p', { className: 'sh51-hero-conv-note' }, L('这里读取 Host 的可信作用域绑定（当前对话）；它与上方“正在查看的鱼”是两件事。', 'This reads the Host trusted scope binding (the current conversation); it is separate from the “fish being viewed” above.')))
+          : h('p', { className: 'sh51-hero-conv-note' }, scopeStatus
+            ? L('Host 已返回作用域状态，但没有可信的已绑定的工作区/会话；不猜测当前对话。', 'The Host reported a scope state but no trusted bound workspace/session; the current conversation is not guessed.')
+            : L('Host 没有返回可信作用域绑定；无法确认当前对话绑定的鱼，不猜测。', 'The Host returned no trusted scope binding; the fish bound to this conversation cannot be confirmed and is not guessed.')));
+
+      const renderViewTargetMeta = (targetView) => {
+        const state = targetView && targetView.targetState ? targetView.targetState : {};
+        const target = targetView && targetView.target ? targetView.target : {};
+        if (state.valid === true) {
+          const workspace = state.workspaceName || state.workspaceId || L('未知工作区', 'Unknown workspace');
+          const session = state.sessionId
+            ? sh51HeroSessionName(sessions, state.sessionId, state.sessionLabel || '', lang)
+            : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+          return `${workspace} · ${session}`;
+        }
+        const reason = sh51HeroReasonText(state.reason || 'target-invalid', lang);
+        return `${L('目标未核实', 'Target unverified')} · ${reason}`;
+      };
+
+      const renderViewList = () => {
+        if (viewsCount === 0) {
+          return h(Sh51Empty, { icon: 'user', title: L('还没有总览', 'No overviews yet'), copy: L('使用“接入 / 新增”接入已有个体并添加总览；不会自动绑定或创建后台任务。', 'Use “Connect / add” to connect an existing individual and add an overview; nothing is bound or started automatically.') });
+        }
+        return h('ul', { className: 'sh51-hero-viewlist' },
+          ...views.map((viewRowItem) => {
+            const targetIndividual = individuals.find((item) => item && item.individualId === (viewRowItem.fishId || viewRowItem.individualId)) || null;
+            const primary = targetIndividual ? sh51IndividualName(targetIndividual, lang, individuals) : sh51HeroViewName(viewRowItem, lang);
+            const custom = sh51HeroViewCustomLabel(viewRowItem);
+            const current = Boolean(view && view.viewId === viewRowItem.viewId);
+            const invalid = Boolean(viewRowItem.targetState && viewRowItem.targetState.valid === false);
+            const hidden = viewRowItem.hidden === true;
+            const isSwitching = switching === viewRowItem.viewId;
+            const metaParts = [`${L('总览', 'Overview')} #${viewRowItem.number ?? '—'}`];
+            if (custom && custom !== primary) metaParts.push(custom);
+            metaParts.push(renderViewTargetMeta(viewRowItem));
+            return h('li', { key: viewRowItem.viewId },
+              h('button', {
+                type: 'button', className: 'sh51-hero-viewitem' + (current ? ' sh51-hero-viewitem--current' : ''),
+                'aria-current': current ? 'true' : undefined, 'aria-busy': isSwitching ? 'true' : undefined,
+                disabled: switchBusy || hidden,
+                title: hidden ? L('已隐藏的总览不能切换；请在管理总览中恢复', 'Hidden overviews cannot be selected; restore it in Manage overviews') : undefined,
+                onClick: () => requestActivate(viewRowItem, { closeChrome: true }),
+              },
+              h('span', { className: 'sh51-hero-viewglyph', 'aria-hidden': 'true' }, consoleViewGlyph(viewRowItem)),
+              h('span', { className: 'sh51-hero-viewmain' },
+                h('span', { className: 'sh51-hero-viewname' },
+                  primary,
+                  current ? h(Sh51Badge, { tone: 'brand' }, L('当前查看', 'Viewing')) : null,
+                  invalid ? h(Sh51Badge, { tone: 'warn', icon: 'alert' }, L('目标失效', 'target invalid')) : null,
+                  hidden ? h(Sh51Badge, { tone: 'outline' }, L('已隐藏', 'hidden')) : null),
+                h('span', { className: 'sh51-hero-viewmeta' }, metaParts.join(' · '))),
+              h('span', { className: 'sh51-hero-viewarrow' }, isSwitching ? h(Sh51Spinner, { label: L('正在切换', 'Switching'), size: 15 }) : h(Sh51Icon, { name: 'chevron-right', size: 16 }))));
+          }));
+      };
+
+      const renderRenameModal = () => {
+        const footer = h(React.Fragment, null,
+          h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: renameBusy || (discardAsk && renameDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
+          h(Sh51Button, { variant: 'primary', type: 'submit', form: renameFormId, icon: 'check', disabled: !renameDirty || renameBusy || !renameTarget }, renameBusy ? L('正在保存…', 'Saving…') : L('保存名称', 'Save name')));
+        const form = h('form', { id: renameFormId, onSubmit: (event) => { event.preventDefault(); void saveRename(); } },
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: renameInputId }, L('显示名称', 'Display name')),
+            h('input', {
+              id: renameInputId, ref: renameInputRef, className: 'sh51-input', type: 'text', value: renameValue, maxLength: 60,
+              autoComplete: 'off', spellCheck: false, disabled: renameBusy || !renameTarget, 'aria-invalid': renameError ? 'true' : undefined,
+              'aria-describedby': renameHelpId,
+              onChange: (event) => { setRenameValue(event.target.value); if (renameError) setRenameError(''); if (discardAsk) setDiscardAsk(false); },
+            }),
+            h('p', { className: 'sh51-hero-formhelp', id: renameHelpId }, L('留空保存会清除显示名，回退为“未命名个体 · 短 ID”。最多 60 个字符；输入会保留到保存成功或你主动放弃。', 'Saving an empty value clears the display name and falls back to “Unnamed individual · short ID”. Up to 60 characters; the input is kept until saving succeeds or you discard it.')),
+            renameError ? h(Sh51Note, { tone: 'error', role: 'alert' }, renameError) : null,
+            renameDupCount > 0 ? h(Sh51Note, { tone: 'info' }, L(`目录中已有 ${renameDupCount} 个同名个体。允许重名保存；列表与选择器会用短 ID 区分同名个体。`, `${renameDupCount} other individual(s) already use this name. Duplicates are allowed; lists and pickers distinguish them by short ID.`)) : null,
+            renameTarget ? h('p', { className: 'sh51-hero-formhelp' }, L(`个体短 ID：#${String(renameTarget.individualId).slice(-6)}。改名不会改变个体 ID。`, `Individual short ID: #${String(renameTarget.individualId).slice(-6)}. Renaming does not change the individual ID.`)) : null));
+        return h(Sh51Modal, {
+          open: true, title: L('修改显示名称', 'Rename individual'), subtitle: dialogLead, onClose: modalOnClose, width: 520, initialFocusRef: renameInputRef, footer,
+        },
+        h('div', { className: 'sh51-stack' },
+          discardAsk && renameDirty ? discardNote('rename') : null,
+          form));
+      };
+
+      const renderAvatarModal = () => {
+        const previewNode = avatarShownSrc
+          ? h('img', { src: avatarShownSrc, alt: '' })
+          : (avatarTargetModel && avatarTargetModel.kind === 'image'
+            ? h('img', { src: avatarTargetModel.src, alt: '', onError: () => setAvatarBrokenKey(`${avatarTarget.individualId}|${avatarTargetModel.src}`) })
+            : h('span', null, avatarTargetModel ? avatarTargetModel.text : '—'));
+        const pickControl = h('label', { className: 'sh51-hero-file' + (avatarBusy || !avatarTarget ? ' sh51-hero-file--disabled' : ''), htmlFor: avatarInputId },
+          h(Sh51Icon, { name: 'upload', size: 15 }),
+          h('span', null, L('选择本地图片', 'Choose local image')),
+          h('input', {
+            id: avatarInputId, ref: avatarInputRef, type: 'file', accept: 'image/png,image/jpeg,image/webp',
+            'aria-label': L('选择本地头像图片（PNG、JPEG 或 WebP，最大 96 KiB）', 'Choose a local avatar image (PNG, JPEG or WebP, up to 96 KiB)'),
+            disabled: avatarBusy || !avatarTarget, onChange: onAvatarFile,
+          }));
+        const previewBlock = avatarPreviewReady
+          ? h(React.Fragment, null,
+            h('p', { className: 'sh51-hero-filemeta' }, L(`预览已由 Host 复核：${avatarPreview.mime || 'image'} · ${avatarPreview.bytes ?? '—'} 字节。确认前不会替换当前头像。`, `Preview checked by the Host: ${avatarPreview.mime || 'image'} · ${avatarPreview.bytes ?? '—'} bytes. The current avatar is not replaced until you confirm.`)),
+            h('div', { className: 'sh51-hero-resetrow' },
+              h('span', { className: 'sh51-small' }, L('这是待确认的新头像；选“确认替换头像”后才会写入。', 'This is the pending new avatar; it is written only after “Confirm avatar”.')),
+              h(Sh51Button, { size: 'sm', variant: 'quiet', disabled: avatarBusy, onClick: () => { setAvatarPreview(null); setAvatarError(''); setAvatarWarn(''); } }, L('取消这张预览', 'Discard this preview'))))
+          : null;
+        const retryBlock = avatarPickPending
+          ? h('div', { className: 'sh51-hero-resetrow' },
+            h('span', { className: 'sh51-small' }, L('本地图片已保留，但还没有可确认的预览。', 'The local image is kept, but there is no confirmable preview yet.')),
+            h(Sh51Button, {
+              size: 'sm', icon: 'refresh', disabled: avatarBusy,
+              onClick: () => {
+                const pick = draftRef.current.avatarPick;
+                const current = dialogRef.current;
+                if (pick && pick.dataUrl && current && current.type === 'avatar') {
+                  const nextSeq = ++avatarSeqRef.current;
+                  void previewAvatar(nextSeq, current.individualId, pick.dataUrl);
+                }
+              },
+            }, L('重新预览', 'Preview again')))
+          : null;
+        const resetRow = h('div', { className: 'sh51-hero-resetrow' },
+          h('span', { className: 'sh51-small' }, L('恢复默认会清除本地图片和预设头像，回退为无头像状态（无头像时显示色块 / emoji / 首字）。', 'Resetting clears the local image and preset avatar, falling back to no avatar (color block / emoji / initial).')),
+          resetArm
+            ? h(React.Fragment, null,
+              h(Sh51Button, { size: 'sm', variant: 'danger', icon: 'refresh', disabled: avatarBusy || !avatarTarget, onClick: () => { void resetAvatar(); } }, L('确认恢复默认', 'Confirm reset')),
+              h(Sh51Button, { size: 'sm', variant: 'quiet', disabled: avatarBusy, onClick: () => setResetArm(false) }, L('取消', 'Cancel')))
+            : h(Sh51Button, { size: 'sm', variant: 'quiet', icon: 'refresh', disabled: avatarBusy || !avatarTarget, onClick: () => { setResetArm(true); setAvatarError(''); setAvatarWarn(''); } }, L('恢复默认头像…', 'Reset avatar…')));
+        const footer = h(React.Fragment, null,
+          h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: avatarBusy || (discardAsk && avatarDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
+          h(Sh51Button, { variant: 'primary', icon: 'check', disabled: !avatarPreviewReady || avatarBusy || !avatarTarget, onClick: () => { void applyAvatar(); } }, avatarBusy ? L('正在处理…', 'Working…') : L('确认替换头像', 'Confirm avatar')));
+        return h(Sh51Modal, {
+          open: true, title: L('更换头像', 'Change avatar'), subtitle: dialogLead, onClose: modalOnClose, width: 560, initialFocusRef: avatarInputRef, footer,
+        },
+        h('div', { className: 'sh51-stack' },
+          discardAsk && avatarDirty ? discardNote('avatar') : null,
+          avatarError ? h(Sh51Note, { tone: 'error', role: 'alert' }, avatarError) : null,
+          avatarWarn ? h(Sh51Note, { tone: 'warn', role: 'status' }, avatarWarn) : null,
+          !avatarTarget ? h(Sh51Note, { tone: 'warn', role: 'alert' }, L('这个个体已不在当前目录中；关闭并刷新后重新选择。', 'This individual is no longer in the current directory; close, refresh and choose again.')) : null,
+          h('div', { className: 'sh51-hero-avatar-edit' },
+            h('div', { className: 'sh51-hero-avatar-preview', 'aria-hidden': 'true' }, previewNode),
+            h('div', { className: 'sh51-hero-avatar-fields' },
+              pickControl,
+              avatarFileMeta ? h('p', { className: 'sh51-hero-filemeta' }, L(`已选择：${avatarFileMeta}${avatarPick && avatarPick.dataUrl ? '' : '（尚未生成可确认的预览）'}`, `Selected: ${avatarFileMeta}${avatarPick && avatarPick.dataUrl ? '' : ' (no confirmable preview yet)'}`)) : null,
+              previewBlock,
+              retryBlock,
+              avatarPick && !avatarPick.dataUrl ? h('p', { className: 'sh51-hero-filemeta' }, L('这个文件没有通过读取或预检；请重新选择图片。已选择的文件名会保留，直到你重新选择或放弃。', 'This file did not pass reading/pre-checks; choose another image. The chosen file name is kept until you choose again or discard.')) : null,
+              resetRow))));
+      };
+
+      const renderChooserModal = () => h(Sh51Modal, {
+        open: true, title: L('切换查看对象', 'Switch viewed individual'),
+        subtitle: L('只改变面板里查看的鱼；不会改变对话绑定、授权、任务或数据，也不会自动回退到另一条鱼。', 'Only the fish viewed in this panel changes; conversation bindings, authorizations, tasks and data are untouched, and there is no fallback to another fish.'),
+        onClose: modalOnClose, width: 760,
+        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose, disabled: switchBusy }, L('关闭', 'Close')),
+      },
+      h('div', { className: 'sh51-stack' },
+        actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
+        h('p', { className: 'sh51-hero-dialog-lead' }, L('选择后只切换“正在查看的鱼”。当前对话绑定的鱼由 Host 的通道绑定决定，不随这里的切换改变。', 'Choosing here only switches the fish being viewed. The fish bound to the current conversation is decided by the Host channel binding and does not change here.')),
+        renderViewList()));
+
+      const renderManagerModal = () => {
+        const section = dialog && dialog.type === 'manager' ? dialog.section : 'views';
+        return h(Sh51Modal, {
+          open: true,
+          title: section === 'add' ? L('接入 / 新增总览', 'Connect / add overview') : L('管理总览', 'Manage overviews'),
+          subtitle: L('接入已有个体、新增/重命名/隐藏/重绑/移除总览与布局复制都调用原有 Host 流程；需要确认的写入仍走原有预览或确认，不会由本层绕过。切换与关闭弹层不会自动执行任何写入。', 'Connecting existing individuals and adding, renaming, hiding, rebinding or removing overviews and copying layouts all call the original Host flows; writes that need confirmation keep their original preview or confirmation and are never bypassed here. Switching or closing this dialog never writes by itself.'),
+          onClose: modalOnClose, width: 920,
+          footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
+        },
+        h('div', { className: 'sh51-stack' },
+          actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
+          h('div', { className: 'sh51-hero-legacy' },
+            h(ConsoleViewManager, {
+              key: `${section}:${scopeKey || ''}`, lang, data, call,
+              initialSection: section, onClose: closeDialogNow, onActivateView: handleLegacyActivate,
+              onRefresh, onReloadDefault: safeReloadDefault,
+            }))));
+      };
+
+      const renderChannelsModal = () => h(Sh51Modal, {
+        open: true, title: L('绑定与对话', 'Bindings & conversations'),
+        subtitle: L('绑定只决定这段会话显示哪条鱼、使用哪份个体配置；解除绑定不会删除聊天记录、历史、视图或授权，也不停止任务。绑定、解除绑定与新建个体都沿用原有流程（真实预览或二次确认），不会自动执行。', 'A binding only decides which fish a conversation shows and which individual settings it uses. Unbinding never deletes chat history, records, views or grants, and stops no task. Binding, unbinding and creating an individual keep the original flows (real preview or two-step confirmation) and never run automatically.'),
+        onClose: modalOnClose, width: 920,
+        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
+      },
+      h('div', { className: 'sh51-hero-legacy' },
+        h(IndividualChannelSection, { key: `channels:${scopeKey || ''}`, lang, call, data, onRefresh })));
+
+      const renderLifecycleModal = () => h(Sh51Modal, {
+        open: true, title: L('个体管理（归档 / 恢复 / 删除）', 'Individual lifecycle (archive / restore / delete)'),
+        subtitle: L('归档保留数据和历史；恢复只恢复个体记录与配置，不会自动恢复授权、任务或暂停项；永久删除只处理归属唯一、范围明确且可验证的空记录。以上操作都需先预览再确认。', 'Archiving keeps data and history; restoring only restores the individual record and settings and never re-enables authorizations, tasks or pauses automatically; permanent deletion only handles empty, verifiably attributable records. Every action needs a preview and confirmation first.'),
+        onClose: modalOnClose, width: 920,
+        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
+      },
+      h('div', { className: 'sh51-hero-legacy' },
+        h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh })));
+
+      const renderIdentity = () => {
+        const hasAvatarButton = Boolean(individual);
+        const avatarNode = hasAvatarButton
+          ? h('button', {
+            type: 'button', className: 'sh51-hero-avatar', disabled: switchBusy || !canOpenManager,
+            'aria-label': L(`更换 ${individualName} 的头像`, `Change avatar for ${individualName}`), title: L('更换头像（真实预览与确认）', 'Change avatar (real preview & confirmation)'),
+            onClick: openAvatar,
+          },
+          avatarModel && avatarModel.kind === 'image'
+            ? h('img', { src: avatarModel.src, alt: '', draggable: false, onError: () => setAvatarBrokenKey(`${individual.individualId}|${avatarModel.src}`) })
+            : h('span', { className: 'sh51-hero-avatar-glyph', 'aria-hidden': 'true' }, avatarModel ? avatarModel.text : ''),
+          h('span', { className: 'sh51-hero-avatar-badge', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'camera', size: 15 })))
+          : h('div', { className: 'sh51-hero-avatar sh51-hero-avatar--static', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'user', size: 38 }));
+        const eyebrowBadges = [];
+        if (view) eyebrowBadges.push(h(Sh51Badge, { key: 'target', tone: targetVerified ? 'ok' : 'warn', icon: targetVerified ? 'check' : 'alert' }, targetVerified ? L('目标已核实', 'Target verified') : L('目标未核实', 'Target unverified')));
+        if (individual && individual.status === 'archived') eyebrowBadges.push(h(Sh51Badge, { key: 'archived', tone: 'warn' }, L('已归档', 'archived')));
+        const heading = individualName || (view ? viewName : (dirOk ? noViewTitle : L('个体目录暂不可用', 'Individual directory unavailable')));
+        const identity = h('div', { className: 'sh51-hero-id' },
+          h('div', { className: 'sh51-hero-eyebrow' },
+            h('span', { className: 'sh51-hero-kicker' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('正在查看的鱼', 'Fish being viewed')),
+            ...eyebrowBadges),
+          h('div', { className: 'sh51-hero-name-row' },
+            h('h2', { className: 'sh51-hero-name', id: nameId }, heading),
+            individual ? h('button', {
+              type: 'button', className: 'sh51-hero-name-edit', 'aria-label': L(`修改 ${individualName} 的显示名称`, `Rename ${individualName}`),
+              title: L('改名（写入真实个体显示设置）', 'Rename (writes the real individual display setting)'), onClick: openRename,
+            }, h(Sh51Icon, { name: 'edit', size: 15 })) : null),
+          view
+            ? h('p', { className: 'sh51-hero-targetline' }, `${L('查看对象', 'View')}${colon}${viewRefText}${individual ? '' : ` · ${L('目录中没有对应的个体记录', 'no matching individual record in the directory')}`}`)
+            : h('p', { className: 'sh51-hero-targetline' }, dirOk ? noViewReason : L('这次读取没有返回可靠的总览目录。', 'This read returned no reliable overview directory.')),
+          view ? h('div', { className: 'sh51-hero-meta' },
+            h('span', { className: 'sh51-hero-metapill', title: targetWorkspaceId || undefined }, h(Sh51Icon, { name: 'grid', size: 13 }), h('span', null, `${L('工作区', 'Workspace')}${colon}${targetWorkspace || L('未提供', 'not provided')}`)),
+            h('span', { className: 'sh51-hero-metapill' }, h(Sh51Icon, { name: 'chat', size: 13 }), h('span', null, `${L('会话', 'Session')}${colon}${targetSession}`))) : null,
+          view && !targetVerified
+            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, h('div', null,
+              h('div', { className: 'sh51-strong' }, L('当前查看对象的目标没有通过 Host 核实', 'The viewed target was not verified by the Host')),
+              h('div', { className: 'sh51-small' }, targetReason || targetReasonCode || L('原因未提供。', 'No reason was provided.')),
+              h('div', { className: 'sh51-small' }, L('不会自动回退到另一条鱼；请在“管理总览”中重绑或另选。', 'There is no automatic fallback to another fish; rebind or choose another in Manage overviews.'))))
+            : null,
+          view && !individual
+            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, L('这个总览指向的个体不在当前目录中；不显示猜测的名字、头像或绑定对话。', 'The individual this view points to is not in the current directory; no guessed name, avatar or bound conversations are shown.'))
+            : null,
+          individual ? h('div', { className: 'sh51-hero-chats' },
+            h('div', { className: 'sh51-hero-chats-head' },
+              h(Sh51Icon, { name: 'link', size: 13 }),
+              h('span', null, L(`这条鱼绑定的对话：${boundCount} 个（只列有效绑定）`, `Conversations bound to this fish: ${boundCount} (active bindings only)`))),
+            boundCount === 0
+              ? h('p', { className: 'sh51-hero-chips-note' }, L('尚未绑定任何对话。可在“绑定与对话”里绑定已有会话；一条鱼可绑定多个对话。', 'No conversation is bound yet. Bind an existing session in “Bindings & conversations”; one fish can bind several conversations.'))
+              : h('div', { className: 'sh51-hero-chips' },
+                ...shownChannels.map((channel) => {
+                  const sessionId = typeof channel.sessionId === 'string' ? channel.sessionId : '';
+                  const row = sh51HeroSessionRow(sessions, sessionId);
+                  const sessionName = sessionId
+                    ? sh51HeroSessionName(sessions, sessionId, channel.sessionLabel || channel.displayName || '', lang)
+                    : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+                  const workspaceName = (row && row.workspaceName) || channel.workspaceName || channel.workspaceId || L('未知工作区', 'Unknown workspace');
+                  const stateText = row
+                    ? (row.live === true ? L('在线', 'live') : row.persisted === true ? L('离线/已持久化', 'offline/persisted') : row.availability === 'unavailable' ? L('不可用', 'unavailable') : L('状态未提供', 'state not provided'))
+                    : L('会话状态未提供', 'session state not provided');
+                  const channelKeyText = `${channel.workspaceId}|${channel.sessionId ?? ''}`;
+                  const isCurrentConversation = conversationChannelKey && channelKeyText === conversationChannelKey;
+                  return h('span', {
+                    key: channel.channelKey || channelKeyText, className: 'sh51-hero-chip' + (isCurrentConversation ? ' sh51-hero-chip--current' : ''),
+                    title: `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
+                    'aria-label': `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
+                  },
+                  h(Sh51Icon, { name: 'chat', size: 12 }),
+                  h('span', { className: 'sh51-hero-chip-label' }, sessionName),
+                  isCurrentConversation ? h('span', { className: 'sh51-hero-chip-tag' }, L('当前对话', 'this chat')) : null);
+                }),
+                hiddenChannelCount > 0 ? h('span', { className: 'sh51-hero-chip-more' }, L(`另有 ${hiddenChannelCount} 个；在“绑定与对话”查看`, `${hiddenChannelCount} more; see Bindings & conversations`)) : null),
+            sessionDirectoryState ? h('p', { className: 'sh51-hero-chips-note' }, sessionDirectoryState) : null) : null,
+          h('div', { className: 'sh51-hero-actions', role: 'group', 'aria-label': L('个体与查看对象管理', 'Individual and view management') },
+            dirOk ? h(Sh51Button, { size: 'sm', icon: 'user', disabled: switchBusy || viewsCount === 0, onClick: openChooser, title: L('切换正在查看的鱼（不改对话绑定）', 'Switch the fish being viewed (does not change conversation binding)') }, L('切换查看', 'Switch view')) : null,
+            dirOk ? h(Sh51Button, { size: 'sm', icon: 'plus', disabled: switchBusy, onClick: () => openManager('add'), title: L('接入已有个体并添加总览', 'Connect an existing individual and add an overview') }, L('接入 / 新增', 'Connect / add')) : null,
+            dirOk ? h(Sh51Button, { size: 'sm', icon: 'grid', disabled: switchBusy, onClick: () => openManager('views'), title: L('管理总览：命名、隐藏、重绑、移除、复制布局', 'Manage overviews: naming, hiding, rebinding, removing, copying layouts') }, L('管理总览', 'Manage views')) : null,
+            dirOk ? h(Sh51Button, { size: 'sm', icon: 'link', disabled: switchBusy, onClick: openChannels, title: L('绑定 / 解除绑定对话，新建个体；均为真实预览与确认', 'Bind / unbind conversations and create individuals; real previews and confirmations') }, L('绑定与对话', 'Bindings')) : null,
+            dirOk ? h(Sh51Button, { size: 'sm', icon: 'archive', disabled: switchBusy, onClick: openLifecycle, title: L('个体管理：归档、恢复、永久删除（真实预览与确认）', 'Individual lifecycle: archive, restore, permanent delete (real preview & confirmation)') }, L('个体管理', 'Lifecycle')) : null,
+            !dirOk && typeof onRefresh === 'function' ? h(Sh51Button, { size: 'sm', icon: 'refresh', onClick: () => { try { void onRefresh(); } catch (err) { /* the root reports refresh errors */ } } }, L('重新读取', 'Reload')) : null,
+            !dirOk && typeof onOpenModule === 'function' ? h(Sh51Button, { size: 'sm', icon: 'grid', onClick: openConsolePage }, L('打开总控台', 'Open Control centre')) : null));
+        return h('div', { className: 'sh51-hero-main' }, avatarNode, identity);
+      };
+
+      const renderSide = () => h('aside', { className: 'sh51-hero-side' },
+        dirOk ? renderConversationCard() : null,
+        renderPendingCard());
+
+      const renderFooter = () => h('p', { className: 'sh51-hero-foot' },
+        h(Sh51Icon, { name: 'info', size: 13 }),
+        h('span', null, L('切换查看对象只改变面板显示，不会迁移授权、任务或数据；改名与头像写入真实目录。绑定/解除绑定、归档/恢复/删除与总览写入都沿用原有流程（预览、确认或二次确认），不会自动执行，也不会自动恢复授权。', 'Switching the viewed object only changes what this panel shows and never moves authorizations, tasks or data; renaming and avatars write to the real directory. Binding/unbinding, archive/restore/delete and overview writes keep the original flows (preview, confirmation or a second click), run nothing automatically and never restore authorizations automatically.')));
+
+      const renderModals = () => {
+        if (!dialog) return null;
+        if (dialog.type === 'rename') return renderRenameModal();
+        if (dialog.type === 'avatar') return renderAvatarModal();
+        if (dialog.type === 'chooser') return renderChooserModal();
+        if (dialog.type === 'manager') return renderManagerModal();
+        if (dialog.type === 'channels') return renderChannelsModal();
+        if (dialog.type === 'lifecycle') return renderLifecycleModal();
+        return null;
+      };
+
+      return h('div', { className: 'sh51-hero-wrap' },
+        h('style', null, SH51_HERO_STYLE),
+        h('section', {
+          className: 'sh51-hero', 'aria-labelledby': nameId, 'data-sh51-hero': '1',
+          'data-view-id': view ? view.viewId : undefined, 'data-individual-id': individual ? individual.individualId : undefined,
+        },
+        waves,
+        alerts,
+        h('div', { className: 'sh51-hero-body' }, renderIdentity(), renderSide()),
+        renderFooter()),
+        renderModals());
+    }
+    /* Soulheart 5.1.0 home — 12 capability cards, category filter, real read-only summaries. Owned by W4. */
+
+    const SH51_HOME_STYLE = `
+.sh51-home{container-type:inline-size;container-name:sh51-home;margin-top:22px}
+.sh51-home-sectionhead{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin:4px 0 16px}
+.sh51-home-sectionhead-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0;flex:1 1 260px}
+.sh51-home-title{margin:0;font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text)}
+.sh51-home-count{margin:0;font-size:12px;line-height:1.5;font-weight:500;color:var(--sh51-muted)}
+.sh51-home-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;max-width:100%}
+.sh51-home-filters{display:inline-flex;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--sh51-border) 70%,transparent);background:color-mix(in srgb,var(--sh51-surface-2) 72%,transparent);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.sh51-home-filters::-webkit-scrollbar{display:none}
+.sh51-home-filter{appearance:none;border:1px solid transparent;background:transparent;color:var(--sh51-muted);font-size:12.5px;line-height:1.35;font-weight:600;padding:6px 13px;border-radius:999px;white-space:nowrap;cursor:pointer;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.sh51-home-filter:hover{color:var(--sh51-text)}
+.sh51-home-filter:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-home-filter[aria-pressed="true"]{background:var(--sh51-surface);border-color:var(--sh51-border);color:var(--sh51-text);box-shadow:0 2px 8px rgba(30,48,90,.10)}
+.sh51-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.sh51-cap{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--sh51-border);border-radius:20px;background:var(--sh51-surface);padding:18px 18px 14px;box-shadow:0 1px 2px rgba(35,55,100,.03);transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.sh51-cap::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 8%,transparent),transparent 58%)}
+.sh51-cap:hover{border-color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 36%,var(--sh51-border));box-shadow:var(--sh51-shadow);transform:translateY(-2px)}
+.sh51-cap:focus-within{border-color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 46%,var(--sh51-border))}
+.sh51-cap-main{appearance:none;border:0;background:transparent;color:var(--sh51-text);font:inherit;text-align:left;width:100%;min-width:0;margin:0 0 14px;padding:2px 2px 0;border-radius:12px;display:flex;flex-direction:column;gap:14px;cursor:pointer}
+.sh51-cap-main:disabled{cursor:default}
+.sh51-cap-main:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:4px}
+.sh51-cap-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.sh51-cap-icon{flex:none;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 76%,var(--sh51-text));background:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 13%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 20%,var(--sh51-border))}
+.sh51-cap-titles{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.sh51-cap-title-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.sh51-cap-title{font-size:14.5px;line-height:1.4;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-cap-module{flex:none;font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted);border:1px solid var(--sh51-border);border-radius:6px;padding:1px 5px;background:color-mix(in srgb,var(--sh51-surface-2) 70%,transparent)}
+.sh51-cap-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--sh51-muted);margin-top:2px;transition:color .16s ease,transform .16s ease}
+.sh51-cap:hover .sh51-cap-chevron,.sh51-cap-main:focus-visible .sh51-cap-chevron{color:var(--sh51-cap-color,var(--sh51-brand));transform:translateX(2px)}
+.sh51-cap-dynamic{display:flex;flex-direction:column;gap:0;min-width:0}
+.sh51-cap-value{display:block;min-width:0;font-size:13px;line-height:1.55;font-weight:600;color:var(--sh51-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh51-cap-more{margin:0 2px 4px;min-width:0;font-size:11.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-cap-more-toggle{display:inline-flex;align-items:center;gap:5px;padding:1px 2px;border-radius:6px;cursor:pointer;list-style:none}
+.sh51-cap-more-toggle::-webkit-details-marker{display:none}
+.sh51-cap-more-toggle::before{content:"+";font-size:11px;line-height:1;font-weight:700}
+.sh51-cap-more[open] .sh51-cap-more-toggle::before{content:"-"}
+.sh51-cap-more-toggle:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-cap-more-copy{margin:5px 0 0;overflow-wrap:anywhere}
+.sh51-cap.is-loading .sh51-cap-value{color:var(--sh51-muted);font-weight:500}
+.sh51-cap.is-error .sh51-cap-value{color:var(--sh51-error)}
+.sh51-cap.is-unknown .sh51-cap-value{color:var(--sh51-muted)}
+.sh51-cap-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--sh51-border);display:flex;flex-direction:column;gap:8px;min-width:0}
+.sh51-cap-foot--settings{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sh51-cap-foot-note{font-size:11.5px;line-height:1.5;color:var(--sh51-muted);min-width:0}
+.sh51-cap-settings{appearance:none;flex:none;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.35;font-weight:600;padding:5px 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.sh51-cap-settings:hover{background:var(--sh51-surface-2);border-color:var(--sh51-border-strong)}
+.sh51-cap-settings:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-cap-settings:disabled{opacity:.5;cursor:not-allowed}
+.sh51-home-empty{margin:0 0 18px}
+.sh51-home-empty-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sh51-home-empty-meta{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-home-alert{margin:0 0 16px}
+.sh51-home-alert-title{display:block;font-size:12.5px;font-weight:700;line-height:1.5;color:var(--sh51-error)}
+.sh51-home-alert-copy{display:block;margin:3px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-home-alert-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.sh51-home-quick{margin-top:22px;border:1px solid var(--sh51-border);border-radius:16px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent);padding:11px 13px;display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap}
+.sh51-home-quick-title{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;line-height:1.4;color:var(--sh51-muted);white-space:nowrap}
+.sh51-home-quick-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin-left:auto}
+.sh51-home-quick-actions .sh51-btn{font-size:12px}
+@media (max-width:1060px){.sh51-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr)}.sh51-home-sectionhead{align-items:flex-start}.sh51-home-tools{width:100%}.sh51-home-filters{width:100%;justify-content:flex-start}.sh51-home-quick-actions{margin-left:0;width:100%}.sh51-home-quick-actions .sh51-btn{flex:1 1 auto}}
+@container sh51-home (max-width:1000px){.sh51-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container sh51-home (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.sh51-home *,.sh51-home *::before,.sh51-home *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}.sh51-cap:hover{transform:none}}
+`;
+
+    function Sh51HomeErrorDetail(error, fallback) {
+      if (!error) return fallback;
+      if (typeof error === 'string') return sh51ErrorText(error, fallback);
+      if (typeof error === 'object') {
+        const value = error.message || error.code || error.reason || '';
+        return value ? sh51ErrorText(value, fallback) : fallback;
+      }
+      return fallback;
+    }
+
+    function Sh51HomePendingInfo(pending, lang) {
+      const L = sh51Lang(lang);
+      const total = pending && typeof pending.total === 'number' && Number.isFinite(pending.total) && pending.total >= 0
+        ? Math.floor(pending.total) : null;
+      const errors = Array.isArray(pending?.errors) ? pending.errors : [];
+      const partial = errors.length > 0;
+      if (total !== null) {
+        const base = L(`待办 ${total} 项`, `${total} pending`);
+        return { total, partial, loading: false, text: partial ? base + L(' · 部分未知', ' · partly unknown') : base };
+      }
+      if (pending?.loading) return { total: null, partial, loading: true, text: L('待办读取中…', 'Loading pending…') };
+      if (partial) return { total: null, partial: true, loading: false, text: L('待办部分未知', 'Pending partly unknown') };
+      return { total: null, partial: false, loading: false, text: L('待办待读取', 'Pending not loaded') };
+    }
+
+    function Sh51HomeCardModel(card, context) {
+      const { lang, loading, error, data } = context;
+      const L = sh51Lang(lang);
+      const staticHelp = sh51Text(lang, card.summary);
+      if (loading) return { state: 'loading', value: L('读取中…', 'Reading…'), help: staticHelp, helpKind: 'static' };
+      if (error) {
+        return {
+          state: 'error',
+          value: L('快照读取失败', 'Snapshot failed'),
+          help: L('摘要暂不可用，请重试刷新。', 'Summary unavailable; retry the refresh.'),
+          helpKind: 'state',
+        };
+      }
+      if (card.id === 'h') {
+        const summary = data && data.hMemorySummary;
+        if (summary && summary.ok === true) {
+          const counts = summary.summary && summary.summary.counts;
+          const complete = Boolean(counts) && typeof counts === 'object'
+            && ['active', 'candidate', 'archived'].every((key) => typeof counts[key] === 'number' && Number.isFinite(counts[key]) && counts[key] >= 0);
+          if (!complete) {
+            return { state: 'unknown', value: L('摘要不可用', 'Summary unavailable'), help: staticHelp, helpKind: 'static' };
+          }
+        }
+      }
+      const join = (value) => {
+        if (Array.isArray(value)) {
+          return value.filter((item) => item !== null && item !== undefined && item !== '').map((item) => String(item)).join(' · ');
+        }
+        return value === null || value === undefined ? '' : String(value);
+      };
+      let model = null;
+      try { model = sh51CardModel(card, context); } catch { model = null; }
+      let value = join(model && model.value).trim();
+      let help = join(model && model.help).trim();
+      if (!value && help) { value = help; help = ''; }
+      if (help === value) help = '';
+      if (value && help.startsWith(value + ' · ')) help = help.slice(value.length + 3);
+      if (help === value) help = '';
+      if (!value) {
+        return { state: 'unknown', value: L('摘要不可用', 'Summary unavailable'), help: staticHelp, helpKind: 'static' };
+      }
+      let helpKind = help ? 'reader' : 'static';
+      if (!help) help = staticHelp;
+      if (help === value) help = '';
+      return { state: 'ready', value, help, helpKind: help ? helpKind : 'static' };
+    }
+
+    function Sh51HomeFilterKeyDown(event) {
+      if (!event || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      const container = event.currentTarget;
+      const current = event.target;
+      if (!container || typeof container.querySelectorAll !== 'function') return;
+      const buttons = Array.from(container.querySelectorAll('[data-sh51-filter="true"]'));
+      const index = buttons.indexOf(current);
+      if (index < 0 || buttons.length === 0) return;
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      if (next === index) return;
+      event.preventDefault();
+      if (buttons[next] && typeof buttons[next].focus === 'function') buttons[next].focus();
+    }
+
+    function Sh51HomeCard({
+      card, lang, t, data, loading, error, call, auth, authLoading, authError,
+      reloadAuth, registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget,
+    }) {
+      const L = sh51Lang(lang);
+      const name = sh51Text(lang, card.name) || card.id;
+      const model = Sh51HomeCardModel(card, { t, lang, data, loading, error });
+      const titleId = `sh51-home-card-title-${card.id}`;
+      const valueId = `sh51-home-card-value-${card.id}`;
+      const helpId = `sh51-home-card-help-${card.id}`;
+      const letter = typeof card.moduleId === 'string' && /^[A-J]$/.test(card.moduleId) ? card.moduleId : '';
+      const canOpen = typeof onOpenModule === 'function';
+      const openModule = () => { if (canOpen) onOpenModule(card.id); };
+      const settingsLabel = L('模块设置', 'Module settings');
+      const cardClass = [
+        'sh51-cap',
+        model.state === 'loading' ? 'is-loading' : '',
+        model.state === 'error' ? 'is-error' : '',
+        model.state === 'unknown' ? 'is-unknown' : '',
+      ].filter(Boolean).join(' ');
+      const mainButton = h('button', {
+        type: 'button',
+        className: 'sh51-cap-main',
+        onClick: openModule,
+        disabled: !canOpen,
+        'aria-label': `${name} · ${L('打开模块', 'Open module')}`,
+        'aria-describedby': model.help ? `${valueId} ${helpId}` : valueId,
+      },
+      h('span', { className: 'sh51-cap-head' },
+        h('span', { className: 'sh51-cap-icon' }, h(Sh51Icon, { name: card.icon || 'info', size: 20 })),
+        h('span', { className: 'sh51-cap-titles' },
+          h('span', { className: 'sh51-cap-title-row' },
+            h('span', { className: 'sh51-cap-title', id: titleId }, name),
+            letter ? h('span', { className: 'sh51-cap-module' }, letter) : null)),
+        h('span', { className: 'sh51-cap-chevron' }, h(Sh51Icon, { name: 'chevron-right', size: 18 }))),
+      h('span', { className: 'sh51-cap-dynamic' },
+        h('span', { className: 'sh51-cap-value', id: valueId, title: model.value }, model.value),
+        model.help ? h('span', { className: 'sh51-cap-help sh51-visually-hidden', id: helpId }, model.help) : null));
+      const more = model.helpKind === 'reader' && model.help
+        ? h('details', { className: 'sh51-cap-more' },
+            h('summary', { className: 'sh51-cap-more-toggle' }, L('说明', 'Details')),
+            h('p', { className: 'sh51-cap-more-copy' }, model.help))
+        : null;
+      const settingsButton = h('button', {
+        type: 'button',
+        className: 'sh51-cap-settings',
+        onClick: openModule,
+        disabled: !canOpen,
+        'aria-label': `${name} · ${settingsLabel}`,
+      }, h(Sh51Icon, { name: 'settings', size: 13 }), h('span', null, settingsLabel));
+      const footer = card.hasQuickAuth === true
+        ? h('div', { className: 'sh51-cap-foot sh51-cap-foot--rules' },
+            h(Sh51CardPermission, {
+              card, lang, data, call, auth, authLoading, authError, reloadAuth,
+              registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget,
+            }))
+        : h('div', { className: 'sh51-cap-foot sh51-cap-foot--settings' },
+            h('span', { className: 'sh51-cap-foot-note' }, L('此模块没有中心快捷规则', 'No central quick rule for this module')),
+            settingsButton);
+      return h('article', {
+        role: 'listitem',
+        className: cardClass,
+        style: { '--sh51-cap-color': card.color || 'var(--sh51-brand)' },
+        'data-sh51-card': card.id,
+        'aria-labelledby': titleId,
+      }, mainButton, more, footer);
+    }
+
+    function Sh51Home({
+      lang, t, data, loading, error, call, onRefresh,
+      auth, authLoading, authError, reloadAuth, requestAction, registerEditorGuard, scopeKey,
+      onOpenModule, onOpenWishes, onOpenSettings, onOpenAll, pending,
+      onActivateView, onReloadDefault,
+    }) {
+      const [category, setCategory] = React.useState('all');
+      const L = sh51Lang(lang);
+      const cards = Array.isArray(SH51_CARDS) ? SH51_CARDS : [];
+      const categories = Array.isArray(SH51_CATEGORIES) ? SH51_CATEGORIES : [];
+      const activeCategory = categories.some((item) => item.id === category) ? category : 'all';
+      const visibleCards = activeCategory === 'all' ? cards : cards.filter((card) => card.category === activeCategory);
+      const totalCount = cards.length;
+      const countText = loading
+        ? L(`正在读取 ${totalCount} 个能力入口…`, `Loading ${totalCount} capability entries…`)
+        : activeCategory === 'all'
+          ? L(`${totalCount} 个能力入口`, `${totalCount} capability entries`)
+          : L(`显示 ${visibleCards.length} / ${totalCount} 个能力入口`, `Showing ${visibleCards.length} of ${totalCount} capability entries`);
+      const needTarget = () => {
+        if (typeof onOpenModule === 'function') onOpenModule('console');
+        else if (typeof onOpenAll === 'function') onOpenAll();
+      };
+      const pendingInfo = Sh51HomePendingInfo(pending, lang);
+      const view = sh51CurrentView(data);
+      const target = sh51CurrentTarget(data);
+      const emptyKind = loading || error ? '' : !data ? 'no-data' : !view ? 'no-view' : !target ? 'no-target' : '';
+      const directoryFailed = Boolean(data && (!data.consoleDirectory || data.consoleDirectory.ok === false));
+      const directoryCode = directoryFailed
+        ? sh51ErrorText(data.consoleDirectory?.code || data.consoleDirectory?.message || '', '') : '';
+      let emptyTitle = '';
+      let emptyCopy = '';
+      if (emptyKind === 'no-data') {
+        emptyTitle = L('还没有可显示的数据', 'No data is available yet');
+        emptyCopy = L('这次读取还没有返回数据。可以重新读取，或先到设置与全部功能查看可用入口。', 'This read has not returned data yet. Reload, or open Settings and All features to see available entries.');
+      } else if (emptyKind === 'no-view') {
+        if (directoryFailed) {
+          emptyTitle = L('个体目录暂不可读', 'Individual directory is unavailable');
+          emptyCopy = L('这次读取没有拿到可靠的个体目录。仍可打开设置（总控台 / 授权 / 备份）或浏览全部功能。', 'This read did not return a reliable individual directory. You can still open Settings (Control centre / Authorizations / Backup) or All features.');
+        } else {
+          emptyTitle = L('尚未选择当前个体', 'No individual selected yet');
+          emptyCopy = L(`请先在设置的总控台选择或接入一个个体；下方 ${totalCount} 个能力入口始终可以进入。`, `Choose or connect an individual in the Control centre first. The ${totalCount} capability entries below stay available.`);
+        }
+      } else if (emptyKind === 'no-target') {
+        emptyTitle = L('当前视图没有可靠的目标个体', 'The current view has no reliable target individual');
+        emptyCopy = L('不会自动回退到其他个体，也不会猜测通道去修改规则。请到设置的总控台重新选择或处理失效绑定；卡片仍可浏览，导航保持可用。', 'It does not fall back to another individual or guess a channel for rule edits. Re-select or resolve the binding in the Control centre under Settings; cards stay browsable and navigation remains available.');
+      }
+      const emptyActions = [];
+      if (emptyKind) {
+        if (typeof onOpenModule === 'function') {
+          emptyActions.push(h(Sh51Button, {
+            key: 'console', variant: emptyActions.length === 0 ? 'primary' : 'secondary', size: 'sm', icon: 'grid',
+            onClick: () => onOpenModule('console'),
+          }, L('打开总控台', 'Open Control centre')));
+        }
+        if (typeof onOpenSettings === 'function') {
+          emptyActions.push(h(Sh51Button, {
+            key: 'settings', variant: emptyActions.length === 0 ? 'primary' : 'secondary', size: 'sm', icon: 'settings',
+            onClick: onOpenSettings,
+          }, L('设置', 'Settings')));
+        }
+        if (typeof onOpenAll === 'function') {
+          emptyActions.push(h(Sh51Button, {
+            key: 'all', variant: emptyActions.length === 0 ? 'primary' : 'secondary', size: 'sm', icon: 'all',
+            onClick: onOpenAll,
+          }, L('全部功能', 'All features')));
+        }
+        if (emptyKind === 'no-data' && typeof onRefresh === 'function') {
+          emptyActions.push(h(Sh51Button, {
+            key: 'reload', variant: 'ghost', size: 'sm', icon: 'refresh', disabled: loading,
+            onClick: onRefresh,
+          }, L('重新读取', 'Reload')));
+        }
+      }
+      const errorActions = [];
+      if (error && !loading) {
+        if (typeof onRefresh === 'function') {
+          errorActions.push(h(Sh51Button, {
+            key: 'retry', variant: 'primary', size: 'sm', icon: 'refresh', disabled: loading, onClick: onRefresh,
+          }, L('重试读取', 'Retry')));
+        }
+        if (typeof onOpenSettings === 'function') {
+          errorActions.push(h(Sh51Button, {
+            key: 'settings', variant: 'secondary', size: 'sm', icon: 'settings', onClick: onOpenSettings,
+          }, L('设置', 'Settings')));
+        }
+        if (typeof onOpenAll === 'function') {
+          errorActions.push(h(Sh51Button, {
+            key: 'all', variant: 'secondary', size: 'sm', icon: 'all', onClick: onOpenAll,
+          }, L('全部功能', 'All features')));
+        }
+      }
+      const quickActions = [];
+      if (typeof onOpenWishes === 'function') {
+        quickActions.push(h(Sh51Button, {
+          key: 'wishes', variant: 'ghost', size: 'sm', icon: 'wishes', onClick: onOpenWishes,
+        }, `${L('许愿箱', 'Wish box')} · ${pendingInfo.text}`));
+      } else {
+        quickActions.push(h('span', { key: 'wishes', className: 'sh51-chip' },
+          h(Sh51Icon, { name: 'wishes', size: 13 }), `${L('许愿箱', 'Wish box')} · ${pendingInfo.text}`));
+      }
+      if (typeof onOpenSettings === 'function') {
+        quickActions.push(h(Sh51Button, {
+          key: 'settings', variant: 'ghost', size: 'sm', icon: 'settings', onClick: onOpenSettings,
+        }, L('设置 · 总控台 / 授权 / 备份', 'Settings · Control centre / Authorizations / Backup')));
+      }
+      if (typeof onOpenAll === 'function') {
+        quickActions.push(h(Sh51Button, {
+          key: 'all', variant: 'ghost', size: 'sm', icon: 'all', onClick: onOpenAll,
+        }, L('全部功能', 'All features')));
+      }
+      const heroProps = {
+        lang, t, data, call, onRefresh, onActivateView, requestAction,
+        auth, authLoading, authError, reloadAuth, pending, onOpenWishes,
+        onOpenModule, registerEditorGuard, scopeKey,
+      };
+      if (typeof onReloadDefault === 'function') heroProps.onReloadDefault = onReloadDefault;
+      return h(React.Fragment, null,
+        h('style', null, SH51_HOME_STYLE),
+        h(Sh51Hero, heroProps),
+        h('div', { className: 'sh51-home' },
+          error && !loading
+            ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-home-alert' },
+                h('div', null,
+                  h('strong', { className: 'sh51-home-alert-title' }, L('首页数据读取失败', 'Home data could not be loaded')),
+                  h('p', { className: 'sh51-home-alert-copy' },
+                    Sh51HomeErrorDetail(error, L('读取失败，原因未提供。', 'Read failed; no reason was provided.'))),
+                  errorActions.length ? h('div', { className: 'sh51-home-alert-actions' }, ...errorActions) : null))
+            : null,
+          emptyKind
+            ? h(Sh51Empty, { icon: emptyKind === 'no-data' ? 'page' : 'user', title: emptyTitle, copy: emptyCopy },
+                directoryCode ? h('p', { className: 'sh51-home-empty-meta' }, `${L('原因代码：', 'Reason code: ')}${directoryCode}`) : null,
+                emptyActions.length ? h('div', { className: 'sh51-home-empty-actions' }, ...emptyActions) : null)
+            : null,
+          h('section', { className: 'sh51-home-modules', 'aria-labelledby': 'sh51-home-modules-title' },
+            h('div', { className: 'sh51-home-sectionhead' },
+              h('div', { className: 'sh51-home-sectionhead-main' },
+                h('h2', { className: 'sh51-home-title', id: 'sh51-home-modules-title' }, L('模块与授权', 'Modules & permissions')),
+                h('p', { className: 'sh51-home-count', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, countText)),
+              h('div', { className: 'sh51-home-tools' },
+                h('div', {
+                  className: 'sh51-home-filters', role: 'group', 'aria-label': L('能力分类筛选', 'Filter capability categories'),
+                  onKeyDown: Sh51HomeFilterKeyDown,
+                },
+                  ...categories.map((item) => h('button', {
+                    key: item.id, type: 'button', className: 'sh51-home-filter', 'data-sh51-filter': 'true',
+                    'aria-pressed': activeCategory === item.id, 'aria-controls': 'sh51-home-grid',
+                    onClick: () => setCategory(item.id),
+                  }, sh51CategoryLabel(item.id, lang)))))),
+            h('div', {
+              className: 'sh51-home-grid', id: 'sh51-home-grid', role: 'list',
+              'aria-label': L('能力模块列表', 'Capability modules'), 'aria-busy': loading ? 'true' : undefined,
+            },
+              ...visibleCards.map((card) => h(Sh51HomeCard, {
+                key: card.id, card, lang, t, data, loading, error, call, auth, authLoading, authError,
+                reloadAuth, registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget: needTarget,
+              })))),
+          quickActions.length
+            ? h('div', { className: 'sh51-home-quick', role: 'group', 'aria-label': L('常用入口', 'Common entries') },
+                h('span', { className: 'sh51-home-quick-title' },
+                  h(Sh51Icon, { name: 'more', size: 15 }), L('常用入口', 'Common entries')),
+                h('div', { className: 'sh51-home-quick-actions' }, ...quickActions))
+            : null));
+    }
+    /* Soulheart 5.1.0 W5 — quick authorization (single individual, single operation, set-rule only).
+       Owner UI only. Host semantics are never changed here:
+       authorization.view (read) -> authorization.preview {kind:'set-rule'} (no write)
+       -> explicit owner confirmation -> authorization.apply {previewId, confirmationToken, confirm:true}
+       -> reloadAuth() readback. Failures keep the draft; unknown outcomes only re-read, never replay.
+       All CSS is scoped under .sh51-qa; new helpers use the Sh51QA / Sh51Qa / SH51_QA prefixes. */
+    const SH51_QA_MODES = ['forbid', 'ask', 'session', 'timed', 'longterm'];
+    const SH51_QA_DAY_MS = 24 * 60 * 60 * 1000;
+    const SH51_QA_MAX_EXPIRY_MS = 366 * SH51_QA_DAY_MS;
+    const SH51_QA_INSTANCE_SEQ = { value: 0 };
+    const SH51_QA_GUARD = { owner: null };
+    const SH51_QA_EDITORS = new Map();
+
+    const SH51_QA_MODE_LABELS = {
+      forbid: ['禁止', 'Forbidden'],
+      ask: ['每次询问', 'Ask every time'],
+      session: ['本次会话', 'This session'],
+      timed: ['限时', 'Time-limited'],
+      longterm: ['长期', 'Long-term'],
+      inherit: ['沿用现有模块授权（无中心规则）', 'Inherit the existing module authorization (no central rule)'],
+      expired: ['已到期的限时规则', 'Expired time-limited rule'],
+      revoked: ['已撤销', 'Revoked'],
+    };
+    const SH51_QA_SUMMARY_MODE_LABELS = {
+      forbid: ['已禁止', 'Forbidden'],
+      ask: ['询问', 'Ask'],
+      session: ['仅本会话', 'This session only'],
+      timed: ['限时', 'Time-limited'],
+      longterm: ['长期允许', 'Long-term allow'],
+    };
+    const SH51_QA_MODE_HELP = {
+      forbid: ['明确禁止心海（Agent/后台）执行该操作；不会拦截你本人在模块界面里的手动写入，也不会删除模块授权。', 'Explicitly forbids Soulheart (Agent/background) from this operation; it does not block your own manual writes in the module UI, and does not delete module grants.'],
+      ask: ['每次由心海执行前都要你确认（心海这一层）；模块授权与 DSH 审批（如适用）仍然生效。', 'You confirm each time before Soulheart performs it (the Soulheart layer); module grants and DSH approval (where applicable) still apply.'],
+      session: ['只在选定的活跃会话绑定内有效；会话失效或绑定变化后不再生效，必须选择可靠活跃通道。', 'Valid only within the selected active session binding; it stops when the session or binding changes. A reliable active channel is required.'],
+      timed: ['到指定时间后自动失效；到期后不再提供中心层允许，仍按模块授权与宿主条件处理。', 'Expires automatically at the chosen time; after that it grants nothing at the central layer and module/Host conditions apply as usual.'],
+      longterm: ['长期有效（直到你修改/撤销或其他条件变化）。不是“完全放行”：模块授权、DSH 审批、暂停层仍可能限制。', 'Long-term (until you change/revoke it or another condition changes). Not a blanket allow: module grants, DSH approval and pause layers may still restrict.'],
+      '': ['没有中心规则：沿用模块自身授权。它既不代表允许，也不代表拒绝。', 'No central rule: the module’s own authorization applies. This means neither allow nor deny.'],
+    };
+    const SH51_QA_ACTION_LABELS = {
+      create: ['新建规则', 'Create rule'],
+      update: ['更新规则', 'Update rule'],
+      reactivate: ['恢复规则', 'Reactivate rule'],
+      revoke: ['撤销规则', 'Revoke rule'],
+      none: ['无需改动', 'No change'],
+      blocked: ['受保护，不会写入', 'Protected; not written'],
+    };
+    const SH51_QA_DECISION_LABELS = {
+      allowed: ['当前可执行', 'Currently executable'],
+      denied: ['当前被拒绝', 'Currently denied'],
+      'needs-confirmation': ['当前仍需确认', 'Confirmation still needed'],
+      'needs-host-approval': ['DSH 仍需逐次审批', 'DSH approval still required'],
+      blocked: ['当前被宿主条件阻止', 'Blocked by a host condition'],
+      unknown: ['当前判定未知（未知不等于允许）', 'Current decision unknown (unknown is not allowed)'],
+    };
+    const SH51_QA_RULE_STATUS_LABELS = {
+      active: ['生效中', 'Active'],
+      forbid: ['禁止生效中', 'Forbidden (effective)'],
+      ask: ['每次询问', 'Ask every time'],
+      paused: ['已暂停（暂停层覆盖）', 'Paused (pause layer applies)'],
+      expired: ['已到期', 'Expired'],
+      'review-required': ['需复核', 'Needs review'],
+      revoked: ['已撤销', 'Revoked'],
+      inherit: ['沿用模块授权（无中心规则）', 'Inherit module authorization (no central rule)'],
+      suspended: ['已暂停（个体归档）', 'Suspended (individual archived)'],
+      unknown: ['未知', 'Unknown'],
+    };
+    const SH51_QA_CODE_COPY = {
+      'target-required': ['需要先选择可靠的个体/查看对象；不会猜测默认个体或通道。', 'Choose a reliable individual/view first; no default individual or channel is guessed.'],
+      'selection-required': ['需要先选择可靠的个体/查看对象。', 'Choose a reliable individual/view first.'],
+      'view-not-found': ['当前查看对象不存在或已移除。', 'The current view was not found or was removed.'],
+      'fish-not-found': ['找不到该个体（可能已不存在）。', 'The individual was not found (it may no longer exist).'],
+      'channel-individual-mismatch': ['该通道不属于所选个体。', 'That channel does not belong to the selected individual.'],
+      'channel-not-owned': ['所选通道不属于该个体，或绑定已不活跃。', 'The selected channel is not owned by this individual or its binding is inactive.'],
+      'operation-unavailable': ['该操作不在当前模块可设置项内。', 'This operation is not available for this module.'],
+      'operation-unknown': ['Host 不认识这个操作。', 'The Host does not recognise this operation.'],
+      'mode-invalid': ['规则模式无效。', 'Invalid rule mode.'],
+      'mode-required': ['请选择要设置的规则模式。', 'Choose a rule mode to set.'],
+      'channel-required': ['请选择一个活跃通道。', 'Choose an active channel.'],
+      'channel-inactive': ['所选通道不属于该个体，或绑定已不活跃。', 'The selected channel is not owned by this individual or its binding is inactive.'],
+      'session-channel-required': ['本次会话模式需要至少一个可靠活跃通道；当前没有可用的活跃通道。', 'Session mode needs at least one reliable active channel; none is available.'],
+      'session-channel-not-live': ['所选通道的会话当前不活跃，不能用于本次会话模式。', 'The selected channel’s session is not live and cannot be used for session mode.'],
+      'session-scope-required': ['Host 要求本次会话模式绑定一个活跃通道；请选择通道。', 'The Host requires session mode to be bound to an active channel; choose one.'],
+      'session-unavailable': ['所选会话当前不可核实或已失效；本次会话模式未写入。', 'The selected session cannot be verified or is no longer valid; session mode was not written.'],
+      'expiry-required': ['请选择限时规则的截止时间。', 'Choose an expiry time for the time-limited rule.'],
+      'expiry-invalid': ['截止时间格式无效。', 'Invalid expiry time format.'],
+      'expiry-past': ['截止时间必须晚于当前时间。', 'The expiry must be later than now.'],
+      'expiry-too-long': ['限时规则最长 366 天。', 'A time-limited rule can be at most 366 days long.'],
+      'individual-archived': ['该个体已归档：不能写入新规则；请先在总控/个体管理中恢复。', 'The individual is archived: no new rule can be written. Restore the individual first.'],
+      'preview-not-found': ['Host 找不到这个预览（可能已过期、已使用或 Host 已重启）；没有自动重放。', 'The Host no longer knows this preview (it may have expired, been used, or the Host restarted); nothing was replayed.'],
+      'preview-expired': ['预览已过期，没有写入；请重新预览。', 'The preview expired and nothing was written; preview again.'],
+      'preview-stale': ['授权状态在预览后已变化，没有写入；请重新预览。', 'Authorization state changed after the preview; nothing was written. Preview again.'],
+      'channel-changed': ['渠道绑定在预览后已变化，没有写入；请重新读取并预览。', 'The channel binding changed after the preview; nothing was written. Reload and preview again.'],
+      'confirmation-required': ['需要明确确认；未写入。', 'Explicit confirmation required; nothing was written.'],
+      'confirmation-token-invalid': ['确认令牌不匹配；未写入。', 'The confirmation token did not match; nothing was written.'],
+      'authorization-persist-failed': ['Host 保存授权状态失败；未写入。', 'The Host failed to persist the authorization state; nothing was written.'],
+      'authorization-state-unreadable': ['Host 读取授权状态失败。', 'The Host could not read the authorization state.'],
+      'authorization-state-invalid': ['Host 的授权状态文件格式无效。', 'The Host’s authorization state is invalid.'],
+      'authorization-directory-unavailable': ['Host 暂时读不到个体/通道目录。', 'The Host cannot read the individual/channel directory right now.'],
+      'authorization-view-failed': ['读取授权状态失败。', 'Failed to read authorization state.'],
+      'authorization-preview-failed': ['生成预览失败。', 'Failed to generate the preview.'],
+      'preview-kind-invalid': ['不支持的预览类型。', 'Unsupported preview kind.'],
+      'host-unreachable': ['无法连接 Host，结果无法核实。', 'The Host is unreachable; the result cannot be verified.'],
+      'readback-unavailable': ['无法回读授权状态；结果尚未核实。', 'The authorization state could not be read back; the result is unverified.'],
+      'call-unavailable': ['授权接口不可用。', 'The authorization interface is unavailable.'],
+      'view-error': ['授权状态当前读取失败。', 'Authorization state currently failed to load.'],
+      'draft-missing': ['请选择要设置的操作与模式。', 'Choose an operation and a mode.'],
+      'preview-missing': ['还没有有效预览。', 'There is no valid preview yet.'],
+      'preview-protected': ['该预览受保护，不会写入；请重新预览或取消。', 'This preview is protected and would not be written; preview again or cancel.'],
+      'not-applied': ['Host 返回成功但没有写入任何更改；已回读核对。', 'The Host returned success but no change was applied; read back to verify.'],
+      'busy': ['正在处理中，请稍候。', 'A request is already running.'],
+    };
+    const SH51_QA_NO_WRITE_CODES = [
+      'confirmation-required', 'confirmation-token-invalid', 'preview-expired', 'preview-stale',
+      'channel-changed', 'session-unavailable', 'individual-archived', 'authorization-persist-failed',
+      'authorization-state-unreadable', 'authorization-state-invalid', 'authorization-directory-unavailable',
+      'preview-kind-invalid', 'fish-not-found', 'channel-not-owned', 'target-required', 'view-not-found',
+      'operation-unknown', 'mode-invalid', 'expiry-invalid', 'expiry-too-long', 'session-scope-required',
+    ];
+
+    const SH51_QA_STYLE = `
+.sh51-qa{container-type:inline-size;container-name:sh51qa;color:var(--sh51-text);font-size:12px;line-height:1.55;min-width:0}
+.sh51-qa *,.sh51-qa *::before,.sh51-qa *::after{box-sizing:border-box}
+.sh51-qa--card{position:relative;margin-top:6px;padding-top:6px;border-top:1px dashed var(--sh51-border)}
+.sh51-qa-bar{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-qa-bar-main{flex:1;min-width:min(100%,180px);display:flex;flex-direction:column;gap:4px}
+.sh51-qa-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--sh51-brand);margin-top:1px}
+.sh51-qa-kicker{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sh51-muted);white-space:nowrap}
+.sh51-qa-title-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.sh51-qa-title{margin:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--sh51-text)}
+.sh51-qa-lead{margin:5px 0 0;font-size:12px;line-height:1.65;color:var(--sh51-muted);max-width:780px;overflow-wrap:anywhere}
+.sh51-qa-summary-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sh51-qa-summary{font-size:12px;line-height:1.5;color:var(--sh51-text);min-width:0;overflow-wrap:anywhere}
+.sh51-qa-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}
+.sh51-qa-badges--inline{display:inline-flex;gap:4px;margin-top:0}
+.sh51-qa-toggle-wrap{display:inline-flex;flex:none;align-items:center}
+.sh51-qa-live{margin-top:8px}
+.sh51-qa-body{display:flex;flex-direction:column;gap:9px;margin-top:10px;min-width:0}
+.sh51-qa-extended{display:flex;flex-direction:column;gap:9px;min-width:0}
+.sh51-qa-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sh51-qa-head-main{flex:1;min-width:min(100%,220px)}
+.sh51-qa-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none}
+.sh51-qa-target{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);min-width:0}
+.sh51-qa-target b{color:var(--sh51-text);font-weight:600;overflow-wrap:anywhere}
+.sh51-qa-spin-row{display:flex;align-items:center;gap:7px;font-size:11.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-qa-note-main{min-width:0;overflow-wrap:anywhere}
+.sh51-qa-note-actions{display:inline-flex;align-items:center;gap:6px;margin-left:6px;flex-wrap:wrap;vertical-align:middle}
+.sh51-qa-editor{margin-top:6px;border:1px solid var(--sh51-border);border-radius:14px;background:var(--sh51-surface-2);padding:12px;display:flex;flex-direction:column;gap:10px;outline:none;min-width:0}
+.sh51-qa-editor:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-qa-editor-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
+.sh51-qa-editor-title{margin:0;font-size:12.5px;line-height:1.45;font-weight:700;color:var(--sh51-text)}
+.sh51-qa-editor-sub{margin:3px 0 0;font-size:11px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:10px;min-width:0}
+.sh51-qa-fields .sh51-field{min-width:0}
+.sh51-qa-wide{grid-column:1 / -1;min-width:0}
+.sh51-qa-static{border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-bg);padding:8px 10px;font-size:12px;line-height:1.45;color:var(--sh51-text);min-height:34px;overflow-wrap:anywhere}
+.sh51-qa-ruleline{display:flex;flex-direction:column;gap:3px;border:1px solid var(--sh51-border);border-radius:10px;padding:8px 10px;background:color-mix(in srgb,var(--sh51-surface) 70%,transparent);font-size:11px;line-height:1.6;color:var(--sh51-muted);min-width:0;overflow-wrap:anywhere}
+.sh51-qa-ruleline b{color:var(--sh51-text);font-weight:600}
+.sh51-qa-problem{font-size:11px;line-height:1.55;color:var(--sh51-warn);overflow-wrap:anywhere}
+.sh51-qa-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-qa-actions-note{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);flex:1;min-width:min(100%,160px);overflow-wrap:anywhere}
+.sh51-qa-confirm{border:1px solid color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 8%,var(--sh51-surface));border-radius:11px;padding:9px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-qa-confirm-text{flex:1;min-width:min(100%,160px);font-size:11.5px;line-height:1.55;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-qa-preview{margin-top:2px;border:1px solid color-mix(in srgb,var(--sh51-brand) 24%,var(--sh51-border));border-radius:13px;background:var(--sh51-surface);padding:12px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.sh51-qa-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-qa-preview-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:700;line-height:1.45;color:var(--sh51-text);margin:0}
+.sh51-qa-diff{margin:0;display:grid;grid-template-columns:minmax(84px,max-content) minmax(0,1fr);gap:5px 10px;font-size:11.5px;line-height:1.6}
+.sh51-qa-diff dt{color:var(--sh51-muted);font-weight:600}
+.sh51-qa-diff dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--sh51-text)}
+.sh51-qa-arrow{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sh51-qa-preview-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-qa-preview-note{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);flex:1;min-width:min(100%,170px);overflow-wrap:anywhere}
+.sh51-qa-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;min-width:0}
+.sh51-qa-item{border:1px solid var(--sh51-border);border-radius:11px;background:var(--sh51-surface);padding:9px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh51-qa-item-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sh51-qa-item-name{font-size:12px;font-weight:600;line-height:1.45;color:var(--sh51-text);min-width:0;overflow-wrap:anywhere}
+.sh51-qa-source{font-size:10.5px;line-height:1.5;color:var(--sh51-muted)}
+.sh51-qa-item-meta{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-details{margin:0}
+.sh51-qa-details summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--sh51-text);border-radius:6px;padding:2px 0}
+.sh51-qa-details summary:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-qa-details-body{margin-top:5px;display:flex;flex-direction:column;gap:5px}
+.sh51-qa-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10.5px;line-height:1.5;overflow-wrap:anywhere;color:var(--sh51-muted)}
+.sh51-qa-empty-copy{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-check{display:flex;align-items:flex-start;gap:7px;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-check b{color:var(--sh51-text);font-weight:600}
+.sh51-qa-check svg{flex:none;margin-top:2px;color:var(--sh51-brand)}
+.sh51-qa-checks{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sh51-qa-list-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:var(--sh51-text);margin:0}
+.sh51-qa-subtle{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);font-weight:400}
+@container sh51qa (max-width: 430px){
+  .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
+  .sh51-qa-diff dt{margin-top:5px}
+  .sh51-qa-head-actions{width:100%}
+  .sh51-qa-editor{padding:10px}
+}
+@media (max-width:560px){
+  .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
+  .sh51-qa-diff dt{margin-top:5px}
+}
+`;
+    function SH51_QA_STR(lang, pair) {
+      if (pair === null || pair === undefined) return '';
+      if (typeof pair === 'string') return pair;
+      if (Array.isArray(pair)) return pair[lang === 'zh' ? 0 : 1] || pair[0] || '';
+      return pair[lang] || pair.zh || pair.en || '';
+    }
+    function Sh51QaText(lang, value) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+      if (typeof value === 'object') {
+        const picked = value[lang] ?? value.zh ?? value.en;
+        return typeof picked === 'string' ? picked : '';
+      }
+      return '';
+    }
+    function Sh51QaErrorText(error, fallback = '') {
+      if (!error) return fallback;
+      if (typeof error === 'string') return error.replace(/\s+/g, ' ').trim().slice(0, 260) || fallback;
+      if (error instanceof Error) return String(error.message || '').replace(/\s+/g, ' ').trim().slice(0, 260) || fallback;
+      if (typeof error === 'object') {
+        const message = typeof error.message === 'string' ? error.message : '';
+        if (message.trim()) return message.replace(/\s+/g, ' ').trim().slice(0, 260);
+        if (error.code) return String(error.code);
+      }
+      return String(error).replace(/\s+/g, ' ').trim().slice(0, 260) || fallback;
+    }
+    function Sh51QaCodeText(code, lang) {
+      const key = String(code || '');
+      const entry = SH51_QA_CODE_COPY[key];
+      return entry ? SH51_QA_STR(lang, entry) : '';
+    }
+    function Sh51QaModeLabel(mode, lang) {
+      if (mode === null || mode === undefined || mode === '') return SH51_QA_STR(lang, SH51_QA_MODE_LABELS.inherit);
+      return SH51_QA_STR(lang, SH51_QA_MODE_LABELS[mode] || [String(mode), String(mode)]);
+    }
+    function Sh51QaSummaryModeLabel(mode, lang) {
+      return SH51_QA_STR(lang, SH51_QA_SUMMARY_MODE_LABELS[mode] || SH51_QA_MODE_LABELS[mode] || [String(mode), String(mode)]);
+    }
+    function Sh51QaModeHelp(mode, lang) {
+      const entry = SH51_QA_MODE_HELP[SH51_QA_MODES.includes(mode) ? mode : ''] || SH51_QA_MODE_HELP[''];
+      return SH51_QA_STR(lang, entry);
+    }
+    function Sh51QaActionLabel(action, lang) {
+      return SH51_QA_STR(lang, SH51_QA_ACTION_LABELS[action] || [String(action || '—'), String(action || '—')]);
+    }
+    function Sh51QaRuleStatusLabel(status, lang) {
+      return SH51_QA_STR(lang, SH51_QA_RULE_STATUS_LABELS[status] || [String(status || 'unknown'), String(status || 'unknown')]);
+    }
+    function Sh51QaDecisionText(item, lang) {
+      const copy = SH51_QA_STR(lang, SH51_QA_DECISION_LABELS[item && item.decision] || SH51_QA_DECISION_LABELS.unknown);
+      const parts = [copy];
+      if (item && item.code) parts.push(String(item.code));
+      if (item && item.basis) parts.push(String(item.basis));
+      return parts.join(' · ');
+    }
+    function Sh51QaModuleStateText(item, lang) {
+      const state = (item && item.moduleState) || {};
+      if (!item || item.moduleCheckKnown === false || state.allowed === null || state.allowed === undefined) {
+        return lang === 'zh' ? '模块条件：未知（未知不等于允许）' : 'Module conditions: unknown (unknown is not allowed)';
+      }
+      if (state.allowed === true) return lang === 'zh' ? '模块条件：当前满足' : 'Module conditions: currently satisfied';
+      return lang === 'zh'
+        ? `模块条件：当前未满足${state.code ? `（${state.code}）` : ''}`
+        : `Module conditions: not satisfied${state.code ? ` (${state.code})` : ''}`;
+    }
+    function Sh51QaSupportText(support, lang) {
+      switch (support) {
+        case 'host-approval-required':
+          return lang === 'zh'
+            ? '即使长期允许，DSH 仍需在每次执行时逐次审批；中心规则只能提前禁止或记录心海决定，不能免去 Host 审批。'
+            : 'Even with a long-term allow, DSH still asks for approval on every execution; a central rule can only forbid early or record Soulheart’s decision, never remove Host approval.';
+        case 'module-gated':
+          return lang === 'zh'
+            ? '仍需模块自身的授权、受众与用途条件（例如 H/J）；control.grants 等模块条件仍会被检查，中心规则不能替代。'
+            : 'The owning module’s own grant, audience and purpose conditions (e.g. H/J) still apply; module conditions such as control.grants are still checked, and a central rule cannot replace them.';
+        case 'local-partial':
+          return lang === 'zh'
+            ? '心海只能决定本地部分；宿主/外部效果仍受限制，不能视为完全放行。'
+            : 'Soulheart decides only the local part; Host/external effects remain limited — not a blanket allow.';
+        case 'not-implemented':
+          return lang === 'zh'
+            ? '当前候选没有实际执行路径；规则不会凭空让它可执行。'
+            : 'No execution path exists in this candidate; a rule cannot make it executable.';
+        default:
+          return lang === 'zh'
+            ? '心海可决定的操作仍会先检查模块状态、受众、用途与 Host 条件（未知不等于允许）。'
+            : 'Soulheart-decided operations still check module state, audience, purpose and Host conditions first (unknown is never allowed).';
+      }
+    }
+    function Sh51QaShortLabel(label) {
+      const text = typeof label === 'string' ? label.trim() : '';
+      if (!text) return '';
+      const short = text.replace(/[（(][^（）()]{0,48}[）)]/g, '').replace(/\s+/g, ' ').trim();
+      return short || text;
+    }
+    function Sh51QaDateInputToMs(text) {
+      if (typeof text !== 'string') return NaN;
+      const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text.trim());
+      if (!match) return NaN;
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const hour = Number(match[4]);
+      const minute = Number(match[5]);
+      const second = match[6] === undefined ? 0 : Number(match[6]);
+      if (year < 1970 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return NaN;
+      const date = new Date(year, month - 1, day, hour, minute, second, 0);
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day
+        || date.getHours() !== hour || date.getMinutes() !== minute || date.getSeconds() !== second) return NaN;
+      return date.getTime();
+    }
+    function Sh51QaDateInput(ms) {
+      if (!Number.isFinite(ms)) return '';
+      const date = new Date(ms);
+      if (!Number.isFinite(date.getTime())) return '';
+      const pad = (value) => String(value).padStart(2, '0');
+      const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      if (date.getSeconds() !== 0 || date.getMilliseconds() !== 0) return `${base}:${pad(date.getSeconds())}`;
+      return base;
+    }
+    function Sh51QaFormatTime(ms) {
+      if (!Number.isFinite(ms)) return '';
+      const date = new Date(ms);
+      if (!Number.isFinite(date.getTime())) return '';
+      const pad = (value) => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+    function Sh51QaFormatUtc(ms) {
+      if (!Number.isFinite(ms)) return '';
+      const date = new Date(ms);
+      return Number.isFinite(date.getTime()) ? date.toISOString() : '';
+    }
+    function Sh51QaViewToken(view) {
+      if (!view) return '';
+      return [view.checkedAt || '', view.revision ?? '', view.updatedAt || ''].join('|');
+    }
+    function Sh51QaModuleId(card) {
+      return card && typeof card.moduleId === 'string' && card.moduleId ? card.moduleId : '';
+    }
+    function Sh51QaModuleItems(view, card) {
+      const moduleId = Sh51QaModuleId(card);
+      if (!moduleId || !view || view.selectionRequired === true || !Array.isArray(view.items)) return [];
+      return view.items.filter((item) => item && item.module === moduleId && typeof item.operation === 'string' && item.operation);
+    }
+    function Sh51QaChannelList(target) {
+      const list = [];
+      const seen = new Set();
+      if (target && Array.isArray(target.channels)) {
+        for (const channel of target.channels) {
+          if (!channel || typeof channel.channelKey !== 'string' || !channel.channelKey || seen.has(channel.channelKey)) continue;
+          seen.add(channel.channelKey);
+          list.push({
+            channelKey: channel.channelKey,
+            channelId: channel.channelId ?? null,
+            workspaceId: channel.workspaceId ?? null,
+            sessionId: channel.sessionId ?? null,
+            workspaceName: channel.workspaceName ?? null,
+            sessionLabel: channel.sessionLabel ?? null,
+            status: channel.status ?? null,
+            active: channel.status === 'active',
+            live: channel.sessionLive === false ? false : (channel.sessionLive === true ? true : null),
+            bound: !!(target.channelKey && target.channelKey === channel.channelKey),
+          });
+        }
+      }
+      if (target && target.channelKey && !seen.has(target.channelKey)) {
+        list.push({
+          channelKey: target.channelKey,
+          channelId: target.channelId ?? null,
+          workspaceId: target.workspaceId ?? null,
+          sessionId: target.sessionId ?? null,
+          workspaceName: target.workspaceName ?? null,
+          sessionLabel: target.sessionLabel ?? null,
+          status: 'active',
+          active: true,
+          live: null,
+          bound: true,
+          fromTarget: true,
+        });
+      }
+      const active = list.filter((channel) => channel.active);
+      const sessionUsable = active.filter((channel) => channel.live !== false);
+      return { all: list, active, sessionUsable, hasActive: active.length > 0, hasSession: sessionUsable.length > 0, boundKey: target && target.channelKey ? target.channelKey : '' };
+    }
+    function Sh51QaChannelText(channel, lang) {
+      if (!channel) return '';
+      const session = channel.sessionLabel || channel.sessionId || channel.channelKey || '—';
+      const workspace = channel.workspaceName || channel.workspaceId || '';
+      let text = workspace ? `${session} · ${workspace}` : String(session);
+      if (channel.channelKey && !channel.sessionLabel && !channel.workspaceName && !channel.sessionId) {
+        const key = String(channel.channelKey);
+        text = `${key.slice(0, 8)}…${key.slice(-6)}`;
+      }
+      if (channel.active === false) text += lang === 'zh' ? '（绑定未激活）' : ' (inactive binding)';
+      if (channel.live === false) text += lang === 'zh' ? '（会话当前不活跃）' : ' (session not live)';
+      if (channel.bound) text += lang === 'zh' ? '（当前绑定）' : ' (current binding)';
+      return text;
+    }
+    function Sh51QaChannelByKey(target, key) {
+      if (!key) return null;
+      const list = Sh51QaChannelList(target).all;
+      return list.find((channel) => channel.channelKey === key) || null;
+    }
+    function Sh51QaChannelOptions(draft, target) {
+      const info = Sh51QaChannelList(target);
+      const base = draft && draft.mode === 'session' ? info.sessionUsable : info.active;
+      const options = base.slice();
+      if (draft && draft.channelKey && !options.some((channel) => channel.channelKey === draft.channelKey)) {
+        const existing = info.all.find((channel) => channel.channelKey === draft.channelKey);
+        options.push(existing || { channelKey: draft.channelKey, active: false, live: null, bound: false, synthetic: true });
+      }
+      return { info, base, options, usableKeys: new Set(base.map((channel) => channel.channelKey)) };
+    }
+    function Sh51QaDraftKey(draft) {
+      if (!draft) return '';
+      const mode = SH51_QA_MODES.includes(draft.mode) ? draft.mode : '';
+      const scope = mode === 'session' ? 'channel' : (draft.scope === 'channel' ? 'channel' : 'individual');
+      return JSON.stringify([
+        draft.operation || '',
+        mode,
+        scope,
+        scope === 'channel' ? (draft.channelKey || '') : '',
+        mode === 'timed' ? (draft.expiryText || '') : '',
+      ]);
+    }
+    function Sh51QaDraftForItem(item, target) {
+      const operation = item && item.operation ? item.operation : '';
+      const mode = item && SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
+      const channels = Sh51QaChannelList(target);
+      let scope = 'individual';
+      let channelKey = '';
+      if (mode) {
+        if (item.channelKey) { scope = 'channel'; channelKey = item.channelKey; } else scope = 'individual';
+      } else if (target && target.channelKey && channels.active.some((channel) => channel.channelKey === target.channelKey)) {
+        scope = 'channel';
+        channelKey = target.channelKey;
+      }
+      if (mode === 'session') {
+        scope = 'channel';
+        if (channelKey && channels.sessionUsable.some((channel) => channel.channelKey === channelKey)) {
+          /* keep the rule's channel */
+        } else if (target && target.channelKey && channels.sessionUsable.some((channel) => channel.channelKey === target.channelKey)) {
+          channelKey = target.channelKey;
+        } else if (channels.sessionUsable.length === 1) {
+          channelKey = channels.sessionUsable[0].channelKey;
+        } else if (channels.sessionUsable.length === 0) {
+          channelKey = '';
+        } else if (channelKey && !channels.sessionUsable.some((channel) => channel.channelKey === channelKey)) {
+          channelKey = '';
+        }
+      }
+      let expiryText = '';
+      if (mode === 'timed' && Number.isFinite(item && item.expiresAtUtcMs)) expiryText = Sh51QaDateInput(item.expiresAtUtcMs);
+      return { operation, mode, expiryText, scope, channelKey: scope === 'channel' ? channelKey : '' };
+    }
+    function Sh51QaSeedDraft(items, previousOperation, target) {
+      const list = Array.isArray(items) ? items : [];
+      if (list.length === 0) return null;
+      let item = previousOperation ? list.find((entry) => entry.operation === previousOperation) : null;
+      if (!item) item = list.find((entry) => SH51_QA_MODES.includes(entry.ruleMode)) || list[0];
+      return Sh51QaDraftForItem(item, target);
+    }
+    function Sh51QaValidateDraft({ draft, items, target, nowMs }) {
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      if (!target || !target.individualId) return { ok: false, code: 'target-required' };
+      if (!draft || !Array.isArray(items)) return { ok: false, code: 'draft-missing' };
+      const item = items.find((entry) => entry && entry.operation === draft.operation) || null;
+      if (!item) return { ok: false, code: 'operation-unavailable' };
+      if (!draft.mode) return { ok: false, code: 'mode-required' };
+      if (!SH51_QA_MODES.includes(draft.mode)) return { ok: false, code: 'mode-invalid' };
+      const channels = Sh51QaChannelList(target);
+      const selected = draft.channelKey || '';
+      if (draft.mode === 'session') {
+        if (!channels.hasSession) return { ok: false, code: 'session-channel-required' };
+        if (draft.scope !== 'channel' || !selected) return { ok: false, code: 'channel-required' };
+        const channel = channels.sessionUsable.find((entry) => entry.channelKey === selected);
+        if (!channel) {
+          const any = channels.all.find((entry) => entry.channelKey === selected);
+          if (!any) return { ok: false, code: 'channel-inactive' };
+          if (!any.active) return { ok: false, code: 'channel-inactive' };
+          return { ok: false, code: 'session-channel-not-live' };
+        }
+      } else if (draft.scope === 'channel') {
+        if (!selected) return { ok: false, code: 'channel-required' };
+        if (!channels.active.some((entry) => entry.channelKey === selected)) return { ok: false, code: 'channel-inactive' };
+      }
+      const channelKey = draft.mode === 'session' || draft.scope === 'channel' ? selected : null;
+      if (draft.mode === 'timed') {
+        if (!draft.expiryText) return { ok: false, code: 'expiry-required' };
+        const expiry = Sh51QaDateInputToMs(draft.expiryText);
+        if (!Number.isFinite(expiry)) return { ok: false, code: 'expiry-invalid' };
+        if (expiry <= now) return { ok: false, code: 'expiry-past' };
+        if (expiry - now > SH51_QA_MAX_EXPIRY_MS) return { ok: false, code: 'expiry-too-long' };
+        return { ok: true, code: '', expiresAtUtcMs: expiry, channelKey };
+      }
+      return { ok: true, code: '', expiresAtUtcMs: null, channelKey };
+    }
+    function Sh51QaViewSignature(view, operation, scopeKey) {
+      if (!view || view.selectionRequired === true || !view.target) return '';
+      const item = (Array.isArray(view.items) ? view.items : []).find((entry) => entry && entry.operation === operation) || null;
+      return JSON.stringify([
+        String(scopeKey ?? ''),
+        Sh51QaViewToken(view),
+        view.target.individualId || '',
+        view.target.channelKey || '',
+        view.target.status || '',
+        operation || '',
+        item && SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '',
+        item ? (item.expiresAtUtcMs ?? null) : null,
+        item ? (item.channelKey || '') : '',
+        item ? (item.ruleId || '') : '',
+      ]);
+    }
+    function Sh51QaRuleScopeText(item, lang) {
+      if (!item || !SH51_QA_MODES.includes(item.ruleMode)) return lang === 'zh' ? '无中心规则' : 'No central rule';
+      return item.channelKey
+        ? (lang === 'zh' ? '通道级规则' : 'Channel-specific rule')
+        : (lang === 'zh' ? '个体级规则' : 'Individual-level rule');
+    }
+    function Sh51QaPreviewStale({ preview, view, draft, items, target, scopeKey, nowMs }) {
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      if (!preview || !preview.raw) return { ok: false, code: 'preview-missing', applicable: false };
+      if (preview.scopeKey !== scopeKey) return { ok: false, code: 'scope-changed', applicable: false };
+      if (!view || view.selectionRequired === true || !view.target) return { ok: false, code: 'view-unavailable', applicable: false };
+      if (!target || !target.individualId) return { ok: false, code: 'target-changed', applicable: false };
+      if (target.individualId !== preview.identity || target.status === 'archived') return { ok: false, code: 'target-changed', applicable: false };
+      if (view.target.individualId && view.target.individualId !== preview.identity) return { ok: false, code: 'target-changed', applicable: false };
+      if (!draft) return { ok: false, code: 'draft-changed', applicable: false };
+      if (Sh51QaDraftKey(draft) !== preview.draftKey) return { ok: false, code: 'draft-changed', applicable: false };
+      if (preview.viewToken !== Sh51QaViewToken(view)) return { ok: false, code: 'reload', applicable: false };
+      const item = (Array.isArray(items) ? items : []).find((entry) => entry && entry.operation === draft.operation) || null;
+      if (!item) return { ok: false, code: 'operation-changed', applicable: false };
+      if (preview.signature !== Sh51QaViewSignature(view, draft.operation, scopeKey)) return { ok: false, code: 'view-changed', applicable: false };
+      const validation = Sh51QaValidateDraft({ draft, items, target, nowMs: now });
+      if (!validation.ok) {
+        return { ok: false, code: validation.code === 'expiry-past' ? 'expiry-past' : (`draft-invalid:${validation.code}`), applicable: false };
+      }
+      const raw = preview.raw;
+      if (raw.kind !== 'set-rule' || !Array.isArray(raw.items) || raw.items.length !== 1) return { ok: false, code: 'preview-malformed', applicable: false };
+      const diff = raw.items[0];
+      if (!diff || typeof diff !== 'object' || diff.operation !== draft.operation) return { ok: false, code: 'preview-malformed', applicable: false };
+      if ((diff.channelKey || null) !== (validation.channelKey || null)) return { ok: false, code: 'preview-malformed', applicable: false };
+      if (diff.requestedMode !== draft.mode) return { ok: false, code: 'preview-malformed', applicable: false };
+      if (!raw.target || raw.target.individualId !== target.individualId) return { ok: false, code: 'preview-malformed', applicable: false };
+      if (validation.channelKey && (raw.target.channelKey || null) !== validation.channelKey) return { ok: false, code: 'preview-malformed', applicable: false };
+      if (!diff.blocked && diff.action !== 'blocked') {
+        const expectedExpiry = validation.expiresAtUtcMs ?? null;
+        if ((diff.expiresAtUtcMs ?? null) !== expectedExpiry) return { ok: false, code: 'preview-malformed', applicable: false };
+      }
+      if (!Number.isFinite(raw.expiresAtUtcMs) || raw.expiresAtUtcMs <= now) return { ok: false, code: 'preview-expired', applicable: false };
+      if (typeof raw.previewId !== 'string' || !raw.previewId || typeof raw.confirmationToken !== 'string' || !raw.confirmationToken) {
+        return { ok: false, code: 'preview-malformed', applicable: false };
+      }
+      if (diff.action === 'blocked' || diff.protected === true || diff.action === 'revoke') return { ok: true, code: 'preview-protected', applicable: false };
+      return { ok: true, code: '', applicable: true };
+    }
+    function Sh51QaPreviewStaleText(code, lang) {
+      const key = String(code || '');
+      const zh = lang === 'zh';
+      if (key === 'preview-expired') return zh ? '预览已过期，尚未写入；请重新预览后再保存并应用。' : 'The preview expired and nothing was written; preview again before saving and applying.';
+      if (key === 'reload' || key === 'view-changed') return zh ? '授权状态已重新读取或发生变化，旧预览已失效；请重新预览后再保存并应用。' : 'Authorization state was reloaded or changed; the old preview is void. Preview again before saving and applying.';
+      if (key === 'target-changed') return zh ? '目标个体或归档状态已变化，旧预览已失效；请重新预览。' : 'The target individual or its archived state changed; the old preview is void. Preview again.';
+      if (key === 'scope-changed') return zh ? '作用域（scopeKey）已变化，旧预览已失效；请重新预览。' : 'The scope (scopeKey) changed; the old preview is void. Preview again.';
+      if (key === 'draft-changed') return zh ? '设置已修改，旧预览已失效；请重新预览后再保存并应用。' : 'Settings changed; the old preview is void. Preview again before saving and applying.';
+      if (key === 'expiry-past') return zh ? '限时截止时间已过，旧预览已失效；请选择未来时间并重新预览。' : 'The expiry time has passed; the old preview is void. Choose a future time and preview again.';
+      if (key === 'operation-changed') return zh ? '所选操作已变化，旧预览已失效；请重新预览。' : 'The selected operation changed; the old preview is void. Preview again.';
+      if (key === 'view-unavailable') return zh ? '授权状态当前不可读取，旧预览已作废；请重新读取后再预览。' : 'Authorization state is unavailable; the old preview is void. Reload, then preview again.';
+      if (key === 'preview-malformed') return zh ? '预览返回与当前选择不一致，已作废；请重新预览。' : 'The preview does not match the current selection and was voided; preview again.';
+      if (key.startsWith('draft-invalid:')) {
+        const inner = Sh51QaCodeText(key.slice('draft-invalid:'.length), lang);
+        return zh ? `当前设置不再有效${inner ? `（${inner}）` : ''}；旧预览已失效，请修正后重新预览。` : `The current settings are no longer valid${inner ? ` (${inner})` : ''}; the old preview is void. Fix and preview again.`;
+      }
+      return zh ? '旧预览已失效；请重新预览后再保存并应用。' : 'The old preview is void; preview again before saving and applying.';
+    }
+    function Sh51QaReadbackRule(view, pending) {
+      const rules = view && Array.isArray(view.rules) ? view.rules : [];
+      if (!pending || !pending.operation) return null;
+      const channelKey = pending.channelKey || null;
+      return rules.find((rule) => rule && !rule.revokedAt && rule.operation === pending.operation
+        && (rule.channelKey ?? null) === channelKey && rule.mode === pending.mode
+        && (pending.mode !== 'timed' || (rule.expiresAtUtcMs ?? null) === (pending.expiresAtUtcMs ?? null))) || null;
+    }
+    function Sh51QaApplyUnknown(code, result) {
+      if (result && result.persisted === false) return false;
+      const key = String(code || '');
+      if (key === 'preview-not-found') return true;
+      return !SH51_QA_NO_WRITE_CODES.includes(key);
+    }
+    function Sh51QaRuleSummary(items, lang) {
+      const list = Array.isArray(items) ? items : [];
+      if (list.length === 0) return null;
+      const rows = list.map((item) => {
+        const label = Sh51QaText(lang, item && item.label) || (item && item.operation) || '';
+        const mode = item && SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
+        return {
+          operation: item && item.operation ? item.operation : '',
+          label,
+          short: Sh51QaShortLabel(label) || label,
+          mode,
+          modeLabel: mode ? Sh51QaSummaryModeLabel(mode, lang) : '',
+          configured: !!mode,
+          scope: mode ? (item.channelKey ? 'channel' : 'individual') : 'none',
+          support: item && item.support ? item.support : 'unknown',
+        };
+      });
+      const configured = rows.filter((row) => row.configured);
+      const modes = [...new Set(configured.map((row) => row.mode))];
+      const total = rows.length;
+      const hasHost = rows.some((row) => row.support === 'host-approval-required');
+      const hasModule = rows.some((row) => row.support === 'module-gated');
+      const hasPartial = rows.some((row) => row.support === 'local-partial');
+      const hasMissing = rows.some((row) => row.support === 'not-implemented');
+      let state = 'unconfigured';
+      let badge = '';
+      let tone = 'neutral';
+      let detail = '';
+      let shortDetail = '';
+      let tinyDetail = '';
+      if (configured.length === 0) {
+        state = 'unconfigured';
+        badge = lang === 'zh' ? '未配置' : 'Not configured';
+        tone = 'neutral';
+        detail = lang === 'zh' ? '沿用模块授权（无中心规则）' : 'Module authorization applies (no central rule)';
+        shortDetail = detail;
+        tinyDetail = lang === 'zh' ? '沿用模块授权' : 'Module authorization applies';
+      } else if (configured.length === total && modes.length === 1) {
+        state = 'uniform';
+        badge = Sh51QaSummaryModeLabel(modes[0], lang);
+        tone = modes[0] === 'forbid' ? 'error' : (modes[0] === 'ask' ? 'warn' : 'brand');
+        detail = lang === 'zh' ? `全部 ${total} 项` : `All ${total} item(s)`;
+        shortDetail = detail;
+        tinyDetail = detail;
+      } else {
+        state = 'mixed';
+        badge = lang === 'zh' ? '自定义' : 'Custom';
+        tone = 'brand';
+        const segments = configured.map((row) => `${row.short} · ${row.modeLabel}`);
+        const missing = total - configured.length;
+        const tail = missing > 0 ? (lang === 'zh' ? `其余 ${missing} 项未配置` : `${missing} more not configured`) : '';
+        detail = segments.concat(tail ? [tail] : []).join(' / ');
+        shortDetail = segments.slice(0, 3).join(' / ') + (segments.length > 3 ? ` +${segments.length - 3}` : '') + (tail ? ` / ${tail}` : '');
+        const rest = Math.max(0, segments.length - 2) + missing;
+        tinyDetail = segments.slice(0, 2).join(' / ') + (rest > 0 ? ` +${rest}` : '');
+      }
+      return { state, badge, tone, detail, shortDetail, tinyDetail, rows, configuredCount: configured.length, total, modes, hasHost, hasModule, hasPartial, hasMissing };
+    }
+    function Sh51QaClaimOpen(instanceId) {
+      for (const [id, entry] of SH51_QA_EDITORS) {
+        if (id === instanceId) continue;
+        if (typeof entry.isBusyOrDirty === 'function' && entry.isBusyOrDirty()) return false;
+      }
+      for (const [id, entry] of SH51_QA_EDITORS) {
+        if (id === instanceId) continue;
+        try { if (typeof entry.closeIfClean === 'function') entry.closeIfClean(); } catch { /* another editor closing is best effort */ }
+      }
+      return true;
+    }
+    function Sh51QaRunAction(requestAction, action) {
+      if (typeof action !== 'function') return;
+      if (typeof requestAction === 'function') {
+        try {
+          const result = requestAction(action);
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch { /* the root guard owns failure reporting */ }
+        return;
+      }
+      try { action(); } catch { /* navigation errors belong to the owner */ }
+    }
+    function Sh51QaFocusNode(ref) {
+      const node = ref && ref.current;
+      if (!node) return;
+      let target = node;
+      if (typeof node.focus !== 'function' || (node.tagName && !['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(String(node.tagName).toUpperCase()) && !node.hasAttribute('tabindex'))) {
+        target = typeof node.querySelector === 'function' ? node.querySelector('button:not([disabled]),select:not([disabled]),input:not([disabled]),[tabindex]') : null;
+      }
+      if (target && typeof target.focus === 'function') { try { target.focus(); } catch { /* focus is best effort */ } }
+    }
+
+    function Sh51QaController(props) {
+      const { card, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction, scopeKey, surface, onRefresh, onOpenModule, onNeedTarget } = props;
+      const lang = props.lang === 'zh' ? 'zh' : 'en';
+      const L = (zh, en) => (lang === 'zh' ? zh : en);
+      const instanceSeqRef = React.useRef(null);
+      if (instanceSeqRef.current === null) { SH51_QA_INSTANCE_SEQ.value += 1; instanceSeqRef.current = SH51_QA_INSTANCE_SEQ.value; }
+      const useIdResult = typeof React.useId === 'function' ? React.useId() : `fallback-${instanceSeqRef.current}`;
+      const instanceId = `${String(useIdResult)}:${instanceSeqRef.current}`;
+      const domId = `sh51qa-${instanceSeqRef.current}-${String(useIdResult).replace(/[^A-Za-z0-9_-]/g, '')}`;
+      const editorId = `${domId}-editor`;
+      const editorTitleId = `${domId}-editor-title`;
+      const hintId = `${domId}-hint`;
+
+      const wrappedAuth = !!(auth && typeof auth === 'object' && !Array.isArray(auth)
+        && Object.prototype.hasOwnProperty.call(auth, 'view')
+        && !Object.prototype.hasOwnProperty.call(auth, 'items')
+        && !Object.prototype.hasOwnProperty.call(auth, 'target'));
+      const rawAuthView = wrappedAuth ? (auth.view || null) : (auth || null);
+      const viewCandidate = rawAuthView && typeof rawAuthView === 'object' && rawAuthView.ok !== false ? rawAuthView : null;
+      const hookLoading = wrappedAuth && auth.loading === true;
+      const loading = authLoading === true || hookLoading;
+      const propError = Sh51QaErrorText(authError, '');
+      const hookError = wrappedAuth ? Sh51QaErrorText(auth.error, '') : '';
+      const viewError = !viewCandidate && rawAuthView && typeof rawAuthView === 'object' && rawAuthView.code ? String(rawAuthView.code) : '';
+      const error = propError || hookError || viewError;
+      const targetRequiredProp = wrappedAuth && auth.targetRequired === true;
+      const hookTargetKey = wrappedAuth && typeof auth.targetKey === 'string' ? auth.targetKey : '';
+      const reloadFn = typeof reloadAuth === 'function' ? reloadAuth : (wrappedAuth && typeof auth.reload === 'function' ? auth.reload : null);
+      const callable = typeof call === 'function';
+
+      const stickyRef = React.useRef(null);
+      const sticky = stickyRef.current;
+      const stickyMatches = !!sticky && (!hookTargetKey || !sticky.requestKey || sticky.requestKey === hookTargetKey);
+      const stickyUsable = !!sticky && stickyMatches && !viewCandidate && (loading || !!error);
+      const view = viewCandidate || (stickyUsable ? sticky.view : null);
+      const selectionRequired = !!view && (view.selectionRequired === true || !view.target || !view.target.individualId);
+      const targetRequired = targetRequiredProp || selectionRequired;
+      const awaiting = !view && !loading && !error && !targetRequired;
+      const target = !selectionRequired && view && view.target ? view.target : null;
+      const identity = target && typeof target.individualId === 'string' ? target.individualId : '';
+      const archived = !!(target && target.status === 'archived');
+      const viewToken = view ? Sh51QaViewToken(view) : '';
+      const items = Sh51QaModuleItems(view, card);
+      const hasItems = items.length > 0;
+      const hasView = !!view && !selectionRequired;
+      const ready = !!viewCandidate && !loading && !error && !targetRequired;
+      const canEdit = callable && ready && !!target && !archived && hasItems;
+      const moduleName = Sh51QaText(lang, card && card.name) || L('模块', 'Module');
+      const targetName = target ? (Sh51QaText(lang, target.label) || L('未命名个体', 'Unnamed individual')) : '';
+      const targetShort = target && target.individualId ? String(target.individualId).slice(-6) : '';
+      const targetChannels = target ? Sh51QaChannelList(target) : null;
+      const targetChannel = target && target.channelKey ? (targetChannels.all.find((channel) => channel.channelKey === target.channelKey) || null) : null;
+      const targetChannelText = targetChannel ? Sh51QaChannelText(targetChannel, lang) : (target && target.channelKey ? String(target.channelKey) : '');
+      const pauseGlobal = !!(view && view.pause && view.pause.global && view.pause.global.active === true);
+      const pauseIndividual = !!(view && view.pause && view.pause.individual && view.pause.individual.active === true);
+      const pauseActive = pauseGlobal || pauseIndividual;
+      const hostNote = view && view.hostApproval && view.hostApproval.note ? Sh51QaText(lang, view.hostApproval.note) : '';
+      const summary = Sh51QaRuleSummary(items, lang);
+      const reloadAvailable = typeof reloadFn === 'function';
+      const hasTargetEntry = typeof onNeedTarget === 'function' || typeof onOpenModule === 'function';
+      const moduleEntryAvailable = typeof onOpenModule === 'function';
+
+      const [editorOpen, setEditorOpen] = React.useState(false);
+      const [draft, setDraft] = React.useState(null);
+      const [baseline, setBaseline] = React.useState(null);
+      const [preview, setPreview] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [notice, setNotice] = React.useState(null);
+      const [staleNote, setStaleNote] = React.useState('');
+      const [confirmClose, setConfirmClose] = React.useState(false);
+      const [pendingReadback, setPendingReadback] = React.useState(null);
+
+      const openRef = React.useRef(editorOpen);
+      const busyRef = React.useRef(false);
+      const dirtyRef = React.useRef(false);
+      const draftRef = React.useRef(draft);
+      const baselineRef = React.useRef(baseline);
+      const previewRef = React.useRef(preview);
+      const itemsRef = React.useRef(items);
+      const targetRef = React.useRef(target);
+      const viewRef = React.useRef(view);
+      const rawViewRef = React.useRef(viewCandidate);
+      const scopeKeyRef = React.useRef(scopeKey);
+      const loadingRef = React.useRef(loading);
+      const errorRef = React.useRef(error);
+      const callableRef = React.useRef(callable);
+      const callRef = React.useRef(call);
+      const langRef = React.useRef(lang);
+      const reloadRef = React.useRef(reloadFn);
+      const refreshOuterRef = React.useRef(typeof onRefresh === 'function' ? onRefresh : null);
+      const registerRef = React.useRef(registerEditorGuard);
+      const requestActionRef = React.useRef(requestAction);
+      const onOpenModuleRef = React.useRef(onOpenModule);
+      const onNeedTargetRef = React.useRef(onNeedTarget);
+      const epochRef = React.useRef(0);
+      const previewSeqRef = React.useRef(0);
+      const mountedRef = React.useRef(true);
+      const previewPromiseRef = React.useRef(null);
+      const applyPromiseRef = React.useRef(null);
+      const pendingReadbackRef = React.useRef(null);
+      const noticeRef = React.useRef(notice);
+      const noticeSeqRef = React.useRef(0);
+      const lastOperationRef = React.useRef('');
+      const returnFocusRef = React.useRef(false);
+      const triggerRef = React.useRef(null);
+      const editorRef = React.useRef(null);
+      const keepBtnRef = React.useRef(null);
+      const wasOpenRef = React.useRef(false);
+      const prevConfirmRef = React.useRef(false);
+      const resetKeyRef = React.useRef(null);
+      const guardRef = React.useRef(null);
+
+      openRef.current = editorOpen;
+      draftRef.current = draft;
+      baselineRef.current = baseline;
+      previewRef.current = preview;
+      itemsRef.current = items;
+      targetRef.current = target;
+      viewRef.current = view;
+      rawViewRef.current = viewCandidate;
+      scopeKeyRef.current = scopeKey;
+      loadingRef.current = loading;
+      errorRef.current = error;
+      callableRef.current = callable;
+      callRef.current = call;
+      langRef.current = lang;
+      reloadRef.current = reloadFn;
+      refreshOuterRef.current = typeof onRefresh === 'function' ? onRefresh : null;
+      registerRef.current = registerEditorGuard;
+      requestActionRef.current = requestAction;
+      onOpenModuleRef.current = onOpenModule;
+      onNeedTargetRef.current = onNeedTarget;
+      noticeRef.current = notice;
+
+      const draftKey = draft ? Sh51QaDraftKey(draft) : '';
+      const draftModified = !!draft && baseline !== null && draftKey !== baseline;
+      const previewState = preview
+        ? Sh51QaPreviewStale({ preview, view, draft, items, target, scopeKey, nowMs: Date.now() })
+        : { ok: false, code: 'preview-missing', applicable: false };
+      const previewPending = !!(preview && previewState.ok);
+      const dirty = editorOpen && (draftModified || previewPending);
+      dirtyRef.current = dirty;
+      const draftValidation = draft && ready
+        ? Sh51QaValidateDraft({ draft, items, target, nowMs: Date.now() })
+        : { ok: false, code: draft ? (draft.mode ? 'view-error' : 'mode-required') : 'mode-required' };
+      const draftProblem = !draft ? ''
+        : (!draft.mode ? Sh51QaCodeText('mode-required', lang)
+          : (!ready ? '' : (draftValidation.ok ? '' : (Sh51QaCodeText(draftValidation.code, lang) || draftValidation.code))));
+      const itemForDraft = draft ? (items.find((entry) => entry && entry.operation === draft.operation) || null) : null;
+      const channelsInfo = target ? Sh51QaChannelList(target) : { all: [], active: [], sessionUsable: [], hasActive: false, hasSession: false, boundKey: '' };
+      const previewRawItem = preview && preview.raw && Array.isArray(preview.raw.items) ? preview.raw.items[0] : null;
+      const previewAction = previewRawItem ? previewRawItem.action : '';
+      const previewUsable = !!(preview && previewState.ok);
+      const previewApplicable = previewUsable && previewState.applicable !== false;
+      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && editorOpen;
+      const canApplyPreview = callable && ready && !!target && !archived && hasItems && previewApplicable && previewAction !== 'none'
+        && !(previewRawItem && previewRawItem.protected === true) && !busy && editorOpen;
+      const editorVisible = editorOpen && hasItems && hasView && !!target && !selectionRequired;
+      const triggerVisible = editorVisible || canEdit || (hasView && hasItems && !!target && !archived);
+      const showTargetEntry = targetRequired && hasTargetEntry;
+      const targetEntryLabel = typeof onNeedTarget === 'function'
+        ? L('选择个体/查看对象', 'Choose individual/view')
+        : L('打开总控台', 'Open control centre');
+
+      if (!guardRef.current) {
+        guardRef.current = {
+          isDirty: () => dirtyRef.current,
+          saveAndLeave: () => (typeof saveAndLeave === 'function' ? saveAndLeave() : Promise.resolve({ ok: false, stay: true, reason: '' })),
+          discard: () => { if (typeof discard === 'function') discard(); },
+        };
+      }
+
+      function nextNoticeId() {
+        noticeSeqRef.current += 1;
+        return noticeSeqRef.current;
+      }
+      function setNoticeNow(tone, text, code, id) {
+        setNotice({ id: id || nextNoticeId(), tone, text, ...(code ? { code } : {}) });
+      }
+      function releaseOwnGuard() {
+        if (SH51_QA_GUARD.owner !== instanceId) return;
+        SH51_QA_GUARD.owner = null;
+        const reg = registerRef.current;
+        if (typeof reg === 'function') { try { reg(null); } catch { /* the root may be unmounting */ } }
+      }
+      function markCleanForLeave() {
+        dirtyRef.current = false;
+        SH51_QA_EDITORS.delete(instanceId);
+        releaseOwnGuard();
+      }
+      function invalidatePreview(code) {
+        previewRef.current = null;
+        setPreview(null);
+        setStaleNote(Sh51QaPreviewStaleText(code, langRef.current));
+      }
+      function closeEditor(returnFocus) {
+        returnFocusRef.current = returnFocus === true;
+        openRef.current = false;
+        dirtyRef.current = false;
+        SH51_QA_EDITORS.delete(instanceId);
+        releaseOwnGuard();
+        draftRef.current = null;
+        baselineRef.current = null;
+        previewRef.current = null;
+        setEditorOpen(false);
+        setDraft(null);
+        setBaseline(null);
+        setPreview(null);
+        setConfirmClose(false);
+        setStaleNote('');
+      }
+      function discard(options) {
+        const returnFocus = !!(options && options.returnFocus === true);
+        epochRef.current += 1;
+        previewSeqRef.current += 1;
+        busyRef.current = false;
+        setBusy(false);
+        previewPromiseRef.current = null;
+        applyPromiseRef.current = null;
+        pendingReadbackRef.current = null;
+        markCleanForLeave();
+        openRef.current = false;
+        returnFocusRef.current = returnFocus;
+        draftRef.current = null;
+        baselineRef.current = null;
+        previewRef.current = null;
+        setEditorOpen(false);
+        setDraft(null);
+        setBaseline(null);
+        setPreview(null);
+        setConfirmClose(false);
+        setStaleNote('');
+        setNotice(null);
+        setPendingReadback(null);
+      }
+      function applyDraftChange(next, staleText) {
+        if (!next) return;
+        draftRef.current = next;
+        setDraft(next);
+        if (previewRef.current) {
+          previewRef.current = null;
+          setPreview(null);
+          setStaleNote(staleText || L('已修改设置，旧预览已失效；请重新预览后再保存并应用。', 'Settings changed; the old preview is void. Preview again before saving and applying.'));
+        }
+        setNotice(null);
+        setConfirmClose(false);
+      }
+      function openNow() {
+        if (!mountedRef.current) return false;
+        const viewNow = viewRef.current;
+        const targetNow = targetRef.current;
+        const itemsNow = itemsRef.current;
+        if (!viewNow || !targetNow || !itemsNow.length || targetNow.status === 'archived'
+          || !callableRef.current || loadingRef.current || errorRef.current) return false;
+        if (!Sh51QaClaimOpen(instanceId)) {
+          setNoticeNow('warn', L('另一个权限编辑器有未保存的更改；请先保存或放弃它，再打开这里。', 'Another permission editor has unsaved changes; save or discard it before opening this one.'));
+          return false;
+        }
+        const seed = Sh51QaSeedDraft(itemsNow, lastOperationRef.current, targetNow);
+        if (seed) {
+          const key = Sh51QaDraftKey(seed);
+          draftRef.current = seed;
+          baselineRef.current = key;
+          setDraft(seed);
+          setBaseline(key);
+        }
+        setNotice(null);
+        setStaleNote('');
+        setConfirmClose(false);
+        openRef.current = true;
+        returnFocusRef.current = false;
+        setEditorOpen(true);
+        return true;
+      }
+      function requestClose() {
+        if (busyRef.current) return;
+        if (dirtyRef.current) { setConfirmClose(true); return; }
+        closeEditor(true);
+      }
+      function toggleEditor() {
+        if (busyRef.current) return;
+        if (openRef.current) { requestClose(); return; }
+        Sh51QaRunAction(requestActionRef.current, () => { openNow(); });
+      }
+      function keepEditing() {
+        setConfirmClose(false);
+      }
+      function cancelPreview() {
+        if (busyRef.current) return;
+        previewRef.current = null;
+        setPreview(null);
+        setStaleNote('');
+        setConfirmClose(false);
+        setNoticeNow('info', L('已取消预览，未写入任何更改。', 'Preview cancelled; nothing was written.'));
+      }
+      function refreshAuth() {
+        if (busyRef.current || loadingRef.current) return;
+        const reload = reloadRef.current;
+        if (typeof reload !== 'function') return;
+        try {
+          const result = reload();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch { /* the hook reports its own error */ }
+      }
+      function goModule(id) {
+        const fn = onOpenModuleRef.current;
+        if (typeof fn !== 'function') return;
+        Sh51QaRunAction(requestActionRef.current, () => { fn(id); });
+      }
+      function needTarget() {
+        const need = onNeedTargetRef.current;
+        if (typeof need === 'function') {
+          Sh51QaRunAction(requestActionRef.current, () => { need(); });
+          return;
+        }
+        goModule('console');
+      }
+      function changeOperation(operation) {
+        if (busyRef.current) return;
+        const item = itemsRef.current.find((entry) => entry && entry.operation === operation);
+        if (!item) return;
+        lastOperationRef.current = operation;
+        applyDraftChange(Sh51QaDraftForItem(item, targetRef.current));
+      }
+      function changeMode(mode) {
+        if (busyRef.current) return;
+        const current = draftRef.current;
+        if (!current) return;
+        const next = { ...current, mode };
+        if (mode === 'session') {
+          next.scope = 'channel';
+          const info = Sh51QaChannelList(targetRef.current);
+          if (!next.channelKey || !info.sessionUsable.some((channel) => channel.channelKey === next.channelKey)) {
+            const bound = targetRef.current && targetRef.current.channelKey;
+            if (bound && info.sessionUsable.some((channel) => channel.channelKey === bound)) next.channelKey = bound;
+            else if (info.sessionUsable.length === 1) next.channelKey = info.sessionUsable[0].channelKey;
+            else next.channelKey = '';
+          }
+        } else if (!next.scope) {
+          next.scope = 'individual';
+        }
+        applyDraftChange(next);
+      }
+      function changeScope(scope) {
+        if (busyRef.current) return;
+        const current = draftRef.current;
+        if (!current) return;
+        if (current.mode === 'session' && scope !== 'channel') return;
+        let channelKey = scope === 'channel' ? (current.channelKey || '') : '';
+        if (scope === 'channel') {
+          const info = Sh51QaChannelList(targetRef.current);
+          const base = current.mode === 'session' ? info.sessionUsable : info.active;
+          if (!channelKey || !base.some((channel) => channel.channelKey === channelKey)) {
+            const bound = targetRef.current && targetRef.current.channelKey;
+            if (bound && base.some((channel) => channel.channelKey === bound)) channelKey = bound;
+            else if (base.length === 1) channelKey = base[0].channelKey;
+            else channelKey = '';
+          }
+        }
+        applyDraftChange({ ...current, scope, channelKey });
+      }
+      function changeChannel(channelKey) {
+        if (busyRef.current) return;
+        const current = draftRef.current;
+        if (!current) return;
+        const info = Sh51QaChannelList(targetRef.current);
+        const base = current.mode === 'session' ? info.sessionUsable : info.active;
+        if (channelKey && !base.some((channel) => channel.channelKey === channelKey)) return;
+        applyDraftChange({ ...current, scope: 'channel', channelKey });
+      }
+      function changeExpiry(expiryText) {
+        if (busyRef.current) return;
+        const current = draftRef.current;
+        if (!current) return;
+        applyDraftChange({ ...current, expiryText: typeof expiryText === 'string' ? expiryText : '' });
+      }
+      function runPreview() {
+        if (busyRef.current) return Promise.resolve({ ok: false, code: 'busy' });
+        const targetNow = targetRef.current;
+        const itemsNow = itemsRef.current;
+        const draftNow = draftRef.current;
+        const viewNow = viewRef.current;
+        if (!callableRef.current) { setNoticeNow('error', L('授权接口不可用，无法预览。', 'The authorization interface is unavailable; cannot preview.')); return Promise.resolve({ ok: false, code: 'call-unavailable' }); }
+        if (loadingRef.current) { setNoticeNow('info', L('授权状态正在重新读取，请稍候再预览。', 'Authorization state is being reloaded; wait before previewing.')); return Promise.resolve({ ok: false, code: 'loading' }); }
+        if (errorRef.current) { setNoticeNow('error', L('授权状态读取失败，无法预览。', 'Authorization state failed to load; cannot preview.'), errorRef.current); return Promise.resolve({ ok: false, code: 'view-error' }); }
+        if (!viewNow || !targetNow) { setNoticeNow('error', Sh51QaCodeText('target-required', lang)); return Promise.resolve({ ok: false, code: 'target-required' }); }
+        if (targetNow.status === 'archived') { setNoticeNow('error', Sh51QaCodeText('individual-archived', lang), 'individual-archived'); return Promise.resolve({ ok: false, code: 'individual-archived' }); }
+        if (!draftNow || !itemsNow.length) { setNoticeNow('error', L('请选择要设置的操作与模式。', 'Choose an operation and a mode.')); return Promise.resolve({ ok: false, code: 'draft-missing' }); }
+        const validation = Sh51QaValidateDraft({ draft: draftNow, items: itemsNow, target: targetNow, nowMs: Date.now() });
+        if (!validation.ok) {
+          previewRef.current = null;
+          setPreview(null);
+          setStaleNote('');
+          setNoticeNow('error', Sh51QaCodeText(validation.code, lang) || validation.code, validation.code);
+          return Promise.resolve({ ok: false, code: validation.code });
+        }
+        const currentDraftKey = Sh51QaDraftKey(draftNow);
+        const currentViewToken = Sh51QaViewToken(viewNow);
+        const currentSignature = Sh51QaViewSignature(viewNow, draftNow.operation, scopeKeyRef.current);
+        const identityNow = targetNow.individualId;
+        const payload = { kind: 'set-rule', individualId: identityNow, operation: draftNow.operation, mode: draftNow.mode };
+        if (draftNow.mode === 'timed' && validation.expiresAtUtcMs !== null) payload.expiresAtUtcMs = validation.expiresAtUtcMs;
+        if (validation.channelKey) payload.channelKey = validation.channelKey;
+        const mine = epochRef.current;
+        const seq = ++previewSeqRef.current;
+        const noticeId = nextNoticeId();
+        pendingReadbackRef.current = null;
+        setPendingReadback(null);
+        setStaleNote('');
+        setConfirmClose(false);
+        busyRef.current = true;
+        setBusy(true);
+        setNotice({ id: noticeId, tone: 'info', text: L('正在生成预览…', 'Generating the preview…') });
+        const job = (async () => {
+          let result = null;
+          let failure = null;
+          try { result = await callRef.current('authorization.preview', payload); } catch (err) { failure = err; }
+          if (!mountedRef.current || epochRef.current !== mine || seq !== previewSeqRef.current) return { ok: false, code: 'stale' };
+          if (failure) {
+            const code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'authorization-preview-failed';
+            const detail = Sh51QaErrorText(failure, code);
+            previewRef.current = null;
+            setPreview(null);
+            const explain = Sh51QaCodeText(code, lang);
+            setNotice({ id: noticeId, tone: 'error', code, text: L(`预览失败（${code}）：${explain || detail}。未写入任何更改，你的输入已保留。`, `Preview failed (${code}): ${explain || detail}. Nothing was written; your input is kept.`) });
+            return { ok: false, code };
+          }
+          if (!result || result.ok !== true) {
+            const code = (result && result.code) || 'authorization-preview-failed';
+            const detail = result && result.message ? Sh51QaText(lang, result.message) : '';
+            previewRef.current = null;
+            setPreview(null);
+            const explain = Sh51QaCodeText(code, lang);
+            setNotice({ id: noticeId, tone: 'error', code, text: L(`预览失败（${code}）${explain ? `：${explain}` : ''}${detail ? ` · ${detail}` : ''}。未写入任何更改，你的输入已保留。`, `Preview failed (${code})${explain ? `: ${explain}` : ''}${detail ? ` · ${detail}` : ''}. Nothing was written; your input is kept.`) });
+            return { ok: false, code };
+          }
+          const draftAfter = draftRef.current;
+          if (!draftAfter || Sh51QaDraftKey(draftAfter) !== currentDraftKey
+            || Sh51QaViewToken(viewRef.current) !== currentViewToken
+            || Sh51QaViewSignature(viewRef.current, draftNow.operation, scopeKeyRef.current) !== currentSignature
+            || !targetRef.current || targetRef.current.individualId !== identityNow) {
+            previewRef.current = null;
+            setPreview(null);
+            setNotice({ id: noticeId, tone: 'warn', text: L('预览返回时设置或授权状态已变化，未展示旧预览；请重新预览。', 'Settings or authorization state changed while the preview was being prepared; the old preview was not shown. Preview again.') });
+            return { ok: false, code: 'context-changed' };
+          }
+          const meta = {
+            raw: result,
+            operation: draftNow.operation,
+            mode: draftNow.mode,
+            expiresAtUtcMs: validation.expiresAtUtcMs ?? null,
+            channelKey: validation.channelKey || null,
+            draftKey: currentDraftKey,
+            signature: currentSignature,
+            viewToken: currentViewToken,
+            scopeKey: scopeKeyRef.current,
+            identity: identityNow,
+            action: result.items && result.items[0] ? result.items[0].action : '',
+            createdAt: Date.now(),
+          };
+          const check = Sh51QaPreviewStale({ preview: meta, view: viewRef.current, draft: draftRef.current, items: itemsRef.current, target: targetRef.current, scopeKey: scopeKeyRef.current, nowMs: Date.now() });
+          if (!check.ok) {
+            previewRef.current = null;
+            setPreview(null);
+            setNotice({ id: noticeId, tone: 'error', code: 'preview-malformed', text: L(`预览返回与当前选择不一致（${check.code || 'preview-malformed'}）；未展示确认，未写入任何更改。`, `The preview does not match the current selection (${check.code || 'preview-malformed'}); no confirmation was shown and nothing was written.`) });
+            return { ok: false, code: 'preview-malformed' };
+          }
+          previewRef.current = meta;
+          setPreview(meta);
+          const diff = result.items[0];
+          const before = Sh51QaModeLabel(diff.before, lang);
+          const after = Sh51QaModeLabel(diff.after, lang);
+          setNotice({ id: noticeId, tone: 'info', text: L(`预览已生成：${Sh51QaText(lang, diff.label) || diff.operation} ${before} → ${after}（${Sh51QaActionLabel(diff.action, lang)}）。尚未写入；请查看差异，确认后点击「保存并应用」。`, `Preview ready: ${Sh51QaText(lang, diff.label) || diff.operation} ${before} → ${after} (${Sh51QaActionLabel(diff.action, lang)}). Not written yet; review the diff and click “Save and apply” to confirm.`) });
+          return { ok: true };
+        })();
+        previewPromiseRef.current = job;
+        return job.finally(() => {
+          if (previewPromiseRef.current === job) previewPromiseRef.current = null;
+          if (epochRef.current === mine && seq === previewSeqRef.current && mountedRef.current) { busyRef.current = false; setBusy(false); }
+        });
+      }
+      function runApply(options) {
+        const opts = options || {};
+        if (busyRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('正在处理中，请稍候。', 'A request is already running.') });
+        const draftNow = draftRef.current;
+        const itemsNow = itemsRef.current;
+        const targetNow = targetRef.current;
+        const viewNow = viewRef.current;
+        const previewNow = previewRef.current;
+        if (!callableRef.current || !draftNow || !targetNow || !viewNow) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态尚不可用，无法保存。', 'Authorization state is not available; cannot save.') });
+        if (loadingRef.current || errorRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态正在读取或读取失败，请稍后再试。', 'Authorization state is loading or failed; try again later.') });
+        const stale = previewNow
+          ? Sh51QaPreviewStale({ preview: previewNow, view: viewNow, draft: draftNow, items: itemsNow, target: targetNow, scopeKey: scopeKeyRef.current, nowMs: Date.now() })
+          : { ok: false, code: 'preview-missing', applicable: false };
+        if (!stale.ok) {
+          if (previewNow) invalidatePreview(stale.code);
+          return Promise.resolve({ ok: false, stay: true, reason: L('当前没有有效预览；请先点击「预览差异」，确认差异后再保存并应用。', 'There is no valid preview; click “Preview diff” first and save/apply after reviewing it.') });
+        }
+        if (stale.applicable === false) {
+          setNoticeNow('error', L('该预览受保护或不会写入；请重新预览或取消。', 'This preview is protected and would not be written; preview again or cancel.'), 'preview-protected');
+          return Promise.resolve({ ok: false, stay: true, reason: L('该预览不会写入任何更改。', 'This preview would not write any change.') });
+        }
+        const raw = previewNow.raw;
+        const item = raw && Array.isArray(raw.items) ? raw.items[0] : null;
+        if (!item) {
+          invalidatePreview('preview-malformed');
+          return Promise.resolve({ ok: false, stay: true, reason: L('预览不完整，请重新预览。', 'The preview is incomplete; preview again.') });
+        }
+        if (item.action === 'none') {
+          previewRef.current = null;
+          setPreview(null);
+          setStaleNote('');
+          setConfirmClose(false);
+          const key = Sh51QaDraftKey(draftNow);
+          baselineRef.current = key;
+          setBaseline(key);
+          if (opts.fromSaveAndLeave === true) { closeEditor(false); markCleanForLeave(); } else releaseOwnGuard();
+          setNoticeNow('info', L('当前预览与现有规则相同，无需写入；未发生更改。', 'The preview matches the existing rule; nothing was written.'));
+          return Promise.resolve({ ok: true, noop: true, stay: false });
+        }
+        const mine = epochRef.current;
+        const noticeId = nextNoticeId();
+        busyRef.current = true;
+        setBusy(true);
+        pendingReadbackRef.current = null;
+        setPendingReadback(null);
+        setStaleNote('');
+        setConfirmClose(false);
+        setNotice({ id: noticeId, tone: 'info', text: L('正在应用预览并核对结果…', 'Applying the preview and verifying…') });
+        const expectations = {
+          operation: previewNow.operation, mode: previewNow.mode, expiresAtUtcMs: previewNow.expiresAtUtcMs ?? null,
+          channelKey: previewNow.channelKey || null, action: item.action, identity: previewNow.identity,
+          draftKey: Sh51QaDraftKey(draftNow), noticeId,
+        };
+        const job = (async () => {
+          let result = null;
+          let failure = null;
+          try {
+            result = await callRef.current('authorization.apply', { previewId: raw.previewId, confirmationToken: raw.confirmationToken, confirm: true });
+          } catch (err) { failure = err; }
+          if (!mountedRef.current || epochRef.current !== mine) {
+            return { ok: false, stay: true, reason: L('目标或作用域已变化，结果不再适用于当前编辑。', 'The target or scope changed; the result no longer applies to this editor.') };
+          }
+          const expectsChange = expectations.action !== 'none';
+          if (!failure && result && result.ok === true) {
+            const changed = result.changed === true;
+            const idempotent = result.idempotent === true;
+            if (changed || idempotent || !expectsChange) {
+              const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
+              const skippedItems = Array.isArray(result.skipped) ? result.skipped : [];
+              const skippedCount = skippedItems.length;
+              const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
+              previewRef.current = null;
+              setPreview(null);
+              setStaleNote('');
+              setConfirmClose(false);
+              baselineRef.current = expectations.draftKey;
+              setBaseline(expectations.draftKey);
+              releaseOwnGuard();
+              const close = opts.fromSaveAndLeave === true || (surface === 'card');
+              if (close) closeEditor(opts.fromSaveAndLeave === true ? false : true);
+              const skipNote = skippedCount > 0
+                ? L(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`)
+                : '';
+              setNotice({
+                id: noticeId, tone: 'info',
+                text: idempotent
+                  ? L(`服务端表示该预览此前已应用（幂等）；正在回读核对（revision ${result.revision ?? '—'}）。`, `The server reports this preview was already applied (idempotent); verifying by readback (revision ${result.revision ?? '—'}).`)
+                  : L(`已应用（服务端确认）：applied ${appliedCount}${skipNote}，revision ${result.revision ?? '—'}。正在回读核对…`, `Applied (server-confirmed): applied ${appliedCount}${skipNote}, revision ${result.revision ?? '—'}. Verifying by readback…`),
+              });
+              const reload = reloadRef.current;
+              const oldView = rawViewRef.current;
+              let reloaded = false;
+              if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
+              if (!mountedRef.current || epochRef.current !== mine) return { ok: true, stay: false };
+              const outer = refreshOuterRef.current;
+              if (typeof outer === 'function') {
+                try { const r = outer(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch { /* outer refresh is optional */ }
+              }
+              const pending = {
+                kind: 'success', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
+                expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
+                appliedCount, skippedCount, changed, idempotent, revision: result.revision ?? null, errorNoted: false,
+              };
+              pendingReadbackRef.current = pending;
+              setPendingReadback(pending);
+              if (!reloaded) {
+                pending.errorNoted = true;
+                setNotice({ id: noticeId, tone: 'warn', code: 'readback-unavailable', text: L(`已应用（服务端确认），但回读失败或当前不可用；请重新读取授权状态核对（applied ${appliedCount}，skipped ${skippedCount}，revision ${result.revision ?? '—'}）。`, `Applied (server-confirmed), but readback failed or is unavailable; reload to verify (applied ${appliedCount}, skipped ${skippedCount}, revision ${result.revision ?? '—'}).`) });
+              }
+              return { ok: true, stay: false };
+            }
+            /* Host returned ok but wrote nothing while a real change was expected: do not claim success. */
+            const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
+            const skippedCount = Array.isArray(result.skipped) ? result.skipped.length : 0;
+            previewRef.current = null;
+            setPreview(null);
+            setStaleNote('');
+            const oldView = rawViewRef.current;
+            let reloaded = false;
+            const reload = reloadRef.current;
+            if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
+            if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
+            const pending = {
+              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
+              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
+              errorNoted: false,
+            };
+            pendingReadbackRef.current = pending;
+            setPendingReadback(pending);
+            setNotice({ id: noticeId, tone: 'warn', code: 'not-applied', text: reloaded
+              ? L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；已重新读取授权状态并等待核对，你的输入已保留，未自动重试。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); authorization state reloaded and awaiting verification. Your input is kept; nothing was retried.`)
+              : L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；回读失败，请重新读取核对，你的输入已保留。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); readback failed, reload to verify. Your input is kept.`) });
+            return { ok: false, stay: true, reason: L('Host 返回成功但未写入任何更改。', 'The Host returned success but did not write any change.') };
+          }
+          let code = '';
+          let detail = '';
+          let unknown = true;
+          if (failure) {
+            code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'host-unreachable';
+            detail = Sh51QaErrorText(failure, '');
+          } else {
+            code = (result && result.code) ? String(result.code) : 'apply-failed';
+            detail = result && result.message ? Sh51QaText(lang, result.message) : '';
+            unknown = Sh51QaApplyUnknown(code, result);
+          }
+          previewRef.current = null;
+          setPreview(null);
+          setStaleNote('');
+          setConfirmClose(false);
+          const explain = Sh51QaCodeText(code, lang);
+          const detailPart = detail ? ` · ${detail}` : '';
+          const knownText = L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；已重新读取授权状态。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Authorization state reloaded.`);
+          const unknownText = L(`写入结果未知（${code}）：${explain || detail || '无法确认是否已写入'}${explain && detail ? detailPart : ''}。正在重新读取授权状态核对；不会自动重试或重放，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}): ${explain || detail || 'cannot confirm whether it was written'}${explain && detail ? detailPart : ''}. Reloading to verify; nothing is retried or replayed automatically, the old preview is void, and your input is kept.`);
+          setNotice({ id: noticeId, tone: unknown ? 'warn' : 'error', code, text: unknown ? unknownText : knownText });
+          const oldView = rawViewRef.current;
+          const reload = reloadRef.current;
+          let reloaded = false;
+          if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
+          if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
+          if (unknown) {
+            const pending = {
+              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
+              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
+              errorNoted: false,
+            };
+            pendingReadbackRef.current = pending;
+            setPendingReadback(pending);
+            if (!reloaded) {
+              pending.errorNoted = true;
+              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}），且回读失败或当前不可用。请重新读取授权状态核对；不会自动重试，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}), and readback failed or is unavailable. Reload to verify; nothing is retried automatically, the old preview is void, and your input is kept.`) });
+            } else {
+              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}）；已重新读取授权状态，正在核对规则是否写入。不会自动重试，你的输入已保留。`, `Write result unknown (${code}); authorization state reloaded and the rule is being checked. Nothing is retried automatically; your input is kept.`) });
+            }
+          } else if (!reloaded) {
+            setNotice({ id: noticeId, tone: 'error', code, text: L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；回读失败，请重新读取授权状态核对。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Readback failed; reload to verify.`) });
+          }
+          return { ok: false, stay: true, reason: explain || detail || code };
+        })();
+        applyPromiseRef.current = job;
+        return job.finally(() => {
+          if (applyPromiseRef.current === job) applyPromiseRef.current = null;
+          if (epochRef.current === mine && mountedRef.current) { busyRef.current = false; setBusy(false); }
+        });
+      }
+      async function saveAndLeave() {
+        if (!openRef.current) return { ok: true };
+        if (!dirtyRef.current && !previewRef.current) { closeEditor(false); return { ok: true }; }
+        if (busyRef.current) {
+          if (applyPromiseRef.current) {
+            let outcome = null;
+            try { outcome = await applyPromiseRef.current; } catch { outcome = null; }
+            if (outcome && outcome.ok === true) {
+              /* The apply was already explicitly confirmed; the in-flight job kept the
+                 panel open. Close it now so "save and leave" really leaves cleanly. */
+              closeEditor(false);
+              markCleanForLeave();
+              return { ok: true };
+            }
+            return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+          }
+          if (previewPromiseRef.current) {
+            try { await previewPromiseRef.current; } catch { /* reported in the editor */ }
+            return { ok: false, stay: true, reason: L('预览正在生成或已生成；请先查看差异，确认后再点击「保存并应用」。', 'The preview is being prepared or is ready; review the diff and confirm with “Save and apply” before leaving.') };
+          }
+          return { ok: false, stay: true, reason: L('正在处理中，请稍候。', 'A request is still in progress.') };
+        }
+        const draftNow = draftRef.current;
+        const itemsNow = itemsRef.current;
+        const targetNow = targetRef.current;
+        const viewNow = viewRef.current;
+        if (!callableRef.current || !draftNow || !targetNow || !viewNow) {
+          return { ok: false, stay: true, reason: L('授权状态尚不可用，无法保存。', 'Authorization state is not available; cannot save.') };
+        }
+        const validation = Sh51QaValidateDraft({ draft: draftNow, items: itemsNow, target: targetNow, nowMs: Date.now() });
+        if (!validation.ok) {
+          setNoticeNow('error', Sh51QaCodeText(validation.code, lang) || validation.code, validation.code);
+          return { ok: false, stay: true, reason: Sh51QaCodeText(validation.code, lang) || validation.code };
+        }
+        const pendingPreview = previewRef.current;
+        const stale = pendingPreview
+          ? Sh51QaPreviewStale({ preview: pendingPreview, view: viewNow, draft: draftNow, items: itemsNow, target: targetNow, scopeKey: scopeKeyRef.current, nowMs: Date.now() })
+          : { ok: false, code: 'preview-missing', applicable: false };
+        if (pendingPreview && stale.ok) {
+          if (stale.applicable === false) {
+            setNoticeNow('error', L('该预览受保护或不会写入；请重新预览后再离开。', 'This preview is protected and would not be written; preview again before leaving.'), 'preview-protected');
+            return { ok: false, stay: true, reason: L('该预览不会写入任何更改。', 'This preview would not write any change.') };
+          }
+          const diff = pendingPreview.raw && Array.isArray(pendingPreview.raw.items) ? pendingPreview.raw.items[0] : null;
+          if (diff && diff.action === 'none') {
+            closeEditor(false);
+            markCleanForLeave();
+            return { ok: true };
+          }
+          const outcome = await runApply({ fromSaveAndLeave: true });
+          if (outcome && outcome.ok === true) {
+            markCleanForLeave();
+            return { ok: true };
+          }
+          return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+        }
+        const result = await runPreview();
+        if (result && result.ok === true) {
+          return { ok: false, stay: true, reason: L('预览已生成，尚未写入。请查看差异，确认后点击「保存并应用」再离开。', 'The preview is ready and nothing was written. Review the diff and confirm with “Save and apply” before leaving.') };
+        }
+        return { ok: false, stay: true, reason: L('无法生成预览，已留在当前编辑；请查看错误。', 'The preview could not be generated; staying in the editor and showing the error.') };
+      }
+      void data;
+
+      React.useEffect(() => {
+        const current = stickyRef.current;
+        if (hookTargetKey && current && current.requestKey && current.requestKey !== hookTargetKey) stickyRef.current = null;
+        if (viewCandidate && viewCandidate.selectionRequired !== true && viewCandidate.target) {
+          stickyRef.current = { view: viewCandidate, requestKey: hookTargetKey || (current && current.requestKey) || '' };
+        } else if (!loading && (targetRequiredProp || !error)) {
+          stickyRef.current = null;
+        }
+      }, [viewCandidate, loading, error, targetRequiredProp, hookTargetKey]);
+
+      React.useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+          mountedRef.current = false;
+          epochRef.current += 1;
+          SH51_QA_EDITORS.delete(instanceId);
+          if (SH51_QA_GUARD.owner === instanceId) {
+            SH51_QA_GUARD.owner = null;
+            const reg = registerRef.current;
+            if (typeof reg === 'function') { try { reg(null); } catch { /* root may be unmounting */ } }
+          }
+        };
+      }, [instanceId]);
+
+      React.useEffect(() => {
+        if (!editorOpen || !hasItems) return undefined;
+        const entry = {
+          isBusyOrDirty: () => !!(busyRef.current || dirtyRef.current),
+          closeIfClean: () => {
+            if (busyRef.current || dirtyRef.current) return false;
+            closeEditor(false);
+            return true;
+          },
+        };
+        SH51_QA_EDITORS.set(instanceId, entry);
+        return () => { if (SH51_QA_EDITORS.get(instanceId) === entry) SH51_QA_EDITORS.delete(instanceId); };
+      }, [editorOpen, hasItems, instanceId]);
+
+      const regReady = typeof registerEditorGuard === 'function';
+      React.useEffect(() => {
+        if (!regReady) return undefined;
+        const reg = registerRef.current;
+        const want = editorOpen && dirty;
+        if (want) {
+          SH51_QA_GUARD.owner = instanceId;
+          try { reg(guardRef.current); } catch { /* the root owns guard storage */ }
+          return () => {
+            if (SH51_QA_GUARD.owner === instanceId) {
+              SH51_QA_GUARD.owner = null;
+              const currentReg = registerRef.current || reg;
+              try { currentReg(null); } catch { /* root may be unmounting */ }
+            }
+          };
+        }
+        if (SH51_QA_GUARD.owner === instanceId) {
+          SH51_QA_GUARD.owner = null;
+          try { reg(null); } catch { /* the root owns guard storage */ }
+        } else if (SH51_QA_GUARD.owner === null) {
+          try { reg(null); } catch { /* the root owns guard storage */ }
+        }
+        return undefined;
+      }, [editorOpen, dirty, scopeKey, identity, regReady]);
+
+      React.useEffect(() => {
+        const prev = resetKeyRef.current;
+        if (!prev) { resetKeyRef.current = { scopeKey, identity }; return; }
+        if (prev.scopeKey === scopeKey && prev.identity === identity) return;
+        const targetChanged = prev.identity !== identity;
+        resetKeyRef.current = { scopeKey, identity };
+        epochRef.current += 1;
+        previewSeqRef.current += 1;
+        busyRef.current = false;
+        setBusy(false);
+        previewPromiseRef.current = null;
+        applyPromiseRef.current = null;
+        pendingReadbackRef.current = null;
+        setPendingReadback(null);
+        setPreview(null);
+        setConfirmClose(false);
+        setNotice(null);
+        setStaleNote('');
+        setDraft(null);
+        setBaseline(null);
+        dirtyRef.current = false;
+        returnFocusRef.current = false;
+        releaseOwnGuard();
+        if (targetChanged) lastOperationRef.current = '';
+        openRef.current = false;
+        setEditorOpen(false);
+      }, [scopeKey, identity, surface]);
+
+      React.useEffect(() => {
+        const p = previewRef.current;
+        if (!p) return;
+        if (!loading && error) { invalidatePreview('view-unavailable'); return; }
+        const stale = Sh51QaPreviewStale({ preview: p, view: viewRef.current, draft: draftRef.current, items: itemsRef.current, target: targetRef.current, scopeKey: scopeKeyRef.current, nowMs: Date.now() });
+        if (!stale.ok) invalidatePreview(stale.code);
+      }, [viewToken, scopeKey, identity, loading, error, editorOpen]);
+
+      React.useEffect(() => {
+        if (!preview) return undefined;
+        const now = Date.now();
+        let deadline = Number.isFinite(preview.raw && preview.raw.expiresAtUtcMs) ? preview.raw.expiresAtUtcMs : 0;
+        let reason = 'preview-expired';
+        const currentDraft = draftRef.current;
+        if (currentDraft && currentDraft.mode === 'timed') {
+          const expiry = Sh51QaDateInputToMs(currentDraft.expiryText);
+          if (Number.isFinite(expiry) && (deadline === 0 || expiry < deadline)) { deadline = expiry; reason = 'expiry-past'; }
+        }
+        if (!deadline) return undefined;
+        const delay = deadline - now + 30;
+        if (delay < 0 || delay > 2147483000) return undefined;
+        const timer = setTimeout(() => {
+          if (previewRef.current === preview) invalidatePreview(reason);
+        }, delay);
+        return () => clearTimeout(timer);
+      }, [preview, draft ? draft.mode : '', draft ? draft.expiryText : '']);
+
+      React.useEffect(() => {
+        if (!editorOpen) return;
+        const itemsNow = itemsRef.current;
+        const targetNow = targetRef.current;
+        if (!itemsNow.length || !targetNow) return;
+        const current = draftRef.current;
+        const baselineNow = baselineRef.current;
+        if (!current) {
+          const seed = Sh51QaSeedDraft(itemsNow, lastOperationRef.current, targetNow);
+          if (seed) {
+            const key = Sh51QaDraftKey(seed);
+            draftRef.current = seed;
+            baselineRef.current = key;
+            setDraft(seed);
+            setBaseline(key);
+          }
+          return;
+        }
+        const currentKey = Sh51QaDraftKey(current);
+        const p = previewRef.current;
+        const pendingPreview = !!(p && Sh51QaPreviewStale({ preview: p, view: viewRef.current, draft: current, items: itemsNow, target: targetNow, scopeKey: scopeKeyRef.current, nowMs: Date.now() }).ok);
+        const modified = baselineNow !== null && currentKey !== baselineNow;
+        if (!modified && !pendingPreview) {
+          const item = itemsNow.find((entry) => entry && entry.operation === current.operation);
+          const seed = item ? Sh51QaDraftForItem(item, targetNow) : Sh51QaSeedDraft(itemsNow, null, targetNow);
+          if (seed) {
+            const key = Sh51QaDraftKey(seed);
+            if (currentKey !== key) {
+              draftRef.current = seed;
+              setDraft(seed);
+            }
+            if (baselineNow !== key) {
+              baselineRef.current = key;
+              setBaseline(key);
+            }
+          }
+        } else if (!itemsNow.some((entry) => entry && entry.operation === current.operation)) {
+          const seed = Sh51QaSeedDraft(itemsNow, null, targetNow);
+          if (seed) {
+            const key = Sh51QaDraftKey(seed);
+            draftRef.current = seed;
+            baselineRef.current = key;
+            setDraft(seed);
+            setBaseline(key);
+          }
+          setStaleNote(L('所选操作已不可用，已切回可用项；请重新预览。', 'The selected operation is no longer available; switched back to an available one. Preview again.'));
+        }
+      }, [viewToken, editorOpen, identity, scopeKey, hasItems]);
+
+      React.useEffect(() => {
+        const pending = pendingReadback;
+        if (!pending) return;
+        if (loading) return;
+        const currentView = viewCandidate;
+        const mismatchNotice = noticeRef.current && noticeRef.current.id === pending.noticeId;
+        if (!currentView || currentView.selectionRequired === true || !currentView.target) {
+          if (error && !pending.errorNoted) {
+            pending.errorNoted = true;
+            if (mismatchNotice) {
+              setNotice({
+                id: pending.noticeId, tone: 'warn', code: 'readback-unavailable',
+                text: pending.kind === 'success'
+                  ? L(`已应用（服务端确认），但回读失败（${error}）；请重新读取授权状态核对。applied ${pending.appliedCount ?? '—'}，skipped ${pending.skippedCount ?? '—'}。`, `Applied (server-confirmed), but readback failed (${error}); reload to verify. applied ${pending.appliedCount ?? '—'}, skipped ${pending.skippedCount ?? '—'}.`)
+                  : L(`写入结果未知，且回读失败（${error}）；请重新读取授权状态核对，不会自动重试。`, `The write result is unknown and readback failed (${error}); reload to verify. Nothing is retried automatically.`),
+              });
+            }
+          }
+          return;
+        }
+        if (pending.oldView && currentView === pending.oldView) return;
+        const rule = Sh51QaReadbackRule(currentView, pending);
+        pendingReadbackRef.current = null;
+        setPendingReadback(null);
+        if (!mismatchNotice) return;
+        const viewLang = langRef.current;
+        const targetNow = currentView.target || null;
+        const opLabel = rule
+          ? (Sh51QaText(viewLang, rule.operationLabel) || rule.operation)
+          : (Sh51QaText(viewLang, (Array.isArray(currentView.items) ? currentView.items : []).find((entry) => entry && entry.operation === pending.operation)?.label) || pending.operation);
+        const scopeText = pending.channelKey
+          ? (() => { const channel = Sh51QaChannelByKey(targetNow, pending.channelKey); return `${viewLang === 'zh' ? '通道级' : 'channel-specific'}${channel ? ` · ${Sh51QaChannelText(channel, viewLang)}` : ` · ${pending.channelKey}`}`; })()
+          : (viewLang === 'zh' ? '个体级' : 'individual-level');
+        const modeText = Sh51QaModeLabel(pending.mode, viewLang);
+        if (pending.kind === 'success') {
+          if (rule) {
+            const statusText = Sh51QaRuleStatusLabel(rule.status, viewLang);
+            const extra = !['active', 'forbid'].includes(rule.status)
+              ? (viewLang === 'zh' ? '规则已写入，但当前不处于生效状态；请核对暂停层、到期时间或复核条件。' : 'The rule was written but is not currently effective; check pause layers, expiry or review conditions.')
+              : '';
+            setNotice({
+              id: pending.noticeId, tone: 'ok',
+              text: viewLang === 'zh'
+                ? `已应用并回读：${opLabel} → ${modeText}（${scopeText}），当前状态：${statusText}。applied ${pending.appliedCount} · skipped ${pending.skippedCount} · revision ${pending.revision ?? currentView.revision ?? '—'}。${extra}`
+                : `Applied and read back: ${opLabel} → ${modeText} (${scopeText}), current status: ${statusText}. applied ${pending.appliedCount} · skipped ${pending.skippedCount} · revision ${pending.revision ?? currentView.revision ?? '—'}. ${extra}`,
+            });
+          } else {
+            setNotice({
+              id: pending.noticeId, tone: 'warn',
+              text: L(`服务端返回应用成功，但回读未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；可能未生效或随后被改动。请核对规则列表，不会自动重试。`, `The server reported success, but readback shows no matching rule (${opLabel} → ${modeText}, ${scopeText}); it may not have taken effect or was changed later. Check the rule list; nothing is retried automatically.`),
+            });
+          }
+          return;
+        }
+        if (rule) {
+          const statusText = Sh51QaRuleStatusLabel(rule.status, viewLang);
+          setNotice({
+            id: pending.noticeId, tone: 'ok',
+            text: viewLang === 'zh'
+              ? `回读核对：规则已写入（${opLabel} → ${modeText}，${scopeText}，当前状态：${statusText}）。未自动重放。`
+              : `Readback check: the rule is present (${opLabel} → ${modeText}, ${scopeText}, current status: ${statusText}). Nothing was replayed.`,
+          });
+        } else {
+          setNotice({
+            id: pending.noticeId, tone: 'warn',
+            text: L(`回读核对：未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；本次写入未确认成功。你的输入已保留，请重新预览后再确认；未自动重放。`, `Readback check: no matching rule was found (${opLabel} → ${modeText}, ${scopeText}); the write is not confirmed. Your input is kept; preview and confirm again. Nothing was replayed.`),
+          });
+        }
+      }, [pendingReadback, viewCandidate, loading, error]);
+
+      React.useEffect(() => {
+        const was = wasOpenRef.current;
+        wasOpenRef.current = editorOpen;
+        if (editorOpen && !was) {
+          const node = editorRef.current;
+          if (node && typeof node.focus === 'function') { try { node.focus(); } catch { /* best effort */ } }
+        } else if (!editorOpen && was && returnFocusRef.current) {
+          returnFocusRef.current = false;
+          Sh51QaFocusNode(triggerRef);
+        }
+      }, [editorOpen]);
+
+      React.useEffect(() => {
+        const prev = prevConfirmRef.current;
+        prevConfirmRef.current = confirmClose;
+        if (confirmClose && !prev) {
+          Sh51QaFocusNode(keepBtnRef);
+        } else if (!confirmClose && prev && editorOpen) {
+          const node = editorRef.current;
+          if (node && typeof node.focus === 'function') { try { node.focus(); } catch { /* best effort */ } }
+        }
+      }, [confirmClose, editorOpen]);
+
+      return {
+        lang, L, instanceId, domId, editorId, editorTitleId, hintId, surface, card, data, moduleName,
+        view, loading, error, targetRequired, awaiting, selectionRequired, noTarget: targetRequired,
+        target, targetName, targetShort, targetChannelText, archived, ready, hasItems, hasView, items,
+        callable, reloadAvailable, pauseActive, pauseGlobal, pauseIndividual, hostNote, summary,
+        viewToken, identity, scopeKey, editorOpen, editorVisible, triggerVisible, canEdit, busy, dirty,
+        draft, draftKey, baseline, draftValidation, draftProblem, itemForDraft, channelsInfo,
+        preview, previewState, previewUsable, previewApplicable, previewAction, previewRawItem,
+        canPreview, canApplyPreview, notice, staleNote, confirmClose, pendingReadback,
+        showTargetEntry, targetEntryLabel, moduleEntryAvailable, hasTargetEntry,
+        triggerRef, editorRef, keepBtnRef,
+        toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, goModule, needTarget,
+        runPreview, runApply, changeOperation, changeMode, changeScope, changeChannel, changeExpiry,
+      };
+    }
+
+    function Sh51QaNoticeView(notice) {
+      if (!notice) return null;
+      const tone = ['ok', 'warn', 'error', 'info'].includes(notice.tone) ? notice.tone : 'info';
+      return h('div', { className: 'sh51-qa-live', role: tone === 'error' ? 'alert' : 'status', 'aria-live': tone === 'error' ? 'assertive' : 'polite' },
+        h(Sh51Note, { tone, icon: tone === 'ok' ? 'check' : (tone === 'warn' || tone === 'error' ? 'alert' : 'info') },
+          h('span', { className: 'sh51-qa-note-main' }, notice.code ? h('code', { className: 'sh51-qa-code', style: { marginRight: '5px' } }, notice.code) : null, notice.text || '')));
+    }
+    function Sh51QaLoadingRow(ctrl, text) {
+      return h('div', { className: 'sh51-qa-spin-row', role: 'status' },
+        h(Sh51Spinner, { size: 15, label: ctrl.L('读取中', 'Loading') }),
+        h('span', null, text || ctrl.L('正在读取权限状态…', 'Reading authorization state…')));
+    }
+    function Sh51QaErrorNote(ctrl) {
+      const raw = String(ctrl.error || 'error');
+      const explain = Sh51QaCodeText(ctrl.error, ctrl.lang);
+      const detail = explain && explain !== raw ? ` · ${explain}` : '';
+      return h(Sh51Note, { tone: 'error', role: 'alert', icon: 'alert' },
+        h('span', { className: 'sh51-qa-note-main' },
+          ctrl.L('授权状态读取失败：', 'Authorization state failed to load: '),
+          h('code', { className: 'sh51-qa-code' }, raw), detail,
+          ctrl.reloadAvailable
+            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
+            : null));
+    }
+    function Sh51QaSupportBadges(ctrl, summary, compact = false) {
+      if (!summary) return null;
+      const badges = [];
+      if (summary.hasHost) badges.push(h(Sh51Badge, { key: 'host', tone: 'warn', icon: 'alert' }, compact ? ctrl.L('需 DSH 审批', 'Needs DSH approval') : ctrl.L('即使长期允许仍需 DSH 审批', 'Even a long-term allow still needs DSH approval')));
+      if (summary.hasModule) badges.push(h(Sh51Badge, { key: 'module', tone: 'warn', icon: 'shield' }, compact ? ctrl.L('需模块授权', 'Needs module auth') : ctrl.L('仍需模块授权（H/J 等）', 'Module authorization still required (H/J etc.)')));
+      if (summary.hasPartial) badges.push(h(Sh51Badge, { key: 'partial', tone: 'neutral' }, compact ? ctrl.L('宿主仍受限', 'Host limits apply') : ctrl.L('宿主/外部效果仍受限', 'Host/external effects still limited')));
+      if (summary.hasMissing) badges.push(h(Sh51Badge, { key: 'missing', tone: 'neutral' }, compact ? ctrl.L('暂无执行路径', 'No execution path') : ctrl.L('尚无执行路径', 'No execution path yet')));
+      if (ctrl.pauseActive) badges.push(h(Sh51Badge, { key: 'pause', tone: 'warn', icon: 'clock' }, compact ? ctrl.L('暂停中', 'Paused') : ctrl.L('暂停层生效中', 'Pause layer active')));
+      if (badges.length === 0) return null;
+      return h('div', { className: `sh51-qa-badges${compact ? ' sh51-qa-badges--inline' : ''}` }, ...badges);
+    }
+    function Sh51QaSummaryLine(ctrl, compact) {
+      const summary = ctrl.summary;
+      if (!summary) return null;
+      const badge = h(Sh51Badge, { tone: summary.tone, icon: summary.state === 'mixed' ? 'edit' : (summary.state === 'unconfigured' ? 'info' : 'shield') }, summary.badge);
+      if (compact) {
+        return h('div', { className: 'sh51-qa-summary-line' },
+          badge,
+          h('span', { className: 'sh51-qa-summary', title: summary.detail }, summary.tinyDetail),
+          Sh51QaSupportBadges(ctrl, summary, true));
+      }
+      return h('div', { className: 'sh51-qa-summary-wrap' },
+        h('div', { className: 'sh51-qa-summary-line' },
+          badge,
+          h('span', { className: 'sh51-qa-summary', title: summary.detail }, summary.detail)),
+        Sh51QaSupportBadges(ctrl, summary, false));
+    }
+    function Sh51QaEntryButtons(ctrl, compact) {
+      if (ctrl.noTarget) {
+        if (!ctrl.showTargetEntry) return null;
+        return h('span', { className: 'sh51-qa-note-actions' },
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'user', disabled: ctrl.busy, onClick: ctrl.needTarget }, ctrl.targetEntryLabel));
+      }
+      if (ctrl.view && ctrl.target && ctrl.archived) {
+        if (!ctrl.moduleEntryAvailable) return null;
+        return h('span', { className: 'sh51-qa-note-actions' },
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'grid', disabled: ctrl.busy, onClick: () => ctrl.goModule('console') }, ctrl.L('打开总控台', 'Open control centre')));
+      }
+      if (ctrl.hasView && ctrl.target && !ctrl.hasItems) {
+        if (!ctrl.moduleEntryAvailable) return null;
+        return h('span', { className: 'sh51-qa-note-actions' },
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'external', disabled: ctrl.busy, onClick: () => ctrl.goModule(ctrl.card && ctrl.card.id ? ctrl.card.id : '') }, ctrl.L('在模块中设置', 'Open module settings')));
+      }
+      return null;
+    }
+    function Sh51QaHeadline(ctrl, compact) {
+      const { L, lang } = ctrl;
+      if (ctrl.error && !ctrl.view) {
+        return h('div', { className: 'sh51-qa-summary' }, L('权限状态读取失败（无数据）', 'Authorization state failed to load (no data)'));
+      }
+      if (ctrl.noTarget) {
+        return h('div', { className: 'sh51-qa-summary' }, L('需要先选择可靠的个体/查看对象（当前只读）', 'Choose a reliable individual/view first (currently read-only)'));
+      }
+      if (!ctrl.view) {
+        return Sh51QaLoadingRow(ctrl, ctrl.awaiting ? L('正在读取权限状态…', 'Reading authorization state…') : L('正在读取权限状态…', 'Reading authorization state…'));
+      }
+      if (ctrl.archived) {
+        return h('div', { className: 'sh51-qa-summary' }, L('该个体已归档：中心规则只读，不能写入', 'This individual is archived: central rules are read-only'));
+      }
+      if (!ctrl.hasItems) {
+        return h('div', { className: 'sh51-qa-summary' }, L('本模块没有中心规则项 · 沿用模块授权', 'This module has no central rule items · module authorization applies'));
+      }
+      return Sh51QaSummaryLine(ctrl, compact);
+    }
+    function Sh51QaToggle(ctrl, compact) {
+      if (!ctrl.triggerVisible) return null;
+      const label = ctrl.editorOpen
+        ? ctrl.L('收起', 'Close')
+        : (compact ? ctrl.L('编辑权限', 'Edit permissions') : ctrl.L('编辑规则', 'Edit a rule'));
+      return h('span', { className: 'sh51-qa-toggle-wrap', ref: ctrl.triggerRef },
+        h(Sh51Button, {
+          size: compact ? 'sm' : 'md', variant: ctrl.editorOpen ? 'ghost' : 'secondary',
+          icon: ctrl.editorOpen ? 'chevron-down' : 'edit', disabled: ctrl.busy || (!ctrl.editorOpen && !ctrl.canEdit),
+          'aria-expanded': ctrl.editorOpen ? 'true' : 'false',
+          'aria-controls': ctrl.editorVisible ? ctrl.editorId : undefined,
+          onClick: ctrl.toggleEditor,
+        }, label));
+    }
+    function Sh51QaRenderPreview(ctrl) {
+      const { lang, L } = ctrl;
+      const preview = ctrl.preview;
+      if (!preview || !preview.raw) return null;
+      const state = ctrl.previewState;
+      const raw = preview.raw;
+      const diff = ctrl.previewRawItem;
+      if (!state.ok || !diff) {
+        return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（已失效）', 'Authorization preview (invalid)') },
+          h(Sh51Note, { tone: 'warn', icon: 'alert' }, Sh51QaPreviewStaleText(state.code, lang)),
+          h('div', { className: 'sh51-qa-preview-actions' },
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
+      }
+      const targetNow = ctrl.target || {};
+      const scopeChannel = diff.channelKey ? Sh51QaChannelByKey(targetNow, diff.channelKey) : null;
+      const scopeText = diff.channelKey
+        ? `${L('通道级', 'Channel-specific')}${scopeChannel ? ` · ${Sh51QaChannelText(scopeChannel, lang)}` : ` · ${diff.channelKey}`}`
+        : L('个体级（该个体所有对话）', 'Individual-level (all conversations for this individual)');
+      const beforeLabel = Sh51QaModeLabel(diff.before, lang);
+      const afterLabel = Sh51QaModeLabel(diff.after, lang);
+      const requestedDiffers = diff.requestedMode && diff.requestedMode !== diff.after;
+      const beforeBits = [];
+      if (diff.beforeStatus && !['inherit', 'active'].includes(diff.beforeStatus)) beforeBits.push(L('状态：', 'status: ') + diff.beforeStatus);
+      if (diff.beforeSource) beforeBits.push(L('来源：', 'source: ') + diff.beforeSource);
+      if (Number.isFinite(diff.beforeExpiresAtUtcMs)) beforeBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.beforeExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(diff.beforeExpiresAtUtcMs)})`);
+      const afterBits = [];
+      if (diff.afterSource) afterBits.push(L('来源：', 'source: ') + diff.afterSource);
+      if (Number.isFinite(diff.afterExpiresAtUtcMs)) afterBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.afterExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(Number.isFinite(diff.afterExpiresAtUtcMs) ? diff.afterExpiresAtUtcMs : 0)})`);
+      const notes = [];
+      notes.push(h('div', { key: 'note', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('预览不会写入。点击「保存并应用」前请确认目标、范围与差异；Host 会在确认时重新核对目标、渠道、目录修订与模块条件。', 'A preview writes nothing. Before choosing “Save and apply”, confirm the target, scope and diff; the Host re-checks the target, channel, directory revision and module conditions on confirmation.'))));
+      if (diff.changes === false || diff.action === 'none') {
+        notes.push(h('div', { key: 'none', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('与现有规则相同，无需写入；可以取消预览或收起。', 'Matches the existing rule; nothing needs to be written. Cancel the preview or close.'))));
+      }
+      if (diff.overwrite === true) {
+        notes.push(h('div', { key: 'overwrite', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'alert', size: 14 }), h('span', null, L('这会覆盖现有规则', 'This overwrites the existing rule') + (diff.beforeSource ? `（${L('原来源：', 'old source: ')}${diff.beforeSource}）` : '') + (diff.previousMode ? `（${L('原模式：', 'old mode: ')}${Sh51QaModeLabel(diff.previousMode, lang)}）` : '') + '。')));
+      }
+      if (diff.protected === true || diff.action === 'blocked') {
+        notes.push(h('div', { key: 'protected', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'lock', size: 14 }), h('span', null, L('该预览受保护，不会写入；请重新预览或取消。', 'This preview is protected and would not be written; preview again or cancel.'))));
+      }
+      if (diff.actionReason) {
+        notes.push(h('div', { key: 'reason', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, `${L('规则动作原因：', 'Rule action reason: ')}${diff.actionReason}`)));
+      }
+      const support = diff.support || (ctrl.itemForDraft && ctrl.itemForDraft.support) || 'unknown';
+      notes.push(h('div', { key: 'support', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, Sh51QaSupportText(support, lang))));
+      if (ctrl.pauseActive) {
+        notes.push(h('div', { key: 'pause', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'clock', size: 14 }), h('span', null, L('暂停层当前生效：即使应用该规则，Agent/后台活动仍会被暂停，直到你解除暂停。', 'A pause layer is active: even with this rule applied, Agent/background activity stays paused until you resume it.'))));
+      }
+      return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（尚未写入）', 'Authorization preview (not written yet)') },
+        h('div', { className: 'sh51-qa-preview-head' },
+          h('p', { className: 'sh51-qa-preview-title' }, h(Sh51Icon, { name: 'shield', size: 14 }),
+            L('授权预览', 'Authorization preview'),
+            h(Sh51Badge, { tone: 'warn', icon: 'alert' }, L('尚未写入', 'Not written yet'))),
+          h(Sh51Badge, { tone: diff.changes ? 'brand' : 'neutral' }, diff.changes ? L('1 项变化', '1 change') : L('无变化', 'No change'))),
+        h('dl', { className: 'sh51-qa-diff' },
+          h('dt', null, L('目标', 'Target')), h('dd', null, `${Sh51QaText(lang, raw.target && raw.target.label) || targetNow.label || L('未命名个体', 'Unnamed individual')} · ${L('短 ID', 'short id')} ${String((raw.target && raw.target.individualId) || targetNow.individualId || '').slice(-6) || '—'}`),
+          h('dt', null, L('操作', 'Operation')), h('dd', null, h('span', null, Sh51QaText(lang, diff.label) || diff.operation), ' ', h('code', { className: 'sh51-qa-code' }, diff.operation)),
+          h('dt', null, L('范围', 'Scope')), h('dd', null, scopeText),
+          h('dt', null, L('当前规则', 'Before')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.before === 'forbid' ? 'error' : (diff.before === 'ask' ? 'warn' : 'outline') }, beforeLabel), beforeBits.length ? h('span', { className: 'sh51-qa-source' }, beforeBits.join(' · ')) : null)),
+          h('dt', null, L('应用后', 'After')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.after === 'forbid' ? 'error' : (diff.after === 'ask' ? 'warn' : (diff.after === 'inherit' ? 'outline' : 'brand')) }, afterLabel), requestedDiffers ? h('span', { className: 'sh51-qa-source' }, `${L('请求', 'requested')} ${Sh51QaModeLabel(diff.requestedMode, lang)}`) : null, afterBits.length ? h('span', { className: 'sh51-qa-source' }, afterBits.join(' · ')) : null)),
+          h('dt', null, L('动作', 'Action')), h('dd', null, Sh51QaActionLabel(diff.action, lang)),
+          h('dt', null, L('预览有效至', 'Preview valid until')), h('dd', null, `${Sh51QaFormatTime(raw.expiresAtUtcMs)} (${Sh51QaFormatUtc(raw.expiresAtUtcMs)})`),
+          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dt', { key: 'revdt' }, L('授权版本', 'Authorization revision')) : null,
+          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dd', { key: 'revdd' }, String(raw.baseRevision)) : null),
+        h('div', { className: 'sh51-qa-checks' }, ...notes),
+        raw.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, raw.note))) : null,
+        Array.isArray(raw.stillNeedsApproval) && raw.stillNeedsApproval.length > 0
+          ? h('details', { className: 'sh51-qa-details' },
+            h('summary', null, L(`目录中始终需要 DSH 审批的操作（${raw.stillNeedsApproval.length} 项，与本次选择无关）`, `Operations in the catalog that always need DSH approval (${raw.stillNeedsApproval.length}; unrelated to this selection)`)),
+            h('div', { className: 'sh51-qa-details-body' }, ...raw.stillNeedsApproval.map((entry) => h('div', { key: entry.operation, className: 'sh51-qa-item-meta' }, `${entry.module} · ${Sh51QaText(lang, entry.label) || entry.operation}${entry.tool ? ` · ${entry.tool}` : ''}`))))
+          : null,
+        h('div', { className: 'sh51-qa-preview-actions' },
+          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
+          h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击编辑区底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this editor.'))));
+    }
+    function Sh51QaRenderEditor(ctrl) {
+      const { lang, L, draft, itemForDraft, channelsInfo } = ctrl;
+      if (!ctrl.editorVisible || !draft) return null;
+      const disabled = ctrl.busy || !ctrl.canEdit;
+      const currentMode = draft.mode || '';
+      const channelOptions = Sh51QaChannelOptions(draft, ctrl.target);
+      const hasSessionChannel = channelsInfo.hasSession;
+      const operationOptions = ctrl.items;
+      const selectedItem = itemForDraft;
+      const expiryMs = currentMode === 'timed' ? Sh51QaDateInputToMs(draft.expiryText) : NaN;
+      const expiryUtc = Number.isFinite(expiryMs) ? Sh51QaFormatUtc(expiryMs) : '';
+      const currentRuleText = selectedItem && SH51_QA_MODES.includes(selectedItem.ruleMode)
+        ? `${Sh51QaModeLabel(selectedItem.ruleMode, lang)} · ${Sh51QaRuleScopeText(selectedItem, lang)}${Number.isFinite(selectedItem.expiresAtUtcMs) ? ` · ${L('到期', 'expires')} ${Sh51QaFormatTime(selectedItem.expiresAtUtcMs)}` : ''}`
+        : L('无中心规则（沿用模块授权）', 'No central rule (module authorization applies)');
+      const selectedSupport = selectedItem && selectedItem.support ? selectedItem.support : 'unknown';
+      let applyHint = '';
+      if (!ctrl.previewUsable) {
+        applyHint = ctrl.draftProblem || (ctrl.busy ? L('正在处理中…', 'Working…') : L('两步：先点击「预览差异」查看真实差异与仍需审批；确认后再点击「保存并应用」。', 'Two steps: click “Preview diff” to see the real diff and remaining approvals first; then click “Save and apply” after confirming.'));
+      } else if (!ctrl.previewApplicable) {
+        applyHint = L('该预览受保护，不会写入；请取消并重新选择。', 'This preview is protected and would not be written; cancel and choose again.');
+      } else if (ctrl.previewAction === 'none') {
+        applyHint = L('与现有规则相同，无需写入。', 'Matches the existing rule; nothing needs to be written.');
+      } else if (ctrl.canApplyPreview) {
+        applyHint = L('预览已展示：确认后点击唯一的主按钮「保存并应用」写入。', 'Preview shown: click the single primary “Save and apply” to write after confirming.');
+      } else if (ctrl.busy) {
+        applyHint = L('正在处理中…', 'Working…');
+      } else {
+        applyHint = L('授权状态正在读取或暂不可用，稍后再保存并应用。', 'Authorization state is loading or unavailable; save and apply later.');
+      }
+      const expiryProblem = currentMode === 'timed' && draft.expiryText && !Number.isFinite(expiryMs)
+        ? L('截止时间格式无效。', 'Invalid expiry time format.') : '';
+      return h('div', { className: 'sh51-qa-editor', id: ctrl.editorId, ref: ctrl.editorRef, tabIndex: -1, role: 'region', 'aria-labelledby': ctrl.editorTitleId },
+        h('div', { className: 'sh51-qa-editor-head' },
+          h('div', { style: { flex: 1, minWidth: 0 } },
+            h('p', { className: 'sh51-qa-editor-title', id: ctrl.editorTitleId }, L('单条规则', 'One rule at a time')),
+            h('p', { className: 'sh51-qa-editor-sub' }, L('单个个体 · 单个操作。先选好模式并预览差异，确认后才写入；不会批量修改、猜测或自动重放。', 'One individual, one operation. Choose a mode and preview the diff; nothing is written until you confirm. No batches, guesses or automatic replays.')))),
+        h('div', { className: 'sh51-qa-fields' },
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-op` }, L('操作（一次一个）', 'Operation (one at a time)')),
+            operationOptions.length > 1
+              ? h('select', { id: `${ctrl.domId}-op`, className: 'sh51-select', value: draft.operation, disabled, onChange: (event) => ctrl.changeOperation(event.target.value) },
+                ...operationOptions.map((item) => h('option', { key: item.operation, value: item.operation }, `${Sh51QaText(lang, item.label) || item.operation}`)))
+              : h('div', { className: 'sh51-qa-static' }, Sh51QaText(lang, selectedItem && selectedItem.label) || draft.operation)),
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-mode` }, L('规则模式', 'Rule mode')),
+            h('select', { id: `${ctrl.domId}-mode`, className: 'sh51-select', value: currentMode, disabled, onChange: (event) => ctrl.changeMode(event.target.value) },
+              h('option', { value: '', disabled: !!(selectedItem && SH51_QA_MODES.includes(selectedItem.ruleMode)) }, L('沿用模块授权（无中心规则）', 'Inherit module authorization (no central rule)')),
+              ...SH51_QA_MODES.map((mode) => h('option', { key: mode, value: mode, disabled: mode === 'session' && !hasSessionChannel }, `${Sh51QaModeLabel(mode, lang)}${mode === 'session' && !hasSessionChannel ? L('（无可靠活跃通道）', ' (no reliable active channel)') : ''}`)))),
+          h('div', { className: 'sh51-field', style: { gridColumn: '1 / -1' } },
+            h('div', { className: 'sh51-help' }, Sh51QaModeHelp(currentMode, lang)),
+            selectedItem && SH51_QA_MODES.includes(currentMode) && (currentMode === 'session' || currentMode === 'timed' || currentMode === 'longterm')
+              ? h('div', { className: 'sh51-qa-problem', role: 'status' }, L('即使设置为长期允许，仍需模块授权、DSH 审批（适用时）；暂停层也可能覆盖。本页不会把它显示为完全放行。', 'Even a long-term allow still depends on module authorization and DSH approval (where applicable), and pause layers may override it; this page never presents it as a blanket allow.'))
+              : null,
+            !hasSessionChannel
+              ? h('div', { className: 'sh51-qa-problem', role: 'status' }, L('本次会话模式不可用：当前个体没有可靠的活跃通道（绑定未激活或会话不活跃）。请先绑定/恢复一个活跃会话，或改选其他模式。', 'Session mode is unavailable: this individual has no reliable active channel (binding inactive or session not live). Bind/restore an active session first, or choose another mode.'))
+              : null),
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-scope` }, L('范围', 'Scope')),
+            h('select', { id: `${ctrl.domId}-scope`, className: 'sh51-select', value: draft.scope === 'channel' ? 'channel' : 'individual', disabled, onChange: (event) => ctrl.changeScope(event.target.value) },
+              h('option', { value: 'individual', disabled: currentMode === 'session' }, L('个体级（该个体所有对话；更具体的通道规则优先）', 'Individual-level (all conversations for this individual; a channel-specific rule takes priority)')),
+              h('option', { value: 'channel', disabled: !channelsInfo.hasActive }, L('仅指定通道（只对该会话绑定生效）', 'Specified channel only (valid only for that session binding)')))),
+          draft.scope === 'channel' || currentMode === 'session'
+            ? h('div', { className: 'sh51-field' },
+              h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-channel` }, L('通道（只选已绑定的活跃通道，不猜通道）', 'Channel (active bound channels only; never guessed)')),
+              h('select', { id: `${ctrl.domId}-channel`, className: 'sh51-select', value: draft.channelKey || '', disabled: disabled || channelOptions.options.length === 0, onChange: (event) => ctrl.changeChannel(event.target.value) },
+                h('option', { value: '' }, L('请选择通道', 'Choose a channel')),
+                ...channelOptions.options.map((channel) => h('option', { key: channel.channelKey, value: channel.channelKey, disabled: !channelOptions.usableKeys.has(channel.channelKey) }, Sh51QaChannelText(channel, lang) + (channelOptions.usableKeys.has(channel.channelKey) ? '' : L('（不可用于当前模式）', ' (not usable for the current mode)'))))),
+              h('div', { className: 'sh51-help' }, L('通道级规则只对所选会话绑定生效，并且优先于个体级规则；个体级规则在该个体所有对话中生效（没有更具体的通道规则时）。', 'A channel-specific rule applies only to the selected session binding and takes priority over an individual-level rule; an individual-level rule applies to all conversations for the individual when no more specific channel rule exists.')))
+            : h('div', { className: 'sh51-field' },
+              h('span', { className: 'sh51-label' }, L('通道', 'Channel')),
+              h('div', { className: 'sh51-help' }, channelsInfo.hasActive ? L('当前为个体级规则，不绑定通道。需要仅对某个会话生效时，选择“仅指定通道”。', 'This is an individual-level rule and is not bound to a channel. Choose “Specified channel only” to limit it to one session.') : L('该个体没有活跃的已绑定通道；只能设置个体级规则（本次会话模式不可用）。', 'This individual has no active bound channel; only an individual-level rule is available (session mode is unavailable).'))),
+          currentMode === 'timed'
+            ? h('div', { className: 'sh51-field', style: { gridColumn: '1 / -1' } },
+              h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-expiry` }, L('截止时间（必填，未来时间，最长 366 天）', 'Expiry (required, future, at most 366 days)')),
+              h('input', {
+                id: `${ctrl.domId}-expiry`, className: 'sh51-input', type: 'datetime-local', value: draft.expiryText,
+                step: draft.expiryText && draft.expiryText.length > 16 ? 1 : 60,
+                min: Sh51QaDateInput(Math.ceil((Date.now() + 60000) / 60000) * 60000),
+                disabled, 'aria-invalid': expiryProblem ? 'true' : undefined,
+                onChange: (event) => ctrl.changeExpiry(event.target.value),
+              }),
+              h('div', { className: 'sh51-help' }, L('按你所在时区的本地时间输入；提交时转换为 UTC 毫秒。', 'Entered as local time in your timezone; converted to UTC milliseconds on submit.'),
+                expiryProblem ? ` ${expiryProblem}` : (expiryUtc ? ` ${L('对应 UTC：', 'UTC: ')}${expiryUtc}` : '')))
+            : null),
+        h('div', { className: 'sh51-qa-ruleline' },
+          h('div', null, h('b', null, L('读取时的当前规则：', 'Current rule at read time: ')), currentRuleText),
+          h('div', null, h('b', null, L('当前判定：', 'Current decision: ')), Sh51QaDecisionText(selectedItem, lang)),
+          h('div', null, h('b', null, L('模块条件：', 'Module conditions: ')), Sh51QaModuleStateText(selectedItem, lang)),
+          selectedItem && selectedItem.note ? h('div', null, Sh51QaText(lang, selectedItem.note)) : null),
+        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束心海（Agent/后台）发起的操作；你本人在模块界面里的写入不经过这条规则，也不会被它拦截或放开。', 'A central rule constrains only operations initiated by Soulheart (Agent/background); your own writes in the module UI do not go through this rule and are neither blocked nor opened by it.'))),
+        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaSupportText(selectedSupport, lang))),
+        Sh51QaRenderPreview(ctrl),
+        ctrl.staleNote ? h('div', { className: 'sh51-qa-live', role: 'status', 'aria-live': 'polite' }, h(Sh51Note, { tone: 'warn', icon: 'alert' }, ctrl.staleNote)) : null,
+        ctrl.draftProblem ? h('div', { className: 'sh51-qa-problem', role: 'status' }, ctrl.draftProblem) : null,
+        ctrl.confirmClose
+          ? h('div', { className: 'sh51-qa-confirm', role: 'group', 'aria-label': L('未保存更改确认', 'Unsaved changes confirmation'), onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); ctrl.keepEditing(); } } },
+            h('span', { className: 'sh51-qa-confirm-text' }, L('有未保存的更改或尚未确认的预览。放弃并收起？', 'There are unsaved changes or an unconfirmed preview. Discard and close?')),
+            h('span', { className: 'sh51-qa-note-actions', ref: ctrl.keepBtnRef },
+              h(Sh51Button, { size: 'sm', variant: 'secondary', onClick: ctrl.keepEditing }, L('继续编辑', 'Keep editing')),
+              h(Sh51Button, { size: 'sm', variant: 'danger', onClick: () => ctrl.discard({ returnFocus: true }) }, L('放弃更改', 'Discard changes'))))
+          : h('div', { className: 'sh51-qa-actions' },
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: !ctrl.canPreview, onClick: () => { void ctrl.runPreview(); } }, ctrl.previewUsable ? L('重新预览', 'Preview again') : L('预览差异', 'Preview diff')),
+            h(Sh51Button, { size: 'sm', variant: 'primary', icon: 'check', disabled: !ctrl.canApplyPreview, 'aria-describedby': ctrl.hintId, onClick: () => { void ctrl.runApply(); } }, L('保存并应用', 'Save and apply')),
+            h('span', { className: 'sh51-qa-actions-note', id: ctrl.hintId }, applyHint)));
+    }
+    function Sh51QaRenderCard(ctrl) {
+      const { L } = ctrl;
+      return h('div', { className: 'sh51-qa sh51-qa--card', role: 'group', 'aria-label': L('权限摘要', 'Permission summary'), onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); } },
+        h('style', null, SH51_QA_STYLE),
+        h('div', { className: 'sh51-qa-bar' },
+          h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 15 })),
+          h('div', { className: 'sh51-qa-bar-main' }, Sh51QaHeadline(ctrl, true)),
+          Sh51QaToggle(ctrl, true)),
+        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
+        ctrl.error ? Sh51QaErrorNote(ctrl) : null,
+        ctrl.view && ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
+        ctrl.noTarget ? Sh51QaEntryButtons(ctrl, true) : null,
+        ctrl.view && ctrl.archived ? Sh51QaEntryButtons(ctrl, true) : null,
+        ctrl.view && ctrl.target && !ctrl.hasItems ? Sh51QaEntryButtons(ctrl, true) : null,
+        ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null);
+    }
+    function Sh51QaRenderPanel(ctrl) {
+      const { lang, L } = ctrl;
+      const readAt = ctrl.view && ctrl.view.checkedAt ? Sh51QaFormatTime(Date.parse(ctrl.view.checkedAt)) : '';
+      return h('section', { className: 'sh51-card sh51-qa sh51-qa--panel', 'aria-labelledby': `${ctrl.domId}-title` },
+        h('style', null, SH51_QA_STYLE),
+        h('div', { className: 'sh51-qa-head' },
+          h('div', { className: 'sh51-qa-head-main' },
+            h('div', { className: 'sh51-qa-title-row' },
+              h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 17 })),
+              h('h3', { className: 'sh51-qa-title', id: `${ctrl.domId}-title` }, L('快速权限', 'Quick permissions')),
+              h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName)),
+            h('p', { className: 'sh51-qa-lead' }, L('单鱼、单操作；先预览差异，再由你确认写入。', 'One individual, one operation; preview the diff, then confirm the write yourself.'))),
+          h('div', { className: 'sh51-qa-head-actions' },
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth, 'aria-busy': ctrl.loading ? 'true' : 'false' }, ctrl.loading ? L('读取中…', 'Loading…') : L('重新读取', 'Reload')),
+            Sh51QaToggle(ctrl, false))),
+        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
+        !ctrl.view && !ctrl.error && !ctrl.noTarget
+          ? h('div', { className: 'sh51-qa-body' }, Sh51QaLoadingRow(ctrl))
+          : null,
+        ctrl.error ? h('div', { className: 'sh51-qa-body' }, Sh51QaErrorNote(ctrl)) : null,
+        ctrl.noTarget
+          ? h('div', { className: 'sh51-qa-body' },
+            h(Sh51Note, { tone: 'info', icon: 'user' },
+              h('span', { className: 'sh51-qa-note-main' }, L('授权按稳定个体 ID 与已验证的通道绑定隔离；没有可靠查看对象时本页只读，不会猜测默认个体或通道。请先在总览/总控台选择查看对象。', 'Authorization is isolated by stable individual id and verified channel binding; without a reliable view this page is read-only and never guesses a default individual or channel. Choose a view in the overview/control centre first.'), Sh51QaEntryButtons(ctrl, false))))
+          : null,
+        ctrl.view && (ctrl.hasView || ctrl.archived) && ctrl.target
+          ? h('div', { className: 'sh51-qa-body' },
+            h('div', { className: 'sh51-qa-target' },
+              h('span', null, L('当前查看个体', 'Current individual'), '：'),
+              h('b', null, ctrl.targetName),
+              h('span', null, `· ${L('短 ID', 'short id')} ${ctrl.targetShort || '—'}`),
+              h('span', null, `· ${ctrl.archived ? L('已归档', 'archived') : L('有效', 'active')}`),
+              h('span', null, `· ${L('绑定通道', 'bound channel')}：${ctrl.targetChannelText || L('未绑定', 'none')}`)),
+            ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
+            ctrl.archived
+              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
+                h('span', { className: 'sh51-qa-note-main' }, L('该个体已归档：中心规则只能查看，不能写入；已打开的预览已作废。', 'This individual is archived: central rules are read-only and cannot be written; any open preview is void.'), Sh51QaEntryButtons(ctrl, false)))
+              : null,
+            !ctrl.archived && !ctrl.hasItems
+              ? h(Sh51Note, { tone: 'info', icon: 'info' },
+                h('span', { className: 'sh51-qa-note-main' }, L('本模块没有中心可设置的规则项（例如 B/D/E/continuity，或当前目录没有对应操作）。这里不会写入任何规则；请使用模块自身的设置/授权（沿用模块授权）。', 'This module has no central rule items (for example B/D/E/continuity, or the catalog has no matching operation). Nothing is written here; use the module’s own settings/authorization (module authorization applies).'), Sh51QaEntryButtons(ctrl, false)))
+              : null,
+            ctrl.hasItems ? Sh51QaSummaryLine(ctrl, false) : null,
+            ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null,
+            ctrl.editorOpen
+              ? h('div', { className: 'sh51-qa-extended' },
+            h(Sh51Note, { tone: 'info', icon: 'shield' },
+              h('span', { className: 'sh51-qa-note-main' },
+                L('层级分开：① 中心规则（本页，只约束心海 Agent/后台）；② 模块授权（H/J 等，仍须满足）；③ control.grants 等模块内条件与受众/用途；④ DSH 宿主审批。它们分别检查，中心规则不会绕过 ②③④；“继承/沿用模块授权”只是没有中心规则的显示来源，不代表允许或拒绝。', 'Separate layers: (1) central rules (this page; Soulheart Agent/background only); (2) module authorization (H/J etc.; still required); (3) module conditions such as control.grants, audience and purpose; (4) DSH Host approval. Each is checked separately and a central rule never bypasses 2–4; “inherit/module authorization applies” only means there is no central rule — it means neither allow nor deny.'))),
+            ctrl.pauseActive
+              ? h(Sh51Note, { tone: 'warn', icon: 'clock' },
+                h('span', { className: 'sh51-qa-note-main' }, L(`暂停层当前生效${ctrl.pauseGlobal ? '（全局）' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? '＋' : ''}${ctrl.pauseIndividual ? '（该个体）' : ''}：即使规则允许，Agent/后台活动仍会被暂停；本页不会解除暂停。`, `A pause layer is active${ctrl.pauseGlobal ? ' (global)' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? ' +' : ''}${ctrl.pauseIndividual ? ' (this individual)' : ''}: even an allowing rule cannot run Agent/background activity while paused; this page never resumes it.`)))
+              : null,
+            ctrl.hostNote || (ctrl.summary && ctrl.summary.hasHost)
+              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
+                h('span', { className: 'sh51-qa-note-main' }, ctrl.hostNote || L('DSH 的审批只有“每次询问/从不询问”；本插件不能减免或替代。即使长期允许，仍需 DSH 审批的操作会逐次询问。', 'DSH approval is only ask/never; this plugin cannot reduce or replace it. Even with a long-term allow, operations that need DSH approval still ask every time.')))
+              : null,
+            ctrl.hasItems
+              ? h('div', { className: 'sh51-qa-list-head' }, L('模块内操作', 'Operations in this module'), h('span', { className: 'sh51-qa-subtle' }, L(`${ctrl.items.length} 项${readAt ? ` · 读取于 ${readAt}` : ''}`, `${ctrl.items.length} item(s)${readAt ? ` · read at ${readAt}` : ''}`)))
+              : null,
+            ctrl.hasItems
+              ? h('ul', { className: 'sh51-qa-list' }, ...ctrl.items.map((item) => {
+                const mode = SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
+                return h('li', { className: 'sh51-qa-item', key: item.operation },
+                  h('div', { className: 'sh51-qa-item-row' },
+                    h('span', { className: 'sh51-qa-item-name' }, Sh51QaText(lang, item.label) || item.operation),
+                    h(Sh51Badge, { tone: mode === 'forbid' ? 'error' : (mode === 'ask' ? 'warn' : (mode ? 'brand' : 'outline')) }, mode ? Sh51QaSummaryModeLabel(mode, lang) : L('未配置', 'Not configured')),
+                    h('span', { className: 'sh51-qa-source' }, mode ? L(`来源：中心规则 · ${Sh51QaRuleScopeText(item, lang)}`, `Source: central rule · ${Sh51QaRuleScopeText(item, lang)}`) : L('继承：沿用模块授权（无中心规则）', 'Inherit: module authorization (no central rule)'))),
+                  h('div', { className: 'sh51-qa-item-meta' }, `${L('当前判定：', 'Current decision: ')}${Sh51QaDecisionText(item, lang)} · ${Sh51QaModuleStateText(item, lang)}`),
+                  h('div', { className: 'sh51-qa-item-meta' }, Sh51QaSupportText(item.support, lang)));
+              }))
+              : null)
+              : null)
+          : null);
+    }
+    function Sh51QaView(ctrl) {
+      return ctrl.surface === 'card' ? Sh51QaRenderCard(ctrl) : Sh51QaRenderPanel(ctrl);
+    }
+
+    function Sh51CardPermission({ card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget }) {
+      const ctrl = Sh51QaController({
+        card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction,
+        scopeKey, surface: 'card', onRefresh: null, onOpenModule, onNeedTarget,
+      });
+      return Sh51QaView(ctrl);
+    }
+    function Sh51QuickAuthPanel({ card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction, scopeKey, onRefresh, onNeedTarget, onOpenModule }) {
+      const ctrl = Sh51QaController({
+        card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction,
+        scopeKey, surface: 'panel', onRefresh, onOpenModule, onNeedTarget,
+      });
+      return Sh51QaView(ctrl);
+    }
+    /* Soulheart 5.1.0 — Wish box: read-only aggregation of durable, verifiable pending items.
+     * The hook never writes. Every item keeps its source, original id and the legacy page
+     * that owns the real handler. Legacy claims are listed separately and never counted.
+     */
+    const SH51_PENDING_TIMEOUT_MS = 12000;
+    const SH51_PENDING_COUNTED_SOURCES = ['authorization.view', 'life.view', 'wizard.view', 'integration.view', 'console.owner'];
+    const SH51_PENDING_LEGACY_SOURCES = ['legacyClaim.sources', 'legacyClaim.batches'];
+    const SH51_PENDING_META = {
+      'authorization.view': {
+        title: { zh: '授权申请', en: 'Authorization requests' },
+        summary: {
+          zh: '当前查看个体等待决定的授权申请。原处理在旧总控台的长期授权中心；同意前不会生效，也不等于已经执行。',
+          en: 'Authorization requests awaiting a decision for the current individual. Handle them in the long-term authorization centre on the old Control centre; nothing takes effect or runs before approval.',
+        },
+        icon: 'shield', legacyPage: 'console',
+        action: { zh: '到总控台处理', en: 'Open Control centre' },
+      },
+      'life.view': {
+        title: { zh: '自主生活许愿', en: 'Life wishes' },
+        summary: {
+          zh: '自主生活规则的反向许愿，只在当前工作区/会话的 owner 范围读取。原处理在旧自主生活页。life.view 只返回最近 20 条许愿窗口（与原页面同限），更早的记录不能据此核实。',
+          en: 'Agent life-rule wishes, read only in the owner scope of the current workspace/session. Handle them on the old Autonomous life page. life.view returns only the most recent 20-wish window (the same limit as the original page); earlier records cannot be verified from it.',
+        },
+        icon: 'life', legacyPage: 'life',
+        action: { zh: '到自主生活处理', en: 'Open Autonomous life' },
+      },
+      'wizard.view': {
+        title: { zh: '接入向导提案', en: 'Setup wizard proposals' },
+        summary: {
+          zh: '接入向导留下的待 owner 提案（旧 SetupWizard 的可写状态：pending-owner、deferred）。原处理在接入引导页的五问向导；提案不会自动应用。',
+          en: 'Owner-facing setup wizard proposals (the old SetupWizard writable states: pending-owner, deferred). Handle them in the five-question wizard on Get started; proposals never apply automatically.',
+        },
+        icon: 'book', legacyPage: 'start',
+        action: { zh: '到接入引导处理', en: 'Open Get started' },
+      },
+      'integration.view': {
+        title: { zh: '使用引导方案与提案', en: 'Guide plans and proposals' },
+        summary: {
+          zh: '使用引导中等待确认的预览方案与 Agent 提案（旧 Guide 的 previewed、pending-owner）。只计等待你决定的方案；执行历史留在使用引导页，不当作待办。',
+          en: 'Guide previews awaiting confirmation and Agent proposals (the old Guide states previewed and pending-owner). Only decisions waiting for you are counted; execution history stays on Guide and is not treated as pending.',
+        },
+        icon: 'info', legacyPage: 'guide',
+        action: { zh: '到使用引导处理', en: 'Open Guide' },
+      },
+      'console.owner': {
+        title: { zh: '个体展示提案', en: 'Individual display proposals' },
+        summary: {
+          zh: '鱼对自己展示字段的待确认提案（pending-owner）。原处理在“管理总览”（旧 ConsoleViewManager）的展示提案区；本页只跳转到管理总览，不复制简化写协议。console.owner 只返回最近 30 条提案（与原页面同限）。',
+          en: 'Fish display-field proposals awaiting confirmation (pending-owner). Handle them in Manage overviews (the old ConsoleViewManager) → display proposals; this page only navigates there and does not copy the write protocol. console.owner returns only the most recent 30 proposals (the same limit as the original page).',
+        },
+        icon: 'edit', legacyPage: 'manage-views',
+        action: { zh: '打开管理总览（处理展示提案）', en: 'Open Manage overviews (display proposals)' },
+      },
+      'legacyClaim.sources': {
+        title: { zh: '旧资料待认领来源', en: 'Legacy sources to claim' },
+        summary: {
+          zh: '旧资料认领来源（负责人范围扫描）。旧资料单独分区，不计入待办数；认领只改变归属、不授予权限。',
+          en: 'Legacy claim sources (owner-scope scan). Listed separately and not counted as pending items; a claim changes ownership only and grants no permission.',
+        },
+        icon: 'archive', legacyPage: 'console',
+        action: { zh: '到总控台认领', en: 'Open Control centre to claim' },
+      },
+      'legacyClaim.batches': {
+        title: { zh: '旧资料认领批次', en: 'Legacy claim batches' },
+        summary: {
+          zh: '最近 10 个旧资料认领批次（与原页面同限）。只读展示；旧资料单独分区，不计入待办数。',
+          en: 'The 10 most recent legacy claim batches (same limit as the original page). Read-only; listed separately and not counted as pending items.',
+        },
+        icon: 'page', legacyPage: 'console',
+        action: { zh: '到总控台查看批次', en: 'Open Control centre batch history' },
+      },
+    };
+    const SH51_PENDING_MODE_LABELS = {
+      forbid: { zh: '禁止', en: 'Forbidden' },
+      ask: { zh: '询问', en: 'Ask' },
+      session: { zh: '仅本会话', en: 'This session only' },
+      timed: { zh: '限时', en: 'Timed' },
+      longterm: { zh: '长期', en: 'Long-term' },
+    };
+    const SH51_PENDING_LIFE_LABELS = {
+      'j:learning': { zh: 'J 本地学习（仅已确认方向）', en: 'J local learning (confirmed directions only)' },
+      'f:review': { zh: '只读回顾', en: 'Read-only review' },
+      'f:draft-confirm': { zh: 'F 日记草稿（确认后写入）', en: 'F diary draft (written after confirmation)' },
+      'g:local-reminder-candidate': { zh: '通过 G 提交本地分享候选（无外部投递）', en: 'Submit a local share candidate through G (no external delivery)' },
+      'b:simulated-dream-record': { zh: '模拟梦境记录（不是事实）', en: 'Simulated dream record (not fact)' },
+      'c:agent-mood-read': { zh: '读取 Agent 自己的 C 心情（不读用户自述）', en: 'Read the Agent own C mood (not the user self-report)' },
+      'h:summary-read': { zh: '读取 H 摘要（不复制正文）', en: 'Read H summary only (no bodies copied)' },
+      'i:summary-read': { zh: '读取 I 摘要', en: 'Read I summary' },
+      'a:heartbeat-opportunity': { zh: '由 A 心跳提供机会', en: 'Opportunity provided by A heartbeat' },
+    };
+    const SH51_PENDING_LEGACY_SOURCE_NAMES = {
+      h: { zh: 'H 记忆', en: 'H memory' },
+      hm: { zh: 'H 记忆', en: 'H memory' },
+      'h-memory': { zh: 'H 记忆', en: 'H memory' },
+      f: { zh: 'F 日记', en: 'F diary' },
+      diary: { zh: 'F 日记', en: 'F diary' },
+      'f-diary': { zh: 'F 日记', en: 'F diary' },
+      b: { zh: 'B 睡眠与梦', en: 'B sleep & dreams' },
+      'b-sleep': { zh: 'B 睡眠与梦', en: 'B sleep & dreams' },
+      'sleep-dream': { zh: 'B 睡眠与梦', en: 'B sleep & dreams' },
+      c: { zh: 'C 旧 Agent 账本', en: 'C legacy agent ledger' },
+      'c-mood': { zh: 'C 旧 Agent 账本', en: 'C legacy agent ledger' },
+      continuity: { zh: '成长与连续性', en: 'Growth & continuity' },
+      growth: { zh: '成长与连续性', en: 'Growth & continuity' },
+      persona: { zh: '人设', en: 'Persona' },
+      i: { zh: '人设', en: 'Persona' },
+      'console-layouts': { zh: '旧总览布局', en: 'Legacy overview layouts' },
+      layout: { zh: '旧总览布局', en: 'Legacy overview layouts' },
+      'legacy-layout': { zh: '旧总览布局', en: 'Legacy overview layouts' },
+    };
+    const SH51_PENDING_BATCH_STATUS = {
+      previewed: { zh: '已预览（未写入）', en: 'Previewed (not written)', tone: 'neutral' },
+      applying: { zh: '正在写入', en: 'Applying', tone: 'warn' },
+      applied: { zh: '已完成', en: 'Applied', tone: 'ok' },
+      partial: { zh: '部分完成', en: 'Partially applied', tone: 'warn' },
+      failed: { zh: '失败（未写入或未完成）', en: 'Failed', tone: 'error' },
+      interrupted: { zh: '中断，可重试', en: 'Interrupted; retry available', tone: 'error' },
+      undone: { zh: '已撤销', en: 'Undone', tone: 'neutral' },
+      'partially-undone': { zh: '部分撤销', en: 'Partially undone', tone: 'warn' },
+      'undo-blocked': { zh: '撤销受阻', en: 'Undo blocked', tone: 'error' },
+      'undo-previewed': { zh: '撤销预览已生成（尚未撤销）', en: 'Undo preview ready (not undone yet)', tone: 'neutral' },
+    };
+    const SH51_PENDING_LEGACY_STATE = {
+      available: { zh: '可认领', en: 'Claimable', tone: 'warn' },
+      'no-ownerless': { zh: '无待确认', en: 'Nothing to claim', tone: 'neutral' },
+      unavailable: { zh: '无法访问', en: 'Cannot access', tone: 'error' },
+      'load-failed': { zh: '加载失败', en: 'Failed to load', tone: 'error' },
+      unsupported: { zh: '暂不支持', en: 'Not supported yet', tone: 'neutral' },
+      unknown: { zh: '未知状态', en: 'Unknown state', tone: 'neutral' },
+    };
+    function Sh51PendingClip(value, limit = 180) {
+      const text = value === null || value === undefined ? '' : String(value).replace(/\s+/g, ' ').trim();
+      if (!text) return '';
+      const max = Number.isFinite(limit) && limit > 0 ? limit : 180;
+      return text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text;
+    }
+    function Sh51PendingLocalized(value, lang, fallback = '') {
+      if (typeof sh51Text === 'function') {
+        const text = sh51Text(lang, value);
+        if (typeof text === 'string' && text) return text;
+      } else if (typeof value === 'string' && value) return value;
+      return fallback;
+    }
+    function Sh51PendingMetaText(meta, key, lang) {
+      const value = meta && meta[key] ? meta[key] : null;
+      return Sh51PendingLocalized(value, lang, '');
+    }
+    function Sh51PendingSourceMeta(source) {
+      return SH51_PENDING_META[source] || null;
+    }
+    function Sh51PendingSourceLabel(source, lang) {
+      const meta = Sh51PendingSourceMeta(source);
+      const title = meta ? Sh51PendingMetaText(meta, 'title', lang) : '';
+      return title || (typeof source === 'string' && source ? source : (lang === 'zh' ? '未知来源' : 'Unknown source'));
+    }
+    function Sh51PendingTimeLabel(value, lang) {
+      if (value === null || value === undefined || value === '') return '';
+      let date = null;
+      if (typeof value === 'number') date = new Date(value);
+      else if (typeof value === 'string') {
+        const text = value.trim();
+        const numeric = /^\d+$/.test(text) ? Number(text) : NaN;
+        date = Number.isFinite(numeric) ? new Date(numeric) : new Date(text);
+      }
+      if (!date || Number.isNaN(date.getTime())) return '';
+      const pad = (part) => String(part).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+    function Sh51PendingErrorEntry(source, code, message) {
+      return {
+        source: typeof source === 'string' && source ? source : 'unknown',
+        code: typeof code === 'string' && code ? code : 'request-failed',
+        message: typeof message === 'string' ? message.slice(0, 260) : '',
+      };
+    }
+    function Sh51PendingErrorMessage(error, lang) {
+      if (!error || typeof error !== 'object') return '';
+      const code = error.code || '';
+      if (error.message) return error.message;
+      const zh = lang === 'zh';
+      if (['unknown-method', 'soulheart/unknown-method', 'method-not-found', 'not-found'].includes(code)) {
+        return zh
+          ? '当前 Host 尚未提供这个接口（可能还没接线或版本较旧）；该来源未知，其他来源继续。'
+          : 'This Host does not provide that interface yet (not wired or an older version); this source is unknown and the other sources continue.';
+      }
+      switch (code) {
+        case 'call-unavailable': return zh ? '当前没有可用的只读 RPC 入口，无法读取这个来源。' : 'No read-only RPC entry is available, so this source cannot be read.';
+        case 'timeout': return zh ? '读取超时；该来源未知，其他来源继续。' : 'The read timed out; this source is unknown and the others continue.';
+        case 'unrecognized-response': return zh ? 'Host 返回了无法识别的数据；不能当作 0。' : 'The Host returned data that could not be recognized; this is not zero.';
+        case 'target-required': return zh ? '需要先选择可核实的查看个体；授权申请来源未知。' : 'A verifiable individual must be selected first; authorization requests are unknown.';
+        case 'authorization-view-unavailable': return zh ? '当前目标没有可读的授权视图；授权申请来源未知。' : 'No authorization view is readable for the current target; authorization requests are unknown.';
+        case 'authorization-loading': return zh ? '授权视图尚在读取；授权申请暂不可核实。' : 'The authorization view is still loading; authorization requests cannot be verified yet.';
+        case 'authorization-target-mismatch': return zh ? '授权视图属于另一个对象；需要重新读取当前对象，不能显示为待办。' : 'The authorization view belongs to a different target; it must be re-read for the current object and is not shown as pending.';
+        case 'pending-proposals-unavailable': return zh ? '授权视图没有返回可核实的申请列表；不能当作 0。' : 'The authorization view returned no verifiable request list; this is not zero.';
+        case 'life-scope-unavailable': return zh ? '没有可信的工作区/会话，无法读取自主生活许愿。' : 'There is no trusted workspace/session, so life wishes cannot be read.';
+        case 'life-owner-required': return zh ? '自主生活当前需要明确的归属或存在归属冲突；许愿列表不可核实，不能当作 0。' : 'Autonomous life needs an explicit owner or has an ownership conflict; the wish list cannot be verified and is not zero.';
+        case 'integration-scope-unavailable': return zh ? '没有可信的工作区/会话，无法读取使用引导方案。' : 'There is no trusted workspace/session, so guide plans cannot be read.';
+        case 'wizard-proposals-incomplete': return zh ? '向导返回的待处理提案少于其待处理计数；列表不完整，待办数未知。' : 'The wizard returned fewer pending proposals than its pending count; the list is incomplete and the pending total is unknown.';
+        case 'guide-plans-unavailable': return zh ? '使用引导没有返回可核实的方案列表。' : 'Guide returned no verifiable plan list.';
+        default: return zh ? '读取失败；该来源未知。' : 'The read failed; this source is unknown.';
+      }
+    }
+    function Sh51PendingJoinLimited(parts, max, lang) {
+      const list = (Array.isArray(parts) ? parts : []).filter((part) => typeof part === 'string' && part);
+      const limit = Number.isFinite(max) && max > 0 ? max : 3;
+      if (list.length <= limit) return list.join(' · ');
+      const rest = lang === 'zh' ? `另 ${list.length - limit} 项` : `+${list.length - limit} more`;
+      return `${list.slice(0, limit).join(' · ')} · ${rest}`;
+    }
+    function Sh51PendingModeLabel(mode, lang) {
+      const entry = SH51_PENDING_MODE_LABELS[mode];
+      return entry ? Sh51PendingLocalized(entry, lang, mode) : (typeof mode === 'string' && mode ? mode : '—');
+    }
+    function Sh51PendingKey(source, id, individualId) {
+      return `${source}:${individualId || '-'}:${id}`;
+    }
+    function Sh51PendingDedupe(items) {
+      const map = new Map();
+      for (const item of Array.isArray(items) ? items : []) {
+        if (!item || !item.key || map.has(item.key)) continue;
+        map.set(item.key, item);
+      }
+      return [...map.values()];
+    }
+    function Sh51PendingScopeInfo(data) {
+      const diary = data && data.diaryContext && typeof data.diaryContext === 'object' ? data.diaryContext : null;
+      const lifeScope = diary ? { ...diary, contextAudience: 'owner' } : null;
+      const guidePayload = diary
+        ? { workspaceId: diary.workspaceId, sessionId: diary.sessionId, contextAudience: 'owner' }
+        : {};
+      let target = null;
+      try { target = typeof sh51CurrentTarget === 'function' ? sh51CurrentTarget(data) : null; } catch { target = null; }
+      let contextKey = '';
+      try { contextKey = typeof sh51ScopeKey === 'function' ? sh51ScopeKey(data) : ''; } catch { contextKey = ''; }
+      if (!contextKey) {
+        contextKey = `${data?.scopeStatus?.revision ?? 'none'}|${data?.diaryContext?.workspaceId ?? ''}|${data?.diaryContext?.sessionId ?? ''}|${data?.diaryContext?.contextAudience ?? ''}|${data?.workspaceContext?.workspaceId ?? ''}`;
+      }
+      return { diary, lifeScope, guidePayload, target, contextKey };
+    }
+    function Sh51PendingIndividualName(data, individualId, lang, fallbackLabel) {
+      const list = data && data.consoleDirectory && Array.isArray(data.consoleDirectory.individuals) ? data.consoleDirectory.individuals : null;
+      if (list && individualId) {
+        const found = list.find((entry) => entry && (entry.individualId === individualId || entry.fishId === individualId));
+        if (found) {
+          try {
+            if (typeof sh51IndividualName === 'function') {
+              const value = sh51IndividualName(found, lang, list);
+              if (typeof value === 'string' && value) return value;
+            }
+          } catch { /* fall through to the plain label */ }
+          const label = found.label ?? found.display?.label;
+          if (typeof label === 'string' && label.trim()) return label.trim();
+        }
+      }
+      if (typeof fallbackLabel === 'string' && fallbackLabel.trim()) return fallbackLabel.trim();
+      if (individualId) return `${lang === 'zh' ? '未命名个体' : 'Unnamed individual'} · #${String(individualId).slice(-6)}`;
+      return '';
+    }
+    function Sh51PendingScopeText(scope, lang) {
+      if (!scope || typeof scope !== 'object') return '';
+      const parts = [];
+      const workspaceId = scope.workspaceId ?? scope.workspace_id;
+      const sessionId = scope.sessionId ?? scope.session_id;
+      if (typeof workspaceId === 'string' && workspaceId) parts.push(`${lang === 'zh' ? '工作区' : 'Workspace'} ${workspaceId}`);
+      if (typeof sessionId === 'string' && sessionId) parts.push(`${lang === 'zh' ? '会话' : 'Session'} ${sessionId}`);
+      return parts.join(' / ');
+    }
+    function Sh51PendingAudienceText(audience, lang) {
+      const value = typeof audience === 'string' && audience ? audience : 'owner';
+      return lang === 'zh' ? `受众：${value}` : `Audience: ${value}`;
+    }
+    function Sh51PendingFinalizeItem(raw, source, lang) {
+      if (!raw || typeof raw !== 'object') return null;
+      const meta = Sh51PendingSourceMeta(source) || {};
+      const idValue = raw.id === null || raw.id === undefined ? '' : String(raw.id);
+      if (!idValue) return null;
+      const individualId = typeof raw.individualId === 'string' ? raw.individualId : '';
+      const title = Sh51PendingClip(raw.title, 180) || Sh51PendingMetaText(meta, 'title', lang) || source;
+      const facts = (Array.isArray(raw.facts) ? raw.facts : [])
+        .filter((fact) => fact && (fact.label || fact.value))
+        .map((fact) => ({ label: Sh51PendingClip(fact.label, 80), value: Sh51PendingClip(fact.value, 260) }));
+      const statusRaw = raw.status && typeof raw.status === 'object' ? raw.status : {};
+      return {
+        key: Sh51PendingKey(source, idValue, individualId),
+        source,
+        sourceLabel: Sh51PendingMetaText(meta, 'title', lang) || source,
+        id: idValue,
+        individualId,
+        global: raw.global === true,
+        scopeKind: raw.scopeKind || 'global',
+        kind: raw.kind || null,
+        title,
+        summary: Sh51PendingClip(raw.summary, 320),
+        status: {
+          code: typeof statusRaw.code === 'string' ? statusRaw.code : '',
+          label: Sh51PendingClip(statusRaw.label, 80),
+          tone: statusRaw.tone || 'neutral',
+        },
+        objectLabel: Sh51PendingClip(raw.objectLabel, 200),
+        scopeLabel: Sh51PendingClip(raw.scopeLabel, 240),
+        createdAt: raw.createdAt === undefined ? null : raw.createdAt,
+        updatedAt: raw.updatedAt === undefined ? null : raw.updatedAt,
+        timeLabel: Sh51PendingTimeLabel(raw.createdAt, lang),
+        facts,
+        legacyPage: raw.legacyPage || meta.legacyPage || '',
+        actionLabel: raw.actionLabel || Sh51PendingMetaText(meta, 'action', lang) || '',
+      };
+    }
+    function Sh51PendingCall(call, method, payload, source, timeoutMs) {
+      if (typeof call !== 'function') {
+        return Promise.resolve({ source, ok: false, error: Sh51PendingErrorEntry(source, 'call-unavailable', '') });
+      }
+      const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : SH51_PENDING_TIMEOUT_MS;
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        };
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve({ source, ok: false, error: Sh51PendingErrorEntry(source, 'timeout', '') });
+        }, limit);
+        Promise.resolve()
+          .then(() => call(method, payload))
+          .then(
+            (value) => finish({ source, ok: true, value }),
+            (error) => finish({
+              source, ok: false,
+              error: Sh51PendingErrorEntry(source, 'request-failed', typeof sh51ErrorText === 'function' ? sh51ErrorText(error, '') : (error && error.message ? String(error.message) : '')),
+            }),
+          );
+      });
+    }
+    function Sh51PendingReadAll(call, scopes, timeoutMs) {
+      const life = scopes && scopes.lifeScope
+        ? Sh51PendingCall(call, 'life.view', { scope: scopes.lifeScope }, 'life.view', timeoutMs)
+        : Promise.resolve({ source: 'life.view', ok: false, error: Sh51PendingErrorEntry('life.view', 'life-scope-unavailable', '') });
+      const guidePayload = scopes && scopes.guidePayload ? scopes.guidePayload : {};
+      return Promise.all([
+        life,
+        Sh51PendingCall(call, 'integration.view', guidePayload, 'integration.view', timeoutMs),
+        Sh51PendingCall(call, 'wizard.view', {}, 'wizard.view', timeoutMs),
+        Sh51PendingCall(call, 'console.owner', {}, 'console.owner', timeoutMs),
+        Sh51PendingCall(call, 'legacyClaim.sources', {}, 'legacyClaim.sources', timeoutMs),
+        Sh51PendingCall(call, 'legacyClaim.batches', { limit: 10 }, 'legacyClaim.batches', timeoutMs),
+      ]).then((entries) => {
+        const results = {};
+        for (const entry of entries) {
+          if (entry && typeof entry.source === 'string') results[entry.source] = entry;
+        }
+        return results;
+      });
+    }
+    function Sh51PendingReadOutcome(results, source) {
+      if (!results) return null;
+      const entry = results[source];
+      if (!entry || typeof entry !== 'object') return { ok: false, error: Sh51PendingErrorEntry(source, 'source-unavailable', '') };
+      if (entry.ok !== true) {
+        const error = entry.error && typeof entry.error === 'object' ? entry.error : {};
+        return { ok: false, error: Sh51PendingErrorEntry(source, error.code || 'request-failed', error.message || '') };
+      }
+      const value = entry.value;
+      if (!value || typeof value !== 'object') return { ok: false, error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      if (value.ok === false) {
+        return {
+          ok: false,
+          error: Sh51PendingErrorEntry(source, typeof value.code === 'string' && value.code ? value.code : 'source-unavailable', typeof value.message === 'string' ? value.message : ''),
+        };
+      }
+      return { ok: true, value };
+    }
+    function Sh51PendingAuthorizationOutcome(authorization, data, lang, target) {
+      const source = 'authorization.view';
+      const L = sh51Lang(lang);
+      let view = null;
+      if (authorization && typeof authorization === 'object') {
+        if (Object.prototype.hasOwnProperty.call(authorization, 'view')) {
+          view = authorization.view && typeof authorization.view === 'object' ? authorization.view : null;
+          if (!view) {
+            const stateError = typeof authorization.error === 'string' && authorization.error ? authorization.error : '';
+            const code = stateError
+              || (authorization.targetRequired === true ? 'target-required'
+                : (authorization.loading === true ? 'authorization-loading' : (target ? 'authorization-view-unavailable' : 'target-required')));
+            return { items: [], error: Sh51PendingErrorEntry(source, code, ''), targetLabel: '' };
+          }
+        } else {
+          view = authorization;
+        }
+      } else {
+        return { items: [], error: Sh51PendingErrorEntry(source, target ? 'authorization-view-unavailable' : 'target-required', ''), targetLabel: '' };
+      }
+      if (!view || typeof view !== 'object') {
+        return { items: [], error: Sh51PendingErrorEntry(source, target ? 'authorization-view-unavailable' : 'target-required', ''), targetLabel: '' };
+      }
+      const viewTarget = view.target && typeof view.target === 'object' ? view.target : null;
+      const currentTargetId = target && typeof target.individualId === 'string' ? target.individualId : '';
+      const viewTargetId = viewTarget && typeof viewTarget.individualId === 'string' ? viewTarget.individualId : '';
+      if (currentTargetId && viewTargetId && currentTargetId !== viewTargetId) {
+        return {
+          items: [],
+          error: Sh51PendingErrorEntry(source, 'authorization-target-mismatch', ''),
+          targetLabel: Sh51PendingIndividualName(data, currentTargetId, lang, ''),
+        };
+      }
+      const individualId = viewTargetId || currentTargetId;
+      const targetLabel = Sh51PendingIndividualName(data, individualId, lang, viewTarget && typeof viewTarget.label === 'string' ? viewTarget.label : '');
+      if (view.ok === false) {
+        const code = typeof view.code === 'string' && view.code ? view.code : (view.selectionRequired === true ? 'target-required' : 'authorization-view-unavailable');
+        return { items: [], error: Sh51PendingErrorEntry(source, code, ''), targetLabel };
+      }
+      if (view.selectionRequired === true) {
+        const code = typeof view.code === 'string' && view.code ? view.code : 'target-required';
+        return { items: [], error: Sh51PendingErrorEntry(source, code, ''), targetLabel };
+      }
+      if (!Array.isArray(view.pendingProposals)) {
+        return { items: [], error: Sh51PendingErrorEntry(source, 'pending-proposals-unavailable', ''), targetLabel };
+      }
+      const labels = new Map();
+      for (const entry of Array.isArray(view.items) ? view.items : []) {
+        if (!entry || typeof entry.operation !== 'string') continue;
+        labels.set(entry.operation, Sh51PendingLocalized(entry.label, lang, entry.operation));
+      }
+      const individualLabel = targetLabel || L('未确定', 'Not determined');
+      const objectLabel = `${L('个体', 'Individual')} · ${individualLabel}`;
+      const channelParts = [];
+      if (viewTarget) {
+        const workspaceName = viewTarget.workspaceName || viewTarget.workspaceId || '';
+        const sessionName = viewTarget.sessionLabel || viewTarget.sessionId || '';
+        if (workspaceName || sessionName) channelParts.push([workspaceName, sessionName].filter(Boolean).join(' / '));
+        if (viewTarget.channelKey) channelParts.push(L(`通道 ${viewTarget.channelKey}`, `Channel ${viewTarget.channelKey}`));
+      } else if (data && data.diaryContext) {
+        const scopeText = Sh51PendingScopeText(data.diaryContext, lang);
+        if (scopeText) channelParts.push(scopeText);
+      }
+      const scopeLabel = channelParts.filter(Boolean).join(' · ') || L('未提供通道/会话作用域', 'No channel/session scope provided');
+      const items = [];
+      for (const proposal of view.pendingProposals) {
+        if (!proposal || typeof proposal !== 'object') continue;
+        if (proposal.status !== undefined && proposal.status !== 'pending') continue;
+        const proposalId = typeof proposal.proposalId === 'string' && proposal.proposalId ? proposal.proposalId : '';
+        if (!proposalId) continue;
+        const entries = Array.isArray(proposal.items) ? proposal.items : [];
+        const operations = entries
+          .filter((entry) => entry && typeof entry === 'object')
+          .map((entry) => {
+            const operation = typeof entry.operation === 'string' && entry.operation ? entry.operation : '';
+            const label = (operation && labels.get(operation)) || operation || L('未列出操作', 'Unlisted operation');
+            return `${label}（${Sh51PendingModeLabel(entry.mode, lang)}）`;
+          });
+        const expiresAt = proposal.expiresAtUtcMs;
+        const expired = proposal.expired === true || (Number.isFinite(expiresAt) && expiresAt <= Date.now());
+        const facts = [
+          { label: L('请求来源', 'Requested by'), value: typeof proposal.source === 'string' && proposal.source ? proposal.source : 'agent' },
+          { label: L('操作数', 'Operations'), value: String(entries.length) },
+          { label: L('到期', 'Expires'), value: Number.isFinite(expiresAt) ? (Sh51PendingTimeLabel(expiresAt, lang) || '—') : L('未提供', 'Not provided') },
+        ];
+        if (typeof proposal.channelKey === 'string' && proposal.channelKey) {
+          facts.push({ label: L('申请通道', 'Request channel'), value: proposal.channelKey });
+        }
+        const item = Sh51PendingFinalizeItem({
+          id: proposalId,
+          individualId,
+          global: false,
+          scopeKind: 'individual',
+          title: L(`授权申请 · ${entries.length || 1} 项`, `Authorization request · ${entries.length || 1} item(s)`),
+          summary: operations.length ? Sh51PendingJoinLimited(operations, 4, lang) : L('没有列出权限操作。', 'No permission operation listed.'),
+          status: expired
+            ? { code: 'expired', label: L('已过期（不能同意）', 'Expired (cannot approve)'), tone: 'warn' }
+            : { code: 'pending', label: L('等待你决定', 'Waiting for you'), tone: 'warn' },
+          objectLabel,
+          scopeLabel,
+          createdAt: proposal.createdAt ?? proposal.updatedAt ?? null,
+          updatedAt: proposal.updatedAt ?? proposal.createdAt ?? null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error: null, targetLabel };
+    }
+    function Sh51PendingFromLife(value, data, lang) {
+      const source = 'life.view';
+      const L = sh51Lang(lang);
+      if (value.ownerRequired === true) return { items: [], error: Sh51PendingErrorEntry(source, 'life-owner-required', '') };
+      if (!Array.isArray(value.wishes)) return { items: [], error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      const items = [];
+      for (const wish of value.wishes) {
+        if (!wish || typeof wish !== 'object' || wish.status !== 'pending') continue;
+        const id = typeof wish.id === 'string' && wish.id ? wish.id : '';
+        if (!id) continue;
+        const policy = wish.policy && typeof wish.policy === 'object' ? wish.policy : {};
+        const permissions = (Array.isArray(wish.permissions) ? wish.permissions : [])
+          .map((permission) => {
+            const entry = SH51_PENDING_LIFE_LABELS[permission];
+            return entry ? Sh51PendingLocalized(entry, lang, permission) : (typeof permission === 'string' ? permission : '');
+          })
+          .filter(Boolean);
+        const scope = {
+          workspaceId: policy.workspaceId ?? wish.workspaceId ?? '',
+          sessionId: policy.sessionId ?? wish.sessionId ?? '',
+          contextAudience: policy.contextAudience || 'owner',
+        };
+        const facts = [];
+        if (typeof wish.source === 'string' && wish.source) facts.push({ label: L('请求来源', 'Requested by'), value: wish.source });
+        if (Number.isFinite(wish.deferredUntilUtcMs)) facts.push({ label: L('暂缓至', 'Deferred until'), value: Sh51PendingTimeLabel(wish.deferredUntilUtcMs, lang) || '—' });
+        facts.push({ label: L('权限项数', 'Permission items'), value: String(permissions.length) });
+        const item = Sh51PendingFinalizeItem({
+          id,
+          individualId: '',
+          global: false,
+          scopeKind: 'workspace',
+          title: L('自主生活许愿', 'Life wish'),
+          summary: permissions.length ? Sh51PendingJoinLimited(permissions, 4, lang) : L('未列出可核实的具体权限项。', 'No verifiable permission items listed.'),
+          status: { code: 'pending', label: L('等待你决定', 'Waiting for you'), tone: 'warn' },
+          objectLabel: Sh51PendingScopeText(scope, lang) || L('作用域未提供', 'Scope not provided'),
+          scopeLabel: Sh51PendingAudienceText(scope.contextAudience, lang),
+          createdAt: wish.createdAtUtcMs ?? wish.updatedAtUtcMs ?? null,
+          updatedAt: wish.updatedAtUtcMs ?? null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error: null };
+    }
+    function Sh51PendingWizardItemText(item, lang) {
+      const L = sh51Lang(lang);
+      if (!item || typeof item !== 'object') return '';
+      const name = Sh51PendingClip(item.label, 80);
+      if (item.kind === 'individual.create') return L(`新建个体：${name || '未命名'}`, `New individual: ${name || 'Unnamed'}`);
+      if (item.kind === 'individual.rename') return L(`改名：${item.individualId || '—'} → ${name || '未命名'}`, `Rename: ${item.individualId || '—'} → ${name || 'Unnamed'}`);
+      if (item.kind === 'channel.bind') {
+        const who = item.individualId || (item.fishKey ? L(`新鱼 ${item.fishKey}`, `New fish ${item.fishKey}`) : L('未指定鱼', 'No fish'));
+        return L(`绑定对话：${who} → ${item.workspaceId || '?'} / ${item.sessionId || '?'}`, `Bind conversation: ${who} → ${item.workspaceId || '?'} / ${item.sessionId || '?'}`);
+      }
+      if (item.kind === 'existing.keep') return L('保留已有的人设/记忆插件', 'Keep existing persona/memory plugins');
+      if (item.kind === 'capability.none' || item.kind === 'autonomy.none') return L('不启用任何新能力（推荐默认）', 'Enable no new capability (recommended default)');
+      return L('未列出的提案项', 'Unlisted proposal item');
+    }
+    function Sh51PendingFromWizard(value, lang) {
+      const source = 'wizard.view';
+      const L = sh51Lang(lang);
+      if (!Array.isArray(value.proposals)) return { items: [], error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      const proposals = value.proposals.filter((proposal) => proposal && typeof proposal === 'object' && (proposal.status === 'pending-owner' || proposal.status === 'deferred'));
+      let error = null;
+      if (Number.isInteger(value.pendingProposalCount) && value.pendingProposalCount !== proposals.length) {
+        error = Sh51PendingErrorEntry(source, 'wizard-proposals-incomplete', '');
+      }
+      const items = [];
+      for (const proposal of proposals) {
+        const id = typeof proposal.proposalId === 'string' && proposal.proposalId ? proposal.proposalId : '';
+        if (!id) continue;
+        const scope = proposal.scope && typeof proposal.scope === 'object' ? proposal.scope : null;
+        const scopeText = Sh51PendingScopeText(scope, lang);
+        const entries = Array.isArray(proposal.items) ? proposal.items : [];
+        const facts = [
+          { label: L('请求来源', 'Requested by'), value: proposal.source === 'model' ? L('模型', 'Model') : L('鱼 / Agent', 'Fish / Agent') },
+          { label: L('提案项数', 'Proposal items'), value: String(entries.length) },
+        ];
+        if (scope && scope.contextAudience) facts.push({ label: L('受众', 'Audience'), value: String(scope.contextAudience) });
+        const item = Sh51PendingFinalizeItem({
+          id,
+          individualId: '',
+          global: !scope,
+          scopeKind: scope ? 'workspace' : 'global',
+          title: L('接入向导提案', 'Setup wizard proposal'),
+          summary: entries.length
+            ? Sh51PendingJoinLimited(entries.map((entry) => Sh51PendingWizardItemText(entry, lang)), 3, lang)
+            : L('没有列出提案项。', 'No proposal item listed.'),
+          status: proposal.status === 'deferred'
+            ? { code: 'deferred', label: L('已暂缓 · 仍由你决定', 'Deferred · still your decision'), tone: 'warn' }
+            : { code: 'pending-owner', label: L('等待你决定', 'Waiting for you'), tone: 'warn' },
+          objectLabel: scopeText || L('全局 · DSH profile', 'Global · DSH profile'),
+          scopeLabel: scope ? Sh51PendingAudienceText(scope.contextAudience, lang) : '',
+          createdAt: proposal.createdAt ?? proposal.updatedAt ?? null,
+          updatedAt: proposal.updatedAt ?? null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error };
+    }
+    function Sh51PendingGuideKindLabel(kind, lang) {
+      const labels = {
+        onboarding: { zh: '接入引导方案', en: 'Onboarding plan' },
+        capability: { zh: '单一能力方案', en: 'Capability plan' },
+        adoption: { zh: '接入/接管方案', en: 'Adoption plan' },
+        'agent-proposal': { zh: 'Agent 提案', en: 'Agent proposal' },
+      };
+      return labels[kind] ? Sh51PendingLocalized(labels[kind], lang, kind) : (typeof kind === 'string' && kind ? kind : '—');
+    }
+    function Sh51PendingGuidePlanSummary(plan, lang) {
+      const entries = Array.isArray(plan.items) ? plan.items : [];
+      const labels = entries.map((entry) => {
+        if (!entry || typeof entry !== 'object') return '';
+        const label = Sh51PendingLocalized(entry.label, lang, '');
+        return label || (typeof entry.action === 'string' ? entry.action : '');
+      });
+      return labels.filter(Boolean).length
+        ? Sh51PendingJoinLimited(labels, 3, lang)
+        : (lang === 'zh' ? '方案没有列出分项。' : 'No plan item listed.');
+    }
+    function Sh51PendingFromIntegration(value, lang) {
+      const source = 'integration.view';
+      const L = sh51Lang(lang);
+      const plans = Array.isArray(value.plans) ? value.plans : null;
+      const agentList = Array.isArray(value.agentProposals) ? value.agentProposals : [];
+      const viewScope = value.scope && typeof value.scope === 'object' ? value.scope : null;
+      const trustedScope = Boolean(viewScope && typeof viewScope.workspaceId === 'string' && viewScope.workspaceId
+        && typeof viewScope.sessionId === 'string' && viewScope.sessionId);
+      let error = null;
+      if (!plans) error = Sh51PendingErrorEntry(source, 'guide-plans-unavailable', '');
+      else if (!trustedScope) error = Sh51PendingErrorEntry(source, 'integration-scope-unavailable', '');
+      const items = [];
+      const seen = new Set();
+      const pushPlan = (plan, fromAgentList) => {
+        if (!plan || typeof plan !== 'object') return;
+        const id = typeof plan.planId === 'string' && plan.planId ? plan.planId : (typeof plan.id === 'string' ? plan.id : '');
+        if (!id || seen.has(id)) return;
+        const pending = plan.status === 'previewed' || plan.status === 'pending-owner';
+        if (!pending) return;
+        if (fromAgentList && plan.status !== 'pending-owner') return;
+        seen.add(id);
+        const entries = Array.isArray(plan.items) ? plan.items : [];
+        const title = Sh51PendingLocalized(plan.title, lang, '') || L('引导方案', 'Guide plan');
+        const scope = {
+          workspaceId: plan.workspaceId ?? '',
+          sessionId: plan.sessionId ?? '',
+          contextAudience: plan.contextAudience || 'owner',
+        };
+        const scopeText = Sh51PendingScopeText(scope, lang);
+        const facts = [
+          { label: L('状态', 'State'), value: plan.status === 'previewed' ? L('待确认预览', 'Preview awaiting confirmation') : L('等待你决定', 'Waiting for you') },
+          { label: L('来源', 'Origin'), value: plan.origin === 'agent-tool' ? L('Agent / 鱼', 'Agent / fish') : L('用户 / 引导', 'User / guide') },
+          { label: L('方案类型', 'Plan kind'), value: Sh51PendingGuideKindLabel(plan.kind, lang) },
+          { label: L('项目数', 'Items'), value: String(entries.length) },
+        ];
+        const item = Sh51PendingFinalizeItem({
+          id,
+          individualId: '',
+          global: !scopeText,
+          scopeKind: scopeText ? 'workspace' : 'global',
+          title,
+          summary: Sh51PendingGuidePlanSummary(plan, lang),
+          status: plan.status === 'previewed'
+            ? { code: 'previewed', label: L('待确认预览', 'Preview awaiting confirmation'), tone: 'brand' }
+            : { code: 'pending-owner', label: L('Agent 提案 · 等待你决定', 'Agent proposal · waiting for you'), tone: 'warn' },
+          objectLabel: scopeText || L('作用域未提供', 'Scope not provided'),
+          scopeLabel: Sh51PendingAudienceText(scope.contextAudience, lang),
+          createdAt: plan.createdAt ?? plan.updatedAt ?? null,
+          updatedAt: plan.updatedAt ?? null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      };
+      for (const plan of plans || []) pushPlan(plan, false);
+      for (const plan of agentList) pushPlan(plan, true);
+      return { items, error };
+    }
+    function Sh51PendingFromConsole(value, data, lang) {
+      const source = 'console.owner';
+      const L = sh51Lang(lang);
+      if (!Array.isArray(value.proposals)) return { items: [], error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      const fieldLabels = {
+        label: { zh: '名称', en: 'Name' },
+        color: { zh: '颜色', en: 'Color' },
+        avatar: { zh: '头像', en: 'Avatar' },
+        emoji: { zh: 'Emoji', en: 'Emoji' },
+      };
+      const items = [];
+      for (const proposal of value.proposals) {
+        if (!proposal || typeof proposal !== 'object' || proposal.status !== 'pending-owner') continue;
+        const id = typeof proposal.proposalId === 'string' && proposal.proposalId ? proposal.proposalId : '';
+        if (!id) continue;
+        const fishId = typeof proposal.fishId === 'string' ? proposal.fishId : '';
+        const viewId = typeof proposal.viewId === 'string' ? proposal.viewId : '';
+        const fields = (Array.isArray(proposal.fields) ? proposal.fields : [])
+          .map((field) => (fieldLabels[field] ? Sh51PendingLocalized(fieldLabels[field], lang, field) : (typeof field === 'string' ? field : '')))
+          .filter(Boolean);
+        const name = Sh51PendingIndividualName(data, fishId, lang, '');
+        const item = Sh51PendingFinalizeItem({
+          id,
+          individualId: fishId,
+          global: false,
+          scopeKind: 'individual',
+          title: L('个体展示提案', 'Individual display proposal'),
+          summary: fields.length ? Sh51PendingJoinLimited(fields, 4, lang) : L('没有列出展示字段。', 'No display field listed.'),
+          status: { code: 'pending-owner', label: L('等待你决定', 'Waiting for you'), tone: 'warn' },
+          objectLabel: `${L('个体', 'Individual')} · ${name || L('未确定', 'Not determined')}`,
+          scopeLabel: viewId ? L(`视图 ${viewId}`, `View ${viewId}`) : L('该鱼默认展示', 'The fish default display'),
+          createdAt: proposal.createdAt ?? proposal.updatedAt ?? null,
+          updatedAt: proposal.updatedAt ?? null,
+          facts: [
+            { label: L('请求来源', 'Requested by'), value: typeof proposal.source === 'string' && proposal.source ? proposal.source : 'self-display-proposal' },
+            { label: L('展示字段数', 'Display fields'), value: String(fields.length) },
+          ],
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error: null };
+    }
+    function Sh51PendingFirstInteger(candidates) {
+      for (const candidate of Array.isArray(candidates) ? candidates : []) {
+        if (Number.isInteger(candidate)) return candidate;
+      }
+      return null;
+    }
+    function Sh51PendingBatchCountsText(counts, lang) {
+      if (!counts || typeof counts !== 'object') return '';
+      const L = sh51Lang(lang);
+      const claimed = Sh51PendingFirstInteger([counts.claimed, counts.success, counts.applied]);
+      const conflict = Sh51PendingFirstInteger([counts.conflict, counts.conflicts]);
+      const skipped = Sh51PendingFirstInteger([counts.skipped]);
+      const failed = Sh51PendingFirstInteger([counts.failed]);
+      const pending = Sh51PendingFirstInteger([counts.pending]);
+      const attempting = Sh51PendingFirstInteger([counts.attempting]);
+      const parts = [];
+      if (claimed !== null) parts.push(L(`成功 ${claimed}`, `applied ${claimed}`));
+      if (conflict !== null || skipped !== null) parts.push(L(`冲突/跳过 ${(conflict || 0) + (skipped || 0)}`, `conflict/skipped ${(conflict || 0) + (skipped || 0)}`));
+      if (failed !== null || pending !== null || attempting !== null) parts.push(L(`未完成 ${(failed || 0) + (pending || 0) + (attempting || 0)}`, `unfinished ${(failed || 0) + (pending || 0) + (attempting || 0)}`));
+      return parts.join(' · ');
+    }
+    function Sh51PendingLegacySourceName(source, lang) {
+      const key = String(source ?? '').toLowerCase();
+      const entry = SH51_PENDING_LEGACY_SOURCE_NAMES[key];
+      if (entry) return Sh51PendingLocalized(entry, lang, source);
+      return typeof source === 'string' && source ? source : (lang === 'zh' ? '未知来源' : 'Unknown source');
+    }
+    function Sh51PendingFromLegacySources(value, lang) {
+      const source = 'legacyClaim.sources';
+      const L = sh51Lang(lang);
+      if (!Array.isArray(value.sources)) return { items: [], error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      const scannedAt = value.scannedAtUtcMs ?? null;
+      const items = [];
+      for (const row of value.sources) {
+        if (!row || typeof row !== 'object') continue;
+        const sourceId = typeof row.source === 'string' && row.source ? row.source : (typeof row.id === 'string' ? row.id : '');
+        if (!sourceId) continue;
+        const state = typeof row.state === 'string' && row.state ? row.state : (typeof row.status === 'string' && row.status ? row.status : 'unknown');
+        const count = Sh51PendingFirstInteger([row.count, row.unitCount]);
+        const claimable = Sh51PendingFirstInteger([row.claimableCount]);
+        const hasClaimable = claimable !== null ? claimable > 0 : (state === 'available' && count !== null && count > 0);
+        const unreadable = ['unavailable', 'load-failed', 'unsupported', 'unknown'].includes(state);
+        if (!hasClaimable && !unreadable) continue;
+        const label = Sh51PendingLocalized(row.label, lang, '') || Sh51PendingLegacySourceName(sourceId, lang);
+        const stateEntry = SH51_PENDING_LEGACY_STATE[state] || { zh: '未知状态', en: 'Unknown state', tone: 'neutral' };
+        const facts = [{ label: L('来源状态', 'Source state'), value: Sh51PendingLocalized(stateEntry, lang, state) }];
+        if (count !== null) facts.push({ label: L('单元数', 'Units'), value: String(count) });
+        if (claimable !== null) facts.push({ label: L('可认领', 'Claimable'), value: String(claimable) });
+        if (typeof row.module === 'string' && row.module) facts.push({ label: L('模块', 'Module'), value: row.module });
+        if (typeof row.capability === 'string' && row.capability) facts.push({ label: L('能力', 'Capability'), value: row.capability });
+        if (typeof row.workspaceScope === 'string' && row.workspaceScope) facts.push({ label: L('工作区范围', 'Workspace scope'), value: row.workspaceScope });
+        if (Number.isFinite(scannedAt)) facts.push({ label: L('扫描时间', 'Scanned'), value: Sh51PendingTimeLabel(scannedAt, lang) || '—' });
+        if (typeof row.code === 'string' && row.code) facts.push({ label: L('代码', 'Code'), value: row.code });
+        const summary = claimable !== null && claimable > 0
+          ? L(`有 ${count !== null ? count : '—'} 项旧资料，其中可认领 ${claimable} 项。`, `${count !== null ? count : '—'} legacy item(s), ${claimable} claimable.`)
+          : (state === 'unavailable' ? L('该旧来源当前无法访问。', 'This legacy source is currently unavailable.')
+            : (state === 'load-failed' ? L('该旧来源加载失败。', 'This legacy source failed to load.')
+              : (state === 'unsupported' ? L('该旧来源暂不支持认领。', 'This legacy source is not supported for claims yet.') : L('该旧来源状态未知。', 'This legacy source state is unknown.'))));
+        const item = Sh51PendingFinalizeItem({
+          id: sourceId,
+          individualId: '',
+          global: true,
+          scopeKind: 'owner',
+          kind: 'source',
+          title: label,
+          summary,
+          status: { code: state, label: Sh51PendingLocalized(stateEntry, lang, state), tone: stateEntry.tone || 'neutral' },
+          objectLabel: L('旧资料 · 负责人范围', 'Legacy data · owner scope'),
+          scopeLabel: typeof row.workspaceScope === 'string' && row.workspaceScope ? L(`范围：${row.workspaceScope}`, `Scope: ${row.workspaceScope}`) : L('无工作区过滤', 'No workspace filter'),
+          createdAt: null,
+          updatedAt: null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error: null };
+    }
+    function Sh51PendingFromLegacyBatches(value, data, lang) {
+      const source = 'legacyClaim.batches';
+      const L = sh51Lang(lang);
+      if (!Array.isArray(value.batches)) return { items: [], error: Sh51PendingErrorEntry(source, 'unrecognized-response', '') };
+      const items = [];
+      for (const batch of value.batches) {
+        if (!batch || typeof batch !== 'object') continue;
+        const id = typeof batch.batchId === 'string' && batch.batchId ? batch.batchId : (typeof batch.id === 'string' ? batch.id : '');
+        if (!id) continue;
+        const statusCode = typeof batch.status === 'string' && batch.status ? batch.status : 'unknown';
+        const statusEntry = SH51_PENDING_BATCH_STATUS[statusCode] || { zh: statusCode, en: statusCode, tone: 'neutral' };
+        const targetId = batch.target && typeof batch.target === 'object' && typeof batch.target.individualId === 'string' ? batch.target.individualId : '';
+        const targetName = targetId ? Sh51PendingIndividualName(data, targetId, lang, '') : '';
+        const countsText = Sh51PendingBatchCountsText(batch.counts ?? batch.summary ?? null, lang);
+        const itemCount = Array.isArray(batch.items) ? batch.items.length : null;
+        const facts = [{ label: L('批次状态', 'Batch state'), value: Sh51PendingLocalized(statusEntry, lang, statusCode) }];
+        if (itemCount !== null) facts.push({ label: L('分项数', 'Items'), value: String(itemCount) });
+        if (targetId) facts.push({ label: L('目标个体', 'Target individual'), value: targetName || `#${targetId.slice(-6)}` });
+        if (countsText) facts.push({ label: L('计数', 'Counts'), value: countsText });
+        const item = Sh51PendingFinalizeItem({
+          id,
+          individualId: '',
+          global: false,
+          scopeKind: 'owner',
+          kind: 'batch',
+          title: L('旧资料认领批次', 'Legacy claim batch'),
+          summary: countsText || L('批次没有提供计数。', 'The batch provided no counts.'),
+          status: { code: statusCode, label: Sh51PendingLocalized(statusEntry, lang, statusCode), tone: statusEntry.tone || 'neutral' },
+          objectLabel: L('旧资料批次', 'Legacy claim batch'),
+          scopeLabel: targetId ? L(`目标：${targetName || `#${targetId.slice(-6)}`}`, `Target: ${targetName || `#${targetId.slice(-6)}`}`) : L('目标未提供', 'Target not provided'),
+          createdAt: batch.createdAt ?? batch.createdAtUtcMs ?? null,
+          updatedAt: batch.updatedAt ?? batch.updatedAtUtcMs ?? null,
+          facts,
+        }, source, lang);
+        if (item) items.push(item);
+      }
+      return { items, error: null };
+    }
+    function Sh51PendingSectionScope(source, scopes, data, lang, authOutcome) {
+      const L = sh51Lang(lang);
+      if (source === 'authorization.view') {
+        const targetId = scopes && scopes.target ? scopes.target.individualId : '';
+        const dataName = Sh51PendingIndividualName(data, targetId, lang, '');
+        const name = dataName || (authOutcome && authOutcome.targetLabel) || '';
+        return name ? `${L('当前查看个体', 'Current individual')} · ${name}` : L('当前查看个体未确定', 'Current individual not determined');
+      }
+      if (source === 'life.view') {
+        const text = Sh51PendingScopeText(scopes && scopes.lifeScope, lang);
+        return text ? `${text} · ${L('受众 owner', 'audience owner')}` : L('没有可信的工作区/会话', 'No trusted workspace/session');
+      }
+      if (source === 'integration.view') {
+        const text = Sh51PendingScopeText(scopes && scopes.guidePayload, lang);
+        return text ? `${text} · ${L('受众 owner', 'audience owner')}` : L('没有可信的工作区/会话', 'No trusted workspace/session');
+      }
+      if (source === 'wizard.view') return L('DSH profile（全局）· 以提案自带作用域为准', 'DSH profile (global) · per-proposal scope');
+      if (source === 'console.owner') return L('负责人 · 全部个体的展示提案', 'Owner · display proposals across all individuals');
+      return '';
+    }
+    function Sh51PendingBuild(authorization, results, data, lang) {
+      const scopes = Sh51PendingScopeInfo(data);
+      if (!results) {
+        return {
+          items: [],
+          sections: SH51_PENDING_COUNTED_SOURCES.map((source) => {
+            const meta = Sh51PendingSourceMeta(source) || {};
+            return {
+              id: source,
+              source,
+              sourceLabel: Sh51PendingMetaText(meta, 'title', lang) || source,
+              title: Sh51PendingMetaText(meta, 'title', lang) || source,
+              summary: Sh51PendingMetaText(meta, 'summary', lang),
+              scopeLabel: Sh51PendingSectionScope(source, scopes, data, lang, null),
+              icon: meta.icon || 'wishes',
+              legacyPage: meta.legacyPage || '',
+              actionLabel: Sh51PendingMetaText(meta, 'action', lang),
+              items: [],
+              count: null,
+              state: 'loading',
+              error: null,
+            };
+          }),
+          legacyClaims: [],
+          errors: [],
+          unknownSources: [],
+          total: null,
+        };
+      }
+      const authOutcome = Sh51PendingAuthorizationOutcome(authorization, data, lang, scopes.target);
+      const parsed = { 'authorization.view': authOutcome };
+      if (results) {
+        for (const source of ['life.view', 'integration.view', 'wizard.view', 'console.owner']) {
+          const read = Sh51PendingReadOutcome(results, source);
+          if (!read.ok) { parsed[source] = { items: [], error: read.error }; continue; }
+          if (source === 'life.view') parsed[source] = Sh51PendingFromLife(read.value, data, lang);
+          else if (source === 'integration.view') parsed[source] = Sh51PendingFromIntegration(read.value, lang);
+          else if (source === 'wizard.view') parsed[source] = Sh51PendingFromWizard(read.value, lang);
+          else parsed[source] = Sh51PendingFromConsole(read.value, data, lang);
+        }
+      }
+      const errors = [];
+      const sections = [];
+      for (const source of SH51_PENDING_COUNTED_SOURCES) {
+        const meta = Sh51PendingSourceMeta(source) || {};
+        const outcome = parsed[source];
+        let state = 'loading';
+        let items = [];
+        let error = null;
+        if (source !== 'authorization.view' && !results) {
+          state = 'loading';
+        } else if (!outcome) {
+          state = 'error';
+          error = Sh51PendingErrorEntry(source, 'source-unavailable', '');
+        } else {
+          items = Sh51PendingDedupe(Array.isArray(outcome.items) ? outcome.items : []);
+          error = outcome.error || null;
+          state = error ? 'error' : 'ok';
+        }
+        if (error) errors.push(error);
+        sections.push({
+          id: source,
+          source,
+          sourceLabel: Sh51PendingMetaText(meta, 'title', lang) || source,
+          title: Sh51PendingMetaText(meta, 'title', lang) || source,
+          summary: Sh51PendingMetaText(meta, 'summary', lang),
+          scopeLabel: Sh51PendingSectionScope(source, scopes, data, lang, authOutcome),
+          icon: meta.icon || 'wishes',
+          legacyPage: meta.legacyPage || '',
+          actionLabel: Sh51PendingMetaText(meta, 'action', lang),
+          items,
+          count: state === 'ok' ? items.length : null,
+          state,
+          error,
+        });
+      }
+      let legacyClaims = [];
+      if (results) {
+        for (const source of SH51_PENDING_LEGACY_SOURCES) {
+          const read = Sh51PendingReadOutcome(results, source);
+          if (!read.ok) { errors.push(read.error); continue; }
+          const outcome = source === 'legacyClaim.sources'
+            ? Sh51PendingFromLegacySources(read.value, lang)
+            : Sh51PendingFromLegacyBatches(read.value, data, lang);
+          if (outcome.error) errors.push(outcome.error);
+          legacyClaims = legacyClaims.concat(Array.isArray(outcome.items) ? outcome.items : []);
+        }
+      }
+      legacyClaims = Sh51PendingDedupe(legacyClaims);
+      const seen = new Set();
+      const items = [];
+      for (const section of sections) {
+        for (const item of section.items) {
+          if (!item || !item.key || seen.has(item.key)) continue;
+          seen.add(item.key);
+          items.push(item);
+        }
+      }
+      const unknownSources = [];
+      for (const error of errors) {
+        if (error && typeof error.source === 'string' && !unknownSources.includes(error.source)) unknownSources.push(error.source);
+      }
+      const total = results && errors.length === 0 ? items.length : null;
+      return { items, sections, legacyClaims, errors, unknownSources, total };
+    }
+    /**
+     * Read-only pending aggregation for the wish box and the top-bar badge.
+     * Reads on mount, when refreshKey changes and when the trusted scope changes;
+     * never polls and never writes. A failed or unverifiable source is reported as
+     * unknown (total null) and never as zero.
+     */
+    function useSh51PendingItems({ lang, call, data, authorization, refreshKey } = {}) {
+      const scopes = Sh51PendingScopeInfo(data);
+      const contextKey = scopes.contextKey;
+      const hasData = Boolean(data);
+      const requestKey = `${contextKey}|${refreshKey ?? 0}`;
+      const scopesRef = React.useRef(scopes);
+      scopesRef.current = scopes;
+      const refreshRef = React.useRef(refreshKey);
+      refreshRef.current = refreshKey;
+      const seqRef = React.useRef(0);
+      const [state, setState] = React.useState({ contextKey: '', requestKey: '', loading: true, loadedAt: null, results: null });
+      const load = React.useCallback(async () => {
+        const requestId = ++seqRef.current;
+        const current = scopesRef.current;
+        const key = current.contextKey;
+        setState((previous) => (previous.contextKey === key
+          ? { ...previous, loading: true }
+          : { contextKey: key, requestKey: '', loading: true, loadedAt: null, results: null }));
+        let results = null;
+        try {
+          results = await Sh51PendingReadAll(call, current);
+        } catch {
+          results = {};
+        }
+        if (requestId !== seqRef.current) return;
+        setState({
+          contextKey: key,
+          requestKey: `${key}|${refreshRef.current ?? 0}`,
+          loading: false,
+          loadedAt: Date.now(),
+          results,
+        });
+      }, [call, contextKey]);
+      React.useEffect(() => {
+        if (!hasData) return undefined;
+        void load();
+        return () => { seqRef.current += 1; };
+      }, [load, refreshKey, hasData]);
+      const contextMatches = state.contextKey === contextKey;
+      const results = contextMatches ? state.results : null;
+      const built = Sh51PendingBuild(authorization, results, data, lang);
+      const loadedAt = contextMatches && typeof state.loadedAt === 'number' && Number.isFinite(state.loadedAt) ? state.loadedAt : null;
+      const loading = !contextMatches || state.loading || state.requestKey !== requestKey || !results;
+      return {
+        items: built.items,
+        sections: built.sections,
+        legacyClaims: built.legacyClaims,
+        loading,
+        errors: built.errors,
+        loadedAt,
+        total: built.total,
+        reload: load,
+        unknownSources: built.unknownSources,
+      };
+    }
+    const SH51_APPROVALS_STYLE = `
+.sh51-approvals-kicker{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-approvals-tally{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;margin:16px 0 0;border:1px solid var(--sh51-border);border-radius:var(--sh51-radius);padding:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-brand) 10%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple) 8%,var(--sh51-surface)));box-shadow:0 1px 2px rgba(35,55,100,.025);min-width:0}
+.sh51-approvals-tally-label{margin:0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-approvals-tally-number{margin:4px 0 0;font-size:38px;line-height:1.05;font-weight:750;letter-spacing:-.03em;color:var(--sh51-text);font-variant-numeric:tabular-nums}
+.sh51-approvals-tally-unknown{margin:4px 0 0;font-size:30px;line-height:1.1;font-weight:750;color:var(--sh51-warn)}
+.sh51-approvals-tally-copy{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-tally-meta{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
+.sh51-approvals-meta-line{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-meta-line svg{flex:none;margin-top:2px}
+.sh51-approvals-skeleton{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.sh51-approvals-sk-number{width:66px;height:38px;margin-top:4px;border-radius:10px}
+.sh51-approvals-sk-source{height:122px;border-radius:14px}
+.sh51-approvals-sk-line{height:11px;border-radius:6px}
+.sh51-approvals-sk-card{height:88px;border-radius:14px}
+.sh51-approvals-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px}
+.sh51-approvals-source{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--sh51-border);border-radius:14px;background:var(--sh51-surface);padding:12px}
+.sh51-approvals-source--error{border-color:color-mix(in srgb,var(--sh51-error) 32%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-error) 3%,var(--sh51-surface))}
+.sh51-approvals-source-head{display:flex;align-items:center;gap:8px;min-width:0}
+.sh51-approvals-source-icon{flex:none;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-brand) 9%,var(--sh51-surface));color:var(--sh51-brand)}
+.sh51-approvals-source--error .sh51-approvals-source-icon{background:color-mix(in srgb,var(--sh51-error) 9%,var(--sh51-surface));color:var(--sh51-error)}
+.sh51-approvals-source-title{margin:0;font-size:12.5px;line-height:1.35;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0}
+.sh51-approvals-source-scope{margin:2px 0 0;font-size:10.5px;line-height:1.45;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-source-count{flex:none;margin-left:auto;align-self:flex-start}
+.sh51-approvals-source-copy{margin:0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-source-err{margin:0;font-size:10.5px;line-height:1.5;color:var(--sh51-error);overflow-wrap:anywhere}
+.sh51-approvals-source-foot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh51-approvals-group{margin-top:20px;min-width:0}
+.sh51-approvals-items{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.sh51-approvals-item{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--sh51-border);border-radius:14px;background:var(--sh51-surface);padding:14px;box-shadow:0 1px 2px rgba(35,55,100,.02)}
+.sh51-approvals-item-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
+.sh51-approvals-item-title{margin:0;flex:1 1 180px;min-width:0;font-size:13.5px;line-height:1.4;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-approvals-item-summary{margin:0;font-size:12px;line-height:1.65;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-item-context{margin:0;display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.5;color:var(--sh51-muted);min-width:0}
+.sh51-approvals-item-context svg{flex:none;margin-top:2px}
+.sh51-approvals-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:5px 14px;margin:2px 0 0}
+.sh51-approvals-fact{min-width:0;display:flex;flex-direction:column;gap:1px}
+.sh51-approvals-fact dt{margin:0;font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-approvals-fact dd{margin:0;font-size:11.5px;line-height:1.55;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-approvals-item-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;padding-top:9px;border-top:1px solid var(--sh51-border)}
+.sh51-approvals-item-id{margin:0;min-width:0;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-item-time{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;line-height:1.45;color:var(--sh51-muted);white-space:nowrap}
+.sh51-approvals-item-open{margin-left:auto}
+.sh51-approvals-alert{padding:12px 13px}
+.sh51-approvals-alert .sh51-btn{margin-top:9px}
+.sh51-approvals-alert-title{margin:0 0 4px;font-size:12.5px;line-height:1.5;font-weight:700}
+.sh51-approvals-alert-list{margin:4px 0 0;padding-left:18px;font-size:11.5px;line-height:1.6;overflow-wrap:anywhere}
+.sh51-approvals-alert-list li+li{margin-top:3px}
+.sh51-approvals-footer{margin:22px 0 0;font-size:11px;line-height:1.65;color:var(--sh51-muted)}
+.sh51-approvals-empty-wrap{margin-top:16px}
+@media (max-width:760px){.sh51-approvals-tally{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.sh51-approvals-item-foot{align-items:stretch}.sh51-approvals-item-open{margin-left:0;width:100%}.sh51-approvals-item-time{white-space:normal}}
+`;
+    function Sh51ApprovalsItemCard({ item, lang, onOpenLegacy }) {
+      const L = sh51Lang(lang);
+      if (!item || typeof item !== 'object') return null;
+      const facts = Array.isArray(item.facts) ? item.facts : [];
+      const status = item.status && typeof item.status === 'object' ? item.status : {};
+      const canOpen = typeof onOpenLegacy === 'function' && typeof item.legacyPage === 'string' && item.legacyPage;
+      const contextText = [item.objectLabel, item.scopeLabel].filter(Boolean).join(' · ') || L('作用域未提供', 'Scope not provided');
+      return h('li', { className: 'sh51-approvals-item' },
+        h('div', { className: 'sh51-approvals-item-head' },
+          h('h3', { className: 'sh51-approvals-item-title' }, item.title || L('待处理项', 'Pending item')),
+          status.label ? h(Sh51Badge, { tone: status.tone || 'neutral' }, status.label) : null),
+        item.summary ? h('p', { className: 'sh51-approvals-item-summary' }, item.summary) : null,
+        h('p', { className: 'sh51-approvals-item-context' },
+          h(Sh51Icon, { name: 'user', size: 12 }),
+          h('span', null, contextText)),
+        facts.length ? h('dl', { className: 'sh51-approvals-facts' }, ...facts.map((fact, index) => h('div', {
+          className: 'sh51-approvals-fact', key: `${fact.label || 'fact'}-${index}`,
+        }, h('dt', null, fact.label || ''), h('dd', null, fact.value || '—')))) : null,
+        h('div', { className: 'sh51-approvals-item-foot' },
+          item.timeLabel ? h('span', { className: 'sh51-approvals-item-time' }, h(Sh51Icon, { name: 'clock', size: 12 }), h('span', null, item.timeLabel)) : null,
+          item.id ? h('code', { className: 'sh51-code sh51-approvals-item-id', title: L('原始 ID', 'Original id') }, item.id) : null,
+          h(Sh51Button, {
+            variant: 'quiet', size: 'sm', icon: 'external', className: 'sh51-approvals-item-open',
+            disabled: !canOpen, onClick: () => { if (canOpen) onOpenLegacy(item.legacyPage); },
+            title: canOpen ? L('在原页面处理这一项', 'Handle this item on its original page') : L('根未提供旧页入口', 'The root provided no legacy-page entry'),
+          }, item.actionLabel || L('打开原处理', 'Open original handler'))));
+    }
+    function Sh51ApprovalsSourceCard({ section, lang, onOpenLegacy }) {
+      const L = sh51Lang(lang);
+      if (!section || typeof section !== 'object') return null;
+      const state = section.state === 'ok' || section.state === 'error' ? section.state : 'loading';
+      const count = typeof section.count === 'number' ? section.count : null;
+      const canOpen = typeof onOpenLegacy === 'function' && typeof section.legacyPage === 'string' && section.legacyPage;
+      const error = section.error && typeof section.error === 'object' ? section.error : null;
+      return h('article', { className: `sh51-approvals-source${state === 'error' ? ' sh51-approvals-source--error' : ''}` },
+        h('div', { className: 'sh51-approvals-source-head' },
+          h('span', { className: 'sh51-approvals-source-icon' }, h(Sh51Icon, { name: section.icon || 'wishes', size: 15 })),
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('h3', { className: 'sh51-approvals-source-title' }, section.title || section.sourceLabel || L('来源', 'Source')),
+            section.scopeLabel ? h('p', { className: 'sh51-approvals-source-scope' }, section.scopeLabel) : null),
+          h('span', { className: 'sh51-approvals-source-count' },
+            state === 'loading'
+              ? h(Sh51Badge, { tone: 'outline' }, L('读取中', 'Reading'))
+              : (state === 'error' || count === null
+                ? h(Sh51Badge, { tone: 'error' }, L('未知', 'Unknown'))
+                : h(Sh51Badge, { tone: count > 0 ? 'brand' : 'outline' }, count > 0 ? L(`${count} 项`, `${count} item${count === 1 ? '' : 's'}`) : L('0 项', '0 items'))))),
+        section.summary ? h('p', { className: 'sh51-approvals-source-copy' }, section.summary) : null,
+        state === 'error' && error ? h('p', { className: 'sh51-approvals-source-err' }, `${Sh51PendingErrorMessage(error, lang)}${error.code ? ` (${error.code})` : ''}`) : null,
+        h('div', { className: 'sh51-approvals-source-foot' },
+          h(Sh51Button, {
+            variant: 'quiet', size: 'sm', icon: 'external', disabled: !canOpen,
+            onClick: () => { if (canOpen) onOpenLegacy(section.legacyPage); },
+            title: canOpen ? L('到原页面处理', 'Handle on the original page') : L('根未提供旧页入口', 'The root provided no legacy-page entry'),
+          }, section.actionLabel || L('打开原处理', 'Open original handler'))));
+    }
+    function Sh51ApprovalsSkeleton({ lang }) {
+      const L = sh51Lang(lang);
+      return h('div', { className: 'sh51-approvals-skeleton', role: 'status', 'aria-live': 'polite' },
+        h('span', { className: 'sh51-visually-hidden' }, L('正在读取待办来源…', 'Reading pending sources…')),
+        h('div', { className: 'sh51-approvals-source-grid', 'aria-hidden': 'true' },
+          ...Array.from({ length: 5 }, (_, index) => h('div', { key: index, className: 'sh51-skeleton sh51-approvals-sk-source' }))),
+        h('div', { 'aria-hidden': 'true' },
+          h('div', { className: 'sh51-skeleton sh51-approvals-sk-line', style: { width: '32%' } }),
+          h('div', { className: 'sh51-skeleton sh51-approvals-sk-card', style: { marginTop: '10px' } }),
+          h('div', { className: 'sh51-skeleton sh51-approvals-sk-card', style: { marginTop: '10px' } })));
+    }
+    /* call and scopeKey are part of the frozen page contract but intentionally unused here:
+     * all reads live in useSh51PendingItems, and the root remounts this page by scopeKey. */
+    function Sh51ApprovalsPage({ lang, data, call, pending, onRefresh, onOpenLegacy, scopeKey }) {
+      const L = sh51Lang(lang);
+      const titleId = React.useId();
+      const [retrying, setRetrying] = React.useState(false);
+      const [retryError, setRetryError] = React.useState('');
+      const pendingReady = Boolean(pending && typeof pending === 'object');
+      const sections = pendingReady && Array.isArray(pending.sections) ? pending.sections : [];
+      const legacyClaims = pendingReady && Array.isArray(pending.legacyClaims) ? pending.legacyClaims : [];
+      const errors = pendingReady && Array.isArray(pending.errors) ? pending.errors : [];
+      const unknownSources = pendingReady && Array.isArray(pending.unknownSources) ? pending.unknownSources : [];
+      const loading = pendingReady && pending.loading === true;
+      const loadedAt = pendingReady && typeof pending.loadedAt === 'number' && Number.isFinite(pending.loadedAt) ? pending.loadedAt : null;
+      const total = pendingReady && typeof pending.total === 'number' && Number.isFinite(pending.total) ? pending.total : null;
+      const hasSnapshot = loadedAt !== null;
+      const initialLoading = pendingReady && loading && !hasSnapshot;
+      const refreshing = loading || retrying;
+      const canRefresh = pendingReady && (typeof onRefresh === 'function' || typeof pending.reload === 'function');
+      const sectionsOk = sections.filter((section) => section && section.state === 'ok');
+      const sectionsUnknown = sections.filter((section) => section && section.state !== 'ok');
+      const knownItems = sections.reduce((sum, section) => sum + (section && Array.isArray(section.items) ? section.items.length : 0), 0);
+      const legacyErrors = errors.filter((error) => error && (error.source === 'legacyClaim.sources' || error.source === 'legacyClaim.batches'));
+      const currentIndividual = (() => {
+        try { return data && typeof sh51CurrentIndividual === 'function' ? sh51CurrentIndividual(data) : null; } catch { return null; }
+      })();
+      const currentName = currentIndividual
+        ? Sh51PendingIndividualName(data, currentIndividual.individualId || currentIndividual.fishId || '', lang, currentIndividual.label || '')
+        : '';
+      async function requestReload() {
+        if (retrying) return;
+        setRetryError('');
+        setRetrying(true);
+        try {
+          if (typeof onRefresh === 'function') {
+            await onRefresh();
+          } else if (pendingReady && typeof pending.reload === 'function') {
+            await pending.reload();
+          } else {
+            setRetryError(L('当前没有可用的刷新入口。', 'No refresh entry is available.'));
+          }
+        } catch (error) {
+          setRetryError(typeof sh51ErrorText === 'function' ? sh51ErrorText(error, L('刷新失败', 'Refresh failed')) : L('刷新失败', 'Refresh failed'));
+        } finally {
+          setRetrying(false);
+        }
+      }
+      const loadedTime = loadedAt !== null ? Sh51PendingTimeLabel(loadedAt, lang) : '';
+      let tallyCopy = '';
+      if (!pendingReady) tallyCopy = L('待办数据尚未接入。', 'Pending data is not wired.');
+      else if (initialLoading) tallyCopy = L('正在读取待办来源，尚未得出数量。', 'Reading pending sources; the count is not available yet.');
+      else if (total !== null) tallyCopy = total === 0
+        ? L('读取请求均成功，没有失败来源；当前没有待处理项。', 'All read requests succeeded with no failed source; there are no pending items.')
+        : L('读取请求均成功，没有失败来源。每项都在原页面处理。', 'All read requests succeeded with no failed source. Each item is handled on its original page.');
+      else if (sectionsUnknown.length > 0) tallyCopy = L(`有 ${sectionsUnknown.length} 个待办来源未读取，不能把总数当作 0；已读取到 ${knownItems} 项。`, `${sectionsUnknown.length} pending source(s) were not read, so the total is shown as unknown, not zero; ${knownItems} item(s) were read.`);
+      else if (legacyErrors.length > 0) tallyCopy = L(`待办来源均已读取（${knownItems} 项），但旧资料来源未全部读取；按约定总数标为未知。`, `All pending sources were read (${knownItems} item(s)), but not all legacy sources were read; the total is marked unknown.`);
+      else tallyCopy = L('仍有来源未读取，总数未知；不会显示为 0。', 'Some sources were not read; the total is unknown and is never shown as zero.');
+      const metaLines = [];
+      if (pendingReady && hasSnapshot) {
+        if (loadedTime) metaLines.push({ key: 'loaded', icon: 'clock', text: L(`上次读取：${loadedTime}`, `Last read: ${loadedTime}`) });
+        if (sections.length) metaLines.push({ key: 'sources', icon: 'wishes', text: L(`来源已读取 ${sectionsOk.length} / ${sections.length}`, `Sources read ${sectionsOk.length} / ${sections.length}`) });
+        metaLines.push({ key: 'legacy', icon: 'archive', text: L(`旧资料分区 ${legacyClaims.length} 条（不计入待办）`, `Legacy section: ${legacyClaims.length} entry(ies) (not counted)`) });
+        if (unknownSources.length) metaLines.push({ key: 'unknown', icon: 'alert', text: L(`${unknownSources.length} 个来源未知`, `${unknownSources.length} source(s) unknown`) });
+      }
+      const showEmpty = hasSnapshot && errors.length === 0 && total === 0;
+      const itemSections = hasSnapshot ? sections.filter((section) => section && Array.isArray(section.items) && section.items.length > 0) : [];
+      const legacyErrorText = legacyErrors.map((error) => `${Sh51PendingSourceLabel(error.source, lang)}${error.code ? ` (${error.code})` : ''}`).join(' · ');
+      return h('div', { className: 'sh51-page sh51-approvals-page', 'aria-labelledby': titleId, 'aria-busy': initialLoading ? 'true' : undefined },
+        h('style', null, SH51_APPROVALS_STYLE),
+        h('header', { className: 'sh51-page-head' },
+          h('div', { className: 'sh51-page-head-main' },
+            h('p', { className: 'sh51-approvals-kicker' }, L('许愿箱 / 待处理', 'Wish box / Pending')),
+            h('h1', { className: 'sh51-page-title', id: titleId }, L('许愿箱', 'Wish box')),
+            h('p', { className: 'sh51-page-lead' }, L('汇总可持久、可核实的待处理请求。每项只保留来源、原始 ID、操作语义与原处理入口；不读取私人正文或完整记忆，不保存通用申请。', 'Durable, verifiable requests waiting for a decision. Each entry keeps only its source, original id, operation semantics and original handler; no private bodies or full memories are read, and no generic request log is kept.'))),
+          h('div', { className: 'sh51-page-actions' },
+            h(Sh51Button, {
+              variant: 'secondary', icon: 'refresh',
+              onClick: () => { void requestReload(); },
+              disabled: refreshing || !canRefresh,
+              title: canRefresh ? undefined : L('根未提供刷新入口', 'No refresh entry was provided'),
+            }, refreshing ? L('读取中…', 'Reading…') : L('重新读取', 'Read again')))),
+        h(Sh51Note, { tone: 'info', icon: 'info', className: 'sh51-approvals-topnote' },
+          h('p', { className: 'sh51-body-copy' }, L('只在原页面处理：本页只读汇总，不执行同意或拒绝，也不记录通用申请、不做批量审批；同意请求不等于已经执行。', 'Handled only on the original pages: this page is a read-only summary. It does not approve or reject, keeps no generic request log and does no batch approval; a request is never treated as executed.'))),
+        retryError ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
+          h('span', null, L('刷新请求失败：', 'Refresh request failed: ') + retryError)) : null,
+        h('section', { className: 'sh51-approvals-tally', role: 'status', 'aria-live': 'polite' },
+          h('div', null,
+            h('p', { className: 'sh51-approvals-tally-label' }, L('待处理项', 'Pending items')),
+            initialLoading
+              ? h('div', { className: 'sh51-skeleton sh51-approvals-sk-number', 'aria-hidden': 'true' })
+              : (total === null
+                ? h('p', { className: 'sh51-approvals-tally-unknown' }, pendingReady ? '?' : '—')
+                : h('p', { className: 'sh51-approvals-tally-number' }, String(total))),
+            h('p', { className: 'sh51-approvals-tally-copy' }, tallyCopy),
+            currentName ? h('p', { className: 'sh51-approvals-tally-copy' }, L(`当前查看：${currentName}`, `Currently viewing: ${currentName}`)) : null),
+          h('div', { className: 'sh51-approvals-tally-meta' },
+            ...metaLines.map((line) => h('p', { className: 'sh51-approvals-meta-line', key: line.key },
+              h(Sh51Icon, { name: line.icon, size: 12 }), h('span', null, line.text))))),
+        !pendingReady ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
+          h('div', null,
+            h('p', { className: 'sh51-approvals-alert-title' }, L('待办数据尚未接入', 'Pending data is not wired')),
+            h('p', { className: 'sh51-body-copy' }, L('根尚未传入 useSh51PendingItems 的结果；本页不会用 0 代替。', 'The root has not passed the useSh51PendingItems result yet; this page never substitutes zero.')),
+            canRefresh ? h(Sh51Button, { variant: 'secondary', size: 'sm', icon: 'refresh', disabled: refreshing, onClick: () => { void requestReload(); } }, L('重试读取', 'Retry')) : null)) : null,
+        pendingReady && !hasSnapshot && !initialLoading ? h(Sh51Note, { tone: 'warn', icon: 'alert', role: 'status', className: 'sh51-approvals-alert' },
+          h('div', null,
+            h('p', { className: 'sh51-approvals-alert-title' }, L('尚未成功读取待办来源', 'Pending sources have not been read yet')),
+            h('p', { className: 'sh51-body-copy' }, L('在读取成功前，本页不显示 0。', 'Before a successful read, this page does not show zero.')),
+            canRefresh ? h(Sh51Button, { variant: 'secondary', size: 'sm', icon: 'refresh', disabled: refreshing, onClick: () => { void requestReload(); } }, L('重试读取', 'Retry')) : null)) : null,
+        initialLoading ? h(Sh51ApprovalsSkeleton, { lang }) : null,
+        hasSnapshot && errors.length > 0 ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
+          h('div', null,
+            h('p', { className: 'sh51-approvals-alert-title' }, L(`${errors.length} 个来源未读取：部分待办未知`, `${errors.length} source(s) not read: partly unknown`)),
+            h('ul', { className: 'sh51-approvals-alert-list' },
+              ...errors.map((error, index) => h('li', { key: `${error && error.source ? error.source : 'source'}-${index}` },
+                h('span', { className: 'sh51-strong' }, Sh51PendingSourceLabel(error && error.source, lang)), ' — ',
+                Sh51PendingErrorMessage(error, lang),
+                error && error.code ? h('code', { className: 'sh51-code' }, ` (${error.code})`) : null))),
+            h('div', { className: 'sh51-row', style: { marginTop: '8px' } },
+              h(Sh51Button, { variant: 'secondary', size: 'sm', icon: 'refresh', disabled: refreshing || !canRefresh, onClick: () => { void requestReload(); } }, refreshing ? L('读取中…', 'Reading…') : L('重试读取', 'Retry'))))) : null,
+        hasSnapshot ? h(React.Fragment, null,
+          sections.length > 0 ? h(React.Fragment, null,
+            h(Sh51SectionHead, {
+              title: L('来源状态', 'Source status'),
+              sub: L('五个待办来源逐一读取；失败只影响该来源，并在上方与来源卡中标记为未知。', 'The five pending sources are read one by one; a failure affects only that source and is marked unknown above and on its card.'),
+            }),
+            h('div', { className: 'sh51-approvals-source-grid' },
+              ...sections.map((section) => h(Sh51ApprovalsSourceCard, {
+                key: section.id || section.source, section, lang, onOpenLegacy,
+              })))) : h(Sh51Note, { tone: 'warn', icon: 'alert' },
+            h('span', null, L('没有收到来源分组；无法确认待办状态。', 'No source section was returned; the pending state cannot be confirmed.'))),
+          showEmpty ? h('div', { className: 'sh51-approvals-empty-wrap' },
+            h(Sh51Empty, {
+              icon: 'wishes',
+              title: L('没有待处理的请求', 'No pending requests'),
+              copy: L('只汇总可持久、可核实的来源。临时分析、人设许愿、总览一句话许愿和动态心跳方案不算待办；旧资料认领在下方单列。', 'Only durable, verifiable sources are aggregated. Temporary analysis, persona wishes, one-line overview wishes and dynamic heartbeat plans are not pending items; legacy claims are listed separately below.'),
+            })) : null,
+          !showEmpty && errors.length > 0 && itemSections.length === 0 ? h('p', { className: 'sh51-approvals-footer' }, L('由于有来源未读取，当前不能确认没有待办；请查看上方错误并重试。', 'Some sources were not read, so this page cannot confirm there is nothing pending; review the errors above and retry.')) : null,
+          itemSections.map((section) => {
+            const safe = String(section.source || section.id || 'section').replace(/[^a-zA-Z0-9_-]+/g, '-');
+            const headingId = `${titleId}-${safe}`;
+            const ok = section.state === 'ok';
+            return h('section', { key: section.id || section.source, className: 'sh51-approvals-group', 'aria-labelledby': headingId },
+              h(Sh51SectionHead, { title: section.title, sub: section.scopeLabel || '', id: headingId },
+                h(Sh51Badge, { tone: ok ? 'brand' : 'warn' }, ok ? L(`${section.items.length} 项`, `${section.items.length} item(s)`) : L(`已读取 ${section.items.length} 项 · 来源未知`, `${section.items.length} read · source unknown`))),
+              !ok ? h(Sh51Note, { tone: 'warn', icon: 'alert' }, L('该来源未完整读取；下面只列出已经返回的项，不能当作全部。', 'This source was not fully read; only returned items are listed, not the complete set.')) : null,
+              h('ul', { className: 'sh51-approvals-items' },
+                ...section.items.map((item) => h(Sh51ApprovalsItemCard, { key: item.key || item.id, item, lang, onOpenLegacy }))));
+          }),
+          h('section', { className: 'sh51-approvals-group', 'aria-labelledby': `${titleId}-legacy` },
+            h(Sh51SectionHead, {
+              title: L('旧资料认领', 'Legacy data claims'),
+              sub: L('单独分区，不计入上方待办数。', 'Separate section; not counted in the pending total.'),
+              id: `${titleId}-legacy`,
+            }, h(Sh51Badge, { tone: 'outline' }, L('单独分区', 'Separate'))),
+            h(Sh51Note, { tone: 'warn', icon: 'lock' },
+              h('p', { className: 'sh51-body-copy' }, L('只改变归属、不授予权限：不新增授权、不放宽受众、不启用注入或定时任务，旧文件与旧时间保留。', 'Ownership only, no permission granted: no new grant, no wider audience, no injection or scheduled task; original files and times are kept.'))),
+            legacyErrors.length > 0 ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
+              h('div', null,
+                h('p', { className: 'sh51-body-copy' }, L(`旧资料读数未完整（${legacyErrors.length} 个读取失败）：${legacyErrorText}`, `Legacy reads were incomplete (${legacyErrors.length} failed): ${legacyErrorText}`)),
+                h('p', { className: 'sh51-help' }, L('旧资料不计入待办数；这里不能当作没有待认领项。', 'Legacy data is not counted as pending; this must not be read as zero.')))) : null,
+            legacyClaims.length > 0
+              ? h('ul', { className: 'sh51-approvals-items' },
+                ...legacyClaims.map((item) => h(Sh51ApprovalsItemCard, { key: item.key || item.id, item, lang, onOpenLegacy })))
+              : h('p', { className: 'sh51-approvals-source-copy' }, legacyErrors.length > 0
+                ? L('旧资料当前可能还有待认领项，但来源未全部读取，不能当作没有。', 'There may be legacy items to claim, but not all sources were read; this is not zero.')
+                : L('当前没有可认领的旧资料或批次。', 'No legacy data or batch to claim right now.')),
+            h('div', { className: 'sh51-approvals-source-foot', style: { marginTop: '10px' } },
+              h(Sh51Button, {
+                variant: 'quiet', size: 'sm', icon: 'external', disabled: typeof onOpenLegacy !== 'function',
+                onClick: () => { if (typeof onOpenLegacy === 'function') onOpenLegacy('console'); },
+              }, L('到旧总控台处理旧资料', 'Open old Control centre for legacy claims')))),
+          h('p', { className: 'sh51-approvals-footer' }, L('本页只读：不保存通用申请、不做批量审批、不把同意请求当作已执行。所有决定请回到原页面按原流程确认。', 'Read-only: this page keeps no generic requests, does no batch approval and never treats a request as executed. Confirm every decision on its original page.'))) : null);
+    }
+    /* Soulheart 5.1.0 quiet centre — read-only summary of the 11 investigated silence sources.
+       Only read RPCs are used here: g.view, gContact.status/view, sleep.view, dates.view,
+       habit.view, life.view, autonomy.view, mood.conversationView, control.status,
+       authorization.view. Nothing on this page writes a rule, pause, sharing switch or
+       unified quiet policy. */
+    const SH51_QUIET_STYLE = `
+.sh51-quiet-page{display:block}
+.sh51-quiet-summary{display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:15px;background:var(--sh51-surface);border:1px solid var(--sh51-border)}
+.sh51-quiet-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh51-quiet-time{margin:0;font-size:11px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-legend{margin:0;font-size:11.5px;line-height:1.65;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,328px),1fr));gap:12px;align-items:stretch}
+.sh51-quiet-card{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;padding:15px 15px 12px 17px;border:1px solid var(--sh51-border);border-left:3px solid var(--sh51-quiet-accent,var(--sh51-brand));border-radius:15px;background:var(--sh51-surface);box-shadow:0 1px 2px rgba(35,55,100,.025);overflow-wrap:anywhere}
+.sh51-quiet-card-head{display:flex;align-items:flex-start;gap:9px;flex-wrap:wrap;min-width:0}
+.sh51-quiet-mark{flex:none;width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 18%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 30%,var(--sh51-border));color:var(--sh51-text)}
+.sh51-quiet-head-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.sh51-quiet-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;line-height:1.4;color:var(--sh51-muted)}
+.sh51-quiet-module{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:6px;background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 18%,var(--sh51-surface-2));color:var(--sh51-text);font-size:10px;font-weight:700;letter-spacing:.02em}
+.sh51-quiet-source{min-width:0;overflow-wrap:anywhere}
+.sh51-quiet-title{margin:0;font-size:14px;line-height:1.4;font-weight:700;letter-spacing:-.01em;color:var(--sh51-text)}
+.sh51-quiet-badge{flex:none;margin-left:auto;max-width:100%;white-space:normal;text-align:left}
+.sh51-quiet-desc{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-facts{margin:0;display:flex;flex-direction:column;gap:7px}
+.sh51-quiet-fact{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start;border-top:1px dashed color-mix(in srgb,var(--sh51-border) 80%,transparent);padding-top:7px}
+.sh51-quiet-fact:first-child{border-top:0;padding-top:0}
+.sh51-quiet-fact dt{font-size:10.5px;font-weight:700;line-height:1.6;color:var(--sh51-muted);letter-spacing:.02em}
+.sh51-quiet-fact dd{margin:0;min-width:0;font-size:11.5px;line-height:1.65;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-quiet-line{margin:0 0 2px;overflow-wrap:anywhere}
+.sh51-quiet-line:last-child{margin-bottom:0}
+.sh51-quiet-issues{display:flex;flex-direction:column;gap:6px}
+.sh51-quiet-issues .sh51-note{padding:8px 10px;font-size:11px;line-height:1.55}
+.sh51-quiet-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--sh51-border)}
+.sh51-quiet-readmeta{flex:1 1 160px;min-width:0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-foot .sh51-btn{flex:none}
+@media (max-width:560px){.sh51-quiet-grid{gap:10px}.sh51-quiet-card{padding:13px 13px 11px 14px;border-radius:14px}.sh51-quiet-fact{grid-template-columns:56px minmax(0,1fr);gap:6px}.sh51-quiet-title{font-size:13.5px}}
+@media (prefers-reduced-motion:reduce){.sh51-quiet-card,.sh51-quiet-summary{animation:none;transition:none}}
+`;
+    function Sh51QuietL(lang, zh, en) { return lang === 'zh' ? zh : en; }
+    function Sh51QuietText(value) { return value === null || value === undefined ? '' : String(value); }
+    function Sh51QuietShort(value) {
+      const text = Sh51QuietText(value);
+      if (!text) return '';
+      return text.length > 8 ? `…${text.slice(-6)}` : text;
+    }
+    function Sh51QuietFmtDate(value, lang, timeZone) {
+      if (value === null || value === undefined || value === '') return '';
+      const date = typeof value === 'number' ? new Date(value) : new Date(String(value));
+      if (!date || Number.isNaN(date.getTime())) return typeof value === 'string' ? String(value).slice(0, 80) : '';
+      const base = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+      const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
+      if (timeZone) {
+        try { return new Intl.DateTimeFormat(locale, { ...base, timeZone }).format(date); } catch { /* fall back to local time */ }
+      }
+      try { return new Intl.DateTimeFormat(locale, base).format(date); } catch { return date.toISOString(); }
+    }
+    function Sh51QuietMoment(value, lang, timeZone) {
+      const text = Sh51QuietFmtDate(value, lang, timeZone);
+      if (!text) return '';
+      if (timeZone) return `${text} (${timeZone})`;
+      return `${text} ${Sh51QuietL(lang, '（本机时区显示）', '(shown in local time)')}`;
+    }
+    function Sh51QuietLocalMoment(value, lang, timeZone) {
+      const text = Sh51QuietText(value);
+      if (!text) return '';
+      if (timeZone) return `${text} (${timeZone})`;
+      return `${text} ${Sh51QuietL(lang, '（来源本地时间；时区未提供）', '(source local time; time zone not provided)')}`;
+    }
+    function Sh51QuietDuration(ms, lang) {
+      const value = Number(ms);
+      if (!Number.isFinite(value) || value < 0) return Sh51QuietL(lang, '未提供', 'not provided');
+      const minutes = value / 60000;
+      if (Number.isInteger(minutes)) return Sh51QuietL(lang, `${minutes} 分钟`, `${minutes} min`);
+      return Sh51QuietL(lang, `${value} 毫秒`, `${value} ms`);
+    }
+    function Sh51QuietReadMeta(lang, data, options = {}) {
+      const parts = [];
+      const add = (label, at) => {
+        const text = Sh51QuietFmtDate(at, lang);
+        if (text) parts.push(`${label} ${text}`);
+      };
+      if (options.serverAt) add(Sh51QuietL(lang, '来源读取', 'source read'), options.serverAt);
+      if (options.snapshot && !options.serverAt && data?.fetchedAt) add(Sh51QuietL(lang, '快照', 'snapshot'), data.fetchedAt);
+      for (const item of Array.isArray(options.rpc) ? options.rpc : []) {
+        if (item && item.at) add(item.label || Sh51QuietL(lang, '只读 RPC', 'read-only RPC'), item.at);
+      }
+      return parts.join(' · ');
+    }
+    function Sh51QuietNextFallback(lang) {
+      return Sh51QuietL(lang, '未提供（以原设置为准）', 'Not provided (the original setting applies)');
+    }
+    function Sh51QuietCallEntry(extra, key) {
+      if (extra && extra.calls && Object.prototype.hasOwnProperty.call(extra.calls, key)) return extra.calls[key];
+      if (extra && extra.status === 'done') return { status: 'absent' };
+      return { status: 'loading' };
+    }
+    function Sh51QuietCallError(label, entry, lang) {
+      if (!entry || entry.status !== 'failed') return '';
+      const code = Sh51QuietText(entry.code) || 'failed';
+      const message = Sh51QuietText(entry.message).replace(/\s+/g, ' ').trim().slice(0, 180);
+      return Sh51QuietL(lang, `读取失败：${label} · ${code}${message ? ` · ${message}` : ''}`, `Read failed: ${label} · ${code}${message ? ` · ${message}` : ''}`);
+    }
+    function Sh51QuietSnapshotError(label, record, lang, supplemented) {
+      if (!record || record.ok !== false) return '';
+      const code = Sh51QuietText(record.code) || 'unavailable';
+      return supplemented
+        ? Sh51QuietL(lang, `快照 ${label} 不可用（${code}）；已改用本页只读补读。`, `Snapshot ${label} unavailable (${code}); supplemented by a read-only RPC from this page.`)
+        : Sh51QuietL(lang, `快照 ${label} 不可用（${code}）。`, `Snapshot ${label} unavailable (${code}).`);
+    }
+    function Sh51QuietPhaseLabel(phase, lang) {
+      const map = {
+        active: ['生效中', 'Active'], paused: ['已暂停', 'Paused'], off: ['未启用', 'Not enabled'],
+        stopped: ['已停止', 'Stopped'], 'stop-pending': ['停止待写入', 'Stop pending'],
+        resting: ['休息中', 'Resting'], 'needs-attention': ['需要处理', 'Needs attention'],
+      };
+      const hit = map[phase];
+      return hit ? Sh51QuietL(lang, hit[0], hit[1]) : (Sh51QuietText(phase) || Sh51QuietL(lang, '未知', 'unknown'));
+    }
+    function Sh51QuietPhaseBadge(phase, lang) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      if (phase === 'active') return { label: L('生效中', 'Active'), tone: 'brand', icon: 'activity' };
+      if (phase === 'paused') return { label: L('已暂停', 'Paused'), tone: 'warn', icon: 'clock' };
+      if (phase === 'off') return { label: L('未启用', 'Not enabled'), tone: 'outline', icon: 'clock' };
+      if (phase === 'resting') return { label: L('已休息', 'Resting'), tone: 'brand', icon: 'moon' };
+      if (phase === 'stopped') return { label: L('已停止', 'Stopped'), tone: 'outline', icon: 'clock' };
+      if (phase === 'stop-pending') return { label: L('停止待写入', 'Stop pending'), tone: 'warn', icon: 'alert' };
+      if (phase === 'needs-attention') return { label: L('需要处理', 'Needs attention'), tone: 'warn', icon: 'alert' };
+      return { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+    }
+    function Sh51QuietModeLabel(mode, lang) {
+      const map = {
+        none: ['未设静默', 'None'], absolute: ['绝对静默', 'Absolute'],
+        conditional: ['条件静默', 'Conditional'], flexible: ['柔性静默', 'Flexible'],
+      };
+      const hit = map[mode];
+      return hit ? Sh51QuietL(lang, hit[0], hit[1]) : (Sh51QuietText(mode) || Sh51QuietL(lang, '未知', 'unknown'));
+    }
+    function Sh51QuietSleepDuringLabel(during, lang) {
+      const map = {
+        stop: ['停止所有自动活动', 'Stop all automatic activity'],
+        'low-frequency': ['低频内部活动（仍由 A 心跳机会触发）', 'Low-frequency internal activity (still triggered by A heartbeat opportunities)'],
+      };
+      const hit = map[during];
+      return hit ? Sh51QuietL(lang, hit[0], hit[1]) : (Sh51QuietText(during) || Sh51QuietL(lang, '未提供', 'not provided'));
+    }
+    function Sh51QuietKindLabel(kind, lang) {
+      if (kind === 'leave') return Sh51QuietL(lang, '休假（当天不生效）', 'Leave (not active that day)');
+      if (kind === 'skip') return Sh51QuietL(lang, '跳过（当天不生效）', 'Skip (not active that day)');
+      if (kind === 'override') return Sh51QuietL(lang, '覆盖为另一时段', 'Override with another window');
+      return Sh51QuietText(kind) || Sh51QuietL(lang, '未知', 'unknown');
+    }
+    function Sh51QuietWindowsText(windows, lang) {
+      const list = Array.isArray(windows) ? windows.filter((item) => item && (item.start || item.end)) : [];
+      if (!list.length) return '';
+      return list.map((item) => {
+        const start = Sh51QuietText(item.start) || '—';
+        const end = Sh51QuietText(item.end) || '—';
+        return `${start}–${end}${start === end ? Sh51QuietL(lang, '（全天）', ' (all day)') : ''}`;
+      }).join(Sh51QuietL(lang, '，', ', '));
+    }
+    function Sh51QuietPolicyLines(quiet, lang) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      if (!quiet || typeof quiet !== 'object') return [];
+      const lines = [];
+      if (typeof quiet.mode === 'string') lines.push(L(`静默模式：${Sh51QuietModeLabel(quiet.mode, lang)}`, `Quiet mode: ${Sh51QuietModeLabel(quiet.mode, lang)}`));
+      const windows = Sh51QuietWindowsText(quiet.windows, lang);
+      if (windows) lines.push(L(`静默时段：${windows}`, `Quiet windows: ${windows}`));
+      else if (quiet.mode === 'none') lines.push(L('静默时段：无（mode=none）', 'Quiet windows: none (mode=none)'));
+      else if (typeof quiet.mode === 'string') lines.push(L('静默时段：未返回', 'Quiet windows: not returned'));
+      if (Array.isArray(quiet.exceptions) && quiet.exceptions.length) {
+        lines.push(L(`例外类别：${quiet.exceptions.join('，')}`, `Exception categories: ${quiet.exceptions.join(', ')}`));
+      } else if (quiet.mode === 'conditional' || quiet.mode === 'flexible') {
+        lines.push(L('例外类别：无', 'Exception categories: none'));
+      }
+      return lines;
+    }
+    function Sh51QuietPauseCounts(record, lang) {
+      if (!record || record.active !== true || !record.counts || typeof record.counts !== 'object') return '';
+      const counts = record.counts;
+      const parts = [];
+      const add = (key, zhLabel, enLabel) => { if (Number.isFinite(counts[key]) && counts[key] > 0) parts.push(Sh51QuietL(lang, `${zhLabel} ${counts[key]}`, `${enLabel} ${counts[key]}`)); };
+      add('paused', '已暂停', 'paused'); add('alreadyPaused', '此前已暂停', 'already paused');
+      add('failed', '失败', 'failed'); add('unknown', '未知', 'unknown'); add('skipped', '跳过', 'skipped');
+      return parts.length ? Sh51QuietL(lang, `（${parts.join('，')}）`, ` (${parts.join(', ')})`) : '';
+    }
+
+    function Sh51QuietCardA({ lang, data }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const routine = data?.routine; const hb = data?.heartbeatRuntime; const legacyState = data?.state;
+      const issues = []; const statusLines = []; const nextLines = [];
+      const routineStatus = routine?.status;
+      const routineValid = routineStatus === 'valid' && routine?.config;
+      const routineMissing = routineStatus === 'missing';
+      const routineKnown = Boolean(routineValid || routineMissing);
+      const hbPresent = Boolean(hb && typeof hb === 'object' && typeof hb.phase === 'string');
+      if (routine && (routineStatus === 'invalid' || routineStatus === 'unreadable')) {
+        issues.push({ tone: 'warn', text: L(`A 作息不可读：status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`, `A routine unreadable: status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`) });
+      } else if (!routine && data) {
+        issues.push({ tone: 'warn', text: L('A 作息未读取：快照无 routine 字段；不推断为关闭。', 'A routine not read: the snapshot has no routine field; this is not treated as off.') });
+      }
+      if (!hbPresent && data) issues.push({ tone: 'warn', text: L('心跳运行时未读取：快照无 heartbeatRuntime；不推断为关闭。', 'Heartbeat runtime not read: no heartbeatRuntime in the snapshot; this is not treated as off.') });
+
+      if (routineValid) {
+        const config = routine.config;
+        statusLines.push(L(`A 作息：睡眠窗 ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'}（${config.timeZone ?? '时区未提供'}）`, `A routine: sleep window ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'} (${config.timeZone ?? 'time zone not provided'})`));
+        const overrides = Array.isArray(config.overrides) ? config.overrides.length : 0;
+        if (overrides > 0) statusLines.push(L(`按日期覆盖：已保存 ${overrides} 条（来源只读）`, `Date overrides saved: ${overrides} (read-only from source)`));
+      } else if (routineMissing) {
+        statusLines.push(L('A 作息：未配置（status=missing；没有已保存睡眠窗）', 'A routine: not configured (status=missing; no saved sleep window)'));
+      } else if (routine && (routineStatus === 'invalid' || routineStatus === 'unreadable')) {
+        statusLines.push(L(`A 作息：${routineStatus}（配置不可读；不推断为关闭）`, `A routine: ${routineStatus} (configuration unreadable; not treated as off)`));
+      } else {
+        statusLines.push(L('A 作息：未读取（快照无有效 routine 字段）', 'A routine: not read (no usable routine field in the snapshot)'));
+      }
+      if (hbPresent) {
+        const phaseText = Sh51QuietPhaseLabel(hb.phase, lang);
+        const reasonText = hb.reason ? ` (${hb.reason})` : '';
+        const modeText = hb.mode === 'dynamic' ? L('动态方案', 'dynamic plan') : hb.mode === 'fixed' ? L('固定周期', 'fixed interval') : L('未提供', 'not provided');
+        statusLines.push(L(`心跳阶段：${phaseText}${reasonText}；模式：${modeText}`, `Heartbeat phase: ${phaseText}${reasonText}; mode: ${modeText}`));
+        const dynamic = hb.dynamic && typeof hb.dynamic === 'object' ? hb.dynamic : null;
+        const activePlan = dynamic?.activePlan && typeof dynamic.activePlan === 'object' ? dynamic.activePlan : null;
+        const savedPlan = dynamic?.plan && typeof dynamic.plan === 'object' ? dynamic.plan : null;
+        if (hb.mode === 'dynamic') {
+          if (activePlan && typeof activePlan.pauseDuringSleep === 'boolean') {
+            statusLines.push(L(`动态心跳睡眠暂停（当前运行方案）：${activePlan.pauseDuringSleep ? '开启（睡眠窗内顺延）' : '关闭'}`, `Dynamic heartbeat sleep pause (running plan): ${activePlan.pauseDuringSleep ? 'on (deferred inside the sleep window)' : 'off'}`));
+          } else if (savedPlan && typeof savedPlan.pauseDuringSleep === 'boolean') {
+            statusLines.push(L(`已保存动态方案睡眠暂停：${savedPlan.pauseDuringSleep ? '开启' : '关闭'}；当前运行方案未读取`, `Saved dynamic plan sleep pause: ${savedPlan.pauseDuringSleep ? 'on' : 'off'}; running plan not read`));
+          } else {
+            statusLines.push(L('动态心跳睡眠暂停：未读取（来源 dynamic.plan 未提供）', 'Dynamic heartbeat sleep pause: not read (source dynamic.plan unavailable)'));
+          }
+        } else if (hb.mode === 'fixed') {
+          statusLines.push(L('当前为固定周期心跳；动态方案的睡眠暂停未在运行（来源 mode=fixed）', 'Heartbeat uses a fixed interval; the dynamic sleep pause is not running (source mode=fixed)'));
+          if (savedPlan && typeof savedPlan.pauseDuringSleep === 'boolean') statusLines.push(L(`已保存动态方案（未运行）睡眠暂停：${savedPlan.pauseDuringSleep ? '开启' : '关闭'}`, `Saved dynamic plan (not running) sleep pause: ${savedPlan.pauseDuringSleep ? 'on' : 'off'}`));
+        } else {
+          statusLines.push(L('动态心跳睡眠暂停：未读取（模式未提供）', 'Dynamic heartbeat sleep pause: not read (mode not provided)'));
+        }
+        if (dynamic?.savedButNotRunning === true) statusLines.push(L('已保存动态方案未授权运行（savedButNotRunning=true）', 'Saved dynamic plan is not authorized to run (savedButNotRunning=true)'));
+        if (dynamic && dynamic.status === 'invalid') statusLines.push(L('动态方案状态：不可读（dynamic.status=invalid）', 'Dynamic plan state: unreadable (dynamic.status=invalid)'));
+        if (hb.authorization && hb.authorization.status === 'paused') statusLines.push(L('心跳授权：已暂停（authorization.status=paused）', 'Heartbeat authorization: paused (authorization.status=paused)'));
+      } else {
+        statusLines.push(L('心跳运行时：未读取（快照无 heartbeatRuntime）', 'Heartbeat runtime: not read (no heartbeatRuntime in the snapshot)'));
+      }
+      if (legacyState && legacyState.status === 'ok' && legacyState.data && typeof legacyState.data.sleep_at === 'string' && typeof legacyState.data.wake_at === 'string') {
+        statusLines.push(L(`旧 rhythm.json（只读参考，不决定 A 当前睡眠窗）：${legacyState.data.sleep_at}–${legacyState.data.wake_at}`, `Legacy rhythm.json (read-only reference; does not define A's current sleep window): ${legacyState.data.sleep_at}–${legacyState.data.wake_at}`));
+      }
+
+      let readTone = 'ok'; let stateKnown = true; let badge;
+      if (!routine && !hbPresent) { readTone = 'unread'; stateKnown = false; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }; }
+      else {
+        stateKnown = Boolean(routineKnown && hbPresent);
+        readTone = stateKnown ? 'ok' : 'partial';
+        badge = hbPresent ? Sh51QuietPhaseBadge(hb.phase, lang) : { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
+      }
+
+      if (routineValid) {
+        const forecast = routine.forecast;
+        const zone = routine.config?.timeZone;
+        if (forecast && forecast.ok === true) {
+          if (forecast.nextBoundary && forecast.nextBoundary.localDateTime) {
+            nextLines.push(L(`作息预测边界：${Sh51QuietLocalMoment(forecast.nextBoundary.localDateTime, lang, zone)} → ${forecast.nextBoundary.toPhase === 'awake' ? '醒来（离开睡眠窗）' : '进入睡眠窗'}（只读预测，非调度授权）`, `Routine forecast boundary: ${Sh51QuietLocalMoment(forecast.nextBoundary.localDateTime, lang, zone)} → ${forecast.nextBoundary.toPhase === 'awake' ? 'awake (leaving the sleep window)' : 'inside the sleep window'} (read-only forecast; not scheduling authority)`));
+          }
+          if (forecast.nextHeartbeat && forecast.nextHeartbeat.atLocal) {
+            const reason = forecast.nextHeartbeat.reason === 'sleep-window-skip' ? L('跳过睡眠窗', 'sleep-window skip') : forecast.nextHeartbeat.reason === 'next-cycle' ? L('下一周期', 'next cycle') : (forecast.nextHeartbeat.reason || L('未提供', 'not provided'));
+            const skipped = Number.isFinite(forecast.nextHeartbeat.skippedCount) && forecast.nextHeartbeat.skippedCount > 0 ? L(`；跳过 ${forecast.nextHeartbeat.skippedCount} 次`, `; skipped ${forecast.nextHeartbeat.skippedCount}`) : '';
+            nextLines.push(L(`下一次心跳（来源预测）：${Sh51QuietLocalMoment(forecast.nextHeartbeat.atLocal, lang, zone)}；理由：${reason}${skipped}（只读预测）`, `Next heartbeat (source forecast): ${Sh51QuietLocalMoment(forecast.nextHeartbeat.atLocal, lang, zone)}; reason: ${reason}${skipped} (read-only forecast)`));
+          }
+        }
+      }
+      if (hbPresent) {
+        if (hb.phase === 'active' && Number.isFinite(hb.nextDueAtUtcMs)) {
+          nextLines.push(L(`心跳下一次到点（来源返回）：${Sh51QuietMoment(hb.nextDueAtUtcMs, lang, routineValid ? routine.config?.timeZone : null)}`, `Next heartbeat due (source): ${Sh51QuietMoment(hb.nextDueAtUtcMs, lang, routineValid ? routine.config?.timeZone : null)}`));
+        } else if (Number.isFinite(hb.nextCandidateDueAtUtcMs)) {
+          nextLines.push(L(`心跳下一次候选到点（来源返回）：${Sh51QuietMoment(hb.nextCandidateDueAtUtcMs, lang, routineValid ? routine.config?.timeZone : null)}`, `Next candidate heartbeat (source): ${Sh51QuietMoment(hb.nextCandidateDueAtUtcMs, lang, routineValid ? routine.config?.timeZone : null)}`));
+        }
+      }
+      if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
+
+      return {
+        id: 'routine', module: 'A', accent: '#e5577e', icon: 'activity', legacyId: 'routine',
+        title: L('睡眠窗内的动态心跳', 'Dynamic heartbeat inside the sleep window'),
+        sourceName: L('A 作息与心跳 · a-routine.json / heartbeatRuntime', 'A routine & heartbeat · a-routine.json / heartbeatRuntime'),
+        description: L('A 作息睡眠窗与动态心跳的 pauseDuringSleep。动态方案在睡眠窗内顺延到醒来；固定周期、一次性调整与交付门不在这里推算。', 'A routine sleep window and the dynamic heartbeat pauseDuringSleep flag. A dynamic plan defers to waking; fixed intervals, one-shot adjustments and delivery gates are not inferred here.'),
+        scope: L(`A 作息：全安装；心跳：${hbPresent ? (hb.sessionId ? `绑定会话 #${Sh51QuietShort(hb.sessionId)}` : '未绑定会话（来源未返回）') : '未读取'}`, `A routine: installation-wide; heartbeat: ${hbPresent ? (hb.sessionId ? `bound to session #${Sh51QuietShort(hb.sessionId)}` : 'no bound session (source did not return one)') : 'not read'}`),
+        timeZone: routineValid ? (routine.config?.timeZone || L('未提供', 'Not provided')) : L('未提供', 'Not provided'),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { serverAt: (routineValid && routine.generatedAt) || hb?.observedAtUtcMs, snapshot: true }),
+      };
+    }
+
+    function Sh51QuietCardB({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const summary = data?.sleepSummary; const summaryOk = summary?.ok === true;
+      const issues = []; const statusLines = []; let tonight = null; let tracking = null; let dreamAllowed = null;
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge; let entry = null; let fromRpc = false;
+      if (summaryOk) {
+        tonight = summary.tonight && Sh51QuietTonightOk(summary.tonight) ? summary.tonight : null;
+        tracking = typeof summary.sleepTrackingEnabled === 'boolean' ? summary.sleepTrackingEnabled : null;
+      } else if (ctx.canCall && ctx.diaryScope) {
+        entry = Sh51QuietCallEntry(extra, 'sleep.view');
+        if (entry.status === 'loading') loading = true;
+        else if (entry.status === 'ok') {
+          fromRpc = true; tonight = entry.data?.tonight && Sh51QuietTonightOk(entry.data.tonight) ? entry.data.tonight : null;
+          tracking = typeof entry.data?.sleepTrackingEnabled === 'boolean' ? entry.data.sleepTrackingEnabled : null;
+          dreamAllowed = tonight && typeof tonight.dreamRecordingAllowed === 'boolean' ? tonight.dreamRecordingAllowed : null;
+          issues.push(...[Sh51QuietSnapshotError('sleepSummary', summary, lang, true)].filter(Boolean).map((text) => ({ tone: 'warn', text })));
+        } else if (entry.status === 'failed') {
+          const text = Sh51QuietCallError('sleep.view', entry, lang); if (text) issues.push({ tone: 'error', text });
+        } else {
+          issues.push({ tone: 'warn', text: L('未读取 sleep.view（未发起；缺少可信作用域或调用不可用）；不推断为关闭。', 'sleep.view not read (not launched; no trusted scope or call unavailable); this is not treated as off.') });
+        }
+      } else {
+        const code = summary && summary.ok === false ? summary.code : '';
+        issues.push({ tone: 'warn', text: L(`未读取：没有可信的工作区/会话作用域${code ? `（sleepSummary: ${code}）` : ''}；不推断为关闭。`, `Not read: no trusted workspace/session scope${code ? ` (sleepSummary: ${code})` : ''}; this is not treated as off.`) });
+      }
+      const known = Boolean(tonight && typeof tonight.suppressionActive === 'boolean');
+      if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取 B 睡眠与今晚不记梦状态…', 'Reading B sleep and no-dream-tonight state…'));
+      } else if (known) {
+        readTone = 'ok'; stateKnown = true;
+        badge = tonight.suppressionActive === true
+          ? { label: L('今晚不记梦', 'No dreams tonight'), tone: 'brand', icon: 'moon' }
+          : { label: L('未开启', 'Not enabled'), tone: 'outline', icon: 'moon' };
+        statusLines.push(L(`今晚不记梦：${tonight.suppressionActive === true ? '已开启（suppressionActive=true）' : '未开启（suppressionActive=false）'}`, `No-dream-tonight: ${tonight.suppressionActive === true ? 'on (suppressionActive=true)' : 'not enabled (suppressionActive=false)'}`));
+        if (tonight.nightDate) statusLines.push(L(`适用夜晚日期：${tonight.nightDate}（来源返回）`, `Night date: ${tonight.nightDate} (from source)`));
+        if (tracking !== null) statusLines.push(L(`睡眠记录：${tracking ? '开启' : '关闭'}（来源字段 sleepTrackingEnabled）`, `Sleep tracking: ${tracking ? 'on' : 'off'} (source field sleepTrackingEnabled)`));
+        if (dreamAllowed !== null) statusLines.push(L(`今晚允许自动梦记录：${dreamAllowed ? '是' : '否'}（sleep.view 返回）`, `Automatic dream recording allowed tonight: ${dreamAllowed ? 'yes' : 'no'} (returned by sleep.view)`));
+      } else if (tonight || summaryOk || fromRpc) {
+        readTone = 'partial'; stateKnown = false;
+        badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+        statusLines.push(L('今晚不记梦：未知（来源未返回 tonight / suppressionActive）；不推断为关闭。', 'No-dream-tonight: unknown (source did not return tonight / suppressionActive); this is not treated as off.'));
+        if (tracking !== null) statusLines.push(L(`睡眠记录：${tracking ? '开启' : '关闭'}（来源字段 sleepTrackingEnabled）`, `Sleep tracking: ${tracking ? 'on' : 'off'} (source field sleepTrackingEnabled)`));
+        issues.push({ tone: 'warn', text: L('今晚抑制状态未读取：来源未返回 suppressionActive；不当作关闭。', 'Tonight suppression was not read: the source did not return suppressionActive; this is not treated as off.') });
+      } else {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('今晚不记梦：未读取（不推断为关闭）。', 'No-dream-tonight: not read (not treated as off).'));
+      }
+      return {
+        id: 'sleep', module: 'B', accent: '#7763d8', icon: 'moon', legacyId: 'sleep',
+        title: L('今晚不记梦', 'No dreams tonight'),
+        sourceName: L('B 睡眠与梦境 · sleepSummary / sleep.view', 'B sleep & dreams · sleepSummary / sleep.view'),
+        description: L('今晚不记梦只阻止当晚自动 life 模拟梦；睡眠记录是手动记录，A 作息只作计划参考，不代表正在睡觉。', 'No-dream-tonight only suppresses automatic life-simulated dreams for that night. Sleep sessions are recorded manually; the A routine is only a plan reference, not evidence of sleeping.'),
+        scope: L(`工作区（每 workspace 一份）；今晚抑制按夜晚日期与时区${ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`, `Workspace (one per workspace); tonight’s suppression follows the night date and time zone${ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`),
+        timeZone: tonight?.timeZone || L('未提供', 'Not provided'),
+        badge, statusLines,
+        nextLines: [Sh51QuietNextFallback(lang)],
+        issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, fromRpc ? { rpc: [{ label: 'sleep.view', at: entry?.at }] } : { snapshot: true }),
+      };
+    }
+    function Sh51QuietTonightOk(tonight) { return Boolean(tonight && tonight.ok !== false); }
+
+    function Sh51QuietCardG({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const snapshot = data?.gProactive; let view = snapshot?.ok === true ? snapshot : null;
+      const issues = []; const statusLines = []; const nextLines = [];
+      let entry = null; let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      if (!view) {
+        if (ctx.canCall && ctx.diaryScope) {
+          entry = Sh51QuietCallEntry(extra, 'g.view');
+          if (entry.status === 'loading') loading = true;
+          else if (entry.status === 'ok') {
+            view = entry.data;
+            issues.push(...[Sh51QuietSnapshotError('gProactive', snapshot, lang, true)].filter(Boolean).map((text) => ({ tone: 'warn', text })));
+          } else if (entry.status === 'failed') {
+            const text = Sh51QuietCallError('g.view', entry, lang); if (text) issues.push({ tone: 'error', text });
+          } else {
+            issues.push({ tone: 'warn', text: L('未读取 g.view（未发起；缺少可信作用域或调用不可用）；不推断为关闭。', 'g.view not read (not launched; no trusted scope or call unavailable); this is not treated as off.') });
+          }
+        } else {
+          const code = snapshot && snapshot.ok === false ? snapshot.code : '';
+          issues.push({ tone: 'warn', text: L(`未读取 G 主动沟通：没有可信的工作区/会话作用域${code ? `（gProactive: ${code}）` : ''}；不推断为关闭。`, `G proactive not read: no trusted workspace/session scope${code ? ` (gProactive: ${code})` : ''}; this is not treated as off.`) });
+        }
+      }
+      if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取 G 主动沟通状态…', 'Reading G proactive state…'));
+      } else if (!view) {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('G 静默：未读取（不推断为关闭）。', 'G quiet: not read (not treated as off).'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else {
+        const policy = view.policy && typeof view.policy === 'object' ? view.policy : null;
+        const quiet = policy?.quiet && typeof policy.quiet === 'object' ? policy.quiet : null;
+        const phase = view.phase;
+        stateKnown = Boolean(phase) && (policy ? typeof quiet?.mode === 'string' : (phase === 'off' || phase === 'stopped'));
+        if (view.ownerRequired) stateKnown = false;
+        readTone = stateKnown ? 'ok' : 'partial';
+        if (phase === 'active') {
+          if (!policy) badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
+          else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('生效中', 'Active')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
+          else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
+        } else badge = Sh51QuietPhaseBadge(phase, lang);
+        if (view.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
+        statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}${view.reason ? `（${view.reason}）` : ''}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}${view.reason ? ` (${view.reason})` : ''}`));
+        if (view.ownerRequired) {
+          statusLines.push(L('当前作用域不是该 G 策略的归属；策略未读取（不推断为关闭）。', 'This scope is not the owner of the G policy; the policy was not read (not treated as off).'));
+          issues.push({ tone: 'warn', text: L(`G 策略归属冲突：${view.ownerBlockReason || 'owner-required'}`, `G policy owner conflict: ${view.ownerBlockReason || 'owner-required'}`) });
+        }
+        if (!policy) {
+          if (view.ownerRequired) {
+            statusLines.push(L('G 策略归属冲突，policy 未返回；静默设置未读取（不推断为关闭）。', 'G policy owner conflict; policy was not returned; quiet settings were not read (not treated as off).'));
+          } else {
+            statusLines.push(L('尚未保存 G 策略（policy=null）；静默设置未读取（不推断为关闭）。', 'No saved G policy (policy=null); quiet settings were not read (not treated as off).'));
+            issues.push({ tone: 'warn', text: L('G 策略未读取：policy=null；不把没有策略当作“静默关闭”。', 'G policy not read: policy=null; an absent policy is not presented as “quiet off”.') });
+          }
+        } else {
+          statusLines.push(...Sh51QuietPolicyLines(quiet, lang));
+          if (quiet && typeof quiet.mode === 'string') {
+            statusLines.push(quiet.mode === 'none'
+              ? L('此刻是否命中静默：未设静默（mode=none）', 'Quiet active right now: quiet is none (mode=none)')
+              : L('此刻是否命中静默：来源未返回（以原设置为准）', 'Quiet active right now: not returned by the source (the original setting applies)'));
+          }
+          const defer = policy.defer === 'delay' ? L('延后', 'delay') : policy.defer === 'drop' ? L('丢弃', 'drop') : (policy.defer || L('未提供', 'not provided'));
+          statusLines.push(L(`命中静默/限额时：${defer}（policy.defer）`, `When quiet/limit applies: ${defer} (policy.defer)`));
+        }
+        if (phase === 'active' && Number.isFinite(view.nextEvaluationAtUtcMs)) {
+          nextLines.push(L(`下一次可提醒评估（来源返回；不是静默边界）：${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`, `Next eligible-reminder evaluation (source; not a quiet boundary): ${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`));
+          nextLines.push(L('静默边界：来源未返回（以原设置为准）', 'Quiet boundary: not returned by the source (the original setting applies)'));
+        } else {
+          nextLines.push(Sh51QuietNextFallback(lang));
+        }
+      }
+      return {
+        id: 'g', module: 'G', accent: '#4b73df', icon: 'chat', legacyId: 'g',
+        title: L('主动沟通静默（G 本地提醒）', 'Proactive quiet (G local reminders)'),
+        sourceName: L('G 主动沟通 · gProactive / g.view', 'G proactive communication · gProactive / g.view'),
+        description: L('只影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言。G 与 GContact 是两套独立策略，默认关闭。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages. G and GContact are two independent policies, off by default.'),
+        scope: view?.scope ? L(`工作区 × 会话 × 受众 ${view.scope.contextAudience || '未提供'}（G 与 GContact 各自独立）`, `Workspace × session × audience ${view.scope.contextAudience || 'not provided'} (G and GContact are independent)`) : L('会话级（来源未返回 scope）', 'Session-level (source did not return scope)'),
+        timeZone: view?.policy?.timeZone || L('未提供', 'Not provided'),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { serverAt: view?.evaluatedAtUtcMs, snapshot: !entry, rpc: entry && entry.status === 'ok' ? [{ label: 'g.view', at: entry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardGContact({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const snapshot = data?.gContactStatus;
+      let status = snapshot?.ok === true ? snapshot : null;
+      let view = null; let statusEntry = null; let viewEntry = null;
+      const issues = []; const statusLines = []; const nextLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      const canSupplement = Boolean(ctx.canCall && ctx.diaryScope);
+      if (!status) {
+        if (canSupplement) {
+          statusEntry = Sh51QuietCallEntry(extra, 'gContact.status');
+          if (statusEntry.status === 'loading') loading = true;
+          else if (statusEntry.status === 'ok') status = statusEntry.data;
+          else if (statusEntry.status === 'failed') { const text = Sh51QuietCallError('gContact.status', statusEntry, lang); if (text) issues.push({ tone: 'error', text }); }
+          else issues.push({ tone: 'warn', text: L('未读取 gContact.status（未发起）；不推断为关闭。', 'gContact.status not read (not launched); this is not treated as off.') });
+        } else {
+          const code = snapshot && snapshot.ok === false ? snapshot.code : '';
+          issues.push({ tone: 'warn', text: L(`未读取 gContact.status：没有可信的工作区/会话作用域${code ? `（gContactStatus: ${code}）` : ''}；不推断为关闭。`, `gContact.status not read: no trusted workspace/session scope${code ? ` (gContactStatus: ${code})` : ''}; this is not treated as off.`) });
+        }
+      }
+      if (canSupplement) {
+        viewEntry = Sh51QuietCallEntry(extra, 'gContact.view');
+        if (viewEntry.status === 'loading') loading = true;
+        else if (viewEntry.status === 'ok') view = viewEntry.data;
+        else if (viewEntry.status === 'failed') { const text = Sh51QuietCallError('gContact.view', viewEntry, lang); if (text) issues.push({ tone: 'error', text }); }
+        else issues.push({ tone: 'warn', text: L('未读取 gContact.view（未发起）；静默模式/时段不推断。', 'gContact.view not read (not launched); quiet mode/windows are not inferred.') });
+      } else {
+        issues.push({ tone: 'warn', text: L('GContact 静默策略未读取：没有可信的工作区/会话作用域；不推断为关闭。', 'GContact quiet policy not read: no trusted workspace/session scope; this is not treated as off.') });
+      }
+      if (snapshot && snapshot.ok === false && (status || view)) {
+        const text = Sh51QuietSnapshotError('gContactStatus', snapshot, lang, true); if (text) issues.push({ tone: 'warn', text });
+      }
+
+      const anyData = Boolean(status || view);
+      const ownerBlocked = Boolean(status?.ownerRequired === true || view?.ownerRequired === true);
+      const ownerBlockReason = status?.ownerBlockReason || view?.ownerBlockReason || 'owner-required';
+      const phase = status?.phase || view?.policy?.authorization?.status || (view?.policy?.configured === false ? 'off' : '');
+      const configured = typeof status?.configured === 'boolean' ? status.configured : (typeof view?.policy?.configured === 'boolean' ? view.policy.configured : null);
+      const quiet = view?.policy?.schedule?.quiet && typeof view.policy.schedule.quiet === 'object' ? view.policy.schedule.quiet : null;
+      const policyZone = view?.policy?.schedule?.timeZone || null;
+      const temporaryPause = !ownerBlocked && status?.temporaryPause && status.temporaryPause.active === true
+        ? status.temporaryPause
+        : (!ownerBlocked && view?.policy?.schedule?.temporaryPause && view.policy.schedule.temporaryPause.active === true ? view.policy.schedule.temporaryPause : null);
+      const quietNow = !ownerBlocked && status?.quietNow && typeof status.quietNow === 'object' ? status.quietNow : null;
+      const pauseZone = temporaryPause?.timeZone || null;
+
+      if (loading && !anyData) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取 GContact 状态…', 'Reading GContact state…'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else if (anyData) {
+        const phaseKnown = Boolean(phase);
+        const modeKnown = Boolean(quiet && typeof quiet.mode === 'string');
+        let known = phaseKnown && typeof configured === 'boolean' && (configured === false || modeKnown);
+        if (known && configured !== false && phase === 'active') known = Boolean(quietNow);
+        if (ownerBlocked) known = false;
+        stateKnown = known;
+        if (ownerBlocked) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
+        else if (temporaryPause) badge = { label: L('临时暂停', 'Temporarily paused'), tone: 'warn', icon: 'clock' };
+        else if (phase === 'active') {
+          if (quietNow?.active === true) badge = { label: L('静默中', 'In quiet hours'), tone: 'brand', icon: 'moon' };
+          else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'chat' };
+          else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
+        } else if (phase === 'off' && configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
+        else badge = Sh51QuietPhaseBadge(phase, lang);
+        statusLines.push(L(`阶段：${ownerBlocked ? '归属不一致' : Sh51QuietPhaseLabel(phase || 'unknown', lang)}；已配置：${configured === true ? '是' : configured === false ? '否' : '未读取'}`, `Phase: ${ownerBlocked ? 'owner mismatch' : Sh51QuietPhaseLabel(phase || 'unknown', lang)}; configured: ${configured === true ? 'yes' : configured === false ? 'no' : 'not read'}`));
+        if (ownerBlocked) {
+          statusLines.push(L(`当前作用域不是该 GContact 策略的归属（${ownerBlockReason}）；策略未读取（不推断为关闭/未命中）。`, `This scope does not own the GContact policy (${ownerBlockReason}); the policy was not read (not treated as off/no quiet hit).`));
+          issues.push({ tone: 'warn', text: L(`GContact 策略归属冲突：${ownerBlockReason}`, `GContact policy owner conflict: ${ownerBlockReason}`) });
+        }
+        if (view) {
+          if (quiet) statusLines.push(...Sh51QuietPolicyLines(quiet, lang));
+          else statusLines.push(L('静默模式/时段：来源未返回', 'Quiet mode/windows: not returned'));
+        } else {
+          statusLines.push(L('静默模式/时段：未读取（gContact.view 不可用）', 'Quiet mode/windows: not read (gContact.view unavailable)'));
+        }
+        if (quietNow) statusLines.push(L(`此刻是否命中静默：${quietNow.active === true ? '命中' : '未命中'}（来源返回 quietNow）`, `Quiet active right now: ${quietNow.active === true ? 'yes' : 'no'} (source quietNow)`));
+        else statusLines.push(L('此刻是否命中静默：未读取（不推断为未命中/关闭）', 'Quiet active right now: not read (not treated as “not in quiet hours” or off)'));
+        if (temporaryPause) {
+          const until = temporaryPause.untilLocal || (Number.isFinite(temporaryPause.untilUtcMs) ? Sh51QuietMoment(temporaryPause.untilUtcMs, lang, pauseZone) : '');
+          statusLines.push(L(`临时暂停：生效中，至 ${until || '时间未提供'}（${temporaryPause.timeZone || '时区未提供'}）`, `Temporary pause: active until ${until || 'time not provided'} (${temporaryPause.timeZone || 'time zone not provided'})`));
+        } else if (status && !ownerBlocked) statusLines.push(L('临时暂停：无（来源返回）', 'Temporary pause: none (from source)'));
+        else if (view && !ownerBlocked) statusLines.push(L('临时暂停：无（策略返回）', 'Temporary pause: none (from policy)'));
+        else statusLines.push(L('临时暂停：未读取', 'Temporary pause: not read'));
+        if (!status && !loading && canSupplement) issues.push({ tone: 'warn', text: L('当前静默命中/临时暂停未读取：需要 gContact.status；不推断为未命中。', 'Current quiet hit / temporary pause not read: gContact.status is needed; this is not treated as not in quiet hours.') });
+        if (!view && !loading && canSupplement) issues.push({ tone: 'warn', text: L('静默模式/时段未读取：gContact.view 不可用；不推断为关闭。', 'Quiet mode/windows not read: gContact.view unavailable; this is not treated as off.') });
+
+        const zoneForQuiet = policyZone || pauseZone;
+        if (temporaryPause) {
+          const until = temporaryPause.untilLocal ? Sh51QuietLocalMoment(temporaryPause.untilLocal, lang, temporaryPause.timeZone) : Sh51QuietMoment(temporaryPause.untilUtcMs, lang, temporaryPause.timeZone || null);
+          if (until) nextLines.push(L(`临时暂停至（来源返回）：${until}`, `Temporary pause until (source): ${until}`));
+        }
+        if (quietNow?.active === true && Number.isFinite(quietNow.nextEndAtUtcMs)) {
+          nextLines.push(L(`当前静默窗结束（来源返回）：${Sh51QuietMoment(quietNow.nextEndAtUtcMs, lang, zoneForQuiet)}`, `Current quiet window ends (source): ${Sh51QuietMoment(quietNow.nextEndAtUtcMs, lang, zoneForQuiet)}`));
+        }
+        if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
+        readTone = loading ? 'loading' : (stateKnown ? 'ok' : 'partial');
+        if (loading) statusLines.push(L('补充读取中（只读）…', 'Supplemental read in progress (read-only)…'));
+      } else {
+        const failed = (statusEntry && statusEntry.status === 'failed') || (viewEntry && viewEntry.status === 'failed');
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('GContact 静默：未读取（不推断为关闭）。', 'GContact quiet: not read (not treated as off).'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      }
+      const scope = status?.scope || view?.scope || view?.policy?.target || null;
+      const audience = scope?.contextAudience;
+      const rpcUsed = [];
+      if (statusEntry && statusEntry.status === 'ok') rpcUsed.push({ label: 'gContact.status', at: statusEntry.at });
+      if (viewEntry && viewEntry.status === 'ok') rpcUsed.push({ label: 'gContact.view', at: viewEntry.at });
+      return {
+        id: 'gcontact', module: 'GContact', accent: '#2f8fbf', icon: 'chat', legacyId: 'g',
+        title: L('主动联系静默（GContact 扩展）', 'Proactive contact quiet (GContact extension)'),
+        sourceName: L('G 联系通道 · gContactStatus / gContact.view（只读）', 'G contact channel · gContactStatus / gContact.view (read-only)'),
+        description: L('GContact 是独立于旧版 G 的主动联系授权：检查临时暂停、静默时段与例外、频率等。仅影响主动联系，不影响 A 心跳、自主生活或用户发言；默认关闭，默认时区 UTC。', 'GContact is a proactive-contact authorization separate from legacy G: it checks temporary pauses, quiet windows and exceptions, frequency and more. It only affects proactive contact, never A heartbeat, autonomous life or user messages; off by default, default time zone UTC.'),
+        scope: L(`工作区 × 会话 × 受众 ${audience || '未提供'}（GContact 独立于旧 G）`, `Workspace × session × audience ${audience || 'not provided'} (GContact is independent of legacy G)`),
+        timeZone: policyZone ? policyZone : (pauseZone ? L(`${pauseZone}（临时暂停时区）`, `${pauseZone} (temporary pause time zone)`) : L('未提供', 'Not provided')),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { snapshot: Boolean(status && snapshot?.ok === true), rpc: rpcUsed }),
+      };
+    }
+
+    function Sh51QuietCardE({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const summary = data?.datesSummary; const summaryOk = summary?.ok === true;
+      let viewEntry = null; let view = null; const issues = []; const statusLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      const canSupplement = Boolean(ctx.canCall && ctx.diaryScope);
+      if (canSupplement) {
+        viewEntry = Sh51QuietCallEntry(extra, 'dates.view');
+        if (viewEntry.status === 'loading') loading = true;
+        else if (viewEntry.status === 'ok') view = viewEntry.data;
+        else if (viewEntry.status === 'failed') { const text = Sh51QuietCallError('dates.view', viewEntry, lang); if (text) issues.push({ tone: 'error', text }); }
+        else issues.push({ tone: 'warn', text: L('未读取 dates.view（未发起）；静默事件详情未知。', 'dates.view not read (not launched); quiet-event details are unknown.') });
+      } else {
+        issues.push({ tone: 'warn', text: L('未读取 dates.view：没有可信的工作区/会话作用域；不推断为关闭。', 'dates.view not read: no trusted workspace/session scope; this is not treated as off.') });
+      }
+      if (summary && summary.ok === false && view) {
+        const text = Sh51QuietSnapshotError('datesSummary', summary, lang, true); if (text) issues.push({ tone: 'warn', text });
+      }
+      const summaryLine = summaryOk
+        ? L(`纪念日摘要：共 ${summary.eventCount ?? '—'} 条 · 隐藏 ${summary.hiddenCount ?? '—'} · 待确认候选 ${summary.candidateCount ?? '—'} · 可提醒 ${summary.reminderEligibleCount ?? '—'}（来源返回）`, `Anniversary summary: ${summary.eventCount ?? '—'} total · ${summary.hiddenCount ?? '—'} hidden · ${summary.candidateCount ?? '—'} candidates · ${summary.reminderEligibleCount ?? '—'} reminder-eligible (from source)`)
+        : '';
+      let silentActive = []; let silentOther = []; let eligible = null; let timeZone = L('未提供', 'Not provided'); let eventsKnown = false;
+      if (view) {
+        eventsKnown = Array.isArray(view.events);
+        const events = eventsKnown ? view.events : [];
+        silentActive = events.filter((event) => event && event.silent === true && event.status === 'active');
+        silentOther = events.filter((event) => event && event.silent === true && event.status !== 'active');
+        eligible = summaryOk ? summary.reminderEligibleCount : events.filter((event) => event && event.reminderEligible === true).length;
+        const zones = [...new Set((silentActive.length ? silentActive : silentOther).map((event) => event?.startTimeZone).filter((value) => typeof value === 'string' && value))];
+        if (zones.length) timeZone = zones.join(' / ');
+      }
+      if (view) {
+        if (!eventsKnown) {
+          stateKnown = false; readTone = 'partial';
+          badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+          if (summaryLine) statusLines.push(summaryLine);
+          statusLines.push(L('事件列表未返回（view.events 非数组）：事件级静默状态未知；不当作关闭/0。', 'Event list not returned (view.events is not an array): event-level quiet state is unknown; this is not treated as off/0.'));
+          issues.push({ tone: 'warn', text: L('dates.view 未返回事件列表；静默条数不当作 0。', 'dates.view did not return an event list; the quiet count is not treated as 0.') });
+        } else {
+          stateKnown = true; readTone = 'ok';
+          badge = silentActive.length > 0
+            ? { label: L('已启用静默', 'Quiet enabled'), tone: 'brand', icon: 'moon' }
+            : { label: L('无启用的静默事件', 'No event with quiet on'), tone: 'outline', icon: 'calendar' };
+          if (summaryLine) statusLines.push(summaryLine);
+          statusLines.push(L(`启用静默的活跃事件：${silentActive.length} 条（silent=true；不产生提醒）`, `Active events with quiet on: ${silentActive.length} (silent=true; no reminders)`));
+          if (silentOther.length > 0) statusLines.push(L(`已静默但非活跃事件：${silentOther.length} 条（不计入当前生效）`, `Quiet events not active: ${silentOther.length} (not counted as effective now)`));
+          if (Number.isFinite(eligible)) statusLines.push(L(`可提醒事件（已排除静默）：${eligible} 条（来源返回）`, `Reminder-eligible events (quiet excluded): ${eligible} (from source)`));
+          if (silentActive.length === 0) statusLines.push(L('未发现启用了静默的活跃事件（来源返回 0 条）。', 'No active event has quiet enabled (source returned 0).'));
+        }
+      } else if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        if (summaryLine) statusLines.push(summaryLine);
+        statusLines.push(L('事件级静默详情：读取中…', 'Event-level quiet details: reading…'));
+      } else if (summaryOk) {
+        readTone = 'partial'; stateKnown = false;
+        badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+        statusLines.push(summaryLine);
+        statusLines.push(L('事件级静默状态：未知（未读取 dates.view）；不当作关闭。', 'Event-level quiet state: unknown (dates.view not read); this is not treated as off.'));
+        issues.push({ tone: 'warn', text: L('静默事件条数未读取：没有 dates.view 结果；不当作 0。', 'Quiet-event count not read: no dates.view result; this is not treated as 0.') });
+      } else {
+        const failed = viewEntry && viewEntry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('纪念日静默：未读取（不推断为关闭）。', 'Anniversary quiet: not read (not treated as off).'));
+      }
+      return {
+        id: 'dates', module: 'E', accent: '#c06a9f', icon: 'calendar', legacyId: 'dates',
+        title: L('纪念日静默（不产生提醒）', 'Anniversary quiet (no reminders)'),
+        sourceName: L('E 纪念日 · datesSummary / dates.view', 'E anniversaries · datesSummary / dates.view'),
+        description: L('静默是事件级布尔：silent=true 的纪念日不产生提醒（不进入 G 日期提醒）；不是时间窗。隐藏事件标题在本页不读取。', 'Quiet is a per-event boolean: an anniversary with silent=true produces no reminder (it is not offered to G date reminders); it is not a time window. Hidden event titles are not read on this page.'),
+        scope: L(`工作区 × ${view?.scope?.contextAudience || 'owner'}；按单条事件生效${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`, `Workspace × ${view?.scope?.contextAudience || 'owner'}; applied per event${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`),
+        timeZone, badge, statusLines,
+        nextLines: [Sh51QuietNextFallback(lang)],
+        issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { serverAt: view?.generatedAtUtcMs, snapshot: true, rpc: viewEntry && viewEntry.status === 'ok' ? [{ label: 'dates.view', at: viewEntry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardD({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const summary = data?.dayPlanSummary; const summaryOk = summary?.ok === true;
+      let entry = null; let view = null; const issues = []; const statusLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      const workspaceId = ctx.contextWorkspaceId;
+      const ownerId = ctx.habitOwnerId || 'owner';
+      if (workspaceId && ctx.canCall) {
+        entry = Sh51QuietCallEntry(extra, 'habit.view');
+        if (entry.status === 'loading') loading = true;
+        else if (entry.status === 'ok') view = entry.data;
+        else if (entry.status === 'failed') { const text = Sh51QuietCallError('habit.view', entry, lang); if (text) issues.push({ tone: 'error', text }); }
+        else issues.push({ tone: 'warn', text: L('未读取 habit.view（未发起）；单日例外不推断。', 'habit.view not read (not launched); single-day exceptions are not inferred.') });
+      } else {
+        issues.push({ tone: 'warn', text: L('未读取 habit.view：没有可信的工作区或只读调用不可用；不推断为没有例外。', 'habit.view not read: no trusted workspace or read-only call unavailable; this is not treated as having no exceptions.') });
+      }
+      if (summary && summary.ok === false && view) {
+        const text = Sh51QuietSnapshotError('dayPlanSummary', summary, lang, true); if (text) issues.push({ tone: 'warn', text });
+      }
+      const summaryLine = summaryOk
+        ? L(`D 计划摘要：计划 ${summary.planCount ?? '—'}（进行中 ${summary.activePlanCount ?? '—'} · 暂停 ${summary.pausedPlanCount ?? '—'}）· 待确认提案 ${summary.draftProposalCount ?? '—'} · 兴趣 ${summary.interestCount ?? '—'}（来源返回）`, `D day-plan summary: ${summary.planCount ?? '—'} plans (${summary.activePlanCount ?? '—'} active · ${summary.pausedPlanCount ?? '—'} paused) · ${summary.draftProposalCount ?? '—'} pending proposals · ${summary.interestCount ?? '—'} interests (from source)`)
+        : '';
+      let timeZone = L('未提供', 'Not provided');
+      if (view) {
+        const listsKnown = Array.isArray(view.habits) && Array.isArray(view.exceptions);
+        if (!listsKnown) {
+          stateKnown = false; readTone = 'partial';
+          badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+          if (summaryLine) statusLines.push(summaryLine);
+          statusLines.push(L('习惯/例外列表未返回（habits/exceptions 非数组）：单日例外状态未知；不当作没有例外/关闭。', 'Habit/exception lists not returned (habits/exceptions are not arrays): single-day exception state is unknown; this is not treated as none/off.'));
+          issues.push({ tone: 'warn', text: L('habit.view 返回的习惯/例外列表不完整；单日例外不当作 0。', 'habit.view returned incomplete habit/exception lists; single-day exceptions are not treated as 0.') });
+        } else {
+          stateKnown = true; readTone = 'ok';
+          const habits = view.habits;
+          const exceptions = view.exceptions;
+          const confirmed = exceptions.filter((item) => item && item.status === 'confirmed');
+          const pending = exceptions.filter((item) => item && item.status === 'pending-owner');
+          const cancelled = exceptions.filter((item) => item && item.status === 'cancelled');
+          const leave = confirmed.filter((item) => item.kind === 'leave');
+          const skip = confirmed.filter((item) => item.kind === 'skip');
+          const override = confirmed.filter((item) => item.kind === 'override');
+          const activeHabits = habits.filter((item) => item && item.status === 'active');
+          const pausedHabits = habits.filter((item) => item && item.status === 'paused');
+          badge = confirmed.length > 0
+            ? { label: L(`单日例外 ${confirmed.length} 条`, `Single-day exceptions: ${confirmed.length}`), tone: 'brand', icon: 'sun' }
+            : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
+          if (summaryLine) statusLines.push(summaryLine);
+          statusLines.push(L(`已确认单日例外：${confirmed.length} 条（休假 ${leave.length} · 跳过 ${skip.length} · 覆盖 ${override.length}）`, `Confirmed single-day exceptions: ${confirmed.length} (leave ${leave.length} · skip ${skip.length} · override ${override.length})`));
+          if (pending.length || cancelled.length) statusLines.push(L(`待确认例外：${pending.length} 条；已取消：${cancelled.length} 条`, `Pending exceptions: ${pending.length}; cancelled: ${cancelled.length}`));
+          statusLines.push(L(`长期习惯（来源返回）：生效 ${activeHabits.length} 条${pausedHabits.length ? `；暂停 ${pausedHabits.length} 条` : ''}`, `Long-term habits (from source): ${activeHabits.length} active${pausedHabits.length ? `; ${pausedHabits.length} paused` : ''}`));
+          const withDates = confirmed.filter((item) => typeof item.date === 'string' && item.date).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+          if (withDates.length) {
+            const shown = withDates.slice(0, 4).map((item) => `${item.date} · ${Sh51QuietKindLabel(item.kind, lang)} · ${item.timeZone || L('时区未提供', 'time zone not provided')}`);
+            statusLines.push(L(`已记录的例外日期（来源返回）：${shown.join('；')}${withDates.length > 4 ? `；等共 ${withDates.length} 条` : ''}`, `Recorded exception dates (from source): ${shown.join('; ')}${withDates.length > 4 ? `; ${withDates.length} in total` : ''}`));
+          }
+          const zones = [...new Set(confirmed.map((item) => item.timeZone).filter((value) => typeof value === 'string' && value))];
+          if (zones.length) timeZone = zones.join(' / ');
+        }
+      } else if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        if (summaryLine) statusLines.push(summaryLine);
+        statusLines.push(L('单日例外与习惯：读取中…', 'Single-day exceptions and habits: reading…'));
+      } else if (summaryOk) {
+        readTone = 'partial'; stateKnown = false;
+        badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+        statusLines.push(summaryLine);
+        statusLines.push(L('单日例外与习惯：未知（未读取 habit.view）；不当作没有例外。', 'Single-day exceptions and habits: unknown (habit.view not read); this is not treated as having no exceptions.'));
+        issues.push({ tone: 'warn', text: L('单日例外未读取：没有 habit.view 结果；不当作 0。', 'Single-day exceptions not read: no habit.view result; this is not treated as 0.') });
+      } else {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('单日例外：未读取（不推断为没有例外/关闭）。', 'Single-day exceptions: not read (not treated as none/off).'));
+      }
+      const ownerText = ownerId === 'owner' ? L('负责人（owner）', 'Owner (owner)') : L(`个体 #${Sh51QuietShort(ownerId)}`, `individual #${Sh51QuietShort(ownerId)}`);
+      return {
+        id: 'days', module: 'D', accent: '#d47a45', icon: 'sun', legacyId: 'days',
+        title: L('小日子 · 单日休假 / 跳过', 'Small days · single-day leave / skip'),
+        sourceName: L('D 小日子 · dayPlanSummary / habit.view', 'D small days · dayPlanSummary / habit.view'),
+        description: L('休假/跳过让对应习惯当天不生效，覆盖则替换时段；都只是单日例外，不改 A 作息。来源只返回例外日期，不返回切换时刻。', 'Leave/skip disable the matching habit for that day, and override replaces its window; all are single-day exceptions and never change A routine. The source returns exception dates but no switch time.'),
+        scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}；单日例外不改 A 作息`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}; single-day exceptions do not change A routine`),
+        timeZone, badge, statusLines,
+        nextLines: [Sh51QuietNextFallback(lang)],
+        issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { snapshot: summaryOk, rpc: entry && entry.status === 'ok' ? [{ label: 'habit.view', at: entry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardLife({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const snapshot = data?.autonomousLife;
+      let life = snapshot?.ok === true ? snapshot : null;
+      let entry = null; const issues = []; const statusLines = []; const nextLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      if (!life) {
+        if (ctx.canCall && ctx.diaryScope) {
+          entry = Sh51QuietCallEntry(extra, 'life.view');
+          if (entry.status === 'loading') loading = true;
+          else if (entry.status === 'ok') {
+            life = entry.data;
+            issues.push(...[Sh51QuietSnapshotError('autonomousLife', snapshot, lang, true)].filter(Boolean).map((text) => ({ tone: 'warn', text })));
+          } else if (entry.status === 'failed') { const text = Sh51QuietCallError('life.view', entry, lang); if (text) issues.push({ tone: 'error', text }); }
+          else issues.push({ tone: 'warn', text: L('未读取 life.view（未发起）；不推断为关闭。', 'life.view not read (not launched); this is not treated as off.') });
+        } else {
+          const code = snapshot && snapshot.ok === false ? snapshot.code : '';
+          issues.push({ tone: 'warn', text: L(`未读取自主生活：没有可信的工作区/会话作用域${code ? `（autonomousLife: ${code}）` : ''}；不推断为关闭。`, `Autonomous life not read: no trusted workspace/session scope${code ? ` (autonomousLife: ${code})` : ''}; this is not treated as off.`) });
+        }
+      }
+      if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取自主生活状态…', 'Reading autonomous life state…'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else if (!life) {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('life 睡眠时段行为：未读取（不推断为关闭）。', 'life sleep-window behaviour: not read (not treated as off).'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else {
+        const policy = life.policy && typeof life.policy === 'object' ? life.policy : null;
+        const phase = life.phase;
+        const during = policy?.sleep?.during;
+        let known = Boolean(phase);
+        if (life.ownerRequired) known = false;
+        else if (policy && typeof during === 'string') known = true;
+        else if (life.configured === false && (phase === 'off' || phase === 'paused' || phase === 'needs-attention')) known = true;
+        else known = false;
+        stateKnown = known; readTone = known ? 'ok' : 'partial';
+        if (life.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
+        else if (phase === 'active' && policy && during === 'stop') badge = { label: L('睡眠时段：停止活动', 'Sleep: stop activity'), tone: 'brand', icon: 'moon' };
+        else if (phase === 'active' && policy && during === 'low-frequency') badge = { label: L('睡眠时段：低频活动', 'Sleep: low-frequency'), tone: 'brand', icon: 'moon' };
+        else if (phase === 'active') badge = { label: L('睡眠时段：未读取', 'Sleep mode: not read'), tone: 'warn', icon: 'alert' };
+        else if (phase === 'off') badge = { label: life.configured === false ? L('未配置', 'Not configured') : L('未启用', 'Not enabled'), tone: 'outline', icon: 'clock' };
+        else badge = Sh51QuietPhaseBadge(phase, lang);
+        statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}；已配置：${life.configured === true ? '是' : life.configured === false ? '否' : '未读取'}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}; configured: ${life.configured === true ? 'yes' : life.configured === false ? 'no' : 'not read'}`));
+        if (life.ownerRequired) {
+          statusLines.push(L(`当前作用域与 life 策略归属不一致（${life.ownerBlockReason || 'owner-required'}）；策略未读取（不推断为关闭）。`, `This scope does not match the life policy owner (${life.ownerBlockReason || 'owner-required'}); the policy was not read (not treated as off).`));
+          issues.push({ tone: 'warn', text: L(`life 策略归属冲突：${life.ownerBlockReason || 'owner-required'}`, `life policy owner conflict: ${life.ownerBlockReason || 'owner-required'}`) });
+        }
+        if (policy) {
+          statusLines.push(L(`睡眠时段行为：${Sh51QuietSleepDuringLabel(during, lang)}`, `Sleep-window behaviour: ${Sh51QuietSleepDuringLabel(during, lang)}`));
+          if (policy.sleep && Number.isFinite(policy.sleep.minIntervalMs)) statusLines.push(L(`睡眠低频最小间隔：${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}（policy.sleep.minIntervalMs）`, `Minimum low-frequency interval during sleep: ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)} (policy.sleep.minIntervalMs)`));
+          const fallbackSleep = policy.schedule?.sleepAt || policy.schedule?.wakeAt
+            ? L(`策略内回退时段 ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'}（policy.schedule）`, `policy fallback window ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'} (policy.schedule)`)
+            : '';
+          statusLines.push(L(`睡眠窗：沿用当前 A 作息（lifeSleepAt 优先当前 routine${fallbackSleep ? `；${fallbackSleep}` : ''}）；不是 life 自己的独立时间窗。`, `Sleep window: follows the current A routine (lifeSleepAt prefers the current routine${fallbackSleep ? `; ${fallbackSleep}` : ''}); it is not a separate life window.`));
+          statusLines.push(L('此刻是否处于睡眠窗：来源未返回（本页不推算）。', 'Sleeping right now: not returned by the source (not derived on this page).'));
+          if (typeof policy.mode === 'string') statusLines.push(L(`策略模式：${policy.mode}（来源返回）`, `Policy mode: ${policy.mode} (from source)`));
+        } else if (life.ownerRequired) {
+          // explained above
+        } else if (life.configured === false) {
+          statusLines.push(L('当前作用域没有适用的生命策略（configured=false, policy=null）；不推断为关闭。', 'No applicable life policy in this scope (configured=false, policy=null); this is not treated as off.'));
+        } else {
+          statusLines.push(L('生命策略未读取（policy=null）；不推断为关闭。', 'Life policy not read (policy=null); this is not treated as off.'));
+          issues.push({ tone: 'warn', text: L('life 策略未读取（policy=null）；不推断为关闭。', 'life policy not read (policy=null); this is not treated as off.') });
+        }
+        const opportunity = life.nextOpportunity;
+        if (opportunity && opportunity.known === false) nextLines.push(L('下一次活动：未提供（来源 nextOpportunity.known=false；不推算）', 'Next activity: not provided (source nextOpportunity.known=false; not derived)'));
+        else nextLines.push(Sh51QuietNextFallback(lang));
+      }
+      const policy = life?.policy && typeof life.policy === 'object' ? life.policy : null;
+      const scopeBits = ctx.diaryScope
+        ? L(`工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × 会话 #${Sh51QuietShort(ctx.diaryScope.sessionId)} × 受众 ${policy?.contextAudience || 'owner'}`, `workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × session #${Sh51QuietShort(ctx.diaryScope.sessionId)} × audience ${policy?.contextAudience || 'owner'}`)
+        : L('当前没有可信的会话作用域', 'no trusted session scope right now');
+      return {
+        id: 'life', module: 'life', accent: '#d77e48', icon: 'coffee', legacyId: 'life',
+        title: L('自主生活 · 睡眠时段行为', 'Autonomous life · sleep-window behaviour'),
+        sourceName: L('life 自主生活 · autonomousLife / life.view', 'life autonomous life · autonomousLife / life.view'),
+        description: L('life 在 A 作息睡眠窗内：停止所有自动活动，或只做低频内部活动（仍由 A 心跳机会触发）。睡眠窗沿用 A 作息；本页只读，不推算下一次活动。', 'Inside the A routine sleep window, life either stops all automatic activity or only performs low-frequency internal activity (still triggered by A heartbeat opportunities). The sleep window follows A routine; this page is read-only and does not derive the next activity.'),
+        scope: L(`${scopeBits}（单槽策略；目标写在策略内）`, `${scopeBits} (single-slot policy; target stored in the policy)`),
+        timeZone: policy?.timeZone || policy?.schedule?.timeZone || L('未提供', 'Not provided'),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { snapshot: !entry, rpc: entry && entry.status === 'ok' ? [{ label: 'life.view', at: entry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardAutonomy({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const snapshot = data?.autonomy;
+      let aut = snapshot?.ok === true ? snapshot : null;
+      let entry = null; const issues = []; const statusLines = []; const nextLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      if (!aut) {
+        if (ctx.canCall) {
+          entry = Sh51QuietCallEntry(extra, 'autonomy.view');
+          if (entry.status === 'loading') loading = true;
+          else if (entry.status === 'ok') {
+            aut = entry.data;
+            issues.push(...[Sh51QuietSnapshotError('autonomy', snapshot, lang, true)].filter(Boolean).map((text) => ({ tone: 'warn', text })));
+          } else if (entry.status === 'failed') { const text = Sh51QuietCallError('autonomy.view', entry, lang); if (text) issues.push({ tone: 'error', text }); }
+          else issues.push({ tone: 'warn', text: L('未读取 autonomy.view（未发起）；不推断为关闭。', 'autonomy.view not read (not launched); this is not treated as off.') });
+        } else {
+          const code = snapshot && snapshot.ok === false ? snapshot.code : '';
+          issues.push({ tone: 'warn', text: L(`未读取 autonomy：只读调用不可用${code ? `（autonomy: ${code}）` : ''}；不推断为关闭。`, `autonomy not read: read-only call unavailable${code ? ` (autonomy: ${code})` : ''}; this is not treated as off.`) });
+        }
+      }
+      if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取自主行为状态…', 'Reading autonomy state…'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else if (!aut) {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('自主行为休息：未读取（不推断为关闭）。', 'Autonomy rest: not read (not treated as off).'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else {
+        const phase = aut.phase; const policy = aut.policy && typeof aut.policy === 'object' ? aut.policy : null;
+        stateKnown = typeof phase === 'string';
+        readTone = stateKnown ? 'ok' : 'partial';
+        badge = Sh51QuietPhaseBadge(phase, lang);
+        statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}${aut.reason ? `（${aut.reason}）` : ''}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}${aut.reason ? ` (${aut.reason})` : ''}`));
+        if (aut.authorization && typeof aut.authorization === 'object') statusLines.push(L(`授权状态：${Sh51QuietText(aut.authorization.status) || '未提供'}（authorization.status）`, `Authorization status: ${Sh51QuietText(aut.authorization.status) || 'not provided'} (authorization.status)`));
+        if (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0) {
+          statusLines.push(L(`休息：进行中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}（来源 restUntilUtcMs）`, `Rest: active until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)} (source restUntilUtcMs)`));
+        } else if (aut.restUntilUtcMs === 0) statusLines.push(L('休息：当前无（来源 restUntilUtcMs=0）', 'Rest: none right now (source restUntilUtcMs=0)'));
+        else statusLines.push(L('休息：未读取（来源未返回 restUntilUtcMs）', 'Rest: not read (source did not return restUntilUtcMs)'));
+        if (policy) {
+          const actions = Array.isArray(policy.allowedActions) ? policy.allowedActions : null;
+          statusLines.push(actions
+            ? L(`允许动作（来源）：${actions.join(' / ')}；包含 rest：${actions.includes('rest') ? '是' : '否'}`, `Allowed actions (source): ${actions.join(' / ')}; includes rest: ${actions.includes('rest') ? 'yes' : 'no'}`)
+            : L('允许动作：来源未返回；包含 rest：未读取', 'Allowed actions: not returned by source; includes rest: not read'));
+        } else {
+          statusLines.push(L('策略未读取（policy=null）；不推断为关闭。', 'Policy not read (policy=null); this is not treated as off.'));
+        }
+        if (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0) nextLines.push(L(`休息结束（来源返回）：${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Rest ends (source): ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`));
+        if (Number.isFinite(aut.nextDueAtUtcMs)) nextLines.push(L(`下一次到点（来源返回）：${Sh51QuietMoment(aut.nextDueAtUtcMs, lang, policy?.routine?.timeZone)}`, `Next due (source): ${Sh51QuietMoment(aut.nextDueAtUtcMs, lang, policy?.routine?.timeZone)}`));
+        if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
+      }
+      const policy = aut?.policy && typeof aut.policy === 'object' ? aut.policy : null;
+      return {
+        id: 'autonomy', module: 'autonomy', accent: '#0f8f8a', icon: 'activity', legacyId: 'autonomy',
+        title: L('自主行为 · 休息（30 分钟）', 'Autonomy · rest (30 minutes)'),
+        sourceName: L('autonomy 自主行为 · autonomy / autonomy.view', 'autonomy · autonomy / autonomy.view'),
+        description: L('休息 30 分钟/提前结束休息是手动运行状态，不是时间窗；暂停不等于撤销授权。与 life 自主生活是两套，本页只读，不调用 rest/endRest。', 'Resting for 30 minutes / ending rest early is a manual runtime state, not a time window; a pause does not revoke authorization. This is separate from life; this page is read-only and never calls rest/endRest.'),
+        scope: policy
+          ? L(`安装级单槽；策略目标：工作区 #${Sh51QuietShort(policy.workspaceId)} × 会话 #${Sh51QuietShort(policy.sessionId)} × 受众 ${policy.audience || '未提供'}`, `Installation-level single slot; policy target: workspace #${Sh51QuietShort(policy.workspaceId)} × session #${Sh51QuietShort(policy.sessionId)} × audience ${policy.audience || 'not provided'}`)
+          : L('安装级单槽；当前策略目标未读取', 'Installation-level single slot; current policy target not read'),
+        timeZone: policy?.routine?.timeZone || L('未提供', 'Not provided'),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { serverAt: aut?.observedAtUtcMs, snapshot: !entry, rpc: entry && entry.status === 'ok' ? [{ label: 'autonomy.view', at: entry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardConsole({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const target = ctx.target;
+      const issues = []; const statusLines = []; const nextLines = [];
+      let auth = null; let control = null; let authEntry = null; let controlEntry = null; let loading = false;
+      let readTone = 'unread'; let stateKnown = false; let badge;
+      if (!target) {
+        readTone = 'unread'; stateKnown = false;
+        badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        issues.push({ tone: 'warn', text: L('未读取：没有可靠的当前查看对象；不推断为未暂停。请先在总览选择有效的查看对象。', 'Not read: no reliable current view target; this is not treated as unpaused. Select a valid view in Overview first.') });
+        statusLines.push(L('控制暂停与授权暂停层：未读取（没有可靠查看对象）。', 'Control pause and authorization pause layers: not read (no reliable view target).'));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      } else {
+        const authPlanned = Boolean(ctx.canCall);
+        const controlPlanned = Boolean(ctx.canCall && ctx.controlSessionKnown && target.viewId);
+        if (authPlanned) {
+          authEntry = Sh51QuietCallEntry(extra, 'authorization.view');
+          if (authEntry.status === 'loading') loading = true;
+          else if (authEntry.status === 'ok') auth = authEntry.data;
+          else if (authEntry.status === 'failed') { const text = Sh51QuietCallError('authorization.view', authEntry, lang); if (text) issues.push({ tone: 'error', text }); }
+          else issues.push({ tone: 'warn', text: L('未读取 authorization.view（未发起）；不推断为未暂停。', 'authorization.view not read (not launched); this is not treated as unpaused.') });
+        } else {
+          issues.push({ tone: 'warn', text: L('未读取 authorization.view：只读调用不可用；不推断为未暂停。', 'authorization.view not read: read-only call unavailable; this is not treated as unpaused.') });
+        }
+        if (controlPlanned) {
+          controlEntry = Sh51QuietCallEntry(extra, 'control.status');
+          if (controlEntry.status === 'loading') loading = true;
+          else if (controlEntry.status === 'ok') control = controlEntry.data;
+          else if (controlEntry.status === 'failed') { const text = Sh51QuietCallError('control.status', controlEntry, lang); if (text) issues.push({ tone: 'error', text }); }
+          else issues.push({ tone: 'warn', text: L('未读取 control.status（未发起）；control 暂停未读取。', 'control.status not read (not launched); control pause is not read.') });
+        } else if (ctx.canCall && !ctx.controlSessionKnown) {
+          issues.push({ tone: 'warn', text: L('control 暂停未读取：当前查看对象没有会话（control.status 需要带会话的查看对象）；不推断为未暂停。', 'control pause not read: the current view has no session (control.status requires a view with a session); this is not treated as unpaused.') });
+        } else if (!ctx.canCall) {
+          issues.push({ tone: 'warn', text: L('control 暂停未读取：只读调用不可用；不推断为未暂停。', 'control pause not read: read-only call unavailable; this is not treated as unpaused.') });
+        }
+        let pausedByControl = 0; let lastPauseResumable = false; let controlKnown = false;
+        if (control) {
+          const activitiesKnown = Array.isArray(control.activities);
+          if (activitiesKnown) {
+            controlKnown = true;
+            const activities = control.activities;
+            const pausable = activities.filter((item) => item && item.pausable === true);
+            const paused = activities.filter((item) => item && item.alreadyPaused === true);
+            pausedByControl = paused.length;
+            const labels = paused.map((item) => lang === 'zh' ? (item.label || item.id || '—') : (item.labelEn || item.label || item.id || '—'));
+            statusLines.push(L(`control 暂停（当前查看对象）：可暂停项 ${pausable.length}；来源标记已暂停 ${paused.length}`, `control pause (current view): ${pausable.length} pausable; ${paused.length} marked paused by the source`));
+            if (labels.length) statusLines.push(L(`已暂停项：${labels.join('，')}`, `Paused items: ${labels.join(', ')}`));
+          } else {
+            statusLines.push(L('control 活动列表未返回（activities 非数组）：暂停项未知；不当作 0/未暂停。', 'control activity list not returned (activities is not an array): pause items are unknown; this is not treated as 0/unpaused.'));
+            issues.push({ tone: 'warn', text: L('control.status 未返回活动列表；控制暂停项不当作 0。', 'control.status did not return the activity list; control pause items are not treated as 0.') });
+          }
+          const lastPause = control.lastPause;
+          if (lastPause) {
+            lastPauseResumable = lastPause.consumed !== true;
+            statusLines.push(L(`本进程最近暂停批次：${lastPause.itemCount ?? '—'} 项 · ${lastPause.consumed === true ? '已处理' : '可恢复'}（来源返回）`, `Latest pause batch in this process: ${lastPause.itemCount ?? '—'} item(s) · ${lastPause.consumed === true ? 'processed' : 'resumable'} (from source)`));
+          } else statusLines.push(L('本进程最近暂停批次：无（来源返回）', 'Latest pause batch in this process: none (from source)'));
+          if (typeof control.recordPersisted === 'boolean') statusLines.push(L(`暂停记录持久化：${control.recordPersisted ? '是' : '否'}（recordPersisted=${String(control.recordPersisted)}；记录仅保留在当前进程）`, `Pause record persisted: ${control.recordPersisted ? 'yes' : 'no'} (recordPersisted=${String(control.recordPersisted)}; kept only in this process)`));
+        } else if (controlEntry && controlEntry.status === 'loading') {
+          statusLines.push(L('control 暂停：读取中…', 'control pause: reading…'));
+        } else if (controlEntry && controlEntry.status === 'failed') {
+          statusLines.push(L('control 暂停：读取失败（不推断为未暂停）。', 'control pause: read failed (not treated as unpaused).'));
+        } else {
+          statusLines.push(L('control 暂停：未读取（不推断为未暂停）。', 'control pause: not read (not treated as unpaused).'));
+        }
+        let authGlobalActive = false; let authIndividualActive = false;
+        if (auth) {
+          if (auth.selectionRequired === true) {
+            const globalPause = auth.globalPause;
+            authGlobalActive = globalPause?.active === true;
+            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '生效中' : (globalPause && globalPause.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(globalPause, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (globalPause && globalPause.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(globalPause, lang)}`));
+            statusLines.push(L('当前个体暂停层：未读取（selectionRequired；目标未解析）', 'Current individual pause layer: not read (selectionRequired; target unresolved)'));
+            issues.push({ tone: 'warn', text: L(`授权暂停层目标未解析：${auth.code || 'target-required'}`, `Authorization pause-layer target unresolved: ${auth.code || 'target-required'}`) });
+          } else {
+            const pause = auth.pause && typeof auth.pause === 'object' ? auth.pause : {};
+            const global = pause.global; const individual = pause.individual;
+            authGlobalActive = global?.active === true; authIndividualActive = individual?.active === true;
+            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '生效中' : (global && global.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(global, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (global && global.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(global, lang)}`));
+            statusLines.push(L(`当前个体暂停层：${authIndividualActive ? '生效中' : (individual && individual.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(individual, lang)}`, `Current individual pause layer: ${authIndividualActive ? 'active' : (individual && individual.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(individual, lang)}`));
+            if (Array.isArray(pause.pendingResumes) || pause.retry) {
+              const pendingCount = Array.isArray(pause.pendingResumes) ? pause.pendingResumes.length : '—';
+              const yesText = L('是', 'yes');
+              const noText = L('否', 'no');
+              const retryGlobal = pause.retry?.global?.available === true ? yesText : pause.retry?.global ? noText : '—';
+              const retryIndividual = pause.retry?.individual?.available === true ? yesText : pause.retry?.individual ? noText : '—';
+              statusLines.push(L(`待恢复项：${pendingCount} 条；重试可用：全局 ${retryGlobal}、个体 ${retryIndividual}（来源返回）`, `Pending resumes: ${pendingCount}; retry available: global ${retryGlobal}, individual ${retryIndividual} (from source)`));
+            }
+          }
+        } else if (authEntry && authEntry.status === 'loading') {
+          statusLines.push(L('授权暂停层：读取中…', 'Authorization pause layer: reading…'));
+        } else if (authEntry && authEntry.status === 'failed') {
+          statusLines.push(L('授权暂停层：读取失败（不推断为未暂停）。', 'Authorization pause layer: read failed (not treated as unpaused).'));
+        } else {
+          statusLines.push(L('授权暂停层：未读取（不推断为未暂停）。', 'Authorization pause layer: not read (not treated as unpaused).'));
+        }
+        const authComplete = Boolean(auth && auth.selectionRequired !== true && auth.pause);
+        const controlComplete = Boolean(control) && controlKnown;
+        stateKnown = authComplete && controlComplete;
+        if (pausedByControl > 0) badge = { label: L(`已暂停 ${pausedByControl} 项`, `Paused: ${pausedByControl} item(s)`), tone: 'warn', icon: 'lock' };
+        else if (authGlobalActive || authIndividualActive) badge = { label: L('暂停层生效中', 'Pause layer active'), tone: 'warn', icon: 'lock' };
+        else if (lastPauseResumable) badge = { label: L('有可恢复暂停批次', 'Resumable pause batch'), tone: 'warn', icon: 'clock' };
+        else if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        else if (authComplete && controlComplete) badge = { label: L('未发现暂停', 'No pause found'), tone: 'outline', icon: 'lock' };
+        else if (auth || control) badge = { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
+        else badge = ((authEntry && authEntry.status === 'failed') || (controlEntry && controlEntry.status === 'failed'))
+          ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' }
+          : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        readTone = loading ? 'loading' : (stateKnown ? 'ok' : ((auth || control) ? 'partial' : (badge.tone === 'error' ? 'failed' : 'unread')));
+        nextLines.push(Sh51QuietNextFallback(lang));
+      }
+      const rpcUsed = [];
+      if (controlEntry && controlEntry.status === 'ok') rpcUsed.push({ label: 'control.status', at: controlEntry.at });
+      if (authEntry && authEntry.status === 'ok' && !(auth && auth.checkedAt)) rpcUsed.push({ label: 'authorization.view', at: authEntry.at });
+      const targetBits = target
+        ? L(`${ctx.contextWorkspaceId ? `工作区 #${Sh51QuietShort(ctx.contextWorkspaceId)}` : '工作区未提供'}${ctx.contextSessionId ? ` / 会话 #${Sh51QuietShort(ctx.contextSessionId)}` : ' / 会话未提供'}`, `${ctx.contextWorkspaceId ? `workspace #${Sh51QuietShort(ctx.contextWorkspaceId)}` : 'workspace not provided'}${ctx.contextSessionId ? ` / session #${Sh51QuietShort(ctx.contextSessionId)}` : ' / session not provided'}`)
+        : L('当前查看对象未确定', 'current view target not determined');
+      return {
+        id: 'console', module: 'console', accent: '#5b6fd6', icon: 'lock', legacyId: 'console',
+        title: L('控制暂停与授权暂停层', 'Control pause and authorization pause layer'),
+        sourceName: L('总控台 / 长期授权中心 · control.status + authorization.view（只读）', 'Control centre / authorization centre · control.status + authorization.view (read-only)'),
+        description: L('两套不同层次的暂停：control 只暂停当前查看对象可暂停的模块项（仅本次运行可恢复，记录不持久化）；authorization 暂停层按全局/个体暂停活动，恢复前需重新核对。console 视图切换不暂停任何授权；本页不调用暂停/恢复。', 'Two different pause layers: control pauses only pausable module items for the current view (resumable only in this run; the record is not persisted); the authorization pause layer pauses activity globally or for one individual and re-checks before resuming. Switching console views pauses no authorization; this page calls neither pause nor resume.'),
+        scope: L(`${targetBits}；暂停层：全局 + 当前个体`, `${targetBits}; pause layer: global + current individual`),
+        timeZone: L('未提供', 'Not provided'),
+        badge, statusLines, nextLines, issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { serverAt: auth?.checkedAt, snapshot: false, rpc: rpcUsed }),
+      };
+    }
+
+    function Sh51QuietCardMood({ lang, data, extra, ctx }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const workspaceId = ctx.contextWorkspaceId; const sessionId = ctx.contextSessionId; const ownerId = ctx.moodOwnerId;
+      let entry = null; let view = null; const issues = []; const statusLines = [];
+      let loading = false; let readTone = 'unread'; let stateKnown = false; let badge;
+      if (!workspaceId) {
+        readTone = 'unread'; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        issues.push({ tone: 'warn', text: L('未读取：当前没有可信的工作区/对话作用域；不推断为共享或关闭。', 'Not read: no trusted workspace/conversation scope; this is not treated as shared or off.') });
+        statusLines.push(L('对话共享读写：未读取（不推断为共享/关闭）。', 'Conversation sharing: not read (not treated as shared or off).'));
+      } else if (!ownerId) {
+        readTone = 'unread'; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        issues.push({ tone: 'warn', text: L('未读取：无法核实当前对话所属的个体（owner）；不按当前鱼猜测。', 'Not read: cannot verify the individual (owner) of this conversation; no guess from the current fish.') });
+        statusLines.push(L('对话共享读写：未读取（无法核实 owner）。', 'Conversation sharing: not read (owner could not be verified).'));
+      } else if (!ctx.canCall) {
+        readTone = 'unread'; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        issues.push({ tone: 'warn', text: L('未读取：只读调用不可用；不推断为共享或关闭。', 'Not read: read-only call unavailable; this is not treated as shared or off.') });
+        statusLines.push(L('对话共享读写：未读取。', 'Conversation sharing: not read.'));
+      } else {
+        entry = Sh51QuietCallEntry(extra, 'mood.conversationView');
+        if (entry.status === 'loading') loading = true;
+        else if (entry.status === 'ok') view = entry.data;
+        else if (entry.status === 'failed') { const text = Sh51QuietCallError('mood.conversationView', entry, lang); if (text) issues.push({ tone: 'error', text }); }
+        else issues.push({ tone: 'warn', text: L('未读取 mood.conversationView（未发起）；不推断为共享或关闭。', 'mood.conversationView not read (not launched); this is not treated as shared or off.') });
+      }
+      if (loading) {
+        readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        statusLines.push(L('正在读取对话共享读写例外…', 'Reading conversation sharing exceptions…'));
+      } else if (view) {
+        const listsKnown = Array.isArray(view.exceptions);
+        if (!listsKnown) {
+          stateKnown = false; readTone = 'partial';
+          badge = { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+          if (view.defaultSharing) statusLines.push(L(`默认共享：${view.defaultSharing === 'shared' ? '共享' : view.defaultSharing}（来源返回）`, `Default sharing: ${view.defaultSharing === 'shared' ? 'shared' : view.defaultSharing} (from source)`));
+          statusLines.push(L('对话共享例外列表未返回（exceptions 非数组）：无法判定本对话共享状态；不推断为共享/关闭。', 'Conversation sharing exception list not returned (exceptions is not an array): this conversation’s sharing state cannot be determined; this is not treated as shared or off.'));
+          issues.push({ tone: 'warn', text: L('mood.conversationView 未返回例外列表；不把缺失当作“共享”或“关闭”。', 'mood.conversationView did not return the exception list; missing data is not treated as “shared” or “off”.') });
+        } else {
+          const exceptions = view.exceptions;
+          const disabledIds = Array.isArray(view.disabledSessionIds)
+            ? view.disabledSessionIds
+            : exceptions.filter((item) => item && item.disabled === true).map((item) => item.session_id || item.sessionId).filter(Boolean);
+          const currentEntry = sessionId ? exceptions.find((item) => item && (item.session_id === sessionId || item.sessionId === sessionId)) || null : null;
+          const currentDisabled = Boolean(currentEntry?.disabled === true || (sessionId && disabledIds.includes(sessionId)));
+          stateKnown = Boolean(sessionId);
+          readTone = stateKnown ? 'ok' : 'partial';
+          if (!sessionId) {
+            badge = { label: L('当前对话未提供', 'Current conversation not provided'), tone: 'warn', icon: 'clock' };
+            issues.push({ tone: 'warn', text: L('当前对话未提供：无法判定本对话的共享读写状态（不推断为共享/关闭）。', 'Current conversation not provided: this conversation’s sharing state cannot be determined (not treated as shared or off).') });
+          } else if (currentDisabled) badge = { label: L('共享已关闭', 'Sharing off'), tone: 'warn', icon: 'lock' };
+          else if (currentEntry) badge = { label: L('共享（来源返回）', 'Shared (source)'), tone: 'outline', icon: 'link' };
+          else badge = { label: L('共享（默认）', 'Shared (default)'), tone: 'outline', icon: 'link' };
+          statusLines.push(L(`默认共享：${view.defaultSharing === 'shared' ? '共享' : (view.defaultSharing || '未提供')}（来源返回）`, `Default sharing: ${view.defaultSharing === 'shared' ? 'shared' : (view.defaultSharing || 'not provided')} (from source)`));
+          if (sessionId) {
+            statusLines.push(L(`本对话 #${Sh51QuietShort(sessionId)} 的共享读写：${currentDisabled ? '已关闭' : '共享'}${currentEntry ? '（有显式例外条目）' : '（无例外条目，沿用默认）'}`, `Sharing for conversation #${Sh51QuietShort(sessionId)}: ${currentDisabled ? 'off' : 'shared'}${currentEntry ? ' (explicit exception entry)' : ' (no exception entry; default applies)'}`));
+            if (currentEntry?.updated_at) statusLines.push(L(`最近更新：${Sh51QuietMoment(currentEntry.updated_at, lang)}（来源返回）`, `Last updated: ${Sh51QuietMoment(currentEntry.updated_at, lang)} (from source)`));
+          } else {
+            statusLines.push(L('本对话：未提供，无法判定（不是“共享”也不是“关闭”）。', 'This conversation: not provided, cannot be determined (neither “shared” nor “off”).'));
+          }
+          statusLines.push(L(`已关闭共享的对话：${disabledIds.length} 条；异常条目：${exceptions.length} 条（来源返回）`, `Conversations with sharing off: ${disabledIds.length}; exception entries: ${exceptions.length} (from source)`));
+        }
+      } else {
+        const failed = entry && entry.status === 'failed';
+        readTone = failed ? 'failed' : 'unread';
+        badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+        statusLines.push(L('对话共享读写：未读取（不推断为共享/关闭）。', 'Conversation sharing: not read (not treated as shared or off).'));
+      }
+      return {
+        id: 'mood', module: 'mood', accent: '#e59a25', icon: 'smile', legacyId: 'mood',
+        title: L('心情 · 对话共享读写例外', 'Mood · conversation sharing exception'),
+        sourceName: L('C 心情 · mood.conversationView（只读）', 'C mood · mood.conversationView (read-only)'),
+        description: L('关闭只针对“这条鱼 × 这个对话”的共享读写；其他对话和其他鱼不受影响。不会复制、删除或迁移任何记录，用户账本不受影响；这里只读，不调用设置接口。', 'Turning it off affects only this fish × this conversation; other conversations and fish are unaffected. No record is copied, deleted or migrated and the user ledger is unaffected; this page is read-only and calls no setter.'),
+        scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' 未提供'} × 对话${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' 未提供'} × 个体${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' 未提供'}（owner）`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' not provided'} × conversation${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' not provided'} × individual${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' not provided'} (owner)`),
+        timeZone: L('未提供', 'Not provided'),
+        badge, statusLines,
+        nextLines: [Sh51QuietNextFallback(lang)],
+        issues, readTone, stateKnown,
+        readAtText: Sh51QuietReadMeta(lang, data, { snapshot: false, rpc: entry && entry.status === 'ok' ? [{ label: 'mood.conversationView', at: entry.at }] : [] }),
+      };
+    }
+
+    function Sh51QuietCardGuide({ lang }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      return {
+        id: 'guide', module: 'guide', accent: '#5c7a94', icon: 'book', legacyId: 'guide',
+        title: L('向导说明：不改动静默', 'Guide statement: quiet is not changed'),
+        sourceName: L('使用引导 / 五问向导（Q5 · 静默）说明', 'Guide / five-question wizard (Q5 · Quiet) statement'),
+        description: L('向导只解释入口，不授权、不启用、不暂停、不修改静默。此卡是说明项，不是运行时状态读取。', 'The wizard only explains entry points: it grants nothing, enables nothing, pauses nothing and alters no quiet setting. This card is explanatory, not a runtime status read.'),
+        scope: L('全局说明（不创建任何开关或策略）', 'Global explanation (creates no switch or policy)'),
+        timeZone: L('未提供', 'Not provided'),
+        badge: { label: L('说明项', 'Explanation'), tone: 'outline', icon: 'book' },
+        statusLines: [
+          L('原文：“作息睡眠窗和主动联系的静默由各自页面管理；本向导不改动。”', 'Source text: “Routine sleep windows and proactive-contact quiet rules stay on their own pages; this wizard changes neither.”'),
+          L('Q5 只说明权限、预算、静默、关闭、日记各自独立；需要修改时请到对应原页面单独预览并确认。', 'Q5 only explains that permissions, budgets, quiet, stopping and diary are independent; changes require a separate preview and confirmation on the matching original page.'),
+        ],
+        nextLines: [Sh51QuietNextFallback(lang)],
+        issues: [], readTone: 'explain', stateKnown: false, readAtText: '',
+      };
+    }
+
+    function Sh51QuietBuildCards({ lang, data, extra, ctx }) {
+      return [
+        Sh51QuietCardA({ lang, data }),
+        Sh51QuietCardB({ lang, data, extra, ctx }),
+        Sh51QuietCardG({ lang, data, extra, ctx }),
+        Sh51QuietCardGContact({ lang, data, extra, ctx }),
+        Sh51QuietCardE({ lang, data, extra, ctx }),
+        Sh51QuietCardD({ lang, data, extra, ctx }),
+        Sh51QuietCardLife({ lang, data, extra, ctx }),
+        Sh51QuietCardAutonomy({ lang, data, extra, ctx }),
+        Sh51QuietCardConsole({ lang, data, extra, ctx }),
+        Sh51QuietCardMood({ lang, data, extra, ctx }),
+        Sh51QuietCardGuide({ lang }),
+      ];
+    }
+
+    function Sh51QuietSummary({ lang, cards, data, extra }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const counts = { ok: 0, partial: 0, failed: 0, unread: 0, loading: 0, explain: 0, unknown: 0 };
+      let runtimeTotal = 0;
+      for (const card of cards) {
+        if (card.readTone === 'explain') counts.explain += 1;
+        else {
+          runtimeTotal += 1;
+          if (Object.prototype.hasOwnProperty.call(counts, card.readTone)) counts[card.readTone] += 1;
+          if ((card.readTone === 'ok' || card.readTone === 'partial') && card.stateKnown === false) counts.unknown += 1;
+        }
+      }
+      const snapshotTime = Sh51QuietFmtDate(data?.fetchedAt, lang);
+      const extraTime = extra?.loadedAt
+        ? Sh51QuietFmtDate(extra.loadedAt, lang)
+        : (extra?.status === 'loading' || extra?.status === 'idle' ? L('读取中…', 'Reading…') : L('无（未发起补充读取）', 'None (no supplemental reads)'));
+      const stats = [
+        h(Sh51Badge, { key: 'total', tone: 'brand' }, L(`来源 ${cards.length}（运行状态 ${runtimeTotal} · 说明 ${counts.explain}）`, `Sources ${cards.length} (runtime ${runtimeTotal} · explanation ${counts.explain})`)),
+        h(Sh51Badge, { key: 'ok', tone: counts.ok > 0 ? 'ok' : 'neutral', icon: 'check' }, L(`完整读取 ${counts.ok}`, `Fully read ${counts.ok}`)),
+        h(Sh51Badge, { key: 'partial', tone: counts.partial > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`部分读取 ${counts.partial}`, `Partially read ${counts.partial}`)),
+        h(Sh51Badge, { key: 'failed', tone: counts.failed > 0 ? 'error' : 'neutral', icon: 'alert' }, L(`读取失败 ${counts.failed}`, `Read failed ${counts.failed}`)),
+        h(Sh51Badge, { key: 'unread', tone: counts.unread > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未读取 ${counts.unread}`, `Not read ${counts.unread}`)),
+      ];
+      if (counts.loading > 0) stats.push(h(Sh51Badge, { key: 'loading', tone: 'brand', icon: 'refresh' }, L(`读取中 ${counts.loading}`, `Reading ${counts.loading}`)));
+      if (counts.unknown > 0) stats.push(h(Sh51Badge, { key: 'unknown', tone: 'warn', icon: 'alert' }, L(`状态未知 ${counts.unknown}`, `State unknown ${counts.unknown}`)));
+      return h(Sh51Card, { as: 'section', className: 'sh51-quiet-summary', 'aria-label': L('静默来源读取摘要', 'Quiet-source read summary') },
+        h('div', { className: 'sh51-quiet-stats' }, ...stats),
+        h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'}`)),
+        h('p', { className: 'sh51-quiet-legend' }, L('完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
+    }
+
+    function Sh51QuietSourceCard({ model, lang, idBase, onOpenLegacy }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const titleId = `${idBase}-sh51-quiet-${model.id}`;
+      const canOpen = typeof onOpenLegacy === 'function';
+      const readText = model.readTone === 'loading'
+        ? L('读取中…', 'Reading…')
+        : (model.readAtText ? `${L('读取：', 'Read: ')}${model.readAtText}` : (model.readTone === 'explain' ? L('说明项（无运行时读取）', 'Explanation (no runtime read)') : L('读取时间未提供', 'Read time not provided')));
+      const fact = (key, label, content) => h('div', { key, className: 'sh51-quiet-fact' }, h('dt', null, label), h('dd', null, content));
+      return h('article', {
+        className: 'sh51-quiet-card', 'data-sh51-quiet': model.id, 'data-sh51-quiet-read': model.readTone,
+        'aria-labelledby': titleId, style: { '--sh51-quiet-accent': model.accent },
+      },
+        h('div', { className: 'sh51-quiet-card-head' },
+          h('span', { className: 'sh51-quiet-mark', 'aria-hidden': 'true' }, h(Sh51Icon, { name: model.icon, size: 18 })),
+          h('div', { className: 'sh51-quiet-head-main' },
+            h('div', { className: 'sh51-quiet-tags' },
+              h('span', { className: 'sh51-quiet-module' }, model.module),
+              h('span', { className: 'sh51-quiet-source' }, model.sourceName)),
+            h('h3', { className: 'sh51-quiet-title', id: titleId }, model.title)),
+          h(Sh51Badge, { tone: model.badge?.tone || 'neutral', icon: model.badge?.icon || null, className: 'sh51-quiet-badge' }, model.badge?.label || L('未知', 'Unknown'))),
+        h('p', { className: 'sh51-quiet-desc' }, model.description),
+        h('dl', { className: 'sh51-quiet-facts' },
+          fact('source', L('来源', 'Source'), model.sourceName),
+          fact('scope', L('作用域', 'Scope'), model.scope),
+          fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
+          fact('status', L('当前状态', 'Current state'), (model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+          fact('next', L('下一次变化', 'Next change'), (model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line)))),
+        model.issues && model.issues.length
+          ? h('div', { className: 'sh51-quiet-issues' }, ...model.issues.map((issue, index) => h(Sh51Note, {
+              key: index, tone: issue.tone === 'error' ? 'error' : 'warn', role: issue.tone === 'error' ? 'alert' : 'status',
+            }, issue.text)))
+          : null,
+        h('div', { className: 'sh51-quiet-foot' },
+          h('span', { className: 'sh51-quiet-readmeta' }, readText),
+          h(Sh51Button, {
+            variant: 'secondary', size: 'sm', icon: 'chevron-right', disabled: !canOpen,
+            onClick: canOpen ? () => onOpenLegacy(model.legacyId) : undefined,
+            title: canOpen ? undefined : L('原设置入口不可用', 'Original-setting entry unavailable'),
+            'aria-label': `${L('去原设置：', 'Open original setting: ')}${model.title}`,
+          }, L('去原设置', 'Open setting'))));
+    }
+
+    function Sh51QuietPage({ lang, t, data, call, onRefresh, onOpenLegacy, scopeKey }) {
+      const L = (zh, en) => Sh51QuietL(lang, zh, en);
+      const idBase = React.useId();
+      const seqRef = React.useRef(0);
+      const [extra, setExtra] = React.useState({ key: '', status: 'idle', loadedAt: null, calls: {} });
+      const [readNonce, setReadNonce] = React.useState(0);
+      const [refreshing, setRefreshing] = React.useState(false);
+      const [refreshError, setRefreshError] = React.useState('');
+      const caller = typeof call === 'function' ? call : null;
+      let target = null;
+      try { target = sh51CurrentTarget(data) || null; } catch { target = null; }
+      const diaryContext = data?.diaryContext && data.diaryContext.workspaceId && data.diaryContext.sessionId ? data.diaryContext : null;
+      const diaryScope = diaryContext ? { workspaceId: diaryContext.workspaceId, sessionId: diaryContext.sessionId, contextAudience: 'owner' } : null;
+      const directoryChannels = Array.isArray(data?.consoleDirectory?.channels) ? data.consoleDirectory.channels : [];
+      const consoleContext = data?.consoleContext || null;
+      const contextWorkspaceId = consoleContext?.workspaceId || data?.diaryContext?.workspaceId || data?.scopeStatus?.binding?.workspaceId || '';
+      const contextSessionId = consoleContext
+        ? (consoleContext.sessionId || '')
+        : (data?.diaryContext?.sessionId || data?.scopeStatus?.binding?.sessionId || '');
+      const boundChannel = contextWorkspaceId && contextSessionId
+        ? directoryChannels.find((channel) => channel && channel.status === 'active' && channel.individualId
+          && channel.workspaceId === contextWorkspaceId && channel.sessionId === contextSessionId) || null
+        : null;
+      const habitOwnerId = (boundChannel && boundChannel.individualId) || 'owner';
+      const moodOwnerId = (boundChannel && boundChannel.individualId) || (target && target.individualId) || '';
+      const controlSessionKnown = Boolean(data?.consoleContext?.sessionId);
+      const snapshotFlags = [
+        data?.gProactive?.ok === true ? '1' : '0', data?.gContactStatus?.ok === true ? '1' : '0',
+        data?.sleepSummary?.ok === true ? '1' : '0', data?.autonomousLife?.ok === true ? '1' : '0',
+        data?.autonomy?.ok === true ? '1' : '0', data?.datesSummary?.ok === true ? '1' : '0',
+        data?.dayPlanSummary?.ok === true ? '1' : '0',
+      ].join('');
+      const readKey = [
+        String(scopeKey || ''), String(data?.fetchedAt || ''), data ? '1' : '0', snapshotFlags,
+        target?.viewId || '', target?.individualId || '',
+        diaryScope?.workspaceId || '', diaryScope?.sessionId || '',
+        contextWorkspaceId, contextSessionId, habitOwnerId, moodOwnerId,
+        controlSessionKnown ? '1' : '0', String(data?.consoleContext?.targetRevision ?? ''),
+      ].join('|');
+      const activeExtra = extra.key === readKey ? extra : { key: readKey, status: 'loading', loadedAt: null, calls: {} };
+      const ctx = { diaryScope, contextWorkspaceId, contextSessionId, habitOwnerId, moodOwnerId, target, canCall: Boolean(caller), controlSessionKnown };
+
+      React.useEffect(() => {
+        const seq = ++seqRef.current;
+        if (!caller) {
+          setExtra({ key: readKey, status: 'done', loadedAt: null, calls: {} });
+          return () => { seqRef.current += 1; };
+        }
+        setExtra({ key: readKey, status: 'loading', loadedAt: null, calls: {} });
+        const tasks = [];
+        const launch = (key, method, payload) => {
+          tasks.push((async () => {
+            setExtra((prev) => prev.key === readKey ? { ...prev, calls: { ...prev.calls, [key]: { status: 'loading' } } } : prev);
+            try {
+              const result = await caller(method, payload);
+              if (seq !== seqRef.current) return;
+              const at = Date.now();
+              if (result && result.ok === true) {
+                setExtra((prev) => prev.key === readKey ? { ...prev, calls: { ...prev.calls, [key]: { status: 'ok', data: result, at } } } : prev);
+              } else {
+                setExtra((prev) => prev.key === readKey ? { ...prev, calls: { ...prev.calls, [key]: { status: 'failed', code: result?.code || 'unknown', message: typeof result?.message === 'string' ? result.message : '', at } } } : prev);
+              }
+            } catch (error) {
+              if (seq !== seqRef.current) return;
+              const at = Date.now();
+              setExtra((prev) => prev.key === readKey ? { ...prev, calls: { ...prev.calls, [key]: { status: 'failed', code: 'transport', message: sh51ErrorText(error, 'rpc-failed'), at } } } : prev);
+            }
+          })());
+        };
+        if (!data) {
+          launch('autonomy.view', 'autonomy.view', undefined);
+        } else {
+          if (diaryScope && data.gProactive?.ok !== true) launch('g.view', 'g.view', diaryScope);
+          if (diaryScope) {
+            if (data.gContactStatus?.ok !== true) launch('gContact.status', 'gContact.status', diaryScope);
+            launch('gContact.view', 'gContact.view', diaryScope);
+            if (data.sleepSummary?.ok !== true) launch('sleep.view', 'sleep.view', diaryScope);
+            launch('dates.view', 'dates.view', { ...diaryScope, options: { revealHidden: false } });
+            if (data.autonomousLife?.ok !== true) launch('life.view', 'life.view', { scope: diaryScope });
+          }
+          if (contextWorkspaceId) launch('habit.view', 'habit.view', { workspaceId: contextWorkspaceId, ownerId: habitOwnerId, contextAudience: 'owner' });
+          if (data.autonomy?.ok !== true) launch('autonomy.view', 'autonomy.view', undefined);
+          if (target) {
+            launch('authorization.view', 'authorization.view', target.viewId ? { viewId: target.viewId } : { individualId: target.individualId });
+            if (controlSessionKnown && target.viewId) {
+              launch('control.status', 'control.status', {
+                viewId: target.viewId,
+                ...(Number.isInteger(data?.consoleContext?.targetRevision) ? { viewRevision: data.consoleContext.targetRevision } : {}),
+              });
+            }
+          }
+          if (contextWorkspaceId && moodOwnerId) launch('mood.conversationView', 'mood.conversationView', { workspaceId: contextWorkspaceId, ownerId: moodOwnerId });
+        }
+        if (tasks.length === 0) setExtra((prev) => prev.key === readKey ? { ...prev, status: 'done' } : prev);
+        else Promise.allSettled(tasks).then(() => {
+          if (seq !== seqRef.current) return;
+          setExtra((prev) => prev.key === readKey ? { ...prev, status: 'done', loadedAt: Date.now() } : prev);
+        });
+        return () => { seqRef.current += 1; };
+      }, [caller, readKey, readNonce]);
+
+      async function handleRefresh() {
+        if (refreshing) return;
+        setRefreshing(true); setRefreshError('');
+        try {
+          if (typeof onRefresh === 'function') await onRefresh();
+        } catch (error) {
+          setRefreshError(`${L('刷新失败：', 'Refresh failed: ')}${sh51ErrorText(error, L('未知错误', 'unknown error'))}`);
+        } finally {
+          setReadNonce((value) => value + 1);
+          setRefreshing(false);
+        }
+      }
+
+      const cards = Sh51QuietBuildCards({ lang, data, extra: activeExtra, ctx });
+      const liveText = refreshing
+        ? L('正在重新读取', 'Re-reading')
+        : activeExtra.status === 'loading' ? L('正在读取补充来源', 'Reading supplemental sources') : L('读取完成', 'Read complete');
+      return h('div', { className: 'sh51-page sh51-quiet-page' },
+        h('style', null, SH51_QUIET_STYLE),
+        h('div', { className: 'sh51-page-head' },
+          h('div', { className: 'sh51-page-head-main' },
+            h('h1', { className: 'sh51-page-title' }, L('静默中心', 'Quiet centre')),
+            h('p', { className: 'sh51-page-lead' }, L('本期只读汇总，各来源按自身作用域独立生效；这里不保存统一策略、不创建个体例外', 'This is a read-only summary: each source takes effect independently in its own scope; no unified policy is stored here and no individual exceptions are created.'))),
+          h('div', { className: 'sh51-page-actions' },
+            h(Sh51Button, {
+              variant: 'secondary', icon: refreshing ? null : 'refresh', onClick: handleRefresh, disabled: refreshing,
+              'aria-busy': refreshing ? 'true' : undefined,
+              'aria-label': L('重新读取（只读，不保存）', 'Re-read (read-only, saves nothing)'),
+            }, refreshing ? h(React.Fragment, null, h(Sh51Spinner, { size: 14 }), L('读取中…', 'Reading…')) : L('重新读取', 'Re-read')))),
+        h('span', { className: 'sh51-visually-hidden', role: 'status', 'aria-live': 'polite' }, liveText),
+        refreshError ? h(Sh51Note, { tone: 'error', role: 'alert' }, refreshError) : null,
+        !data ? h(Sh51Note, { tone: 'warn', role: 'status' }, L('未收到快照数据；快照类来源显示为未读取。未读取不等于关闭，本页仍只发起不依赖快照的只读补充读取。', 'No snapshot data was received; snapshot-based sources are shown as not read. Not read is not off; this page still performs only read-only supplemental reads that do not depend on the snapshot.')) : null,
+        h(Sh51QuietSummary, { lang, cards, data, extra: activeExtra }),
+        h(Sh51SectionHead, {
+          title: L(`${cards.length} 条来源（逐项只读）`, `${cards.length} sources (read-only, one by one)`),
+          sub: L('来源色仅用于识别；每个来源保留自己的作用域、状态、下一次变化与去原设置入口。未知/未读取不当作关闭。', 'Source colours are for identification only; every source keeps its own scope, state, next change and original-setting entry. Unknown / not read is not treated as off.'),
+        }),
+        h('div', { className: 'sh51-quiet-grid' }, ...cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy }))));
+    }
+    /* Soulheart 5.1.0 — H legacy JSON copy import (W8). Scope: only this part. */
+    // ---- Sh51Mi helpers begin ----
+    // Pure helpers + a pure reducer. agents/w8/logic.test.mjs loads this block
+    // verbatim and exercises it without React, the Host or the network.
+    const SH51_MI_PAGE_SIZE = 20;
+    const SH51_MI_DEFAULT_SOURCE = 'dsh-memory-engine';
+    const SH51_MI_STATUSES = ['new', 'duplicate', 'changed', 'conflicting', 'invalid', 'not-selected'];
+    const SH51_MI_LARGE_FILE_BYTES = 2 * 1024 * 1024;
+    const SH51_MI_ERROR_LABELS = {
+      'legacy-copy-required': { zh: '请选择非空的旧记忆 JSON 副本文件。', en: 'Choose a non-empty legacy memory JSON copy.' },
+      'invalid-json': { zh: '文件不是有效 JSON（可能被截断或损坏）。', en: 'The file is not valid JSON (possibly truncated or damaged).' },
+      'source-reported-failure': { zh: '该副本自报失败（ok:false），不能作为迁移来源。', en: 'The copy reports failure (ok:false) and cannot be a migration source.' },
+      'unrecognized-format': { zh: '未识别格式：需要 store.read() 数组，或 /api/list 的 {ok:true,data:{items,total}} 副本。', en: 'Unrecognized format: expected a store.read() array or an /api/list {ok:true,data:{items,total}} copy.' },
+      'legacy-preview-blocked': { zh: '副本不完整或含阻断问题（如数量不符、分页片段），未生成预览。', en: 'The copy is incomplete or has blocking issues (for example a count mismatch or a partial page); no preview was created.' },
+      'invalid-selection': { zh: '选择列表无效（空或不是字符串数组）。', en: 'The selection list is invalid (empty or not an array of strings).' },
+      'invalid-audience': { zh: '目标受众无效；本页不传受众，使用 Host 默认 owner。', en: 'The target audience is invalid; this page sends no audience and uses the Host default owner.' },
+      'h-scope-required': { zh: '缺少可信的 Host 工作区作用域。', en: 'A trusted Host workspace scope is required.' },
+      'h-scope-unavailable': { zh: 'Host 当前无法解析工作区作用域。', en: 'The Host cannot resolve the workspace scope right now.' },
+      'h-call-unavailable': { zh: '当前没有可用的 Host RPC 调用函数。', en: 'No Host RPC caller is available.' },
+      'preview-expired': { zh: '预览已过期，请重新预览。', en: 'The preview expired; preview again.' },
+      'preview-not-found': { zh: '预览不存在或已被使用，请重新预览。', en: 'The preview was not found or was already used; preview again.' },
+      'preview-scope-mismatch': { zh: '预览属于其他工作区作用域，请重新预览。', en: 'The preview belongs to another workspace scope; preview again.' },
+      'policy-version-mismatch': { zh: '导入策略版本已变化，请重新预览。', en: 'The import policy version changed; preview again.' },
+      'confirmation-token-invalid': { zh: '确认令牌无效，请重新预览。', en: 'The confirmation token is invalid; preview again.' },
+      'file-changed-repreview-required': { zh: '文件内容与预览时不一致，请重新预览。', en: 'The file text no longer matches the preview; preview again.' },
+      'file-digest-required': { zh: '缺少文件摘要，请重新预览。', en: 'The file digest is missing; preview again.' },
+      'confirmation-required': { zh: '缺少明确确认（confirm:true），未写入。', en: 'Explicit confirmation (confirm:true) is missing; nothing was written.' },
+      'nothing-to-import': { zh: '没有可导入的 new 条目（零选中禁止提交）。', en: 'There are no importable new items (an empty selection cannot be submitted).' },
+      'import-failed-rolled-back': { zh: '导入失败并已整体回滚，没有部分写入；请重新预览后再试。', en: 'The import failed and rolled back atomically; nothing was written. Preview again before retrying.' },
+      'legacy-selection-empty': { zh: '未选择任何条目；零选中禁止提交。', en: 'No items are selected; an empty selection cannot be submitted.' },
+      'preview-required': { zh: '需要先生成 Host 预览。', en: 'A Host preview is required first.' },
+      'preview-incomplete': { zh: 'Host 预览缺少 previewId/confirmationToken，未进入确认。', en: 'The Host preview lacked previewId/confirmationToken; confirmation was not offered.' },
+      'preview-source-mismatch': { zh: '预览的来源库与当前输入不一致，请重新预览。', en: 'The preview source library differs from the current input; preview again.' },
+      'selection-no-longer-importable': { zh: '新预览里已选条目均不再可导入（可能已重复或变化）；请重新预览并调整选择。', en: 'None of the selected items are importable in the fresh preview (they may now be duplicates or changed); preview again and adjust the selection.' },
+      'selection-changed': { zh: '选择已变化，请重新预览并确认。', en: 'The selection changed; preview again before confirming.' },
+      'preview-target-changed': { zh: '目标工作区已变化，请重新预览。', en: 'The target workspace changed; preview again.' },
+      'preview-source-changed': { zh: '来源库已变化，请重新预览。', en: 'The source library changed; preview again.' },
+      'preview-scope-changed': { zh: '作用域或当前查看对象已变化，请重新预览。', en: 'The scope or current view changed; preview again.' },
+      'repreview-required': { zh: '上次导入结果未知；请先回读批次并重新预览确认状态，不能直接再次提交。', en: 'The previous import result is unknown; read back batches and preview again before any further submit.' },
+      'old-authorization-unexpected': { zh: 'Host 预览声明会恢复旧授权；按安全规则已阻止确认（预期 authorizationRestored=false）。', en: 'The Host preview claims old authorization would be restored; confirmation is blocked (expected authorizationRestored=false).' },
+      'apply-result-unknown': { zh: '导入结果未知：没有收到可确认的 Host 结果。不会自动重放；已尝试回读批次，请核对。', en: 'Import result unknown: no confirmable Host result was received. Nothing is replayed automatically; batches were read back for verification.' },
+      'file-not-utf8': { zh: '文件不是有效的 UTF-8 文本（或为 UTF-16）；请另存为 UTF-8 JSON。当前输入未替换。', en: 'The file is not valid UTF-8 text (or is UTF-16); save it as UTF-8 JSON. The current input was not replaced.' },
+      'file-read-failed': { zh: '读取本地文件失败；当前输入未替换。', en: 'Reading the local file failed; the current input was not replaced.' },
+      'h-legacy-preview-failed': { zh: '预览请求失败；未写入。', en: 'The preview request failed; nothing was written.' },
+      'h-legacy-repreview-failed': { zh: '提交前的重新预览失败；未写入。', en: 'The fresh preview before submit failed; nothing was written.' },
+      'h-legacy-apply-failed': { zh: '导入请求失败。', en: 'The import request failed.' },
+      'h-legacy-batches-failed': { zh: '读取导入批次失败。', en: 'Reading import batches failed.' },
+    };
+    const SH51_MI_ISSUE_LABELS = {
+      'item-not-object': { zh: '条目不是对象', en: 'Item is not an object' },
+      'invalid-id': { zh: '缺少或无效的 id', en: 'Missing or invalid id' },
+      'invalid-text': { zh: '缺少或无效的 text', en: 'Missing or invalid text' },
+      'text-too-long': { zh: 'text 超过 2000 字', en: 'text exceeds 2000 characters' },
+      'invalid-kind': { zh: 'kind 无效', en: 'Invalid kind' },
+      'invalid-heat': { zh: 'heat 不在 1–3', en: 'heat is not 1–3' },
+      'invalid-boosts': { zh: 'boosts 无效', en: 'Invalid boosts' },
+      'invalid-emotion': { zh: 'emotion 无效', en: 'Invalid emotion' },
+      'invalid-who': { zh: 'who 不是字符串', en: 'who is not a string' },
+      'invalid-pinned': { zh: 'pinned 不是布尔值', en: 'pinned is not a boolean' },
+      'invalid-weight': { zh: 'weight 不是数值', en: 'weight is not a number' },
+      'batch-duplicate-id': { zh: '文件内重复 externalId（后出现的条目无效）', en: 'Duplicate externalId inside this file (later item invalid)' },
+      'missing-': { zh: '缺少字段 {field}', en: 'Missing field {field}' },
+      'time-anomaly': { zh: '旧时间字段超出常见范围（原样保留）', en: 'Legacy time outside the usual range (preserved as-is)' },
+      'invalid-ts-preserved': { zh: '旧 ts 无效（原样保留）', en: 'Legacy ts is invalid (preserved as-is)' },
+      'createdAt-anomaly': { zh: '旧 createdAt 超出常见范围（原样保留）', en: 'Legacy createdAt is outside the usual range (preserved as-is)' },
+      'invalid-createdAt-preserved': { zh: '旧 createdAt 无效（原样保留）', en: 'Legacy createdAt is invalid (preserved as-is)' },
+      'count-mismatch': { zh: '声明总数与实际条目数不符', en: 'Declared total differs from received items' },
+      'partial-page': { zh: '这只是分页片段，不是完整副本', en: 'This is a partial page, not a complete copy' },
+    };
+    function Sh51MiErrorLabel(code, lang) {
+      const item = typeof code === 'string' ? SH51_MI_ERROR_LABELS[code] : null;
+      if (!item) return '';
+      return lang === 'zh' ? item.zh : item.en;
+    }
+    function Sh51MiIssueLabel(code, lang) {
+      if (typeof code !== 'string' || !code) return '';
+      const key = code.startsWith('missing-') ? 'missing-' : code;
+      const item = SH51_MI_ISSUE_LABELS[key];
+      if (!item) return code;
+      const text = lang === 'zh' ? item.zh : item.en;
+      return key === 'missing-' ? text.replace('{field}', code.slice(8)) : text;
+    }
+    function Sh51MiStatusLabel(status, lang) {
+      const labels = {
+        new: ['新条目', 'New'], duplicate: ['原样重复', 'Duplicate'], changed: ['同 ID 改文', 'Changed'],
+        conflicting: ['冲突', 'Conflicting'], invalid: ['无效', 'Invalid'], 'not-selected': ['本次未选中', 'Not selected'],
+      };
+      const item = labels[status];
+      return item ? (lang === 'zh' ? item[0] : item[1]) : (typeof status === 'string' && status ? status : '—');
+    }
+    function Sh51MiStatusTone(status) {
+      if (status === 'new') return 'ok';
+      if (status === 'changed') return 'warn';
+      if (status === 'conflicting' || status === 'invalid') return 'error';
+      return 'neutral';
+    }
+    function Sh51MiBatchTone(status) {
+      if (status === 'applied') return 'ok';
+      if (status === 'partially-undone' || status === 'undo-blocked') return 'warn';
+      return 'neutral';
+    }
+    function Sh51MiReasonLabel(reason, lang) {
+      const labels = {
+        'same-library-same-id-same-content': { zh: '同库同 ID 同内容：不导入、不合并', en: 'Same library, same ID and text: not imported, not merged' },
+        'same-library-same-id-different-content': { zh: '同库同 ID 内容不同：不覆盖、不合并', en: 'Same library, same ID, different text: not overwritten or merged' },
+        'source-id-was-deleted-or-missing': { zh: '该 ID 曾导入但原记录已删除或缺失：不导入', en: 'This ID was imported before but the record is deleted or missing: not imported' },
+        'other-library-same-id-is-distinct': { zh: '其他来源库同 ID 按不同身份处理', en: 'Same ID in another source library is treated as a distinct identity' },
+        'not-selected': { zh: '本次未选中', en: 'Not selected in this preview' },
+      };
+      const item = labels[reason];
+      if (item) return lang === 'zh' ? item.zh : item.en;
+      return typeof reason === 'string' && reason ? reason.slice(0, 100) : '';
+    }
+    function Sh51MiInitialState(sourceInput = SH51_MI_DEFAULT_SOURCE) {
+      return {
+        raw: '', fileName: '', fileSize: 0,
+        sourceInput: typeof sourceInput === 'string' ? sourceInput : SH51_MI_DEFAULT_SOURCE,
+        preview: null, selected: new Set(), confirm: null, lastResult: null,
+        error: null, notice: null, filters: { query: '', status: 'all' }, page: 1,
+        needsRepreview: false, unknownReadback: null,
+      };
+    }
+    function Sh51MiItems(preview) { return preview && Array.isArray(preview.items) ? preview.items : []; }
+    function Sh51MiNormalizeSourceId(value) {
+      return typeof value === 'string' && value.trim() ? value.trim().slice(0, 160) : SH51_MI_DEFAULT_SOURCE;
+    }
+    function Sh51MiEligible(item) {
+      return Boolean(item && item.status === 'new' && item.selectable === true
+        && typeof item.externalId === 'string' && item.externalId);
+    }
+    function Sh51MiEligibleIds(preview) {
+      const out = []; const seen = new Set();
+      for (const item of Sh51MiItems(preview)) {
+        if (Sh51MiEligible(item) && !seen.has(item.externalId)) { seen.add(item.externalId); out.push(item.externalId); }
+      }
+      return out;
+    }
+    function Sh51MiClip(value, max = 120) {
+      if (value === null || value === undefined) return '';
+      const text = String(value).replace(/\s+/g, ' ').trim();
+      const limit = Number.isFinite(max) && max > 0 ? Math.trunc(max) : 120;
+      const chars = Array.from(text);
+      if (chars.length <= limit) return text;
+      return chars.slice(0, Math.max(0, limit - 1)).join('').trimEnd() + '…';
+    }
+    function Sh51MiTitle(item, max = 96) {
+      const title = item && item.rawRecord && typeof item.rawRecord.title === 'string' ? item.rawRecord.title : '';
+      const chosen = title.trim() ? title : (item && typeof item.text === 'string' ? item.text : '');
+      return Sh51MiClip(chosen, max) || '—';
+    }
+    function Sh51MiSummary(item, max = 180) {
+      return Sh51MiClip(item && typeof item.text === 'string' ? item.text : '', max);
+    }
+    function Sh51MiHaystack(item) {
+      const parts = [item.externalId, item.status, item.reason, item.kind, item.mappedKind,
+        item.rawRecord && item.rawRecord.title, item.text];
+      if (Array.isArray(item.codes)) parts.push(...item.codes);
+      if (Array.isArray(item.warnings)) parts.push(...item.warnings);
+      if (Array.isArray(item.otherLibrarySameId)) parts.push(...item.otherLibrarySameId);
+      return parts.filter((part) => typeof part === 'string' && part).join('\n').normalize('NFKC').toLowerCase();
+    }
+    function Sh51MiMatchesQuery(item, query) {
+      const needle = typeof query === 'string' ? query.trim().normalize('NFKC').toLowerCase() : '';
+      if (!needle) return true;
+      return Sh51MiHaystack(item).includes(needle);
+    }
+    function Sh51MiFilterItems(items, query, status) {
+      const list = Array.isArray(items) ? items : [];
+      const wanted = typeof status === 'string' && status && status !== 'all' ? status : '';
+      return list.filter((item) => (!wanted || item.status === wanted) && Sh51MiMatchesQuery(item, query));
+    }
+    function Sh51MiPaginate(items, page, pageSize = SH51_MI_PAGE_SIZE) {
+      const list = Array.isArray(items) ? items : [];
+      const size = Number.isFinite(pageSize) && pageSize > 0 ? Math.trunc(pageSize) : SH51_MI_PAGE_SIZE;
+      const total = list.length;
+      const pageCount = total === 0 ? 0 : Math.ceil(total / size);
+      const wanted = Number.isFinite(Number(page)) ? Math.trunc(Number(page)) : 1;
+      const pageNo = total === 0 ? 0 : Math.min(Math.max(1, wanted), pageCount);
+      const start = total === 0 ? 0 : (pageNo - 1) * size;
+      const end = total === 0 ? 0 : Math.min(total, start + size);
+      return { page: pageNo, pageCount, total, pageSize: size, start, end, items: total === 0 ? [] : list.slice(start, end) };
+    }
+    function Sh51MiAsSet(selected) {
+      if (Array.isArray(selected)) return new Set(selected);
+      // Duck-type Set-like iterables so cross-realm Sets (tests, other realms) work.
+      if (selected && typeof selected === 'object' && typeof selected[Symbol.iterator] === 'function') {
+        try { return new Set(selected); } catch { return new Set(); }
+      }
+      return new Set();
+    }
+    function Sh51MiAddSelection(selected, ids, allowedIds) {
+      const next = Sh51MiAsSet(selected);
+      const allowed = allowedIds === null || allowedIds === undefined ? null : Sh51MiAsSet(allowedIds);
+      for (const id of Array.isArray(ids) ? ids : []) {
+        if (typeof id === 'string' && id && (!allowed || allowed.has(id))) next.add(id);
+      }
+      return next;
+    }
+    function Sh51MiRemoveSelection(selected, ids) {
+      const next = Sh51MiAsSet(selected);
+      for (const id of Array.isArray(ids) ? ids : []) next.delete(id);
+      return next;
+    }
+    function Sh51MiSelectedSummary(selected, filteredEligibleIds) {
+      const chosen = Sh51MiAsSet(selected);
+      const inFilter = new Set(Array.isArray(filteredEligibleIds) ? filteredEligibleIds : []);
+      let outsideFilter = 0; let matchingSelected = 0;
+      for (const id of chosen) { if (inFilter.has(id)) matchingSelected += 1; else outsideFilter += 1; }
+      return { total: chosen.size, matchingSelected, outsideFilter };
+    }
+    function Sh51MiConfirmImportableIds(preview, selectedIds) {
+      const wanted = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+      const out = []; const seen = new Set();
+      for (const item of Sh51MiItems(preview)) {
+        if (wanted.has(item.externalId) && Sh51MiEligible(item) && !seen.has(item.externalId)) {
+          seen.add(item.externalId); out.push(item.externalId);
+        }
+      }
+      return out;
+    }
+    function Sh51MiSelectionChanged(selected, ids) {
+      const a = Sh51MiAsSet(selected); const b = new Set(Array.isArray(ids) ? ids : []);
+      if (a.size !== b.size) return true;
+      for (const id of a) if (!b.has(id)) return true;
+      return false;
+    }
+    function Sh51MiApplyGuard(confirm, context) {
+      const ctx = context && typeof context === 'object' ? context : {};
+      const chosen = Sh51MiAsSet(ctx.selectedIds);
+      if (!confirm || !confirm.preview
+        || typeof confirm.preview.previewId !== 'string' || !confirm.preview.previewId
+        || typeof confirm.preview.confirmationToken !== 'string' || !confirm.preview.confirmationToken) {
+        return { ok: false, code: 'preview-required', importableIds: [] };
+      }
+      if (chosen.size === 0) return { ok: false, code: 'legacy-selection-empty', importableIds: [] };
+      const confirmSelected = Array.isArray(confirm.selectedIds) ? confirm.selectedIds : [];
+      if (Sh51MiSelectionChanged(chosen, confirmSelected)) return { ok: false, code: 'selection-changed', importableIds: [] };
+      if (typeof ctx.now === 'number' && Number.isFinite(confirm.preview.expiresAtUtcMs)
+        && ctx.now > confirm.preview.expiresAtUtcMs) return { ok: false, code: 'preview-expired', importableIds: [] };
+      if (typeof confirm.resetKeyAt === 'string' && confirm.resetKeyAt !== (typeof ctx.resetKey === 'string' ? ctx.resetKey : '')) {
+        return { ok: false, code: 'preview-scope-changed', importableIds: [] };
+      }
+      if (confirm.workspaceId && ctx.workspaceId && confirm.workspaceId !== ctx.workspaceId) {
+        return { ok: false, code: 'preview-target-changed', importableIds: [] };
+      }
+      if (confirm.preview.target && confirm.preview.target.workspaceId && ctx.workspaceId
+        && confirm.preview.target.workspaceId !== ctx.workspaceId) {
+        return { ok: false, code: 'preview-target-changed', importableIds: [] };
+      }
+      if (Sh51MiNormalizeSourceId(confirm.preview.sourceLibraryId) !== Sh51MiNormalizeSourceId(ctx.sourceInput)) {
+        return { ok: false, code: 'preview-source-changed', importableIds: [] };
+      }
+      if (typeof ctx.raw !== 'string' || !ctx.raw.trim()) return { ok: false, code: 'legacy-copy-required', importableIds: [] };
+      const importableIds = Sh51MiConfirmImportableIds(confirm.preview, confirmSelected);
+      if (importableIds.length === 0) return { ok: false, code: 'nothing-to-import', importableIds: [] };
+      return { ok: true, importableIds };
+    }
+    function Sh51MiHostError(result, fallbackCode) {
+      const source = result && typeof result === 'object' ? result : {};
+      const code = typeof source.code === 'string' && source.code ? source.code : (fallbackCode || 'request-failed');
+      const rawMessage = typeof source.message === 'string' && source.message ? source.message
+        : (typeof source.detail === 'string' && source.detail ? source.detail : '');
+      const out = { code, source: 'host', message: Sh51MiClip(rawMessage, 260) };
+      if (Array.isArray(source.issues)) {
+        out.issues = source.issues.slice(0, 12).map((issue) => ({
+          blocking: issue?.blocking === true, index: issue?.index ?? null,
+          externalId: typeof issue?.externalId === 'string' ? Sh51MiClip(issue.externalId, 80) : null,
+          code: typeof issue?.code === 'string' ? issue.code : 'issue',
+          detail: typeof issue?.detail === 'string' ? Sh51MiClip(issue.detail, 160) : '',
+        }));
+      }
+      if (typeof source.rolledBack === 'boolean') out.rolledBack = source.rolledBack;
+      if (typeof source.status === 'string') out.status = source.status;
+      return out;
+    }
+    function Sh51MiThrownError(error, fallbackCode) {
+      const message = error instanceof Error ? error.message
+        : (error && typeof error.message === 'string' ? error.message : String(error ?? ''));
+      return { code: fallbackCode || 'request-failed', source: 'exception', message: Sh51MiClip(message || (fallbackCode || 'request-failed'), 260) };
+    }
+    function Sh51MiReadFailure(read) {
+      const source = read && typeof read === 'object' ? read : {};
+      const out = { code: typeof source.code === 'string' ? source.code : 'file-read-failed', source: 'local' };
+      const name = typeof source.fileName === 'string' && source.fileName ? Sh51MiClip(source.fileName, 120) : '';
+      const detail = typeof source.detail === 'string' && source.detail ? Sh51MiClip(source.detail, 200) : '';
+      if (name || detail) out.message = [name, detail].filter(Boolean).join(': ');
+      return out;
+    }
+    async function Sh51MiReadFileText(file, name, size) {
+      if (typeof file.text === 'function') {
+        const text = await file.text();
+        return { ok: true, text: typeof text === 'string' ? text : String(text ?? ''), fileName: name, size: size ?? null };
+      }
+      if (typeof FileReader !== 'undefined') {
+        return await new Promise((resolve) => {
+          try {
+            const reader = new FileReader();
+            reader.onerror = () => resolve({ ok: false, code: 'file-read-failed', fileName: name, size: size ?? null, detail: 'FileReader error' });
+            reader.onload = () => resolve({ ok: true, text: typeof reader.result === 'string' ? reader.result : '', fileName: name, size: size ?? null });
+            reader.readAsText(file, 'utf-8');
+          } catch (error) {
+            resolve({ ok: false, code: 'file-read-failed', fileName: name, size: size ?? null, detail: error instanceof Error ? error.message : String(error) });
+          }
+        });
+      }
+      return { ok: false, code: 'file-read-failed', fileName: name, size: size ?? null, detail: 'no file reader available' };
+    }
+    async function Sh51MiReadFile(file) {
+      if (!file || typeof file !== 'object') return { ok: false, code: 'file-read-failed', detail: 'no file selected' };
+      const name = typeof file.name === 'string' ? file.name : '';
+      const reportedSize = Number.isFinite(file.size) ? file.size : null;
+      try {
+        if (typeof file.arrayBuffer === 'function' && typeof TextDecoder !== 'undefined') {
+          const buffer = await file.arrayBuffer();
+          const bytes = new Uint8Array(buffer);
+          if (bytes.length >= 2 && ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF))) {
+            return { ok: false, code: 'file-not-utf8', fileName: name, size: bytes.length, detail: 'UTF-16 byte order mark detected; save the copy as UTF-8 JSON' };
+          }
+          let decoder = null;
+          try { decoder = new TextDecoder('utf-8', { fatal: true }); } catch { decoder = null; }
+          if (!decoder) { try { decoder = new TextDecoder('utf-8'); } catch { decoder = null; } }
+          if (!decoder) return await Sh51MiReadFileText(file, name, reportedSize);
+          let text;
+          try { text = decoder.decode(bytes); }
+          catch { return { ok: false, code: 'file-not-utf8', fileName: name, size: bytes.length, detail: 'invalid UTF-8 byte sequence; save the copy as UTF-8 JSON' }; }
+          return { ok: true, text, fileName: name, size: bytes.length };
+        }
+        return await Sh51MiReadFileText(file, name, reportedSize);
+      } catch (error) {
+        return { ok: false, code: 'file-read-failed', fileName: name, size: reportedSize, detail: error instanceof Error ? error.message : String(error) };
+      }
+    }
+    function Sh51MiFormatBytes(bytes) {
+      const n = Number(bytes);
+      if (!Number.isFinite(n) || n < 0) return '—';
+      if (n < 1024) return `${Math.trunc(n)} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+      return `${(n / (1024 * 1024)).toFixed(1)} MiB`;
+    }
+    function Sh51MiPad2(value) { return String(value).padStart(2, '0'); }
+    function Sh51MiFormatTime(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return '—';
+      const date = new Date(n);
+      if (Number.isNaN(date.getTime())) return '—';
+      return `${date.getFullYear()}-${Sh51MiPad2(date.getMonth() + 1)}-${Sh51MiPad2(date.getDate())} `
+        + `${Sh51MiPad2(date.getHours())}:${Sh51MiPad2(date.getMinutes())}:${Sh51MiPad2(date.getSeconds())}`;
+    }
+    function Sh51MiFormatIso(value) {
+      if (typeof value !== 'string' || !value) return '—';
+      const ms = Date.parse(value);
+      return Number.isFinite(ms) ? Sh51MiFormatTime(ms) : Sh51MiClip(value, 40);
+    }
+    function Sh51MiReducer(state, action) {
+      const base = state || Sh51MiInitialState();
+      const type = action && action.type;
+      switch (type) {
+        case 'scope-changed': {
+          const next = Sh51MiInitialState(base.sourceInput);
+          next.filters = base.filters || { query: '', status: 'all' };
+          // First data load (no scope yet, no work) is not a user-visible scope change.
+          next.notice = action.silent ? null : { code: 'scope-changed' };
+          return next;
+        }
+        case 'source-changed': {
+          const value = typeof action.value === 'string' ? action.value : '';
+          if (value === base.sourceInput) return base;
+          const cleared = Boolean(base.preview || base.confirm || base.selected.size > 0);
+          if (!cleared) return { ...base, sourceInput: value, error: null };
+          return { ...base, sourceInput: value, error: null, preview: null, confirm: null, selected: new Set(), page: 1,
+            needsRepreview: false, unknownReadback: null, notice: { code: 'source-changed' } };
+        }
+        case 'input-selected': {
+          const next = Sh51MiInitialState(base.sourceInput);
+          next.raw = typeof action.raw === 'string' ? action.raw : '';
+          next.fileName = typeof action.fileName === 'string' ? action.fileName : '';
+          next.fileSize = Number.isFinite(action.fileSize) ? action.fileSize : 0;
+          next.notice = action.hadSelection ? { code: 'input-changed-cleared' } : null;
+          return next;
+        }
+        case 'input-rejected':
+          return { ...base, error: action.error || null, notice: null };
+        case 'show-error':
+          return { ...base, error: action.error || null, notice: null };
+        case 'preview-started': {
+          const had = action.hadSelection === true;
+          const nextNotice = action.preserveNotice ? base.notice
+            : (action.repreview && had ? { code: 'repreview-cleared' } : null);
+          return { ...base, preview: null, confirm: null, selected: new Set(), error: null,
+            notice: nextNotice, page: action.repreview ? 1 : base.page, needsRepreview: false,
+            unknownReadback: null };
+        }
+        case 'preview-succeeded': {
+          const cleared = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared')
+            ? base.notice.code : null;
+          return { ...base, preview: action.preview || null, error: null, selected: new Set(), confirm: null,
+            page: 1, needsRepreview: false, unknownReadback: null, notice: { code: 'preview-ready', cleared } };
+        }
+        case 'preview-failed': {
+          const keepNotice = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared');
+          return { ...base, preview: null, confirm: null, selected: new Set(), error: action.error || null,
+            notice: keepNotice ? base.notice : null, needsRepreview: false, unknownReadback: null };
+        }
+        case 'prepare-started':
+          return { ...base, confirm: null, error: null, notice: null };
+        case 'prepare-succeeded':
+          return { ...base, confirm: action.confirm || null, error: null, notice: { code: 'confirm-ready' } };
+        case 'prepare-failed':
+          return { ...base, confirm: null, error: action.error || null, notice: null };
+        case 'confirm-cancel':
+          return { ...base, confirm: null, error: null, notice: null };
+        case 'confirm-invalidated':
+          return { ...base, confirm: null, error: action.error || null, notice: null };
+        case 'selection-add': {
+          const allowed = new Set(Sh51MiEligibleIds(base.preview));
+          const next = Sh51MiAddSelection(base.selected, action.ids, allowed);
+          if (next.size === base.selected.size) return base;
+          return { ...base, selected: next, confirm: null, error: null, notice: null };
+        }
+        case 'selection-remove': {
+          const next = Sh51MiRemoveSelection(base.selected, action.ids);
+          if (next.size === base.selected.size) return base;
+          return { ...base, selected: next, confirm: null, error: null, notice: null };
+        }
+        case 'selection-toggle': {
+          const id = action.id;
+          if (action.checked === true) {
+            const allowed = new Set(Sh51MiEligibleIds(base.preview));
+            if (typeof id !== 'string' || !allowed.has(id)) return base;
+            const next = Sh51MiAddSelection(base.selected, [id], allowed);
+            if (next.size === base.selected.size) return base;
+            return { ...base, selected: next, confirm: null, error: null, notice: null };
+          }
+          const next = Sh51MiRemoveSelection(base.selected, [id]);
+          if (next.size === base.selected.size) return base;
+          return { ...base, selected: next, confirm: null, error: null, notice: null };
+        }
+        case 'selection-clear':
+          if (base.selected.size === 0 && !base.confirm) return base;
+          return { ...base, selected: new Set(), confirm: null, error: null, notice: null };
+        case 'filters-changed':
+          return { ...base, filters: {
+            query: action.query !== undefined ? action.query : base.filters.query,
+            status: action.status !== undefined ? action.status : base.filters.status,
+          }, page: 1 };
+        case 'page-changed':
+          return { ...base, page: Number.isFinite(Number(action.page)) ? Math.max(1, Math.trunc(Number(action.page))) : 1 };
+        case 'apply-started':
+          return { ...base, error: null, notice: null };
+        case 'apply-failed':
+          return { ...base, confirm: null, error: action.error || null, notice: null };
+        case 'apply-unknown':
+          return { ...base, confirm: null, error: action.error || null, notice: null, needsRepreview: true, unknownReadback: null };
+        case 'unknown-readback':
+          return { ...base, unknownReadback: action.readback || null };
+        case 'apply-succeeded':
+          return { ...base, raw: '', fileName: '', fileSize: 0, preview: null, confirm: null,
+            selected: new Set(), error: null, notice: null, page: 1, needsRepreview: false,
+            unknownReadback: null, lastResult: action.lastResult || null };
+        case 'result-readback':
+          return base.lastResult ? { ...base, lastResult: { ...base.lastResult, readback: action.readback || null } } : base;
+        default:
+          return base;
+      }
+    }
+    // ---- Sh51Mi helpers end ----
+
+    const SH51_MI_STYLE = `
+.sh51-mi{display:flex;flex-direction:column;gap:14px;min-width:0;container-type:inline-size}
+.sh51-mi-panel{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sh51-mi-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:14px;align-items:start}
+.sh51-mi-subhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.sh51-mi-subtitle{margin:0;font-size:14px;line-height:1.45;font-weight:700;letter-spacing:-.005em}
+.sh51-mi-current{margin:12px 0 0;padding:9px 11px;border-radius:10px;background:var(--sh51-surface-2);font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-copy{margin:8px 0 0;font-size:12px;line-height:1.65;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-copy--strong{color:var(--sh51-text);font-weight:600}
+.sh51-mi-bullets{margin:5px 0 0;padding-left:18px;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);display:flex;flex-direction:column;gap:3px}
+.sh51-mi-note-title{margin:0;font-size:12px;line-height:1.55;font-weight:700;color:var(--sh51-text)}
+.sh51-mi-loading{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:var(--sh51-muted);margin:0}
+.sh51-mi-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:10px 0}
+.sh51-mi-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:9px 11px;min-width:0}
+.sh51-mi-count-n{font-size:17px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;color:var(--sh51-text)}
+.sh51-mi-count-l{font-size:10.5px;line-height:1.4;color:var(--sh51-muted)}
+.sh51-mi-count--ok .sh51-mi-count-n{color:var(--sh51-ok)}
+.sh51-mi-count--muted .sh51-mi-count-n{color:var(--sh51-muted)}
+.sh51-mi-count--warn .sh51-mi-count-n{color:var(--sh51-warn)}
+.sh51-mi-count--error .sh51-mi-count-n{color:var(--sh51-error)}
+.sh51-mi-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px 18px;margin:10px 0 0}
+.sh51-mi-fact{display:flex;gap:8px;align-items:baseline;min-width:0}
+.sh51-mi-fact dt{flex:none;font-size:11px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-mi-fact dd{margin:0;min-width:0;font-size:11.5px;line-height:1.55;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0 8px}
+.sh51-mi-toolbar .sh51-field{flex:1 1 210px}
+.sh51-mi-toolbar .sh51-field--status{flex:0 1 190px}
+.sh51-mi-selbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-surface-2);padding:9px 11px;margin:6px 0 10px}
+.sh51-mi-selcount{margin:0;font-size:12px;line-height:1.55;color:var(--sh51-text)}
+.sh51-mi-selcount strong{font-weight:700}
+.sh51-mi-selcount span{color:var(--sh51-muted)}
+.sh51-mi-tablewrap{border:1px solid var(--sh51-border);border-radius:14px;overflow:auto;background:var(--sh51-surface);max-height:min(62vh,620px)}
+.sh51-mi-table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5}
+.sh51-mi-table th{position:sticky;top:0;z-index:1;background:var(--sh51-surface-2);text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted);padding:9px 10px;border-bottom:1px solid var(--sh51-border);white-space:nowrap}
+.sh51-mi-table td{padding:10px;border-bottom:1px solid var(--sh51-border);vertical-align:top}
+.sh51-mi-table tbody tr:last-child td{border-bottom:0}
+.sh51-mi-table tbody tr:hover td{background:color-mix(in srgb,var(--sh51-brand) 3%,var(--sh51-surface))}
+.sh51-mi-th-check,.sh51-mi-td-check{width:34px;padding-right:2px!important;text-align:center}
+.sh51-mi-idtext{display:block;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere;max-width:190px}
+.sh51-mi-titletext{margin:0;font-size:12px;line-height:1.55;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-summarytext{margin:3px 0 0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-mi-status{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:112px}
+.sh51-mi-reason{margin:0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-hints{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:140px;max-width:280px}
+.sh51-mi-chip{border-radius:7px;background:var(--sh51-surface-2);color:var(--sh51-muted);padding:2px 7px;font-size:10.5px;line-height:1.5;overflow-wrap:anywhere;max-width:100%}
+.sh51-mi-chip--warn{background:color-mix(in srgb,var(--sh51-warn) 12%,var(--sh51-surface));color:var(--sh51-warn)}
+.sh51-mi-chip--err{background:color-mix(in srgb,var(--sh51-error) 10%,var(--sh51-surface));color:var(--sh51-error)}
+.sh51-mi-cards{display:none;flex-direction:column;gap:9px}
+.sh51-mi-card{border:1px solid var(--sh51-border);border-radius:13px;background:var(--sh51-surface);padding:12px}
+.sh51-mi-card-top{display:flex;align-items:flex-start;gap:9px}
+.sh51-mi-card-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.sh51-mi-card-idrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh51-mi-card-title{margin:0;font-size:12.5px;line-height:1.55;font-weight:600;overflow-wrap:anywhere}
+.sh51-mi-card-text{margin:0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-card-meta{display:flex;gap:5px;flex-wrap:wrap}
+.sh51-mi-check{width:16px;height:16px;margin:1px 0 0;accent-color:var(--sh51-brand);cursor:pointer;flex:none}
+.sh51-mi-check:disabled{cursor:not-allowed;opacity:.6}
+.sh51-mi-check:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-mi-pager{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:10px 0 0}
+.sh51-mi-pageinfo{margin:0;font-size:11.5px;line-height:1.5;color:var(--sh51-muted)}
+.sh51-mi-pagebtns{display:flex;align-items:center;gap:6px}
+.sh51-mi-confirm{border-color:color-mix(in srgb,var(--sh51-brand) 30%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 4%,var(--sh51-surface));display:flex;flex-direction:column;gap:2px;min-width:0}
+.sh51-mi-result{border-color:color-mix(in srgb,var(--sh51-ok) 32%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-ok) 4%,var(--sh51-surface));display:flex;flex-direction:column;gap:2px;min-width:0}
+.sh51-mi-result-lead{margin:0 0 4px;font-size:12.5px;line-height:1.6;color:var(--sh51-text)}
+.sh51-mi-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sh51-mi-selectedlist{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;max-height:240px;overflow:auto}
+.sh51-mi-selecteditem{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;border-radius:8px;background:var(--sh51-bg);padding:5px 8px;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.sh51-mi-selecteditem code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10.5px;color:var(--sh51-muted)}
+.sh51-mi-errorhead{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-error);overflow-wrap:anywhere}
+.sh51-mi-errorcopy{margin:4px 0 0;font-size:11.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-errorissues{margin:5px 0 0;padding-left:18px;font-size:11px;line-height:1.55;color:var(--sh51-muted);display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.sh51-mi-batchlist{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto}
+.sh51-mi-batch{border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:9px 11px}
+.sh51-mi-batch-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.sh51-mi-batchid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10.5px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-batchline{margin:2px 0 0;font-size:10.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+@container (max-width:820px){.sh51-mi-grid{grid-template-columns:minmax(0,1fr)}.sh51-mi-tablewrap{display:none}.sh51-mi-cards{display:flex}}
+@container (max-width:620px){.sh51-mi-toolbar{align-items:stretch}.sh51-mi-toolbar .sh51-field,.sh51-mi-toolbar .sh51-field--status{flex-basis:100%}}
+@media (max-width:820px){.sh51-mi-grid{grid-template-columns:minmax(0,1fr)}.sh51-mi-tablewrap{display:none}.sh51-mi-cards{display:flex}}
+@media (max-width:620px){.sh51-mi-toolbar{align-items:stretch}.sh51-mi-toolbar .sh51-field,.sh51-mi-toolbar .sh51-field--status{flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.sh51-mi *,.sh51-mi *::before,.sh51-mi *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+`;
+
+    function Sh51MemoryImportPanel({ lang, data, call, onRefresh, scopeKey, requestAction }) {
+      // requestAction is kept for the frozen prop contract. This panel performs
+      // no navigation; navigation guards belong to the root's route actions.
+      const L = (zh, en) => lang === 'zh' ? zh : en;
+      const hctx = data?.diaryContext ?? null;
+      const scope = hctx && hctx.workspaceId && hctx.sessionId
+        ? { workspaceId: hctx.workspaceId, sessionId: hctx.sessionId, contextAudience: 'owner' }
+        : null;
+      const viewKey = (() => { try { return sh51TargetKey(sh51CurrentTarget(data)) || ''; } catch { return ''; } })();
+      const rawScopeKey = typeof scopeKey === 'string' && scopeKey
+        ? scopeKey : (() => { try { return sh51ScopeKey(data); } catch { return ''; } })();
+      // The D4 scopeKey starts with scopeStatus.revision. A revision bump after
+      // our own successful import refresh is not a scope change, so strip only
+      // that leading segment; real scope fields, the current view and a custom
+      // (pipe-free) key still drive the reset + notice below.
+      const stableScopeKey = typeof rawScopeKey === 'string' ? rawScopeKey.replace(/^[^|]*\|/, '') : '';
+      const resetKey = `${stableScopeKey}|${hctx?.workspaceId ?? ''}|${hctx?.sessionId ?? ''}|${hctx?.contextAudience ?? ''}|${data?.workspaceContext?.workspaceId ?? ''}|${viewKey}`;
+      const resetKeyRef = React.useRef(resetKey); resetKeyRef.current = resetKey;
+      const scopeRef = React.useRef(scope); scopeRef.current = scope;
+      const callRef = React.useRef(call); callRef.current = call;
+      const onRefreshRef = React.useRef(onRefresh); onRefreshRef.current = onRefresh;
+      const canCall = typeof call === 'function';
+
+      const [state, dispatch] = React.useReducer(Sh51MiReducer, undefined, () => Sh51MiInitialState());
+      const stateRef = React.useRef(state); stateRef.current = state;
+      const [busy, setBusy] = React.useState('');
+      const busyRef = React.useRef('');
+      const [batches, setBatches] = React.useState({ items: [], loading: false, error: null, loadedAt: 0 });
+      const batchesRef = React.useRef(batches); batchesRef.current = batches;
+      const [nowMs, setNowMs] = React.useState(() => Date.now());
+      const epochRef = React.useRef(0);
+      const opRef = React.useRef(0);
+      const batchSeqRef = React.useRef(0);
+      const uid = String(React.useId()).replace(/[^a-zA-Z0-9_-]/g, '');
+      const idBase = `sh51-mi-${uid}`;
+      const ids = {
+        file: `${idBase}-file`, source: `${idBase}-source`, fileHelp: `${idBase}-file-help`, sourceHelp: `${idBase}-source-help`,
+        inputTitle: `${idBase}-input-title`, previewTitle: `${idBase}-preview-title`, search: `${idBase}-search`,
+        status: `${idBase}-status`, table: `${idBase}-table`, confirmTitle: `${idBase}-confirm-title`,
+        resultTitle: `${idBase}-result-title`, batchesTitle: `${idBase}-batches-title`,
+      };
+
+      const loadBatches = React.useCallback(async (targetScope) => {
+        const caller = callRef.current;
+        if (!targetScope || typeof caller !== 'function') {
+          setBatches({ items: [], loading: false, error: targetScope ? { code: 'h-call-unavailable', source: 'local' } : null, loadedAt: Date.now() });
+          return { ok: false, code: targetScope ? 'h-call-unavailable' : 'h-scope-required' };
+        }
+        const seq = ++batchSeqRef.current;
+        setBatches((prev) => ({ ...prev, loading: true, error: null }));
+        try {
+          const result = await caller('h.legacyBatches', { ...targetScope });
+          if (seq !== batchSeqRef.current) return { ok: false, code: 'stale-batches' };
+          if (result && result.ok === true) {
+            const items = Array.isArray(result.items) ? result.items : [];
+            setBatches({ items, loading: false, error: null, loadedAt: Date.now() });
+            return result;
+          }
+          setBatches((prev) => ({ ...prev, loading: false, error: Sh51MiHostError(result, 'h-legacy-batches-failed') }));
+          return result && typeof result === 'object' ? result : { ok: false, code: 'h-legacy-batches-failed' };
+        } catch (error) {
+          if (seq !== batchSeqRef.current) return { ok: false, code: 'stale-batches' };
+          setBatches((prev) => ({ ...prev, loading: false, error: Sh51MiThrownError(error, 'h-legacy-batches-failed') }));
+          return { ok: false, code: 'h-legacy-batches-failed' };
+        }
+      }, []);
+
+      const initialResetKeyRef = React.useRef(resetKey);
+      React.useEffect(() => {
+        if (initialResetKeyRef.current === resetKey) return;
+        initialResetKeyRef.current = resetKey;
+        epochRef.current += 1;
+        opRef.current += 1;
+        busyRef.current = '';
+        setBusy('');
+        const hadWork = Boolean(stateRef.current.raw || stateRef.current.preview
+          || stateRef.current.selected.size > 0 || stateRef.current.confirm || stateRef.current.lastResult);
+        dispatch({ type: 'scope-changed', silent: !hadWork });
+      }, [resetKey]);
+
+      React.useEffect(() => {
+        void loadBatches(scopeRef.current);
+        return () => { batchSeqRef.current += 1; };
+      }, [resetKey, loadBatches]);
+
+      React.useEffect(() => () => {
+        epochRef.current += 1;
+        opRef.current += 1;
+        batchSeqRef.current += 1;
+        busyRef.current = '';
+      }, []);
+
+      const confirmOpen = Boolean(state.confirm);
+      const confirmExpiresAt = state.confirm?.preview?.expiresAtUtcMs;
+      React.useEffect(() => {
+        if (!confirmOpen) return undefined;
+        setNowMs(Date.now());
+        const timer = setInterval(() => setNowMs(Date.now()), 1000);
+        return () => clearInterval(timer);
+      }, [confirmOpen, confirmExpiresAt]);
+
+      async function handleFileChange(event) {
+        const input = event?.target ?? null;
+        const file = input && input.files ? input.files[0] : null;
+        if (input) { try { input.value = ''; } catch { /* file inputs can be reset */ } }
+        if (!file) return;
+        const currentScope = scopeRef.current;
+        if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        epochRef.current += 1;
+        const epoch = epochRef.current;
+        const token = ++opRef.current;
+        busyRef.current = 'read'; setBusy('read');
+        let previewStarted = false;
+        try {
+          const read = await Sh51MiReadFile(file);
+          if (epoch !== epochRef.current || opRef.current !== token) return;
+          if (!read || read.ok !== true) {
+            dispatch({ type: 'input-rejected', error: Sh51MiReadFailure(read || {}) });
+            return;
+          }
+          const hadSelection = stateRef.current.selected.size > 0;
+          dispatch({
+            type: 'input-selected', raw: read.text,
+            fileName: read.fileName || (typeof file.name === 'string' ? file.name : ''),
+            fileSize: Number.isFinite(read.size) ? read.size : (Number.isFinite(file.size) ? file.size : 0),
+            hadSelection,
+          });
+          if (typeof read.text !== 'string' || !read.text.trim()) {
+            dispatch({ type: 'preview-failed', error: { code: 'legacy-copy-required', source: 'local' } });
+            return;
+          }
+          const sourceInput = stateRef.current.sourceInput;
+          busyRef.current = 'preview'; setBusy('preview');
+          previewStarted = true;
+          dispatch({ type: 'preview-started', repreview: false, hadSelection, preserveNotice: true });
+          const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: read.text, sourceLibraryId: sourceInput });
+          if (epoch !== epochRef.current || opRef.current !== token) return;
+          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
+        } catch (error) {
+          if (epoch === epochRef.current && opRef.current === token) {
+            dispatch({ type: 'preview-failed', error: Sh51MiThrownError(error, previewStarted ? 'h-legacy-preview-failed' : 'file-read-failed') });
+          }
+        } finally {
+          if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+        }
+      }
+
+      async function runPrimaryPreview(repreview) {
+        const currentScope = scopeRef.current; const current = stateRef.current;
+        if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        if (typeof current.raw !== 'string' || !current.raw.trim()) {
+          dispatch({ type: 'show-error', error: { code: 'legacy-copy-required', source: 'local' } });
+          return;
+        }
+        epochRef.current += 1;
+        const epoch = epochRef.current;
+        const token = ++opRef.current;
+        busyRef.current = 'preview'; setBusy('preview');
+        const hadSelection = current.selected.size > 0;
+        dispatch({ type: 'preview-started', repreview: Boolean(repreview), hadSelection, preserveNotice: false });
+        try {
+          const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: current.raw, sourceLibraryId: current.sourceInput });
+          if (epoch !== epochRef.current || opRef.current !== token) return;
+          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
+        } catch (error) {
+          if (epoch === epochRef.current && opRef.current === token) {
+            dispatch({ type: 'preview-failed', error: Sh51MiThrownError(error, 'h-legacy-preview-failed') });
+          }
+        } finally {
+          if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+        }
+      }
+
+      async function prepareImport() {
+        const currentScope = scopeRef.current; const current = stateRef.current;
+        if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        if (current.needsRepreview) {
+          dispatch({ type: 'show-error', error: { code: 'repreview-required', source: 'local' } });
+          return;
+        }
+        if (!current.selected || current.selected.size === 0) {
+          dispatch({ type: 'show-error', error: { code: 'legacy-selection-empty', source: 'local' } });
+          return;
+        }
+        if (typeof current.raw !== 'string' || !current.raw.trim()) {
+          dispatch({ type: 'show-error', error: { code: 'legacy-copy-required', source: 'local' } });
+          return;
+        }
+        if (current.confirm) return;
+        const selectedIds = [...current.selected];
+        const sourceInput = current.sourceInput;
+        const token = ++opRef.current;
+        busyRef.current = 'prepare'; setBusy('prepare');
+        dispatch({ type: 'prepare-started' });
+        try {
+          const result = await callRef.current('h.legacyPreview', {
+            ...currentScope, rawText: current.raw, sourceLibraryId: sourceInput, selectedExternalIds: selectedIds,
+          });
+          if (opRef.current !== token) return;
+          if (!(result && result.ok === true)) {
+            dispatch({ type: 'prepare-failed', error: Sh51MiHostError(result, 'h-legacy-repreview-failed') });
+            return;
+          }
+          if (typeof result.previewId !== 'string' || !result.previewId
+            || typeof result.confirmationToken !== 'string' || !result.confirmationToken) {
+            dispatch({ type: 'prepare-failed', error: { code: 'preview-incomplete', source: 'local' } });
+            return;
+          }
+          if (result.target && result.target.workspaceId && String(result.target.workspaceId) !== String(currentScope.workspaceId)) {
+            dispatch({ type: 'prepare-failed', error: { code: 'preview-scope-mismatch', source: 'local' } });
+            return;
+          }
+          if (Sh51MiNormalizeSourceId(result.sourceLibraryId) !== Sh51MiNormalizeSourceId(sourceInput)) {
+            dispatch({ type: 'prepare-failed', error: { code: 'preview-source-mismatch', source: 'local' } });
+            return;
+          }
+          if (result.authorizationRestored === true) {
+            dispatch({ type: 'prepare-failed', error: { code: 'old-authorization-unexpected', source: 'local' } });
+            return;
+          }
+          const importableIds = Sh51MiConfirmImportableIds(result, selectedIds);
+          if (importableIds.length === 0) {
+            dispatch({ type: 'prepare-failed', error: { code: 'selection-no-longer-importable', source: 'local' } });
+            return;
+          }
+          let baseline = null; let baselineReady = false;
+          const baselineResult = await loadBatches(currentScope);
+          if (opRef.current !== token) return;
+          if (baselineResult && baselineResult.ok === true && Array.isArray(baselineResult.items)) {
+            baseline = baselineResult.items.map((batch) => batch && batch.id).filter((id) => typeof id === 'string');
+            baselineReady = true;
+          }
+          const confirm = {
+            preview: result, selectedIds, importableIds, requestedAt: Date.now(),
+            resetKeyAt: resetKeyRef.current, workspaceId: currentScope.workspaceId,
+            sourceAt: Sh51MiNormalizeSourceId(result.sourceLibraryId),
+            fileName: current.fileName, fileSize: current.fileSize,
+            primaryCounts: current.preview && current.preview.counts && typeof current.preview.counts === 'object' ? current.preview.counts : null,
+            similarCount: Sh51MiItems(current.preview).filter((item) => Array.isArray(item.suggestions) && item.suggestions.length > 0).length,
+            audience: Array.isArray(result.target?.audience) ? result.target.audience : [],
+            authorizationRestored: result.authorizationRestored === true ? true : result.authorizationRestored === false ? false : null,
+            batchBaseline: baseline, batchBaselineReady: baselineReady,
+          };
+          dispatch({ type: 'prepare-succeeded', confirm });
+        } catch (error) {
+          if (opRef.current === token) dispatch({ type: 'prepare-failed', error: Sh51MiThrownError(error, 'h-legacy-repreview-failed') });
+        } finally {
+          if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+        }
+      }
+
+      async function confirmApply() {
+        const currentScope = scopeRef.current; const current = stateRef.current;
+        if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        const conf = current.confirm;
+        const guard = Sh51MiApplyGuard(conf, {
+          selectedIds: current.selected, resetKey: resetKeyRef.current, workspaceId: currentScope.workspaceId,
+          sourceInput: current.sourceInput, raw: current.raw, now: Date.now(),
+        });
+        if (!guard.ok) {
+          dispatch({ type: 'confirm-invalidated', error: { code: guard.code, source: 'local' } });
+          return;
+        }
+        const token = ++opRef.current;
+        busyRef.current = 'apply'; setBusy('apply');
+        dispatch({ type: 'apply-started' });
+        let result = null; let thrown = null;
+        try {
+          result = await callRef.current('h.legacyApply', {
+            ...currentScope,
+            previewId: conf.preview.previewId,
+            confirmationToken: conf.preview.confirmationToken,
+            rawText: current.raw,
+            confirm: true,
+          });
+        } catch (error) { thrown = error; }
+        if (opRef.current !== token) return;
+        if (!thrown && result && result.ok === true && typeof result.batchId === 'string' && result.batchId) {
+          const lastResult = {
+            ok: true, batchId: result.batchId,
+            imported: typeof result.imported === 'number' && Number.isFinite(result.imported) ? result.imported : null,
+            skipped: typeof result.skipped === 'number' && Number.isFinite(result.skipped) ? result.skipped : null,
+            counts: result.counts && typeof result.counts === 'object' ? result.counts : null,
+            indexCleanup: typeof result.indexCleanup === 'string' ? result.indexCleanup : null,
+            fileName: conf.fileName, fileSize: conf.fileSize,
+            sourceLibraryId: conf.preview.sourceLibraryId || Sh51MiNormalizeSourceId(current.sourceInput),
+            selectedCount: conf.importableIds.length,
+            adapterId: typeof conf.preview.adapterId === 'string' ? conf.preview.adapterId : null,
+            target: conf.preview.target && typeof conf.preview.target === 'object'
+              ? { workspaceId: conf.preview.target.workspaceId, audience: Array.isArray(conf.preview.target.audience) ? conf.preview.target.audience : [] }
+              : null,
+            audience: conf.audience, authorizationRestored: conf.authorizationRestored,
+            appliedAt: Date.now(), readback: null,
+          };
+          dispatch({ type: 'apply-succeeded', lastResult });
+          let readback = null;
+          try { readback = await loadBatches(currentScope); }
+          catch { readback = { ok: false, code: 'h-legacy-batches-failed' }; }
+          if (opRef.current !== token) return;
+          let info;
+          if (readback && readback.ok === true) {
+            const found = (Array.isArray(readback.items) ? readback.items : []).find((batch) => batch && batch.id === result.batchId) || null;
+            info = { ok: true, found: Boolean(found), batch: found, checkedAt: Date.now() };
+          } else {
+            info = { ok: false, found: false, checkedAt: Date.now(), error: Sh51MiHostError(readback, 'h-legacy-batches-failed') };
+          }
+          dispatch({ type: 'result-readback', readback: info });
+          try { if (typeof onRefreshRef.current === 'function') await onRefreshRef.current(); } catch { /* refresh failure must not turn a committed import into failure */ }
+          if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+          return;
+        }
+        if (!thrown && result && result.ok === false) {
+          dispatch({ type: 'apply-failed', error: Sh51MiHostError(result, 'h-legacy-apply-failed') });
+          if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+          return;
+        }
+        // Unknown outcome: never replay. Keep input and selection, clear the
+        // confirmation token via reducer, read batches and refresh for readback.
+        const cause = thrown ? Sh51MiThrownError(thrown, '') : null;
+        dispatch({ type: 'apply-unknown', error: {
+          code: 'apply-result-unknown', source: thrown ? 'transport' : 'host',
+          message: cause && cause.message ? cause.message : '',
+        } });
+        let after = null;
+        try { after = await loadBatches(currentScope); }
+        catch { after = { ok: false, code: 'h-legacy-batches-failed' }; }
+        if (opRef.current !== token) return;
+        let info;
+        if (after && after.ok === true) {
+          const items = Array.isArray(after.items) ? after.items : [];
+          const baseline = Array.isArray(conf.batchBaseline) ? new Set(conf.batchBaseline) : null;
+          const matchesDigest = (batch) => Boolean(batch && conf.preview
+            && batch.fileDigest === conf.preview.fileDigest
+            && batch.sourceLibraryId === conf.preview.sourceLibraryId
+            && (!batch.adapterId || !conf.preview.adapterId || batch.adapterId === conf.preview.adapterId));
+          if (conf.batchBaselineReady && baseline) {
+            const fresh = items.filter((batch) => batch && typeof batch.id === 'string' && !baseline.has(batch.id));
+            info = { ok: true, baselineReady: true, checkedAt: Date.now(), matches: fresh.filter(matchesDigest), newBatchCount: fresh.length };
+          } else {
+            info = { ok: true, baselineReady: false, checkedAt: Date.now(), matches: [], digestMatches: items.filter(matchesDigest) };
+          }
+        } else {
+          info = { ok: false, baselineReady: false, checkedAt: Date.now(), error: Sh51MiHostError(after, 'h-legacy-batches-failed') };
+        }
+        dispatch({ type: 'unknown-readback', readback: info });
+        try { if (typeof onRefreshRef.current === 'function') await onRefreshRef.current(); } catch { /* best effort */ }
+        if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
+      }
+
+      function handleSourceChange(event) {
+        if (busyRef.current) return;
+        const value = typeof event?.target?.value === 'string' ? event.target.value : '';
+        epochRef.current += 1;
+        dispatch({ type: 'source-changed', value });
+      }
+
+      function handleReloadBatches() {
+        if (busyRef.current) return;
+        void loadBatches(scopeRef.current);
+      }
+
+      const items = Sh51MiItems(state.preview);
+      const counts = state.preview && state.preview.counts && typeof state.preview.counts === 'object' ? state.preview.counts : {};
+      const filtered = Sh51MiFilterItems(items, state.filters.query, state.filters.status);
+      const pg = Sh51MiPaginate(filtered, state.page, SH51_MI_PAGE_SIZE);
+      const filteredEligible = filtered.filter(Sh51MiEligible).map((item) => item.externalId);
+      const pageEligible = pg.items.filter(Sh51MiEligible).map((item) => item.externalId);
+      const pageSelected = pg.items.map((item) => item.externalId).filter((id) => typeof id === 'string' && state.selected.has(id));
+      const selection = Sh51MiSelectedSummary(state.selected, filteredEligible);
+      const allEligibleIds = Sh51MiEligibleIds(state.preview);
+      const selectedImportableNow = allEligibleIds.filter((id) => state.selected.has(id)).length;
+      const locked = Boolean(busy) || !scope || !canCall;
+      const previewItemsAll = items.length;
+      const statusKeys = [];
+      for (const status of SH51_MI_STATUSES) if (items.some((item) => item.status === status)) statusKeys.push(status);
+      for (const item of items) if (typeof item.status === 'string' && item.status && !statusKeys.includes(item.status)) statusKeys.push(item.status);
+      if (state.filters.status !== 'all' && !statusKeys.includes(state.filters.status)) statusKeys.push(state.filters.status);
+      const statusCounts = {};
+      for (const item of items) statusCounts[item.status] = (statusCounts[item.status] || 0) + 1;
+      const audienceText = Array.isArray(state.preview?.target?.audience) && state.preview.target.audience.length
+        ? state.preview.target.audience.join(', ') : '—';
+      const authorizationText = (value) => value === false ? L('false（不继承/不恢复旧授权；旧授权保持 inactive）', 'false (old grants not inherited or restored; they stay inactive)')
+        : value === true ? L('true（与安全规则不符）', 'true (conflicts with the safety rule)')
+          : L('—（Host 未返回该字段；本页不写授权）', '— (field absent; this page writes no grants)');
+      const completeText = (value) => value === true ? L('是（Host：完整副本）', 'Yes (Host: complete copy)') : value === false ? L('否', 'No') : '—';
+      const cv = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value)
+        : (typeof value === 'boolean' ? (value ? 'true' : 'false') : '—');
+      const humanBool = (value) => value === true ? L('是', 'Yes') : value === false ? L('否', 'No') : '—';
+      const digestText = (value) => typeof value === 'string' && value ? `${value.slice(0, 16)}…` : '—';
+
+      function fact(label, value) {
+        return h('div', { className: 'sh51-mi-fact', key: label },
+          h('dt', null, label),
+          h('dd', null, value === null || value === undefined || value === '' ? '—' : value));
+      }
+
+      function errorBlock(error) {
+        if (!error) return null;
+        const label = Sh51MiErrorLabel(error.code, lang);
+        const server = typeof error.message === 'string' && error.message.trim() ? Sh51MiClip(error.message, 260) : '';
+        const issues = Array.isArray(error.issues) ? error.issues : [];
+        return h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert' },
+          h('p', { className: 'sh51-mi-errorhead' },
+            h('code', { className: 'sh51-code' }, error.code || 'error'),
+            label ? ` — ${label}` : ''),
+          server && server !== label ? h('p', { className: 'sh51-mi-errorcopy' }, server) : null,
+          issues.length ? h('ul', { className: 'sh51-mi-errorissues' },
+            issues.slice(0, 8).map((issue, index) => {
+              const raw = issue.code || 'issue';
+              const issueLabel = Sh51MiIssueLabel(raw, lang);
+              const name = issueLabel && issueLabel !== raw ? `${issueLabel} (${raw})` : raw;
+              const at = issue.index === null || issue.index === undefined ? 'batch' : `#${issue.index}`;
+              return h('li', { key: index },
+                `${at} · ${name}${issue.externalId ? ` · ${issue.externalId}` : ''}${issue.blocking === false ? ` · ${L('非阻断警告', 'non-blocking warning')}` : ''}${issue.detail ? ` · ${issue.detail}` : ''}`);
+            })) : null,
+          issues.length > 8 ? h('p', { className: 'sh51-mi-errorcopy' },
+            L(`仅显示前 8 条（共保留 ${issues.length} 条问题摘要）。`, `Only the first 8 are shown (${issues.length} issue summaries kept).`)) : null);
+      }
+
+      function noticeText(notice) {
+        if (!notice || !notice.code) return '';
+        switch (notice.code) {
+          case 'scope-changed': return L('作用域或当前查看对象已变化：已清空本地输入、预览与选择；请在新作用域下重新选择文件。', 'Scope or current view changed: local input, preview and selection were cleared; choose the file again in the new scope.');
+          case 'source-changed': return L('来源库标识已变化：原预览与选择已清空（原始文本仍保留）；请重新预览。', 'Source library changed: the preview and selection were cleared (raw text kept); preview again.');
+          case 'input-changed-cleared': return L('已切换来源文件：原预览与选择已清空，正在请求新预览。', 'Source file changed: the previous preview and selection were cleared; requesting a fresh preview.');
+          case 'repreview-cleared': return L('正在重新预览：已清空之前的预览与选择，未写入任何内容。', 'Previewing again: the previous preview and selection were cleared; nothing was written.');
+          case 'preview-ready': return notice.cleared
+            ? L('预览已更新（未写入）；原选择已清空。', 'Preview refreshed (nothing written); the previous selection was cleared.')
+            : L('预览完成，未写入任何内容。', 'Preview complete; nothing was written.');
+          case 'confirm-ready': return L('已生成新的预览与确认令牌；尚未写入，请核对后确认。', 'A fresh preview and confirmation token were created; nothing written yet — review and confirm.');
+          default: return '';
+        }
+      }
+
+      function renderNotice() {
+        const text = noticeText(state.notice);
+        if (!text) return null;
+        return h(Sh51Note, { tone: 'info', icon: 'info', role: 'status' }, text);
+      }
+
+      function busyLine() {
+        if (!busy) return null;
+        const text = busy === 'read' ? L('正在读取本地文件（UTF-8 校验中）…', 'Reading the local file (checking UTF-8)…')
+          : busy === 'preview' ? L('正在请求 Host 预览（不写入）…', 'Requesting the Host preview (nothing written)…')
+            : busy === 'prepare' ? L('正在按选中条目重新预览并生成确认令牌…', 'Previewing the selection again and creating a confirmation token…')
+              : L('正在提交导入并等待 Host 结果（不会重复提交）…', 'Submitting the import and awaiting the Host result (never replayed automatically)…');
+        return h('div', { className: 'sh51-mi-loading', role: 'status', 'aria-live': 'polite' },
+          h(Sh51Spinner, { label: text, size: 16 }), h('span', { 'aria-hidden': 'true' }, text));
+      }
+
+      function previewPanel() {
+        const preview = state.preview;
+        if (!preview) return null;
+        const tiles = [
+          { key: 'total', tone: '', label: L('条目总数', 'Total items'), value: counts.total },
+          { key: 'new', tone: 'ok', label: L('可导入 new', 'New importable'), value: counts.new },
+          { key: 'duplicate', tone: 'muted', label: L('原样重复', 'Duplicate'), value: counts.duplicate },
+          { key: 'changed', tone: 'warn', label: L('同 ID 改文', 'Changed'), value: counts.changed },
+          { key: 'conflicting', tone: 'error', label: L('冲突', 'Conflicting'), value: counts.conflicting },
+          { key: 'invalid', tone: 'error', label: L('无效', 'Invalid'), value: counts.invalid },
+        ];
+        const facts = [
+          fact(L('来源文件', 'Source file'), state.fileName ? Sh51MiClip(state.fileName, 120) : '—'),
+          fact(L('大小', 'Size'), Sh51MiFormatBytes(state.fileSize)),
+          fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
+          fact(L('格式', 'Format'), preview.format || '—'),
+          fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('声明 / 收到', 'Declared / received'), `${preview.declaredTotal ?? '—'} / ${preview.received ?? items.length}`),
+          fact(L('完整性', 'Completeness'), completeText(preview.complete)),
+          fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || '—'),
+          fact(L('默认受众', 'Default audience'), audienceText),
+          fact(L('旧授权', 'Old grants'), authorizationText(preview.authorizationRestored)),
+          fact(L('问题 / 警告', 'Issues / warnings'), Array.isArray(preview.issues) ? String(preview.issues.length) : '—'),
+        ];
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.previewTitle },
+          h('div', { className: 'sh51-mi-subhead' },
+            h('h3', { id: ids.previewTitle, className: 'sh51-mi-subtitle' }, L('Host 预览（未写入）', 'Host preview (nothing written)')),
+            preview.format ? h(Sh51Badge, { tone: 'brand' }, String(preview.format)) : null),
+          h('div', { className: 'sh51-mi-counts' }, tiles.map((tile) => h('div', { key: tile.key, className: `sh51-mi-count${tile.tone ? ` sh51-mi-count--${tile.tone}` : ''}` },
+            h('span', { className: 'sh51-mi-count-n' }, cv(tile.value)),
+            h('span', { className: 'sh51-mi-count-l' }, tile.label)))),
+          h('dl', { className: 'sh51-mi-facts' }, facts),
+          h('p', { className: 'sh51-mi-copy' },
+            L('全部条目均由 Host 预览返回，本页不在本地解析或生成条目。相似建议仅提示、不合并；同 ID 改文不覆盖；重复、冲突、无效条目不可勾选。',
+              'Every item comes from the Host preview; this page neither parses nor synthesizes items locally. Similarity hints are never merged; changed same-ID items are not overwritten; duplicate, conflicting and invalid items cannot be selected.')),
+          previewItemsAll === 0
+            ? h('div', { style: { marginTop: '10px' } },
+              h(Sh51Empty, { icon: 'memory', title: L('这个副本没有条目', 'This copy contains no items'), copy: L('Host 预览返回 0 条；不能提交导入。', 'The Host preview returned 0 items; nothing can be submitted.') }))
+            : null);
+      }
+
+      function rowModel(item, index) {
+        const eligible = Sh51MiEligible(item);
+        const id = typeof item.externalId === 'string' ? item.externalId : '';
+        const status = typeof item.status === 'string' ? item.status : '';
+        const reason = Sh51MiReasonLabel(item.reason, lang);
+        const checked = eligible && typeof id === 'string' && state.selected.has(id);
+        const title = Sh51MiTitle(item, 96);
+        const text = Sh51MiSummary(item, 180);
+        const statusLabel = Sh51MiStatusLabel(status, lang);
+        const chips = [];
+        const suggestions = Array.isArray(item.suggestions) ? item.suggestions.slice(0, 3) : [];
+        for (const suggestion of suggestions) {
+          const sim = Number(suggestion?.similarity);
+          const memoryId = typeof suggestion?.memoryId === 'string' ? suggestion.memoryId : '';
+          chips.push({ tone: 'warn', text: L(`相似 ${Number.isFinite(sim) ? sim.toFixed(3) : '—'} · #${Sh51MiClip(memoryId, 14) || '?'}`, `Similar ${Number.isFinite(sim) ? sim.toFixed(3) : '—'} · #${Sh51MiClip(memoryId, 14) || '?'}`) });
+        }
+        if (suggestions.length > 0) chips.push({ tone: '', text: L('相似建议仅提示，不合并', 'Similarity hints only, never merged') });
+        if (Array.isArray(item.otherLibrarySameId) && item.otherLibrarySameId.length > 0) {
+          chips.push({ tone: '', text: L(`其他来源库同 ID：${Sh51MiClip(item.otherLibrarySameId.join(', '), 80)}（不同身份）`, `Same ID in other source libraries: ${Sh51MiClip(item.otherLibrarySameId.join(', '), 80)} (distinct identities)`) });
+        }
+        for (const code of Array.isArray(item.warnings) ? item.warnings.slice(0, 2) : []) {
+          chips.push({ tone: 'warn', text: `${Sh51MiIssueLabel(code, lang)} · ${code}` });
+        }
+        if (status === 'invalid') {
+          for (const code of Array.isArray(item.codes) ? item.codes.slice(0, 3) : []) {
+            chips.push({ tone: 'err', text: `${Sh51MiIssueLabel(code, lang)} · ${code}` });
+          }
+        }
+        const kind = typeof item.kind === 'string' && item.kind ? item.kind : '—';
+        const mapped = typeof item.mappedKind === 'string' && item.mappedKind ? item.mappedKind : '';
+        const kindText = mapped && mapped !== kind ? `${kind} → ${mapped}` : kind;
+        const checkboxAria = L(`选择条目 ${id || `#${item.index ?? index}`}：${title}（${statusLabel}${reason ? '，' + reason : ''}）`,
+          `Select item ${id || `#${item.index ?? index}`}: ${title} (${statusLabel}${reason ? ', ' + reason : ''})`);
+        return { item, index, eligible, id, status, title, text, statusLabel, reason, checked, chips, kindText, checkboxAria };
+      }
+
+      function chipsNode(chips, keyPrefix) {
+        if (!chips.length) return h('span', { className: 'sh51-muted' }, '—');
+        return h('div', { className: 'sh51-mi-hints' },
+          chips.map((chip, index) => h('span', { key: `${keyPrefix}-${index}`, className: `sh51-mi-chip${chip.tone ? ` sh51-mi-chip--${chip.tone}` : ''}` }, chip.text)));
+      }
+
+      function previewTable(rows) {
+        return h('div', { className: 'sh51-mi-tablewrap' },
+          h('table', { className: 'sh51-mi-table', 'aria-describedby': ids.previewTitle },
+            h('caption', { className: 'sh51-visually-hidden' },
+              L('Host 预览条目；仅 new 且可勾选的条目可以选中', 'Host preview items; only new selectable items can be chosen')),
+            h('thead', null, h('tr', null,
+              h('th', { scope: 'col', className: 'sh51-mi-th-check' }, h('span', { className: 'sh51-visually-hidden' }, L('选择', 'Select'))),
+              h('th', { scope: 'col' }, L('外部 ID', 'External ID')),
+              h('th', { scope: 'col' }, L('标题 / 内容摘要', 'Title / content summary')),
+              h('th', { scope: 'col' }, L('类型', 'Kind')),
+              h('th', { scope: 'col' }, L('受众', 'Audience')),
+              h('th', { scope: 'col' }, L('状态', 'Status')),
+              h('th', { scope: 'col' }, L('相似 / 重复提示', 'Similarity / duplicate hints')))),
+            h('tbody', null, rows.map((row) => h('tr', { key: `${row.index}-${row.id || 'none'}` },
+              h('td', { className: 'sh51-mi-td-check' },
+                h('input', {
+                  type: 'checkbox', className: 'sh51-mi-check', checked: row.checked, disabled: !row.eligible || locked || state.needsRepreview,
+                  'aria-label': row.checkboxAria,
+                  title: row.eligible ? '' : (row.reason || L('只有 new 且可勾选的条目可以选中', 'Only new selectable items can be chosen')),
+                  onChange: (event) => dispatch({ type: 'selection-toggle', id: row.id, checked: event.target.checked }),
+                })),
+              h('td', null, h('span', { className: 'sh51-mi-idtext' }, row.id ? Sh51MiClip(row.id, 80) : L('（无外部 ID）', '(no external id)'))),
+              h('td', null,
+                h('p', { className: 'sh51-mi-titletext' }, row.title),
+                row.text && row.text !== row.title ? h('p', { className: 'sh51-mi-summarytext' }, row.text) : null),
+              h('td', null, row.kindText),
+              h('td', null, audienceText),
+              h('td', null, h('div', { className: 'sh51-mi-status' },
+                h(Sh51Badge, { tone: Sh51MiStatusTone(row.status) }, row.statusLabel),
+                row.reason ? h('p', { className: 'sh51-mi-reason' }, row.reason) : null)),
+              h('td', null, chipsNode(row.chips, `t-${row.index}`)))))));
+      }
+
+      function previewCards(rows) {
+        return h('div', { className: 'sh51-mi-cards' },
+          rows.map((row) => h('article', { key: `${row.index}-${row.id || 'none'}`, className: 'sh51-mi-card' },
+            h('div', { className: 'sh51-mi-card-top' },
+              h('input', {
+                type: 'checkbox', className: 'sh51-mi-check', checked: row.checked, disabled: !row.eligible || locked || state.needsRepreview,
+                'aria-label': row.checkboxAria,
+                title: row.eligible ? '' : (row.reason || L('只有 new 且可勾选的条目可以选中', 'Only new selectable items can be chosen')),
+                onChange: (event) => dispatch({ type: 'selection-toggle', id: row.id, checked: event.target.checked }),
+              }),
+              h('div', { className: 'sh51-mi-card-main' },
+                h('div', { className: 'sh51-mi-card-idrow' },
+                  h('span', { className: 'sh51-mi-idtext' }, row.id ? Sh51MiClip(row.id, 80) : L('（无外部 ID）', '(no external id)')),
+                  h(Sh51Badge, { tone: Sh51MiStatusTone(row.status) }, row.statusLabel)),
+                h('p', { className: 'sh51-mi-card-title' }, row.title),
+                row.text && row.text !== row.title ? h('p', { className: 'sh51-mi-card-text' }, row.text) : null,
+                h('div', { className: 'sh51-mi-card-meta' },
+                  h(Sh51Badge, { tone: 'outline' }, `${L('类型', 'Kind')}: ${row.kindText}`),
+                  h(Sh51Badge, { tone: 'outline' }, `${L('受众', 'Audience')}: ${audienceText}`)),
+                row.reason ? h('p', { className: 'sh51-mi-reason' }, row.reason) : null,
+                chipsNode(row.chips, `c-${row.index}`))))));
+      }
+
+      function previewList() {
+        if (!state.preview) return null;
+        const rows = pg.items.map((item, index) => rowModel(item, pg.start + index));
+        if (previewItemsAll === 0) return null;
+        return h('div', null,
+          h('div', { className: 'sh51-mi-toolbar' },
+            h('div', { className: 'sh51-field' },
+              h('label', { className: 'sh51-label', htmlFor: ids.search }, L('筛选（外部 ID / 标题 / 文本 / 类型 / 状态码）', 'Filter (external ID / title / text / kind / status codes)')),
+              h('input', { id: ids.search, className: 'sh51-input', type: 'search', value: state.filters.query,
+                placeholder: L('例如：old-1、桂花、duplicate', 'For example: old-1, tea, duplicate'),
+                onChange: (event) => dispatch({ type: 'filters-changed', query: event.target.value }) })),
+            h('div', { className: 'sh51-field sh51-field--status' },
+              h('label', { className: 'sh51-label', htmlFor: ids.status }, L('状态筛选', 'Status filter')),
+              h('select', { id: ids.status, className: 'sh51-select', value: state.filters.status,
+                onChange: (event) => dispatch({ type: 'filters-changed', status: event.target.value }) },
+                h('option', { value: 'all' }, `${L('全部状态', 'All statuses')} (${items.length})`),
+                statusKeys.map((status) => h('option', { key: status, value: status }, `${Sh51MiStatusLabel(status, lang)} (${statusCounts[status] || 0})`)))),
+            (state.filters.query || state.filters.status !== 'all')
+              ? h(Sh51Button, { variant: 'quiet', size: 'sm', onClick: () => dispatch({ type: 'filters-changed', query: '', status: 'all' }) }, L('清除筛选', 'Clear filters'))
+              : null),
+          h('div', { className: 'sh51-mi-selbar' },
+            h('p', { className: 'sh51-mi-selcount', role: 'status', 'aria-live': 'polite' },
+              h('strong', null, L(`已选 ${selection.total} 条（仅 new）`, `${selection.total} selected (new only)`)),
+              h('span', null, ` · ${L(`筛选外已选 ${selection.outsideFilter} 条`, `${selection.outsideFilter} selected outside the current filter`)}`)),
+            h('div', { className: 'sh51-row' },
+              h(Sh51Button, { size: 'sm', disabled: locked || state.needsRepreview || pageEligible.length === 0 || pageEligible.every((id) => state.selected.has(id)),
+                onClick: () => dispatch({ type: 'selection-add', ids: pageEligible }) },
+                L(`本页全选（${pageEligible.length}）`, `Select this page (${pageEligible.length})`)),
+              h(Sh51Button, { size: 'sm', disabled: locked || pageSelected.length === 0,
+                onClick: () => dispatch({ type: 'selection-remove', ids: pageSelected }) }, L('取消本页', 'Unselect this page')),
+              h(Sh51Button, { size: 'sm', disabled: locked || state.needsRepreview || filteredEligible.length === 0 || filteredEligible.every((id) => state.selected.has(id)),
+                onClick: () => dispatch({ type: 'selection-add', ids: filteredEligible }) },
+                L(`全部匹配选中（${filteredEligible.length}）`, `Select all matching (${filteredEligible.length})`)),
+              h(Sh51Button, { size: 'sm', variant: 'quiet', disabled: locked || (state.selected.size === 0 && !state.confirm),
+                onClick: () => dispatch({ type: 'selection-clear' }) }, L('清空选择', 'Clear selection')))),
+          selection.total > 0 && selectedImportableNow === 0
+            ? h(Sh51Note, { tone: 'warn', icon: 'alert' }, L('已选 ID 在当前预览中都不是 new 且可勾选的条目；请清空后重新选择。', 'None of the selected IDs are new and selectable in the current preview; clear and choose again.'))
+            : null,
+          counts.new === 0
+            ? h('div', { style: { marginBottom: '10px' } },
+              h(Sh51Note, { tone: 'warn', icon: 'alert' }, L('此预览没有可导入的 new 条目：重复、改文、冲突、无效条目都不能提交；如需导入请更换副本或来源库。', 'This preview has no importable new items: duplicate, changed, conflicting and invalid items cannot be submitted; use another copy or source library if needed.')))
+            : null,
+          filtered.length === 0
+            ? h(Sh51Empty, { icon: 'filter', title: L('当前筛选没有匹配条目', 'No items match the current filter'),
+              copy: L(`共 ${items.length} 条，当前筛选为 0 条。清空或调整筛选后继续；已选 ${selection.total} 条（筛选外 ${selection.outsideFilter} 条）。`,
+                `${items.length} items in total, 0 match the current filter. Clear or adjust the filter; ${selection.total} selected (${selection.outsideFilter} outside the filter).`) },
+              h('div', { style: { marginTop: '10px' } },
+                h(Sh51Button, { size: 'sm', onClick: () => dispatch({ type: 'filters-changed', query: '', status: 'all' }) }, L('清除筛选', 'Clear filters'))))
+            : h('div', null, previewTable(rows), previewCards(rows)),
+          h('nav', { className: 'sh51-mi-pager', 'aria-label': L('预览分页', 'Preview pagination') },
+            h('p', { className: 'sh51-mi-pageinfo', role: 'status' },
+              L(`共 ${pg.total} 条 · 第 ${pg.page} / ${pg.pageCount} 页 · 每页 ${pg.pageSize} 条（前端分页，不是服务端限流）`,
+                `${pg.total} items · page ${pg.page} / ${pg.pageCount} · ${pg.pageSize} per page (front-end paging only, not server throttling)`)),
+            h('div', { className: 'sh51-mi-pagebtns' },
+              h(Sh51Button, { size: 'sm', icon: 'chevron-left', disabled: pg.page <= 1,
+                onClick: () => dispatch({ type: 'page-changed', page: Math.max(1, pg.page - 1) }) }, L('上一页', 'Previous')),
+              h(Sh51Button, { size: 'sm', disabled: pg.pageCount === 0 || pg.page >= pg.pageCount,
+                onClick: () => dispatch({ type: 'page-changed', page: pg.page + 1 }) },
+                L('下一页', 'Next'), h(Sh51Icon, { name: 'chevron-right', size: 14 })))),
+          h('p', { className: 'sh51-mi-copy' },
+            L('选择跨页保留（按稳定 externalId 的 Set）；切换来源库、切换文件、重新预览或作用域/当前查看对象变化时清空并提示。',
+              'Selection is kept across pages (a Set keyed by stable externalId); it is cleared with a notice when the source library, file, preview or scope/current view changes.')),
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, {
+              variant: 'primary', icon: 'upload',
+              disabled: locked || !state.preview || state.selected.size === 0 || selectedImportableNow === 0 || Boolean(state.confirm) || state.needsRepreview || !state.raw,
+              onClick: () => void prepareImport(),
+            }, L(`预览/导入选中（${selection.total} 条）`, `Preview / import selected (${selection.total})`)),
+            state.confirm
+              ? h('span', { className: 'sh51-help' }, L('已生成确认预览，请在下方核对确认或返回修改选择。', 'A confirmation preview is waiting below; review and confirm or go back to change the selection.'))
+              : h('span', { className: 'sh51-help' },
+                state.needsRepreview ? L('上次导入结果未知：需先重新预览确认状态后才能再次提交。', 'The previous import result is unknown: preview again before any further submit.')
+                  : selection.total === 0 ? L('零选中禁止提交：请先勾选 new 条目。', 'An empty selection cannot be submitted: select new items first.')
+                    : L(`将请求一次新的 Host 预览并生成确认令牌；尚未写入。`, 'This requests a fresh Host preview and a confirmation token; nothing is written yet.'))));
+      }
+
+      function confirmPanel() {
+        const conf = state.confirm;
+        if (!conf) return null;
+        const preview = conf.preview || {};
+        const freshItems = Sh51MiItems(preview);
+        const selectedSet = new Set(Array.isArray(conf.selectedIds) ? conf.selectedIds : []);
+        const importableItems = freshItems.filter((item) => selectedSet.has(item.externalId) && Sh51MiEligible(item));
+        const droppedItems = freshItems.filter((item) => selectedSet.has(item.externalId) && !Sh51MiEligible(item));
+        const freshIds = new Set(freshItems.map((item) => item.externalId).filter((id) => typeof id === 'string'));
+        const missingIds = (Array.isArray(conf.selectedIds) ? conf.selectedIds : []).filter((id) => !freshIds.has(id));
+        const importableCount = Array.isArray(conf.importableIds) ? conf.importableIds.length : importableItems.length;
+        const expiresAt = Number(preview.expiresAtUtcMs);
+        const expired = Number.isFinite(expiresAt) && nowMs > expiresAt;
+        const primary = conf.primaryCounts && typeof conf.primaryCounts === 'object' ? conf.primaryCounts : {};
+        const facts = [
+          fact(L('来源文件', 'Source file'), conf.fileName ? Sh51MiClip(conf.fileName, 120) : '—'),
+          fact(L('大小', 'Size'), Sh51MiFormatBytes(conf.fileSize)),
+          fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
+          fact(L('格式', 'Format'), preview.format || '—'),
+          fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || conf.workspaceId || '—'),
+          fact(L('默认受众', 'Default audience'), Array.isArray(preview.target?.audience) && preview.target.audience.length ? preview.target.audience.join(', ') : '—'),
+          fact(L('旧授权', 'Old grants'), authorizationText(conf.authorizationRestored)),
+          fact(L('已有状态（主预览）', 'Existing statuses (first preview)'),
+            `${L('重复', 'Duplicate')} ${cv(primary.duplicate)} · ${L('改文', 'Changed')} ${cv(primary.changed)} · ${L('冲突', 'Conflicting')} ${cv(primary.conflicting)} · ${L('无效', 'Invalid')} ${cv(primary.invalid)}`),
+          fact(L('相似建议', 'Similarity hints'), L(`${cv(conf.similarCount)} 条有建议（仅提示，不合并）`, `${cv(conf.similarCount)} item(s) have hints (hints only, never merged)`)),
+          fact(L('预览有效期至', 'Preview valid until'), Sh51MiFormatTime(expiresAt)),
+        ];
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-confirm', 'aria-labelledby': ids.confirmTitle },
+          h('div', { className: 'sh51-mi-subhead' },
+            h('h3', { id: ids.confirmTitle, className: 'sh51-mi-subtitle' }, L('确认导入（先核对，尚未写入）', 'Confirm import (review first; nothing written yet)')),
+            h(Sh51Badge, { tone: expired ? 'warn' : 'brand', icon: expired ? 'alert' : 'shield' },
+              expired ? L('预览已过期', 'Preview expired') : L('等待确认', 'Awaiting confirmation'))),
+          h('dl', { className: 'sh51-mi-facts' }, facts),
+          h('p', { className: 'sh51-mi-copy' },
+            L('处理规则：只导入新预览中仍为 new 且可勾选的条目；原样重复、同 ID 改文、冲突、无效与本次未选中的条目都不导入、不合并、不覆盖。相似建议仅提示，不合并。默认按 Host 预览的 target.audience 归属（本页不传受众，Host 默认 owner）；不写 ownerId、不恢复旧授权（旧授权保持 inactive）；未认领不向任何个体/鱼开放。',
+              'Rules: only items still new and selectable in the fresh preview are imported; duplicate, changed, conflicting, invalid and unselected items are not imported, merged or overwritten. Similarity hints never merge. Ownership follows the Host preview target.audience (this page sends no audience; the Host default is owner); no ownerId is written and old grants are never restored (they stay inactive); nothing is opened to any individual or fish before a separate claim.')),
+          h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' },
+            L(`本轮已选 ${selectedSet.size} 条；新预览中可导入 ${importableCount} 条（以 Host 的 counts.selected 与 items 为准）。`,
+              `${selectedSet.size} selected; ${importableCount} importable in the fresh preview (per Host counts.selected and items).`)),
+          droppedItems.length > 0
+            ? h('div', { style: { marginTop: '8px' } },
+              h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`以下 ${droppedItems.length} 条已不再是可导入的 new 条目（不会写入）：`, `These ${droppedItems.length} selected item(s) are no longer importable new items (none will be written):`)),
+              h('ul', { className: 'sh51-mi-errorissues' }, droppedItems.slice(0, 10).map((item) => h('li', { key: `drop-${item.index}-${item.externalId || 'none'}` },
+                `${Sh51MiClip(item.externalId || L('（无外部 ID）', '(no external id)'), 60)} · ${Sh51MiStatusLabel(item.status, lang)}${Sh51MiReasonLabel(item.reason, lang) ? ` · ${Sh51MiReasonLabel(item.reason, lang)}` : ''}`))),
+              droppedItems.length > 10 ? h('p', { className: 'sh51-mi-copy' }, L('仅显示前 10 条不可导入项。', 'Only the first 10 non-importable items are shown.')) : null)
+            : null,
+          missingIds.length > 0
+            ? h('p', { className: 'sh51-mi-copy' }, L(`注意：${missingIds.length} 个已选 ID 未出现在新预览中（不会写入）。请返回修改选择后重新预览。`, `Note: ${missingIds.length} selected ID(s) are absent from the fresh preview (none will be written). Go back, adjust and preview again.`))
+            : null,
+          importableItems.length > 0
+            ? h('div', { style: { marginTop: '8px' } },
+              h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`将导入的条目（前 ${Math.min(importableItems.length, 50)} / ${importableItems.length} 条）`, `Items to import (first ${Math.min(importableItems.length, 50)} of ${importableItems.length})`)),
+              h('ul', { className: 'sh51-mi-selectedlist', 'aria-label': L('将导入的条目', 'Items to import') },
+                importableItems.slice(0, 50).map((item) => h('li', { key: `keep-${item.index}-${item.externalId}`, className: 'sh51-mi-selecteditem' },
+                  h('code', null, Sh51MiClip(item.externalId, 60)),
+                  h('span', { className: 'sh51-strong' }, Sh51MiTitle(item, 80)),
+                  h('span', { className: 'sh51-muted' }, `${typeof item.kind === 'string' && item.kind ? item.kind : '—'} · ${Sh51MiStatusLabel(item.status, lang)}`)))),
+              importableItems.length > 50 ? h('p', { className: 'sh51-mi-copy' }, L(`其余 ${importableItems.length - 50} 条未逐条列出；导入数量与结果以 Host 返回为准。`, `The remaining ${importableItems.length - 50} item(s) are not listed; counts and results come from the Host.`)) : null)
+            : null,
+          expired
+            ? h('div', { style: { marginTop: '10px' } },
+              h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('预览已过期：确认按钮已禁用。请返回修改选择后重新预览；不会重放旧确认令牌。', 'The preview expired: confirming is disabled. Go back and preview again; the old confirmation token is never replayed.')))
+            : null,
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, { variant: 'primary', icon: 'check', disabled: locked || expired || importableCount === 0,
+              onClick: () => void confirmApply() },
+            busy === 'apply' ? L('正在导入并回读…', 'Importing and reading back…') : L(`确认导入 ${importableCount} 条`, `Confirm import of ${importableCount} item(s)`)),
+            h(Sh51Button, { variant: 'quiet', disabled: locked, onClick: () => dispatch({ type: 'confirm-cancel' }) },
+              L('返回修改选择（不写入）', 'Back to selection (write nothing)'))),
+          h('p', { className: 'sh51-mi-copy' },
+            L('仅点击“确认导入”会调用 h.legacyApply，并携带 previewId、confirmationToken、rawText 与 confirm:true；双击/在途请求会被忽略，结果未知时不会自动重放。',
+              'Only “Confirm import” calls h.legacyApply, with previewId, confirmationToken, rawText and confirm:true; double-clicks/in-flight requests are ignored and an unknown outcome is never replayed.')));
+      }
+
+      function resultPanel() {
+        const result = state.lastResult;
+        if (!result) return null;
+        const readback = result.readback;
+        let readbackNode = null;
+        if (!readback) {
+          readbackNode = h('p', { className: 'sh51-mi-loading', role: 'status' },
+            h(Sh51Spinner, { label: L('正在回读导入批次…', 'Reading back import batches…'), size: 14 }),
+            h('span', { 'aria-hidden': 'true' }, L('正在回读导入批次…', 'Reading back import batches…')));
+        } else if (!readback.ok) {
+          readbackNode = h('div', { style: { marginTop: '8px' } },
+            h(Sh51Note, { tone: 'warn', icon: 'alert' },
+              h('div', null,
+                h('p', { className: 'sh51-mi-note-title' }, L('批次回读失败（导入结果仍以 Host 返回为准）', 'Batch readback failed (the Host apply result still stands)')),
+                errorBlock(readback.error || { code: 'h-legacy-batches-failed', source: 'host' }))));
+        } else if (readback.found) {
+          const batch = readback.batch || {};
+          readbackNode = h('div', { style: { marginTop: '8px' } },
+            h(Sh51Note, { tone: 'ok', icon: 'check', role: 'status' },
+              L(`批次回读：已找到 ${result.batchId}（状态 ${batch.status || '—'} · 导入 ${cv(batch.importedCount)} · 跳过 ${cv(batch.skippedCount)} · appliedAt ${Sh51MiFormatIso(batch.appliedAt)}）。`,
+                `Batch readback: found ${result.batchId} (status ${batch.status || '—'} · imported ${cv(batch.importedCount)} · skipped ${cv(batch.skippedCount)} · appliedAt ${Sh51MiFormatIso(batch.appliedAt)}).`)));
+        } else {
+          readbackNode = h('div', { style: { marginTop: '8px' } },
+            h(Sh51Note, { tone: 'warn', icon: 'alert', role: 'status' },
+              L('批次回读暂未找到该批次（Host 可能仍在写入索引）；结果以 Host 返回为准，请稍后“回读批次”核对。',
+                'The batch was not found in the readback yet (the Host may still be updating); the Host result stands — reload batches later to verify.')));
+        }
+        const hostCounts = result.counts && typeof result.counts === 'object'
+          ? `${L('选中', 'selected')} ${cv(result.counts.selected)} · ${L('有效', 'valid')} ${cv(result.counts.valid)} · ${L('总数', 'total')} ${cv(result.counts.total)}`
+          : '—';
+        const facts = [
+          fact(L('批次 ID', 'Batch ID'), result.batchId),
+          fact(L('导入', 'Imported'), cv(result.imported)),
+          fact(L('跳过', 'Skipped'), cv(result.skipped)),
+          fact(L('索引清理', 'Index cleanup'), result.indexCleanup || '—'),
+          fact(L('来源库', 'Source library'), result.sourceLibraryId || '—'),
+          fact(L('来源文件', 'Source file'), result.fileName ? Sh51MiClip(result.fileName, 120) : '—'),
+          fact(L('本次选中', 'Selected this round'), cv(result.selectedCount)),
+          fact(L('Host 计数', 'Host counts'), hostCounts),
+          fact(L('目标工作区', 'Target workspace'), result.target?.workspaceId || '—'),
+          fact(L('默认受众', 'Default audience'), Array.isArray(result.audience) && result.audience.length ? result.audience.join(', ') : '—'),
+          fact(L('旧授权', 'Old grants'), authorizationText(result.authorizationRestored)),
+          fact(L('完成时间', 'Completed at'), Sh51MiFormatTime(result.appliedAt)),
+          fact(L('适配器', 'Adapter'), result.adapterId || '—'),
+        ];
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-result', 'aria-labelledby': ids.resultTitle },
+          h('div', { className: 'sh51-mi-subhead' },
+            h('h3', { id: ids.resultTitle, className: 'sh51-mi-subtitle' }, L('导入完成（Host 返回的真实结果）', 'Import complete (real Host result)')),
+            h(Sh51Badge, { tone: 'ok', icon: 'check' }, L('已提交一次', 'Submitted once'))),
+          h('p', { className: 'sh51-mi-result-lead', role: 'status' },
+            L(`Host 返回 ok；导入 ${cv(result.imported)} 条、跳过 ${cv(result.skipped)} 条，批次 ${result.batchId}。本页没有再次提交。`,
+              `Host returned ok; imported ${cv(result.imported)}, skipped ${cv(result.skipped)}, batch ${result.batchId}. This page did not submit again.`)),
+          h('dl', { className: 'sh51-mi-facts' }, facts),
+          readbackNode,
+          h('p', { className: 'sh51-mi-copy' },
+            L('后续：撤销批次、查看 H 条目与旧资料认领（legacyClaim）请走旧 H 面板或其入口；认领是独立流程，不授予权限。本页不写 ownerId、不恢复旧授权；旧授权保持 inactive，未认领不向鱼开放。',
+              'Next: use the legacy H panel or its entry points for batch undo, H entries and legacy claims (legacyClaim); a claim is a separate flow that grants no permissions. This page writes no ownerId and restores no old grants; they stay inactive and nothing is opened to fish before a claim.')));
+      }
+
+      function unknownReadbackPanel() {
+        if (!state.needsRepreview) return null;
+        const info = state.unknownReadback;
+        if (!info) {
+          return h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
+            h('p', { className: 'sh51-mi-loading' },
+              h(Sh51Spinner, { label: L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'), size: 14 }),
+              h('span', { 'aria-hidden': 'true' }, L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'))));
+        }
+        const lines = [];
+        if (!info.ok) {
+          lines.push(L(`批次回读失败：${info.error?.code || 'h-legacy-batches-failed'}。无法据此判断本次是否写入；请不要立即重复提交，先重新预览确认当前状态。`,
+            `Batch readback failed: ${info.error?.code || 'h-legacy-batches-failed'}. This cannot tell whether the import was written; do not resubmit; preview again to confirm the current state.`));
+          if (info.error?.message) lines.push(info.error.message);
+        } else if (info.baselineReady) {
+          if (Array.isArray(info.matches) && info.matches.length > 0) {
+            lines.push(L('回读发现自生成确认预览以来新增的匹配批次（可能是本次提交；请以批次与 H 列表核对）：',
+              'Readback found matching batch(es) created since the confirmation preview (possibly this submit; verify against the batch and H list):'));
+            for (const batch of info.matches.slice(0, 5)) {
+              lines.push(`${batch.id} · ${batch.status || '—'} · ${L('导入', 'imported')} ${cv(batch.importedCount)} · ${L('跳过', 'skipped')} ${cv(batch.skippedCount)} · ${Sh51MiFormatIso(batch.createdAt)}`);
+            }
+          } else {
+            lines.push(L('自生成确认预览以来没有发现匹配的新批次。本次提交可能未写入、仍在处理，或未产生可匹配的批次；请不要立即重复提交，先重新预览确认当前状态。',
+              'No matching new batch was found since the confirmation preview. This submit may not have been written, may still be processing, or may not have produced a match; do not resubmit; preview again to confirm the current state.'));
+          }
+        } else {
+          const matches = Array.isArray(info.digestMatches) ? info.digestMatches : [];
+          lines.push(L('生成确认预览时没有可用的批次基线，回读只能按摘要/来源匹配，无法判定是否本次新增：',
+            'No usable batch baseline existed when the confirmation preview was created; readback can only match by digest/source and cannot tell whether a batch is new:'));
+          if (matches.length === 0) lines.push(L('未发现摘要匹配的批次。', 'No batch with a matching digest was found.'));
+          for (const batch of matches.slice(0, 5)) {
+            lines.push(`${batch.id} · ${batch.status || '—'} · ${L('导入', 'imported')} ${cv(batch.importedCount)} · ${Sh51MiFormatIso(batch.createdAt)}`);
+          }
+        }
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果未知：批次回读', 'Import result unknown: batch readback') },
+          h(Sh51Note, { tone: 'warn', icon: 'alert', role: 'status' },
+            h('div', null,
+              h('p', { className: 'sh51-mi-note-title' }, L('导入结果未知：已回读批次，未重复提交', 'Import result unknown: batches read back, nothing resubmitted')),
+              h('ul', { className: 'sh51-mi-bullets' }, lines.map((line, index) => h('li', { key: index }, line))))),
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, { variant: 'primary', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
+              L('重新预览以核对状态（清空选择）', 'Preview again to verify (clears selection)')),
+            h(Sh51Button, { variant: 'quiet', icon: 'refresh', disabled: !scope || !canCall || Boolean(busy) || batches.loading,
+              onClick: handleReloadBatches }, L('回读批次', 'Reload batches'))));
+      }
+
+      function batchesPanel() {
+        const highlight = new Set();
+        if (state.lastResult && state.lastResult.batchId) highlight.add(state.lastResult.batchId);
+        if (state.unknownReadback && Array.isArray(state.unknownReadback.matches)) {
+          for (const batch of state.unknownReadback.matches) if (batch && batch.id) highlight.add(batch.id);
+        }
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.batchesTitle },
+          h('div', { className: 'sh51-mi-subhead' },
+            h('h3', { id: ids.batchesTitle, className: 'sh51-mi-subtitle' }, L('导入批次（只读回读）', 'Import batches (read-only readback)')),
+            h(Sh51Button, { size: 'sm', variant: 'quiet', icon: 'refresh', disabled: !scope || !canCall || Boolean(busy) || batches.loading,
+              onClick: handleReloadBatches }, batches.loading ? L('读取中…', 'Loading…') : L('回读批次', 'Reload batches'))),
+          batches.error ? errorBlock(batches.error) : null,
+          batches.items.length === 0
+            ? h('p', { className: 'sh51-mi-copy' }, batches.loading
+              ? L('正在读取批次…', 'Loading batches…')
+              : L('当前工作区暂无导入批次。', 'No import batches in this workspace yet.'))
+            : h('ul', { className: 'sh51-mi-batchlist' }, batches.items.map((batch, index) => {
+              const batchId = typeof batch?.id === 'string' ? batch.id : '';
+              const audience = Array.isArray(batch?.targetAudience) && batch.targetAudience.length ? batch.targetAudience.join(', ') : '—';
+              return h('li', { key: batchId || `batch-${index}`, className: 'sh51-mi-batch' },
+                h('div', { className: 'sh51-mi-batch-top' },
+                  h('code', { className: 'sh51-mi-batchid' }, batchId || '—'),
+                  h(Sh51Badge, { tone: Sh51MiBatchTone(batch?.status) }, typeof batch?.status === 'string' && batch.status ? batch.status : '—'),
+                  highlight.has(batchId) ? h(Sh51Badge, { tone: 'brand', icon: 'check' }, L('本次 / 回读匹配', 'This import / readback match')) : null),
+                h('p', { className: 'sh51-mi-batchline' },
+                  `${L('来源', 'Source')}: ${batch?.sourceLibraryId || '—'} · ${L('导入', 'Imported')} ${cv(batch?.importedCount)} · ${L('跳过', 'Skipped')} ${cv(batch?.skippedCount)} · ${L('受众', 'Audience')} ${audience}`),
+                h('p', { className: 'sh51-mi-batchline' },
+                  `${L('适配器', 'Adapter')}: ${batch?.adapterId || '—'} · ${L('策略', 'Policy')} ${batch?.policyVersion ?? '—'} · ${L('摘要', 'Digest')} ${digestText(batch?.fileDigest)}`),
+                h('p', { className: 'sh51-mi-batchline' },
+                  `${L('创建', 'Created')} ${Sh51MiFormatIso(batch?.createdAt)} · ${L('应用', 'Applied')} ${Sh51MiFormatIso(batch?.appliedAt)} · ${L('撤销', 'Undone')} ${Sh51MiFormatIso(batch?.undoneAt)}`));
+            })),
+          h('p', { className: 'sh51-mi-copy' },
+            L('只读回读。批次撤销、H 整库恢复/隔离恢复、旧资料认领（legacyClaim）与故障接管不在此页；它们保留旧流程，本页不调用。',
+              'Read-only readback. Batch undo, whole-H/isolated restore, legacy claims (legacyClaim) and takeover are not on this page; they keep their legacy flows and this page does not call them.')));
+      }
+
+      const largeMiB = Math.round(SH51_MI_LARGE_FILE_BYTES / (1024 * 1024));
+
+      return h('section', {
+        className: 'sh51-mi', id: idBase, 'aria-label': L('导入旧记忆副本', 'Import a legacy memory copy'),
+        'aria-busy': busy ? 'true' : undefined,
+      },
+      h('style', null, SH51_MI_STYLE),
+      h(Sh51SectionHead, {
+        title: L('导入旧记忆副本', 'Import a legacy memory copy'),
+        sub: L('仅旧 dsh-memory-engine JSON 副本：先由 Host 预览，再选择 new 条目并生成确认预览，最后由 Host 写入 H。前端分页不等于服务端限流。',
+          'Only a legacy dsh-memory-engine JSON copy: the Host previews first, new items are selected and re-previewed for confirmation, then the Host writes to H. Front-end paging is not server throttling.'),
+      }),
+      !scope ? h(Sh51Note, { tone: 'warn', icon: 'lock' },
+        L('当前没有可信的 Host 工作区作用域（需要 data.diaryContext 的 workspaceId 与 sessionId）。读取与提交已禁用；请先在旧 H 页面确认当前工作区与会话。',
+          'No trusted Host workspace scope is available (data.diaryContext needs workspaceId and sessionId). Reading and submission are disabled; confirm the current workspace and session in the legacy H page first.')) : null,
+      h(Sh51Note, { tone: 'info', icon: 'info' },
+        h('div', null,
+          h('p', { className: 'sh51-mi-note-title' }, L('本页只做旧 dsh-memory-engine JSON 副本导入', 'This page only imports a legacy dsh-memory-engine JSON copy')),
+          h('ul', { className: 'sh51-mi-bullets' },
+            h('li', null, L('旧资料认领（legacyClaim）是独立流程：本页不认领、不授予任何个体或鱼权限；导入记录未认领前不向鱼开放。',
+              'Legacy claim (legacyClaim) is a separate flow: this page does not claim records or grant access to any individual or fish; imported records stay closed to fish until claimed elsewhere.')),
+            h('li', null, L('H 整库导出/隔离恢复、批次撤销、J 知识库、档案与故障接管保留旧流程，本页不提供入口或调用。',
+              'Whole-H export/isolated restore, batch undo, J knowledge, archives and takeover stay in the legacy flows; this page neither offers nor calls them.')),
+            h('li', null, L('导入只使用 Host 的 h.legacyPreview 与 h.legacyApply；不写 ownerId，不继承/恢复旧授权（旧授权保持 inactive）。',
+              'Import uses only the Host’s h.legacyPreview and h.legacyApply; it writes no ownerId and never inherits/restores old authorizations (old grants stay inactive).'))))),
+      busyLine(),
+      errorBlock(state.error),
+      renderNotice(),
+      unknownReadbackPanel(),
+      h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.inputTitle },
+        h('div', { className: 'sh51-mi-subhead' },
+          h('h3', { id: ids.inputTitle, className: 'sh51-mi-subtitle' }, L('选择来源文件', 'Choose the source file')),
+          h(Sh51Badge, { tone: 'outline', icon: 'lock' }, L('本地文件 · UTF-8', 'Local file · UTF-8'))),
+        h('div', { className: 'sh51-mi-grid' },
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: ids.file }, L('旧 dsh-memory-engine JSON 副本文件', 'Legacy dsh-memory-engine JSON copy file')),
+            h('input', {
+              id: ids.file, className: 'sh51-input sh51-mi-fileinput', type: 'file', accept: 'application/json',
+              disabled: locked, 'aria-describedby': ids.fileHelp, onChange: handleFileChange,
+            }),
+            h('p', { className: 'sh51-help', id: ids.fileHelp },
+              L('只在本机读取，不上传到外部网络；再由本地 Host 预览。空文件、坏 JSON、格式不符与重复外部 ID 会显示真实错误或逐项状态。',
+                'Read locally, never uploaded to an external network; then previewed by the local Host. Empty files, bad JSON, unrecognized formats and duplicate external IDs surface real errors or per-item statuses.'))),
+          h('div', { className: 'sh51-field' },
+            h('label', { className: 'sh51-label', htmlFor: ids.source }, L('来源库标识（区分不同旧库）', 'Source library ID (separates legacy libraries)')),
+            h('input', {
+              id: ids.source, className: 'sh51-input', type: 'text', value: state.sourceInput, maxLength: 160,
+              disabled: !scope || Boolean(busy), placeholder: SH51_MI_DEFAULT_SOURCE,
+              'aria-describedby': ids.sourceHelp, onChange: handleSourceChange,
+            }),
+            h('p', { className: 'sh51-help', id: ids.sourceHelp },
+              L('默认 dsh-memory-engine；同一个外部 ID 在不同来源库中视为不同身份。来源库变化会清空旧预览与选择。',
+                'Defaults to dsh-memory-engine; the same external ID in another source library is a distinct identity. Changing it clears the previous preview and selection.')))),
+        h('p', { className: 'sh51-mi-current' },
+          state.fileName
+            ? L(`当前输入：${Sh51MiClip(state.fileName, 120)} · ${Sh51MiFormatBytes(state.fileSize)} · ${state.raw.length} 个字符${state.preview ? '' : '（尚无可用预览）'}`,
+              `Current input: ${Sh51MiClip(state.fileName, 120)} · ${Sh51MiFormatBytes(state.fileSize)} · ${state.raw.length} characters${state.preview ? '' : ' (no usable preview yet)'}`)
+            : L('当前输入：尚未读取文件', 'Current input: no file read yet')),
+        state.fileSize > SH51_MI_LARGE_FILE_BYTES
+          ? h('div', { style: { marginTop: '10px' } },
+            h(Sh51Note, { tone: 'warn', icon: 'alert' },
+              L(`文件较大（超过 ${largeMiB} MiB）：Host 预览会一次返回全部 items，浏览器端只做分页显示；大样本可能耗时较长。若请求超时导致导入结果未知，请先回读批次并重新预览核对，不要立即重复提交。`,
+                `This file is large (over ${largeMiB} MiB): the Host preview returns all items at once and the browser only pages them. Large samples may take a while. If a timeout leaves the import outcome unknown, read batches back and preview again to verify; do not resubmit.`)))
+          : null,
+        h('div', { className: 'sh51-mi-actions' },
+          h(Sh51Button, { size: 'sm', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
+            L('重新预览文件（清空选择）', 'Preview the file again (clears selection)')),
+          h('span', { className: 'sh51-help' },
+            L('预览不写入；此按钮会丢弃当前预览与选择。', 'Previewing writes nothing; this button discards the current preview and selection.')))),
+      previewPanel(),
+      previewList(),
+      confirmPanel(),
+      resultPanel(),
+      batchesPanel());
+    }
+    /* Soulheart 5.1.0 control centre — shell, routing, legacy page mapping and accessibility. */
+    class Sh51SectionBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      componentDidCatch(error, info) {
+        try { console.warn('soulheart.control_center.section_error', { section: this.props.label || 'section', componentStack: String(info?.componentStack || '').slice(0, 320) }); } catch { /* logging is best-effort */ }
+      }
+      render() {
+        if (!this.state.error) return this.props.children;
+        const zh = this.props.lang === 'zh';
+        return h('section', { className: 'sh51-page', role: 'alert' },
+          h('div', { className: 'sh51-note sh51-note--error' },
+            h(Sh51Icon, { name: 'alert', size: 16 }),
+            h('div', null,
+              h('div', { className: 'sh51-strong' }, zh ? '这块内容渲染失败' : 'This section failed to render'),
+              h('p', { className: 'sh51-body-copy', style: { marginTop: 4 } }, zh
+                ? `原因：${sh51ErrorText(this.state.error, 'render-error')}。顶栏和其他入口仍可用；不会自动重装、重置或写入数据。`
+                : `Reason: ${sh51ErrorText(this.state.error, 'render-error')}. The top bar and other entries remain available; nothing is reinstalled, reset or written automatically.`)),
+            h(Sh51Button, { variant: 'ghost', size: 'sm', onClick: () => this.setState({ error: null }) }, zh ? '重试' : 'Retry')));
+      }
+    }
+    function Sh51CrumbBar({ items = [], onBack = null, backLabel = '' }) {
+      return h('div', { className: 'sh51-row', style: { marginBottom: 10, gap: 6 } },
+        typeof onBack === 'function' ? h(Sh51Button, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: onBack }, backLabel) : null,
+        h('nav', { 'aria-label': backLabel || 'breadcrumbs' },
+          h('div', { className: 'sh51-crumbs', style: { margin: 0 } },
+            ...items.map((item, index) => h(React.Fragment, { key: `${item.label}:${index}` },
+              index > 0 ? h('span', { className: 'sh51-crumb-sep', 'aria-hidden': 'true' }, '/') : null,
+              item.current || typeof item.onClick !== 'function'
+                ? h('span', { className: `sh51-crumb ${item.current ? 'current' : ''}`, 'aria-current': item.current ? 'page' : undefined }, item.label)
+                : h('button', { type: 'button', className: 'sh51-crumb', onClick: item.onClick }, item.label))))));
+    }
+    function Sh51Page({ title, lead = '', actions = null, crumbs = [], onBack = null, backLabel = '', hiddenTitle = false, children }) {
+      return h('section', { className: 'sh51-page', 'aria-labelledby': 'sh51-page-title' },
+        (onBack || crumbs.length > 0) ? h(Sh51CrumbBar, { items: crumbs, onBack, backLabel }) : null,
+        h('div', { className: 'sh51-page-head' },
+          h('div', { className: 'sh51-page-head-main' },
+            h('h1', { id: 'sh51-page-title', className: `sh51-page-title ${hiddenTitle ? 'sh51-visually-hidden' : ''}`.trim(), tabIndex: -1 }, title),
+            lead ? h('p', { className: 'sh51-page-lead' }, lead) : null),
+          actions ? h('div', { className: 'sh51-page-actions' }, actions) : null),
+        children);
+    }
+    function Sh51SearchOverlay({ open, onClose, onChoose, items, lang, t }) {
+      const L = sh51Lang(lang);
+      const [query, setQuery] = React.useState('');
+      const [active, setActive] = React.useState(0);
+      const inputRef = React.useRef(null);
+      const boxRef = React.useRef(null);
+      const restoreRef = React.useRef(null);
+      const listId = React.useId();
+      const optionId = (index) => `${listId}-opt-${index}`;
+      const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const results = React.useMemo(() => {
+        if (tokens.length === 0) return items.filter((item) => item.common);
+        return items.filter((item) => tokens.every((token) => item.search.includes(token)));
+      }, [items, query]);
+      React.useEffect(() => {
+        if (!open) return undefined;
+        restoreRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+        setQuery(''); setActive(0);
+        const timer = setTimeout(() => { if (inputRef.current) inputRef.current.focus(); }, 0);
+        return () => {
+          clearTimeout(timer);
+          const restore = restoreRef.current;
+          if (restore && typeof restore.focus === 'function' && document.contains(restore)) { try { restore.focus(); } catch { /* best-effort */ } }
+        };
+      }, [open]);
+      React.useEffect(() => { setActive(0); }, [query]);
+      React.useEffect(() => { if (active >= results.length) setActive(Math.max(0, results.length - 1)); }, [results.length, active]);
+      if (!open) return null;
+      const choose = (item) => {
+        if (!item) return;
+        if (typeof onChoose === 'function') onChoose(item);
+      };
+      const onBoxKeyDown = (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+        if (event.key === 'ArrowDown') { event.preventDefault(); if (results.length > 0) setActive((active + 1) % results.length); return; }
+        if (event.key === 'ArrowUp') { event.preventDefault(); if (results.length > 0) setActive((active - 1 + results.length) % results.length); return; }
+        if (event.key === 'Enter' && event.target === inputRef.current) { event.preventDefault(); choose(results[active]); return; }
+        if (event.key !== 'Tab' || !boxRef.current) return;
+        const nodes = [...boxRef.current.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((node) => node.getClientRects().length > 0);
+        if (nodes.length === 0) return;
+        const first = nodes[0]; const last = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      };
+      const grouped = [];
+      for (let index = 0; index < results.length; index += 1) {
+        const item = results[index];
+        const group = item.group;
+        let bucket = grouped.find((entry) => entry.group === group);
+        if (!bucket) { bucket = { group, rows: [] }; grouped.push(bucket); }
+        bucket.rows.push({ item, index });
+      }
+      return h('div', { className: 'sh51-searchbackdrop', onMouseDown: (event) => { if (event.target === event.currentTarget) onClose(); } },
+        h('div', { className: 'sh51-searchbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('搜索功能与入口', 'Search features and entries'), ref: boxRef, onKeyDown: onBoxKeyDown },
+          h('div', { className: 'sh51-searchhead' },
+            h(Sh51Icon, { name: 'search', size: 19 }),
+            h('input', {
+              ref: inputRef, type: 'search', value: query, onChange: (event) => setQuery(event.target.value),
+              role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list',
+              'aria-activedescendant': results.length > 0 ? optionId(active) : undefined,
+              placeholder: L('搜索功能、设置或旧页面… 只查目录，不读私人正文', 'Search features, settings or legacy pages… directory only, never private content'),
+            }),
+            h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': L('关闭搜索', 'Close search'), onClick: onClose }, h(Sh51Icon, { name: 'close', size: 17 }))),
+          h('div', { className: 'sh51-searchresults', id: listId, role: 'listbox', 'aria-label': L('搜索结果', 'Search results') },
+            results.length === 0
+              ? h('div', { style: { padding: 16 } }, h(Sh51Empty, { icon: 'search', title: L('没有匹配的功能入口', 'No matching entries'), copy: L('换一个中文、英文或模块字母再试试；本搜索不读取 H/F/J 的私人正文。', 'Try another Chinese/English word or module letter; this search never reads private H/F/J content.') }))
+              : grouped.map((bucket) => h('div', { key: bucket.group },
+                h('div', { className: 'sh51-search-group-title' }, bucket.group),
+                bucket.rows.map(({ item, index }) => h('button', {
+                  key: item.key, id: optionId(index), type: 'button', role: 'option', 'aria-selected': active === index,
+                  className: `sh51-searchresult ${active === index ? 'active' : ''}`.trim(),
+                  onMouseEnter: () => setActive(index), onClick: () => choose(item),
+                },
+                h('span', { className: 'sh51-searchresult-icon' }, h(Sh51Icon, { name: item.icon || 'page', size: 16 })),
+                h('span', { className: 'sh51-searchresult-main' },
+                  h('span', { className: 'sh51-searchresult-title' }, item.title, ...(item.badges || []).map((badge) => h(Sh51Badge, { key: badge, tone: badge === L('已隐藏', 'Hidden') ? 'outline' : 'brand' }, badge))),
+                  item.subtitle ? h('span', { className: 'sh51-searchresult-sub' }, item.subtitle) : null),
+                h(Sh51Icon, { name: 'chevron-right', size: 15 })))))),
+          h('div', { className: 'sh51-searchfoot' },
+            h('span', null, L('↑↓ 选择 · Enter 打开 · Esc 关闭', '↑↓ choose · Enter open · Esc close')),
+            h('span', { style: { marginLeft: 'auto' } }, L('只索引功能目录；不会修改隐藏偏好', 'Directory index only; hidden preferences are not changed')))));
+    }
+    function Sh51SettingsPage({ lang, onOpenPage }) {
+      const L = sh51Lang(lang);
+      return h(Sh51Page, {
+        title: L('设置', 'Settings'), lead: L('总控台、授权与备份始终可达；更新单独可从顶栏版本徽标进入。这里只做入口整理，不改变任何权限或数据。', 'Control centre, authorizations and backup are always reachable; Updates remains available from the version badge. This page only gathers entries and changes no authority or data.'),
+        crumbs: [{ label: L('设置', 'Settings'), current: true }],
+      }, h('div', { className: 'sh51-settings-grid' },
+        ...SH51_SETTINGS_ENTRIES.map((entry) => h('button', {
+          key: entry.id, type: 'button', className: 'sh51-setting-tile', onClick: () => onOpenPage(entry.id),
+        },
+        h('span', { className: 'sh51-setting-icon' }, h(Sh51Icon, { name: entry.icon, size: 17 })),
+        h('span', { className: 'sh51-setting-name' }, entry.label[lang] || entry.label.zh),
+        h('span', { className: 'sh51-setting-copy' }, entry.copy[lang] || entry.copy.zh)))));
+    }
+    function Sh51AllFunctionsPage({ lang, t, data, uiPrefs, onOpenPage, onOpenModule, onOpenConsole }) {
+      const L = sh51Lang(lang);
+      const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const groups = Array.isArray(directory?.groups) && directory.groups.length ? directory.groups : SOULHEART_NAV_FALLBACK;
+      const hiddenPages = Array.isArray(uiPrefs?.hiddenPages) ? uiPrefs.hiddenPages : [];
+      const hiddenCards = Array.isArray(uiPrefs?.hiddenCards) ? uiPrefs.hiddenCards : [];
+      const pages = Array.isArray(directory?.pages) ? directory.pages : [];
+      const pageIds = new Set(pages.map((page) => page.id));
+      return h(Sh51Page, {
+        title: L('全部功能', 'All features'), lead: L('新的 12 个能力入口与旧 6 组 24 页都在这里。隐藏只是显示偏好，不是权限边界；被隐藏的入口仍可进入，也不会在此被改回显示。', 'All 12 new capability entries and the original 6 groups / 24 pages live here. Hidden is a display preference, not an authority boundary; hidden entries remain reachable and this page never turns them back on.'),
+        crumbs: [{ label: L('全部功能', 'All features'), current: true }],
+      },
+      h('div', { className: 'sh51-section-head' }, h('div', { className: 'sh51-section-head-main' },
+        h('h2', { className: 'sh51-section-title' }, L('能力卡入口', 'Capability entries')),
+        h('p', { className: 'sh51-section-sub' }, L('首页默认展示的 12 张卡；成长归连续性，自主生活包含独立自主行为入口。', 'The 12 cards shown on the home page by default; growth is continuity and autonomous life includes a separate autonomy entry.')))),
+      h('div', { className: 'sh51-function-grid' },
+        ...SH51_CARDS.map((card) => h('button', { key: card.id, type: 'button', className: 'sh51-function-row', onClick: () => onOpenModule(card.id) },
+          h('span', { className: 'sh51-function-letter', style: { color: card.color, background: `color-mix(in srgb, ${card.color} 12%, var(--sh51-surface))` } }, card.moduleId || '·'),
+          h('span', { className: 'sh51-function-main' },
+            h('span', { className: 'sh51-function-name' }, card.name[lang] || card.name.zh),
+            h('span', { className: 'sh51-function-summary' }, card.summary[lang] || card.summary.zh)),
+          h(Sh51Icon, { name: 'chevron-right', size: 14 })))),
+      ...groups.map((group) => {
+        const rows = (Array.isArray(group.pages) ? group.pages : []).filter((page) => pageIds.has(typeof page === 'string' ? page : page.id));
+        if (rows.length === 0) return null;
+        const groupId = group.id || 'group';
+        const entries = rows.map((page) => {
+          const id = typeof page === 'string' ? page : page.id;
+          const full = pages.find((item) => item.id === id) || (typeof page === 'object' ? page : null) || { id };
+          return { id, page: full, hidden: hiddenPages.includes(id) };
+        });
+        return h('section', { key: groupId, className: 'sh51-group-block', 'aria-labelledby': `sh51-all-group-${groupId}` },
+          h('h2', { className: 'sh51-group-title', id: `sh51-all-group-${groupId}` },
+            sh51GroupLabel(groupId, lang), h('span', { className: 'sh51-group-count' }, L(`原 ${entries.length} 页 · 保留旧 ID`, `${entries.length} legacy pages · original IDs kept`))),
+          h('div', { className: 'sh51-function-grid' },
+            ...entries.map(({ id, page, hidden }) => h('button', { key: id, type: 'button', className: 'sh51-function-row', onClick: () => onOpenPage(id) },
+              h('span', { className: 'sh51-function-letter', 'aria-hidden': 'true' }, page?.moduleId || '·'),
+              h('span', { className: 'sh51-function-main' },
+                h('span', { className: 'sh51-function-name' }, page?.label ? (page.label[lang] || page.label.zh) : sh51PageLabel(directory, id, lang, t),
+                  hidden ? h(Sh51Badge, { tone: 'outline' }, L('已隐藏', 'Hidden')) : null),
+                h('span', { className: 'sh51-function-summary' }, page?.summary ? (page.summary[lang] || page.summary.zh) : '')),
+              h(Sh51Icon, { name: 'chevron-right', size: 14 })))));
+      }),
+      h('section', { className: 'sh51-group-block', 'aria-labelledby': 'sh51-all-console-cards' },
+        h('h2', { className: 'sh51-group-title', id: 'sh51-all-console-cards' }, L('23 张 Console 卡片', '23 Console cards'), h('span', { className: 'sh51-group-count' }, L('仍在总控台展示与管理', 'Still displayed and managed in Control centre'))),
+        h('p', { className: 'sh51-body-copy', style: { marginBottom: 10 } }, L('卡片不是独立页面；可配置显示与顺序的总览卡片继续由原总控台管理。点击查看总控台。', 'Cards are not standalone pages; overview cards with configurable visibility and order are still managed in the original Control centre. Open it to view them.')),
+        h('div', { className: 'sh51-row' }, h(Sh51Button, { icon: 'grid', onClick: onOpenConsole }, L('打开总控台', 'Open Control centre')), h('span', { className: 'sh51-small sh51-muted' }, L('只读索引，不更改卡片显示', 'Read-only index; does not change card visibility'))),
+        h('details', { style: { marginTop: 10 } }, h('summary', { className: 'sh51-small', style: { cursor: 'pointer' } }, L('展开 23 张卡片名称', 'Show 23 card names')),
+          h('div', { className: 'sh51-function-grid', style: { marginTop: 9 } }, ...CONSOLE_CARDS.map((def) => h('button', { key: def.id, type: 'button', className: 'sh51-function-row', onClick: onOpenConsole },
+            h('span', { className: 'sh51-function-letter' }, def.moduleId === 'core' ? '·' : def.moduleId),
+            h('span', { className: 'sh51-function-main' }, h('span', { className: 'sh51-function-name' }, t(def.titleKey), hiddenCards.includes(def.id) ? h(Sh51Badge, { tone: 'outline' }, L('已隐藏', 'Hidden')) : null)),
+            h(Sh51Icon, { name: 'chevron-right', size: 14 }))))))
+      );
+    }
+    function Sh51LegacyPanel({ page, props }) {
+      const { t, lang, data, loading, error, call, onRefresh, onReloadDefault, onSnapshot, onGo, uiPrefs, onPreferences, scopeKey } = props;
+      const scoped = (name, panel) => h(React.Fragment, { key: `${name}:${scopeKey}` }, panel);
+      const legacyMood = data?.state?.data?.mood ?? null;
+      switch (page) {
+        case 'overview': return h(Overview, { t, lang, data, loading, error, onRefresh, call, hiddenCards: Array.isArray(uiPrefs?.hiddenCards) ? uiPrefs.hiddenCards : [] });
+        case 'console': return h(ConsoleCenterPanel, { t, lang, data, call, onRefresh, onGo, onReloadDefault, refreshToken: data?.fetchedAt || '' });
+        case 'modules': return h(Modules, { t, lang, data, onGo });
+        case 'permissions': return h(PermissionsPanel, { lang, data, call, onRefresh, onGo });
+        case 'resources': return h(ResourcesPanel, { lang, call });
+        case 'updates': return h(UpdatesPanel, { lang, call, data });
+        case 'backup': return h(BackupPanel, { lang, call, data });
+        case 'appearance': return h(AppearancePanel, { t, lang, data, call, preferences: uiPrefs, onPreferences, onRefresh, onGo });
+        case 'start': return h(StartPanel, { t, lang, data, loading, error, onRefresh, call, onSnapshot, onGo });
+        case 'guide': return h(GuidePanel, { t, lang, data, call, onGo });
+        case 'source': return h(SourcePanel, { t, lang, data, loading, error, call, onSnapshot });
+        case 'routine': return h(RoutinePanel, { t, data, loading, error, call, onSnapshot });
+        case 'mood': return h(MoodPanel, { t, lang, call, legacyMood, data });
+        case 'sleep': return scoped('sleep', h(SleepPanel, { t, lang, data, call, onRefresh }));
+        case 'days': return scoped('days', h(DaysPanel, { t, lang, data, call, onRefresh }));
+        case 'dates': return scoped('dates', h(DatesPanel, { t, lang, data, call, onRefresh }));
+        case 'diary': return scoped('diary', h(DiaryPanel, { t, lang, call, data, onRefresh }));
+        case 'autonomy': return scoped('autonomy', h(AutonomyPanel, { t, lang, data, call, onRefresh }));
+        case 'life': return scoped('life', h(LifePanel, { t, lang, data, call, onRefresh }));
+        case 'continuity': return scoped('continuity', h(ContinuityPanel, { t, lang, data, call, onRefresh }));
+        case 'g': return scoped('g', h(GProactivePanel, { t, lang, data, call, onRefresh, onGo }));
+        case 'h': return scoped('h', h(HMemoryPanel, { t, lang, data, call, onRefresh }));
+        case 'j': return scoped('j', h(JKnowledgePanel, { t, lang, data, call, onRefresh }));
+        case 'persona': return h(PersonaPanel, { t, lang, call, data });
+        default: return h(Sh51Empty, { icon: 'info', title: lang === 'zh' ? '未找到这个旧页面' : 'Legacy page not found', copy: String(page) });
+      }
+    }
+    function Sh51ModulePage({ route, props, quickAuth, onOpenHImport, onSwitchSub }) {
+      const { lang, t, data, call, onRefresh, loading, error, onSnapshot, onReloadDefault, onGo, uiPrefs, onPreferences, scopeKey, onBack, onHome, onOpenAll } = props;
+      const L = sh51Lang(lang);
+      const card = sh51CardById(route.id);
+      if (!card) return h(Sh51Page, { title: L('未找到能力入口', 'Capability not found'), onBack, backLabel: L('返回', 'Back') }, h(Sh51Empty, { icon: 'info', title: L('未知的能力卡', 'Unknown capability card'), copy: String(route.id) }));
+      const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const isAutonomy = card.id === 'life' && route.sub === 'autonomy';
+      const page = isAutonomy ? 'autonomy' : card.page;
+      const oldLabel = sh51PageLabel(directory, page, lang, t);
+      const title = isAutonomy ? oldLabel : (oldLabel || card.name[lang] || card.name.zh);
+      const crumbs = [
+        { label: L('个体总览', 'Individual overview'), onClick: onHome },
+        { label: title, current: true },
+      ];
+      const actions = [];
+      if (card.id === 'h') actions.push(h(Sh51Button, { key: 'h-import', variant: 'primary', icon: 'upload', onClick: onOpenHImport }, L('导入旧 JSON 副本', 'Import legacy JSON copy')));
+      const head = h(Sh51Page, {
+        title, lead: card.summary[lang] || card.summary.zh, crumbs, onBack, backLabel: L('返回', 'Back'), actions: actions.length ? actions : null,
+      });
+      const legacyProps = { t, lang, data, loading, error, call, onRefresh, onReloadDefault, onSnapshot, onGo, uiPrefs, onPreferences, scopeKey };
+      const content = [];
+      if (card.id === 'life') {
+        content.push(h('div', { key: 'life-tabs', className: 'sh51-row', style: { marginBottom: 14 }, role: 'group', 'aria-label': L('自主生活分区', 'Autonomous life sections') },
+          h(Sh51Button, { variant: !isAutonomy ? 'primary' : 'ghost', size: 'sm', icon: 'coffee', 'aria-pressed': !isAutonomy, onClick: () => onSwitchSub('life') }, L('自主生活', 'Autonomous life')),
+          h(Sh51Button, { variant: isAutonomy ? 'primary' : 'ghost', size: 'sm', icon: 'activity', 'aria-pressed': isAutonomy, onClick: () => onSwitchSub('autonomy') }, L('自主行为（独立入口）', 'Autonomy (separate entry)')),
+          h('span', { className: 'sh51-small sh51-muted' }, L('两者共用自主生活卡入口，原页面与规则分开。', 'Both share this card entry; pages and rules stay separate.'))));
+      }
+      if (card.hasQuickAuth) content.push(h('div', { key: 'quick-auth' }, h(Sh51QuickAuthPanel, {
+        card, lang, data, call, auth: quickAuth.auth, authLoading: quickAuth.authLoading, authError: quickAuth.authError,
+        reloadAuth: quickAuth.reloadAuth, registerEditorGuard: quickAuth.registerEditorGuard, requestAction: quickAuth.requestAction,
+        scopeKey, onRefresh: quickAuth.onRefresh, onOpenModule: quickAuth.onOpenModule, onNeedTarget: quickAuth.onNeedTarget,
+      })));
+      content.push(h('div', { key: `legacy-${page}`, className: 'sh51-legacy-panel' }, h(Sh51SectionBoundary, { lang, label: `${card.id}/${page}` }, h(Sh51LegacyPanel, { page, props: legacyProps }))));
+      return h(React.Fragment, null, head, ...content);
+    }
+    function Sh51LegacyPage({ page, props }) {
+      const { lang, t, data, loading, error, onGo, onBack, onRefresh, onActivateView, onReloadDefault } = props;
+      const L = sh51Lang(lang);
+      const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const manage = page === 'overview' && props.manage === true;
+      const title = manage ? L('管理总览与展示提案', 'Manage overviews and display proposals') : sh51PageLabel(directory, page, lang, t);
+      const summary = manage
+        ? L('这里保留旧的“管理总览”真实流程：视图新增/排序/重绑、旧布局与总览展示提案。处理仍走原 Host 预览与确认；不会自动应用，也不会改写授权或旧资料归属。', 'The original “Manage overviews” flow is kept here: view add/order/rebind, legacy layouts and overview display proposals. Handling still uses the original Host preview and confirmation; nothing is applied automatically and no authorization or legacy ownership is rewritten.')
+        : sh51PageSummary(directory, page, lang);
+      const crumbs = [
+        { label: L('全部功能', 'All features'), onClick: props.onOpenAll },
+        { label: title, current: true },
+      ];
+      return h(React.Fragment, null,
+        h(Sh51Page, { title, lead: summary, crumbs, onBack, backLabel: L('返回', 'Back') }),
+        manage ? h(Sh51SectionBoundary, { lang, label: 'legacy/overview-manager' },
+          h('div', { className: 'sh51-legacy-panel' }, h(ConsoleViewManager, {
+            lang, data, call, initialSection: 'views', onClose: onBack, onActivateView, onRefresh, onReloadDefault,
+          }))) : null,
+        h(Sh51SectionBoundary, { lang, label: `legacy/${page}` },
+          h(Sh51LegacyPanel, { page, props: { ...props, t, lang, data, loading, error, onRefresh, onGo, onLoadDefault: props.onReloadDefault } })));
+    }
+    function Sh51Root({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
+      const L = sh51Lang(lang);
+      const rootRef = React.useRef(null);
+      const routeRef = React.useRef({ name: 'home' });
+      const historyRef = React.useRef([]);
+      const guardRef = React.useRef(null);
+      const [route, setRoute] = React.useState({ name: 'home' });
+      const [searchOpen, setSearchOpen] = React.useState(false);
+      const [scopeOpen, setScopeOpen] = React.useState(false);
+      const [guardModal, setGuardModal] = React.useState(null);
+      const [guardBusy, setGuardBusy] = React.useState(false);
+      const [guardError, setGuardError] = React.useState('');
+      const [refreshTick, setRefreshTick] = React.useState(0);
+      const [refreshing, setRefreshing] = React.useState(false);
+      const [toast, setToast] = React.useState(null);
+      const [uiPrefs, setUiPrefs] = React.useState(data?.uiPreferences || { mode: 'simple', hiddenPages: [], hiddenCards: [] });
+      const routeKey = `${route.name}:${route.id || ''}:${route.sub || ''}${route.manage ? ':manage' : ''}`;
+      const didMountRef = React.useRef(false);
+      const dataRef = React.useRef(data);
+      dataRef.current = data;
+
+      React.useEffect(() => {
+        if (data?.uiPreferences) setUiPrefs(data.uiPreferences);
+      }, [data?.uiPreferences]);
+      React.useEffect(() => {
+        if (toast) {
+          const timer = setTimeout(() => setToast(null), 8000);
+          return () => clearTimeout(timer);
+        }
+        return undefined;
+      }, [toast]);
+      React.useEffect(() => {
+        if (!didMountRef.current) { didMountRef.current = true; return; }
+        guardRef.current = null;
+        const timer = setTimeout(() => {
+          const root = rootRef.current;
+          if (!root) return;
+          const heading = root.querySelector('.sh51-content h1') || root;
+          if (heading && typeof heading.focus === 'function') { try { heading.focus({ preventScroll: true }); } catch { /* best-effort */ } }
+          if (root && typeof root.scrollTo === 'function') { try { root.scrollTo({ top: 0, behavior: 'auto' }); } catch { /* best-effort */ } }
+        }, 0);
+        return () => clearTimeout(timer);
+      }, [routeKey]);
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || !window.addEventListener) return undefined;
+        const onBeforeUnload = (event) => {
+          const guard = guardRef.current;
+          if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) { event.preventDefault(); event.returnValue = ''; return ''; }
+          return undefined;
+        };
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => window.removeEventListener('beforeunload', onBeforeUnload);
+      }, []);
+      React.useEffect(() => {
+        const onKeyDown = (event) => {
+          if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'k') {
+            event.preventDefault();
+            setSearchOpen(true);
+          }
+        };
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('keydown', onKeyDown);
+        return () => { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', onKeyDown); };
+      }, []);
+
+      const requestAction = React.useCallback((action) => {
+        const guard = guardRef.current;
+        if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) {
+          setGuardError('');
+          setGuardModal({ action });
+          return false;
+        }
+        try {
+          const result = action();
+          if (result && typeof result.catch === 'function') result.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
+        } catch (err) {
+          setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') });
+        }
+        return true;
+      }, []);
+      const registerEditorGuard = React.useCallback((guard) => { guardRef.current = guard || null; }, []);
+      const navigateRaw = React.useCallback((next, replace = false) => {
+        if (!next) return;
+        const prev = routeRef.current;
+        if (JSON.stringify(prev) === JSON.stringify(next)) return;
+        if (!replace) historyRef.current.push(prev);
+        routeRef.current = next;
+        setRoute(next);
+      }, []);
+      const goBackRaw = React.useCallback(() => {
+        const prev = historyRef.current.pop();
+        const next = prev || { name: 'home' };
+        routeRef.current = next;
+        setRoute(next);
+      }, []);
+      const openPageRaw = React.useCallback((rawId) => {
+        if (rawId === 'manage-views' || rawId === 'manage-overviews' || rawId === 'manage') { navigateRaw({ name: 'page', id: 'overview', manage: true }); return; }
+        const aliases = { wizard: 'start', 'wizard-proposals': 'start', 'legacy-claim': 'console', legacyclaim: 'console', gcontact: 'g', 'g-contact': 'g', gevaluation: 'g', 'g-evaluation': 'g', main: 'home', overview: 'overview' };
+        const id = aliases[String(rawId).toLowerCase()] || String(rawId);
+        navigateRaw({ name: 'page', id });
+      }, [navigateRaw]);
+      const openTargetRaw = React.useCallback((id) => {
+        if (id === 'console' || id === 'permissions' || id === 'backup' || id === 'updates' || id === 'appearance' || id === 'source' || id === 'start' || id === 'guide' || id === 'modules' || id === 'resources') { navigateRaw({ name: 'page', id }); return; }
+        if (id === 'settings') { navigateRaw({ name: 'settings' }); return; }
+        if (id === 'all') { navigateRaw({ name: 'all' }); return; }
+        if (id === 'home') { navigateRaw({ name: 'home' }); return; }
+        if (id === 'wishes') { navigateRaw({ name: 'wishes' }); return; }
+        if (id === 'quiet') { navigateRaw({ name: 'quiet' }); return; }
+        if (id === 'autonomy') { navigateRaw({ name: 'module', id: 'life', sub: 'autonomy' }); return; }
+        if (id === 'h-import') { navigateRaw({ name: 'h-import' }); return; }
+        const card = SH51_CARDS.find((item) => item.id === id || item.page === id);
+        if (card) { navigateRaw({ name: 'module', id: card.id }); return; }
+        if (FEATURE_DIRECTORY.pages.some((page) => page.id === id) || (Array.isArray(dataRef.current?.featureDirectory?.pages) && dataRef.current.featureDirectory.pages.some((page) => page.id === id))) { navigateRaw({ name: 'page', id }); return; }
+        setToast({ kind: 'error', text: L(`未知入口：${String(id)}`, `Unknown entry: ${String(id)}`) });
+      }, [navigateRaw]);
+      const guardedOpenPage = React.useCallback((id) => requestAction(() => openPageRaw(id)), [requestAction, openPageRaw]);
+      const guardedOpenTarget = React.useCallback((id) => requestAction(() => openTargetRaw(id)), [requestAction, openTargetRaw]);
+      const guardedBack = React.useCallback(() => requestAction(goBackRaw), [requestAction, goBackRaw]);
+      const guardedHome = React.useCallback(() => requestAction(() => navigateRaw({ name: 'home' })), [requestAction, navigateRaw]);
+      const guardedScope = React.useCallback(() => requestAction(() => setScopeOpen(true)), [requestAction]);
+      const guardContinue = () => { if (!guardBusy) { setGuardModal(null); setGuardError(''); } };
+      const guardDiscard = () => {
+        if (guardBusy) return;
+        const pending = guardModal;
+        const guard = guardRef.current;
+        try { if (guard && typeof guard.discard === 'function') guard.discard(); } catch { /* discard must not trap navigation */ }
+        guardRef.current = null;
+        setGuardModal(null); setGuardError('');
+        if (pending?.action) {
+          try {
+            const result = pending.action();
+            if (result && typeof result.catch === 'function') result.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
+          } catch (err) { setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }); }
+        }
+      };
+      const guardSaveAndLeave = async () => {
+        if (guardBusy) return;
+        const pending = guardModal;
+        const guard = guardRef.current;
+        if (!guard || typeof guard.saveAndLeave !== 'function') { setGuardError(L('当前编辑没有可用的保存操作。', 'No save action is available for this edit.')); return; }
+        setGuardBusy(true); setGuardError('');
+        try {
+          const result = await guard.saveAndLeave();
+          if (result && result.ok === true) {
+            guardRef.current = null;
+            setGuardModal(null);
+            if (pending?.action) {
+              const outcome = pending.action();
+              if (outcome && typeof outcome.catch === 'function') outcome.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
+            }
+          } else {
+            setGuardModal(null);
+            setToast({ kind: 'info', text: (result && result.message) || L('请核对下方预览并确认保存，或继续编辑。', 'Review the preview below and confirm the save, or keep editing.') });
+          }
+        } catch (err) {
+          setGuardError(sh51ErrorText(err, L('保存失败，已留在当前编辑。', 'Save failed; you are still editing.')));
+        } finally { setGuardBusy(false); }
+      };
+      const handleRefresh = async () => {
+        if (refreshing || typeof onRefresh !== 'function') return;
+        setRefreshing(true);
+        try {
+          await onRefresh();
+          setRefreshTick((value) => value + 1);
+        } catch (err) {
+          setToast({ kind: 'error', text: sh51ErrorText(err, 'refresh-failed') });
+        } finally { setRefreshing(false); }
+      };
+
+      const currentTarget = React.useMemo(() => sh51CurrentTarget(data), [data]);
+      const auth = useSh51Authorization(lang, call, currentTarget, refreshTick);
+      const pending = useSh51PendingItems({ lang, call, data, authorization: auth.view, refreshKey: refreshTick });
+      const pendingCount = Number.isFinite(pending?.total) ? pending.total : (Array.isArray(pending?.items) ? pending.items.length : null);
+      const pendingLoading = Boolean(pending?.loading);
+      const pendingErrors = Array.isArray(pending?.errors) ? pending.errors : [];
+      const pendingKnown = pendingCount !== null && !pendingLoading;
+      const pendingBadge = pendingLoading && pendingCount === null ? '…' : (!pendingKnown ? (pendingErrors.length > 0 ? '?' : null) : (pendingCount > 0 ? `${pendingCount}${pendingErrors.length > 0 ? '+?' : ''}` : (pendingErrors.length > 0 ? '?' : null)));
+
+      const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
+      const allPages = Array.isArray(directory?.pages) ? directory.pages : [];
+      const pageGroup = (id) => allPages.find((page) => page.id === id)?.groupId || FEATURE_DIRECTORY.pages.find((page) => page.id === id)?.groupId || '';
+      const uiMode = uiPrefs?.mode === 'pro' ? 'pro' : 'simple';
+      const topSection = route.name === 'home' || route.name === 'module' || route.name === 'h-import' ? 'home'
+        : route.name === 'quiet' ? 'quiet'
+          : route.name === 'wishes' ? 'wishes'
+            : route.name === 'settings' ? 'settings'
+              : route.name === 'all' ? 'all'
+                : route.name === 'page' ? (['start', 'guide', 'source', 'updates', 'backup', 'appearance'].includes(route.id) || pageGroup(route.id) === 'settings' ? 'settings' : (SH51_CARDS.some((card) => card.page === route.id || card.id === route.id) ? 'home' : 'all')) : 'home';
+
+      const searchItems = React.useMemo(() => {
+        const items = [];
+        const pageList = allPages.length ? allPages : FEATURE_DIRECTORY.pages;
+        const hiddenPages = Array.isArray(uiPrefs?.hiddenPages) ? uiPrefs.hiddenPages : [];
+        for (const card of SH51_CARDS) {
+          items.push({
+            key: `card:${card.id}`, kind: 'card', group: L('能力入口', 'Capability entries'), title: card.name[lang] || card.name.zh,
+            subtitle: card.summary[lang] || card.summary.zh, icon: card.icon, badges: [], common: true,
+            search: [card.name.zh, card.name.en, card.summary.zh, card.summary.en, card.id, card.moduleId || ''].join(' ').toLowerCase(),
+            action: { type: 'target', id: card.id },
+          });
+        }
+        for (const entry of [
+          { id: 'quiet', title: L('静默中心', 'Quiet centre'), subtitle: L('逐项只读查看 11 条静默来源；不写统一策略、不创建个体例外。', 'Read-only view of eleven quiet sources; no unified policy and no per-individual exception.'), icon: 'quiet', common: true, keywords: 'quiet centre silence 静默中心 静默 免打扰 sleep window 来源' },
+          { id: 'wishes', title: L('许愿箱', 'Wish box'), subtitle: L('只聚合可持久、可核实的待处理项，并保留来源与原处理入口。', 'Only durable, verifiable pending items, with their source and original handling entry.'), icon: 'wishes', common: true, keywords: 'wish box inbox pending approvals 许愿箱 待办 待处理 请求 提案 认领' },
+          { id: 'settings', title: L('设置', 'Settings'), subtitle: L('总控台、授权、备份、更新、外观与引导入口。', 'Control centre, authorizations, backup, updates, appearance and guide entries.'), icon: 'settings', common: false, keywords: 'settings configuration 设置 配置 总控 授权 备份 更新 外观' },
+          { id: 'all', title: L('全部功能', 'All features'), subtitle: L('12 张能力卡、原 6 组 24 页与 23 张 Console 卡片索引。', 'Index of the 12 capability cards, 24 original pages in six groups and 23 Console cards.'), icon: 'all', common: false, keywords: 'all features index navigation 全部功能 功能目录 24 页 23 卡 隐藏' },
+        ]) {
+          items.push({
+            key: `nav:${entry.id}`, kind: 'top', group: L('控制中心', 'Control centre'), title: entry.title, subtitle: entry.subtitle,
+            icon: entry.icon, badges: [], common: entry.common, search: `${entry.id} ${entry.title} ${entry.subtitle} ${entry.keywords}`.toLowerCase(),
+            action: { type: 'target', id: entry.id },
+          });
+        }
+        for (const entry of SH51_SETTINGS_ENTRIES) {
+          items.push({
+            key: `setting:${entry.id}`, kind: 'setting', group: L('设置与工具', 'Settings & tools'), title: entry.label[lang] || entry.label.zh,
+            subtitle: entry.copy[lang] || entry.copy.zh, icon: entry.icon, badges: [], common: ['console', 'permissions', 'backup', 'start', 'guide'].includes(entry.id),
+            search: [entry.id, entry.label.zh, entry.label.en, entry.copy.zh, entry.copy.en].join(' ').toLowerCase(),
+            action: { type: 'page', id: entry.id },
+          });
+        }
+        for (const page of pageList) {
+          const hidden = hiddenPages.includes(page.id);
+          items.push({
+            key: `page:${page.id}`, kind: 'page', group: L('旧功能页面（24 页）', 'Legacy pages (24)'), title: page.label ? (page.label[lang] || page.label.zh) : sh51PageLabel(directory, page.id, lang, t),
+            subtitle: `${sh51GroupLabel(page.groupId, lang)}${page.summary ? ` · ${page.summary[lang] || page.summary.zh}` : ''}`,
+            icon: page.moduleId ? 'page' : 'grid', badges: [L('旧页面', 'Legacy'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
+            search: [page.id, page.moduleId || '', sh51GroupLabel(page.groupId, lang), page.label?.zh, page.label?.en, page.summary?.zh, page.summary?.en, ...(Array.isArray(page.aliases) ? page.aliases : [])].join(' ').toLowerCase(),
+            action: { type: 'page', id: page.id },
+          });
+        }
+        for (const def of CONSOLE_CARDS) {
+          const hidden = Array.isArray(uiPrefs?.hiddenCards) && uiPrefs.hiddenCards.includes(def.id);
+          items.push({
+            key: `console-card:${def.id}`, kind: 'console-card', group: L('Console 卡片（23 张）', 'Console cards (23)'), title: t(def.titleKey),
+            subtitle: L('原总控台卡片', 'Original Control centre card'), icon: 'grid', badges: [L('总控台', 'Control centre'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
+            search: [def.id, def.moduleId, t(def.titleKey), t(def.descriptionKey)].join(' ').toLowerCase(),
+            action: { type: 'page', id: 'console' },
+          });
+        }
+        return items;
+      }, [data, lang, t, uiPrefs, directory, allPages]);
+      const chooseSearch = (item) => {
+        setSearchOpen(false);
+        if (!item?.action) return;
+        requestAction(() => {
+          if (item.action.type === 'target') openTargetRaw(item.action.id);
+          else if (item.action.type === 'module') navigateRaw({ name: 'module', id: item.action.id });
+          else openPageRaw(item.action.id);
+        });
+      };
+
+      const renderContent = () => {
+        if (!data && loading) {
+          return h('section', { className: 'sh51-page', role: 'status', 'aria-live': 'polite' },
+            h('div', { className: 'sh51-skeleton', style: { width: '42%', height: 26, marginBottom: 12 } }),
+            h('div', { className: 'sh51-skeleton', style: { width: '72%', height: 15, marginBottom: 22 } }),
+            h('div', { className: 'sh51-settings-grid' }, ...Array.from({ length: 6 }, (_, index) => h('div', { key: index, className: 'sh51-skeleton', style: { height: 132, borderRadius: 18 } }))),
+            h('span', { className: 'sh51-visually-hidden' }, L('正在读取 Soulheart 状态…', 'Loading Soulheart state…')));
+        }
+        if (!data && error) {
+          return h('section', { className: 'sh51-page' }, h(Sh51Page, {
+            title: L('暂时无法读取状态', 'Status could not be loaded'), lead: L('面板外壳仍在。请按下方原因重试；不会自动重装、重置或写入任何数据。', 'The panel shell is still here. Retry below using the reported reason; nothing is reinstalled, reset or written automatically.'),
+            crumbs: [{ label: L('个体总览', 'Individual overview'), current: true }],
+          }, h(Sh51Note, { tone: 'error', role: 'alert' }, h('div', null,
+            h('div', { className: 'sh51-strong' }, L('读取失败', 'Read failed')),
+            h('p', { className: 'sh51-body-copy', style: { marginTop: 4 } }, sh51ErrorText(error, L('未知错误', 'Unknown error'))),
+            h('div', { className: 'sh51-row', style: { marginTop: 10 } },
+              h(Sh51Button, { variant: 'primary', icon: 'refresh', disabled: refreshing || loading, onClick: handleRefresh }, refreshing ? L('正在刷新…', 'Refreshing…') : L('重新读取', 'Retry')),
+              h(Sh51Button, { variant: 'ghost', onClick: guardedOpenPage.bind(null, 'start') }, L('打开接入引导', 'Open Get started'))) )) ));
+        }
+        const safeData = data || {};
+        switch (route.name) {
+          case 'home': {
+            const props = {
+              lang, t, data: safeData, loading, error, call, onRefresh: handleRefresh, onActivateView, onReloadDefault,
+              auth, authLoading: auth.loading, authError: auth.error, reloadAuth: auth.reload, requestAction, registerEditorGuard, scopeKey: sh51ScopeKey(safeData),
+              onOpenModule: guardedOpenTarget, onOpenWishes: guardedOpenTarget.bind(null, 'wishes'), onOpenSettings: guardedOpenTarget.bind(null, 'settings'), onOpenAll: guardedOpenTarget.bind(null, 'all'),
+              onOpenConsole: guardedOpenTarget.bind(null, 'console'), pending,
+            };
+            return h(Sh51Page, { title: L('个体总览', 'Individual overview'), hiddenTitle: true }, h(Sh51Home, props));
+          }
+          case 'quiet': return h(Sh51QuietPage, { lang, t, data: safeData, call, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
+          case 'wishes': return h(Sh51ApprovalsPage, { lang, data: safeData, call, pending, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
+          case 'settings': return h(Sh51SettingsPage, { lang, onOpenPage: guardedOpenPage });
+          case 'all': return h(Sh51AllFunctionsPage, { lang, t, data: safeData, uiPrefs, onOpenPage: guardedOpenPage, onOpenModule: guardedOpenTarget, onOpenConsole: guardedOpenTarget.bind(null, 'console') });
+          case 'module': {
+            const props = {
+              lang, t, data: safeData, loading, error, call, onRefresh: handleRefresh, onReloadDefault, onSnapshot, onGo: guardedOpenPage,
+              uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome, onOpenAll: guardedOpenTarget.bind(null, 'all'),
+            };
+            return h(Sh51ModulePage, {
+              route, props,
+              quickAuth: {
+                auth, authLoading: auth.loading, authError: auth.error, reloadAuth: auth.reload, registerEditorGuard, requestAction, onRefresh: handleRefresh,
+                onOpenModule: guardedOpenTarget, onNeedTarget: guardedOpenTarget.bind(null, 'console'),
+              },
+              onOpenHImport: () => requestAction(() => navigateRaw({ name: 'h-import' })),
+              onSwitchSub: (sub) => requestAction(() => navigateRaw({ name: 'module', id: 'life', sub }, true)),
+            });
+          }
+          case 'h-import': {
+            return h(Sh51Page, {
+              title: L('H 记忆 · 导入旧副本', 'H memory · Import legacy copy'),
+              lead: L('在这里读取旧 JSON 副本、跨页勾选 new 条目并经真实预览确认导入；结果与批次可回读。导入不写 ownerId、不恢复旧授权。', 'Read a legacy JSON copy, select new items across pages, then import through real preview confirmation; results and batches can be read back. Import writes no ownerId and restores no old grant.'),
+              crumbs: [{ label: L('个体总览', 'Individual overview'), onClick: guardedHome }, { label: L('H 记忆', 'H memory'), onClick: () => guardedOpenPage('h') }, { label: L('导入旧副本', 'Import legacy copy'), current: true }],
+              onBack: guardedBack, backLabel: L('返回', 'Back'),
+            }, h(Sh51MemoryImportPanel, { lang, data: safeData, call, onRefresh: handleRefresh, scopeKey: sh51ScopeKey(safeData), requestAction }));
+          }
+          case 'page': {
+            const page = route.id;
+            const props = {
+              lang, t, data: safeData, loading, error, call, onRefresh: handleRefresh, onReloadDefault, onSnapshot, onActivateView,
+              onGo: guardedOpenPage, uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome,
+              onOpenAll: guardedOpenTarget.bind(null, 'all'), onLoadDefault: onReloadDefault, manage: route.manage === true,
+            };
+            return h(Sh51LegacyPage, { page, props });
+          }
+          default: return h(Sh51Page, { title: L('未知页面', 'Unknown page'), onBack: guardedBack, backLabel: L('返回', 'Back') }, h(Sh51Empty, { icon: 'info', title: L('这个面板内页面不存在', 'This in-panel page does not exist'), copy: String(route.name) }));
+        }
+      };
+      const content = renderContent();
+      const boundaryLabel = route.name === 'module' ? `module/${route.id}` : route.name === 'page' ? `page/${route.id}` : route.name;
+      const globalError = data && error ? sh51ErrorText(error, '') : '';
+      return h('div', { className: `sh51-root sh51-mode-${uiMode}`, ref: rootRef, 'data-sh51-route': routeKey },
+        h('style', null, STYLE), h('style', null, SH51_STYLE),
+        h('div', { className: 'sh51-shell' },
+          h('header', { className: 'sh51-topbar' },
+            h('div', { className: 'sh51-topbar-inner' },
+              h('div', { className: 'sh51-brand' },
+                h('span', { className: 'sh51-brand-mark' }, h(Sh51Icon, { name: 'logo', size: 22, strokeWidth: 1.9 })),
+                h('span', { className: 'sh51-brand-text' }, h('span', { className: 'sh51-brand-name' }, L('心海 Soulheart', 'Soulheart')), h('span', { className: 'sh51-brand-sub' }, L('控制中心 · 今天的她与你的共同空间', 'Control centre · your shared space')))),
+              h('nav', { className: 'sh51-tabs', 'aria-label': L('主要导航', 'Primary navigation') },
+                h('button', { type: 'button', className: `sh51-tab ${topSection === 'home' ? 'active' : ''}`.trim(), 'aria-current': topSection === 'home' ? 'page' : undefined, onClick: guardedHome }, h(Sh51Icon, { name: 'home', size: 16 }), L('个体总览', 'Overview')),
+                h('button', { type: 'button', className: `sh51-tab ${topSection === 'quiet' ? 'active' : ''}`.trim(), 'aria-current': topSection === 'quiet' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'quiet') }, h(Sh51Icon, { name: 'quiet', size: 16 }), L('静默中心', 'Quiet centre')),
+                h('button', { type: 'button', className: `sh51-tab ${topSection === 'wishes' ? 'active' : ''}`.trim(), 'aria-current': topSection === 'wishes' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'wishes') }, h(Sh51Icon, { name: 'wishes', size: 16 }), L('许愿箱', 'Wish box'),
+                  pendingBadge ? h('span', { className: `sh51-tab-badge ${pendingErrors.length > 0 || !pendingKnown ? 'warn' : ''}`.trim(), 'aria-label': pendingKnown ? L(`${pendingCount} 项待处理${pendingErrors.length ? '，部分来源未知' : ''}`, `${pendingCount} pending${pendingErrors.length ? ', some sources unknown' : ''}`) : L('待处理数量未知', 'Pending count unknown'), title: pendingKnown ? L(`${pendingCount} 项待处理`, `${pendingCount} pending`) : L('待办来源尚未全部读取', 'Not all pending sources have loaded') }, pendingBadge) : null)),
+              h('div', { className: 'sh51-top-actions' },
+                h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('作用域与绑定（真实确认流程）', 'Scope and binding (real confirmation flow)'), 'aria-label': L('作用域与绑定', 'Scope and binding'), onClick: guardedScope }, h(Sh51Icon, { name: 'link', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('作用域', 'Scope'))),
+                h('button', { type: 'button', className: 'sh51-search-trigger', 'aria-label': L('搜索功能', 'Search features'), title: L('搜索功能（Ctrl/⌘ K）', 'Search features (Ctrl/⌘ K)'), onClick: () => setSearchOpen(true) },
+                  h('span', { className: 'sh51-search-trigger-main' }, h(Sh51Icon, { name: 'search', size: 16 }), h('span', { className: 'sh51-search-trigger-label' }, L('搜索', 'Search'))), h('span', { className: 'sh51-kbd' }, '⌘K')),
+                h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('设置', 'Settings'), 'aria-label': L('设置', 'Settings'), 'aria-current': topSection === 'settings' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'settings') }, h(Sh51Icon, { name: 'settings', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('设置', 'Settings'))),
+                h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('全部功能', 'All features'), 'aria-label': L('全部功能', 'All features'), 'aria-current': topSection === 'all' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'all') }, h(Sh51Icon, { name: 'grid', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('全部功能', 'All'))),
+                h('button', { type: 'button', className: 'sh51-version', title: L('打开更新页并手动检查', 'Open Updates and check manually'), onClick: (event) => { event.preventDefault(); guardedOpenPage('updates'); } }, `${SH51_VERSION_LABEL}${RELEASE_STAGE === 'released' ? '' : L(' · 候选', ' · candidate')}`),
+                h('button', { type: 'button', className: `sh51-iconbtn ${refreshing || loading ? 'spinning' : ''}`.trim(), 'aria-label': refreshing || loading ? L('正在刷新', 'Refreshing') : L('刷新', 'Refresh'), title: L('刷新当前状态', 'Refresh current state'), disabled: refreshing || loading, onClick: handleRefresh }, h(Sh51Icon, { name: 'refresh', size: 16 }))))),
+          globalError ? h('div', { style: { maxWidth: 1240, margin: '12px auto 0', padding: '0 clamp(16px,3.2vw,36px)' } }, h('div', { className: 'sh51-banner sh51-banner--error', role: 'alert' },
+            h(Sh51Icon, { name: 'alert', size: 16 }), h('div', { className: 'sh51-banner-main' }, h('strong', null, L('刷新状态时出错，页面显示的是上一次读取结果', 'Refresh failed; this page is showing the last successful read')), h('div', { className: 'sh51-body-copy', style: { marginTop: 2 } }, globalError)),
+            h(Sh51Button, { variant: 'ghost', size: 'sm', onClick: handleRefresh, disabled: refreshing }, L('重试', 'Retry')))) : null,
+          h('main', { className: 'sh51-content', id: 'sh51-main-content' },
+            h(Sh51SectionBoundary, { lang, label: boundaryLabel, key: routeKey }, content),
+            toast ? h('div', { className: `sh51-toast ${toast.kind === 'error' ? 'sh51-toast--error' : toast.kind === 'ok' ? 'sh51-toast--ok' : ''}`.trim(), role: toast.kind === 'error' ? 'alert' : 'status', 'aria-live': 'polite' },
+              h(Sh51Icon, { name: toast.kind === 'error' ? 'alert' : 'info', size: 15 }), h('div', { style: { flex: 1, minWidth: 0 } }, toast.text),
+              h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': L('关闭提示', 'Dismiss'), onClick: () => setToast(null) }, h(Sh51Icon, { name: 'close', size: 14 }))) : null)),
+        h(Sh51SearchOverlay, { open: searchOpen, onClose: () => setSearchOpen(false), onChoose: chooseSearch, items: searchItems, lang, t }),
+        h(Sh51Modal, {
+          open: scopeOpen, title: L('作用域与绑定', 'Scope and binding'), subtitle: L('这里显示真实的 Host 作用域确认流程；不会自动绑定、猜默认或跨鱼恢复草稿。', 'This is the real Host scope confirmation flow; nothing is auto-bound, defaulted or restored across individuals.'),
+          onClose: () => setScopeOpen(false), width: 720,
+          footer: h(Sh51Button, { onClick: () => setScopeOpen(false) }, L('关闭', 'Close')),
+        }, h('div', { className: 'sh51-legacy-panel' }, h(ScopeBanner, { t, lang, data: data || {}, call, onSnapshot, onRefresh: handleRefresh }))),
+        h(Sh51Modal, {
+          open: Boolean(guardModal), title: L('有未保存的权限修改', 'Unsaved permission changes'),
+          subtitle: L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
+          onClose: guardContinue, width: 520,
+          footer: h(React.Fragment, null,
+            h(Sh51Button, { variant: 'ghost', disabled: guardBusy, onClick: guardContinue }, L('继续编辑', 'Keep editing')),
+            h(Sh51Button, { variant: 'danger', disabled: guardBusy, onClick: guardDiscard }, L('放弃修改', 'Discard changes')),
+            h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardSaveAndLeave }, guardBusy ? L('正在核对…', 'Checking…') : L('保存并离开', 'Save and leave'))),
+        }, h('div', { className: 'sh51-stack' },
+          guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
+          h(Sh51Note, { tone: 'info' }, L('“保存并离开”会走真实的 preview → 确认 → apply。若还需要核对新预览或 DSH 审批，会留在当前编辑页，不会绕过确认。', '“Save and leave” goes through the real preview → confirmation → apply. If a new preview or DSH approval still needs review, you stay in the editor; confirmation is never skipped.')))));
+    }
 
     return plugin;
   },

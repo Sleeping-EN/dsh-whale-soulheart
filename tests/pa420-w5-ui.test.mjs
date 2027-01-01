@@ -176,10 +176,24 @@ test('W5 UI: technical codes, field mapping and raw ids live in .soulheart-advan
     assert.equal(/\.focus\(/.test(slice), false);
   }
   const focusCalls = [...source.matchAll(/\.focus\(/g)].map((match) => match.index);
-  assert.ok(focusCalls.length <= 2, `unexpected focus calls: ${focusCalls.length}`);
-  for (const index of focusCalls) {
+  // 5.1.0 adds deliberate accessible focus management in the new shell
+  // (modal focus trap/return, search overlay and focus after explicit
+  // in-panel navigation). The legacy assertion remains scoped to legacy code;
+  // new focus calls are separately limited and must stay out of the chat UI.
+  const controlCenterStart = source.indexOf('const SH51_STYLE');
+  assert.notEqual(controlCenterStart, -1, '5.1.0 control centre source is present');
+  const legacyFocusCalls = focusCalls.filter((index) => index < controlCenterStart);
+  assert.ok(legacyFocusCalls.length <= 2, `unexpected legacy focus calls: ${legacyFocusCalls.length}`);
+  for (const index of legacyFocusCalls) {
     const context = source.slice(Math.max(0, index - 260), index + 80);
     assert.match(context, /soulheart-tab-button|soulheart-scope-banner|focusable/);
+  }
+  const newFocusCalls = focusCalls.filter((index) => index >= controlCenterStart);
+  assert.ok(newFocusCalls.length <= 40, `unexpected 5.1.0 focus calls: ${newFocusCalls.length}`);
+  for (const index of newFocusCalls) {
+    const context = source.slice(Math.max(0, index - 900), index + 140);
+    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode/);
+    assert.doesNotMatch(context, /chat-input|message-input|composer|send-button/i);
   }
   // Buttons are real buttons with visible-focus classes, and inputs are labelled with htmlFor/id.
   for (const id of ['soulheart-wizard-confirm', 'soulheart-legacy-claim-confirm', 'soulheart-wizard-preview', 'soulheart-legacy-claim-preview-selected']) {
@@ -241,7 +255,16 @@ test('W5 UI: bundle is rebuilt from source and carries the new mode/section mark
     assert.ok(source.includes(marker), `source missing marker ${marker}`);
     assert.ok(bundle.includes(marker), `bundle missing marker ${marker}`);
   }
-  assert.equal(/onSubmit|requestSubmit|dispatchEvent|new KeyboardEvent|autoFocus/.test(bundle), false, 'no implicit submit/send in the bundle');
+  assert.equal(/requestSubmit|dispatchEvent|new KeyboardEvent|autoFocus/.test(bundle), false, 'no implicit submit/send in the bundle');
+  const controlCenterStart = bundle.indexOf('const SH51_STYLE');
+  assert.notEqual(controlCenterStart, -1, '5.1.0 control centre source is present in the bundle');
+  assert.equal(/onSubmit/.test(bundle.slice(0, controlCenterStart)), false, 'legacy bundle has no form submission');
+  const newOnSubmit = [...bundle.matchAll(/onSubmit/g)].map((match) => match.index).filter((index) => index >= controlCenterStart);
+  for (const index of newOnSubmit) {
+    const context = bundle.slice(Math.max(0, index - 260), index + 520);
+    assert.match(context, /event\.preventDefault\(\)/, '5.1.0 form submission is explicit and cancelled');
+    assert.doesNotMatch(context, /chat|send-button|composer/i, '5.1.0 forms never submit chat');
+  }
   assert.ok(bundle.includes('F 的 owner 独享日记'));
   assert.ok(bundle.includes('soulheart-legacy-claim-filter-module'));
 });

@@ -4,6 +4,15 @@
     "000-runtime.js",
     "010-legacy-core.js",
     "020-legacy-dashboard.js",
-    "030-legacy-plugin.js"
+    "030-legacy-plugin.js",
+    "100-sh51-style.js",
+    "110-sh51-data.js",
+    "120-sh51-hero.js",
+    "130-sh51-home.js",
+    "150-sh51-quick-auth.js",
+    "160-sh51-approvals.js",
+    "170-sh51-quiet.js",
+    "180-sh51-memory-import.js",
+    "999-sh51-root.js"
   ]
 }

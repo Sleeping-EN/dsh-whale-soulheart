@@ -172,7 +172,7 @@
                 renderError: String(err?.message ?? err ?? 'render-error').slice(0, 120),
               });
             },
-          }, h(Dashboard, {
+          }, h(Sh51Root, {
             t, lang, data, loading, error,
             onRefresh: refresh, onReloadDefault: reloadDefault, call,
             onSnapshot: applySnapshot, onActivateView: activateView,

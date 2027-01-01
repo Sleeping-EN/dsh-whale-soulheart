@@ -42,14 +42,39 @@ test('R2-04: C Agent settings use a real controlled button (mouse and keyboard),
 
 test('R2-04: state refresh paths contain no automatic focus into chat, form submit or synthetic send', () => {
   assert.equal(/autoFocus/.test(source), false);
-  assert.equal(/onSubmit/.test(source), false);
   assert.equal(/dispatchEvent|new KeyboardEvent|requestSubmit/.test(source), false);
   const focusCalls = [...source.matchAll(/\.focus\(/g)].map((match) => match.index);
-  assert.ok(focusCalls.length <= 2, `unexpected focus calls: ${focusCalls.length}`);
-  for (const index of focusCalls) {
+  // 5.1.0 adds deliberate accessible focus management in the new shell
+  // (modal focus trap/return, search overlay, and focus on the page heading
+  // after an explicit in-panel navigation). The legacy constraint stays on
+  // the old shell; the new code is separately constrained below.
+  const controlCenterStart = source.indexOf('const SH51_STYLE');
+  assert.notEqual(controlCenterStart, -1, '5.1.0 control centre source is present');
+  // Legacy code still has no form submission. The new shell may use a real
+  // form for the explicit rename dialog, but only with preventDefault and
+  // never for implicit chat send/refresh. Keep both halves constrained.
+  assert.equal(/onSubmit/.test(source.slice(0, controlCenterStart)), false, 'no form submission in legacy shell');
+  const newOnSubmit = [...source.matchAll(/onSubmit/g)].map((match) => match.index).filter((index) => index >= controlCenterStart);
+  for (const index of newOnSubmit) {
+    const context = source.slice(Math.max(0, index - 260), index + 520);
+    assert.match(context, /event\.preventDefault\(\)/, '5.1.0 form submission is explicit and cancelled');
+    assert.doesNotMatch(context, /chat|send-button|composer/i, '5.1.0 forms never submit chat');
+  }
+  const legacyFocusCalls = focusCalls.filter((index) => index < controlCenterStart);
+  assert.ok(legacyFocusCalls.length <= 2, `unexpected legacy focus calls: ${legacyFocusCalls.length}`);
+  for (const index of legacyFocusCalls) {
     const context = source.slice(Math.max(0, index - 260), index + 80);
     assert.match(context, /soulheart-tab-button|soulheart-scope-banner|focusable/,
-      'focus is only moved by an explicit tab or scope-binding navigation');
+      'legacy focus is only moved by an explicit tab or scope-binding navigation');
+  }
+  const newFocusCalls = focusCalls.filter((index) => index >= controlCenterStart);
+  assert.ok(newFocusCalls.length <= 40, `unexpected 5.1.0 focus calls: ${newFocusCalls.length}`);
+  for (const index of newFocusCalls) {
+    const context = source.slice(Math.max(0, index - 900), index + 140);
+    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode/,
+      '5.1.0 focus calls belong to its explicit shell, search or modal focus management');
+    assert.doesNotMatch(context, /chat-input|message-input|composer|send-button/i,
+      '5.1.0 focus management must not focus the chat composer or send controls');
   }
   assert.match(source, /id: 'soulheart-refresh-all'/);
   const refreshStart = source.indexOf("id: 'soulheart-refresh-all'");

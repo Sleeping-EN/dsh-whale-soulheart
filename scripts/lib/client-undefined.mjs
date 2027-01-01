@@ -12,7 +12,7 @@ const GLOBALS = new Set([
   'React', 'console', 'window', 'document', 'globalThis', 'navigator', 'localStorage', 'sessionStorage',
   'Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'RegExp', 'Map', 'Set', 'WeakMap',
   'WeakSet', 'Promise', 'Intl', 'Error', 'TypeError', 'RangeError', 'SyntaxError', 'Symbol', 'BigInt', 'URL',
-  'URLSearchParams', 'TextEncoder', 'TextDecoder', 'AbortController', 'AbortSignal', 'Blob', 'File', 'FormData',
+  'URLSearchParams', 'TextEncoder', 'TextDecoder', 'AbortController', 'AbortSignal', 'Blob', 'File', 'FileReader', 'Uint8Array', 'FormData',
   'Event', 'CustomEvent', 'Node', 'Element', 'HTMLElement', 'MutationObserver', 'ResizeObserver',
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'requestAnimationFrame',
   'cancelAnimationFrame', 'fetch', 'structuredClone', 'isNaN', 'isFinite', 'parseInt', 'parseFloat',

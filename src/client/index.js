@@ -10230,6 +10230,37 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       };
     }
 
+    /*
+     * R2 D1: serialise read-only continuity archive loads. Only the newest
+     * request may report its result; cancel() invalidates an in-flight
+     * response when the component unmounts or the Host-issued scope changes.
+     * The reader passed in only performs the read-only continuity.view RPC;
+     * nothing here writes, switches views or guesses an individual.
+     */
+    function createContinuityReadController(read) {
+      if (typeof read !== 'function') throw new Error('read function required');
+      let seq = 0;
+      function cancel() { seq += 1; }
+      async function load(scope, onState) {
+        const requestId = seq + 1;
+        seq = requestId;
+        const emit = (state) => { if (typeof onState === 'function') onState(state); };
+        emit({ loading: true, view: null, error: null });
+        try {
+          const result = await read(scope);
+          if (requestId !== seq) return null;
+          if (result?.ok) { emit({ loading: false, view: result, error: null }); return result; }
+          emit({ loading: false, view: null, error: { code: result?.code || 'unknown', reason: result?.reason || null } });
+          return null;
+        } catch (err) {
+          if (requestId !== seq) return null;
+          emit({ loading: false, view: null, error: { code: 'transport', reason: null, message: err instanceof Error ? err.message : String(err) } });
+          return null;
+        }
+      }
+      return { cancel, load };
+    }
+
     function ContinuityPanel({ t, lang, data, call, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const scope = data?.diaryContext?.workspaceId && data?.diaryContext?.sessionId
@@ -10237,6 +10268,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [view, setView] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
+      const [viewLoading, setViewLoading] = React.useState(Boolean(scope));
+      const [viewError, setViewError] = React.useState(null);
+      const readControllerRef = React.useRef(null);
+      if (!readControllerRef.current) readControllerRef.current = createContinuityReadController((requestScope) => call('continuity.view', { ...requestScope }));
       const [notice, setNotice] = React.useState('');
       const [selectedBaselineId, setSelectedBaselineId] = React.useState(null);
       const [individualLabel, setIndividualLabel] = React.useState(lang === 'zh' ? '我的连续性档案' : 'My continuity profile');
@@ -10364,6 +10399,30 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const missing = Array.isArray(result?.missing) && result.missing.length ? ` (${result.missing.join(', ')})` : '';
         return L(`${action}失败：${result?.code || 'unknown'}${missing}`, `${action} failed: ${result?.code || 'unknown'}${missing}`);
       };
+      const readFailureHint = (code, reason) => {
+        if (reason === 'view-owner-mismatch') {
+          return L('这个视图记录的个体与该会话当前绑定的个体不一致，已拒绝读取；不会按任何一方猜测档案。请核对绑定后重新选择视图。',
+            'This view records a different individual than the one currently bound to its session, so the read was refused; neither side is guessed. Check the binding and choose a view again.');
+        }
+        return ({
+          'persona-owner-unresolved': L('当前查看对象还没有绑定到任何个体，所以没有读取任何档案；不会猜测或改读其他个体。请先为这个会话绑定个体，或切换到已绑定的视图后再读取。',
+            'The current target is not bound to any individual, so no archive was read and nothing is guessed or redirected to another individual. Bind this session to an individual or switch to a bound view, then read again.'),
+          'binding-changed': L('当前查看对象的目标或归属绑定已变化；本次没有读取任何档案，也不会自动改读其他个体。请核对当前视图与会话后重新读取，或重新选择视图。',
+            'The target or owner binding of the current view changed; no archive was read and nothing falls back to another individual. Check the current view and session, then read again or choose a view.'),
+          'view-target-changed': L('当前视图的目标版本已变化；本次没有读取任何档案。请刷新后重新读取。',
+            'The current view target revision changed; no archive was read. Refresh and read again.'),
+          'view-not-found': L('当前视图已不存在；没有读取任何档案。请重新选择视图。', 'The current view no longer exists; no archive was read. Choose a view again.'),
+          'view-removed': L('当前视图已被移除；没有读取任何档案。请重新选择视图。', 'The current view was removed; no archive was read. Choose a view again.'),
+          'view-hidden': L('当前视图已隐藏；没有读取任何档案。请重新选择视图。', 'The current view is hidden; no archive was read. Choose a view again.'),
+          'scope-required': L('当前查看对象缺少可用的工作区/会话作用域；没有读取任何档案。请先选择有效的视图或会话。',
+            'The current target has no usable workspace/session scope; no archive was read. Choose a valid view or session first.'),
+          'scope-unbound': L('还没有确认当前工作区/会话作用域；没有读取任何档案，也不会猜测个体。请先选择并确认作用域。',
+            'No workspace/session scope has been confirmed; no archive was read and no individual is guessed. Choose and confirm a scope first.'),
+          'channel-not-bound': L('当前会话还没有绑定个体；没有读取任何档案。请先绑定个体后再读取。',
+            'This session is not bound to an individual; no archive was read. Bind an individual before reading.'),
+        }[code]) || L('本次没有显示或改动任何档案；可以只读重试。若仍失败，请核对当前查看对象或绑定。',
+          'Nothing was shown or changed; you can retry the read only. If it still fails, check the current target or binding.');
+      };
       const reasonLabel = (reason) => ({
         'authorization-required': L('需要单独授权', 'Separate authorization required'),
         'section-conflict': L('目标同名内容不同，已阻止覆盖', 'Target has different content under the same key; overwrite blocked'),
@@ -10392,12 +10451,33 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           className: `soulheart-button${options.quiet ? ' soulheart-button-quiet' : ''}`, onClick,
         }, label);
       }
+      async function loadArchive() {
+        if (!scope) { setView(null); setViewError(null); setViewLoading(false); return null; }
+        // Read-only, same Host-issued scope. The client call wrapper adds the
+        // current view context exactly as on the first read; no write and no
+        // target switch is performed here.
+        return await readControllerRef.current.load({ ...scope }, (state) => {
+          // Keep an existing error block mounted while a retry is in flight so
+          // its disabled "正在重新读取…"/"Reading again…" state stays visible.
+          if (state.loading) { setViewLoading(true); return; }
+          setViewLoading(false);
+          if (state.error) {
+            setView(null);
+            const code = state.error.code || 'unknown';
+            setViewError({
+              code, reason: state.error.reason || null,
+              message: state.error.message
+                ? `${L('读取档案失败：', 'Load archive failed: ')}${state.error.message}`
+                : `${failureText(L('读取档案', 'Load archive'), { code })}${state.error.reason ? ` (${state.error.reason})` : ''}`,
+            });
+            return;
+          }
+          if (state.view) { setView(state.view); setViewError(null); }
+        });
+      }
       async function refreshView() {
         if (!scope) return null;
-        const result = await call('continuity.view', scope);
-        if (result?.ok) { setView(result); return result; }
-        setError(failureText(L('读取档案', 'Load archive'), result));
-        return null;
+        return await loadArchive();
       }
       async function run(task) {
         if (busy) return;
@@ -10432,19 +10512,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
 
       React.useEffect(() => {
-        if (!scope) return undefined;
-        let alive = true;
-        (async () => {
-          try {
-            const result = await call('continuity.view', scope);
-            if (!alive) return;
-            if (result?.ok) { setView(result); setError(''); }
-            else setError(failureText(L('读取档案', 'Load archive'), result));
-          } catch (err) {
-            if (alive) setError(err instanceof Error ? err.message : String(err));
-          }
-        })();
-        return () => { alive = false; };
+        setView(null);
+        setViewError(null);
+        if (!scope) {
+          readControllerRef.current.cancel();
+          setViewLoading(false);
+        } else {
+          void loadArchive();
+        }
+        return () => {
+          // Ignore any late response after unmount or after the scope changed.
+          readControllerRef.current.cancel();
+        };
       }, [scope?.workspaceId, scope?.sessionId]);
       React.useEffect(() => {
         if (!view?.baselines?.length) { setSelectedBaselineId(null); return; }
@@ -11150,7 +11229,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       fields.push(h('section', { key: 'baseline-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
         h('h3', { className: 'soulheart-source-title' }, L('2. 当前档案与逐项维护', '2. Current archive and item controls')),
-        !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取本地连续性状态…', 'Loading local continuity state…')) : null,
+        !view && viewLoading ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L('正在读取本地连续性状态…', 'Loading local continuity state…')) : null,
+        viewError && !view ? h('p', { className: 'soulheart-source-copy' }, L('读取失败，没有显示任何档案；原查看对象仍见页首。可使用页首的“重新读取”只读重试。', 'Read failed; no archive is shown. The original target remains above. Use “Read again” above to retry the read only.')) : null,
         view && view.baselines.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有确认保存的个体档案。先在上方勾选授权并预览保存。', 'No confirmed individual archive yet. Choose authorizations above and preview a save first.')) : null,
         baseline ? h('div', null,
           h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-baseline-select' }, L('档案版本', 'Archive version')),
@@ -11271,12 +11351,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('div', { className: 'soulheart-section-head', style: { marginTop: '24px' } },
           h('h2', { className: 'soulheart-section-title' }, L('个体连续性', 'Individual continuity')),
           h('p', { className: 'soulheart-section-sub' }, L('保存的是经你选择的当前个体档案与证据，不是所有聊天记录。默认不采集、不自动注入；应用只写支持的 I/H 入口，模型、心跳、主动沟通与工具授权不随迁移激活。', 'What is saved is the current individual archive and evidence you select, not all chats. Nothing is collected or injected by default; apply writes only supported I/H entries, and model, heartbeat, proactive messaging and tool grants are never activated by migration.'))),
+        viewError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'continuity-read-error' },
+          h('p', { style: { margin: 0 } }, viewError.message),
+          h('p', { className: 'soulheart-source-footnote', style: { margin: '6px 0 0' } }, readFailureHint(viewError.code, viewError.reason)),
+          h('div', { className: 'soulheart-actions' },
+            h('button', {
+              type: 'button', id: 'continuity-read-retry', className: 'soulheart-button', disabled: viewLoading,
+              onClick: () => { void loadArchive(); },
+            }, viewLoading ? L('正在重新读取…', 'Reading again…') : L('重新读取', 'Read again')))) : null,
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', 'aria-live': 'polite' }, notice) : null,
         h('p', { className: 'soulheart-source-footnote', role: 'status' }, scope
           ? L(`Host 下发作用域：${scope.workspaceId} / ${scope.sessionId}`, `Host-issued scope: ${scope.workspaceId} / ${scope.sessionId}`)
           : L('当前没有 Host 下发的工作区/会话作用域；只读说明可见，所有写入均禁用。', 'No Host-issued workspace/session scope is available; only read-only guidance is shown and every write is disabled.')),
-        !scope ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('请先在 DSH 工作区/会话中打开 Soulheart。连续性不会猜测或到处扫描历史文件夹。', 'Open Soulheart in a DSH workspace/session first. Continuity does not guess or scan history folders.')) : null,
+        !scope ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'continuity-no-scope' },
+          h('p', { style: { margin: 0 } }, L('未检测到当前查看对象：还没有可用的工作区/会话作用域，因此没有读取任何档案，也不会猜测个体。请先在 DSH 工作区/会话中打开 Soulheart，或在顶部切换到已绑定的视图。', 'No current target: there is no usable workspace/session scope, so no archive was read and no individual was guessed. Open Soulheart in a DSH workspace/session first, or switch to a bound view above.')),
+          typeof onRefresh === 'function' ? h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'continuity-scope-recheck', className: 'soulheart-button soulheart-button-quiet', onClick: () => { void onRefresh(); } }, L('重新检查当前查看对象', 'Recheck the current target'))) : null) : null,
         scope ? fields : null);
     }
 
@@ -18243,6 +18334,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-hero-tab[aria-selected="true"]{color:var(--sh51-text);background:var(--sh51-surface);border-color:var(--sh51-border);box-shadow:0 1px 2px rgba(35,55,100,.05)}
 .sh51-hero-tab:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
 .sh51-hero-tabpanel{min-width:0}
+.sh51-hero-tabpanel[hidden]{display:none!important}
 .sh51-hero-bindsummary{border:1px solid var(--sh51-border);border-radius:12px;padding:9px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent)}
 .sh51-hero-bindsummary-title{margin:0 0 5px;font-size:12px;font-weight:600;line-height:1.5;color:var(--sh51-text)}
 .sh51-hero-bindsummary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
@@ -18930,7 +19022,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       function openManage(tab, intent) {
         if (!dirOk) return;
         const nextTab = tab === 'bindings' || tab === 'lifecycle' ? tab : 'views';
-        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage' });
+        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage', visited: [nextTab] });
       }
 
       function openBindings() { openManage('bindings', 'manage'); }
@@ -19426,8 +19518,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const current = dialogRef.current;
         if (!current || current.type !== 'manage') return;
         if (!manageTabs.some((tab) => tab.id === tabId)) return;
+        const previous = manageTabs.some((tab) => tab.id === current.tab) ? current.tab : 'views';
+        const visited = new Set(Array.isArray(current.visited) ? current.visited : []);
+        visited.add(previous);
+        visited.add(tabId);
         setActionError('');
-        setDialog({ ...current, tab: tabId });
+        setDialog({ ...current, tab: tabId, visited: Array.from(visited) });
       }
 
       function onManageTabKeyDown(event, index) {
@@ -19850,20 +19946,35 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             : null);
       };
 
-      const renderManageModal = () => {
-        const panel = manageTab === 'views'
-          ? h('div', { className: 'sh51-hero-legacy' },
+      const renderManagePanel = (tabId) => {
+        if (tabId === 'views') {
+          return h('div', { className: 'sh51-hero-legacy' },
             h(ConsoleViewManager, {
               key: `views:${manageIntent}:${scopeKey || ''}`, lang, data, call,
               initialSection: manageIntent === 'add' ? 'add' : 'views', onClose: closeDialogNow, onActivateView: handleLegacyActivate,
               onRefresh, onReloadDefault: safeReloadDefault,
-            }))
-          : manageTab === 'bindings'
-            ? h('div', { className: 'sh51-hero-legacy' },
-              renderBindingsSummary(),
-              h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }))
-            : h('div', { className: 'sh51-hero-legacy' },
-              h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
+            }));
+        }
+        if (tabId === 'bindings') {
+          return h('div', { className: 'sh51-hero-legacy' },
+            renderBindingsSummary(),
+            h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }));
+        }
+        if (tabId === 'lifecycle') {
+          return h('div', { className: 'sh51-hero-legacy' },
+            h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
+        }
+        return null;
+      };
+
+      const renderManageModal = () => {
+        // R2: keep visited tab panels mounted and hide inactive ones. A legacy tab
+        // can hold unsaved text, previews, choices and two-click arm state; unmounting
+        // on tab switch used to discard all of it. The hidden attribute keeps
+        // inactive panels out of the accessibility tree and focus order. Everything
+        // is unmounted when the dialog closes, so reopening starts fresh.
+        const visitedTabs = new Set(Array.isArray(dialog && dialog.visited) ? dialog.visited : []);
+        visitedTabs.add(manageTab);
         return h(Sh51Modal, {
           open: true, title: L('管理与绑定', 'Management & bindings'),
           subtitle: L('先核对当前鱼与当前对话；切换页签进入总览、对话绑定或个体管理。', 'Check the current fish and conversation first; use the tabs for views, bindings or individual lifecycle.'),
@@ -19881,7 +19992,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               onClick: () => changeManageTab(tab.id), onKeyDown: (event) => onManageTabKeyDown(event, index),
             }, h(Sh51Icon, { name: tab.icon, size: 15 }), tab.label))),
           h(Sh51Note, { tone: 'info', className: 'sh51-hero-tabnote' }, manageTabNotes[manageTab] || ''),
-          h('div', { className: 'sh51-hero-tabpanel', role: 'tabpanel', id: `${uid}-tabpanel-${manageTab}`, 'aria-labelledby': `${uid}-tab-${manageTab}` }, panel)));
+          ...manageTabs.map((tab) => {
+            const active = manageTab === tab.id;
+            return h('div', {
+              key: tab.id, className: 'sh51-hero-tabpanel', role: 'tabpanel',
+              id: `${uid}-tabpanel-${tab.id}`, 'aria-labelledby': `${uid}-tab-${tab.id}`, hidden: !active,
+            }, visitedTabs.has(tab.id) ? renderManagePanel(tab.id) : null);
+          })));
       };
 
       const renderModals = () => {
@@ -20298,6 +20415,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
        authorization.view (read) -> authorization.preview {kind:'set-rule'} (no write)
        -> explicit owner confirmation -> authorization.apply {previewId, confirmationToken, confirm:true}
        -> reloadAuth() readback. Failures keep the draft; unknown outcomes only re-read, never replay.
+       R2: "Save and leave" waits for the original-target readback before it may return ok.
+       A failed/mismatched/timed-out readback keeps the drawer open with a visible
+       pending prompt and a read-only "Recheck" entry; it never auto-navigates or replays.
        All CSS is scoped under .sh51-qa; new helpers use the Sh51QA / Sh51Qa / SH51_QA prefixes. */
     const SH51_QA_MODES = ['forbid', 'ask', 'session', 'timed', 'longterm'];
     const SH51_QA_DAY_MS = 24 * 60 * 60 * 1000;
@@ -20307,6 +20427,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     const SH51_QA_EDITORS = new Map();
     /* R1: bounded in-memory ledger for apply calls. Nothing here is persisted. */
     const SH51_QA_APPLY_BOUND_MS = 20000;
+    const SH51_QA_READBACK_BOUND_MS = 20000;
     const SH51_QA_APPLY_LEDGER = new Map();
     const SH51_QA_APPLY_LISTENERS = new Set();
 
@@ -20508,6 +20629,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-qa-apply-banner-main{flex:1;min-width:0}
 .sh51-qa-apply-banner-title{font-weight:700;color:var(--sh51-text)}
 .sh51-qa-apply-banner-sub{font-size:11px;line-height:1.6;color:var(--sh51-muted);margin-top:2px}
+.sh51-qa-apply-banner--readback{border-color:color-mix(in srgb,var(--sh51-brand) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-qa-recheck{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 18px 0;min-width:0}
+.sh51-qa-recheck-hint{flex:1;min-width:min(100%,160px);font-size:11px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
 @container sh51qa (max-width: 430px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
@@ -21189,6 +21313,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [confirmClose, setConfirmClose] = React.useState(false);
       const [pendingReadback, setPendingReadback] = React.useState(null);
       const [ledgerTick, setLedgerTick] = React.useState(0);
+      const [leaveWait, setLeaveWait] = React.useState(false);
 
       const openRef = React.useRef(editorOpen);
       const busyRef = React.useRef(false);
@@ -21219,6 +21344,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const previewPromiseRef = React.useRef(null);
       const applyPromiseRef = React.useRef(null);
       const pendingReadbackRef = React.useRef(null);
+      const leaveWaitRef = React.useRef(false);
+      const leaveGateRef = React.useRef(null);
       const noticeRef = React.useRef(notice);
       const noticeSeqRef = React.useRef(0);
       const lastOperationRef = React.useRef('');
@@ -21281,14 +21408,17 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const identityRecords = identity ? Sh51QaApplyRecords(identity) : [];
       const submitting = identityPhase === 'inflight';
       const pendingVerification = identityPhase === 'pending';
+      const readbackWaiting = leaveWait === true;
+      const readbackIssueRecord = identityRecords.find((record) => record.effective === 'unknown' && record.readbackIssue) || null;
+      const readbackIssue = readbackIssueRecord ? String(readbackIssueRecord.readbackIssue) : '';
       const previewPendingRecord = preview
         ? (identityRecords.find((record) => record.effective === 'unknown'
           && record.operation === preview.operation
           && (record.channelKey || null) === (preview.channelKey || null)) || null)
         : null;
-      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && editorOpen;
+      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && !readbackWaiting && editorOpen;
       const canApplyPreview = callable && ready && !!target && !archived && hasItems && previewApplicable && previewAction !== 'none'
-        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !previewPendingRecord && editorOpen;
+        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !readbackWaiting && !previewPendingRecord && editorOpen;
       const editorVisible = editorOpen && hasItems && hasView && !!target && !selectionRequired;
       const triggerVisible = editorVisible || canEdit || (hasView && hasItems && !!target && !archived);
       const showTargetEntry = targetRequired && hasTargetEntry;
@@ -21324,6 +21454,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         SH51_QA_EDITORS.delete(instanceId);
         releaseOwnGuard();
       }
+      function leaveGateActive() {
+        const gate = leaveGateRef.current;
+        return !!(gate && !gate.settled);
+      }
+      function settleLeaveGate(kind) {
+        const gate = leaveGateRef.current;
+        if (!gate || gate.settled || typeof gate.settle !== 'function') return;
+        try { gate.settle(kind); } catch { /* the pending prompt/ledger state still records the issue */ }
+      }
       function invalidatePreview(code) {
         previewRef.current = null;
         setPreview(null);
@@ -21331,7 +21470,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function closeEditor(returnFocus, options) {
         const opts = options || {};
-        if (!opts.force && Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+        if (!opts.force && (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive())) return false;
+        if (leaveGateActive()) settleLeaveGate('closed');
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         returnFocusRef.current = returnFocus === true;
         if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
         scrollSnapRef.current = null;
@@ -21354,7 +21496,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function discard(options) {
         /* R1: an apply that has been sent cannot be discarded. */
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return false;
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         const returnFocus = !!(options && options.returnFocus === true);
         epochRef.current += 1;
         previewSeqRef.current += 1;
@@ -21384,7 +21528,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function applyDraftChange(next, staleText) {
         if (!next) return;
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         draftRef.current = next;
         setDraft(next);
         if (previewRef.current) {
@@ -21426,13 +21570,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         return true;
       }
       function requestClose() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         if (busyRef.current) return;
         if (dirtyRef.current) { setConfirmClose(true); return; }
         closeEditor(true);
       }
       function toggleEditor() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         if (busyRef.current) return;
         if (openRef.current) { requestClose(); return; }
         Sh51QaRunAction(requestActionRef.current, () => { openNow(); });
@@ -21441,7 +21585,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setConfirmClose(false);
       }
       function cancelPreview() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || busyRef.current) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive() || busyRef.current) return;
         previewRef.current = null;
         setPreview(null);
         setStaleNote('');
@@ -21450,6 +21594,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function refreshAuth() {
         if (busyRef.current || loadingRef.current) return;
+        const reload = reloadRef.current;
+        if (typeof reload !== 'function') return;
+        try {
+          const result = reload();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch { /* the hook reports its own error */ }
+      }
+      function recheckAuth() {
+        /* R2: "Recheck" is read-only and may start a fresh authorization.view even
+           when an older readback request is still loading. The hook ignores stale
+           responses by sequence; this never calls authorization.apply. */
+        if (busyRef.current || leaveGateActive()) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         const reload = reloadRef.current;
         if (typeof reload !== 'function') return;
         try {
@@ -21673,6 +21830,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       function runApply(options) {
         const opts = options || {};
         if (busyRef.current) return Promise.resolve({ ok: false, stay: true, code: 'busy', reason: L('正在处理中，请稍候。', 'A request is already running.') });
+        if (leaveGateActive()) return Promise.resolve({ ok: false, stay: true, pending: true, readbackWaiting: true, reason: L('正在回读核对；请稍候。不会重复提交。', 'Verifying by readback; please wait. Nothing is resubmitted.') });
         const draftNow = draftRef.current;
         const itemsNow = itemsRef.current;
         const targetNow = targetRef.current;
@@ -21783,16 +21941,24 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         };
         const pendingReason = () => LNow('结果待核对，离开不会撤销。', 'The result is pending verification; leaving will not undo it.');
         const handleSuccess = (result) => {
+          const fromLeave = opts.fromSaveAndLeave === true;
           const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
-          dropOwnRecord();
+          if (!fromLeave) dropOwnRecord();
           const appliedCount = result && Array.isArray(result.applied) ? result.applied.length : 0;
           const skippedItems = result && Array.isArray(result.skipped) ? result.skipped : [];
           const skippedCount = skippedItems.length;
           const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
           const idempotent = !!(result && result.idempotent === true);
           const sameDraft = Sh51QaDraftKey(draftRef.current || {}) === appliedDraftKey;
+          const refreshAfterSuccess = () => {
+            reloadNow();
+            const outer = refreshOuterRef.current;
+            if (typeof outer === 'function') {
+              try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
+            }
+          };
           if (uiAlive()) {
-            if (wasCurrent || currentNoticeIsMine()) {
+            if (wasCurrent || currentNoticeIsMine() || fromLeave) {
               const skipNote = skippedCount > 0 ? LNow(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`) : '';
               if (sameDraft) {
                 clearOldPreview();
@@ -21809,6 +21975,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                   operation: record.operation, mode: record.mode, expiresAtUtcMs: record.expiresAtUtcMs, channelKey: record.channelKey,
                   appliedCount, skippedCount, changed: !!(result && result.changed === true), idempotent,
                   revision: result && result.revision !== undefined ? result.revision : null, errorNoted: false,
+                  fromSaveAndLeave: fromLeave,
                 };
                 pendingReadbackRef.current = pending;
                 setPendingReadback(pending);
@@ -21818,17 +21985,81 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             }
             releaseLocalBusy();
           }
-          reloadNow();
-          const outer = refreshOuterRef.current;
-          if (typeof outer === 'function') {
-            try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
-          }
-          if (opts.fromSaveAndLeave === true) {
-            if (uiAlive()) closeEditor(false);
+          if (!fromLeave) {
+            refreshAfterSuccess();
             finishCaller({ ok: true, stay: false });
-          } else {
-            finishCaller({ ok: true, stay: false });
+            return;
           }
+          /* R2: "Save and leave" must observe the original-target readback before
+             it may close the drawer and let root perform the one navigation. */
+          const markLeaveIssue = (kind) => {
+            record.status = 'unknown';
+            record.readbackIssue = kind;
+            if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+            else Sh51QaApplyNotify();
+          };
+          if (!uiAlive()) {
+            markLeaveIssue('unmounted');
+            refreshAfterSuccess();
+            finishCaller({ ok: false, stay: true, pending: true, readbackIssue: 'unmounted', reason: pendingReason() });
+            return;
+          }
+          if (callerDone) {
+            /* The apply bound already returned stay/pending. A late Host success
+               must not close the drawer or navigate on its own. */
+            markLeaveIssue('late');
+            refreshAfterSuccess();
+            return;
+          }
+          if (!sameDraft) {
+            markLeaveIssue('draft-changed');
+            refreshAfterSuccess();
+            finishCaller({ ok: false, stay: true, pending: true, readbackIssue: 'draft-changed', reason: pendingReason() });
+            return;
+          }
+          if (timer) { clearTimeout(timer); timer = null; }
+          record.status = 'unknown';
+          record.oldView = rawViewRef.current;
+          record.readbackIssue = '';
+          if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+          else Sh51QaApplyNotify();
+          leaveWaitRef.current = true;
+          setLeaveWait(true);
+          let gateTimer = null;
+          const gate = {
+            pendingId: noticeId, identity: identityNow, operation: record.operation, channelKey: record.channelKey || null,
+            settled: false,
+            settle: (kind) => {
+              if (gate.settled) return;
+              gate.settled = true;
+              if (leaveGateRef.current === gate) leaveGateRef.current = null;
+              if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
+              leaveWaitRef.current = false;
+              if (mountedRef.current) setLeaveWait(false);
+              if (kind === 'match') {
+                if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyDrop(recordKey);
+                if (uiAlive()) closeEditor(false);
+                finishCaller({ ok: true, stay: false });
+                return;
+              }
+              const safeKind = kind || 'unavailable';
+              if (Sh51QaApplyRecord(recordKey) === record && record.status === 'unknown') {
+                record.readbackIssue = safeKind;
+                Sh51QaApplyPut(record);
+              }
+              if (safeKind === 'timeout' && uiAlive() && currentNoticeIsMine()) {
+                setNotice({
+                  id: noticeId, tone: 'warn',
+                  text: LNow('已提交（Host 已确认），但回读超时；结果待核对，离开不会撤销。请点击「重新核对」只重新读取授权状态；不会重复提交，也不会自动离开。', 'Submitted (Host-confirmed), but the readback timed out; the result is pending verification and leaving will not undo it. Choose “Recheck” to only reload authorization state; nothing is resubmitted and nothing leaves automatically.'),
+                  technical: LNow('回读等待达到 20 秒上限；没有自动重发。', 'Readback wait reached the 20 second bound; nothing was resent automatically.'),
+                });
+              }
+              finishCaller({ ok: false, stay: true, pending: true, readbackIssue: safeKind, reason: pendingReason() });
+            },
+          };
+          leaveGateRef.current = gate;
+          gateTimer = setTimeout(() => { gateTimer = null; gate.settle('timeout'); }, SH51_QA_READBACK_BOUND_MS);
+          refreshAfterSuccess();
         };
         const handleKnownFailure = (code, detail) => {
           dropOwnRecord();
@@ -21917,6 +22148,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       async function saveAndLeave() {
         if (!openRef.current) return { ok: true };
+        if (leaveGateActive()) {
+          return {
+            ok: false, stay: true, pending: true, readbackWaiting: true,
+            reason: L('正在回读核对；请稍候。不会重复提交。', 'Verifying by readback; please wait. Nothing is resubmitted.'),
+            message: L('已提交，正在回读核对；不会重复提交，也不会自动离开。', 'Submitted; verifying by readback. Nothing is resubmitted and nothing leaves automatically.'),
+          };
+        }
         const identityNow = identityRef.current || '';
         const phaseNow = Sh51QaApplyPhase(identityNow);
         if (phaseNow === 'inflight') {
@@ -21965,7 +22203,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             markCleanForLeave();
             return { ok: true };
           }
-          return { ok: false, stay: true, ...(outcome && outcome.pending ? { pending: true } : {}), reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+          const pendingNow = !!(outcome && outcome.pending);
+          return {
+            ok: false, stay: true,
+            ...(pendingNow ? { pending: true } : {}),
+            ...(outcome && outcome.readbackIssue ? { readbackIssue: outcome.readbackIssue } : {}),
+            reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.'),
+            ...(pendingNow ? {
+              message: L('回读尚未确认；结果待核对，离开不会撤销。已保留当前抽屉，请点击「重新核对」只重新读取授权状态；不会重复提交，也不会自动离开。', 'Readback is not confirmed; the result is pending verification and leaving will not undo it. The drawer stays open: choose “Recheck” to only reload authorization state. Nothing is resubmitted and nothing leaves automatically.'),
+            } : {}),
+          };
         }
         const result = await runPreview();
         if (result && result.ok === true) {
@@ -21990,6 +22237,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         return () => {
           mountedRef.current = false;
           epochRef.current += 1;
+          if (leaveGateActive()) settleLeaveGate('unmounted');
+          leaveWaitRef.current = false;
           SH51_QA_EDITORS.delete(instanceId);
           /* R1: an unmount is an external interruption. The request may still
              reach the Host, so the record becomes "pending verification" rather
@@ -22072,6 +22321,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (prev.scopeKey === scopeKey && prev.identity === identity) return;
         const targetChanged = prev.identity !== identity;
         resetKeyRef.current = { scopeKey, identity };
+        if (leaveGateActive()) settleLeaveGate('target-changed');
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         epochRef.current += 1;
         previewSeqRef.current += 1;
         busyOwnerRef.current = '';
@@ -22174,8 +22426,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       React.useEffect(() => {
         const pending = pendingReadback;
         if (!pending) return;
-        if (!editorOpen) return;
+        const gateForPending = leaveGateRef.current;
+        const gateHere = !!(gateForPending && !gateForPending.settled
+          && gateForPending.pendingId === pending.noticeId && gateForPending.identity === pending.identity);
+        if (!editorOpen) {
+          if (gateHere) gateForPending.settle('closed');
+          return;
+        }
         if (pending.identity !== identityRef.current) {
+          if (gateHere) gateForPending.settle('target-changed');
           pendingReadbackRef.current = null;
           setPendingReadback(null);
           return;
@@ -22184,6 +22443,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const currentView = viewCandidate;
         const mismatchNotice = noticeRef.current && noticeRef.current.id === pending.noticeId;
         if (currentView && currentView.target && currentView.target.individualId && currentView.target.individualId !== pending.identity) {
+          if (gateHere) gateForPending.settle('target-changed');
           pendingReadbackRef.current = null;
           setPendingReadback(null);
           return;
@@ -22193,12 +22453,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             pending.errorNoted = true;
             if (mismatchNotice) {
               setNotice({
-                id: pending.noticeId, tone: 'warn', code: 'readback-unavailable',
+                id: pending.noticeId, tone: 'warn',
                 text: pending.kind === 'success'
-                  ? L(`已应用（服务端确认），但回读失败（${error}）；请重新读取授权状态核对。applied ${pending.appliedCount ?? '—'}，skipped ${pending.skippedCount ?? '—'}。`, `Applied (server-confirmed), but readback failed (${error}); reload to verify. applied ${pending.appliedCount ?? '—'}, skipped ${pending.skippedCount ?? '—'}.`)
-                  : L(`写入结果未知，且回读失败（${error}）；请重新读取授权状态核对，不会自动重试。`, `The write result is unknown and readback failed (${error}); reload to verify. Nothing is retried automatically.`),
+                  ? L(`已应用（服务端确认），但回读失败；请重新读取授权状态核对。可在当前抽屉点击「重新核对」。不会重复提交，也不会自动离开。applied ${pending.appliedCount ?? '—'}，skipped ${pending.skippedCount ?? '—'}。`, `Applied (server-confirmed), but readback failed; reload to verify. Choose “Recheck” in this drawer. Nothing is resubmitted and nothing leaves automatically. applied ${pending.appliedCount ?? '—'}, skipped ${pending.skippedCount ?? '—'}.`)
+                  : L('写入结果未知，且回读失败；请重新读取授权状态核对，不会自动重试。可在当前抽屉点击「重新核对」。', 'The write result is unknown and readback failed; reload to verify. Nothing is retried automatically. Choose “Recheck” in this drawer.'),
+                technical: L(`回读错误：${String(error)}`, `Readback error: ${String(error)}`),
               });
             }
+            if (gateHere) gateForPending.settle('failed');
           }
           return;
         }
@@ -22206,6 +22468,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const rule = Sh51QaReadbackRule(currentView, pending);
         pendingReadbackRef.current = null;
         setPendingReadback(null);
+        if (gateHere) gateForPending.settle(rule ? 'match' : 'mismatch');
+        if (pending.fromSaveAndLeave === true && pending.kind === 'success' && rule) {
+          const readbackKey = Sh51QaApplyKey(pending.identity, pending.operation, pending.channelKey || null);
+          const readbackRecord = Sh51QaApplyRecord(readbackKey);
+          if (readbackRecord && readbackRecord.status === 'unknown') Sh51QaApplyDrop(readbackKey);
+        }
         if (!mismatchNotice) return;
         const viewLang = langRef.current;
         const targetNow = currentView.target || null;
@@ -22231,7 +22499,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           } else {
             setNotice({
               id: pending.noticeId, tone: 'warn',
-              text: L(`服务端返回应用成功，但回读未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；可能未生效或随后被改动。请核对规则列表，不会自动重试。`, `The server reported success, but readback shows no matching rule (${opLabel} → ${modeText}, ${scopeText}); it may not have taken effect or was changed later. Check the rule list; nothing is retried automatically.`),
+              text: L(`服务端返回应用成功，但回读未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；可能未生效或随后被改动。请核对规则列表，可在当前抽屉点击「重新核对」；不会自动重试，也不会自动离开。`, `The server reported success, but readback shows no matching rule (${opLabel} → ${modeText}, ${scopeText}); it may not have taken effect or was changed later. Check the rule list or choose “Recheck” in this drawer; nothing is retried automatically and nothing leaves automatically.`),
             });
           }
           return;
@@ -22265,6 +22533,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (!pendingRecords.length) return;
         const viewLang = langRef.current;
         for (const record of pendingRecords) {
+          /* A post-success record must wait for a fresh view; the pre-apply
+             view must not be mistaken for the Host's readback. */
+          if (record.oldView && currentView === record.oldView) continue;
           const rule = Sh51QaReadbackRule(currentView, {
             operation: record.operation, mode: record.mode,
             expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
@@ -22332,11 +22603,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         draft, draftKey, baseline, draftValidation, draftProblem, itemForDraft, channelsInfo,
         preview, previewState, previewUsable, previewApplicable, previewAction, previewRawItem,
         canPreview, canApplyPreview, notice, staleNote, confirmClose, pendingReadback,
-        submitting, pendingVerification, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
+        submitting, pendingVerification, readbackWaiting, readbackIssue, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
         drawerRef, onOverlayKeyDown,
         showTargetEntry, targetEntryLabel, moduleEntryAvailable, hasTargetEntry,
         triggerRef, editorRef, keepBtnRef,
-        toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, goModule, needTarget,
+        toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, recheckAuth, goModule, needTarget,
         runPreview, runApply, changeOperation, changeMode, changeScope, changeChannel, changeExpiry,
       };
     }
@@ -22346,7 +22617,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const tone = ['ok', 'warn', 'error', 'info'].includes(notice.tone) ? notice.tone : 'info';
       return h('div', { className: 'sh51-qa-live', role: tone === 'error' ? 'alert' : 'status', 'aria-live': tone === 'error' ? 'assertive' : 'polite' },
         h(Sh51Note, { tone, icon: tone === 'ok' ? 'check' : (tone === 'warn' || tone === 'error' ? 'alert' : 'info') },
-          h('span', { className: 'sh51-qa-note-main' }, notice.code ? h('code', { className: 'sh51-qa-code', style: { marginRight: '5px' } }, notice.code) : null, notice.text || '')));
+          h('span', { className: 'sh51-qa-note-main' }, notice.code ? h('code', { className: 'sh51-qa-code', style: { marginRight: '5px' } }, notice.code) : null, notice.text || '')),
+        notice.technical
+          ? h('details', { className: 'sh51-qa-details' },
+            h('summary', null, '技术详情 / Technical details'),
+            h('div', { className: 'sh51-qa-details-body' }, notice.technical))
+          : null);
     }
     function Sh51QaLoadingRow(ctrl, text) {
       return h('div', { className: 'sh51-qa-spin-row', role: 'status' },
@@ -22359,7 +22635,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h(Sh51Icon, { name: 'alert', size: 15 }),
         h('span', { style: { minWidth: 0, overflowWrap: 'anywhere' } }, ctrl.L('权限状态读取失败：', 'Authorization failed to load: '), h('code', { className: 'sh51-qa-code' }, raw)),
         ctrl.reloadAvailable
-          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
           : null);
     }
     function Sh51QaErrorNote(ctrl) {
@@ -22371,7 +22647,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           ctrl.L('授权状态读取失败：', 'Authorization state failed to load: '),
           h('code', { className: 'sh51-qa-code' }, raw), detail,
           ctrl.reloadAvailable
-            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
+            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
             : null));
     }
     function Sh51QaSupportBadges(ctrl, summary, compact = false) {
@@ -22449,7 +22725,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return h('span', { className: 'sh51-qa-toggle-wrap', ref: ctrl.triggerRef },
         h(Sh51Button, {
           size: compact ? 'sm' : 'md', variant: ctrl.editorOpen ? 'ghost' : 'secondary',
-          icon: 'edit', disabled: ctrl.busy || ctrl.submitting || (!ctrl.editorOpen && !ctrl.canEdit),
+        icon: 'edit', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || (!ctrl.editorOpen && !ctrl.canEdit),
           'aria-expanded': ctrl.editorOpen ? 'true' : 'false',
           'aria-controls': ctrl.editorVisible ? ctrl.editorId : undefined,
           onClick: ctrl.toggleEditor,
@@ -22458,6 +22734,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     function Sh51QaApplyHint(ctrl) {
       const L = ctrl.L;
       if (ctrl.submitting) return L('正在提交，请稍候；关闭、遮罩、Esc 与导航暂时禁用。', 'Submitting; please wait. Close, backdrop, Esc and navigation are temporarily disabled.');
+      if (ctrl.readbackWaiting) return L('已提交，正在回读核对；不会重复提交，也不会自动离开。', 'Submitted; verifying by readback. Nothing is resubmitted and nothing leaves automatically.');
       if (ctrl.previewPendingRecord) return L('该操作结果待核对，暂不重复提交；可重新读取或安全离开。', 'This operation has a pending result and will not be resubmitted; reload or leave safely.');
       if (!ctrl.previewUsable) {
         if (ctrl.pendingVerification) return L('结果待核对，离开不会撤销；不会自动重试。', 'The result is pending verification; leaving will not undo it. Nothing is retried automatically.');
@@ -22482,7 +22759,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（已失效）', 'Authorization preview (invalid)') },
           h(Sh51Note, { tone: 'warn', icon: 'alert' }, Sh51QaPreviewStaleText(state.code, lang)),
           h('div', { className: 'sh51-qa-preview-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
       }
       const targetNow = ctrl.target || {};
       const scopeChannel = diff.channelKey ? Sh51QaChannelByKey(targetNow, diff.channelKey) : null;
@@ -22552,13 +22829,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         raw.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, raw.note))) : null,
         technical,
         h('div', { className: 'sh51-qa-preview-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
+          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
           h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击抽屉底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this drawer.'))));
     }
     function Sh51QaRenderEditor(ctrl) {
       const { lang, L, draft, itemForDraft, channelsInfo } = ctrl;
       if (!ctrl.editorVisible || !draft) return null;
-      const disabled = ctrl.busy || ctrl.submitting || !ctrl.canEdit;
+      const disabled = ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || !ctrl.canEdit;
       const currentMode = draft.mode || '';
       const channelOptions = Sh51QaChannelOptions(draft, ctrl.target);
       const hasSessionChannel = channelsInfo.hasSession;
@@ -22670,7 +22947,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         technical);
     }
     function Sh51QaApplyBanner(ctrl) {
-      if (!ctrl.submitting && !ctrl.pendingVerification) return null;
+      if (!ctrl.submitting && !ctrl.pendingVerification && !ctrl.readbackWaiting) return null;
       const { L } = ctrl;
       const records = ctrl.identityRecords;
       const record = ctrl.submitting
@@ -22680,14 +22957,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const opLabel = record ? (Sh51QaText(ctrl.lang, item && item.label) || record.operation) : '';
       const scopeText = record && record.channelKey ? L('通道级', 'Channel-specific') : L('个体级', 'Individual-level');
       const who = ctrl.targetName || L('当前个体', 'current individual');
-      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}`, role: 'status', 'aria-live': 'polite' },
-        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') }) : h(Sh51Icon, { name: 'clock', size: 16 }),
+      const waitingReadback = ctrl.readbackWaiting === true && !ctrl.submitting;
+      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}${waitingReadback ? ' sh51-qa-apply-banner--readback' : ''}`, role: 'status', 'aria-live': 'polite' },
+        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') })
+          : (waitingReadback ? h(Sh51Spinner, { size: 16, label: L('正在回读核对', 'Verifying by readback') }) : h(Sh51Icon, { name: 'clock', size: 16 })),
         h('div', { className: 'sh51-qa-apply-banner-main' },
-          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting ? L('正在提交，请稍候', 'Submitting; please wait') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it')),
+          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting
+            ? L('正在提交，请稍候', 'Submitting; please wait')
+            : (waitingReadback ? L('已提交，正在回读核对', 'Submitted; verifying by readback') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it'))),
           h('div', { className: 'sh51-qa-apply-banner-sub' }, ctrl.submitting
             ? L(`${who} · ${opLabel} · ${scopeText}。正在等待 Host 确认；关闭、遮罩、Esc 与切换已暂时禁用。`, `${who} · ${opLabel} · ${scopeText}. Waiting for Host confirmation; close, backdrop, Esc and navigation are temporarily disabled.`)
-            : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`))),
-        !ctrl.submitting
+            : (waitingReadback
+              ? L(`${who} · ${opLabel} · ${scopeText}。正在按原目标读取最终规则；不会重复提交。若回读失败或超时，会保留待核对提示与「重新核对」入口。`, `${who} · ${opLabel} · ${scopeText}. Reading the final rule for the original target; nothing is resubmitted. If the readback fails or times out, the pending prompt and “Recheck” entry remain.`)
+              : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`)))),
+        !ctrl.submitting && !waitingReadback
           ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.busy || ctrl.loading, onClick: ctrl.refreshAuth }, L('重新读取', 'Reload'))
           : null);
     }
@@ -22727,10 +23010,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('p', { className: 'sh51-qa-drawer-context', id: contextId }, Sh51QaDrawerContext(ctrl))),
           h('button', {
             type: 'button', className: 'sh51-iconbtn sh51-qa-drawer-close', 'aria-label': L('关闭编辑', 'Close editor'),
-            disabled: ctrl.submitting || ctrl.busy, onClick: ctrl.requestClose,
+            disabled: ctrl.submitting || ctrl.busy || ctrl.readbackWaiting, onClick: ctrl.requestClose,
           }, h(Sh51Icon, { name: 'close', size: 18 }))),
         Sh51QaApplyBanner(ctrl),
         ctrl.notice ? h('div', { style: { padding: '8px 18px 0', flex: 'none' } }, Sh51QaNoticeView(ctrl.notice)) : null,
+        (ctrl.pendingVerification && !ctrl.readbackWaiting)
+          ? h('div', { className: 'sh51-qa-recheck', role: 'group', 'aria-label': L('回读核对', 'Readback verification') },
+            h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'refresh', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.recheckAuth }, L('重新核对', 'Recheck')),
+            h('span', { className: 'sh51-qa-recheck-hint' }, L('只重新读取授权状态，不会重复提交，也不会自动离开。', 'Reads authorization state again; nothing is resubmitted and nothing leaves automatically.')))
+          : null,
         h('div', { className: 'sh51-qa-drawer-body' },
           !ctrl.editorVisible
             ? (ctrl.error ? Sh51QaErrorNote(ctrl) : Sh51QaLoadingRow(ctrl, L('正在准备编辑区…', 'Preparing the editor…')))
@@ -22778,7 +23066,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 h('h3', { className: 'sh51-qa-title', id: titleId }, L('快速权限', 'Quick permissions')),
                 h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName))),
             h('div', { className: 'sh51-qa-head-actions' },
-              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
               Sh51QaToggle(ctrl, false))),
           h('div', { className: 'sh51-qa-body', style: { marginTop: 8 } },
             !ctrl.view && !ctrl.error && !ctrl.noTarget ? Sh51QaLoadingRow(ctrl) : null,
@@ -24212,6 +24500,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-quiet-headline{margin:0;font-size:13px;line-height:1.55;font-weight:650;color:var(--sh51-text);overflow-wrap:anywhere}
 .sh51-quiet-impact{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
 .sh51-quiet-impact-label{font-weight:700;color:var(--sh51-text)}
+.sh51-quiet-now{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;border:1px solid var(--sh51-border);border-radius:10px;padding:7px 10px;background:var(--sh51-surface-2);font-size:11.5px;line-height:1.55}
+.sh51-quiet-now-label{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted);white-space:nowrap}
+.sh51-quiet-now-value{font-weight:650;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-quiet-now--yes{border-color:color-mix(in srgb,var(--sh51-brand) 32%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-quiet-now--unknown{border-style:dashed;border-color:color-mix(in srgb,var(--sh51-warn) 36%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 5%,var(--sh51-surface))}
+.sh51-quiet-now--na{border-style:dashed;background:var(--sh51-surface)}
+.sh51-quiet-card--compact .sh51-quiet-now{padding:6px 9px;font-size:11px}
+.sh51-quiet-now-stats{margin-top:-1px;padding-top:8px;border-top:1px dashed var(--sh51-border)}
+.sh51-quiet-now-stats-label{font-size:10.5px;font-weight:700;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
 .sh51-quiet-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
 .sh51-quiet-meta span{overflow-wrap:anywhere}
 .sh51-quiet-next{display:flex;flex-direction:column;gap:3px;border:1px solid color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 24%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 5%,var(--sh51-surface));border-radius:11px;padding:8px 10px}
@@ -24288,6 +24585,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     function Sh51QuietNextFallback(lang) {
       return Sh51QuietL(lang, '未提供（以原设置为准）', 'Not provided (the original setting applies)');
     }
+    function Sh51QuietCurrentModel(lang, kind, textZh, textEn, detailZh, detailEn) {
+      return {
+        currentActuallyQuiet: kind,
+        currentActuallyQuietText: Sh51QuietL(lang, textZh, textEn),
+        currentActuallyQuietDetail: Sh51QuietL(lang, detailZh, detailEn),
+      };
+    }
+    function Sh51QuietCurrentUnknown(lang, detailZh, detailEn) {
+      return Sh51QuietCurrentModel(
+        lang, 'unknown',
+        '未知（来源未提供当前命中/不作推断）', 'Unknown (the source provides no current-hit field; nothing is derived)',
+        detailZh, detailEn,
+      );
+    }
     function Sh51QuietCallEntry(extra, key) {
       if (extra && extra.calls && Object.prototype.hasOwnProperty.call(extra.calls, key)) return extra.calls[key];
       if (extra && extra.status === 'done') return { status: 'absent' };
@@ -24308,7 +24619,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     }
     function Sh51QuietPhaseLabel(phase, lang) {
       const map = {
-        active: ['生效中', 'Active'], paused: ['已暂停', 'Paused'], off: ['未启用', 'Not enabled'],
+        active: ['已启用', 'Enabled'], paused: ['已暂停', 'Paused'], off: ['未启用', 'Not enabled'],
         stopped: ['已停止', 'Stopped'], 'stop-pending': ['停止待写入', 'Stop pending'],
         resting: ['休息中', 'Resting'], 'needs-attention': ['需要处理', 'Needs attention'],
       };
@@ -24317,7 +24628,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     }
     function Sh51QuietPhaseBadge(phase, lang) {
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
-      if (phase === 'active') return { label: L('生效中', 'Active'), tone: 'brand', icon: 'activity' };
+      if (phase === 'active') return { label: L('已启用', 'Enabled'), tone: 'brand', icon: 'activity' };
       if (phase === 'paused') return { label: L('已暂停', 'Paused'), tone: 'warn', icon: 'clock' };
       if (phase === 'off') return { label: L('未启用', 'Not enabled'), tone: 'outline', icon: 'clock' };
       if (phase === 'resting') return { label: L('已休息', 'Resting'), tone: 'brand', icon: 'moon' };
@@ -24474,24 +24785,24 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       const activeNow = stateKnown && routineValid && hbPresent && hb.phase === 'active' && hb.mode === 'dynamic' && activePauseOn;
       const group = stateKnown ? (activeNow ? 'active' : 'inactive') : 'unknown';
-      if (group === 'active') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'moon' };
+      if (group === 'active') badge = { label: L('策略已启用', 'Policy enabled'), tone: 'brand', icon: 'moon' };
       else if (group === 'inactive') {
         if (routineMissing) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
         else if (hbPresent && hb.phase !== 'active') badge = Sh51QuietPhaseBadge(hb.phase, lang);
         else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) badge = { label: L('未开启睡眠暂停', 'Sleep pause off'), tone: 'outline', icon: 'moon' };
         else if (hbPresent && hb.mode === 'fixed') badge = { label: L('固定周期', 'Fixed interval'), tone: 'outline', icon: 'clock' };
-        else badge = { label: L('未生效', 'Not active'), tone: 'outline', icon: 'clock' };
+        else badge = { label: L('未启用', 'Not enabled'), tone: 'outline', icon: 'clock' };
       } else badge = readTone === 'unread'
         ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }
         : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
       let headline;
-      if (activeNow) headline = L(`睡眠窗 ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}；动态心跳运行中，睡眠窗内顺延`, `Sleep window ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}; dynamic heartbeat is running and defers inside the sleep window`);
-      else if (!stateKnown) headline = L('睡眠窗或动态心跳的当前状态未完整读取', 'The current sleep window or dynamic heartbeat state was not fully read');
+      if (activeNow) headline = L(`策略已启用：睡眠窗 ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}；动态心跳在睡眠窗内顺延`, `Policy enabled: sleep window ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}; the dynamic heartbeat defers inside the sleep window`);
+      else if (!stateKnown) headline = L('策略状态未完整读取：睡眠窗或动态心跳字段不完整', 'Policy state was not fully read: the sleep window or dynamic heartbeat fields are incomplete');
       else if (routineMissing) headline = L('A 作息未配置；没有可用的睡眠窗', 'A routine is not configured; no sleep window is available');
-      else if (hbPresent && hb.phase !== 'active') headline = L(`心跳${Sh51QuietPhaseLabel(hb.phase, lang)}；睡眠窗动态顺延未运行`, `Heartbeat ${Sh51QuietPhaseLabel(hb.phase, lang)}; the dynamic sleep-window deferral is not running`);
-      else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) headline = L('动态心跳运行中；睡眠窗内不暂停（pauseDuringSleep=false）', 'Dynamic heartbeat is running; no sleep-window pause (pauseDuringSleep=false)');
-      else if (hbPresent && hb.mode === 'fixed') headline = L('当前为固定周期心跳；不使用动态睡眠暂停', 'The heartbeat uses a fixed interval; no dynamic sleep pause');
-      else headline = L('A 作息睡眠窗动态顺延未生效', 'The A routine sleep-window dynamic deferral is not active');
+      else if (hbPresent && hb.phase !== 'active') headline = L(`策略未启用：心跳${Sh51QuietPhaseLabel(hb.phase, lang)}；睡眠窗动态顺延未运行`, `Policy not enabled: heartbeat ${Sh51QuietPhaseLabel(hb.phase, lang)}; the dynamic sleep-window deferral is not running`);
+      else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) headline = L('策略未启用：动态心跳在运行，但睡眠窗内不暂停（pauseDuringSleep=false）', 'Policy not enabled: the dynamic heartbeat is running, but it does not pause inside the sleep window (pauseDuringSleep=false)');
+      else if (hbPresent && hb.mode === 'fixed') headline = L('策略未启用：当前为固定周期心跳；不使用动态睡眠暂停', 'Policy not enabled: the heartbeat uses a fixed interval; no dynamic sleep pause');
+      else headline = L('策略未启用：A 作息睡眠窗动态顺延未启用', 'Policy not enabled: the A routine sleep-window dynamic deferral is not enabled');
 
       if (routineValid) {
         const forecast = routine.forecast;
@@ -24519,6 +24830,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'routine', module: 'A', accent: '#e5577e', icon: 'activity', legacyId: 'routine',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'A: routine.forecast（来源 routine.viewState）为 plannedOnly 的计划预测；heartbeatRuntime 只有阶段与运行方案，来源未返回“此刻是否命中睡眠窗”的字段；不推出当前命中', 'A: routine.forecast (from routine.viewState) is a plannedOnly forecast; heartbeatRuntime exposes only phase and the running plan. The source returns no “currently inside the sleep window” field; nothing is derived.'),
         title: L('睡眠窗内的动态心跳', 'Dynamic heartbeat inside the sleep window'),
         headline,
         impact: L('仅影响 A 动态心跳（睡眠窗内顺延到醒来）；固定周期、一次性调整、A3 交付门不由此项推算。', 'Only affects the A dynamic heartbeat (deferred to waking inside the sleep window); fixed intervals, one-shot adjustments and the A3 delivery gate are not inferred here.'),
@@ -24588,9 +24900,27 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ? L(`今晚不记梦：已开启${tonight?.nightDate ? `（${tonight.nightDate}）` : ''}`, `No-dream-tonight: on${tonight?.nightDate ? ` (${tonight.nightDate})` : ''}`)
         : group === 'inactive' ? L('今晚不记梦：未开启', 'No-dream-tonight: not enabled')
           : readTone === 'loading' ? L('今晚不记梦：读取中…', 'No-dream-tonight: reading…') : L('今晚不记梦：未知', 'No-dream-tonight: unknown');
+      let currentModel;
+      if (!known) {
+        currentModel = Sh51QuietCurrentUnknown(lang,
+          'B: 来源未返回 tonight.suppressionActive（或字段不是布尔值）；不推断为已开启或关闭',
+          'B: the source did not return tonight.suppressionActive (or it is not boolean); not treated as on or off');
+      } else {
+        const active = tonight.suppressionActive === true;
+        const night = tonight.nightDate ? `，夜晚 ${tonight.nightDate}` : '';
+        const nightEn = tonight.nightDate ? `, night ${tonight.nightDate}` : '';
+        currentModel = Sh51QuietCurrentModel(
+          lang, active ? 'yes' : 'no',
+          active ? `当前静默（suppressionActive=true${night}）` : `当前不静默（suppressionActive=false${night}）`,
+          active ? `Quiet right now (suppressionActive=true${nightEn})` : `Not quiet right now (suppressionActive=false${nightEn})`,
+          `B: sleepSummary.tonight.suppressionActive / sleep.view.tonight.suppressionActive === ${active}（今晚 ${tonight.nightDate || '日期未提供'} ${active ? '存在 active 的不记梦指令' : '没有 active 的不记梦指令'}）`,
+          `B: sleepSummary.tonight.suppressionActive / sleep.view.tonight.suppressionActive === ${active} (${active ? 'an active' : 'no active'} no-dream directive for tonight ${tonight.nightDate || 'date not provided'})`,
+        );
+      }
       return {
         id: 'sleep', module: 'B', accent: '#7763d8', icon: 'moon', legacyId: 'sleep',
         group,
+        ...currentModel,
         title: L('今晚不记梦', 'No dreams tonight'),
         headline,
         impact: L('仅阻止当晚自动 life 模拟梦；不影响手动睡眠记录、A 心跳、G/GContact 或用户发言。', 'Only suppresses automatic life-simulated dreams for that night; it does not affect manual sleep records, A heartbeat, G/GContact or user messages.'),
@@ -24647,10 +24977,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (view.ownerRequired) stateKnown = false;
         readTone = stateKnown ? 'ok' : 'partial';
         if (phase === 'active') {
-          if (!policy) badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
-          else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('已启用', 'Enabled')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
-          else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
+          if (!policy) badge = { label: L('策略已启用（静默未读取）', 'Policy enabled (quiet not read)'), tone: 'warn', icon: 'chat' };
+          else if (quiet && quiet.mode === 'none') badge = { label: L('策略已启用（未设静默）', 'Policy enabled (quiet none)'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('策略已启用', 'Policy enabled')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
+          else badge = { label: L('策略已启用（静默未读取）', 'Policy enabled (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else badge = Sh51QuietPhaseBadge(phase, lang);
         if (view.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
         statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}${view.reason ? `（${view.reason}）` : ''}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}${view.reason ? ` (${view.reason})` : ''}`));
@@ -24667,11 +24997,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           }
         } else {
           statusLines.push(...Sh51QuietPolicyLines(quiet, lang));
-          if (quiet && typeof quiet.mode === 'string') {
-            statusLines.push(quiet.mode === 'none'
-              ? L('此刻是否命中静默：未设静默（mode=none）', 'Quiet active right now: quiet is none (mode=none)')
-              : L('此刻是否命中静默：来源未返回（以原设置为准）', 'Quiet active right now: not returned by the source (the original setting applies)'));
-          }
           const defer = policy.defer === 'delay' ? L('延后', 'delay') : policy.defer === 'drop' ? L('丢弃', 'drop') : (policy.defer || L('未提供', 'not provided'));
           statusLines.push(L(`命中静默/限额时：${defer}（policy.defer）`, `When quiet/limit applies: ${defer} (policy.defer)`));
         }
@@ -24690,7 +25015,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       else if (!view.ownerRequired && finalPhase === 'active' && finalPolicy && finalQuiet && typeof finalQuiet.mode === 'string' && finalQuiet.mode !== 'none') {
         group = 'active';
         const windows = Sh51QuietWindowsText(finalQuiet.windows, lang);
-        headline = L(`静默模式：${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+        headline = L(`策略已启用：静默模式 ${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Policy enabled: quiet mode ${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
       } else if (!view.ownerRequired && finalPhase && finalPhase !== 'active' && ['paused', 'off', 'stopped', 'stop-pending'].includes(finalPhase)) {
         group = 'inactive';
         headline = L(`G ${Sh51QuietPhaseLabel(finalPhase, lang)}；静默规则未运行`, `G ${Sh51QuietPhaseLabel(finalPhase, lang)}; the quiet rule is not running`);
@@ -24705,6 +25030,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'g', module: 'G', accent: '#4b73df', icon: 'chat', legacyId: 'g',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'G: g.view 未返回 quietNow/当前命中字段；phase 与 policy.quiet.mode/windows 都是策略，不推算当前是否静默（mode=none 也不推算为当前不静默）', 'G: g.view returns no quietNow/current-hit field; phase and policy.quiet.mode/windows are policy only. Whether quiet applies right now is not derived, even when mode=none.'),
         title: L('主动沟通静默（G 本地提醒）', 'Proactive quiet (G local reminders)'),
         headline,
         impact: L('仅影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言；与 GContact 独立。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages; independent of GContact.'),
@@ -24759,9 +25085,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const configured = typeof status?.configured === 'boolean' ? status.configured : (typeof view?.policy?.configured === 'boolean' ? view.policy.configured : null);
       const quiet = view?.policy?.schedule?.quiet && typeof view.policy.schedule.quiet === 'object' ? view.policy.schedule.quiet : null;
       const policyZone = view?.policy?.schedule?.timeZone || null;
-      const temporaryPause = !ownerBlocked && status?.temporaryPause && status.temporaryPause.active === true
-        ? status.temporaryPause
-        : (!ownerBlocked && view?.policy?.schedule?.temporaryPause && view.policy.schedule.temporaryPause.active === true ? view.policy.schedule.temporaryPause : null);
+      const viewTemporaryPause = view?.policy?.schedule?.temporaryPause;
+      let temporaryPause = null;
+      if (!ownerBlocked) {
+        const statusHasTemporaryPause = Boolean(status && Object.prototype.hasOwnProperty.call(status, 'temporaryPause'));
+        if (statusHasTemporaryPause) {
+          if (status.temporaryPause && status.temporaryPause.active === true) temporaryPause = status.temporaryPause;
+        } else if (viewTemporaryPause && viewTemporaryPause.active === true) {
+          temporaryPause = viewTemporaryPause;
+        }
+      }
       const quietNow = !ownerBlocked && status?.quietNow && typeof status.quietNow === 'object' ? status.quietNow : null;
       const pauseZone = temporaryPause?.timeZone || null;
 
@@ -24777,12 +25110,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (ownerBlocked) known = false;
         stateKnown = known;
         if (ownerBlocked) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
-        else if (temporaryPause) badge = { label: L('临时暂停', 'Temporarily paused'), tone: 'warn', icon: 'clock' };
+        else if (temporaryPause) badge = { label: L('当前临时暂停', 'Temporarily paused now'), tone: 'warn', icon: 'clock' };
         else if (phase === 'active') {
-          if (quietNow?.active === true) badge = { label: L('静默中', 'In quiet hours'), tone: 'brand', icon: 'moon' };
-          else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('已启用', 'Enabled'), tone: 'brand', icon: 'chat' };
-          else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
+          if (quietNow?.active === true) badge = { label: L('当前静默', 'Quiet right now'), tone: 'brand', icon: 'moon' };
+          else if (quiet && quiet.mode === 'none') badge = { label: L('策略已启用（未设静默）', 'Policy enabled (quiet none)'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('策略已启用', 'Policy enabled'), tone: 'brand', icon: 'chat' };
+          else badge = { label: L('策略已启用（静默未读取）', 'Policy enabled (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else if (phase === 'off' && configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
         else badge = Sh51QuietPhaseBadge(phase, lang);
         statusLines.push(L(`阶段：${ownerBlocked ? '归属不一致' : Sh51QuietPhaseLabel(phase || 'unknown', lang)}；已配置：${configured === true ? '是' : configured === false ? '否' : '未读取'}`, `Phase: ${ownerBlocked ? 'owner mismatch' : Sh51QuietPhaseLabel(phase || 'unknown', lang)}; configured: ${configured === true ? 'yes' : configured === false ? 'no' : 'not read'}`));
@@ -24796,11 +25129,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         } else {
           statusLines.push(L('静默模式/时段：未读取（gContact.view 不可用）', 'Quiet mode/windows: not read (gContact.view unavailable)'));
         }
-        if (quietNow) statusLines.push(L(`此刻是否命中静默：${quietNow.active === true ? '命中' : '未命中'}（来源返回 quietNow）`, `Quiet active right now: ${quietNow.active === true ? 'yes' : 'no'} (source quietNow)`));
-        else statusLines.push(L('此刻是否命中静默：未读取（不推断为未命中/关闭）', 'Quiet active right now: not read (not treated as “not in quiet hours” or off)'));
         if (temporaryPause) {
           const until = temporaryPause.untilLocal || (Number.isFinite(temporaryPause.untilUtcMs) ? Sh51QuietMoment(temporaryPause.untilUtcMs, lang, pauseZone) : '');
-          statusLines.push(L(`临时暂停：生效中，至 ${until || '时间未提供'}（${temporaryPause.timeZone || '时区未提供'}）`, `Temporary pause: active until ${until || 'time not provided'} (${temporaryPause.timeZone || 'time zone not provided'})`));
+          statusLines.push(L(`临时暂停：进行中，至 ${until || '时间未提供'}（${temporaryPause.timeZone || '时区未提供'}）`, `Temporary pause: active until ${until || 'time not provided'} (${temporaryPause.timeZone || 'time zone not provided'})`));
         } else if (status && !ownerBlocked) statusLines.push(L('临时暂停：无（来源返回）', 'Temporary pause: none (from source)'));
         else if (view && !ownerBlocked) statusLines.push(L('临时暂停：无（策略返回）', 'Temporary pause: none (from policy)'));
         else statusLines.push(L('临时暂停：未读取', 'Temporary pause: not read'));
@@ -24850,7 +25181,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             headline = L(`当前处于静默时段${quiet?.mode ? `（${Sh51QuietModeLabel(quiet.mode, lang)}）` : ''}`, `Quiet hours are active now${quiet?.mode ? ` (${Sh51QuietModeLabel(quiet.mode, lang)})` : ''}`);
           } else {
             const windows = Sh51QuietWindowsText(quiet?.windows, lang);
-            headline = L(`静默模式：${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+            headline = L(`策略已启用：静默模式 ${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Policy enabled: quiet mode ${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
           }
         } else if (knownInactive) {
           group = 'inactive';
@@ -24867,12 +25198,39 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
         else badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
       }
+      const quietNowKnown = Boolean(quietNow && typeof quietNow.active === 'boolean');
+      let currentModel;
+      if (ownerBlocked) {
+        currentModel = Sh51QuietCurrentUnknown(lang, 'GContact: 策略归属不一致，当前命中字段未读取；不推断', 'GContact: policy owner mismatch; current-hit fields were not read; not derived');
+      } else if (temporaryPause || (quietNowKnown && quietNow.active === true)) {
+        const bits = [];
+        if (temporaryPause) bits.push('temporaryPause.active=true');
+        if (quietNowKnown && quietNow.active === true) bits.push('quietNow.active=true');
+        currentModel = Sh51QuietCurrentModel(
+          lang, 'yes',
+          `当前静默（${bits.join('；')}）`, `Quiet right now (${bits.join('; ')})`,
+          `GContact: ${bits.join('；')}（来源 status/view 的当前命中字段）`,
+          `GContact: ${bits.join('; ')} (current-hit fields from status/view)`,
+        );
+      } else if (quietNowKnown && quietNow.active === false) {
+        currentModel = Sh51QuietCurrentModel(
+          lang, 'no',
+          '当前不静默（quietNow.active=false）', 'Not quiet right now (quietNow.active=false)',
+          'GContact: gContact.status.quietNow.active=false，且无 active 的临时暂停（来源当前命中字段）',
+          'GContact: gContact.status.quietNow.active=false and no active temporary pause (current-hit fields from source)',
+        );
+      } else {
+        currentModel = Sh51QuietCurrentUnknown(lang,
+          'GContact: 来源未返回 quietNow.active（或它不是布尔值），也没有 active 的临时暂停；不推断',
+          'GContact: the source returned no quietNow.active (or it is not boolean) and no active temporary pause; not derived');
+      }
       const rpcUsed = [];
       if (statusEntry && statusEntry.status === 'ok') rpcUsed.push({ label: 'gContact.status', at: statusEntry.at });
       if (viewEntry && viewEntry.status === 'ok') rpcUsed.push({ label: 'gContact.view', at: viewEntry.at });
       return {
         id: 'gcontact', module: 'GContact', accent: '#2f8fbf', icon: 'chat', legacyId: 'g',
         group,
+        ...currentModel,
         title: L('主动联系静默（GContact 扩展）', 'Proactive contact quiet (GContact extension)'),
         headline,
         impact: L('仅影响 GContact 主动联系（临时暂停、静默时段与频率）；不影响旧 G、A 心跳、自主生活或用户发言。', 'Only affects GContact proactive contact (temporary pause, quiet windows and frequency); it does not affect legacy G, A heartbeat, autonomous life or user messages.'),
@@ -24928,11 +25286,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         } else {
           stateKnown = true; readTone = 'ok';
           badge = silentActive.length > 0
-            ? { label: L('已启用静默', 'Quiet enabled'), tone: 'brand', icon: 'moon' }
+            ? { label: L('静默策略已配置', 'Quiet policy configured'), tone: 'brand', icon: 'moon' }
             : { label: L('无启用的静默事件', 'No event with quiet on'), tone: 'outline', icon: 'calendar' };
           if (summaryLine) statusLines.push(summaryLine);
           statusLines.push(L(`启用静默的活跃事件：${silentActive.length} 条（silent=true；不产生提醒）`, `Active events with quiet on: ${silentActive.length} (silent=true; no reminders)`));
-          if (silentOther.length > 0) statusLines.push(L(`已静默但非活跃事件：${silentOther.length} 条（不计入当前生效）`, `Quiet events not active: ${silentOther.length} (not counted as effective now)`));
+          if (silentOther.length > 0) statusLines.push(L(`已静默但非活跃事件：${silentOther.length} 条（不计入策略已配置）`, `Quiet events not active: ${silentOther.length} (not counted as configured)`));
           if (Number.isFinite(eligible)) statusLines.push(L(`可提醒事件（已排除静默）：${eligible} 条（来源返回）`, `Reminder-eligible events (quiet excluded): ${eligible} (from source)`));
           if (silentActive.length === 0) statusLines.push(L('未发现启用了静默的活跃事件（来源返回 0 条）。', 'No active event has quiet enabled (source returned 0).'));
         }
@@ -24954,13 +25312,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       const group = view && eventsKnown ? (silentActive.length > 0 ? 'active' : 'inactive') : 'unknown';
       const headline = group === 'active'
-        ? L(`已启用静默的活跃事件：${silentActive.length} 条`, `Active events with quiet enabled: ${silentActive.length}`)
+        ? L(`静默策略已配置：活跃事件 ${silentActive.length} 条（silent=true）`, `Quiet policy configured: ${silentActive.length} active event(s) (silent=true)`)
         : group === 'inactive'
-          ? L(`无启用的静默事件${silentOther.length > 0 ? `；非活跃静默 ${silentOther.length} 条` : ''}`, `No active event with quiet enabled${silentOther.length > 0 ? `; ${silentOther.length} non-active quiet event(s)` : ''}`)
+          ? L(`未配置静默的活跃事件${silentOther.length > 0 ? `；非活跃静默 ${silentOther.length} 条` : ''}`, `No active event with quiet configured${silentOther.length > 0 ? `; ${silentOther.length} non-active quiet event(s)` : ''}`)
           : readTone === 'loading' ? L('纪念日静默：读取中…', 'Anniversary quiet: reading…') : L('纪念日静默：未知', 'Anniversary quiet: unknown');
       return {
         id: 'dates', module: 'E', accent: '#c06a9f', icon: 'calendar', legacyId: 'dates',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'E: dates.view.events[].silent/status 是事件级配置；来源不返回“此刻命中/当前生效”的字段，不推出当前静默', 'E: dates.view.events[].silent/status is per-event configuration; the source returns no “applies right now/current” field, so current quiet is not derived'),
         title: L('纪念日静默（不产生提醒）', 'Anniversary quiet (no reminders)'),
         headline,
         impact: L('仅让启用了静默的单条纪念日不产生提醒（不进入 G 日期提醒）；不影响其他纪念日，也不是时间窗。', 'Only disables reminders for individual anniversaries with quiet enabled (not offered to G date reminders); other anniversaries are unaffected, and this is not a time window.'),
@@ -25022,14 +25381,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const pausedHabits = habits.filter((item) => item && item.status === 'paused');
           dayCounts = { confirmed: confirmed.length, leave: leave.length, skip: skip.length, override: override.length, pending: pending.length, quiet: leave.length + skip.length };
           badge = leave.length + skip.length > 0
-            ? { label: L(`单日休假/跳过 ${leave.length + skip.length} 条`, `Single-day leave/skip: ${leave.length + skip.length}`), tone: 'brand', icon: 'sun' }
+            ? { label: L(`策略已配置 · 休假/跳过 ${leave.length + skip.length} 条`, `Policy configured · leave/skip ${leave.length + skip.length}`), tone: 'brand', icon: 'sun' }
             : override.length > 0
-              ? { label: L(`单日覆盖 ${override.length} 条`, `Single-day overrides: ${override.length}`), tone: 'outline', icon: 'sun' }
+              ? { label: L(`策略已配置 · 覆盖 ${override.length} 条`, `Policy configured · overrides: ${override.length}`), tone: 'outline', icon: 'sun' }
               : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
           if (summaryLine) statusLines.push(summaryLine);
           statusLines.push(L(`已确认单日例外：${confirmed.length} 条（休假 ${leave.length} · 跳过 ${skip.length} · 覆盖 ${override.length}）`, `Confirmed single-day exceptions: ${confirmed.length} (leave ${leave.length} · skip ${skip.length} · override ${override.length})`));
           if (pending.length || cancelled.length) statusLines.push(L(`待确认例外：${pending.length} 条；已取消：${cancelled.length} 条`, `Pending exceptions: ${pending.length}; cancelled: ${cancelled.length}`));
-          statusLines.push(L(`长期习惯（来源返回）：生效 ${activeHabits.length} 条${pausedHabits.length ? `；暂停 ${pausedHabits.length} 条` : ''}`, `Long-term habits (from source): ${activeHabits.length} active${pausedHabits.length ? `; ${pausedHabits.length} paused` : ''}`));
+          statusLines.push(L(`长期习惯（来源返回）：启用 ${activeHabits.length} 条${pausedHabits.length ? `；暂停 ${pausedHabits.length} 条` : ''}`, `Long-term habits (from source): ${activeHabits.length} enabled${pausedHabits.length ? `; ${pausedHabits.length} paused` : ''}`));
           const withDates = confirmed.filter((item) => typeof item.date === 'string' && item.date).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
           if (withDates.length) {
             const shown = withDates.slice(0, 4).map((item) => `${item.date} · ${Sh51QuietKindLabel(item.kind, lang)} · ${item.timeZone || L('时区未提供', 'time zone not provided')}`);
@@ -25057,13 +25416,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const ownerText = ownerId === 'owner' ? L('负责人（owner）', 'Owner (owner)') : L(`个体 #${Sh51QuietShort(ownerId)}`, `individual #${Sh51QuietShort(ownerId)}`);
       const group = dayCounts ? (dayCounts.quiet > 0 ? 'active' : 'inactive') : 'unknown';
       const headline = group === 'active'
-        ? L(`已确认休假/跳过：${dayCounts.quiet} 条（休假 ${dayCounts.leave} · 跳过 ${dayCounts.skip}）${dayCounts.override > 0 ? `；另有覆盖 ${dayCounts.override} 条` : ''}`, `Confirmed leave/skip: ${dayCounts.quiet} (leave ${dayCounts.leave} · skip ${dayCounts.skip})${dayCounts.override > 0 ? `; plus ${dayCounts.override} override(s)` : ''}`)
+        ? L(`策略已配置：已确认休假/跳过 ${dayCounts.quiet} 条（休假 ${dayCounts.leave} · 跳过 ${dayCounts.skip}）${dayCounts.override > 0 ? `；另有覆盖 ${dayCounts.override} 条` : ''}`, `Policy configured: confirmed leave/skip ${dayCounts.quiet} (leave ${dayCounts.leave} · skip ${dayCounts.skip})${dayCounts.override > 0 ? `; plus ${dayCounts.override} override(s)` : ''}`)
         : group === 'inactive'
-          ? L(`未发现已确认的休假/跳过${dayCounts.override > 0 ? `；覆盖 ${dayCounts.override} 条` : ''}${dayCounts.pending > 0 ? `；待确认 ${dayCounts.pending} 条` : ''}`, `No confirmed leave/skip${dayCounts.override > 0 ? `; ${dayCounts.override} override(s)` : ''}${dayCounts.pending > 0 ? `; ${dayCounts.pending} pending` : ''}`)
+          ? L(`策略未配置休假/跳过${dayCounts.override > 0 ? `；覆盖 ${dayCounts.override} 条` : ''}${dayCounts.pending > 0 ? `；待确认 ${dayCounts.pending} 条` : ''}`, `No leave/skip configured${dayCounts.override > 0 ? `; ${dayCounts.override} override(s)` : ''}${dayCounts.pending > 0 ? `; ${dayCounts.pending} pending` : ''}`)
           : readTone === 'loading' ? L('单日例外：读取中…', 'Single-day exceptions: reading…') : L('单日例外：未知', 'Single-day exceptions: unknown');
       return {
         id: 'days', module: 'D', accent: '#d47a45', icon: 'sun', legacyId: 'days',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'D: habit.view.exceptions 只返回例外日期、类型与时段；来源没有“今天/当前是否命中例外”的字段，不推算例外日期是否为今天', 'D: habit.view.exceptions returns only exception dates, kinds and windows; there is no “today/current exception hit” field, so whether an exception applies today is not derived'),
         title: L('小日子 · 单日休假 / 跳过', 'Small days · single-day leave / skip'),
         headline,
         impact: L('单日例外只让对应习惯在指定日期不生效或替换时段；不改 A 作息，也不影响其他习惯或日期。', 'Single-day exceptions only disable the matching habit or replace its window on the specified date; they do not change A routine or affect other habits or dates.'),
@@ -25120,9 +25480,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         else known = false;
         stateKnown = known; readTone = known ? 'ok' : 'partial';
         if (life.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
-        else if (phase === 'active' && policy && during === 'stop') badge = { label: L('睡眠时段：停止活动', 'Sleep: stop activity'), tone: 'brand', icon: 'moon' };
-        else if (phase === 'active' && policy && during === 'low-frequency') badge = { label: L('睡眠时段：低频活动', 'Sleep: low-frequency'), tone: 'brand', icon: 'moon' };
-        else if (phase === 'active') badge = { label: L('睡眠时段：未读取', 'Sleep mode: not read'), tone: 'warn', icon: 'alert' };
+        else if (phase === 'active' && policy && during === 'stop') badge = { label: L('策略已启用 · 停止活动', 'Policy enabled · stop activity'), tone: 'brand', icon: 'moon' };
+        else if (phase === 'active' && policy && during === 'low-frequency') badge = { label: L('策略已启用 · 低频活动', 'Policy enabled · low-frequency'), tone: 'brand', icon: 'moon' };
+        else if (phase === 'active') badge = { label: L('睡眠行为未读取', 'Sleep mode: not read'), tone: 'warn', icon: 'alert' };
         else if (phase === 'off') badge = { label: life.configured === false ? L('未配置', 'Not configured') : L('未启用', 'Not enabled'), tone: 'outline', icon: 'clock' };
         else badge = Sh51QuietPhaseBadge(phase, lang);
         statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}；已配置：${life.configured === true ? '是' : life.configured === false ? '否' : '未读取'}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}; configured: ${life.configured === true ? 'yes' : life.configured === false ? 'no' : 'not read'}`));
@@ -25137,7 +25497,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             ? L(`策略内回退时段 ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)}（policy.schedule）`, `policy fallback window ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)} (policy.schedule)`)
             : '';
           statusLines.push(L(`睡眠窗：沿用当前 A 作息（lifeSleepAt 优先当前 routine${fallbackSleep ? `；${fallbackSleep}` : ''}）；不是 life 自己的独立时间窗。`, `Sleep window: follows the current A routine (lifeSleepAt prefers the current routine${fallbackSleep ? `; ${fallbackSleep}` : ''}); it is not a separate life window.`));
-          statusLines.push(L('此刻是否处于睡眠窗：来源未返回（本页不推算）。', 'Sleeping right now: not returned by the source (not derived on this page).'));
           if (typeof policy.mode === 'string') statusLines.push(L(`策略模式：${policy.mode}（来源返回）`, `Policy mode: ${policy.mode} (from source)`));
         } else if (life.ownerRequired) {
           // explained above
@@ -25158,10 +25517,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       let headline;
       if (group === 'active') {
         const interval = lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `；最小间隔 ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : '';
-        headline = L(`睡眠时段：${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${interval}`, `Sleep window: ${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `; minimum interval ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : ''}`);
+        headline = L(`策略已启用：睡眠时段内${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${interval}`, `Policy enabled: ${Sh51QuietSleepDuringLabel(lifeDuring, lang)} during the sleep window${lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `; minimum interval ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : ''}`);
       } else if (group === 'inactive') {
         if (life?.configured === false) headline = L('当前作用域未配置 life 策略', 'No life policy configured in this scope');
-        else headline = L(`阶段：${Sh51QuietPhaseLabel(lifePhase, lang)}；睡眠时段行为未运行`, `Phase: ${Sh51QuietPhaseLabel(lifePhase, lang)}; sleep-window behaviour is not running`);
+        else headline = L(`策略未启用（阶段：${Sh51QuietPhaseLabel(lifePhase, lang)}）；睡眠时段行为未运行`, `Policy not enabled (phase: ${Sh51QuietPhaseLabel(lifePhase, lang)}); sleep-window behaviour is not running`);
       } else if (life?.ownerRequired) headline = L('归属不一致；life 策略未读取', 'Owner mismatch; the life policy was not read');
       else headline = readTone === 'loading' ? L('life 睡眠时段行为：读取中…', 'life sleep-window behaviour: reading…') : L('life 睡眠时段行为：未读取', 'life sleep-window behaviour: not read');
       const scopeBits = ctx.diaryScope
@@ -25170,6 +25529,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'life', module: 'life', accent: '#d77e48', icon: 'coffee', legacyId: 'life',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'life: life.view 返回 policy/phase/nextOpportunity（known=false）；不返回“当前是否处于睡眠窗/当前命中”字段；A 作息与时间窗不用于推算', 'life: life.view returns policy/phase/nextOpportunity (known=false) but no “currently in the sleep window/current hit” field; the A routine and time windows are not used to derive it'),
         title: L('自主生活 · 睡眠时段行为', 'Autonomous life · sleep-window behaviour'),
         headline,
         impact: L('在 A 作息睡眠窗内停止所有自动活动或只做低频内部活动；沿用 A 作息窗口（不是 life 独立时间窗）；不影响用户发言或授权。', 'Inside the A routine sleep window, it stops all automatic activity or only performs low-frequency internal activity; it uses the A routine window (not a separate life window) and does not affect user messages or authorization.'),
@@ -25223,8 +25583,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         badge = Sh51QuietPhaseBadge(phase, lang);
         statusLines.push(L(`阶段：${Sh51QuietPhaseLabel(phase, lang)}${aut.reason ? `（${aut.reason}）` : ''}`, `Phase: ${Sh51QuietPhaseLabel(phase, lang)}${aut.reason ? ` (${aut.reason})` : ''}`));
         if (aut.authorization && typeof aut.authorization === 'object') statusLines.push(L(`授权状态：${Sh51QuietText(aut.authorization.status) || '未提供'}（authorization.status）`, `Authorization status: ${Sh51QuietText(aut.authorization.status) || 'not provided'} (authorization.status)`));
-        if (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0) {
-          statusLines.push(L(`休息：进行中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}（来源 restUntilUtcMs）`, `Rest: active until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)} (source restUntilUtcMs)`));
+        const restRemaining = Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0;
+        if (phase === 'resting') {
+          if (restRemaining) statusLines.push(L(`休息：进行中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}（来源 phase=resting；restUntilUtcMs）`, `Rest: in progress until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)} (source phase=resting; restUntilUtcMs)`));
+          else statusLines.push(L('休息：进行中（来源 phase=resting；结束时间未返回）', 'Rest: in progress (source phase=resting; end time not returned)'));
+        } else if (restRemaining) {
+          statusLines.push(L(`休息：未进行（来源 phase=${Sh51QuietText(phase) || '未提供'}；restUntilUtcMs 仍有剩余至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}；不视为正在休息）`, `Rest: not in progress (source phase=${Sh51QuietText(phase) || 'not provided'}; restUntilUtcMs still has time remaining until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}; not treated as resting)`));
         } else if (aut.restUntilUtcMs === 0) statusLines.push(L('休息：当前无（来源 restUntilUtcMs=0）', 'Rest: none right now (source restUntilUtcMs=0)'));
         else statusLines.push(L('休息：未读取（来源未返回 restUntilUtcMs）', 'Rest: not read (source did not return restUntilUtcMs)'));
         if (policy) {
@@ -25235,26 +25599,48 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         } else {
           statusLines.push(L('策略未读取（policy=null）；不推断为关闭。', 'Policy not read (policy=null); this is not treated as off.'));
         }
-        if (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0) nextLines.push(L(`休息结束（来源返回）：${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Rest ends (source): ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`));
+        if (restRemaining && phase === 'resting') nextLines.push(L(`休息结束（来源返回）：${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Rest ends (source): ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`));
         if (Number.isFinite(aut.nextDueAtUtcMs)) nextLines.push(L(`下一次到点（来源返回）：${Sh51QuietMoment(aut.nextDueAtUtcMs, lang, policy?.routine?.timeZone)}`, `Next due (source): ${Sh51QuietMoment(aut.nextDueAtUtcMs, lang, policy?.routine?.timeZone)}`));
         if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
       }
       const policy = aut?.policy && typeof aut.policy === 'object' ? aut.policy : null;
-      const restingNow = Boolean(aut && (aut.phase === 'resting' || (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0)));
+      const restHasTime = Boolean(aut && Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0);
+      const restMoment = restHasTime ? Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone) : '';
+      const restingNow = Boolean(stateKnown && aut && aut.phase === 'resting');
       const group = stateKnown ? (restingNow ? 'active' : 'inactive') : 'unknown';
       const headline = group === 'active'
-        ? (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0
-          ? L(`休息中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Resting until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`)
+        ? (restHasTime
+          ? L(`休息中，至 ${restMoment}`, `Resting until ${restMoment}`)
           : L('休息中（结束时间未读取）', 'Resting (end time not read)'))
         : group === 'inactive'
-          ? (aut.phase === 'active' ? L('当前未休息（自主行为阶段：生效中）', 'Not resting right now (autonomy phase: active)') : L(`阶段：${Sh51QuietPhaseLabel(aut.phase, lang)}；当前无休息`, `Phase: ${Sh51QuietPhaseLabel(aut.phase, lang)}; no rest right now`))
+          ? (aut.phase === 'active' ? L('当前未休息（自主行为阶段：已启用）', 'Not resting right now (autonomy phase: enabled)') : L(`阶段：${Sh51QuietPhaseLabel(aut.phase, lang)}；当前无休息`, `Phase: ${Sh51QuietPhaseLabel(aut.phase, lang)}; no rest right now`))
           : readTone === 'loading' ? L('休息状态：读取中…', 'Rest state: reading…') : L('休息状态：未读取', 'Rest state: not read');
-      if (group === 'active') badge = { label: L('已休息', 'Resting'), tone: 'brand', icon: 'moon' };
+      if (group === 'active') badge = { label: L('当前休息中', 'Resting right now'), tone: 'brand', icon: 'moon' };
       else if (group === 'inactive' && aut?.phase === 'active') badge = { label: L('未休息', 'Not resting'), tone: 'outline', icon: 'clock' };
       else if (group === 'unknown' && !loading) badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
+      let currentModel;
+      if (!aut || typeof aut.phase !== 'string') {
+        currentModel = Sh51QuietCurrentUnknown(lang, 'autonomy: 来源未返回 phase（或不是字符串）；不推断当前是否休息', 'autonomy: the source did not return phase (or it is not a string); current rest is not derived');
+      } else if (aut.phase === 'resting') {
+        currentModel = Sh51QuietCurrentModel(
+          lang, 'yes',
+          `当前静默（phase=resting${restHasTime ? `，至 ${restMoment}` : ''}）`,
+          `Quiet right now (phase=resting${restHasTime ? `, until ${restMoment}` : ''})`,
+          `autonomy: autonomy.view.phase='resting'${restHasTime ? `；restUntilUtcMs=${aut.restUntilUtcMs}` : ''}（来源明确返回当前休息状态）`,
+          `autonomy: autonomy.view.phase='resting'${restHasTime ? `; restUntilUtcMs=${aut.restUntilUtcMs}` : ''} (current rest explicitly returned by the source)`,
+        );
+      } else {
+        currentModel = Sh51QuietCurrentModel(
+          lang, 'no',
+          `当前不静默（phase=${aut.phase}）`, `Not quiet right now (phase=${aut.phase})`,
+          `autonomy: autonomy.view.phase='${aut.phase}'（非 resting，来源明确返回）${restHasTime ? '；restUntilUtcMs 虽有余量但当前 phase 非 resting，不视为休息中' : ''}`,
+          `autonomy: autonomy.view.phase='${aut.phase}' (not resting; explicitly returned by the source)${restHasTime ? '; restUntilUtcMs has time left but phase is not resting, so it is not treated as resting now' : ''}`,
+        );
+      }
       return {
         id: 'autonomy', module: 'autonomy', accent: '#0f8f8a', icon: 'activity', legacyId: 'autonomy',
         group,
+        ...currentModel,
         title: L('自主行为 · 休息（30 分钟）', 'Autonomy · rest (30 minutes)'),
         headline,
         impact: L('休息是手动运行状态（30 分钟、可提前结束），不是时间窗；暂停/休息不撤销授权；不影响 life 自主生活。', 'Rest is a manual runtime state (30 minutes, endable early), not a time window; pausing/resting does not revoke authorization and does not affect life.'),
@@ -25343,15 +25729,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           if (auth.selectionRequired === true) {
             const globalPause = auth.globalPause;
             authGlobalActive = globalPause?.active === true;
-            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '生效中' : (globalPause && globalPause.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(globalPause, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (globalPause && globalPause.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(globalPause, lang)}`));
+            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '当前生效' : (globalPause && globalPause.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(globalPause, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (globalPause && globalPause.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(globalPause, lang)}`));
             statusLines.push(L('当前个体暂停层：未读取（selectionRequired；目标未解析）', 'Current individual pause layer: not read (selectionRequired; target unresolved)'));
             issues.push({ tone: 'warn', text: L(`授权暂停层目标未解析：${auth.code || 'target-required'}`, `Authorization pause-layer target unresolved: ${auth.code || 'target-required'}`) });
           } else {
             const pause = auth.pause && typeof auth.pause === 'object' ? auth.pause : {};
             const global = pause.global; const individual = pause.individual;
             authGlobalActive = global?.active === true; authIndividualActive = individual?.active === true;
-            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '生效中' : (global && global.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(global, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (global && global.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(global, lang)}`));
-            statusLines.push(L(`当前个体暂停层：${authIndividualActive ? '生效中' : (individual && individual.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(individual, lang)}`, `Current individual pause layer: ${authIndividualActive ? 'active' : (individual && individual.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(individual, lang)}`));
+            statusLines.push(L(`授权暂停层（全局）：${authGlobalActive ? '当前生效' : (global && global.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(global, lang)}`, `Authorization pause layer (global): ${authGlobalActive ? 'active' : (global && global.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(global, lang)}`));
+            statusLines.push(L(`当前个体暂停层：${authIndividualActive ? '当前生效' : (individual && individual.active === false ? '未生效' : '未读取')}${Sh51QuietPauseCounts(individual, lang)}`, `Current individual pause layer: ${authIndividualActive ? 'active' : (individual && individual.active === false ? 'not active' : 'not read')}${Sh51QuietPauseCounts(individual, lang)}`));
             if (Array.isArray(pause.pendingResumes) || pause.retry) {
               const pendingCount = Array.isArray(pause.pendingResumes) ? pause.pendingResumes.length : '—';
               const yesText = L('是', 'yes');
@@ -25372,7 +25758,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const controlComplete = Boolean(control) && controlKnown;
         stateKnown = authComplete && controlComplete;
         if (pausedByControl > 0) badge = { label: L(`已暂停 ${pausedByControl} 项`, `Paused: ${pausedByControl} item(s)`), tone: 'warn', icon: 'lock' };
-        else if (authGlobalActive || authIndividualActive) badge = { label: L('暂停层生效中', 'Pause layer active'), tone: 'warn', icon: 'lock' };
+        else if (authGlobalActive || authIndividualActive) badge = { label: L('暂停层当前生效', 'Pause layer active'), tone: 'warn', icon: 'lock' };
         else if (lastPauseResumable) badge = { label: L('有可恢复暂停批次', 'Resumable pause batch'), tone: 'warn', icon: 'clock' };
         else if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
         else if (authComplete && controlComplete) badge = { label: L('未发现暂停', 'No pause found'), tone: 'outline', icon: 'lock' };
@@ -25384,12 +25770,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const consoleActive = pausedByControl > 0 || authGlobalActive || authIndividualActive;
         group = consoleActive ? 'active' : (stateKnown ? 'inactive' : 'unknown');
         if (group === 'active') {
-          if (pausedByControl > 0 && (authGlobalActive || authIndividualActive)) headline = L(`control 已暂停 ${pausedByControl} 项；授权暂停层生效中`, `control paused: ${pausedByControl} item(s); authorization pause layer is active`);
+          if (pausedByControl > 0 && (authGlobalActive || authIndividualActive)) headline = L(`control 已暂停 ${pausedByControl} 项；授权暂停层当前生效`, `control paused: ${pausedByControl} item(s); authorization pause layer is active`);
           else if (pausedByControl > 0) headline = L(`control 已暂停 ${pausedByControl} 项`, `control paused: ${pausedByControl} item(s)`);
-          else headline = L(`授权暂停层生效中${authGlobalActive ? '（全局）' : ''}${authIndividualActive ? '（当前个体）' : ''}`, `Authorization pause layer is active${authGlobalActive ? ' (global)' : ''}${authIndividualActive ? ' (current individual)' : ''}`);
+          else headline = L(`授权暂停层当前生效${authGlobalActive ? '（全局）' : ''}${authIndividualActive ? '（当前个体）' : ''}`, `Authorization pause layer is active${authGlobalActive ? ' (global)' : ''}${authIndividualActive ? ' (current individual)' : ''}`);
         } else if (group === 'inactive') {
-          badge = { label: L('未发现生效暂停', 'No active pause'), tone: 'outline', icon: 'lock' };
-          headline = L('未发现生效中的暂停', 'No active pause found');
+          badge = { label: L('当前无暂停', 'No current pause'), tone: 'outline', icon: 'lock' };
+          headline = L('未发现当前暂停', 'No current pause found');
         } else {
           if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
           else if (auth || control) badge = { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
@@ -25409,6 +25795,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'console', module: 'console', accent: '#5b6fd6', icon: 'lock', legacyId: 'console',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'console: control.status.activities[].alreadyPaused 与 authorization.view.pause.*.active 只表示控制/授权暂停层状态；来源不返回“当前静默”命中字段，不把暂停当静默', 'console: control.status.activities[].alreadyPaused and authorization.view.pause.*.active describe the control/authorization pause layers only; the source returns no “current quiet” hit field, so pause is not treated as quiet'),
         title: L('控制暂停与授权暂停层', 'Control pause and authorization pause layer'),
         headline,
         impact: L('control 仅暂停当前查看对象的可暂停项（仅本进程可恢复）；authorization 暂停层按全局/个体暂停活动；console 视图切换不暂停授权；不影响其他目标。', 'control pauses only pausable items for the current view (resumable only in this process); the authorization pause layer pauses activity globally or for one individual; switching console views pauses no authorization; other targets are unaffected.'),
@@ -25502,6 +25889,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'mood', module: 'mood', accent: '#e59a25', icon: 'smile', legacyId: 'mood',
         group,
+        ...Sh51QuietCurrentUnknown(lang, 'mood: mood.conversationView 只返回对话共享配置与例外；来源不返回当前静默命中字段，不推断', 'mood: mood.conversationView returns only conversation-sharing configuration and exceptions; the source returns no current quiet-hit field, so it is not derived'),
         title: L('心情 · 对话共享读写例外', 'Mood · conversation sharing exception'),
         headline,
         impact: L('只影响这条鱼×这个对话的共享读写；其他鱼和对话不受影响；不复制、删除或迁移记录，用户账本不受影响。', 'Only affects sharing for this fish × this conversation; other fish and conversations are unaffected; no record is copied, deleted or migrated and the user ledger is unaffected.'),
@@ -25523,6 +25911,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return {
         id: 'guide', module: 'guide', accent: '#5c7a94', icon: 'book', legacyId: 'guide',
         group: 'explain',
+        ...Sh51QuietCurrentModel(
+          lang, 'n/a',
+          '不适用（说明项）', 'Not applicable (explanatory item)',
+          '说明项：无运行时读取，不参与当前实际静默统计',
+          'Explanation: no runtime read; not counted as current actual quiet',
+        ),
         title: L('向导说明：不改动静默', 'Guide statement: quiet is not changed'),
         headline: L('“作息睡眠窗和主动联系的静默由各自页面管理；本向导不改动。”', '“Routine sleep windows and proactive-contact quiet rules stay on their own pages; this wizard changes neither.”'),
         impact: L('说明项：不授权、不启用、不暂停、不改动任何静默；需要修改时到对应原页单独确认。', 'Explanation: grants nothing, enables nothing, pauses nothing and alters no quiet setting; make changes on the matching original page.'),
@@ -25562,10 +25956,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       const counts = { ok: 0, partial: 0, failed: 0, unread: 0, loading: 0, explain: 0, unknown: 0 };
       const groups = { active: 0, inactive: 0, unknown: 0, explain: 0 };
+      const current = { yes: 0, no: 0, unknown: 0, na: 0 };
       let runtimeTotal = 0;
       for (const card of cards) {
         if (Object.prototype.hasOwnProperty.call(groups, card.group)) groups[card.group] += 1;
         else groups.unknown += 1;
+        const currentKey = card.currentActuallyQuiet === 'n/a' ? 'na' : card.currentActuallyQuiet;
+        if (Object.prototype.hasOwnProperty.call(current, currentKey)) current[currentKey] += 1;
+        else current.unknown += 1;
         if (card.readTone === 'explain') counts.explain += 1;
         else {
           runtimeTotal += 1;
@@ -25579,10 +25977,17 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         : (extra?.status === 'loading' || extra?.status === 'idle' ? L('读取中…', 'Reading…') : L('无（未发起补充读取）', 'None (no supplemental reads)'));
       const stats = [
         h(Sh51Badge, { key: 'total', tone: 'brand' }, L(`来源 ${cards.length}（运行状态 ${runtimeTotal} · 说明 ${counts.explain}）`, `Sources ${cards.length} (runtime ${runtimeTotal} · explanation ${counts.explain})`)),
-        h(Sh51Badge, { key: 'active', tone: groups.active > 0 ? 'brand' : 'neutral', icon: 'activity' }, L(`生效中 ${groups.active}`, `Active ${groups.active}`)),
-        h(Sh51Badge, { key: 'inactive', tone: 'outline' }, L(`未生效/未启用 ${groups.inactive}`, `Not active ${groups.inactive}`)),
+        h(Sh51Badge, { key: 'active', tone: groups.active > 0 ? 'brand' : 'neutral', icon: 'activity' }, L(`策略已启用/已配置/当前有状态 ${groups.active}`, `Policy enabled/configured/current state ${groups.active}`)),
+        h(Sh51Badge, { key: 'inactive', tone: 'outline' }, L(`策略未启用/未配置/当前无活动状态 ${groups.inactive}`, `Policy not enabled/configured/no active state ${groups.inactive}`)),
         h(Sh51Badge, { key: 'unknown', tone: groups.unknown > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未知 ${groups.unknown}`, `Unknown ${groups.unknown}`)),
         h(Sh51Badge, { key: 'explain', tone: 'neutral', icon: 'book' }, L(`说明 ${groups.explain}`, `Explanation ${groups.explain}`)),
+      ];
+      const nowStats = [
+        h('span', { key: 'label', className: 'sh51-quiet-now-stats-label' }, L('当前实际静默（仅来源明确返回当前命中时；不作推断）：', 'Current actual quiet (only when the source returns a current hit; nothing derived):')),
+        h(Sh51Badge, { key: 'now-yes', tone: current.yes > 0 ? 'brand' : 'neutral', icon: 'moon' }, L(`当前静默 ${current.yes}`, `Quiet right now ${current.yes}`)),
+        h(Sh51Badge, { key: 'now-no', tone: 'outline' }, L(`当前不静默 ${current.no}`, `Not quiet right now ${current.no}`)),
+        h(Sh51Badge, { key: 'now-unknown', tone: current.unknown > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`当前是否静默未知 ${current.unknown}`, `Current quiet unknown ${current.unknown}`)),
+        h(Sh51Badge, { key: 'now-na', tone: 'neutral', icon: 'book' }, L(`不适用 ${current.na}`, `Not applicable ${current.na}`)),
       ];
       const readStats = L(
         `完整读取 ${counts.ok} · 部分读取 ${counts.partial} · 读取失败 ${counts.failed} · 未读取 ${counts.unread}${counts.loading > 0 ? ` · 读取中 ${counts.loading}` : ''}${counts.unknown > 0 ? ` · 状态未知 ${counts.unknown}` : ''}`,
@@ -25590,8 +25995,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       );
       return h(Sh51Card, { as: 'section', className: 'sh51-quiet-summary', 'aria-label': L('静默来源读取摘要', 'Quiet-source read summary') },
         h('div', { className: 'sh51-quiet-stats' }, ...stats),
+        h('div', { className: 'sh51-quiet-stats sh51-quiet-now-stats', 'data-sh51-quiet-now-stats': '1' }, ...nowStats),
         h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'} · ${readStats}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'} · ${readStats}`)),
-        h('p', { className: 'sh51-quiet-legend' }, L('分组按各来源真实状态；完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Groups reflect each source’s real state. Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
+        h('p', { className: 'sh51-quiet-legend' }, L('分组只表示规则/策略已启用、已配置或来源当前有状态，不代表当前正在静默；当前是否静默只看每卡“当前是否静默”，仅在来源明确返回当前命中字段时判定，否则显示未知。完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Groups only mean a rule/policy is enabled, configured or has a current source state; they do not mean the source is quiet right now. Whether you are quiet right now is shown per card and only when the source explicitly returns a current-hit field; otherwise it is unknown. Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
     }
 
     function Sh51QuietSourceCard({ model, lang, idBase, onOpenLegacy }) {
@@ -25606,6 +26012,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         : (model.readAtText ? `${L('读取：', 'Read: ')}${model.readAtText}` : (model.readTone === 'explain' ? L('说明项（无运行时读取）', 'Explanation (no runtime read)') : L('读取时间未提供', 'Read time not provided')));
       const statusList = model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')];
       const nextList = model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)];
+      const nowKind = model.currentActuallyQuiet || 'unknown';
+      const nowText = model.currentActuallyQuietText || L('未知（来源未提供当前命中/不作推断）', 'Unknown (the source provides no current-hit field; nothing is derived)');
       const fact = (key, label, content) => h('div', { key, className: 'sh51-quiet-fact' }, h('dt', null, label), h('dd', null, content));
       const cardClass = `sh51-quiet-card sh51-quiet-card--${group}${active ? ' sh51-quiet-card--active' : ''}${compact ? ' sh51-quiet-card--compact' : ''}`;
       return h('article', {
@@ -25621,6 +26029,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('h3', { className: 'sh51-quiet-title', id: titleId }, model.title)),
           h(Sh51Badge, { tone: model.badge?.tone || 'neutral', icon: model.badge?.icon || null, className: 'sh51-quiet-badge' }, model.badge?.label || L('未知', 'Unknown'))),
         h('p', { className: 'sh51-quiet-headline' }, model.headline || L('状态未知', 'State unknown')),
+        h('div', { className: `sh51-quiet-now sh51-quiet-now--${nowKind}`, 'data-sh51-quiet-now': nowKind },
+          h('span', { className: 'sh51-quiet-now-label' }, L('当前是否静默：', 'Quiet right now: ')),
+          h('strong', { className: 'sh51-quiet-now-value' }, nowText)),
         h('p', { className: 'sh51-quiet-impact' },
           h('span', { className: 'sh51-quiet-impact-label' }, L('影响：', 'Impact: ')),
           model.impact || ''),
@@ -25645,7 +26056,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               fact('scope', L('作用域（含短标识）', 'Scope (with short ids)'), model.scope),
               fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
               fact('status', L('当前状态明细', 'Current state details'), statusList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
-              fact('next', L('下一次变化', 'Next change'), nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+              active ? null : fact('next', L('下一次变化', 'Next change'), nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
               fact('description', L('补充说明', 'Additional notes'), model.description),
               fact('read', L('读取时间', 'Read time'), readText)))),
         h('div', { className: 'sh51-quiet-foot' },
@@ -25776,10 +26187,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ? L('正在重新读取', 'Re-reading')
         : activeExtra.status === 'loading' ? L('正在读取补充来源', 'Reading supplemental sources') : L('读取完成', 'Read complete');
       const groupSpec = [
-        { id: 'active', zh: '生效中', en: 'Active', subZh: '按真实字段判定为已启用/生效的来源（不代表此刻一定命中静默或例外日期）；按各自作用域独立生效，不合并为统一策略。', subEn: 'Sources judged enabled/active from real fields (this does not mean quiet hours or an exception date is happening right now); each applies in its own scope and is not merged into a unified policy.' },
-        { id: 'inactive', zh: '未生效 / 未启用', en: 'Not active / Not enabled', subZh: '当前未生效或未启用的来源；需要时到原设置页修改。', subEn: 'Sources that are not active or not enabled right now; change them on their original setting pages.' },
-        { id: 'unknown', zh: '未知', en: 'Unknown', subZh: '未能完整读取或无法确认的来源；未知不当作关闭，也不当作生效。', subEn: 'Sources that were not fully read or cannot be confirmed; unknown is neither off nor active.' },
-        { id: 'explain', zh: '说明', en: 'Explanation', subZh: '说明项不创建开关，不参与生效/未生效统计。', subEn: 'Explanatory items create no switch and are not counted as active or inactive.' },
+        { id: 'active', zh: '策略已启用 / 已配置 / 当前有状态（不代表当前正在静默）', en: 'Policy enabled / configured / current state present (not necessarily quiet right now)', subZh: '按来源真实字段：规则/策略已启用或已配置，或来源明确返回当前有状态（如当前休息、quietNow、临时暂停、暂停层）；本组不代表当前正在静默。当前实际是否静默只看每卡“当前是否静默”，仅来源明确返回当前命中时判定，否则未知、不推算。各来源按自身作用域独立，不合并为统一策略。', subEn: 'From each source’s real fields: the rule/policy is enabled or configured, or the source explicitly returns a current state (e.g. resting, quietNow, temporary pause, pause layers). Being in this group does not mean the source is quiet right now. Current actual quiet is shown per card only when the source explicitly returns a current-hit field; otherwise it is unknown and not derived. Each source has its own scope; no unified policy is merged.' },
+        { id: 'inactive', zh: '策略未启用 / 未配置 / 当前无活动状态', en: 'Policy not enabled / not configured / no active current state', subZh: '按来源真实字段未启用、未配置或当前无活动状态（如未设静默、没有已确认例外、没有当前暂停、共享仍开启）；本组不代表当前不静默，当前实际是否静默以每卡“当前是否静默”为准。需要时到原设置页修改。', subEn: 'From each source’s real fields: not enabled, not configured or no active current state (e.g. quiet is none, no confirmed exception, no current pause, sharing still on). Being in this group does not mean the source is not quiet right now; the current-actual verdict is shown per card. Change them on their original setting pages.' },
+        { id: 'unknown', zh: '未知', en: 'Unknown', subZh: '未能完整读取或无法确认的来源；未知不当作关闭，也不当作启用/有状态；当前实际是否静默以每卡“当前是否静默”为准。', subEn: 'Sources that were not fully read or cannot be confirmed; unknown is neither off nor enabled/active; the current-actual verdict is shown per card.' },
+        { id: 'explain', zh: '说明', en: 'Explanation', subZh: '说明项不创建开关，不参与策略启用/当前命中统计。', subEn: 'Explanatory items create no switch and are not counted as enabled policies or current hits.' },
       ];
       const renderGroups = groupSpec.map((spec) => {
         const list = cards.filter((card) => (card.group || 'unknown') === spec.id);
@@ -25791,7 +26202,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('div', { className: 'sh51-page-head' },
           h('div', { className: 'sh51-page-head-main' },
             h('h1', { className: 'sh51-page-title' }, L('静默中心', 'Quiet centre')),
-            h('p', { className: 'sh51-page-lead' }, L('本期只读汇总，各来源按自身作用域独立生效；这里不保存统一策略、不创建个体例外', 'This is a read-only summary: each source takes effect independently in its own scope; no unified policy is stored here and no individual exceptions are created.'))),
+            h('p', { className: 'sh51-page-lead' }, L('本期只读汇总，各来源按自身作用域独立适用；这里不保存统一策略、不创建个体例外', 'This is a read-only summary: each source applies independently in its own scope; no unified policy is stored here and no individual exceptions are created.'))),
           h('div', { className: 'sh51-page-actions' },
             h(Sh51Button, {
               variant: 'secondary', icon: refreshing ? null : 'refresh', onClick: handleRefresh, disabled: refreshing,
@@ -25810,10 +26221,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               ...group.cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy })))
             : h(Sh51Empty, {
               icon: 'quiet',
-              title: L('当前没有可确认生效的来源', 'No source is confirmed active right now'),
+              title: L('当前没有可确认已启用、已配置或当前有状态的来源', 'No source is confirmed enabled, configured or currently active'),
               copy: pendingLoading
                 ? L('部分来源仍在读取中，结果随后更新；本页不据此推断统一静默。', 'Some sources are still being read and may update; this page does not infer a unified quiet state from that.')
-                : L('未生效/未启用、未知和说明见下方；本页不据此推断统一静默。', 'Not active / not enabled, unknown and explanation sources are below; this page does not infer a unified quiet state from that.'),
+                : L('未启用/未配置/当前无活动状态、未知和说明见下方；本页不据此推断统一静默。', 'Not enabled / not configured / no active current state, unknown and explanation sources are below; this page does not infer a unified quiet state from that.'),
             });
           return h('section', {
             key: group.id, className: 'sh51-quiet-group', role: 'region', 'aria-labelledby': headingId,
@@ -27851,6 +28262,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [scopeOpen, setScopeOpen] = React.useState(false);
       const [guardModal, setGuardModal] = React.useState(null);
       const [guardBusy, setGuardBusy] = React.useState(false);
+      const guardBusyRef = React.useRef(false);
+      guardBusyRef.current = guardBusy;
       const [guardError, setGuardError] = React.useState('');
       const [refreshTick, setRefreshTick] = React.useState(0);
       const [refreshing, setRefreshing] = React.useState(false);
@@ -27910,6 +28323,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }, []);
 
       const requestAction = React.useCallback((action) => {
+        if (guardBusy) {
+          setToast({ kind: 'info', text: L('正在保存并核对结果，请稍候。', 'Saving and verifying — please wait.') });
+          return false;
+        }
         const guard = guardRef.current;
         const phase = sh51GuardPhase(guard);
         if (phase === 'submitting') {
@@ -27933,7 +28350,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') });
         }
         return true;
-      }, [L]);
+      }, [L, guardBusy]);
       const registerEditorGuard = React.useCallback((guard) => { guardRef.current = guard || null; }, []);
       const navigateRaw = React.useCallback((next, replace = false) => {
         if (!next) return;
@@ -27982,7 +28399,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setSearchOpen(true);
         return true;
       }, [L]);
-      const guardContinue = () => { if (!guardBusy) { setGuardModal(null); setGuardError(''); } };
+      /* R2: Esc uses the onClose captured when the modal opened; read the live
+         busy flag so Esc cannot dismiss the progress modal while a save/readback
+         is still running (X/backdrop already use the latest handler). */
+      const guardContinue = () => { if (!guardBusyRef.current) { setGuardModal(null); setGuardError(''); } };
       const guardDiscard = () => {
         if (guardBusy) return;
         const pending = guardModal;
@@ -28023,7 +28443,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             }
           } else {
             setGuardModal(null);
-            setToast({ kind: 'info', text: (result && result.message) || L('请核对下方预览并确认保存，或继续编辑。', 'Review the preview below and confirm the save, or keep editing.') });
+            if (result && result.pending) {
+              /* R2: Host confirmed (or the outcome is unknown), but the original-target
+                 readback is not confirmed. Do NOT run the original navigation; keep the
+                 drawer open so its pending prompt / Recheck entry is visible. */
+              setGuardError('');
+              setToast({
+                kind: 'warn',
+                text: (result.message || result.reason)
+                  || L('回读尚未确认；结果待核对，离开不会撤销。请留在当前抽屉重新核对；不会自动重发或自动离开。', 'Readback is not confirmed; the result is pending verification and leaving will not undo it. Stay in the drawer to recheck; nothing is resent or navigated automatically.'),
+              });
+            } else {
+              setToast({ kind: 'info', text: (result && result.message) || L('请核对下方预览并确认保存，或继续编辑。', 'Review the preview below and confirm the save, or keep editing.') });
+            }
           }
         } catch (err) {
           setGuardError(sh51ErrorText(err, L('保存失败，已留在当前编辑。', 'Save failed; you are still editing.')));
@@ -28256,12 +28688,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         }, h('div', { className: 'sh51-legacy-panel' }, h(ScopeBanner, { t, lang, data: data || {}, call, onSnapshot, onRefresh: handleRefresh }))),
         h(Sh51Modal, {
           open: Boolean(guardModal),
-          title: guardModal && guardModal.mode === 'verifying'
-            ? L('写入结果待核对', 'Write result pending verification')
-            : L('有未保存的权限修改', 'Unsaved permission changes'),
-          subtitle: guardModal && guardModal.mode === 'verifying'
-            ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
-            : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
+          title: guardBusy
+            ? L('正在保存并核对结果…', 'Saving and verifying…')
+            : (guardModal && guardModal.mode === 'verifying'
+              ? L('写入结果待核对', 'Write result pending verification')
+              : L('有未保存的权限修改', 'Unsaved permission changes')),
+          subtitle: guardBusy
+            ? L('正在提交并按原目标回读确认；不会自动重发，也不会自动离开。若回读失败、未匹配或超时，会关闭此弹窗并在抽屉内保留待核对提示与“重新核对”。', 'Submitting and reading back the original target for confirmation; nothing is resent and nothing leaves automatically. If the readback fails, does not match, or times out, this dialog closes and the drawer keeps the pending prompt and “Recheck”.')
+            : (guardModal && guardModal.mode === 'verifying'
+              ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
+              : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.')),
           onClose: guardContinue, width: 520,
           footer: guardModal && guardModal.mode === 'verifying'
             ? h(React.Fragment, null,

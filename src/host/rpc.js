@@ -1260,6 +1260,16 @@ export function registerSoulheartRpc(ctx, dataService, changeService = null, rou
                   scope: {
                     ...resolved.scope,
                     ...(resolved.bindingRevision !== undefined ? { bindingRevision: resolved.bindingRevision } : {}),
+                    // R2 D1: the view branch yields bindingRevision = view.targetRevision.
+                    // Carry the verified view target into the continuity scope so the
+                    // service's own owner-binding re-check resolves the same target and
+                    // revision counter instead of falling back to workspace-selection.
+                    ...(typeof resolved.viewContext?.viewId === 'string' && resolved.viewContext.viewId
+                      ? {
+                        viewId: resolved.viewContext.viewId,
+                        ...(Number.isInteger(resolved.viewContext.targetRevision) ? { viewRevision: resolved.viewContext.targetRevision } : {}),
+                      }
+                      : {}),
                   },
                 };
               };

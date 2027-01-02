@@ -239,6 +239,30 @@ export function createContinuityService({
     return cleanOwnerId(left) !== null && cleanOwnerId(left) === cleanOwnerId(right);
   }
   /*
+   * R2 D1: a foreground view's target revision is a different counter from
+   * workspace-selection.revision. The Host verifies viewId + viewRevision in
+   * the RPC scope; every later owner-binding check for that request must use
+   * the same verified view context instead of silently re-resolving through
+   * the global legacy selection. Only a Host-supplied view context reaches
+   * this service (the RPC bridge strips client claims and rebuilds it).
+   */
+  function viewTargetFrom(scope) {
+    if (!scope || typeof scope.viewId !== 'string' || !scope.viewId) return {};
+    return { viewId: scope.viewId, ...(Number.isInteger(scope.viewRevision) ? { viewRevision: scope.viewRevision } : {}) };
+  }
+  /*
+   * A stored adaptation keeps the verified view target it was applied under so
+   * a later resume/rollback verifies the same target and revision. Records
+   * written before R2 have no such fields and keep the legacy selection path.
+   */
+  function viewTargetRecord(scope) {
+    if (!scope || typeof scope.viewId !== 'string' || !scope.viewId) return {};
+    return {
+      ownerViewId: scope.viewId,
+      ...(Number.isInteger(scope.viewRevision) ? { ownerViewRevision: scope.viewRevision } : {}),
+    };
+  }
+  /*
    * 4.19 R1-01: opt-in per-fish ownership. The Host hook returns the current
    * fish binding for a conversation; the caller's ownerId and bindingRevision
    * are only claims that must match it. Without the hook the isolated service
@@ -265,12 +289,15 @@ export function createContinuityService({
     try {
       resolved = await resolveOwnerBinding({
         workspaceId, sessionId, contextAudience,
+        ...viewTargetFrom(scope),
         ...(expectedOwner ? { ownerId: expectedOwner } : {}),
         ...(expectedRevision !== null ? { bindingRevision: expectedRevision } : {}),
         ...(scope.ownerReview === true ? { ownerReview: true } : {}),
       });
     } catch { return fail('owner-binding-check-failed'); }
-    if (!resolved || resolved.ok !== true) return fail(resolved?.code ?? 'owner-binding-unavailable');
+    if (!resolved || resolved.ok !== true) {
+      return fail(resolved?.code ?? 'owner-binding-unavailable', resolved?.reason ? { reason: resolved.reason } : {});
+    }
     const resolvedTarget = isRecord(resolved.target) ? resolved.target : {};
     const ownerId = cleanOwnerId(resolved.ownerId) ?? cleanOwnerId(resolved.individualId)
       ?? cleanOwnerId(resolvedTarget.individualId);
@@ -334,6 +361,7 @@ export function createContinuityService({
       contextAudience: text(scope?.contextAudience, 160),
       ownerId: binding?.ownerId ?? null, bindingRevision: binding?.bindingRevision ?? null,
       personaTarget: clone(binding?.target ?? null),
+      ...viewTargetFrom(scope),
     };
   }
   async function verifyOwnerCheck(check) {
@@ -344,6 +372,7 @@ export function createContinuityService({
     const current = await currentOwnerBinding({
       workspaceId: check.workspaceId, sessionId: check.sessionId, contextAudience: check.contextAudience,
       ownerId: check.ownerId, bindingRevision: check.bindingRevision,
+      ...viewTargetFrom(check),
     }, { generation: true });
     if (!current.ok) return current;
     if (!sameOwner(current.ownerId, check.ownerId)) return fail('persona-owner-changed');
@@ -462,6 +491,7 @@ export function createContinuityService({
         workspaceId: adaptation?.workspaceId, sessionId: adaptation?.sessionId,
         contextAudience: adaptation?.contextAudience, ownerId: adaptation?.personaOwnerId ?? null,
         bindingRevision: adaptation?.ownerBindingRevision ?? null, personaTarget: adaptation?.personaTarget ?? null,
+        ...viewTargetFrom({ viewId: adaptation?.ownerViewId, viewRevision: adaptation?.ownerViewRevision }),
       });
       if (!verified.ok) return verified;
       if (generation && verified.bindingRevision === null) return fail('owner-binding-revision-required');
@@ -602,7 +632,7 @@ export function createContinuityService({
     let binding = { ok: true, enforced: false, ownerId: null, bindingRevision: null, target: null };
     if (isolated) {
       binding = await currentOwnerBinding({
-        workspaceId, sessionId, contextAudience, ownerId: input.ownerId, bindingRevision: input.bindingRevision,
+        ...input, workspaceId, sessionId, contextAudience,
       }, { generation: true });
       if (!binding.ok) return binding;
     }
@@ -684,7 +714,7 @@ export function createContinuityService({
         personaOwnerId: ownerId ?? personaOwner.ownerId ?? null, personaTarget: clone(binding.target ?? personaOwner.target ?? null),
       },
       items, skipped, sourceGroups, authorize,
-      ...(isolated ? { ownerCheck: ownerCheckFrom({ workspaceId, sessionId, contextAudience }, binding) } : {}),
+      ...(isolated ? { ownerCheck: ownerCheckFrom(input, binding) } : {}),
     }, state.revision);
     const groups = baselineGroups(items);
     return publicPlan(plan, {
@@ -2645,6 +2675,7 @@ export function createContinuityService({
         contextAudience: pd.contextAudience, retentionMode: pd.retentionMode, status: 'applying',
         personaOwnerId: target.personaOwnerId ?? null, personaTarget: clone(target.personaTarget ?? null),
         ...(isolated ? { ownerBindingRevision: owner.bindingRevision } : {}),
+        ...(isolated ? viewTargetRecord(pd.ownerCheck) : {}),
         retentionPolicy: clone(pd.retentionPolicy ?? continuityRetentionPolicy(pd.retentionMode)),
     selectionExplicit: pd.selectionExplicit === true,
     createdAt: at, updatedAt: at, completedAt: null,
@@ -2834,6 +2865,7 @@ export function createContinuityService({
           workspaceId: adaptation.workspaceId, sessionId: adaptation.sessionId, contextAudience: adaptation.contextAudience,
           ownerId: adaptation.personaOwnerId ?? null, bindingRevision: adaptation.ownerBindingRevision ?? null,
           personaTarget: clone(adaptation.personaTarget ?? null),
+          ...viewTargetFrom({ viewId: adaptation.ownerViewId, viewRevision: adaptation.ownerViewRevision }),
         },
       } : {}),
     }, state.revision);

@@ -3,6 +3,9 @@
        authorization.view (read) -> authorization.preview {kind:'set-rule'} (no write)
        -> explicit owner confirmation -> authorization.apply {previewId, confirmationToken, confirm:true}
        -> reloadAuth() readback. Failures keep the draft; unknown outcomes only re-read, never replay.
+       R2: "Save and leave" waits for the original-target readback before it may return ok.
+       A failed/mismatched/timed-out readback keeps the drawer open with a visible
+       pending prompt and a read-only "Recheck" entry; it never auto-navigates or replays.
        All CSS is scoped under .sh51-qa; new helpers use the Sh51QA / Sh51Qa / SH51_QA prefixes. */
     const SH51_QA_MODES = ['forbid', 'ask', 'session', 'timed', 'longterm'];
     const SH51_QA_DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,6 +15,7 @@
     const SH51_QA_EDITORS = new Map();
     /* R1: bounded in-memory ledger for apply calls. Nothing here is persisted. */
     const SH51_QA_APPLY_BOUND_MS = 20000;
+    const SH51_QA_READBACK_BOUND_MS = 20000;
     const SH51_QA_APPLY_LEDGER = new Map();
     const SH51_QA_APPLY_LISTENERS = new Set();
 
@@ -213,6 +217,9 @@
 .sh51-qa-apply-banner-main{flex:1;min-width:0}
 .sh51-qa-apply-banner-title{font-weight:700;color:var(--sh51-text)}
 .sh51-qa-apply-banner-sub{font-size:11px;line-height:1.6;color:var(--sh51-muted);margin-top:2px}
+.sh51-qa-apply-banner--readback{border-color:color-mix(in srgb,var(--sh51-brand) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-qa-recheck{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 18px 0;min-width:0}
+.sh51-qa-recheck-hint{flex:1;min-width:min(100%,160px);font-size:11px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
 @container sh51qa (max-width: 430px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
@@ -894,6 +901,7 @@
       const [confirmClose, setConfirmClose] = React.useState(false);
       const [pendingReadback, setPendingReadback] = React.useState(null);
       const [ledgerTick, setLedgerTick] = React.useState(0);
+      const [leaveWait, setLeaveWait] = React.useState(false);
 
       const openRef = React.useRef(editorOpen);
       const busyRef = React.useRef(false);
@@ -924,6 +932,8 @@
       const previewPromiseRef = React.useRef(null);
       const applyPromiseRef = React.useRef(null);
       const pendingReadbackRef = React.useRef(null);
+      const leaveWaitRef = React.useRef(false);
+      const leaveGateRef = React.useRef(null);
       const noticeRef = React.useRef(notice);
       const noticeSeqRef = React.useRef(0);
       const lastOperationRef = React.useRef('');
@@ -986,14 +996,17 @@
       const identityRecords = identity ? Sh51QaApplyRecords(identity) : [];
       const submitting = identityPhase === 'inflight';
       const pendingVerification = identityPhase === 'pending';
+      const readbackWaiting = leaveWait === true;
+      const readbackIssueRecord = identityRecords.find((record) => record.effective === 'unknown' && record.readbackIssue) || null;
+      const readbackIssue = readbackIssueRecord ? String(readbackIssueRecord.readbackIssue) : '';
       const previewPendingRecord = preview
         ? (identityRecords.find((record) => record.effective === 'unknown'
           && record.operation === preview.operation
           && (record.channelKey || null) === (preview.channelKey || null)) || null)
         : null;
-      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && editorOpen;
+      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && !readbackWaiting && editorOpen;
       const canApplyPreview = callable && ready && !!target && !archived && hasItems && previewApplicable && previewAction !== 'none'
-        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !previewPendingRecord && editorOpen;
+        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !readbackWaiting && !previewPendingRecord && editorOpen;
       const editorVisible = editorOpen && hasItems && hasView && !!target && !selectionRequired;
       const triggerVisible = editorVisible || canEdit || (hasView && hasItems && !!target && !archived);
       const showTargetEntry = targetRequired && hasTargetEntry;
@@ -1029,6 +1042,15 @@
         SH51_QA_EDITORS.delete(instanceId);
         releaseOwnGuard();
       }
+      function leaveGateActive() {
+        const gate = leaveGateRef.current;
+        return !!(gate && !gate.settled);
+      }
+      function settleLeaveGate(kind) {
+        const gate = leaveGateRef.current;
+        if (!gate || gate.settled || typeof gate.settle !== 'function') return;
+        try { gate.settle(kind); } catch { /* the pending prompt/ledger state still records the issue */ }
+      }
       function invalidatePreview(code) {
         previewRef.current = null;
         setPreview(null);
@@ -1036,7 +1058,10 @@
       }
       function closeEditor(returnFocus, options) {
         const opts = options || {};
-        if (!opts.force && Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+        if (!opts.force && (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive())) return false;
+        if (leaveGateActive()) settleLeaveGate('closed');
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         returnFocusRef.current = returnFocus === true;
         if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
         scrollSnapRef.current = null;
@@ -1059,7 +1084,9 @@
       }
       function discard(options) {
         /* R1: an apply that has been sent cannot be discarded. */
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return false;
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         const returnFocus = !!(options && options.returnFocus === true);
         epochRef.current += 1;
         previewSeqRef.current += 1;
@@ -1089,7 +1116,7 @@
       }
       function applyDraftChange(next, staleText) {
         if (!next) return;
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         draftRef.current = next;
         setDraft(next);
         if (previewRef.current) {
@@ -1131,13 +1158,13 @@
         return true;
       }
       function requestClose() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         if (busyRef.current) return;
         if (dirtyRef.current) { setConfirmClose(true); return; }
         closeEditor(true);
       }
       function toggleEditor() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive()) return;
         if (busyRef.current) return;
         if (openRef.current) { requestClose(); return; }
         Sh51QaRunAction(requestActionRef.current, () => { openNow(); });
@@ -1146,7 +1173,7 @@
         setConfirmClose(false);
       }
       function cancelPreview() {
-        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || busyRef.current) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || leaveGateActive() || busyRef.current) return;
         previewRef.current = null;
         setPreview(null);
         setStaleNote('');
@@ -1155,6 +1182,19 @@
       }
       function refreshAuth() {
         if (busyRef.current || loadingRef.current) return;
+        const reload = reloadRef.current;
+        if (typeof reload !== 'function') return;
+        try {
+          const result = reload();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch { /* the hook reports its own error */ }
+      }
+      function recheckAuth() {
+        /* R2: "Recheck" is read-only and may start a fresh authorization.view even
+           when an older readback request is still loading. The hook ignores stale
+           responses by sequence; this never calls authorization.apply. */
+        if (busyRef.current || leaveGateActive()) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         const reload = reloadRef.current;
         if (typeof reload !== 'function') return;
         try {
@@ -1378,6 +1418,7 @@
       function runApply(options) {
         const opts = options || {};
         if (busyRef.current) return Promise.resolve({ ok: false, stay: true, code: 'busy', reason: L('正在处理中，请稍候。', 'A request is already running.') });
+        if (leaveGateActive()) return Promise.resolve({ ok: false, stay: true, pending: true, readbackWaiting: true, reason: L('正在回读核对；请稍候。不会重复提交。', 'Verifying by readback; please wait. Nothing is resubmitted.') });
         const draftNow = draftRef.current;
         const itemsNow = itemsRef.current;
         const targetNow = targetRef.current;
@@ -1488,16 +1529,24 @@
         };
         const pendingReason = () => LNow('结果待核对，离开不会撤销。', 'The result is pending verification; leaving will not undo it.');
         const handleSuccess = (result) => {
+          const fromLeave = opts.fromSaveAndLeave === true;
           const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
-          dropOwnRecord();
+          if (!fromLeave) dropOwnRecord();
           const appliedCount = result && Array.isArray(result.applied) ? result.applied.length : 0;
           const skippedItems = result && Array.isArray(result.skipped) ? result.skipped : [];
           const skippedCount = skippedItems.length;
           const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
           const idempotent = !!(result && result.idempotent === true);
           const sameDraft = Sh51QaDraftKey(draftRef.current || {}) === appliedDraftKey;
+          const refreshAfterSuccess = () => {
+            reloadNow();
+            const outer = refreshOuterRef.current;
+            if (typeof outer === 'function') {
+              try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
+            }
+          };
           if (uiAlive()) {
-            if (wasCurrent || currentNoticeIsMine()) {
+            if (wasCurrent || currentNoticeIsMine() || fromLeave) {
               const skipNote = skippedCount > 0 ? LNow(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`) : '';
               if (sameDraft) {
                 clearOldPreview();
@@ -1514,6 +1563,7 @@
                   operation: record.operation, mode: record.mode, expiresAtUtcMs: record.expiresAtUtcMs, channelKey: record.channelKey,
                   appliedCount, skippedCount, changed: !!(result && result.changed === true), idempotent,
                   revision: result && result.revision !== undefined ? result.revision : null, errorNoted: false,
+                  fromSaveAndLeave: fromLeave,
                 };
                 pendingReadbackRef.current = pending;
                 setPendingReadback(pending);
@@ -1523,17 +1573,81 @@
             }
             releaseLocalBusy();
           }
-          reloadNow();
-          const outer = refreshOuterRef.current;
-          if (typeof outer === 'function') {
-            try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
-          }
-          if (opts.fromSaveAndLeave === true) {
-            if (uiAlive()) closeEditor(false);
+          if (!fromLeave) {
+            refreshAfterSuccess();
             finishCaller({ ok: true, stay: false });
-          } else {
-            finishCaller({ ok: true, stay: false });
+            return;
           }
+          /* R2: "Save and leave" must observe the original-target readback before
+             it may close the drawer and let root perform the one navigation. */
+          const markLeaveIssue = (kind) => {
+            record.status = 'unknown';
+            record.readbackIssue = kind;
+            if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+            else Sh51QaApplyNotify();
+          };
+          if (!uiAlive()) {
+            markLeaveIssue('unmounted');
+            refreshAfterSuccess();
+            finishCaller({ ok: false, stay: true, pending: true, readbackIssue: 'unmounted', reason: pendingReason() });
+            return;
+          }
+          if (callerDone) {
+            /* The apply bound already returned stay/pending. A late Host success
+               must not close the drawer or navigate on its own. */
+            markLeaveIssue('late');
+            refreshAfterSuccess();
+            return;
+          }
+          if (!sameDraft) {
+            markLeaveIssue('draft-changed');
+            refreshAfterSuccess();
+            finishCaller({ ok: false, stay: true, pending: true, readbackIssue: 'draft-changed', reason: pendingReason() });
+            return;
+          }
+          if (timer) { clearTimeout(timer); timer = null; }
+          record.status = 'unknown';
+          record.oldView = rawViewRef.current;
+          record.readbackIssue = '';
+          if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+          else Sh51QaApplyNotify();
+          leaveWaitRef.current = true;
+          setLeaveWait(true);
+          let gateTimer = null;
+          const gate = {
+            pendingId: noticeId, identity: identityNow, operation: record.operation, channelKey: record.channelKey || null,
+            settled: false,
+            settle: (kind) => {
+              if (gate.settled) return;
+              gate.settled = true;
+              if (leaveGateRef.current === gate) leaveGateRef.current = null;
+              if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
+              leaveWaitRef.current = false;
+              if (mountedRef.current) setLeaveWait(false);
+              if (kind === 'match') {
+                if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyDrop(recordKey);
+                if (uiAlive()) closeEditor(false);
+                finishCaller({ ok: true, stay: false });
+                return;
+              }
+              const safeKind = kind || 'unavailable';
+              if (Sh51QaApplyRecord(recordKey) === record && record.status === 'unknown') {
+                record.readbackIssue = safeKind;
+                Sh51QaApplyPut(record);
+              }
+              if (safeKind === 'timeout' && uiAlive() && currentNoticeIsMine()) {
+                setNotice({
+                  id: noticeId, tone: 'warn',
+                  text: LNow('已提交（Host 已确认），但回读超时；结果待核对，离开不会撤销。请点击「重新核对」只重新读取授权状态；不会重复提交，也不会自动离开。', 'Submitted (Host-confirmed), but the readback timed out; the result is pending verification and leaving will not undo it. Choose “Recheck” to only reload authorization state; nothing is resubmitted and nothing leaves automatically.'),
+                  technical: LNow('回读等待达到 20 秒上限；没有自动重发。', 'Readback wait reached the 20 second bound; nothing was resent automatically.'),
+                });
+              }
+              finishCaller({ ok: false, stay: true, pending: true, readbackIssue: safeKind, reason: pendingReason() });
+            },
+          };
+          leaveGateRef.current = gate;
+          gateTimer = setTimeout(() => { gateTimer = null; gate.settle('timeout'); }, SH51_QA_READBACK_BOUND_MS);
+          refreshAfterSuccess();
         };
         const handleKnownFailure = (code, detail) => {
           dropOwnRecord();
@@ -1622,6 +1736,13 @@
       }
       async function saveAndLeave() {
         if (!openRef.current) return { ok: true };
+        if (leaveGateActive()) {
+          return {
+            ok: false, stay: true, pending: true, readbackWaiting: true,
+            reason: L('正在回读核对；请稍候。不会重复提交。', 'Verifying by readback; please wait. Nothing is resubmitted.'),
+            message: L('已提交，正在回读核对；不会重复提交，也不会自动离开。', 'Submitted; verifying by readback. Nothing is resubmitted and nothing leaves automatically.'),
+          };
+        }
         const identityNow = identityRef.current || '';
         const phaseNow = Sh51QaApplyPhase(identityNow);
         if (phaseNow === 'inflight') {
@@ -1670,7 +1791,16 @@
             markCleanForLeave();
             return { ok: true };
           }
-          return { ok: false, stay: true, ...(outcome && outcome.pending ? { pending: true } : {}), reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+          const pendingNow = !!(outcome && outcome.pending);
+          return {
+            ok: false, stay: true,
+            ...(pendingNow ? { pending: true } : {}),
+            ...(outcome && outcome.readbackIssue ? { readbackIssue: outcome.readbackIssue } : {}),
+            reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.'),
+            ...(pendingNow ? {
+              message: L('回读尚未确认；结果待核对，离开不会撤销。已保留当前抽屉，请点击「重新核对」只重新读取授权状态；不会重复提交，也不会自动离开。', 'Readback is not confirmed; the result is pending verification and leaving will not undo it. The drawer stays open: choose “Recheck” to only reload authorization state. Nothing is resubmitted and nothing leaves automatically.'),
+            } : {}),
+          };
         }
         const result = await runPreview();
         if (result && result.ok === true) {
@@ -1695,6 +1825,8 @@
         return () => {
           mountedRef.current = false;
           epochRef.current += 1;
+          if (leaveGateActive()) settleLeaveGate('unmounted');
+          leaveWaitRef.current = false;
           SH51_QA_EDITORS.delete(instanceId);
           /* R1: an unmount is an external interruption. The request may still
              reach the Host, so the record becomes "pending verification" rather
@@ -1777,6 +1909,9 @@
         if (prev.scopeKey === scopeKey && prev.identity === identity) return;
         const targetChanged = prev.identity !== identity;
         resetKeyRef.current = { scopeKey, identity };
+        if (leaveGateActive()) settleLeaveGate('target-changed');
+        leaveWaitRef.current = false;
+        setLeaveWait(false);
         epochRef.current += 1;
         previewSeqRef.current += 1;
         busyOwnerRef.current = '';
@@ -1879,8 +2014,15 @@
       React.useEffect(() => {
         const pending = pendingReadback;
         if (!pending) return;
-        if (!editorOpen) return;
+        const gateForPending = leaveGateRef.current;
+        const gateHere = !!(gateForPending && !gateForPending.settled
+          && gateForPending.pendingId === pending.noticeId && gateForPending.identity === pending.identity);
+        if (!editorOpen) {
+          if (gateHere) gateForPending.settle('closed');
+          return;
+        }
         if (pending.identity !== identityRef.current) {
+          if (gateHere) gateForPending.settle('target-changed');
           pendingReadbackRef.current = null;
           setPendingReadback(null);
           return;
@@ -1889,6 +2031,7 @@
         const currentView = viewCandidate;
         const mismatchNotice = noticeRef.current && noticeRef.current.id === pending.noticeId;
         if (currentView && currentView.target && currentView.target.individualId && currentView.target.individualId !== pending.identity) {
+          if (gateHere) gateForPending.settle('target-changed');
           pendingReadbackRef.current = null;
           setPendingReadback(null);
           return;
@@ -1898,12 +2041,14 @@
             pending.errorNoted = true;
             if (mismatchNotice) {
               setNotice({
-                id: pending.noticeId, tone: 'warn', code: 'readback-unavailable',
+                id: pending.noticeId, tone: 'warn',
                 text: pending.kind === 'success'
-                  ? L(`已应用（服务端确认），但回读失败（${error}）；请重新读取授权状态核对。applied ${pending.appliedCount ?? '—'}，skipped ${pending.skippedCount ?? '—'}。`, `Applied (server-confirmed), but readback failed (${error}); reload to verify. applied ${pending.appliedCount ?? '—'}, skipped ${pending.skippedCount ?? '—'}.`)
-                  : L(`写入结果未知，且回读失败（${error}）；请重新读取授权状态核对，不会自动重试。`, `The write result is unknown and readback failed (${error}); reload to verify. Nothing is retried automatically.`),
+                  ? L(`已应用（服务端确认），但回读失败；请重新读取授权状态核对。可在当前抽屉点击「重新核对」。不会重复提交，也不会自动离开。applied ${pending.appliedCount ?? '—'}，skipped ${pending.skippedCount ?? '—'}。`, `Applied (server-confirmed), but readback failed; reload to verify. Choose “Recheck” in this drawer. Nothing is resubmitted and nothing leaves automatically. applied ${pending.appliedCount ?? '—'}, skipped ${pending.skippedCount ?? '—'}.`)
+                  : L('写入结果未知，且回读失败；请重新读取授权状态核对，不会自动重试。可在当前抽屉点击「重新核对」。', 'The write result is unknown and readback failed; reload to verify. Nothing is retried automatically. Choose “Recheck” in this drawer.'),
+                technical: L(`回读错误：${String(error)}`, `Readback error: ${String(error)}`),
               });
             }
+            if (gateHere) gateForPending.settle('failed');
           }
           return;
         }
@@ -1911,6 +2056,12 @@
         const rule = Sh51QaReadbackRule(currentView, pending);
         pendingReadbackRef.current = null;
         setPendingReadback(null);
+        if (gateHere) gateForPending.settle(rule ? 'match' : 'mismatch');
+        if (pending.fromSaveAndLeave === true && pending.kind === 'success' && rule) {
+          const readbackKey = Sh51QaApplyKey(pending.identity, pending.operation, pending.channelKey || null);
+          const readbackRecord = Sh51QaApplyRecord(readbackKey);
+          if (readbackRecord && readbackRecord.status === 'unknown') Sh51QaApplyDrop(readbackKey);
+        }
         if (!mismatchNotice) return;
         const viewLang = langRef.current;
         const targetNow = currentView.target || null;
@@ -1936,7 +2087,7 @@
           } else {
             setNotice({
               id: pending.noticeId, tone: 'warn',
-              text: L(`服务端返回应用成功，但回读未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；可能未生效或随后被改动。请核对规则列表，不会自动重试。`, `The server reported success, but readback shows no matching rule (${opLabel} → ${modeText}, ${scopeText}); it may not have taken effect or was changed later. Check the rule list; nothing is retried automatically.`),
+              text: L(`服务端返回应用成功，但回读未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；可能未生效或随后被改动。请核对规则列表，可在当前抽屉点击「重新核对」；不会自动重试，也不会自动离开。`, `The server reported success, but readback shows no matching rule (${opLabel} → ${modeText}, ${scopeText}); it may not have taken effect or was changed later. Check the rule list or choose “Recheck” in this drawer; nothing is retried automatically and nothing leaves automatically.`),
             });
           }
           return;
@@ -1970,6 +2121,9 @@
         if (!pendingRecords.length) return;
         const viewLang = langRef.current;
         for (const record of pendingRecords) {
+          /* A post-success record must wait for a fresh view; the pre-apply
+             view must not be mistaken for the Host's readback. */
+          if (record.oldView && currentView === record.oldView) continue;
           const rule = Sh51QaReadbackRule(currentView, {
             operation: record.operation, mode: record.mode,
             expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
@@ -2037,11 +2191,11 @@
         draft, draftKey, baseline, draftValidation, draftProblem, itemForDraft, channelsInfo,
         preview, previewState, previewUsable, previewApplicable, previewAction, previewRawItem,
         canPreview, canApplyPreview, notice, staleNote, confirmClose, pendingReadback,
-        submitting, pendingVerification, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
+        submitting, pendingVerification, readbackWaiting, readbackIssue, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
         drawerRef, onOverlayKeyDown,
         showTargetEntry, targetEntryLabel, moduleEntryAvailable, hasTargetEntry,
         triggerRef, editorRef, keepBtnRef,
-        toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, goModule, needTarget,
+        toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, recheckAuth, goModule, needTarget,
         runPreview, runApply, changeOperation, changeMode, changeScope, changeChannel, changeExpiry,
       };
     }
@@ -2051,7 +2205,12 @@
       const tone = ['ok', 'warn', 'error', 'info'].includes(notice.tone) ? notice.tone : 'info';
       return h('div', { className: 'sh51-qa-live', role: tone === 'error' ? 'alert' : 'status', 'aria-live': tone === 'error' ? 'assertive' : 'polite' },
         h(Sh51Note, { tone, icon: tone === 'ok' ? 'check' : (tone === 'warn' || tone === 'error' ? 'alert' : 'info') },
-          h('span', { className: 'sh51-qa-note-main' }, notice.code ? h('code', { className: 'sh51-qa-code', style: { marginRight: '5px' } }, notice.code) : null, notice.text || '')));
+          h('span', { className: 'sh51-qa-note-main' }, notice.code ? h('code', { className: 'sh51-qa-code', style: { marginRight: '5px' } }, notice.code) : null, notice.text || '')),
+        notice.technical
+          ? h('details', { className: 'sh51-qa-details' },
+            h('summary', null, '技术详情 / Technical details'),
+            h('div', { className: 'sh51-qa-details-body' }, notice.technical))
+          : null);
     }
     function Sh51QaLoadingRow(ctrl, text) {
       return h('div', { className: 'sh51-qa-spin-row', role: 'status' },
@@ -2064,7 +2223,7 @@
         h(Sh51Icon, { name: 'alert', size: 15 }),
         h('span', { style: { minWidth: 0, overflowWrap: 'anywhere' } }, ctrl.L('权限状态读取失败：', 'Authorization failed to load: '), h('code', { className: 'sh51-qa-code' }, raw)),
         ctrl.reloadAvailable
-          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
           : null);
     }
     function Sh51QaErrorNote(ctrl) {
@@ -2076,7 +2235,7 @@
           ctrl.L('授权状态读取失败：', 'Authorization state failed to load: '),
           h('code', { className: 'sh51-qa-code' }, raw), detail,
           ctrl.reloadAvailable
-            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
+            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
             : null));
     }
     function Sh51QaSupportBadges(ctrl, summary, compact = false) {
@@ -2154,7 +2313,7 @@
       return h('span', { className: 'sh51-qa-toggle-wrap', ref: ctrl.triggerRef },
         h(Sh51Button, {
           size: compact ? 'sm' : 'md', variant: ctrl.editorOpen ? 'ghost' : 'secondary',
-          icon: 'edit', disabled: ctrl.busy || ctrl.submitting || (!ctrl.editorOpen && !ctrl.canEdit),
+        icon: 'edit', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || (!ctrl.editorOpen && !ctrl.canEdit),
           'aria-expanded': ctrl.editorOpen ? 'true' : 'false',
           'aria-controls': ctrl.editorVisible ? ctrl.editorId : undefined,
           onClick: ctrl.toggleEditor,
@@ -2163,6 +2322,7 @@
     function Sh51QaApplyHint(ctrl) {
       const L = ctrl.L;
       if (ctrl.submitting) return L('正在提交，请稍候；关闭、遮罩、Esc 与导航暂时禁用。', 'Submitting; please wait. Close, backdrop, Esc and navigation are temporarily disabled.');
+      if (ctrl.readbackWaiting) return L('已提交，正在回读核对；不会重复提交，也不会自动离开。', 'Submitted; verifying by readback. Nothing is resubmitted and nothing leaves automatically.');
       if (ctrl.previewPendingRecord) return L('该操作结果待核对，暂不重复提交；可重新读取或安全离开。', 'This operation has a pending result and will not be resubmitted; reload or leave safely.');
       if (!ctrl.previewUsable) {
         if (ctrl.pendingVerification) return L('结果待核对，离开不会撤销；不会自动重试。', 'The result is pending verification; leaving will not undo it. Nothing is retried automatically.');
@@ -2187,7 +2347,7 @@
         return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（已失效）', 'Authorization preview (invalid)') },
           h(Sh51Note, { tone: 'warn', icon: 'alert' }, Sh51QaPreviewStaleText(state.code, lang)),
           h('div', { className: 'sh51-qa-preview-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
       }
       const targetNow = ctrl.target || {};
       const scopeChannel = diff.channelKey ? Sh51QaChannelByKey(targetNow, diff.channelKey) : null;
@@ -2257,13 +2417,13 @@
         raw.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, raw.note))) : null,
         technical,
         h('div', { className: 'sh51-qa-preview-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
+          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
           h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击抽屉底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this drawer.'))));
     }
     function Sh51QaRenderEditor(ctrl) {
       const { lang, L, draft, itemForDraft, channelsInfo } = ctrl;
       if (!ctrl.editorVisible || !draft) return null;
-      const disabled = ctrl.busy || ctrl.submitting || !ctrl.canEdit;
+      const disabled = ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || !ctrl.canEdit;
       const currentMode = draft.mode || '';
       const channelOptions = Sh51QaChannelOptions(draft, ctrl.target);
       const hasSessionChannel = channelsInfo.hasSession;
@@ -2375,7 +2535,7 @@
         technical);
     }
     function Sh51QaApplyBanner(ctrl) {
-      if (!ctrl.submitting && !ctrl.pendingVerification) return null;
+      if (!ctrl.submitting && !ctrl.pendingVerification && !ctrl.readbackWaiting) return null;
       const { L } = ctrl;
       const records = ctrl.identityRecords;
       const record = ctrl.submitting
@@ -2385,14 +2545,20 @@
       const opLabel = record ? (Sh51QaText(ctrl.lang, item && item.label) || record.operation) : '';
       const scopeText = record && record.channelKey ? L('通道级', 'Channel-specific') : L('个体级', 'Individual-level');
       const who = ctrl.targetName || L('当前个体', 'current individual');
-      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}`, role: 'status', 'aria-live': 'polite' },
-        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') }) : h(Sh51Icon, { name: 'clock', size: 16 }),
+      const waitingReadback = ctrl.readbackWaiting === true && !ctrl.submitting;
+      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}${waitingReadback ? ' sh51-qa-apply-banner--readback' : ''}`, role: 'status', 'aria-live': 'polite' },
+        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') })
+          : (waitingReadback ? h(Sh51Spinner, { size: 16, label: L('正在回读核对', 'Verifying by readback') }) : h(Sh51Icon, { name: 'clock', size: 16 })),
         h('div', { className: 'sh51-qa-apply-banner-main' },
-          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting ? L('正在提交，请稍候', 'Submitting; please wait') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it')),
+          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting
+            ? L('正在提交，请稍候', 'Submitting; please wait')
+            : (waitingReadback ? L('已提交，正在回读核对', 'Submitted; verifying by readback') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it'))),
           h('div', { className: 'sh51-qa-apply-banner-sub' }, ctrl.submitting
             ? L(`${who} · ${opLabel} · ${scopeText}。正在等待 Host 确认；关闭、遮罩、Esc 与切换已暂时禁用。`, `${who} · ${opLabel} · ${scopeText}. Waiting for Host confirmation; close, backdrop, Esc and navigation are temporarily disabled.`)
-            : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`))),
-        !ctrl.submitting
+            : (waitingReadback
+              ? L(`${who} · ${opLabel} · ${scopeText}。正在按原目标读取最终规则；不会重复提交。若回读失败或超时，会保留待核对提示与「重新核对」入口。`, `${who} · ${opLabel} · ${scopeText}. Reading the final rule for the original target; nothing is resubmitted. If the readback fails or times out, the pending prompt and “Recheck” entry remain.`)
+              : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`)))),
+        !ctrl.submitting && !waitingReadback
           ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.busy || ctrl.loading, onClick: ctrl.refreshAuth }, L('重新读取', 'Reload'))
           : null);
     }
@@ -2432,10 +2598,15 @@
             h('p', { className: 'sh51-qa-drawer-context', id: contextId }, Sh51QaDrawerContext(ctrl))),
           h('button', {
             type: 'button', className: 'sh51-iconbtn sh51-qa-drawer-close', 'aria-label': L('关闭编辑', 'Close editor'),
-            disabled: ctrl.submitting || ctrl.busy, onClick: ctrl.requestClose,
+            disabled: ctrl.submitting || ctrl.busy || ctrl.readbackWaiting, onClick: ctrl.requestClose,
           }, h(Sh51Icon, { name: 'close', size: 18 }))),
         Sh51QaApplyBanner(ctrl),
         ctrl.notice ? h('div', { style: { padding: '8px 18px 0', flex: 'none' } }, Sh51QaNoticeView(ctrl.notice)) : null,
+        (ctrl.pendingVerification && !ctrl.readbackWaiting)
+          ? h('div', { className: 'sh51-qa-recheck', role: 'group', 'aria-label': L('回读核对', 'Readback verification') },
+            h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'refresh', disabled: ctrl.busy || ctrl.submitting || ctrl.readbackWaiting, onClick: ctrl.recheckAuth }, L('重新核对', 'Recheck')),
+            h('span', { className: 'sh51-qa-recheck-hint' }, L('只重新读取授权状态，不会重复提交，也不会自动离开。', 'Reads authorization state again; nothing is resubmitted and nothing leaves automatically.')))
+          : null,
         h('div', { className: 'sh51-qa-drawer-body' },
           !ctrl.editorVisible
             ? (ctrl.error ? Sh51QaErrorNote(ctrl) : Sh51QaLoadingRow(ctrl, L('正在准备编辑区…', 'Preparing the editor…')))
@@ -2483,7 +2654,7 @@
                 h('h3', { className: 'sh51-qa-title', id: titleId }, L('快速权限', 'Quick permissions')),
                 h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName))),
             h('div', { className: 'sh51-qa-head-actions' },
-              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || ctrl.readbackWaiting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
               Sh51QaToggle(ctrl, false))),
           h('div', { className: 'sh51-qa-body', style: { marginTop: 8 } },
             !ctrl.view && !ctrl.error && !ctrl.noTarget ? Sh51QaLoadingRow(ctrl) : null,

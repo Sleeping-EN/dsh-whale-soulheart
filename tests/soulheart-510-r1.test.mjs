@@ -174,10 +174,12 @@ test('R1 Wishes: healthy zero is a short state and source cards are folded behin
 test('R1 Quiet centre: groups are ordered active, inactive, unknown, explanation; details and original settings stay reachable', () => {
   const groupSpec = sliceBetween(quiet, 'const groupSpec = [', 'const renderGroups = groupSpec.map');
   expectInOrder(groupSpec, ["{ id: 'active'", "{ id: 'inactive'", "{ id: 'unknown'", "{ id: 'explain'"], 'quiet group order');
-  assert.match(groupSpec, /不代表此刻一定命中静默或例外日期/);
-  assert.match(groupSpec, /未知不当作关闭，也不当作生效/);
+      // R2 replaces "active means enabled" wording with explicit policy-vs-current separation.
+      assert.match(groupSpec, /策略已启用 \/ 已配置 \/ 当前有状态（不代表当前正在静默）/);
+      assert.match(groupSpec, /当前实际是否静默以每卡“当前是否静默”为准/);
+      assert.match(groupSpec, /未知不当作关闭，也不当作启用\/有状态/);
   assert.match(groupSpec, /说明项不创建开关/);
-  assert.match(quiet, /按各来源真实状态/);
+      assert.match(quiet, /分组只表示规则\/策略已启用/);
   assert.match(quiet, /完整读取只表示取到该来源的真实字段，不表示它处于静默/);
   assert.match(quiet, /下一次变化只在来源明确返回时显示，本页不推算/);
   assert.match(quiet, /h\('details', \{ className: 'sh51-quiet-details' \}/);

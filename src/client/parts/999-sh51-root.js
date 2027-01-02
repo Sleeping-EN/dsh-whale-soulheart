@@ -367,6 +367,8 @@
       const [scopeOpen, setScopeOpen] = React.useState(false);
       const [guardModal, setGuardModal] = React.useState(null);
       const [guardBusy, setGuardBusy] = React.useState(false);
+      const guardBusyRef = React.useRef(false);
+      guardBusyRef.current = guardBusy;
       const [guardError, setGuardError] = React.useState('');
       const [refreshTick, setRefreshTick] = React.useState(0);
       const [refreshing, setRefreshing] = React.useState(false);
@@ -426,6 +428,10 @@
       }, []);
 
       const requestAction = React.useCallback((action) => {
+        if (guardBusy) {
+          setToast({ kind: 'info', text: L('正在保存并核对结果，请稍候。', 'Saving and verifying — please wait.') });
+          return false;
+        }
         const guard = guardRef.current;
         const phase = sh51GuardPhase(guard);
         if (phase === 'submitting') {
@@ -449,7 +455,7 @@
           setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') });
         }
         return true;
-      }, [L]);
+      }, [L, guardBusy]);
       const registerEditorGuard = React.useCallback((guard) => { guardRef.current = guard || null; }, []);
       const navigateRaw = React.useCallback((next, replace = false) => {
         if (!next) return;
@@ -498,7 +504,10 @@
         setSearchOpen(true);
         return true;
       }, [L]);
-      const guardContinue = () => { if (!guardBusy) { setGuardModal(null); setGuardError(''); } };
+      /* R2: Esc uses the onClose captured when the modal opened; read the live
+         busy flag so Esc cannot dismiss the progress modal while a save/readback
+         is still running (X/backdrop already use the latest handler). */
+      const guardContinue = () => { if (!guardBusyRef.current) { setGuardModal(null); setGuardError(''); } };
       const guardDiscard = () => {
         if (guardBusy) return;
         const pending = guardModal;
@@ -539,7 +548,19 @@
             }
           } else {
             setGuardModal(null);
-            setToast({ kind: 'info', text: (result && result.message) || L('请核对下方预览并确认保存，或继续编辑。', 'Review the preview below and confirm the save, or keep editing.') });
+            if (result && result.pending) {
+              /* R2: Host confirmed (or the outcome is unknown), but the original-target
+                 readback is not confirmed. Do NOT run the original navigation; keep the
+                 drawer open so its pending prompt / Recheck entry is visible. */
+              setGuardError('');
+              setToast({
+                kind: 'warn',
+                text: (result.message || result.reason)
+                  || L('回读尚未确认；结果待核对，离开不会撤销。请留在当前抽屉重新核对；不会自动重发或自动离开。', 'Readback is not confirmed; the result is pending verification and leaving will not undo it. Stay in the drawer to recheck; nothing is resent or navigated automatically.'),
+              });
+            } else {
+              setToast({ kind: 'info', text: (result && result.message) || L('请核对下方预览并确认保存，或继续编辑。', 'Review the preview below and confirm the save, or keep editing.') });
+            }
           }
         } catch (err) {
           setGuardError(sh51ErrorText(err, L('保存失败，已留在当前编辑。', 'Save failed; you are still editing.')));
@@ -772,12 +793,16 @@
         }, h('div', { className: 'sh51-legacy-panel' }, h(ScopeBanner, { t, lang, data: data || {}, call, onSnapshot, onRefresh: handleRefresh }))),
         h(Sh51Modal, {
           open: Boolean(guardModal),
-          title: guardModal && guardModal.mode === 'verifying'
-            ? L('写入结果待核对', 'Write result pending verification')
-            : L('有未保存的权限修改', 'Unsaved permission changes'),
-          subtitle: guardModal && guardModal.mode === 'verifying'
-            ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
-            : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
+          title: guardBusy
+            ? L('正在保存并核对结果…', 'Saving and verifying…')
+            : (guardModal && guardModal.mode === 'verifying'
+              ? L('写入结果待核对', 'Write result pending verification')
+              : L('有未保存的权限修改', 'Unsaved permission changes')),
+          subtitle: guardBusy
+            ? L('正在提交并按原目标回读确认；不会自动重发，也不会自动离开。若回读失败、未匹配或超时，会关闭此弹窗并在抽屉内保留待核对提示与“重新核对”。', 'Submitting and reading back the original target for confirmation; nothing is resent and nothing leaves automatically. If the readback fails, does not match, or times out, this dialog closes and the drawer keeps the pending prompt and “Recheck”.')
+            : (guardModal && guardModal.mode === 'verifying'
+              ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
+              : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.')),
           onClose: guardContinue, width: 520,
           footer: guardModal && guardModal.mode === 'verifying'
             ? h(React.Fragment, null,

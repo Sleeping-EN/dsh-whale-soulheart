@@ -92,6 +92,7 @@
 .sh51-hero-tab[aria-selected="true"]{color:var(--sh51-text);background:var(--sh51-surface);border-color:var(--sh51-border);box-shadow:0 1px 2px rgba(35,55,100,.05)}
 .sh51-hero-tab:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
 .sh51-hero-tabpanel{min-width:0}
+.sh51-hero-tabpanel[hidden]{display:none!important}
 .sh51-hero-bindsummary{border:1px solid var(--sh51-border);border-radius:12px;padding:9px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent)}
 .sh51-hero-bindsummary-title{margin:0 0 5px;font-size:12px;font-weight:600;line-height:1.5;color:var(--sh51-text)}
 .sh51-hero-bindsummary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
@@ -779,7 +780,7 @@
       function openManage(tab, intent) {
         if (!dirOk) return;
         const nextTab = tab === 'bindings' || tab === 'lifecycle' ? tab : 'views';
-        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage' });
+        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage', visited: [nextTab] });
       }
 
       function openBindings() { openManage('bindings', 'manage'); }
@@ -1275,8 +1276,12 @@
         const current = dialogRef.current;
         if (!current || current.type !== 'manage') return;
         if (!manageTabs.some((tab) => tab.id === tabId)) return;
+        const previous = manageTabs.some((tab) => tab.id === current.tab) ? current.tab : 'views';
+        const visited = new Set(Array.isArray(current.visited) ? current.visited : []);
+        visited.add(previous);
+        visited.add(tabId);
         setActionError('');
-        setDialog({ ...current, tab: tabId });
+        setDialog({ ...current, tab: tabId, visited: Array.from(visited) });
       }
 
       function onManageTabKeyDown(event, index) {
@@ -1699,20 +1704,35 @@
             : null);
       };
 
-      const renderManageModal = () => {
-        const panel = manageTab === 'views'
-          ? h('div', { className: 'sh51-hero-legacy' },
+      const renderManagePanel = (tabId) => {
+        if (tabId === 'views') {
+          return h('div', { className: 'sh51-hero-legacy' },
             h(ConsoleViewManager, {
               key: `views:${manageIntent}:${scopeKey || ''}`, lang, data, call,
               initialSection: manageIntent === 'add' ? 'add' : 'views', onClose: closeDialogNow, onActivateView: handleLegacyActivate,
               onRefresh, onReloadDefault: safeReloadDefault,
-            }))
-          : manageTab === 'bindings'
-            ? h('div', { className: 'sh51-hero-legacy' },
-              renderBindingsSummary(),
-              h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }))
-            : h('div', { className: 'sh51-hero-legacy' },
-              h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
+            }));
+        }
+        if (tabId === 'bindings') {
+          return h('div', { className: 'sh51-hero-legacy' },
+            renderBindingsSummary(),
+            h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }));
+        }
+        if (tabId === 'lifecycle') {
+          return h('div', { className: 'sh51-hero-legacy' },
+            h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
+        }
+        return null;
+      };
+
+      const renderManageModal = () => {
+        // R2: keep visited tab panels mounted and hide inactive ones. A legacy tab
+        // can hold unsaved text, previews, choices and two-click arm state; unmounting
+        // on tab switch used to discard all of it. The hidden attribute keeps
+        // inactive panels out of the accessibility tree and focus order. Everything
+        // is unmounted when the dialog closes, so reopening starts fresh.
+        const visitedTabs = new Set(Array.isArray(dialog && dialog.visited) ? dialog.visited : []);
+        visitedTabs.add(manageTab);
         return h(Sh51Modal, {
           open: true, title: L('管理与绑定', 'Management & bindings'),
           subtitle: L('先核对当前鱼与当前对话；切换页签进入总览、对话绑定或个体管理。', 'Check the current fish and conversation first; use the tabs for views, bindings or individual lifecycle.'),
@@ -1730,7 +1750,13 @@
               onClick: () => changeManageTab(tab.id), onKeyDown: (event) => onManageTabKeyDown(event, index),
             }, h(Sh51Icon, { name: tab.icon, size: 15 }), tab.label))),
           h(Sh51Note, { tone: 'info', className: 'sh51-hero-tabnote' }, manageTabNotes[manageTab] || ''),
-          h('div', { className: 'sh51-hero-tabpanel', role: 'tabpanel', id: `${uid}-tabpanel-${manageTab}`, 'aria-labelledby': `${uid}-tab-${manageTab}` }, panel)));
+          ...manageTabs.map((tab) => {
+            const active = manageTab === tab.id;
+            return h('div', {
+              key: tab.id, className: 'sh51-hero-tabpanel', role: 'tabpanel',
+              id: `${uid}-tabpanel-${tab.id}`, 'aria-labelledby': `${uid}-tab-${tab.id}`, hidden: !active,
+            }, visitedTabs.has(tab.id) ? renderManagePanel(tab.id) : null);
+          })));
       };
 
       const renderModals = () => {

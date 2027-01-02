@@ -10224,6 +10224,37 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       };
     }
 
+    /*
+     * R2 D1: serialise read-only continuity archive loads. Only the newest
+     * request may report its result; cancel() invalidates an in-flight
+     * response when the component unmounts or the Host-issued scope changes.
+     * The reader passed in only performs the read-only continuity.view RPC;
+     * nothing here writes, switches views or guesses an individual.
+     */
+    function createContinuityReadController(read) {
+      if (typeof read !== 'function') throw new Error('read function required');
+      let seq = 0;
+      function cancel() { seq += 1; }
+      async function load(scope, onState) {
+        const requestId = seq + 1;
+        seq = requestId;
+        const emit = (state) => { if (typeof onState === 'function') onState(state); };
+        emit({ loading: true, view: null, error: null });
+        try {
+          const result = await read(scope);
+          if (requestId !== seq) return null;
+          if (result?.ok) { emit({ loading: false, view: result, error: null }); return result; }
+          emit({ loading: false, view: null, error: { code: result?.code || 'unknown', reason: result?.reason || null } });
+          return null;
+        } catch (err) {
+          if (requestId !== seq) return null;
+          emit({ loading: false, view: null, error: { code: 'transport', reason: null, message: err instanceof Error ? err.message : String(err) } });
+          return null;
+        }
+      }
+      return { cancel, load };
+    }
+
     function ContinuityPanel({ t, lang, data, call, onRefresh }) {
       const L = (zh, en) => lang === 'zh' ? zh : en;
       const scope = data?.diaryContext?.workspaceId && data?.diaryContext?.sessionId
@@ -10231,6 +10262,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [view, setView] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState('');
+      const [viewLoading, setViewLoading] = React.useState(Boolean(scope));
+      const [viewError, setViewError] = React.useState(null);
+      const readControllerRef = React.useRef(null);
+      if (!readControllerRef.current) readControllerRef.current = createContinuityReadController((requestScope) => call('continuity.view', { ...requestScope }));
       const [notice, setNotice] = React.useState('');
       const [selectedBaselineId, setSelectedBaselineId] = React.useState(null);
       const [individualLabel, setIndividualLabel] = React.useState(lang === 'zh' ? '我的连续性档案' : 'My continuity profile');
@@ -10358,6 +10393,30 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const missing = Array.isArray(result?.missing) && result.missing.length ? ` (${result.missing.join(', ')})` : '';
         return L(`${action}失败：${result?.code || 'unknown'}${missing}`, `${action} failed: ${result?.code || 'unknown'}${missing}`);
       };
+      const readFailureHint = (code, reason) => {
+        if (reason === 'view-owner-mismatch') {
+          return L('这个视图记录的个体与该会话当前绑定的个体不一致，已拒绝读取；不会按任何一方猜测档案。请核对绑定后重新选择视图。',
+            'This view records a different individual than the one currently bound to its session, so the read was refused; neither side is guessed. Check the binding and choose a view again.');
+        }
+        return ({
+          'persona-owner-unresolved': L('当前查看对象还没有绑定到任何个体，所以没有读取任何档案；不会猜测或改读其他个体。请先为这个会话绑定个体，或切换到已绑定的视图后再读取。',
+            'The current target is not bound to any individual, so no archive was read and nothing is guessed or redirected to another individual. Bind this session to an individual or switch to a bound view, then read again.'),
+          'binding-changed': L('当前查看对象的目标或归属绑定已变化；本次没有读取任何档案，也不会自动改读其他个体。请核对当前视图与会话后重新读取，或重新选择视图。',
+            'The target or owner binding of the current view changed; no archive was read and nothing falls back to another individual. Check the current view and session, then read again or choose a view.'),
+          'view-target-changed': L('当前视图的目标版本已变化；本次没有读取任何档案。请刷新后重新读取。',
+            'The current view target revision changed; no archive was read. Refresh and read again.'),
+          'view-not-found': L('当前视图已不存在；没有读取任何档案。请重新选择视图。', 'The current view no longer exists; no archive was read. Choose a view again.'),
+          'view-removed': L('当前视图已被移除；没有读取任何档案。请重新选择视图。', 'The current view was removed; no archive was read. Choose a view again.'),
+          'view-hidden': L('当前视图已隐藏；没有读取任何档案。请重新选择视图。', 'The current view is hidden; no archive was read. Choose a view again.'),
+          'scope-required': L('当前查看对象缺少可用的工作区/会话作用域；没有读取任何档案。请先选择有效的视图或会话。',
+            'The current target has no usable workspace/session scope; no archive was read. Choose a valid view or session first.'),
+          'scope-unbound': L('还没有确认当前工作区/会话作用域；没有读取任何档案，也不会猜测个体。请先选择并确认作用域。',
+            'No workspace/session scope has been confirmed; no archive was read and no individual is guessed. Choose and confirm a scope first.'),
+          'channel-not-bound': L('当前会话还没有绑定个体；没有读取任何档案。请先绑定个体后再读取。',
+            'This session is not bound to an individual; no archive was read. Bind an individual before reading.'),
+        }[code]) || L('本次没有显示或改动任何档案；可以只读重试。若仍失败，请核对当前查看对象或绑定。',
+          'Nothing was shown or changed; you can retry the read only. If it still fails, check the current target or binding.');
+      };
       const reasonLabel = (reason) => ({
         'authorization-required': L('需要单独授权', 'Separate authorization required'),
         'section-conflict': L('目标同名内容不同，已阻止覆盖', 'Target has different content under the same key; overwrite blocked'),
@@ -10386,12 +10445,33 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           className: `soulheart-button${options.quiet ? ' soulheart-button-quiet' : ''}`, onClick,
         }, label);
       }
+      async function loadArchive() {
+        if (!scope) { setView(null); setViewError(null); setViewLoading(false); return null; }
+        // Read-only, same Host-issued scope. The client call wrapper adds the
+        // current view context exactly as on the first read; no write and no
+        // target switch is performed here.
+        return await readControllerRef.current.load({ ...scope }, (state) => {
+          // Keep an existing error block mounted while a retry is in flight so
+          // its disabled "正在重新读取…"/"Reading again…" state stays visible.
+          if (state.loading) { setViewLoading(true); return; }
+          setViewLoading(false);
+          if (state.error) {
+            setView(null);
+            const code = state.error.code || 'unknown';
+            setViewError({
+              code, reason: state.error.reason || null,
+              message: state.error.message
+                ? `${L('读取档案失败：', 'Load archive failed: ')}${state.error.message}`
+                : `${failureText(L('读取档案', 'Load archive'), { code })}${state.error.reason ? ` (${state.error.reason})` : ''}`,
+            });
+            return;
+          }
+          if (state.view) { setView(state.view); setViewError(null); }
+        });
+      }
       async function refreshView() {
         if (!scope) return null;
-        const result = await call('continuity.view', scope);
-        if (result?.ok) { setView(result); return result; }
-        setError(failureText(L('读取档案', 'Load archive'), result));
-        return null;
+        return await loadArchive();
       }
       async function run(task) {
         if (busy) return;
@@ -10426,19 +10506,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
 
       React.useEffect(() => {
-        if (!scope) return undefined;
-        let alive = true;
-        (async () => {
-          try {
-            const result = await call('continuity.view', scope);
-            if (!alive) return;
-            if (result?.ok) { setView(result); setError(''); }
-            else setError(failureText(L('读取档案', 'Load archive'), result));
-          } catch (err) {
-            if (alive) setError(err instanceof Error ? err.message : String(err));
-          }
-        })();
-        return () => { alive = false; };
+        setView(null);
+        setViewError(null);
+        if (!scope) {
+          readControllerRef.current.cancel();
+          setViewLoading(false);
+        } else {
+          void loadArchive();
+        }
+        return () => {
+          // Ignore any late response after unmount or after the scope changed.
+          readControllerRef.current.cancel();
+        };
       }, [scope?.workspaceId, scope?.sessionId]);
       React.useEffect(() => {
         if (!view?.baselines?.length) { setSelectedBaselineId(null); return; }
@@ -11144,7 +11223,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       fields.push(h('section', { key: 'baseline-view', className: 'soulheart-source-card', style: { marginTop: '14px' } },
         h('h3', { className: 'soulheart-source-title' }, L('2. 当前档案与逐项维护', '2. Current archive and item controls')),
-        !view ? h('p', { className: 'soulheart-source-copy' }, L('正在读取本地连续性状态…', 'Loading local continuity state…')) : null,
+        !view && viewLoading ? h('p', { className: 'soulheart-source-copy', role: 'status' }, L('正在读取本地连续性状态…', 'Loading local continuity state…')) : null,
+        viewError && !view ? h('p', { className: 'soulheart-source-copy' }, L('读取失败，没有显示任何档案；原查看对象仍见页首。可使用页首的“重新读取”只读重试。', 'Read failed; no archive is shown. The original target remains above. Use “Read again” above to retry the read only.')) : null,
         view && view.baselines.length === 0 ? h('p', { className: 'soulheart-source-copy' }, L('还没有确认保存的个体档案。先在上方勾选授权并预览保存。', 'No confirmed individual archive yet. Choose authorizations above and preview a save first.')) : null,
         baseline ? h('div', null,
           h('label', { className: 'soulheart-field-label', htmlFor: 'continuity-baseline-select' }, L('档案版本', 'Archive version')),
@@ -11265,12 +11345,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('div', { className: 'soulheart-section-head', style: { marginTop: '24px' } },
           h('h2', { className: 'soulheart-section-title' }, L('个体连续性', 'Individual continuity')),
           h('p', { className: 'soulheart-section-sub' }, L('保存的是经你选择的当前个体档案与证据，不是所有聊天记录。默认不采集、不自动注入；应用只写支持的 I/H 入口，模型、心跳、主动沟通与工具授权不随迁移激活。', 'What is saved is the current individual archive and evidence you select, not all chats. Nothing is collected or injected by default; apply writes only supported I/H entries, and model, heartbeat, proactive messaging and tool grants are never activated by migration.'))),
+        viewError ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'continuity-read-error' },
+          h('p', { style: { margin: 0 } }, viewError.message),
+          h('p', { className: 'soulheart-source-footnote', style: { margin: '6px 0 0' } }, readFailureHint(viewError.code, viewError.reason)),
+          h('div', { className: 'soulheart-actions' },
+            h('button', {
+              type: 'button', id: 'continuity-read-retry', className: 'soulheart-button', disabled: viewLoading,
+              onClick: () => { void loadArchive(); },
+            }, viewLoading ? L('正在重新读取…', 'Reading again…') : L('重新读取', 'Read again')))) : null,
         error ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert' }, error) : null,
         notice ? h('div', { className: 'soulheart-message soulheart-message-ok', role: 'status', 'aria-live': 'polite' }, notice) : null,
         h('p', { className: 'soulheart-source-footnote', role: 'status' }, scope
           ? L(`Host 下发作用域：${scope.workspaceId} / ${scope.sessionId}`, `Host-issued scope: ${scope.workspaceId} / ${scope.sessionId}`)
           : L('当前没有 Host 下发的工作区/会话作用域；只读说明可见，所有写入均禁用。', 'No Host-issued workspace/session scope is available; only read-only guidance is shown and every write is disabled.')),
-        !scope ? h('div', { className: 'soulheart-migration-note', role: 'status' }, L('请先在 DSH 工作区/会话中打开 Soulheart。连续性不会猜测或到处扫描历史文件夹。', 'Open Soulheart in a DSH workspace/session first. Continuity does not guess or scan history folders.')) : null,
+        !scope ? h('div', { className: 'soulheart-message soulheart-message-error', role: 'alert', id: 'continuity-no-scope' },
+          h('p', { style: { margin: 0 } }, L('未检测到当前查看对象：还没有可用的工作区/会话作用域，因此没有读取任何档案，也不会猜测个体。请先在 DSH 工作区/会话中打开 Soulheart，或在顶部切换到已绑定的视图。', 'No current target: there is no usable workspace/session scope, so no archive was read and no individual was guessed. Open Soulheart in a DSH workspace/session first, or switch to a bound view above.')),
+          typeof onRefresh === 'function' ? h('div', { className: 'soulheart-actions' },
+            h('button', { type: 'button', id: 'continuity-scope-recheck', className: 'soulheart-button soulheart-button-quiet', onClick: () => { void onRefresh(); } }, L('重新检查当前查看对象', 'Recheck the current target'))) : null) : null,
         scope ? fields : null);
     }
 

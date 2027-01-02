@@ -569,7 +569,7 @@ export function apply(ctx) {
           ...(hostWorkspaceId ? { hostWorkspaceId } : {}),
         },
         bindingRevision: resolved.targetRevision,
-        viewContext: { viewId: resolved.viewId, targetRevision: resolved.targetRevision },
+        viewContext: { viewId: resolved.viewId, targetRevision: resolved.targetRevision, individualId: resolved.individualId ?? null },
       };
     }
     if (typeof workspaceId !== 'string' || !workspaceId || typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'diary-scope-required' };
@@ -1225,6 +1225,14 @@ export function apply(ctx) {
     if (!resolved?.ok) return { ok: false, code: resolved?.code ?? 'owner-binding-unavailable' };
     const ownerId = resolved.scope?.ownerId ?? null;
     if (!ownerId) return { ok: false, code: 'persona-owner-unresolved' };
+    // R2 D1: a view's fish anchor and the session's current channel owner must
+    // agree. A stale view must never read the current owner's archive (or the
+    // other way round); fail closed instead of guessing an individual.
+    const viewOwnerId = typeof resolved.viewContext?.individualId === 'string' && resolved.viewContext.individualId
+      ? resolved.viewContext.individualId : null;
+    if (viewOwnerId && viewOwnerId !== ownerId) {
+      return { ok: false, code: 'binding-changed', reason: 'view-owner-mismatch' };
+    }
     const owner = await resolvePersonaOwner({
       workspaceId: resolved.scope.workspaceId, sessionId: resolved.scope.sessionId,
       contextAudience: resolved.scope.contextAudience,
@@ -1839,6 +1847,7 @@ export function apply(ctx) {
         if (diaryContext) {
           continuitySummary = await continuityService.summary({
             ...diaryContext, contextAudience: 'owner',
+            ...(activeView ? { viewId: activeView.viewId, viewRevision: activeView.targetRevision } : {}),
             ownerId: ownerIdForDiaryScope(diaryContext.workspaceId, diaryContext.sessionId).ownerId,
           });
         }

@@ -2,7 +2,7 @@
 
 **当前公开稳定版：5.1.0（2027-01-02，已正式发布）。** 上一正式版：5.0.1（2027-01-01）；更早正式版：5.0.0（2027-01-01）、4.20.0（2026-12-31）。完整变更见 [CHANGELOG](../CHANGELOG.md)；4.19.0 及更早的版本资料按下方的“历史版本”与“历史档案”保留。快速开始区的安装与使用入口指向当前正式版本。
 
-**5.1.0 当前正式文档：** [Release Notes](5.1/5.1.0-release-notes.md) · [English](5.1/5.1.0-release-notes.en.md) · [用户指南](5.1/5.1.0-user-guide.md) · [English](5.1/5.1.0-user-guide.en.md) · [验证记录](5.1/5.1.0-verification.md) · [English](5.1/5.1.0-verification.en.md) · [维护清单](5.1/5.1.0-maintenance-list.md) · [English](5.1/5.1.0-maintenance-list.en.md) · [Wiki 源快照（5.1 系列）](5.1/wiki-scope-and-status.md) — 控制中心重构（R1）与 R1/R2 定向修补正式版；最终 5.1.0 实际仅在 DSH 0.4.0-rc.2 上完成部分验证（Windows x64 隔离 Web/CLI、合成数据），rc.1 未验证；`^0.4.0-rc.1` 为验收范围，不沿用 5.0.1 的兼容结论，见 [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)。
+**5.1.0 当前正式文档：** [Release Notes](5.1/5.1.0-release-notes.md) · [English](5.1/5.1.0-release-notes.en.md) · [用户指南](5.1/5.1.0-user-guide.md) · [English](5.1/5.1.0-user-guide.en.md) · [验证记录](5.1/5.1.0-verification.md) · [English](5.1/5.1.0-verification.en.md) · [维护清单](5.1/5.1.0-maintenance-list.md) · [English](5.1/5.1.0-maintenance-list.en.md) · [Wiki 源快照（5.1 系列）](5.1/wiki-scope-and-status.md) — 控制中心重构（R1）与 R1/R2 定向修补正式版；最终 5.1.0 实际仅在 DSH 0.4.0-rc.2 上完成部分验证（Windows x64 隔离 Web（Headless Edge）+ Host RPC（CLI 用于安装/升级/回退路径），合成数据），rc.1 未验证；`^0.4.0-rc.1` 为验收范围，不沿用 5.0.1 的兼容结论，见 [DSH 兼容矩阵](../maintenance/dsh-compatibility-matrix.md) · [English](../maintenance/dsh-compatibility-matrix.en.md)。
 
 **5.0.1 文档（上一正式版）：** [Release Notes](5.0/5.0.1-release-notes.md) · [English](5.0/5.0.1-release-notes.en.md) · [用户指南](5.0/5.0.1-user-guide.md) · [English](5.0/5.0.1-user-guide.en.md) · [验证记录](5.0/5.0.1-verification.md) · [English](5.0/5.0.1-verification.en.md) — 长历史会话导致的主面板连接超时、入口健康工具无损 JSON 与同类回归的紧急修补正式版。
 
@@ -16,7 +16,7 @@
 
 - [项目 README](../README.md) · [English](../README.en.md) — 项目定位、安装命令、能力摘要与边界。
 - [5.1.0 用户指南（当前版本）](5.1/5.1.0-user-guide.md) · [English](5.1/5.1.0-user-guide.en.md) — 控制中心重构、R1/R2 定向修补、安装与升级、验证边界与已知限制。
-- [5.1.0 Release Notes](5.1/5.1.0-release-notes.md) · [English](5.1/5.1.0-release-notes.en.md) · [验证记录](5.1/5.1.0-verification.md) · [English](5.1/5.1.0-verification.en.md) · [维护清单](5.1/5.1.0-maintenance-list.md) · [English](5.1/5.1.0-maintenance-list.en.md) — 5.1.0 的范围、验证记录、边界与维护事项；最终 5.1.0 实际仅在 DSH 0.4.0-rc.2 上部分验证（Windows x64 隔离 Web/CLI、合成数据），rc.1 未验证。
+- [5.1.0 Release Notes](5.1/5.1.0-release-notes.md) · [English](5.1/5.1.0-release-notes.en.md) · [验证记录](5.1/5.1.0-verification.md) · [English](5.1/5.1.0-verification.en.md) · [维护清单](5.1/5.1.0-maintenance-list.md) · [English](5.1/5.1.0-maintenance-list.en.md) — 5.1.0 的范围、验证记录、边界与维护事项；最终 5.1.0 实际仅在 DSH 0.4.0-rc.2 上部分验证（Windows x64 隔离 Web（Headless Edge）+ Host RPC（CLI 用于安装/升级/回退路径），合成数据），rc.1 未验证。
 - [5.0.1 用户指南（上一正式版）](5.0/5.0.1-user-guide.md) · [English](5.0/5.0.1-user-guide.en.md) — 长历史会话下的主面板连接超时、入口健康工具修复、安装与升级、验证与已知限制。
 - [5.0.1 Release Notes](5.0/5.0.1-release-notes.md) · [English](5.0/5.0.1-release-notes.en.md) · [验证记录](5.0/5.0.1-verification.md) · [English](5.0/5.0.1-verification.en.md) — 5.0.1 紧急修补的范围、验证记录与边界；数字以包外最终正式回执为准。
 - [5.0.0 用户指南](5.0/5.0.0-user-guide.md) · [English](5.0/5.0.0-user-guide.en.md) — 5.0 成熟版的安装、空白 H 主库初始化、旧提供者保护、升级与恢复、已知限制。

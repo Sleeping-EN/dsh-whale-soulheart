@@ -158,8 +158,8 @@ test('Q639 compatibility: exact version + platform + release matching yields ver
 });
 
 test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0 partial record; rc.2 is partial for 4.17.0', () => {
-  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.0.1 released); the 4.20.0 released records stay in matrix.records.
-  assert.equal(matrix.candidate.soulheartVersion, '5.0.1');
+  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.1.0 released); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.1.0');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   const rc1Records = matrix.records.filter((record) => record.version === '0.4.0-rc.1');
   const rc1 = rc1Records.find((record) => record.soulheartVersions.includes('4.16.1'));
@@ -180,8 +180,8 @@ test('Q638/Q639 committed matrix: rc.1 keeps the 4.16.1 record and adds a 4.17.0
 });
 
 test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines acceptance is not verification', () => {
-  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.0.1 released); the 4.20.0 released records stay in matrix.records.
-  assert.equal(matrix.candidate.soulheartVersion, '5.0.1');
+  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.1.0 released); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.1.0');
   assert.equal(matrix.candidate.status, 'released');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
     const records = matrix.records.filter((record) => record.version === version
@@ -221,8 +221,8 @@ test('4.19 released matrix: rc.1 and rc.2 carry partial 4.19.0 records; engines 
 });
 
 test('4.20 released matrix: rc.1 and rc.2 carry partial 4.20.0 records and the released status is recorded', () => {
-  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.0.1 released); the 4.20.0 released records stay in matrix.records.
-  assert.equal(matrix.candidate.soulheartVersion, '5.0.1');
+  // The compatibility pointer (the matrix `candidate` field) follows the package version (5.1.0 released); the 4.20.0 released records stay in matrix.records.
+  assert.equal(matrix.candidate.soulheartVersion, '5.1.0');
   assert.equal(matrix.candidate.status, 'released');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
@@ -250,7 +250,7 @@ test('4.20 released matrix: rc.1 and rc.2 carry partial 4.20.0 records and the r
 });
 
 test('5.0.1 released matrix: rc.1 and rc.2 carry partial 5.0.1 records and the released status is recorded', () => {
-  assert.equal(matrix.candidate.soulheartVersion, '5.0.1');
+  assert.equal(matrix.candidate.soulheartVersion, '5.1.0');
   assert.equal(matrix.candidate.status, 'released');
   assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
   for (const version of ['0.4.0-rc.1', '0.4.0-rc.2']) {
@@ -275,4 +275,41 @@ test('5.0.1 released matrix: rc.1 and rc.2 carry partial 5.0.1 records and the r
     assert.equal(compat.verification, 'partial', 'range acceptance and a partial 5.0.1 record are not verified');
     assert.ok(compat.testedOn.soulheartVersions.includes('5.0.1'));
   }
+});
+
+test('5.1.0 released matrix: only rc.2 carries a partial 5.1.0 record; rc.1 verification is not inherited', () => {
+  assert.equal(matrix.candidate.soulheartVersion, '5.1.0');
+  assert.equal(matrix.candidate.status, 'released');
+  assert.equal(matrix.candidate.enginesDsh, '^0.4.0-rc.1');
+  const rc2Records = matrix.records.filter((record) => record.version === '0.4.0-rc.2'
+    && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('5.1.0'));
+  assert.equal(rc2Records.length, 1, 'one committed 5.1.0 record for rc.2');
+  const rc2 = rc2Records[0];
+  assert.equal(rc2.verification, 'partial');
+  assert.equal(rc2.channel, 'prerelease');
+  assert.equal(rc2.verifiedOn.platform, 'win32');
+  assert.equal(rc2.verifiedOn.arch, 'x64');
+  assert.equal(rc2.verifiedOn.kind, 'web-not-desktop');
+  assert.deepEqual(rc2.evidence, ['docs/5.1/5.1.0-verification.md']);
+  assert.ok(rc2.limitations.length > 0);
+
+  const rc1Records = matrix.records.filter((record) => record.version === '0.4.0-rc.1'
+    && Array.isArray(record.soulheartVersions) && record.soulheartVersions.includes('5.1.0'));
+  assert.equal(rc1Records.length, 0, 'rc.1 is not verified for the final 5.1.0 and must not inherit R1 smoke evidence');
+
+  const rc2Compat = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.2', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '5.1.0', enginesDsh: '^0.4.0-rc.1', matrix,
+  });
+  assert.equal(rc2Compat.engines.accepted, true);
+  assert.equal(rc2Compat.verification, 'partial');
+  assert.ok(rc2Compat.testedOn.soulheartVersions.includes('5.1.0'));
+
+  const rc1Compat = buildHostCompatibility({
+    runtime: { dshVersion: '0.4.0-rc.1', dshVersionSource: 'installation-manifest', platform: 'win32', arch: 'x64' },
+    packageVersion: '5.1.0', enginesDsh: '^0.4.0-rc.1', matrix,
+  });
+  assert.equal(rc1Compat.engines.accepted, true, 'range acceptance is not verification');
+  assert.equal(rc1Compat.verification, 'pending', 'rc.1 has no 5.1.0 record and must ask for isolated verification');
+  assert.equal(rc1Compat.nextStep.code, 'isolated-verification-required');
 });

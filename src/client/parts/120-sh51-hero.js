@@ -2,85 +2,112 @@
 
     const SH51_HERO_STYLE = `
 .sh51-hero-wrap{container-type:inline-size;container-name:sh51-hero;min-width:0}
-.sh51-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:24px 26px 20px;border:1px solid var(--sh51-border);border-color:color-mix(in srgb,var(--sh51-brand) 16%,var(--sh51-border));color:var(--sh51-text);background:linear-gradient(115deg,var(--sh51-surface),var(--sh51-surface-2));background:linear-gradient(115deg,color-mix(in srgb,#7cc8ff 24%,var(--sh51-surface)),color-mix(in srgb,#8ea8ff 28%,var(--sh51-surface)) 48%,color-mix(in srgb,#b89cff 26%,var(--sh51-surface)));box-shadow:0 16px 44px color-mix(in srgb,var(--sh51-brand) 10%,transparent)}
+.sh51-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:18px 20px 16px;border:1px solid var(--sh51-border);border-color:color-mix(in srgb,var(--sh51-brand) 16%,var(--sh51-border));color:var(--sh51-text);background:linear-gradient(115deg,var(--sh51-surface),var(--sh51-surface-2));background:linear-gradient(115deg,color-mix(in srgb,#7cc8ff 24%,var(--sh51-surface)),color-mix(in srgb,#8ea8ff 28%,var(--sh51-surface)) 48%,color-mix(in srgb,#b89cff 26%,var(--sh51-surface)));box-shadow:0 16px 44px color-mix(in srgb,var(--sh51-brand) 10%,transparent)}
 .sh51-hero-waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;color:var(--sh51-surface)}
-.sh51-hero-alerts{position:relative;display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.sh51-hero-alerts{position:relative;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .sh51-hero-notice-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .sh51-hero-notice-x{appearance:none;border:0;background:transparent;color:inherit;opacity:.75;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .sh51-hero-notice-x:hover{opacity:1;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent)}
 .sh51-hero-notice-x:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
-.sh51-hero-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:22px;align-items:start}
-.sh51-hero-body--single{grid-template-columns:minmax(0,1fr)}
-.sh51-hero-main{display:flex;align-items:flex-start;gap:18px;min-width:0}
-.sh51-hero-avatar{appearance:none;position:relative;flex:none;width:112px;height:112px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-blue,#6c8ff5) 28%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 30%,var(--sh51-surface)));color:var(--sh51-text);display:flex;align-items:center;justify-content:center;overflow:visible;box-shadow:0 0 0 4px color-mix(in srgb,var(--sh51-surface) 78%,transparent),0 12px 30px color-mix(in srgb,var(--sh51-brand) 16%,transparent);font-size:38px;line-height:1;font-weight:700;cursor:pointer}
-.sh51-hero-avatar:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:5px}
+.sh51-hero-row{position:relative;display:flex;align-items:flex-start;gap:16px;min-width:0}
+.sh51-hero-main{min-width:0;flex:1 1 auto}
+.sh51-hero-aside{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;max-width:min(100%,420px);min-width:0}
+.sh51-hero-avatar{appearance:none;position:relative;flex:none;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-blue,#6c8ff5) 28%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 30%,var(--sh51-surface)));color:var(--sh51-text);display:flex;align-items:center;justify-content:center;overflow:visible;box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-surface) 78%,transparent),0 10px 24px color-mix(in srgb,var(--sh51-brand) 14%,transparent);font-size:32px;line-height:1;font-weight:700;cursor:pointer}
+.sh51-hero-avatar:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:4px}
 .sh51-hero-avatar:disabled{cursor:default;opacity:.72}
 .sh51-hero-avatar--static{cursor:default;box-shadow:none;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent);border:1px dashed var(--sh51-border-strong);color:var(--sh51-muted);font-size:0}
 .sh51-hero-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .sh51-hero-avatar-glyph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;overflow:hidden;user-select:none}
-.sh51-hero-avatar-badge{position:absolute;right:-2px;bottom:2px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sh51-surface);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:0 2px 8px rgba(40,60,110,.12)}
-.sh51-hero-id{min-width:0;flex:1}
-.sh51-hero-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:20px}
+.sh51-hero-avatar-badge{position:absolute;right:-2px;bottom:1px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sh51-surface);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:0 2px 8px rgba(40,60,110,.12)}
+.sh51-hero-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:18px}
 .sh51-hero-kicker{display:inline-flex;align-items:center;gap:6px;font-size:11px;line-height:1.4;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh51-muted)}
 .sh51-hero-kicker--plain{letter-spacing:0;text-transform:none;font-size:11.5px}
-.sh51-hero-kicker-dot{width:7px;height:7px;border-radius:50%;background:var(--sh51-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-brand) 16%,transparent)}
-.sh51-hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;min-width:0}
-.sh51-hero-name{margin:0;font-size:clamp(24px,2.2vw,31px);line-height:1.14;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-kicker-dot{width:7px;height:7px;border-radius:50%;background:var(--sh51-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-brand) 16%,transparent);flex:none}
+.sh51-hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;min-width:0}
+.sh51-hero-name{margin:0;font-size:clamp(24px,2.2vw,31px);line-height:1.14;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sh51-hero-name-edit{appearance:none;flex:none;width:30px;height:30px;border:1px solid transparent;border-radius:9px;background:color-mix(in srgb,var(--sh51-surface) 46%,transparent);color:var(--sh51-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .sh51-hero-name-edit:hover{background:color-mix(in srgb,var(--sh51-surface) 82%,transparent);color:var(--sh51-text);border-color:var(--sh51-border)}
 .sh51-hero-name-edit:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
-.sh51-hero-targetline{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.sh51-hero-metapill{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 46%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 56%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-muted);min-width:0}
-.sh51-hero-metapill svg{flex:none}
-.sh51-hero-metapill span{min-width:0;overflow-wrap:anywhere}
-.sh51-hero-targetnote{margin-top:9px}
-.sh51-hero-chats{margin-top:12px;min-width:0}
-.sh51-hero-chats-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;line-height:1.45;color:var(--sh51-muted)}
-.sh51-hero-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;min-width:0}
-.sh51-hero-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 42%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-text);min-width:0}
-.sh51-hero-chip svg{flex:none;color:var(--sh51-muted)}
-.sh51-hero-chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(48vw,230px)}
-.sh51-hero-chip-tag{flex:none;font-size:10px;font-weight:700;color:var(--sh51-text)}
-.sh51-hero-chip--current{border-color:color-mix(in srgb,var(--sh51-brand) 36%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-surface) 84%,var(--sh51-brand) 9%)}
-.sh51-hero-chip-more{font-size:10.5px;color:var(--sh51-muted);align-self:center}
-.sh51-hero-chips-note{margin:7px 0 0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.sh51-hero-actions .sh51-btn{background:color-mix(in srgb,var(--sh51-surface) 62%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));box-shadow:none;font-size:11.5px;padding:6px 10px;border-radius:9px}
+.sh51-hero-subline{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-subitem{min-width:0;overflow-wrap:anywhere}
+.sh51-hero-dot{flex:none;width:4px;height:4px;border-radius:50%;background:var(--sh51-muted);opacity:.55}
+.sh51-hero-statusline{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:12px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-statusline svg{flex:none;margin-top:2px;color:var(--sh51-ok)}
+.sh51-hero-statusline strong{font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-warnline{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:5px 8px;border-radius:9px;border-left:2px solid var(--sh51-warn);background:color-mix(in srgb,var(--sh51-warn) 10%,var(--sh51-surface));font-size:11px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-warnline svg{flex:none;margin-top:2px;color:var(--sh51-warn)}
+.sh51-hero-mismatch{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--sh51-warn) 30%,var(--sh51-border));border-radius:12px;background:color-mix(in srgb,var(--sh51-surface) 80%,transparent);color:var(--sh51-text);min-width:0}
+.sh51-hero-mismatch--unbound{border-color:color-mix(in srgb,var(--sh51-border) 90%,var(--sh51-brand))}
+.sh51-hero-mismatch--unknown{border-color:color-mix(in srgb,var(--sh51-warn) 40%,var(--sh51-border))}
+.sh51-hero-mismatch-pair{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-hero-mismatch-side{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sh51-hero-mismatch-label{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-hero-mismatch-name{font-size:13px;line-height:1.4;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-mismatch-meta{font-size:10.5px;line-height:1.45;color:var(--sh51-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-mismatch-icon{flex:none;display:flex;align-items:center;padding:0 1px;color:var(--sh51-warn)}
+.sh51-hero-mismatch--unbound .sh51-hero-mismatch-icon{color:var(--sh51-muted)}
+.sh51-hero-mismatch-note{display:flex;align-items:flex-start;gap:6px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--sh51-border) 80%,transparent);font-size:11px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-mismatch-note svg{flex:none;margin-top:2px;color:var(--sh51-warn)}
+.sh51-hero-mismatch--unbound .sh51-hero-mismatch-note svg{color:var(--sh51-muted)}
+.sh51-hero-actiongroup{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:100%;min-width:0}
+.sh51-hero-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:100%}
+.sh51-hero-actions .sh51-btn{background:color-mix(in srgb,var(--sh51-surface) 62%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));box-shadow:none;font-size:11.5px;padding:6px 10px;border-radius:9px;white-space:nowrap}
 .sh51-hero-actions .sh51-btn:hover{background:color-mix(in srgb,var(--sh51-surface) 90%,transparent);border-color:var(--sh51-border-strong)}
-.sh51-hero-side{display:flex;flex-direction:column;gap:10px;min-width:0}
-.sh51-hero-sidecard{border:1px solid color-mix(in srgb,var(--sh51-surface) 38%,var(--sh51-border));border-radius:18px;background:color-mix(in srgb,var(--sh51-surface) 80%,transparent);padding:13px 14px;min-width:0;box-shadow:0 8px 26px color-mix(in srgb,var(--sh51-brand) 7%,transparent)}
-.sh51-hero-conv-head,.sh51-hero-wish-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.sh51-hero-conv-head .sh51-badge,.sh51-hero-wish-head .sh51-badge{margin-left:auto}
-.sh51-hero-conv-where{margin:7px 0 0;font-size:12px;line-height:1.5;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-conv-bound{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-conv-bound svg{flex:none;margin-top:2px;color:var(--sh51-muted)}
-.sh51-hero-compare{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:6px 8px;border-radius:10px;font-size:10.5px;line-height:1.5;background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent);color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-compare svg{flex:none;margin-top:1px}
-.sh51-hero-compare--ok{background:color-mix(in srgb,var(--sh51-ok) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-ok)}
-.sh51-hero-compare--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-warn)}
-.sh51-hero-compare--error{background:color-mix(in srgb,var(--sh51-error) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-error)}
-.sh51-hero-conv-note{margin:7px 0 0;font-size:10px;line-height:1.5;color:var(--sh51-muted)}
-.sh51-hero-wish-icon{width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-purple,#9b83ef) 15%,var(--sh51-surface));color:var(--sh51-purple,#9b83ef);flex:none}
-.sh51-hero-collapse{appearance:none;border:0;background:transparent;color:var(--sh51-muted);font:inherit;font-size:10.5px;line-height:1.4;padding:3px 5px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;flex:none}
-.sh51-hero-collapse:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent)}
-.sh51-hero-collapse:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
-.sh51-hero-wish-item{appearance:none;display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;margin-top:9px;padding:8px 9px;border:1px solid color-mix(in srgb,var(--sh51-brand) 20%,var(--sh51-border));border-radius:11px;background:color-mix(in srgb,var(--sh51-surface) 70%,transparent);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.5;cursor:pointer}
-.sh51-hero-wish-item:hover{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:color-mix(in srgb,var(--sh51-brand) 38%,var(--sh51-border))}
-.sh51-hero-wish-item:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
-.sh51-hero-wish-item-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.sh51-hero-wish-source{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.02em;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-wish-title{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sh51-hero-wish-item>svg{flex:none;margin-top:3px;color:var(--sh51-muted)}
-.sh51-hero-wish-state{margin:9px 0 0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-wish-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
-.sh51-hero-wish-foot .sh51-btn{padding:5px 9px;font-size:11px}
-.sh51-hero-wish-hint{font-size:10px;line-height:1.45;color:var(--sh51-muted);margin-left:auto}
-.sh51-hero-foot{position:relative;display:flex;align-items:flex-start;gap:7px;margin-top:14px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
-.sh51-hero-foot svg{flex:none;margin-top:2px}
+.sh51-hero-actions .sh51-btn[aria-expanded="true"]{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:color-mix(in srgb,var(--sh51-brand) 32%,var(--sh51-border));color:var(--sh51-text)}
+.sh51-hero-menu-toggle .sh51-hero-chevron{transition:transform .15s ease}
+.sh51-hero-menu-toggle[aria-expanded="true"] .sh51-hero-chevron{transform:rotate(180deg)}
+.sh51-hero-menu{display:flex;flex-direction:column;gap:3px;min-width:216px;max-width:100%;padding:5px;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-surface);box-shadow:var(--sh51-shadow);box-sizing:border-box}
+.sh51-hero-menu-item{appearance:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--sh51-text);font:inherit;font-size:12px;line-height:1.5;padding:7px 8px;cursor:pointer;min-width:0}
+.sh51-hero-menu-item:hover{background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-hero-menu-item:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:-2px}
+.sh51-hero-menu-item svg{flex:none;color:var(--sh51-muted)}
+.sh51-hero-menu-main{min-width:0;flex:1;overflow-wrap:anywhere}
+.sh51-hero-menu-note{flex:none;font-size:10px;line-height:1.4;color:var(--sh51-muted);white-space:nowrap}
+.sh51-hero-pending{appearance:none;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;border:1px solid color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.4;padding:4px 9px;text-align:left;min-width:0;cursor:pointer;overflow:hidden}
+.sh51-hero-pending:hover{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:var(--sh51-border-strong)}
+.sh51-hero-pending:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-pending--static{cursor:default}
+.sh51-hero-pending--static:hover{background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border))}
+.sh51-hero-pending>svg{flex:none;color:var(--sh51-muted)}
+.sh51-hero-pending-label{flex:none;font-weight:700;white-space:nowrap}
+.sh51-hero-pending-count{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-brand) 11%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-brand) 26%,var(--sh51-border));color:var(--sh51-text);font-size:10px;font-weight:700;line-height:1}
+.sh51-hero-pending-count--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));border-color:color-mix(in srgb,var(--sh51-warn) 34%,var(--sh51-border))}
+.sh51-hero-pending-item{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sh51-muted)}
+.sh51-hero-pending-sep{flex:none;color:var(--sh51-muted);opacity:.6}
+.sh51-hero-emptyactions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sh51-hero-modal{min-width:0;font-family:inherit;color:var(--sh51-text);font-size:12.5px;line-height:1.6}
+.sh51-hero-ctx{display:flex;flex-direction:column;gap:7px;border:1px solid var(--sh51-border);border-radius:14px;padding:10px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 6%,var(--sh51-surface)));min-width:0}
+.sh51-hero-ctx-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-hero-ctx-head .sh51-badge{margin-left:auto}
+.sh51-hero-ctx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;min-width:0}
+.sh51-hero-ctx-cell{min-width:0;display:flex;flex-direction:column;gap:1px}
+.sh51-hero-ctx-label{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-hero-ctx-name{font-size:13px;line-height:1.45;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-ctx-sub{font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-ctx-note{font-size:11px;line-height:1.5;color:var(--sh51-text);padding-top:6px;border-top:1px dashed var(--sh51-border);overflow-wrap:anywhere}
+.sh51-hero-ctx-note--warn{border-top-color:color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border))}
+.sh51-hero-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--sh51-border);padding-bottom:6px}
+.sh51-hero-tab{appearance:none;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--sh51-muted);font:inherit;font-size:12.5px;line-height:1.4;font-weight:600;padding:6px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sh51-hero-tab:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-surface-2) 70%,transparent)}
+.sh51-hero-tab[aria-selected="true"]{color:var(--sh51-text);background:var(--sh51-surface);border-color:var(--sh51-border);box-shadow:0 1px 2px rgba(35,55,100,.05)}
+.sh51-hero-tab:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-tabpanel{min-width:0}
+.sh51-hero-bindsummary{border:1px solid var(--sh51-border);border-radius:12px;padding:9px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent)}
+.sh51-hero-bindsummary-title{margin:0 0 5px;font-size:12px;font-weight:600;line-height:1.5;color:var(--sh51-text)}
+.sh51-hero-bindsummary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.sh51-hero-bindsummary-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0;font-size:12px;line-height:1.55}
+.sh51-hero-bindsummary-owner{font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-session{color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-ws{color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-sep{color:var(--sh51-muted);opacity:.6}
+.sh51-hero-bindsummary-note{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--sh51-muted)}
 .sh51-hero-legacy{font-size:12.5px;line-height:1.6;color:var(--sh51-text);--sh-font-page:1.75rem;--sh-font-section:1.375rem;--sh-font-title:1.125rem;--sh-font-body:.9375rem;--sh-font-help:.8125rem;--sh-control-border:var(--sh51-border-strong)}
 .sh51-hero-legacy .soulheart-actions>input,.sh51-hero-legacy .soulheart-actions>select{min-height:34px;max-width:100%;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-bg);color:var(--sh51-text);font:inherit;font-size:12px;padding:6px 9px}
 .sh51-hero-legacy .soulheart-actions>input:focus-visible,.sh51-hero-legacy .soulheart-actions>select:focus-visible,.sh51-hero-legacy .soulheart-view-field input:focus-visible,.sh51-hero-legacy .soulheart-view-field select:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
+.sh51-hero-legacy .soulheart-view-manager{margin-top:0;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--sh51-surface-2) 55%,transparent)}
+.sh51-hero-legacy .soulheart-view-manager>.soulheart-view-row-head{display:none}
+.sh51-hero-legacy #soulheart-417-individuals,.sh51-hero-legacy #soulheart-418-lifecycle{margin-top:0!important;padding:12px 14px}
+.sh51-hero-legacy #soulheart-417-individuals>h3:first-child,.sh51-hero-legacy #soulheart-417-individuals>p.soulheart-source-copy:first-of-type,.sh51-hero-legacy #soulheart-418-lifecycle>h3:first-child,.sh51-hero-legacy #soulheart-418-lifecycle>p.soulheart-source-copy:first-of-type{display:none}
 .sh51-hero-dialog-lead{margin:0 0 10px;font-size:12px;line-height:1.6;color:var(--sh51-muted)}
 .sh51-hero-viewlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
 .sh51-hero-viewitem{appearance:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--sh51-border);border-radius:13px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;padding:10px 11px;cursor:pointer}
@@ -108,12 +135,12 @@
 .sh51-hero-resetrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:9px;border-top:1px solid var(--sh51-border)}
 .sh51-hero-resetrow .sh51-small{flex:1;min-width:140px}
 .sh51-hero-warnnote{margin-bottom:10px}
-@container sh51-hero (max-width:840px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
-@container sh51-hero (max-width:560px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
-@container sh51-hero (max-width:400px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}.sh51-hero-chip-label{max-width:min(70vw,230px)}}
-@media (max-width:900px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
-@media (max-width:640px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-name{font-size:23px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
-@media (max-width:420px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}}
+@container sh51-hero (max-width:820px){.sh51-hero-row{flex-wrap:wrap}.sh51-hero-aside{flex-basis:100%;align-items:stretch;max-width:none}.sh51-hero-actiongroup{align-items:stretch}.sh51-hero-actions{justify-content:flex-start}.sh51-hero-pending{align-self:flex-start}}
+@container sh51-hero (max-width:560px){.sh51-hero{padding:14px 14px 12px;border-radius:20px}.sh51-hero-row{gap:11px}.sh51-hero-avatar{width:60px;height:60px;font-size:28px}.sh51-hero-avatar-badge{width:23px;height:23px}.sh51-hero-name{font-size:23px}.sh51-hero-menu{align-self:stretch;min-width:0}.sh51-hero-actions .sh51-btn{flex:1 1 auto}.sh51-hero-pending{align-self:stretch}.sh51-hero-pending-item{flex:1}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@container sh51-hero (max-width:400px){.sh51-hero-name{font-size:21px}.sh51-hero-avatar{width:52px;height:52px;font-size:24px}.sh51-hero-avatar-badge{width:21px;height:21px}.sh51-hero-row{gap:9px}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.sh51-hero-row{flex-wrap:wrap}.sh51-hero-aside{flex-basis:100%;align-items:stretch;max-width:none}.sh51-hero-actiongroup{align-items:stretch}.sh51-hero-actions{justify-content:flex-start}.sh51-hero-pending{align-self:flex-start}}
+@media (max-width:640px){.sh51-hero{padding:14px 14px 12px;border-radius:20px}.sh51-hero-row{gap:11px}.sh51-hero-avatar{width:60px;height:60px;font-size:28px}.sh51-hero-avatar-badge{width:23px;height:23px}.sh51-hero-name{font-size:23px}.sh51-hero-menu{align-self:stretch;min-width:0}.sh51-hero-actions .sh51-btn{flex:1 1 auto}.sh51-hero-pending{align-self:stretch}.sh51-hero-pending-item{flex:1}}
+@media (max-width:420px){.sh51-hero-name{font-size:21px}.sh51-hero-avatar{width:52px;height:52px;font-size:24px}.sh51-hero-avatar-badge{width:21px;height:21px}.sh51-hero-row{gap:9px}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr)}}
 `;
 
     function sh51HeroSanitize(value, max = 200) {
@@ -246,6 +273,28 @@
       return lang === 'zh' ? '仅工作区（未绑定会话）' : 'Workspace only (no session)';
     }
 
+    function sh51HeroSessionDisplay(sessions, sessionId, stored, workspaceName, lang) {
+      const name = sh51HeroSessionName(sessions, sessionId, stored, lang);
+      if (typeof sessionId !== 'string' || !sessionId) return name;
+      const row = sh51HeroSessionRow(sessions, sessionId);
+      if (!row || row.nameConflict !== true || row.nameSource === 'short-id-fallback') return name;
+      const shortId = sessionId.length <= 6 ? sessionId : sessionId.slice(-6);
+      const workspace = workspaceName
+        || (typeof row.workspaceName === 'string' && row.workspaceName)
+        || (lang === 'zh' ? '未知工作区' : 'unknown workspace');
+      return lang === 'zh' ? `${name}（${workspace} · #${shortId}）` : `${name} (${workspace} · #${shortId})`;
+    }
+
+    // Duplicate session names get a short id suffix; the workspace is rendered beside it.
+    function sh51HeroSessionShortDisplay(sessions, sessionId, stored, lang) {
+      const name = sh51HeroSessionName(sessions, sessionId, stored, lang);
+      if (typeof sessionId !== 'string' || !sessionId) return name;
+      const row = sh51HeroSessionRow(sessions, sessionId);
+      if (!row || row.nameConflict !== true || row.nameSource === 'short-id-fallback') return name;
+      const shortId = sessionId.length <= 6 ? sessionId : sessionId.slice(-6);
+      return lang === 'zh' ? `${name}（#${shortId}）` : `${name} (#${shortId})`;
+    }
+
     function sh51HeroPendingEntry(item, lang) {
       if (!item || typeof item !== 'object') return null;
       const text = (value) => {
@@ -344,7 +393,7 @@
       const renameHelpId = `${uid}-rename-help`;
       const renameFormId = `${uid}-rename-form`;
       const avatarInputId = `${uid}-avatar-file`;
-      const pendingBodyId = `${uid}-pending-body`;
+      const menuId = `${uid}-manage-menu`;
 
       const [sessions, setSessions] = React.useState({ byId: new Map(), status: 'idle', total: null, checkedAt: null, error: '' });
       const [dialog, setDialog] = React.useState(null);
@@ -363,11 +412,15 @@
       const [actionError, setActionError] = React.useState('');
       const [notice, setNotice] = React.useState('');
       const [avatarBrokenKey, setAvatarBrokenKey] = React.useState('');
-      const [pendingCollapsed, setPendingCollapsed] = React.useState(false);
+      const [menuOpen, setMenuOpen] = React.useState(false);
 
       const closeDialogRef = React.useRef(null);
       const renameInputRef = React.useRef(null);
       const avatarInputRef = React.useRef(null);
+      const menuRef = React.useRef(null);
+      const menuGroupRef = React.useRef(null);
+      const menuButtonRef = React.useRef(null);
+      const manageTabListRef = React.useRef(null);
       const callRef = React.useRef(call);
       callRef.current = call;
       const dataRef = React.useRef(data);
@@ -390,6 +443,7 @@
       const renameOpRef = React.useRef(false);
       const avatarOpRef = React.useRef(false);
       const avatarSeqRef = React.useRef(0);
+      const writeInFlightRef = React.useRef(false);
 
       const dir0 = data && data.consoleDirectory ? data.consoleDirectory : null;
       const dirOk = Boolean(dir0 && dir0.ok === true);
@@ -442,7 +496,6 @@
         : [];
       const conversationChannel = conversationChannels.find((channel) => channel.status === 'active') || conversationChannels[0] || null;
       const conversationChannelActive = Boolean(conversationChannel && conversationChannel.status === 'active');
-      const conversationChannelKey = conversationChannelActive ? `${conversationChannel.workspaceId}|${conversationChannel.sessionId ?? ''}` : '';
       const conversationIndividual = conversationChannelActive
         ? (individuals.find((item) => item && item.individualId === conversationChannel.individualId) || null) : null;
       const conversationIndividualName = conversationChannelActive
@@ -450,37 +503,19 @@
           : (conversationChannel.individualId ? `#${String(conversationChannel.individualId).slice(-6)}` : ''))
         : '';
       const conversationRow = conversation ? sh51HeroSessionRow(sessions, conversation.sessionId) : null;
-      const conversationSessionName = conversation
-        ? (conversation.sessionId
-          ? sh51HeroSessionName(sessions, conversation.sessionId, conversation.sessionName || conversation.sessionLabel, lang)
-          : L('仅工作区（未绑定会话）', 'Workspace only (no session)'))
-        : '';
       const conversationWorkspaceName = conversation
         ? (conversation.workspaceName || (conversationRow && conversationRow.workspaceName) || conversation.workspaceId || L('未知工作区', 'Unknown workspace'))
         : '';
-      let scopeBadge = { tone: 'neutral', text: L('未提供', 'Not provided') };
-      if (scopeStatus) {
-        if (!conversation) scopeBadge = { tone: 'warn', text: L('未绑定', 'Not bound') };
-        else if (!conversation.valid || !conversation.workspaceValid) scopeBadge = { tone: 'warn', text: L('需处理', 'Needs attention') };
-        else scopeBadge = { tone: 'ok', text: L('绑定有效', 'Binding valid') };
-      }
       const viewedId = individual ? individual.individualId : (view && (view.fishId || view.individualId) ? (view.fishId || view.individualId) : '');
-      let compare = { tone: 'neutral', icon: 'info', text: L('Host 没有返回可信的当前对话绑定；无法确认当前对话。', 'The Host returned no trusted current-conversation binding, so it cannot be confirmed.') };
-      if (conversation) {
-        if (!conversation.sessionId) {
-          compare = { tone: 'neutral', icon: 'info', text: L('当前对话仅按工作区定位，没有会话可绑定到个体。', 'The current conversation is workspace-only; no session can bind to an individual.') };
-        } else if (!conversationChannelActive) {
-          compare = { tone: 'neutral', icon: 'info', text: conversationChannel
-            ? L('这个会话已解除绑定，当前没有绑定个体。', 'This session was unbound and is not bound to an individual now.')
-            : L('这个会话尚未绑定任何个体。', 'This session is not bound to any individual yet.') };
-        } else if (!viewedId) {
-          compare = { tone: 'neutral', icon: 'info', text: L('已绑定个体，但当前没有可对照的查看个体。', 'An individual is bound, but there is no viewed individual to compare.') };
-        } else if (viewedId === conversationChannel.individualId) {
-          compare = { tone: 'ok', icon: 'check', text: L('与正在查看的鱼是同一个体。', 'It is the same individual you are viewing.') };
-        } else {
-          compare = { tone: 'warn', icon: 'alert', text: L('绑定的不是正在查看的鱼；切换查看对象不会改变这里的绑定。', 'The bound individual differs from the one you are viewing; switching the view does not change this binding.') };
-        }
-      }
+      const conversationSessionDisplay = conversation
+        ? (conversation.sessionId
+          ? sh51HeroSessionDisplay(sessions, conversation.sessionId, conversation.sessionName || conversation.sessionLabel, conversationWorkspaceName, lang)
+          : L('仅工作区（未绑定会话）', 'Workspace only (no session)'))
+        : '';
+      const knownBoundName = conversationChannelActive
+        ? (conversationIndividualName || (conversationChannel.individualId ? `#${String(conversationChannel.individualId).slice(-6)}` : ''))
+        : '';
+      const scopeNeedsAttention = Boolean(scopeStatus && conversation && (!conversation.valid || !conversation.workspaceValid));
 
       React.useEffect(() => {
         let alive = true;
@@ -523,6 +558,7 @@
         const register = registerGuardRef.current;
         if (typeof register !== 'function') return undefined;
         const guard = {
+          isSubmitting: () => Boolean(writeInFlightRef.current),
           isDirty: () => Boolean(draftRef.current && draftRef.current.dirty),
           saveAndLeave: () => handlersRef.current.saveAndLeave(),
           discard: () => handlersRef.current.discard(),
@@ -532,6 +568,23 @@
           try { register(null); } catch (err) { /* the root owns the guard slot */ }
         };
       }, [dirty]);
+
+      React.useEffect(() => {
+        if (!menuOpen) return undefined;
+        const menu = menuRef.current;
+        if (menu && typeof menu.querySelectorAll === 'function') {
+          const first = menu.querySelectorAll('button')[0];
+          if (first && typeof first.focus === 'function') { try { first.focus(); } catch (err) { /* focus is best-effort */ } }
+        }
+        function onPointerDown(event) {
+          const group = menuGroupRef.current;
+          if (group && typeof group.contains === 'function' && event && event.target && !group.contains(event.target)) setMenuOpen(false);
+        }
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('mousedown', onPointerDown);
+        return () => {
+          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('mousedown', onPointerDown);
+        };
+      }, [menuOpen]);
 
       async function safeRefresh() {
         const fn = refreshRef.current;
@@ -638,7 +691,7 @@
             await safeRefresh();
             return result;
           }
-          if (opts && opts.closeChrome && dialogRef.current && (dialogRef.current.type === 'chooser' || dialogRef.current.type === 'manager')) closeDialogNow();
+          if (opts && opts.closeChrome && dialogRef.current && (dialogRef.current.type === 'chooser' || dialogRef.current.type === 'manage')) closeDialogNow();
           setNotice(L(`正在查看「${labelForView(targetView)}」。`, `Now viewing “${labelForView(targetView)}”.`));
           return result || { ok: true };
         } finally {
@@ -667,8 +720,55 @@
           setActionError('');
           setDiscardAsk(false);
           setResetArm(false);
+          setMenuOpen(false);
           setDialog(next);
         });
+      }
+
+      function focusMenuButton() {
+        const button = menuButtonRef.current;
+        if (button && typeof button.focus === 'function') { try { button.focus(); } catch (err) { /* focus is best-effort */ } }
+      }
+
+      function closeMenu(returnFocus) {
+        setMenuOpen(false);
+        if (returnFocus) focusMenuButton();
+      }
+
+      function onMenuKeyDown(event) {
+        if (!event) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+          closeMenu(true);
+          return;
+        }
+        const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+        if (keys.indexOf(event.key) === -1) return;
+        if (!menuOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+          event.preventDefault();
+          setMenuOpen(true);
+          return;
+        }
+        const menu = menuRef.current;
+        if (!menu || typeof menu.querySelectorAll !== 'function') return;
+        const items = Array.prototype.slice.call(menu.querySelectorAll('button'));
+        if (items.length === 0) return;
+        event.preventDefault();
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        let index = items.indexOf(active);
+        if (event.key === 'ArrowDown') index = index < 0 ? 0 : (index + 1) % items.length;
+        else if (event.key === 'ArrowUp') index = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+        else if (event.key === 'Home') index = 0;
+        else index = items.length - 1;
+        const target = items[index];
+        if (target && typeof target.focus === 'function') { try { target.focus(); } catch (err) { /* focus is best-effort */ } }
+      }
+
+      function openMenuTarget(tab, intent) {
+        focusMenuButton();
+        setMenuOpen(false);
+        openManage(tab, intent);
       }
 
       function openChooser() {
@@ -676,20 +776,13 @@
         openDialog({ type: 'chooser' });
       }
 
-      function openManager(section) {
+      function openManage(tab, intent) {
         if (!dirOk) return;
-        openDialog({ type: 'manager', section: section === 'add' ? 'add' : 'views' });
+        const nextTab = tab === 'bindings' || tab === 'lifecycle' ? tab : 'views';
+        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage' });
       }
 
-      function openChannels() {
-        if (!dirOk) return;
-        openDialog({ type: 'channels' });
-      }
-
-      function openLifecycle() {
-        if (!dirOk) return;
-        openDialog({ type: 'lifecycle' });
-      }
+      function openBindings() { openManage('bindings', 'manage'); }
 
       function openRename() {
         if (!dirOk || !individual) return;
@@ -741,25 +834,31 @@
           return { ok: false };
         }
         renameOpRef.current = true;
+        writeInFlightRef.current = true;
         setRenameBusy(true);
         setRenameError('');
         try {
-          if (typeof callRef.current !== 'function') {
-            setRenameError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
-            return { ok: false };
-          }
-          const payload = { individualId: target.individualId, label: value || null };
-          if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
-          let result;
-          try { result = await callRef.current('console.setIndividualDisplay', payload); }
-          catch (err) {
-            await safeRefresh();
-            if (dialogRef.current && dialogRef.current.type === 'rename') {
-              setRenameError(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对名称后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the name before retrying.`));
-            }
-            return { ok: false };
-          }
-          if (!result || result.ok !== true) {
+    if (typeof callRef.current !== 'function') {
+      setRenameError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
+      return { ok: false };
+    }
+    const payload = { individualId: target.individualId, label: value || null };
+    if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
+    let result;
+    try { result = await callRef.current('console.setIndividualDisplay', payload); }
+    catch (err) {
+      // The RPC has settled: submitting is over before the read-back refresh.
+      // Otherwise the root guard would reject this refresh as an in-flight
+      // navigation and the UI would keep showing the stale directory.
+      writeInFlightRef.current = false;
+      await safeRefresh();
+      if (dialogRef.current && dialogRef.current.type === 'rename') {
+        setRenameError(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对名称后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the name before retrying.`));
+      }
+      return { ok: false };
+    }
+    writeInFlightRef.current = false;
+    if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'rename-failed';
             if (code === 'stale-directory') {
               await safeRefresh();
@@ -775,6 +874,7 @@
           return { ok: true };
         } finally {
           renameOpRef.current = false;
+          writeInFlightRef.current = false;
           setRenameBusy(false);
         }
       }
@@ -894,23 +994,26 @@
         }
         const seq = avatarSeqRef.current;
         avatarOpRef.current = true;
+        writeInFlightRef.current = true;
         setAvatarBusy(true);
         setAvatarError('');
         setAvatarWarn('');
         try {
           let result;
-          try {
-            result = await callRef.current('console.avatarApply', {
-              previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
-            });
-          } catch (err) {
-            if (avatarSeqRef.current === seq) {
-              await safeRefresh();
-              setAvatarWarn(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
-            }
-            return { ok: false };
-          }
-          if (avatarSeqRef.current !== seq) return { ok: false };
+    try {
+      result = await callRef.current('console.avatarApply', {
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+    } catch (err) {
+      writeInFlightRef.current = false;
+      if (avatarSeqRef.current === seq) {
+        await safeRefresh();
+        setAvatarWarn(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+      }
+      return { ok: false };
+    }
+    writeInFlightRef.current = false;
+    if (avatarSeqRef.current !== seq) return { ok: false };
           if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'avatar-apply-failed';
             const staleList = ['preview-stale', 'preview-expired', 'preview-not-found', 'confirmation-token-invalid', 'stale-directory'];
@@ -933,6 +1036,7 @@
           return { ok: true };
         } finally {
           avatarOpRef.current = false;
+          writeInFlightRef.current = false;
           setAvatarBusy(false);
         }
       }
@@ -948,20 +1052,23 @@
         const latestDir = dataRef.current && dataRef.current.consoleDirectory && dataRef.current.consoleDirectory.ok === true
           ? dataRef.current.consoleDirectory : null;
         avatarOpRef.current = true;
+        writeInFlightRef.current = true;
         setAvatarBusy(true);
         setAvatarError('');
         setAvatarWarn('');
         try {
           const payload = { individualId: d.individualId };
           if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
-          let result;
-          try { result = await callRef.current('console.avatarReset', payload); }
-          catch (err) {
-            await safeRefresh();
-            setAvatarWarn(L(`恢复默认头像的结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The result of resetting the avatar is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
-            return;
-          }
-          if (!result || result.ok !== true) {
+    let result;
+    try { result = await callRef.current('console.avatarReset', payload); }
+    catch (err) {
+      writeInFlightRef.current = false;
+      await safeRefresh();
+      setAvatarWarn(L(`恢复默认头像的结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The result of resetting the avatar is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+      return;
+    }
+    writeInFlightRef.current = false;
+    if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'avatar-reset-failed';
             if (code === 'stale-directory') {
               await safeRefresh();
@@ -977,6 +1084,7 @@
           setNotice(refreshed ? L('头像已恢复默认；已请求刷新面板。', 'Avatar reset to default; a panel refresh was requested.') : L('头像已恢复默认；但刷新请求失败，请手动刷新。', 'Avatar reset to default; the refresh request failed, refresh manually.'));
         } finally {
           avatarOpRef.current = false;
+          writeInFlightRef.current = false;
           setAvatarBusy(false);
         }
       }
@@ -1012,24 +1120,15 @@
       const targetWorkspaceId = ts.workspaceId || (view && view.target ? view.target.workspaceId : '') || '';
       const targetSessionId = ts.sessionId !== undefined && ts.sessionId !== null ? ts.sessionId : (view && view.target ? view.target.sessionId : null);
       const targetWorkspace = ts.workspaceName || targetWorkspaceId || '';
-      const targetSession = targetSessionId
-        ? sh51HeroSessionName(sessions, targetSessionId, ts.sessionLabel || (view && view.target && view.target.sessionLabel) || '', lang)
-        : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
       const viewCustomLabel = sh51HeroViewCustomLabel(view);
       const viewName = view ? sh51HeroViewName(view, lang) : '';
       const viewRefText = view
         ? (viewCustomLabel ? `${viewCustomLabel} · #${view.number ?? '—'}` : viewName)
         : '';
       const avatarModel = individual ? sh51HeroAvatarModel(individual, avatarBrokenKey, lang, individualName) : null;
-      const boundChannels = individual
-        ? channels.filter((channel) => channel && channel.status === 'active' && channel.individualId === individual.individualId)
-        : [];
-      const orderedChannels = conversationChannelKey
-        ? [...boundChannels].sort((left, right) => Number(`${right.workspaceId}|${right.sessionId ?? ''}` === conversationChannelKey) - Number(`${left.workspaceId}|${left.sessionId ?? ''}` === conversationChannelKey))
-        : boundChannels;
-      const shownChannels = orderedChannels.slice(0, 6);
-      const hiddenChannelCount = Math.max(0, orderedChannels.length - shownChannels.length);
-      const boundCount = boundChannels.length;
+      const boundCount = individual
+        ? channels.filter((channel) => channel && channel.status === 'active' && channel.individualId === individual.individualId).length
+        : 0;
 
       const noViewReasonCode = (resolution && resolution.ok === false ? (resolution.reason || resolution.code || '') : '')
         || (dir0 && dir0.selection ? (dir0.selection.reason || (dir0.selection.status === 'empty' ? 'no-views' : 'choose-a-view')) : '')
@@ -1037,32 +1136,107 @@
       const noViewTitle = viewsCount === 0
         ? L('还没有可查看的鱼', 'No fish to view yet')
         : L('请选择要查看的鱼', 'Choose a fish to view');
-      const noViewReason = sh51HeroReasonText(noViewReasonCode, lang);
+      const noViewReasonText = noViewReasonCode === 'no-views'
+        ? L('还没有可查看的总览；可在“管理 → 接入 / 新增”接入已有个体。', 'No overview to view yet; use “Manage → Connect / add” to connect an individual.')
+        : noViewReasonCode === 'choose-a-view'
+          ? L('请选择一个要查看的对象；不会自动跳到另一条鱼。', 'Choose an object to view; it will not jump to another fish automatically.')
+          : sh51HeroReasonText(noViewReasonCode, lang);
       const dirErrorCode = data && data.consoleDirectory && data.consoleDirectory.ok === false
         ? sh51HeroSanitize(data.consoleDirectory.code || data.consoleDirectory.message || '', 120) : '';
-      const scopeSummary = conversation
-        ? `${conversationWorkspaceName} · ${conversationSessionName}`
-        : '';
-      const conversationTarget = conversationChannelActive
-        ? (conversationIndividualName ? L(`绑定的个体：${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? '（已归档）' : ''}`, `Bound individual: ${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? ' (archived)' : ''}`)
-          : L('已有一个个体绑定，但目录中没有它的记录', 'An individual is bound, but it has no record in the directory'))
-        : '';
-      const sessionDirectoryState = sessions.status === 'error'
-        ? L(`会话目录暂不可用（${sessions.error || 'unavailable'}）；已回退已存名称或短 ID。`, `The session directory is unavailable (${sessions.error || 'unavailable'}); stored names or short IDs are used.`)
-        : sessions.status === 'done'
-          ? L('会话名来自 Host 会话目录（本次只读取一次，不轮询）；缺失时回退已存名称或短 ID，不读取聊天正文。', 'Session names come from the Host session directory (read once, not polled); missing names fall back to stored names or short IDs, never message content.')
-          : sessions.status === 'loading'
-            ? L('正在补充会话显示名；缺失时先显示已存名称或短 ID。', 'Adding session display names; stored names or short IDs are shown meanwhile.')
-            : '';
+      const switchBusy = Boolean(switching);
 
       const renameTarget = dialog && dialog.type === 'rename'
         ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
       const avatarTarget = dialog && dialog.type === 'avatar'
         ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
+      /* R1 binding state: same -> one line; different / unbound / unknown -> both sides + consequence. */
+      let bindingKind = 'unknown';
+      let bindingConsequence = '';
+      let bindingLabel = L('未知', 'Unknown');
+      let bindingMeta = L('未取得可信绑定', 'No trusted binding');
+      let bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      if (!dirOk) {
+        bindingKind = 'unknown';
+        bindingLabel = L('未知', 'Unknown');
+        bindingMeta = L('目录不可用', 'Directory unavailable');
+        bindingConsequence = L('总览目录不可用，无法核对当前对话绑定的鱼；不会猜测。', 'The overview directory is unavailable, so the fish bound to this conversation cannot be checked; nothing is guessed.');
+      } else if (!scopeStatus || !conversation) {
+        bindingKind = 'unknown';
+        bindingLabel = L('未知', 'Unknown');
+        bindingMeta = L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = scopeStatus
+          ? L('Host 已返回作用域状态，但没有可信的已绑定工作区/会话；无法确认当前对话绑定的鱼，不会猜测。', 'The Host reported a scope state but no trusted bound workspace/session; the fish bound to this conversation cannot be confirmed and is not guessed.')
+          : L('Host 没有返回可信作用域绑定；无法确认当前对话绑定的鱼，不会猜测。', 'The Host returned no trusted scope binding; the fish bound to this conversation cannot be confirmed and is not guessed.');
+      } else if (scopeNeedsAttention) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L('当前对话的作用域绑定需要处理（工作区或会话未通过 Host 核实）；核对前无法确认它实际绑定的鱼。', 'The scope binding for this conversation needs attention (its workspace or session was not verified by the Host); the fish it actually binds cannot be confirmed until this is resolved.');
+        bindingBadge = { tone: 'warn', text: L('需处理', 'Needs attention') };
+      } else if (!conversation.sessionId) {
+        bindingKind = 'unbound';
+        bindingLabel = L('未绑定', 'Not bound');
+        bindingMeta = L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+        bindingConsequence = L('当前对话只按工作区定位，没有会话可以绑定个体；不会自动绑定或猜测。', 'The current conversation is located by workspace only and has no session that can bind an individual; nothing is bound or guessed automatically.');
+        bindingBadge = { tone: 'neutral', text: L('未绑定', 'Not bound') };
+      } else if (!conversationChannelActive) {
+        bindingKind = 'unbound';
+        bindingLabel = L('未绑定', 'Not bound');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = conversationChannel
+          ? L('当前对话已解除绑定；不会自动恢复。如需重新绑定，请用“绑定”并完成原有确认流程。', 'This conversation was unbound; it is not restored automatically. To bind it again, use “Bind” and the original confirmation flow.')
+          : L('当前对话尚未绑定个体；不会自动绑定。如需绑定，请用“绑定”并完成原有确认流程。', 'This conversation is not bound to an individual yet and is not bound automatically. To bind it, use “Bind” and the original confirmation flow.');
+        bindingBadge = { tone: 'neutral', text: L('未绑定', 'Not bound') };
+      } else if (!viewedId || !targetVerified || !individual) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L(`当前对话绑定的是「${knownBoundName || '未知个体'}」；但正在查看的对象未通过核实或尚未选择，无法确认两者是否一致。`, `This conversation is bound to “${knownBoundName || 'unknown individual'}”, but the viewed object is not verified or not chosen, so consistency cannot be confirmed.`);
+        bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      } else if (!conversationIndividual) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L('当前对话指向的个体不在当前目录中，无法核实身份；不会猜测或自动改绑。', 'The individual this conversation points to is not in the current directory, so identity cannot be verified; nothing is guessed or rebound automatically.');
+        bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      } else if (viewedId === conversationChannel.individualId) {
+        bindingKind = 'same';
+        bindingLabel = individualName || knownBoundName;
+        bindingMeta = conversationSessionDisplay || L('未命名对话', 'Unnamed conversation');
+        bindingConsequence = '';
+        bindingBadge = { tone: 'ok', text: L('一致', 'Matches') };
+      } else {
+        bindingKind = 'different';
+        bindingLabel = knownBoundName;
+        bindingMeta = conversationSessionDisplay || L('未命名对话', 'Unnamed conversation');
+        bindingConsequence = L(`当前对话实际使用「${knownBoundName}」的显示与个体配置；改名、头像只作用于正在查看的「${individualName}」。切换查看不会改变对话绑定。`, `This conversation actually uses the display and individual settings of “${knownBoundName}”; renaming and avatars apply only to the viewed “${individualName}”. Switching the view does not change this conversation binding.`);
+        bindingBadge = { tone: 'warn', text: L('不一致', 'Different') };
+      }
+      const viewedLabel = individualName || (view ? viewName : '') || (dirOk ? L('未选择', 'Not chosen') : L('未知', 'Unknown'));
+      const viewedMeta = !dirOk
+        ? L('目录不可用', 'Directory unavailable')
+        : (view
+          ? (targetVerified
+            ? `${targetWorkspace || L('工作区未提供', 'workspace not provided')} · ${viewRefText}`
+            : L('目标未核实', 'Target unverified'))
+          : L('尚未选择查看对象', 'No viewed object chosen'));
+
+      const dialogTarget = dialog && dialog.type === 'rename' ? renameTarget : (dialog && dialog.type === 'avatar' ? avatarTarget : null);
+      const dialogTargetBase = dialogTarget
+        ? (typeof dialogTarget.label === 'string' && dialogTarget.label.trim() ? dialogTarget.label.trim() : L('未命名个体', 'Unnamed individual'))
+        : '';
+      const dialogTargetLabel = dialogTarget
+        ? `${dialogTargetBase} · #${String(dialogTarget.individualId).slice(-6)}`
+        : L('（已不在目录中）', '(no longer in the directory)');
+      const dialogBindingWarn = bindingKind === 'different' && knownBoundName
+        ? (lang === 'zh'
+          ? ` 当前对话绑定的是「${knownBoundName}」，这里不会修改它或对话绑定。`
+          : ` This conversation is bound to “${knownBoundName}”; nothing here modifies it or the conversation binding.`)
+        : '';
       const dialogLead = dialog && dialog.type === 'rename'
-        ? L(`当前个体：${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '（已不在目录中）'}。名称写入真实个体显示设置；同名的其他个体会用短 ID 区分。`, `Current individual: ${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '(no longer in the directory)'}. The name is written to the real individual display settings; duplicates are distinguished by short ID.`)
+        ? L(`只作用于正在查看的鱼：${dialogTargetLabel}。名称写入真实个体显示设置；同名的其他个体会用短 ID 区分。${dialogBindingWarn}`, `Applies only to the viewed fish: ${dialogTargetLabel}. The name is written to the real individual display settings; duplicates are distinguished by short ID.${dialogBindingWarn}`)
         : dialog && dialog.type === 'avatar'
-          ? L(`当前个体：${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '（已不在目录中）'}。仅支持 PNG / JPEG / WebP，文件不超过 96 KiB；预览确认后才保存到本地，不上传。`, `Current individual: ${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '(no longer in the directory)'}. PNG / JPEG / WebP only, up to 96 KiB; it is saved locally only after preview confirmation, never uploaded.`)
+          ? L(`只作用于正在查看的鱼：${dialogTargetLabel}。仅支持 PNG / JPEG / WebP，文件不超过 96 KiB；预览确认后才保存到本地，不上传。${dialogBindingWarn}`, `Applies only to the viewed fish: ${dialogTargetLabel}. PNG / JPEG / WebP only, up to 96 KiB; it is saved locally only after preview confirmation, never uploaded.${dialogBindingWarn}`)
           : '';
       const renameValueTrim = renameValue.trim();
       const renameDupCount = renameValueTrim && renameTarget
@@ -1077,14 +1251,54 @@
         ? `${avatarPick.name || L('（未命名文件）', '(unnamed file)')}${typeof avatarPick.size === 'number' && avatarPick.size >= 0 ? ` · ${(avatarPick.size / 1024).toFixed(1)} KiB` : ''}`
         : '';
       const avatarPickPending = Boolean(avatarPick && avatarPick.dataUrl && !avatarPreview && !avatarBusy);
-      const canOpenManager = dirOk;
-      const switchBusy = Boolean(switching);
+
+      const manageTabs = [
+        { id: 'views', label: L('总览', 'Views'), icon: 'grid' },
+        { id: 'bindings', label: L('对话绑定', 'Bindings'), icon: 'link' },
+        { id: 'lifecycle', label: L('个体管理', 'Lifecycle'), icon: 'archive' },
+      ];
+      const manageTab = dialog && dialog.type === 'manage' && manageTabs.some((tab) => tab.id === dialog.tab) ? dialog.tab : 'views';
+      const manageIntent = dialog && dialog.type === 'manage' && dialog.intent === 'add' ? 'add' : 'manage';
+      const manageTabNotes = {
+        views: L('总览写入只影响查看与布局：移除视图不删除鱼、资料或授权，也不停止任务；接入、隐藏、重绑、移除与布局复制仍走下方原有预览/确认。', 'Overview writes only affect viewing and layout: removing a view deletes no fish, data or grant and stops no task; connect, hide, rebind, remove and layout copy keep their original previews/confirmations below.'),
+        bindings: L('绑定只改会话显示的鱼与个体配置；解除绑定 = 只解除该会话与个体的绑定，不删除聊天记录、历史、视图或授权，也不停止任务。', 'A binding only changes the fish a conversation shows and its individual settings; unbinding = removing only that conversation-individual binding. It deletes no chat history, records, views or grants and stops no task.'),
+        lifecycle: L('归档 = 保留数据与历史、阻止新活动；恢复 = 只恢复记录与配置，不自动恢复授权/任务；永久删除 = 只处理归属唯一、可验证的空记录，不可由本插件撤销。', 'Archive = keeps data and history and blocks new activity; restore = restores only the record and settings, never authorizations/tasks automatically; permanent delete = only empty, verifiably attributable records, and cannot be undone by this plugin.'),
+      };
 
       const modalOnClose = () => {
         const closer = closeDialogRef.current;
         if (typeof closer === 'function') closer();
       };
       closeDialogRef.current = requestCloseDialog;
+
+      function changeManageTab(tabId) {
+        const current = dialogRef.current;
+        if (!current || current.type !== 'manage') return;
+        if (!manageTabs.some((tab) => tab.id === tabId)) return;
+        setActionError('');
+        setDialog({ ...current, tab: tabId });
+      }
+
+      function onManageTabKeyDown(event, index) {
+        if (!event) return;
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (keys.indexOf(event.key) === -1) return;
+        event.preventDefault();
+        let next = index;
+        if (event.key === 'ArrowLeft') next = (index - 1 + manageTabs.length) % manageTabs.length;
+        else if (event.key === 'ArrowRight') next = (index + 1) % manageTabs.length;
+        else if (event.key === 'Home') next = 0;
+        else next = manageTabs.length - 1;
+        const target = manageTabs[next];
+        if (!target) return;
+        changeManageTab(target.id);
+        const list = manageTabListRef.current;
+        if (list && typeof list.querySelectorAll === 'function') {
+          const buttons = list.querySelectorAll('button');
+          const focusTarget = buttons[next];
+          if (focusTarget && typeof focusTarget.focus === 'function') { try { focusTarget.focus(); } catch (err) { /* focus is best-effort */ } }
+        }
+      }
 
       const waves = h('svg', {
         className: 'sh51-hero-waves', viewBox: '0 0 1100 240', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false',
@@ -1106,68 +1320,188 @@
             h(Sh51Button, { size: 'sm', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: () => setDiscardAsk(false) }, L('继续编辑', 'Keep editing')),
             h(Sh51Button, { size: 'sm', variant: 'danger', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: closeDialogNow }, L('放弃修改', 'Discard changes')))));
 
-      const renderPendingCard = () => {
-        if (typeof onOpenWishes !== 'function' && !pending) return null;
-        const body = [];
-        if (pendingModel.entry) {
-          body.push(h('button', {
-            key: 'item', type: 'button', className: 'sh51-hero-wish-item',
-            disabled: typeof onOpenWishes !== 'function',
-            onClick: openWishes, title: L('打开许愿箱查看待办来源与处理入口', 'Open the wish box for the pending source and handling entry'),
+      const renderManageMenu = () => {
+        if (!dirOk || !menuOpen) return null;
+        const entries = [
+          { key: 'add', label: L('接入 / 新增', 'Connect / add'), icon: 'plus', tab: 'views', intent: 'add' },
+          { key: 'views', label: L('管理总览', 'Manage views'), icon: 'grid', tab: 'views', intent: 'manage' },
+          { key: 'lifecycle', label: L('个体管理', 'Lifecycle'), icon: 'archive', tab: 'lifecycle', intent: 'manage' },
+        ];
+        return h('div', { ref: menuRef, id: menuId, className: 'sh51-hero-menu', role: 'menu', 'aria-label': L('管理菜单', 'Management menu'), onKeyDown: onMenuKeyDown },
+          ...entries.map((entry) => h('button', {
+            key: entry.key, type: 'button', role: 'menuitem', className: 'sh51-hero-menu-item',
+            onClick: () => openMenuTarget(entry.tab, entry.intent),
           },
-          h('span', { className: 'sh51-hero-wish-item-main' },
-            pendingModel.entry.source ? h('span', { className: 'sh51-hero-wish-source' }, pendingModel.entry.source) : null,
-            h('span', { className: 'sh51-hero-wish-title' }, pendingModel.entry.title)),
-          h(Sh51Icon, { name: 'chevron-right', size: 15 })));
-        } else if (pendingModel.stateText) {
-          body.push(h('p', { key: 'state', className: 'sh51-hero-wish-state' }, pendingModel.stateText));
-        }
-        if (pendingModel.partial && pendingModel.entry) {
-          body.push(h('p', { key: 'partial', className: 'sh51-hero-wish-state' }, L(`部分来源读取失败（${pendingModel.unknownSourceCount} 个来源未读取），待办数量可能不完整。`, `Some sources failed (${pendingModel.unknownSourceCount} unread); the pending count may be incomplete.`)));
-        }
-        body.push(h('div', { key: 'foot', className: 'sh51-hero-wish-foot' },
-          typeof onOpenWishes === 'function'
-            ? h(Sh51Button, { size: 'sm', icon: 'wishes', onClick: openWishes }, L('打开许愿箱', 'Open wish box'))
-            : null,
-          h('span', { className: 'sh51-hero-wish-hint' }, L('只展示一条；收起不会丢弃待办', 'Only one item is shown; collapsing keeps it'))));
-        return h('section', { className: 'sh51-hero-sidecard sh51-hero-wish', 'aria-label': L('待办与许愿', 'Pending items and wishes') },
-          h('div', { className: 'sh51-hero-wish-head' },
-            h('span', { className: 'sh51-hero-wish-icon' }, h(Sh51Icon, { name: 'wishes', size: 16 })),
-            h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, L('待办与许愿', 'Pending & wishes')),
-            h(Sh51Badge, { tone: pendingModel.tone, 'aria-label': L(`待办数量：${pendingModel.label}`, `Pending count: ${pendingModel.label}`) }, pendingModel.label),
-            h('button', {
-              type: 'button', className: 'sh51-hero-collapse', 'aria-expanded': !pendingCollapsed, 'aria-controls': pendingBodyId,
-              onClick: () => setPendingCollapsed((value) => !value),
-            }, pendingCollapsed ? L('展开', 'Show') : L('收起', 'Hide'))),
-          h('div', { id: pendingBodyId }, pendingCollapsed ? null : body));
+          h(Sh51Icon, { name: entry.icon, size: 15 }),
+          h('span', { className: 'sh51-hero-menu-main' }, entry.label))));
       };
 
-      const renderConversationCard = () => h('section', { className: 'sh51-hero-sidecard sh51-hero-conv', 'aria-label': L('当前对话绑定的鱼', 'Fish bound to this conversation') },
-        h('div', { className: 'sh51-hero-conv-head' },
-          h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('当前对话绑定的鱼', 'Fish bound to this conversation')),
-          conversation ? h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)
-            : h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)),
-        conversation
-          ? h(React.Fragment, null,
-            h('p', { className: 'sh51-hero-conv-where', title: `${conversation.workspaceId || ''}${conversation.sessionId ? ` / ${conversation.sessionId}` : ''}` }, scopeSummary),
-            conversationTarget
-              ? h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'user', size: 14 }), h('span', null, conversationTarget))
-              : h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'link', size: 14 }), h('span', null, conversation.sessionId ? L('这个会话当前没有绑定个体。', 'This session has no individual bound right now.') : L('仅工作区，没有会话可以绑定个体。', 'Workspace only; there is no session to bind an individual.'))),
-            h('div', { className: 'sh51-hero-compare' + (compare.tone === 'ok' ? ' sh51-hero-compare--ok' : compare.tone === 'warn' ? ' sh51-hero-compare--warn' : '') },
-              h(Sh51Icon, { name: compare.icon, size: 13 }), h('span', null, compare.text)),
-            conversationRow && conversationRow.availability ? h('p', { className: 'sh51-hero-conv-note' }, `${L('会话状态来源：Host 会话目录', 'Session state source: Host session directory')} · ${conversationRow.live ? L('在线', 'live') : conversationRow.persisted ? L('离线/已持久化', 'offline/persisted') : L('不可用', 'unavailable')}`) : null,
-            h('p', { className: 'sh51-hero-conv-note' }, L('这里读取 Host 的可信作用域绑定（当前对话）；它与上方“正在查看的鱼”是两件事。', 'This reads the Host trusted scope binding (the current conversation); it is separate from the “fish being viewed” above.')))
-          : h('p', { className: 'sh51-hero-conv-note' }, scopeStatus
-            ? L('Host 已返回作用域状态，但没有可信的已绑定的工作区/会话；不猜测当前对话。', 'The Host reported a scope state but no trusted bound workspace/session; the current conversation is not guessed.')
-            : L('Host 没有返回可信作用域绑定；无法确认当前对话绑定的鱼，不猜测。', 'The Host returned no trusted scope binding; the fish bound to this conversation cannot be confirmed and is not guessed.')));
+      const renderPendingLine = () => {
+        if (typeof onOpenWishes !== 'function' && !pending) return null;
+        let detail = '';
+        if (pendingModel.entry) {
+          detail = `${pendingModel.entry.source ? `${pendingModel.entry.source} · ` : ''}${pendingModel.entry.title}`;
+          if (pendingModel.partial) detail += L(' · 部分来源未读取', ' · some sources unread');
+        } else if (pendingModel.partial) {
+          detail = L(`${pendingModel.unknownSourceCount} 个来源未读取`, `${pendingModel.unknownSourceCount} source(s) unread`);
+        } else if (pendingModel.total === 0) {
+          detail = L('暂无待办', 'Nothing pending');
+        } else if (pendingModel.total !== null && pendingModel.total > 0) {
+          detail = L(`${pendingModel.total} 项，打开许愿箱查看`, `${pendingModel.total} item(s), open the wish box`);
+        } else if (pendingModel.loading) {
+          detail = '';
+        }
+        const title = pendingModel.entry ? detail : (pendingModel.stateText || detail);
+        const children = [
+          h(Sh51Icon, { key: 'icon', name: 'wishes', size: 14 }),
+          h('span', { key: 'label', className: 'sh51-hero-pending-label' }, L('待办', 'Pending')),
+          h('span', { key: 'count', className: 'sh51-hero-pending-count' + (pendingModel.tone === 'warn' ? ' sh51-hero-pending-count--warn' : ''), 'aria-label': L(`待办数量：${pendingModel.label}`, `Pending count: ${pendingModel.label}`) }, pendingModel.label),
+        ];
+        if (detail) {
+          children.push(h('span', { key: 'sep', className: 'sh51-hero-pending-sep', 'aria-hidden': 'true' }, '·'));
+          children.push(h('span', { key: 'item', className: 'sh51-hero-pending-item', title }, detail));
+        }
+        const aria = `${L('待办', 'Pending')} ${pendingModel.label}${detail ? ` · ${detail}` : ''}`;
+        return typeof onOpenWishes === 'function'
+          ? h('button', {
+            type: 'button', className: 'sh51-hero-pending', onClick: openWishes,
+            title: L('打开许愿箱查看待办来源与处理入口', 'Open the wish box for the pending source and handling entry'), 'aria-label': aria,
+          }, ...children)
+          : h('span', { className: 'sh51-hero-pending sh51-hero-pending--static', title, 'aria-label': aria }, ...children);
+      };
+
+      const renderAside = () => h('div', { className: 'sh51-hero-aside' },
+        h('div', {
+          className: 'sh51-hero-actiongroup', ref: menuGroupRef,
+          onBlur: (event) => {
+            const next = event && event.relatedTarget;
+            const group = menuGroupRef.current;
+            if (next && group && typeof group.contains === 'function' && !group.contains(next)) setMenuOpen(false);
+          },
+        },
+          h('div', { className: 'sh51-hero-actions', role: 'group', 'aria-label': L('切换、绑定与管理', 'Switch, bind and manage') },
+            dirOk ? h(Sh51Button, {
+              size: 'sm', icon: 'user', disabled: switchBusy, onClick: openChooser,
+              title: L('切换正在查看的鱼（不改对话绑定）', 'Switch the fish being viewed (does not change conversation binding)'),
+            }, L('切换查看', 'Switch view')) : null,
+            dirOk ? h(Sh51Button, {
+              size: 'sm', icon: 'link', disabled: switchBusy, onClick: openBindings,
+              title: L('绑定 / 解除绑定对话；均为原有预览或二次确认', 'Bind / unbind conversations; original preview or two-step confirmation'),
+            }, L('绑定', 'Bind')) : null,
+            dirOk ? h('button', {
+              type: 'button', ref: menuButtonRef, className: 'sh51-btn sh51-btn--sm sh51-hero-menu-toggle',
+              'aria-haspopup': 'menu', 'aria-expanded': menuOpen, 'aria-controls': menuOpen ? menuId : undefined,
+              disabled: switchBusy, onClick: () => setMenuOpen((open) => !open), onKeyDown: onMenuKeyDown,
+              title: L('接入 / 新增、管理总览、个体管理', 'Connect / add, manage views, individual lifecycle'),
+            },
+            h(Sh51Icon, { name: 'more', size: 16 }),
+            L('管理', 'Manage'),
+            h(Sh51Icon, { name: 'chevron-down', size: 13, className: 'sh51-hero-chevron' })) : null,
+            !dirOk && typeof onRefresh === 'function' ? h(Sh51Button, {
+              size: 'sm', icon: 'refresh',
+              onClick: () => { try { void onRefresh(); } catch (err) { /* the root reports refresh errors */ } },
+            }, L('重新读取', 'Reload')) : null,
+            !dirOk && typeof onOpenModule === 'function' ? h(Sh51Button, { size: 'sm', icon: 'grid', onClick: openConsolePage }, L('打开总控台', 'Open Control centre')) : null),
+          renderManageMenu()),
+        renderPendingLine());
+
+      const renderMismatch = () => {
+        const iconName = bindingKind === 'different' ? 'alert' : (bindingKind === 'unbound' ? 'link' : 'info');
+        const viewedTitle = viewedLabel;
+        const viewedMetaText = viewedMeta;
+        const conversationTitle = bindingLabel;
+        const conversationMetaText = bindingMeta;
+        return h('div', { className: `sh51-hero-mismatch sh51-hero-mismatch--${bindingKind}`, role: 'status', 'aria-live': 'polite' },
+          h('div', { className: 'sh51-hero-mismatch-pair' },
+            h('div', { className: 'sh51-hero-mismatch-side' },
+              h('span', { className: 'sh51-hero-mismatch-label' }, L('正在查看的鱼', 'Fish being viewed')),
+              h('span', { className: 'sh51-hero-mismatch-name', title: viewedTitle }, viewedTitle),
+              h('span', { className: 'sh51-hero-mismatch-meta', title: viewedMetaText }, viewedMetaText)),
+            h('span', { className: 'sh51-hero-mismatch-icon', 'aria-hidden': 'true' }, h(Sh51Icon, { name: iconName, size: 15 })),
+            h('div', { className: 'sh51-hero-mismatch-side' },
+              h('span', { className: 'sh51-hero-mismatch-label' }, L('当前对话绑定的鱼', 'Fish bound to this conversation')),
+              h('span', { className: 'sh51-hero-mismatch-name', title: conversationTitle }, conversationTitle),
+              h('span', { className: 'sh51-hero-mismatch-meta', title: conversationMetaText }, conversationMetaText))),
+          h('div', { className: 'sh51-hero-mismatch-note' },
+            h(Sh51Icon, { name: 'info', size: 13 }),
+            h('span', null, bindingConsequence)));
+      };
+
+      const renderAvatarNode = () => {
+        const hasAvatarButton = Boolean(individual);
+        return hasAvatarButton
+          ? h('button', {
+            type: 'button', className: 'sh51-hero-avatar', disabled: switchBusy,
+            'aria-label': L(`更换 ${individualName} 的头像`, `Change avatar for ${individualName}`), title: L('更换头像（真实预览与确认）', 'Change avatar (real preview & confirmation)'),
+            onClick: openAvatar,
+          },
+          avatarModel && avatarModel.kind === 'image'
+            ? h('img', { src: avatarModel.src, alt: '', draggable: false, onError: () => setAvatarBrokenKey(`${individual.individualId}|${avatarModel.src}`) })
+            : h('span', { className: 'sh51-hero-avatar-glyph', 'aria-hidden': 'true' }, avatarModel ? avatarModel.text : ''),
+          h('span', { className: 'sh51-hero-avatar-badge', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'camera', size: 14 })))
+          : h('div', { className: 'sh51-hero-avatar sh51-hero-avatar--static', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'user', size: 30 }));
+      };
+
+      const renderIdentity = () => {
+        const eyebrowBadges = [];
+        if (view) eyebrowBadges.push(h(Sh51Badge, { key: 'target', tone: targetVerified ? 'ok' : 'warn', icon: targetVerified ? 'check' : 'alert' }, targetVerified ? L('目标已核实', 'Target verified') : L('目标未核实', 'Target unverified')));
+        if (individual && individual.status === 'archived') eyebrowBadges.push(h(Sh51Badge, { key: 'archived', tone: 'warn' }, L('已归档', 'archived')));
+        const heading = dirOk
+          ? (individualName || (view ? viewName : noViewTitle))
+          : L('个体目录暂不可用', 'Individual directory unavailable');
+        const sublineParts = [];
+        if (!dirOk) {
+          sublineParts.push(L('这次读取没有返回可靠的总览目录。', 'This read returned no reliable overview directory.'));
+          if (dirErrorCode) sublineParts.push(L(`原因代码：${dirErrorCode}`, `Reason code: ${dirErrorCode}`));
+        } else if (view) {
+          sublineParts.push(`${L('工作区', 'Workspace')}${colon}${targetWorkspace || L('未提供', 'not provided')}`);
+          sublineParts.push(`${L('查看对象', 'View')}${colon}${viewRefText}`);
+          if (individual) sublineParts.push(L(`本鱼绑定 ${boundCount} 个对话`, `${boundCount} conversation(s) bound to this fish`));
+        } else {
+          sublineParts.push(noViewReasonText);
+        }
+        const sublineChildren = [];
+        sublineParts.forEach((part, index) => {
+          if (index > 0) sublineChildren.push(h('span', { key: `dot-${index}`, className: 'sh51-hero-dot', 'aria-hidden': 'true' }));
+          sublineChildren.push(h('span', { key: `part-${index}`, className: 'sh51-hero-subitem' }, part));
+        });
+        const warnlines = [];
+        if (view && !targetVerified) {
+          const reason = String(targetReason || targetReasonCode || L('原因未提供', 'no reason provided')).replace(/[。.;；]\s*$/u, '');
+          warnlines.push(h('div', { key: 'target', className: 'sh51-hero-warnline', role: 'status' },
+            h(Sh51Icon, { name: 'alert', size: 13 }),
+            h('span', null, L(`目标未核实：${reason}；不会自动回退到另一条鱼。`, `Target unverified: ${reason}. There is no automatic fallback to another fish.`))));
+        }
+        if (view && !individual) {
+          warnlines.push(h('div', { key: 'missing', className: 'sh51-hero-warnline', role: 'status' },
+            h(Sh51Icon, { name: 'alert', size: 13 }),
+            h('span', null, L('这个总览指向的个体不在当前目录中；不显示猜测的名字或头像。', 'The individual this view points to is not in the current directory; no guessed name or avatar is shown.'))));
+        }
+        return h('div', { className: 'sh51-hero-main' },
+          h('div', { className: 'sh51-hero-eyebrow' },
+            h('span', { className: 'sh51-hero-kicker' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('正在查看的鱼', 'Fish being viewed')),
+            ...eyebrowBadges),
+          h('div', { className: 'sh51-hero-name-row' },
+            h('h2', { className: 'sh51-hero-name', id: nameId, title: heading }, heading),
+            individual ? h('button', {
+              type: 'button', className: 'sh51-hero-name-edit', 'aria-label': L(`修改 ${individualName} 的显示名称`, `Rename ${individualName}`),
+              title: L('改名（写入真实个体显示设置）', 'Rename (writes the real individual display setting)'), disabled: switchBusy, onClick: openRename,
+            }, h(Sh51Icon, { name: 'edit', size: 15 })) : null),
+          h('p', { className: 'sh51-hero-subline', title: sublineParts.join(' · ') }, ...sublineChildren),
+          ...warnlines,
+          bindingKind === 'same'
+            ? h('p', { className: 'sh51-hero-statusline', role: 'status' },
+              h(Sh51Icon, { name: 'check', size: 13 }),
+              h('span', null, L('当前对话：', 'Current conversation: '), h('strong', null, conversationSessionDisplay || L('未命名对话', 'Unnamed conversation')), L(' · 与正在查看的鱼一致', ' · matches the viewed fish')))
+            : renderMismatch());
+      };
 
       const renderViewTargetMeta = (targetView) => {
         const state = targetView && targetView.targetState ? targetView.targetState : {};
-        const target = targetView && targetView.target ? targetView.target : {};
         if (state.valid === true) {
           const workspace = state.workspaceName || state.workspaceId || L('未知工作区', 'Unknown workspace');
           const session = state.sessionId
-            ? sh51HeroSessionName(sessions, state.sessionId, state.sessionLabel || '', lang)
+            ? sh51HeroSessionDisplay(sessions, state.sessionId, state.sessionLabel || '', workspace, lang)
             : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
           return `${workspace} · ${session}`;
         }
@@ -1177,7 +1511,9 @@
 
       const renderViewList = () => {
         if (viewsCount === 0) {
-          return h(Sh51Empty, { icon: 'user', title: L('还没有总览', 'No overviews yet'), copy: L('使用“接入 / 新增”接入已有个体并添加总览；不会自动绑定或创建后台任务。', 'Use “Connect / add” to connect an existing individual and add an overview; nothing is bound or started automatically.') });
+          return h(Sh51Empty, { icon: 'user', title: L('还没有可切换的总览', 'No overview to switch to yet'), copy: L('还没有可切换的总览；可以接入已有个体并新增。', 'There is no overview to switch to yet; connect an existing individual and add one.') },
+            h('div', { className: 'sh51-hero-emptyactions' },
+              h(Sh51Button, { size: 'sm', icon: 'plus', onClick: () => openManage('views', 'add') }, L('接入 / 新增', 'Connect / add'))));
         }
         return h('ul', { className: 'sh51-hero-viewlist' },
           ...views.map((viewRowItem) => {
@@ -1214,7 +1550,7 @@
       const renderRenameModal = () => {
         const footer = h(React.Fragment, null,
           h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: renameBusy || (discardAsk && renameDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
-          h(Sh51Button, { variant: 'primary', type: 'submit', form: renameFormId, icon: 'check', disabled: !renameDirty || renameBusy || !renameTarget }, renameBusy ? L('正在保存…', 'Saving…') : L('保存名称', 'Save name')));
+          h(Sh51Button, { variant: 'primary', type: 'submit', form: renameFormId, icon: 'check', disabled: !renameDirty || renameBusy || !renameTarget }, renameBusy ? L('正在保存，请稍候…', 'Saving — please wait…') : L('保存名称', 'Save name')));
         const form = h('form', { id: renameFormId, onSubmit: (event) => { event.preventDefault(); void saveRename(); } },
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: renameInputId }, L('显示名称', 'Display name')),
@@ -1226,12 +1562,11 @@
             }),
             h('p', { className: 'sh51-hero-formhelp', id: renameHelpId }, L('留空保存会清除显示名，回退为“未命名个体 · 短 ID”。最多 60 个字符；输入会保留到保存成功或你主动放弃。', 'Saving an empty value clears the display name and falls back to “Unnamed individual · short ID”. Up to 60 characters; the input is kept until saving succeeds or you discard it.')),
             renameError ? h(Sh51Note, { tone: 'error', role: 'alert' }, renameError) : null,
-            renameDupCount > 0 ? h(Sh51Note, { tone: 'info' }, L(`目录中已有 ${renameDupCount} 个同名个体。允许重名保存；列表与选择器会用短 ID 区分同名个体。`, `${renameDupCount} other individual(s) already use this name. Duplicates are allowed; lists and pickers distinguish them by short ID.`)) : null,
-            renameTarget ? h('p', { className: 'sh51-hero-formhelp' }, L(`个体短 ID：#${String(renameTarget.individualId).slice(-6)}。改名不会改变个体 ID。`, `Individual short ID: #${String(renameTarget.individualId).slice(-6)}. Renaming does not change the individual ID.`)) : null));
+            renameDupCount > 0 ? h(Sh51Note, { tone: 'info' }, L(`目录中已有 ${renameDupCount} 个同名个体。允许重名保存；列表与选择器会用短 ID 区分同名个体。`, `${renameDupCount} other individual(s) already use this name. Duplicates are allowed; lists and pickers distinguish them by short ID.`)) : null));
         return h(Sh51Modal, {
           open: true, title: L('修改显示名称', 'Rename individual'), subtitle: dialogLead, onClose: modalOnClose, width: 520, initialFocusRef: renameInputRef, footer,
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           discardAsk && renameDirty ? discardNote('rename') : null,
           form));
       };
@@ -1281,11 +1616,11 @@
             : h(Sh51Button, { size: 'sm', variant: 'quiet', icon: 'refresh', disabled: avatarBusy || !avatarTarget, onClick: () => { setResetArm(true); setAvatarError(''); setAvatarWarn(''); } }, L('恢复默认头像…', 'Reset avatar…')));
         const footer = h(React.Fragment, null,
           h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: avatarBusy || (discardAsk && avatarDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
-          h(Sh51Button, { variant: 'primary', icon: 'check', disabled: !avatarPreviewReady || avatarBusy || !avatarTarget, onClick: () => { void applyAvatar(); } }, avatarBusy ? L('正在处理…', 'Working…') : L('确认替换头像', 'Confirm avatar')));
+          h(Sh51Button, { variant: 'primary', icon: 'check', disabled: !avatarPreviewReady || avatarBusy || !avatarTarget, onClick: () => { void applyAvatar(); } }, avatarBusy ? L('正在处理，请稍候…', 'Working — please wait…') : L('确认替换头像', 'Confirm avatar')));
         return h(Sh51Modal, {
           open: true, title: L('更换头像', 'Change avatar'), subtitle: dialogLead, onClose: modalOnClose, width: 560, initialFocusRef: avatarInputRef, footer,
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           discardAsk && avatarDirty ? discardNote('avatar') : null,
           avatarError ? h(Sh51Note, { tone: 'error', role: 'alert' }, avatarError) : null,
           avatarWarn ? h(Sh51Note, { tone: 'warn', role: 'status' }, avatarWarn) : null,
@@ -1303,151 +1638,107 @@
 
       const renderChooserModal = () => h(Sh51Modal, {
         open: true, title: L('切换查看对象', 'Switch viewed individual'),
-        subtitle: L('只改变面板里查看的鱼；不会改变对话绑定、授权、任务或数据，也不会自动回退到另一条鱼。', 'Only the fish viewed in this panel changes; conversation bindings, authorizations, tasks and data are untouched, and there is no fallback to another fish.'),
+        subtitle: L('只切换“正在查看的鱼”；当前对话绑定的鱼不随这里改变，也不会自动回退到另一条鱼。', 'Only the fish being viewed changes; the fish bound to the current conversation is not changed here, and there is no automatic fallback.'),
         onClose: modalOnClose, width: 760,
         footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose, disabled: switchBusy }, L('关闭', 'Close')),
       },
-      h('div', { className: 'sh51-stack' },
+      h('div', { className: 'sh51-hero-modal sh51-stack' },
         actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
-        h('p', { className: 'sh51-hero-dialog-lead' }, L('选择后只切换“正在查看的鱼”。当前对话绑定的鱼由 Host 的通道绑定决定，不随这里的切换改变。', 'Choosing here only switches the fish being viewed. The fish bound to the current conversation is decided by the Host channel binding and does not change here.')),
         renderViewList()));
 
-      const renderManagerModal = () => {
-        const section = dialog && dialog.type === 'manager' ? dialog.section : 'views';
+      const renderModalContext = () => h('div', { className: 'sh51-hero-ctx' },
+        h('div', { className: 'sh51-hero-ctx-head' },
+          h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('先核对当前对象', 'Check the current objects first')),
+          h(Sh51Badge, { tone: bindingBadge.tone }, bindingBadge.text)),
+        h('div', { className: 'sh51-hero-ctx-grid' },
+          h('div', { className: 'sh51-hero-ctx-cell' },
+            h('span', { className: 'sh51-hero-ctx-label' }, L('正在查看的鱼', 'Fish being viewed')),
+            h('span', { className: 'sh51-hero-ctx-name', title: viewedLabel }, viewedLabel),
+            h('span', { className: 'sh51-hero-ctx-sub', title: viewedMeta }, viewedMeta)),
+          h('div', { className: 'sh51-hero-ctx-cell' },
+            h('span', { className: 'sh51-hero-ctx-label' }, L('当前对话绑定的鱼', 'Fish bound to this conversation')),
+            h('span', { className: 'sh51-hero-ctx-name', title: bindingLabel }, bindingLabel),
+            h('span', { className: 'sh51-hero-ctx-sub', title: bindingMeta }, bindingMeta))),
+        bindingKind !== 'same' && bindingConsequence
+          ? h('div', { className: 'sh51-hero-ctx-note' + (bindingKind === 'unbound' ? '' : ' sh51-hero-ctx-note--warn') }, bindingConsequence)
+          : null,
+        h('div', { className: 'sh51-hero-ctx-note' }, L('下方每项操作的对象以该行显示的名称、工作区与短 ID 为准，不是只作用于当前查看的鱼；确认前请核对对象。', 'Each operation below targets the object named on its own row (name, workspace and short ID), not only the currently viewed fish. Check the target before confirming.')));
+
+      // R1 summary above the reused legacy bindings panel: shows human names and
+      // disambiguates duplicate sessions with a short id plus the workspace. The
+      // legacy list stays below untouched, so every unbind control remains reachable.
+      const renderBindingsSummary = () => {
+        const activeBindings = channels.filter((channel) => channel && channel.status === 'active');
+        if (activeBindings.length === 0) return null;
+        let hasConflict = false;
+        for (const channel of activeBindings) {
+          const row = channel.sessionId ? sh51HeroSessionRow(sessions, channel.sessionId) : null;
+          if (row && row.nameConflict === true && row.nameSource !== 'short-id-fallback') { hasConflict = true; break; }
+        }
+        return h('div', { className: 'sh51-hero-bindsummary' },
+          h('p', { className: 'sh51-hero-bindsummary-title' }, L(`当前生效的对话绑定（${activeBindings.length}）`, `Active conversation bindings (${activeBindings.length})`)),
+          h('ul', { className: 'sh51-hero-bindsummary-list' }, ...activeBindings.map((channel, index) => {
+            const owner = individuals.find((item) => item && item.individualId === channel.individualId) || null;
+            const ownerText = owner
+              ? sh51IndividualName(owner, lang, individuals)
+              : (channel.individualId ? `#${String(channel.individualId).slice(-6)}` : L('未指定个体', 'No individual'));
+            const row = channel.sessionId ? sh51HeroSessionRow(sessions, channel.sessionId) : null;
+            const workspace = channel.workspaceName || (row && row.workspaceName) || channel.workspaceId || L('未知工作区', 'Unknown workspace');
+            const sessionText = channel.sessionId
+              ? sh51HeroSessionShortDisplay(sessions, channel.sessionId, channel.sessionLabel || channel.sessionName || '', lang)
+              : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+            return h('li', { key: channel.channelId || `${channel.workspaceId || ''}|${channel.sessionId || ''}|${channel.individualId || index}`, className: 'sh51-hero-bindsummary-item' },
+              h('span', { className: 'sh51-hero-bindsummary-owner' }, ownerText),
+              h('span', { className: 'sh51-hero-bindsummary-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', { className: 'sh51-hero-bindsummary-session' }, sessionText),
+              h('span', { className: 'sh51-hero-bindsummary-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', { className: 'sh51-hero-bindsummary-ws' }, workspace));
+          })),
+          hasConflict
+            ? h('p', { className: 'sh51-hero-bindsummary-note' }, L('重名会话已附短 ID；完整列表与解绑操作在下方。', 'Duplicate sessions include a short ID; the full list with unbind controls is below.'))
+            : null);
+      };
+
+      const renderManageModal = () => {
+        const panel = manageTab === 'views'
+          ? h('div', { className: 'sh51-hero-legacy' },
+            h(ConsoleViewManager, {
+              key: `views:${manageIntent}:${scopeKey || ''}`, lang, data, call,
+              initialSection: manageIntent === 'add' ? 'add' : 'views', onClose: closeDialogNow, onActivateView: handleLegacyActivate,
+              onRefresh, onReloadDefault: safeReloadDefault,
+            }))
+          : manageTab === 'bindings'
+            ? h('div', { className: 'sh51-hero-legacy' },
+              renderBindingsSummary(),
+              h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }))
+            : h('div', { className: 'sh51-hero-legacy' },
+              h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
         return h(Sh51Modal, {
-          open: true,
-          title: section === 'add' ? L('接入 / 新增总览', 'Connect / add overview') : L('管理总览', 'Manage overviews'),
-          subtitle: L('接入已有个体、新增/重命名/隐藏/重绑/移除总览与布局复制都调用原有 Host 流程；需要确认的写入仍走原有预览或确认，不会由本层绕过。切换与关闭弹层不会自动执行任何写入。', 'Connecting existing individuals and adding, renaming, hiding, rebinding or removing overviews and copying layouts all call the original Host flows; writes that need confirmation keep their original preview or confirmation and are never bypassed here. Switching or closing this dialog never writes by itself.'),
+          open: true, title: L('管理与绑定', 'Management & bindings'),
+          subtitle: L('先核对当前鱼与当前对话；切换页签进入总览、对话绑定或个体管理。', 'Check the current fish and conversation first; use the tabs for views, bindings or individual lifecycle.'),
           onClose: modalOnClose, width: 920,
           footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
-          h('div', { className: 'sh51-hero-legacy' },
-            h(ConsoleViewManager, {
-              key: `${section}:${scopeKey || ''}`, lang, data, call,
-              initialSection: section, onClose: closeDialogNow, onActivateView: handleLegacyActivate,
-              onRefresh, onReloadDefault: safeReloadDefault,
-            }))));
+          renderModalContext(),
+          h('div', { className: 'sh51-hero-tabs', role: 'tablist', 'aria-label': L('管理内容', 'Management sections'), ref: manageTabListRef },
+            ...manageTabs.map((tab, index) => h('button', {
+              key: tab.id, type: 'button', role: 'tab', id: `${uid}-tab-${tab.id}`,
+              'aria-selected': manageTab === tab.id, 'aria-controls': `${uid}-tabpanel-${tab.id}`,
+              tabIndex: manageTab === tab.id ? 0 : -1, className: 'sh51-hero-tab',
+              onClick: () => changeManageTab(tab.id), onKeyDown: (event) => onManageTabKeyDown(event, index),
+            }, h(Sh51Icon, { name: tab.icon, size: 15 }), tab.label))),
+          h(Sh51Note, { tone: 'info', className: 'sh51-hero-tabnote' }, manageTabNotes[manageTab] || ''),
+          h('div', { className: 'sh51-hero-tabpanel', role: 'tabpanel', id: `${uid}-tabpanel-${manageTab}`, 'aria-labelledby': `${uid}-tab-${manageTab}` }, panel)));
       };
-
-      const renderChannelsModal = () => h(Sh51Modal, {
-        open: true, title: L('绑定与对话', 'Bindings & conversations'),
-        subtitle: L('绑定只决定这段会话显示哪条鱼、使用哪份个体配置；解除绑定不会删除聊天记录、历史、视图或授权，也不停止任务。绑定、解除绑定与新建个体都沿用原有流程（真实预览或二次确认），不会自动执行。', 'A binding only decides which fish a conversation shows and which individual settings it uses. Unbinding never deletes chat history, records, views or grants, and stops no task. Binding, unbinding and creating an individual keep the original flows (real preview or two-step confirmation) and never run automatically.'),
-        onClose: modalOnClose, width: 920,
-        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
-      },
-      h('div', { className: 'sh51-hero-legacy' },
-        h(IndividualChannelSection, { key: `channels:${scopeKey || ''}`, lang, call, data, onRefresh })));
-
-      const renderLifecycleModal = () => h(Sh51Modal, {
-        open: true, title: L('个体管理（归档 / 恢复 / 删除）', 'Individual lifecycle (archive / restore / delete)'),
-        subtitle: L('归档保留数据和历史；恢复只恢复个体记录与配置，不会自动恢复授权、任务或暂停项；永久删除只处理归属唯一、范围明确且可验证的空记录。以上操作都需先预览再确认。', 'Archiving keeps data and history; restoring only restores the individual record and settings and never re-enables authorizations, tasks or pauses automatically; permanent deletion only handles empty, verifiably attributable records. Every action needs a preview and confirmation first.'),
-        onClose: modalOnClose, width: 920,
-        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
-      },
-      h('div', { className: 'sh51-hero-legacy' },
-        h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh })));
-
-      const renderIdentity = () => {
-        const hasAvatarButton = Boolean(individual);
-        const avatarNode = hasAvatarButton
-          ? h('button', {
-            type: 'button', className: 'sh51-hero-avatar', disabled: switchBusy || !canOpenManager,
-            'aria-label': L(`更换 ${individualName} 的头像`, `Change avatar for ${individualName}`), title: L('更换头像（真实预览与确认）', 'Change avatar (real preview & confirmation)'),
-            onClick: openAvatar,
-          },
-          avatarModel && avatarModel.kind === 'image'
-            ? h('img', { src: avatarModel.src, alt: '', draggable: false, onError: () => setAvatarBrokenKey(`${individual.individualId}|${avatarModel.src}`) })
-            : h('span', { className: 'sh51-hero-avatar-glyph', 'aria-hidden': 'true' }, avatarModel ? avatarModel.text : ''),
-          h('span', { className: 'sh51-hero-avatar-badge', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'camera', size: 15 })))
-          : h('div', { className: 'sh51-hero-avatar sh51-hero-avatar--static', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'user', size: 38 }));
-        const eyebrowBadges = [];
-        if (view) eyebrowBadges.push(h(Sh51Badge, { key: 'target', tone: targetVerified ? 'ok' : 'warn', icon: targetVerified ? 'check' : 'alert' }, targetVerified ? L('目标已核实', 'Target verified') : L('目标未核实', 'Target unverified')));
-        if (individual && individual.status === 'archived') eyebrowBadges.push(h(Sh51Badge, { key: 'archived', tone: 'warn' }, L('已归档', 'archived')));
-        const heading = individualName || (view ? viewName : (dirOk ? noViewTitle : L('个体目录暂不可用', 'Individual directory unavailable')));
-        const identity = h('div', { className: 'sh51-hero-id' },
-          h('div', { className: 'sh51-hero-eyebrow' },
-            h('span', { className: 'sh51-hero-kicker' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('正在查看的鱼', 'Fish being viewed')),
-            ...eyebrowBadges),
-          h('div', { className: 'sh51-hero-name-row' },
-            h('h2', { className: 'sh51-hero-name', id: nameId }, heading),
-            individual ? h('button', {
-              type: 'button', className: 'sh51-hero-name-edit', 'aria-label': L(`修改 ${individualName} 的显示名称`, `Rename ${individualName}`),
-              title: L('改名（写入真实个体显示设置）', 'Rename (writes the real individual display setting)'), onClick: openRename,
-            }, h(Sh51Icon, { name: 'edit', size: 15 })) : null),
-          view
-            ? h('p', { className: 'sh51-hero-targetline' }, `${L('查看对象', 'View')}${colon}${viewRefText}${individual ? '' : ` · ${L('目录中没有对应的个体记录', 'no matching individual record in the directory')}`}`)
-            : h('p', { className: 'sh51-hero-targetline' }, dirOk ? noViewReason : L('这次读取没有返回可靠的总览目录。', 'This read returned no reliable overview directory.')),
-          view ? h('div', { className: 'sh51-hero-meta' },
-            h('span', { className: 'sh51-hero-metapill', title: targetWorkspaceId || undefined }, h(Sh51Icon, { name: 'grid', size: 13 }), h('span', null, `${L('工作区', 'Workspace')}${colon}${targetWorkspace || L('未提供', 'not provided')}`)),
-            h('span', { className: 'sh51-hero-metapill' }, h(Sh51Icon, { name: 'chat', size: 13 }), h('span', null, `${L('会话', 'Session')}${colon}${targetSession}`))) : null,
-          view && !targetVerified
-            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, h('div', null,
-              h('div', { className: 'sh51-strong' }, L('当前查看对象的目标没有通过 Host 核实', 'The viewed target was not verified by the Host')),
-              h('div', { className: 'sh51-small' }, targetReason || targetReasonCode || L('原因未提供。', 'No reason was provided.')),
-              h('div', { className: 'sh51-small' }, L('不会自动回退到另一条鱼；请在“管理总览”中重绑或另选。', 'There is no automatic fallback to another fish; rebind or choose another in Manage overviews.'))))
-            : null,
-          view && !individual
-            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, L('这个总览指向的个体不在当前目录中；不显示猜测的名字、头像或绑定对话。', 'The individual this view points to is not in the current directory; no guessed name, avatar or bound conversations are shown.'))
-            : null,
-          individual ? h('div', { className: 'sh51-hero-chats' },
-            h('div', { className: 'sh51-hero-chats-head' },
-              h(Sh51Icon, { name: 'link', size: 13 }),
-              h('span', null, L(`这条鱼绑定的对话：${boundCount} 个（只列有效绑定）`, `Conversations bound to this fish: ${boundCount} (active bindings only)`))),
-            boundCount === 0
-              ? h('p', { className: 'sh51-hero-chips-note' }, L('尚未绑定任何对话。可在“绑定与对话”里绑定已有会话；一条鱼可绑定多个对话。', 'No conversation is bound yet. Bind an existing session in “Bindings & conversations”; one fish can bind several conversations.'))
-              : h('div', { className: 'sh51-hero-chips' },
-                ...shownChannels.map((channel) => {
-                  const sessionId = typeof channel.sessionId === 'string' ? channel.sessionId : '';
-                  const row = sh51HeroSessionRow(sessions, sessionId);
-                  const sessionName = sessionId
-                    ? sh51HeroSessionName(sessions, sessionId, channel.sessionLabel || channel.displayName || '', lang)
-                    : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
-                  const workspaceName = (row && row.workspaceName) || channel.workspaceName || channel.workspaceId || L('未知工作区', 'Unknown workspace');
-                  const stateText = row
-                    ? (row.live === true ? L('在线', 'live') : row.persisted === true ? L('离线/已持久化', 'offline/persisted') : row.availability === 'unavailable' ? L('不可用', 'unavailable') : L('状态未提供', 'state not provided'))
-                    : L('会话状态未提供', 'session state not provided');
-                  const channelKeyText = `${channel.workspaceId}|${channel.sessionId ?? ''}`;
-                  const isCurrentConversation = conversationChannelKey && channelKeyText === conversationChannelKey;
-                  return h('span', {
-                    key: channel.channelKey || channelKeyText, className: 'sh51-hero-chip' + (isCurrentConversation ? ' sh51-hero-chip--current' : ''),
-                    title: `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
-                    'aria-label': `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
-                  },
-                  h(Sh51Icon, { name: 'chat', size: 12 }),
-                  h('span', { className: 'sh51-hero-chip-label' }, sessionName),
-                  isCurrentConversation ? h('span', { className: 'sh51-hero-chip-tag' }, L('当前对话', 'this chat')) : null);
-                }),
-                hiddenChannelCount > 0 ? h('span', { className: 'sh51-hero-chip-more' }, L(`另有 ${hiddenChannelCount} 个；在“绑定与对话”查看`, `${hiddenChannelCount} more; see Bindings & conversations`)) : null),
-            sessionDirectoryState ? h('p', { className: 'sh51-hero-chips-note' }, sessionDirectoryState) : null) : null,
-          h('div', { className: 'sh51-hero-actions', role: 'group', 'aria-label': L('个体与查看对象管理', 'Individual and view management') },
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'user', disabled: switchBusy || viewsCount === 0, onClick: openChooser, title: L('切换正在查看的鱼（不改对话绑定）', 'Switch the fish being viewed (does not change conversation binding)') }, L('切换查看', 'Switch view')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'plus', disabled: switchBusy, onClick: () => openManager('add'), title: L('接入已有个体并添加总览', 'Connect an existing individual and add an overview') }, L('接入 / 新增', 'Connect / add')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'grid', disabled: switchBusy, onClick: () => openManager('views'), title: L('管理总览：命名、隐藏、重绑、移除、复制布局', 'Manage overviews: naming, hiding, rebinding, removing, copying layouts') }, L('管理总览', 'Manage views')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'link', disabled: switchBusy, onClick: openChannels, title: L('绑定 / 解除绑定对话，新建个体；均为真实预览与确认', 'Bind / unbind conversations and create individuals; real previews and confirmations') }, L('绑定与对话', 'Bindings')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'archive', disabled: switchBusy, onClick: openLifecycle, title: L('个体管理：归档、恢复、永久删除（真实预览与确认）', 'Individual lifecycle: archive, restore, permanent delete (real preview & confirmation)') }, L('个体管理', 'Lifecycle')) : null,
-            !dirOk && typeof onRefresh === 'function' ? h(Sh51Button, { size: 'sm', icon: 'refresh', onClick: () => { try { void onRefresh(); } catch (err) { /* the root reports refresh errors */ } } }, L('重新读取', 'Reload')) : null,
-            !dirOk && typeof onOpenModule === 'function' ? h(Sh51Button, { size: 'sm', icon: 'grid', onClick: openConsolePage }, L('打开总控台', 'Open Control centre')) : null));
-        return h('div', { className: 'sh51-hero-main' }, avatarNode, identity);
-      };
-
-      const renderSide = () => h('aside', { className: 'sh51-hero-side' },
-        dirOk ? renderConversationCard() : null,
-        renderPendingCard());
-
-      const renderFooter = () => h('p', { className: 'sh51-hero-foot' },
-        h(Sh51Icon, { name: 'info', size: 13 }),
-        h('span', null, L('切换查看对象只改变面板显示，不会迁移授权、任务或数据；改名与头像写入真实目录。绑定/解除绑定、归档/恢复/删除与总览写入都沿用原有流程（预览、确认或二次确认），不会自动执行，也不会自动恢复授权。', 'Switching the viewed object only changes what this panel shows and never moves authorizations, tasks or data; renaming and avatars write to the real directory. Binding/unbinding, archive/restore/delete and overview writes keep the original flows (preview, confirmation or a second click), run nothing automatically and never restore authorizations automatically.')));
 
       const renderModals = () => {
         if (!dialog) return null;
         if (dialog.type === 'rename') return renderRenameModal();
         if (dialog.type === 'avatar') return renderAvatarModal();
         if (dialog.type === 'chooser') return renderChooserModal();
-        if (dialog.type === 'manager') return renderManagerModal();
-        if (dialog.type === 'channels') return renderChannelsModal();
-        if (dialog.type === 'lifecycle') return renderLifecycleModal();
+        if (dialog.type === 'manage') return renderManageModal();
         return null;
       };
 
@@ -1459,7 +1750,6 @@
         },
         waves,
         alerts,
-        h('div', { className: 'sh51-hero-body' }, renderIdentity(), renderSide()),
-        renderFooter()),
+        h('div', { className: 'sh51-hero-row' }, renderAvatarNode(), renderIdentity(), renderAside())),
         renderModals());
     }

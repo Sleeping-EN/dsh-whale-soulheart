@@ -10,6 +10,10 @@
     const SH51_QA_INSTANCE_SEQ = { value: 0 };
     const SH51_QA_GUARD = { owner: null };
     const SH51_QA_EDITORS = new Map();
+    /* R1: bounded in-memory ledger for apply calls. Nothing here is persisted. */
+    const SH51_QA_APPLY_BOUND_MS = 20000;
+    const SH51_QA_APPLY_LEDGER = new Map();
+    const SH51_QA_APPLY_LISTENERS = new Set();
 
     const SH51_QA_MODE_LABELS = {
       forbid: ['禁止', 'Forbidden'],
@@ -187,6 +191,28 @@
 .sh51-qa-checks{display:flex;flex-direction:column;gap:5px;min-width:0}
 .sh51-qa-list-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:var(--sh51-text);margin:0}
 .sh51-qa-subtle{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);font-weight:400}
+.sh51-qa.sh51-qa--panel{padding:14px 16px}
+.sh51-qa-overlay{position:fixed;inset:0;z-index:1150;display:flex;justify-content:flex-end;background:rgba(17,26,48,.42);backdrop-filter:blur(4px);color:var(--dsw-alias-label-primary,#1f2a44);font-family:inherit;font-size:12px;line-height:1.55;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
+.sh51-qa-overlay *,.sh51-qa-overlay *::before,.sh51-qa-overlay *::after{box-sizing:border-box}
+.sh51-qa-overlay button,.sh51-qa-overlay input,.sh51-qa-overlay select,.sh51-qa-overlay textarea{font-family:inherit}
+.sh51-qa-drawer{width:min(100%,580px);height:100%;min-width:0;display:flex;flex-direction:column;background:var(--sh51-overlay);color:var(--sh51-text);border-left:1px solid var(--sh51-border);box-shadow:var(--sh51-shadow-strong);outline:none}
+.sh51-qa-drawer:focus{outline:none}
+.sh51-qa-drawer-head{flex:none;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--sh51-border);min-width:0}
+.sh51-qa-drawer-head-main{flex:1;min-width:0}
+.sh51-qa-drawer-kicker{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-qa-drawer-title{margin:3px 0 0;font-size:16px;line-height:1.35;font-weight:700;color:var(--sh51-text)}
+.sh51-qa-drawer-context{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-drawer-context b{color:var(--sh51-text);font-weight:600}
+.sh51-qa-drawer-close{flex:none}
+.sh51-qa-drawer-body{flex:1;min-height:0;overflow-y:auto;padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.sh51-qa-drawer-foot{flex:none;padding:11px 18px 14px;border-top:1px solid var(--sh51-border);background:var(--sh51-surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.sh51-qa-drawer-foot .sh51-qa-actions{width:100%}
+.sh51-qa-drawer .sh51-qa-editor{margin-top:0;border:0;border-radius:0;background:transparent;padding:0;gap:10px}
+.sh51-qa-apply-banner{border:1px solid color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 8%,var(--sh51-surface));border-radius:12px;padding:9px 11px;display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.6;color:var(--sh51-text);min-width:0;overflow-wrap:anywhere}
+.sh51-qa-apply-banner--submitting{border-color:color-mix(in srgb,var(--sh51-brand) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-qa-apply-banner-main{flex:1;min-width:0}
+.sh51-qa-apply-banner-title{font-weight:700;color:var(--sh51-text)}
+.sh51-qa-apply-banner-sub{font-size:11px;line-height:1.6;color:var(--sh51-muted);margin-top:2px}
 @container sh51qa (max-width: 430px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
@@ -196,6 +222,10 @@
 @media (max-width:560px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
+  .sh51-qa-drawer{width:100%;border-left:0}
+  .sh51-qa-drawer-head{padding:13px 14px 10px}
+  .sh51-qa-drawer-body{padding:12px 14px 16px}
+  .sh51-qa-drawer-foot{padding:10px 14px 12px}
 }
 `;
     function SH51_QA_STR(lang, pair) {
@@ -254,6 +284,9 @@
       if (item && item.basis) parts.push(String(item.basis));
       return parts.join(' · ');
     }
+    function Sh51QaDecisionLabel(item, lang) {
+      return SH51_QA_STR(lang, SH51_QA_DECISION_LABELS[item && item.decision] || SH51_QA_DECISION_LABELS.unknown);
+    }
     function Sh51QaModuleStateText(item, lang) {
       const state = (item && item.moduleState) || {};
       if (!item || item.moduleCheckKnown === false || state.allowed === null || state.allowed === undefined) {
@@ -263,6 +296,12 @@
       return lang === 'zh'
         ? `模块条件：当前未满足${state.code ? `（${state.code}）` : ''}`
         : `Module conditions: not satisfied${state.code ? ` (${state.code})` : ''}`;
+    }
+    function Sh51QaModuleStateLabel(item, lang) {
+      const state = (item && item.moduleState) || {};
+      if (!item || item.moduleCheckKnown === false || state.allowed === null || state.allowed === undefined) return lang === 'zh' ? '模块条件：未知' : 'Module conditions: unknown';
+      if (state.allowed === true) return lang === 'zh' ? '模块条件：满足' : 'Module conditions: satisfied';
+      return lang === 'zh' ? '模块条件：未满足' : 'Module conditions: not satisfied';
     }
     function Sh51QaSupportText(support, lang) {
       switch (support) {
@@ -587,6 +626,98 @@
       if (key === 'preview-not-found') return true;
       return !SH51_QA_NO_WRITE_CODES.includes(key);
     }
+    /* R1 in-memory apply ledger. No private content and no persistence. */
+    function Sh51QaApplyKey(identity, operation, channelKey) {
+      return JSON.stringify([String(identity || ''), String(operation || ''), String(channelKey || '')]);
+    }
+    function Sh51QaApplyEffective(record, nowMs) {
+      if (!record) return '';
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      if (record.status === 'inflight' && now >= record.boundAt) return 'unknown';
+      return record.status || '';
+    }
+    function Sh51QaApplyRecords(identity, nowMs) {
+      if (!identity) return [];
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      const output = [];
+      for (const record of SH51_QA_APPLY_LEDGER.values()) {
+        if (!record || record.identity !== identity) continue;
+        output.push({ ...record, effective: Sh51QaApplyEffective(record, now) });
+      }
+      return output;
+    }
+    function Sh51QaApplyPhase(identity, nowMs) {
+      if (!identity) return '';
+      let pending = false;
+      for (const record of SH51_QA_APPLY_LEDGER.values()) {
+        if (!record || record.identity !== identity) continue;
+        const effective = Sh51QaApplyEffective(record, nowMs);
+        if (effective === 'inflight') return 'inflight';
+        if (effective === 'unknown') pending = true;
+      }
+      return pending ? 'pending' : '';
+    }
+    function Sh51QaApplyNotify() {
+      for (const listener of [...SH51_QA_APPLY_LISTENERS]) {
+        try { listener(); } catch { /* a listener is best-effort */ }
+      }
+    }
+    function Sh51QaApplyPut(record) {
+      if (!record || !record.key) return;
+      SH51_QA_APPLY_LEDGER.set(record.key, record);
+      Sh51QaApplyNotify();
+    }
+    function Sh51QaApplyDrop(key) {
+      if (SH51_QA_APPLY_LEDGER.delete(key)) Sh51QaApplyNotify();
+    }
+    function Sh51QaApplyRecord(key) {
+      return SH51_QA_APPLY_LEDGER.get(key) || null;
+    }
+    function Sh51QaRuleMatchesRecord(view, record) {
+      if (!view || view.selectionRequired === true || !view.target) return false;
+      if (view.target.individualId !== record.identity) return false;
+      return !!Sh51QaReadbackRule(view, {
+        operation: record.operation, mode: record.mode,
+        expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
+      });
+    }
+    function Sh51QaScrollSnapshot(trigger) {
+      const win = typeof window !== 'undefined' ? window : null;
+      const doc = typeof document !== 'undefined' ? document : null;
+      let container = null;
+      let node = trigger && typeof trigger.closest === 'function' ? trigger : null;
+      while (node && (!doc || node !== doc.body)) {
+        let scrollable = false;
+        try {
+          const style = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(node) : null;
+          const overflow = style ? String(style.overflowY || style.overflow || '') : '';
+          scrollable = (node.scrollHeight > node.clientHeight + 1) && (/(auto|scroll|overlay)/.test(overflow) || String(node.className || '').includes('sh51-root'));
+        } catch { scrollable = false; }
+        if (scrollable) { container = node; break; }
+        node = node.parentElement || null;
+      }
+      return {
+        winX: win ? (win.scrollX || win.pageXOffset || 0) : 0,
+        winY: win ? (win.scrollY || win.pageYOffset || 0) : 0,
+        container,
+        containerTop: container ? (container.scrollTop || 0) : 0,
+        containerLeft: container ? (container.scrollLeft || 0) : 0,
+        target: trigger || null,
+      };
+    }
+    function Sh51QaRestoreScroll(snapshot) {
+      if (!snapshot) return;
+      const win = typeof window !== 'undefined' ? window : null;
+      if (win && typeof win.scrollTo === 'function') {
+        try { win.scrollTo(snapshot.winX || 0, snapshot.winY || 0); } catch { /* best effort */ }
+      }
+      if (snapshot.container) {
+        try {
+          snapshot.container.scrollTop = snapshot.containerTop || 0;
+          snapshot.container.scrollLeft = snapshot.containerLeft || 0;
+        } catch { /* best effort */ }
+      }
+    }
     function Sh51QaRuleSummary(items, lang) {
       const list = Array.isArray(items) ? items : [];
       if (list.length === 0) return null;
@@ -602,11 +733,18 @@
           configured: !!mode,
           scope: mode ? (item.channelKey ? 'channel' : 'individual') : 'none',
           support: item && item.support ? item.support : 'unknown',
+          status: item && item.status ? item.status : '',
+          decision: item && item.decision ? item.decision : '',
+          code: item && item.code ? item.code : '',
         };
       });
       const configured = rows.filter((row) => row.configured);
       const modes = [...new Set(configured.map((row) => row.mode))];
       const total = rows.length;
+      const scopeValues = [...new Set(configured.map((row) => row.scope))];
+      const scope = configured.length === 0 ? 'none' : (scopeValues.length === 1 ? scopeValues[0] : 'mixed');
+      const attentionStatuses = ['paused', 'expired', 'needs-review', 'unknown', 'not-authorized', 'suspended', 'host-limited', 'audience-limited', 'purpose-limited', 'needs-confirmation'];
+      const attention = configured.filter((row) => row.mode !== 'ask' && row.mode !== 'forbid' && attentionStatuses.includes(row.status)).length;
       const hasHost = rows.some((row) => row.support === 'host-approval-required');
       const hasModule = rows.some((row) => row.support === 'module-gated');
       const hasPartial = rows.some((row) => row.support === 'local-partial');
@@ -643,16 +781,23 @@
         const rest = Math.max(0, segments.length - 2) + missing;
         tinyDetail = segments.slice(0, 2).join(' / ') + (rest > 0 ? ` +${rest}` : '');
       }
-      return { state, badge, tone, detail, shortDetail, tinyDetail, rows, configuredCount: configured.length, total, modes, hasHost, hasModule, hasPartial, hasMissing };
+      return { state, badge, tone, detail, shortDetail, tinyDetail, rows, configuredCount: configured.length, total, modes, scope, attention, hasHost, hasModule, hasPartial, hasMissing };
     }
     function Sh51QaClaimOpen(instanceId) {
+      /* R1: a submit in flight can never be replaced. Other drawers may be
+         replaced only when clean, or when their write is already pending
+         verification (the root has already offered safe exit). */
       for (const [id, entry] of SH51_QA_EDITORS) {
         if (id === instanceId) continue;
-        if (typeof entry.isBusyOrDirty === 'function' && entry.isBusyOrDirty()) return false;
+        if (typeof entry.isSubmitting === 'function' && entry.isSubmitting()) return false;
       }
       for (const [id, entry] of SH51_QA_EDITORS) {
         if (id === instanceId) continue;
-        try { if (typeof entry.closeIfClean === 'function') entry.closeIfClean(); } catch { /* another editor closing is best effort */ }
+        if (typeof entry.canReplace === 'function' && !entry.canReplace()) return false;
+      }
+      for (const [id, entry] of SH51_QA_EDITORS) {
+        if (id === instanceId) continue;
+        try { if (typeof entry.closeForReplacement === 'function') entry.closeForReplacement(); } catch { /* another editor closing is best effort */ }
       }
       return true;
     }
@@ -748,9 +893,11 @@
       const [staleNote, setStaleNote] = React.useState('');
       const [confirmClose, setConfirmClose] = React.useState(false);
       const [pendingReadback, setPendingReadback] = React.useState(null);
+      const [ledgerTick, setLedgerTick] = React.useState(0);
 
       const openRef = React.useRef(editorOpen);
       const busyRef = React.useRef(false);
+      const busyOwnerRef = React.useRef('');
       const dirtyRef = React.useRef(false);
       const draftRef = React.useRef(draft);
       const baselineRef = React.useRef(baseline);
@@ -788,6 +935,9 @@
       const prevConfirmRef = React.useRef(false);
       const resetKeyRef = React.useRef(null);
       const guardRef = React.useRef(null);
+      const drawerRef = React.useRef(null);
+      const scrollSnapRef = React.useRef(null);
+      const identityRef = React.useRef('');
 
       openRef.current = editorOpen;
       draftRef.current = draft;
@@ -810,6 +960,7 @@
       onOpenModuleRef.current = onOpenModule;
       onNeedTargetRef.current = onNeedTarget;
       noticeRef.current = notice;
+      identityRef.current = identity;
 
       const draftKey = draft ? Sh51QaDraftKey(draft) : '';
       const draftModified = !!draft && baseline !== null && draftKey !== baseline;
@@ -831,9 +982,18 @@
       const previewAction = previewRawItem ? previewRawItem.action : '';
       const previewUsable = !!(preview && previewState.ok);
       const previewApplicable = previewUsable && previewState.applicable !== false;
-      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && editorOpen;
+      const identityPhase = identity ? Sh51QaApplyPhase(identity) : '';
+      const identityRecords = identity ? Sh51QaApplyRecords(identity) : [];
+      const submitting = identityPhase === 'inflight';
+      const pendingVerification = identityPhase === 'pending';
+      const previewPendingRecord = preview
+        ? (identityRecords.find((record) => record.effective === 'unknown'
+          && record.operation === preview.operation
+          && (record.channelKey || null) === (preview.channelKey || null)) || null)
+        : null;
+      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && editorOpen;
       const canApplyPreview = callable && ready && !!target && !archived && hasItems && previewApplicable && previewAction !== 'none'
-        && !(previewRawItem && previewRawItem.protected === true) && !busy && editorOpen;
+        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !previewPendingRecord && editorOpen;
       const editorVisible = editorOpen && hasItems && hasView && !!target && !selectionRequired;
       const triggerVisible = editorVisible || canEdit || (hasView && hasItems && !!target && !archived);
       const showTargetEntry = targetRequired && hasTargetEntry;
@@ -844,8 +1004,10 @@
       if (!guardRef.current) {
         guardRef.current = {
           isDirty: () => dirtyRef.current,
+          isSubmitting: () => Sh51QaApplyPhase(identityRef.current) === 'inflight',
+          isPendingVerification: () => Sh51QaApplyPhase(identityRef.current) === 'pending',
           saveAndLeave: () => (typeof saveAndLeave === 'function' ? saveAndLeave() : Promise.resolve({ ok: false, stay: true, reason: '' })),
-          discard: () => { if (typeof discard === 'function') discard(); },
+          discard: () => { if (typeof discard === 'function') return discard(); return false; },
         };
       }
 
@@ -872,8 +1034,12 @@
         setPreview(null);
         setStaleNote(Sh51QaPreviewStaleText(code, langRef.current));
       }
-      function closeEditor(returnFocus) {
+      function closeEditor(returnFocus, options) {
+        const opts = options || {};
+        if (!opts.force && Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
         returnFocusRef.current = returnFocus === true;
+        if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
+        scrollSnapRef.current = null;
         openRef.current = false;
         dirtyRef.current = false;
         SH51_QA_EDITORS.delete(instanceId);
@@ -887,17 +1053,25 @@
         setPreview(null);
         setConfirmClose(false);
         setStaleNote('');
+        setPendingReadback(null);
+        pendingReadbackRef.current = null;
+        return true;
       }
       function discard(options) {
+        /* R1: an apply that has been sent cannot be discarded. */
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
         const returnFocus = !!(options && options.returnFocus === true);
         epochRef.current += 1;
         previewSeqRef.current += 1;
+        busyOwnerRef.current = '';
         busyRef.current = false;
         setBusy(false);
         previewPromiseRef.current = null;
         applyPromiseRef.current = null;
         pendingReadbackRef.current = null;
         markCleanForLeave();
+        if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
+        scrollSnapRef.current = null;
         openRef.current = false;
         returnFocusRef.current = returnFocus;
         draftRef.current = null;
@@ -911,9 +1085,11 @@
         setStaleNote('');
         setNotice(null);
         setPendingReadback(null);
+        return true;
       }
       function applyDraftChange(next, staleText) {
         if (!next) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         draftRef.current = next;
         setDraft(next);
         if (previewRef.current) {
@@ -935,6 +1111,7 @@
           setNoticeNow('warn', L('另一个权限编辑器有未保存的更改；请先保存或放弃它，再打开这里。', 'Another permission editor has unsaved changes; save or discard it before opening this one.'));
           return false;
         }
+        scrollSnapRef.current = Sh51QaScrollSnapshot(triggerRef.current);
         const seed = Sh51QaSeedDraft(itemsNow, lastOperationRef.current, targetNow);
         if (seed) {
           const key = Sh51QaDraftKey(seed);
@@ -949,14 +1126,18 @@
         openRef.current = true;
         returnFocusRef.current = false;
         setEditorOpen(true);
+        /* R1: reopening reads the authoritative state again. */
+        refreshAuth();
         return true;
       }
       function requestClose() {
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         if (busyRef.current) return;
         if (dirtyRef.current) { setConfirmClose(true); return; }
         closeEditor(true);
       }
       function toggleEditor() {
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         if (busyRef.current) return;
         if (openRef.current) { requestClose(); return; }
         Sh51QaRunAction(requestActionRef.current, () => { openNow(); });
@@ -965,7 +1146,7 @@
         setConfirmClose(false);
       }
       function cancelPreview() {
-        if (busyRef.current) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || busyRef.current) return;
         previewRef.current = null;
         setPreview(null);
         setStaleNote('');
@@ -980,6 +1161,36 @@
           const result = reload();
           if (result && typeof result.catch === 'function') result.catch(() => {});
         } catch { /* the hook reports its own error */ }
+      }
+      function onOverlayKeyDown(event) {
+        if (!event) return;
+        if (event.key === 'Escape') {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+          requestClose();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const panel = drawerRef.current;
+        if (!panel || typeof panel.querySelectorAll !== 'function') return;
+        const nodes = [...panel.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+          .filter((node) => (!node.getAttribute || node.getAttribute('aria-hidden') !== 'true')
+            && (typeof node.getClientRects !== 'function' || node.getClientRects().length > 0));
+        if (nodes.length === 0) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (typeof panel.focus === 'function') { try { panel.focus(); } catch { /* best effort */ } }
+          return;
+        }
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        if (event.shiftKey && (active === first || active === panel)) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          try { last.focus(); } catch { /* best effort */ }
+        } else if (!event.shiftKey && active === last) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          try { first.focus(); } catch { /* best effort */ }
+        }
       }
       function goModule(id) {
         const fn = onOpenModuleRef.current;
@@ -1055,6 +1266,7 @@
       }
       function runPreview() {
         if (busyRef.current) return Promise.resolve({ ok: false, code: 'busy' });
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return Promise.resolve({ ok: false, code: 'submitting' });
         const targetNow = targetRef.current;
         const itemsNow = itemsRef.current;
         const draftNow = draftRef.current;
@@ -1087,6 +1299,7 @@
         setPendingReadback(null);
         setStaleNote('');
         setConfirmClose(false);
+        busyOwnerRef.current = `preview:${seq}`;
         busyRef.current = true;
         setBusy(true);
         setNotice({ id: noticeId, tone: 'info', text: L('正在生成预览…', 'Generating the preview…') });
@@ -1155,12 +1368,16 @@
         previewPromiseRef.current = job;
         return job.finally(() => {
           if (previewPromiseRef.current === job) previewPromiseRef.current = null;
-          if (epochRef.current === mine && seq === previewSeqRef.current && mountedRef.current) { busyRef.current = false; setBusy(false); }
+          if (epochRef.current === mine && seq === previewSeqRef.current && mountedRef.current && busyOwnerRef.current === `preview:${seq}`) {
+            busyOwnerRef.current = '';
+            busyRef.current = false;
+            setBusy(false);
+          }
         });
       }
       function runApply(options) {
         const opts = options || {};
-        if (busyRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('正在处理中，请稍候。', 'A request is already running.') });
+        if (busyRef.current) return Promise.resolve({ ok: false, stay: true, code: 'busy', reason: L('正在处理中，请稍候。', 'A request is already running.') });
         const draftNow = draftRef.current;
         const itemsNow = itemsRef.current;
         const targetNow = targetRef.current;
@@ -1168,6 +1385,9 @@
         const previewNow = previewRef.current;
         if (!callableRef.current || !draftNow || !targetNow || !viewNow) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态尚不可用，无法保存。', 'Authorization state is not available; cannot save.') });
         if (loadingRef.current || errorRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态正在读取或读取失败，请稍后再试。', 'Authorization state is loading or failed; try again later.') });
+        const identityNow = targetNow.individualId;
+        const phaseNow = Sh51QaApplyPhase(identityNow);
+        if (phaseNow === 'inflight') return Promise.resolve({ ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') });
         const stale = previewNow
           ? Sh51QaPreviewStale({ preview: previewNow, view: viewNow, draft: draftNow, items: itemsNow, target: targetNow, scopeKey: scopeKeyRef.current, nowMs: Date.now() })
           : { ok: false, code: 'preview-missing', applicable: false };
@@ -1185,6 +1405,10 @@
           invalidatePreview('preview-malformed');
           return Promise.resolve({ ok: false, stay: true, reason: L('预览不完整，请重新预览。', 'The preview is incomplete; preview again.') });
         }
+        const recordKey = Sh51QaApplyKey(identityNow, previewNow.operation, previewNow.channelKey || null);
+        const existing = Sh51QaApplyRecords(identityNow).find((entry) => entry.key === recordKey);
+        if (existing && existing.effective === 'inflight') return Promise.resolve({ ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') });
+        if (existing && existing.effective === 'unknown') return Promise.resolve({ ok: false, stay: true, pending: true, reason: L('该操作的结果待核对，暂不重复提交；请先核对，或直接离开。', 'This operation has a pending result and will not be resubmitted; verify it or leave.') });
         if (item.action === 'none') {
           previewRef.current = null;
           setPreview(null);
@@ -1193,171 +1417,221 @@
           const key = Sh51QaDraftKey(draftNow);
           baselineRef.current = key;
           setBaseline(key);
-          if (opts.fromSaveAndLeave === true) { closeEditor(false); markCleanForLeave(); } else releaseOwnGuard();
           setNoticeNow('info', L('当前预览与现有规则相同，无需写入；未发生更改。', 'The preview matches the existing rule; nothing was written.'));
+          if (opts.fromSaveAndLeave === true) {
+            closeEditor(false);
+            markCleanForLeave();
+            return Promise.resolve({ ok: true, noop: true, stay: false });
+          }
           return Promise.resolve({ ok: true, noop: true, stay: false });
         }
         const mine = epochRef.current;
         const noticeId = nextNoticeId();
-        busyRef.current = true;
-        setBusy(true);
+        const langNow = langRef.current;
+        const LNow = (zh, en) => (langNow === 'zh' ? zh : en);
+        const now = Date.now();
+        const appliedDraftKey = Sh51QaDraftKey(draftNow);
+        const record = {
+          key: recordKey, identity: identityNow, operation: previewNow.operation, mode: previewNow.mode,
+          expiresAtUtcMs: previewNow.expiresAtUtcMs ?? null, channelKey: previewNow.channelKey || null,
+          previewId: raw.previewId, owner: instanceId, startedAt: now, boundAt: now + SH51_QA_APPLY_BOUND_MS, status: 'inflight',
+          draftKey: appliedDraftKey,
+        };
         pendingReadbackRef.current = null;
         setPendingReadback(null);
         setStaleNote('');
         setConfirmClose(false);
-        setNotice({ id: noticeId, tone: 'info', text: L('正在应用预览并核对结果…', 'Applying the preview and verifying…') });
-        const expectations = {
-          operation: previewNow.operation, mode: previewNow.mode, expiresAtUtcMs: previewNow.expiresAtUtcMs ?? null,
-          channelKey: previewNow.channelKey || null, action: item.action, identity: previewNow.identity,
-          draftKey: Sh51QaDraftKey(draftNow), noticeId,
+        setNotice({ id: noticeId, tone: 'info', text: LNow('正在提交，请稍候…', 'Submitting; please wait…') });
+        busyOwnerRef.current = `apply:${noticeId}`;
+        busyRef.current = true;
+        setBusy(true);
+        Sh51QaApplyPut(record);
+        const uiAlive = () => mountedRef.current && epochRef.current === mine && identityRef.current === identityNow;
+        const currentNoticeIsMine = () => !noticeRef.current || noticeRef.current.id === noticeId;
+        const releaseLocalBusy = () => {
+          if (busyOwnerRef.current !== `apply:${noticeId}`) return;
+          busyOwnerRef.current = '';
+          if (epochRef.current === mine && mountedRef.current) { busyRef.current = false; setBusy(false); }
         };
-        const job = (async () => {
-          let result = null;
-          let failure = null;
-          try {
-            result = await callRef.current('authorization.apply', { previewId: raw.previewId, confirmationToken: raw.confirmationToken, confirm: true });
-          } catch (err) { failure = err; }
-          if (!mountedRef.current || epochRef.current !== mine) {
-            return { ok: false, stay: true, reason: L('目标或作用域已变化，结果不再适用于当前编辑。', 'The target or scope changed; the result no longer applies to this editor.') };
-          }
-          const expectsChange = expectations.action !== 'none';
-          if (!failure && result && result.ok === true) {
-            const changed = result.changed === true;
-            const idempotent = result.idempotent === true;
-            if (changed || idempotent || !expectsChange) {
-              const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
-              const skippedItems = Array.isArray(result.skipped) ? result.skipped : [];
-              const skippedCount = skippedItems.length;
-              const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
-              previewRef.current = null;
-              setPreview(null);
-              setStaleNote('');
-              setConfirmClose(false);
-              baselineRef.current = expectations.draftKey;
-              setBaseline(expectations.draftKey);
-              releaseOwnGuard();
-              const close = opts.fromSaveAndLeave === true || (surface === 'card');
-              if (close) closeEditor(opts.fromSaveAndLeave === true ? false : true);
-              const skipNote = skippedCount > 0
-                ? L(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`)
-                : '';
-              setNotice({
-                id: noticeId, tone: 'info',
-                text: idempotent
-                  ? L(`服务端表示该预览此前已应用（幂等）；正在回读核对（revision ${result.revision ?? '—'}）。`, `The server reports this preview was already applied (idempotent); verifying by readback (revision ${result.revision ?? '—'}).`)
-                  : L(`已应用（服务端确认）：applied ${appliedCount}${skipNote}，revision ${result.revision ?? '—'}。正在回读核对…`, `Applied (server-confirmed): applied ${appliedCount}${skipNote}, revision ${result.revision ?? '—'}. Verifying by readback…`),
-              });
-              const reload = reloadRef.current;
-              const oldView = rawViewRef.current;
-              let reloaded = false;
-              if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-              if (!mountedRef.current || epochRef.current !== mine) return { ok: true, stay: false };
-              const outer = refreshOuterRef.current;
-              if (typeof outer === 'function') {
-                try { const r = outer(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch { /* outer refresh is optional */ }
-              }
-              const pending = {
-                kind: 'success', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-                expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-                appliedCount, skippedCount, changed, idempotent, revision: result.revision ?? null, errorNoted: false,
-              };
-              pendingReadbackRef.current = pending;
-              setPendingReadback(pending);
-              if (!reloaded) {
-                pending.errorNoted = true;
-                setNotice({ id: noticeId, tone: 'warn', code: 'readback-unavailable', text: L(`已应用（服务端确认），但回读失败或当前不可用；请重新读取授权状态核对（applied ${appliedCount}，skipped ${skippedCount}，revision ${result.revision ?? '—'}）。`, `Applied (server-confirmed), but readback failed or is unavailable; reload to verify (applied ${appliedCount}, skipped ${skippedCount}, revision ${result.revision ?? '—'}).`) });
-              }
-              return { ok: true, stay: false };
-            }
-            /* Host returned ok but wrote nothing while a real change was expected: do not claim success. */
-            const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
-            const skippedCount = Array.isArray(result.skipped) ? result.skipped.length : 0;
+        const reloadNow = () => {
+          const reload = reloadRef.current;
+          if (typeof reload !== 'function') return;
+          try { const result = reload(); if (result && typeof result.catch === 'function') result.catch(() => {}); } catch { /* optional */ }
+        };
+        const dropOwnRecord = () => {
+          const current = Sh51QaApplyRecord(recordKey);
+          if (current === record) Sh51QaApplyDrop(recordKey);
+        };
+        const markUnknown = () => {
+          if (record.status !== 'inflight') return;
+          record.status = 'unknown';
+          if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+          else Sh51QaApplyNotify();
+        };
+        const clearOldPreview = () => {
+          if (previewRef.current === previewNow) {
             previewRef.current = null;
             setPreview(null);
             setStaleNote('');
-            const oldView = rawViewRef.current;
-            let reloaded = false;
-            const reload = reloadRef.current;
-            if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-            if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
-            const pending = {
-              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-              errorNoted: false,
-            };
-            pendingReadbackRef.current = pending;
-            setPendingReadback(pending);
-            setNotice({ id: noticeId, tone: 'warn', code: 'not-applied', text: reloaded
-              ? L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；已重新读取授权状态并等待核对，你的输入已保留，未自动重试。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); authorization state reloaded and awaiting verification. Your input is kept; nothing was retried.`)
-              : L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；回读失败，请重新读取核对，你的输入已保留。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); readback failed, reload to verify. Your input is kept.`) });
-            return { ok: false, stay: true, reason: L('Host 返回成功但未写入任何更改。', 'The Host returned success but did not write any change.') };
+            setConfirmClose(false);
           }
-          let code = '';
-          let detail = '';
-          let unknown = true;
-          if (failure) {
-            code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'host-unreachable';
-            detail = Sh51QaErrorText(failure, '');
-          } else {
-            code = (result && result.code) ? String(result.code) : 'apply-failed';
-            detail = result && result.message ? Sh51QaText(lang, result.message) : '';
-            unknown = Sh51QaApplyUnknown(code, result);
-          }
-          previewRef.current = null;
-          setPreview(null);
-          setStaleNote('');
-          setConfirmClose(false);
-          const explain = Sh51QaCodeText(code, lang);
-          const detailPart = detail ? ` · ${detail}` : '';
-          const knownText = L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；已重新读取授权状态。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Authorization state reloaded.`);
-          const unknownText = L(`写入结果未知（${code}）：${explain || detail || '无法确认是否已写入'}${explain && detail ? detailPart : ''}。正在重新读取授权状态核对；不会自动重试或重放，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}): ${explain || detail || 'cannot confirm whether it was written'}${explain && detail ? detailPart : ''}. Reloading to verify; nothing is retried or replayed automatically, the old preview is void, and your input is kept.`);
-          setNotice({ id: noticeId, tone: unknown ? 'warn' : 'error', code, text: unknown ? unknownText : knownText });
-          const oldView = rawViewRef.current;
-          const reload = reloadRef.current;
-          let reloaded = false;
-          if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-          if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
-          if (unknown) {
-            const pending = {
-              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-              errorNoted: false,
-            };
-            pendingReadbackRef.current = pending;
-            setPendingReadback(pending);
-            if (!reloaded) {
-              pending.errorNoted = true;
-              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}），且回读失败或当前不可用。请重新读取授权状态核对；不会自动重试，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}), and readback failed or is unavailable. Reload to verify; nothing is retried automatically, the old preview is void, and your input is kept.`) });
-            } else {
-              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}）；已重新读取授权状态，正在核对规则是否写入。不会自动重试，你的输入已保留。`, `Write result unknown (${code}); authorization state reloaded and the rule is being checked. Nothing is retried automatically; your input is kept.`) });
+        };
+        let timer = null;
+        let callerDone = false;
+        let resolveOutcome = null;
+        const outcome = new Promise((resolve) => { resolveOutcome = resolve; });
+        const finishCaller = (value) => {
+          if (callerDone) return;
+          callerDone = true;
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (resolveOutcome) resolveOutcome(value);
+        };
+        const pendingReason = () => LNow('结果待核对，离开不会撤销。', 'The result is pending verification; leaving will not undo it.');
+        const handleSuccess = (result) => {
+          const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+          dropOwnRecord();
+          const appliedCount = result && Array.isArray(result.applied) ? result.applied.length : 0;
+          const skippedItems = result && Array.isArray(result.skipped) ? result.skipped : [];
+          const skippedCount = skippedItems.length;
+          const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
+          const idempotent = !!(result && result.idempotent === true);
+          const sameDraft = Sh51QaDraftKey(draftRef.current || {}) === appliedDraftKey;
+          if (uiAlive()) {
+            if (wasCurrent || currentNoticeIsMine()) {
+              const skipNote = skippedCount > 0 ? LNow(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`) : '';
+              if (sameDraft) {
+                clearOldPreview();
+                baselineRef.current = appliedDraftKey;
+                setBaseline(appliedDraftKey);
+                setNotice({
+                  id: noticeId, tone: 'info',
+                  text: idempotent
+                    ? LNow(`服务端表示该预览此前已应用（幂等）；正在回读核对（revision ${result.revision ?? '—'}）。`, `The server reports this preview was already applied (idempotent); verifying by readback (revision ${result.revision ?? '—'}).`)
+                    : LNow(`已应用（服务端确认）：applied ${appliedCount}${skipNote}，revision ${result.revision ?? '—'}。正在回读核对；不会因回读失败而误报未写入。`, `Applied (server-confirmed): applied ${appliedCount}${skipNote}, revision ${result.revision ?? '—'}. Verifying by readback; a readback failure will not be reported as unwritten.`),
+                });
+                const pending = {
+                  kind: 'success', noticeId, oldView: rawViewRef.current, identity: identityNow,
+                  operation: record.operation, mode: record.mode, expiresAtUtcMs: record.expiresAtUtcMs, channelKey: record.channelKey,
+                  appliedCount, skippedCount, changed: !!(result && result.changed === true), idempotent,
+                  revision: result && result.revision !== undefined ? result.revision : null, errorNoted: false,
+                };
+                pendingReadbackRef.current = pending;
+                setPendingReadback(pending);
+              } else {
+                setNotice({ id: noticeId, tone: 'info', text: LNow('此前提交的规则已由 Host 确认写入。你在这之后修改的内容尚未保存；请核对后重新预览。', 'The earlier rule was confirmed written by the Host. Changes you made afterwards are not saved; review and preview again.') });
+              }
             }
-          } else if (!reloaded) {
-            setNotice({ id: noticeId, tone: 'error', code, text: L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；回读失败，请重新读取授权状态核对。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Readback failed; reload to verify.`) });
+            releaseLocalBusy();
           }
-          return { ok: false, stay: true, reason: explain || detail || code };
-        })();
-        applyPromiseRef.current = job;
-        return job.finally(() => {
-          if (applyPromiseRef.current === job) applyPromiseRef.current = null;
-          if (epochRef.current === mine && mountedRef.current) { busyRef.current = false; setBusy(false); }
+          reloadNow();
+          const outer = refreshOuterRef.current;
+          if (typeof outer === 'function') {
+            try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
+          }
+          if (opts.fromSaveAndLeave === true) {
+            if (uiAlive()) closeEditor(false);
+            finishCaller({ ok: true, stay: false });
+          } else {
+            finishCaller({ ok: true, stay: false });
+          }
+        };
+        const handleKnownFailure = (code, detail) => {
+          dropOwnRecord();
+          if (uiAlive()) {
+            if (currentNoticeIsMine()) {
+              clearOldPreview();
+              const explain = Sh51QaCodeText(code, langNow);
+              const detailPart = detail ? ` · ${detail}` : '';
+              setNotice({ id: noticeId, tone: 'error', code, text: LNow(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；旧预览已作废，可重新预览。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept; the old preview is void and can be previewed again.`) });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, reason: Sh51QaCodeText(code, langNow) || detail || code });
+        };
+        const handleUnknown = (code, detail) => {
+          const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+          markUnknown();
+          if (uiAlive()) {
+            if (wasCurrent || currentNoticeIsMine()) {
+              clearOldPreview();
+              const explain = Sh51QaCodeText(code, langNow);
+              const detailPart = detail ? ` · ${detail}` : '';
+              setNotice({ id: noticeId, tone: 'warn', code: code || 'pending-verification', text: LNow(`结果待核对，离开不会撤销。写入结果未知${code ? `（${code}）` : ''}${explain ? `：${explain}` : ''}${detailPart}。正在按原目标重新读取授权状态；不会自动重试或重放，你的输入已保留。`, `The result is pending verification; leaving will not undo it. The write result is unknown${code ? ` (${code})` : ''}${explain ? `: ${explain}` : ''}${detailPart}. Authorization state is being reloaded for the original target; nothing is retried or replayed automatically, and your input is kept.`) });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, pending: true, reason: pendingReason() });
+        };
+        timer = setTimeout(() => {
+          timer = null;
+          if (record.status === 'inflight') {
+            record.status = 'unknown';
+            if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+            else Sh51QaApplyNotify();
+          }
+          if (uiAlive()) {
+            if (currentNoticeIsMine()) {
+              clearOldPreview();
+              setNotice({ id: noticeId, tone: 'warn', code: 'pending-verification', text: LNow('正在提交已超时；结果待核对，离开不会撤销。已按原目标重新读取授权状态；不会自动重试或重放，你的输入已保留。', 'Submission timed out; the result is pending verification and leaving will not undo it. Authorization state is being reloaded for the original target; nothing is retried or replayed automatically, and your input is kept.') });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, pending: true, reason: LNow('正在提交已超时；结果待核对，离开不会撤销。', 'Submission timed out; the result is pending verification and leaving will not undo it.') });
+        }, SH51_QA_APPLY_BOUND_MS);
+        let transport = null;
+        try {
+          transport = callRef.current('authorization.apply', { previewId: raw.previewId, confirmationToken: raw.confirmationToken, confirm: true });
+        } catch (failure) {
+          transport = Promise.reject(failure);
+        }
+        Promise.resolve(transport).then((result) => {
+          const ok = result && result.ok === true;
+          const changed = !!(result && result.changed === true);
+          const idempotent = !!(result && result.idempotent === true);
+          if (ok && (changed || idempotent)) { handleSuccess(result); return; }
+          if (ok) {
+            /* Host said ok but wrote nothing; never claim success. */
+            const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+            markUnknown();
+            if (uiAlive()) {
+              if (wasCurrent || currentNoticeIsMine()) {
+                clearOldPreview();
+                const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
+                const skippedCount = Array.isArray(result.skipped) ? result.skipped.length : 0;
+                setNotice({ id: noticeId, tone: 'warn', code: 'not-applied', text: LNow(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；结果待核对，离开不会撤销。正在按原目标重新读取授权状态；你的输入已保留，不会自动重试。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); the result is pending verification and leaving will not undo it. Authorization state is being reloaded for the original target; your input is kept and nothing is retried automatically.`) });
+              }
+              releaseLocalBusy();
+            }
+            reloadNow();
+            finishCaller({ ok: false, stay: true, pending: true, reason: pendingReason() });
+            return;
+          }
+          const code = (result && result.code) ? String(result.code) : 'apply-failed';
+          const detail = result && result.message ? Sh51QaText(langNow, result.message) : '';
+          if (Sh51QaApplyUnknown(code, result)) handleUnknown(code, detail);
+          else handleKnownFailure(code, detail);
+        }, (failure) => {
+          const code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'host-unreachable';
+          const detail = Sh51QaErrorText(failure, '');
+          handleUnknown(code, detail);
         });
+        return outcome;
       }
       async function saveAndLeave() {
         if (!openRef.current) return { ok: true };
+        const identityNow = identityRef.current || '';
+        const phaseNow = Sh51QaApplyPhase(identityNow);
+        if (phaseNow === 'inflight') {
+          return { ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') };
+        }
+        if (phaseNow === 'pending') {
+          return { ok: false, stay: true, pending: true, reason: L('结果待核对，离开不会撤销。本次不会自动重试；请直接安全离开或继续编辑。', 'The result is pending verification; leaving will not undo it. This action will not retry automatically; leave safely or keep editing.') };
+        }
         if (!dirtyRef.current && !previewRef.current) { closeEditor(false); return { ok: true }; }
         if (busyRef.current) {
-          if (applyPromiseRef.current) {
-            let outcome = null;
-            try { outcome = await applyPromiseRef.current; } catch { outcome = null; }
-            if (outcome && outcome.ok === true) {
-              /* The apply was already explicitly confirmed; the in-flight job kept the
-                 panel open. Close it now so "save and leave" really leaves cleanly. */
-              closeEditor(false);
-              markCleanForLeave();
-              return { ok: true };
-            }
-            return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
-          }
           if (previewPromiseRef.current) {
             try { await previewPromiseRef.current; } catch { /* reported in the editor */ }
             return { ok: false, stay: true, reason: L('预览正在生成或已生成；请先查看差异，确认后再点击「保存并应用」。', 'The preview is being prepared or is ready; review the diff and confirm with “Save and apply” before leaving.') };
@@ -1396,7 +1670,7 @@
             markCleanForLeave();
             return { ok: true };
           }
-          return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+          return { ok: false, stay: true, ...(outcome && outcome.pending ? { pending: true } : {}), reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
         }
         const result = await runPreview();
         if (result && result.ok === true) {
@@ -1422,6 +1696,16 @@
           mountedRef.current = false;
           epochRef.current += 1;
           SH51_QA_EDITORS.delete(instanceId);
+          /* R1: an unmount is an external interruption. The request may still
+             reach the Host, so the record becomes "pending verification" rather
+             than staying "submitting" forever in another mounted instance. */
+          for (const record of SH51_QA_APPLY_LEDGER.values()) {
+            if (record && record.owner === instanceId && record.status === 'inflight') {
+              record.status = 'unknown';
+              if (SH51_QA_APPLY_LEDGER.get(record.key) === record) Sh51QaApplyPut(record);
+              else Sh51QaApplyNotify();
+            }
+          }
           if (SH51_QA_GUARD.owner === instanceId) {
             SH51_QA_GUARD.owner = null;
             const reg = registerRef.current;
@@ -1433,11 +1717,14 @@
       React.useEffect(() => {
         if (!editorOpen || !hasItems) return undefined;
         const entry = {
-          isBusyOrDirty: () => !!(busyRef.current || dirtyRef.current),
-          closeIfClean: () => {
-            if (busyRef.current || dirtyRef.current) return false;
-            closeEditor(false);
-            return true;
+          isSubmitting: () => Sh51QaApplyPhase(identityRef.current) === 'inflight',
+          isPending: () => Sh51QaApplyPhase(identityRef.current) === 'pending',
+          isDirty: () => !!dirtyRef.current,
+          canReplace: () => Sh51QaApplyPhase(identityRef.current) !== 'inflight'
+            && (!dirtyRef.current || Sh51QaApplyPhase(identityRef.current) === 'pending'),
+          closeForReplacement: () => {
+            if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+            return closeEditor(false);
           },
         };
         SH51_QA_EDITORS.set(instanceId, entry);
@@ -1446,28 +1733,43 @@
 
       const regReady = typeof registerEditorGuard === 'function';
       React.useEffect(() => {
-        if (!regReady) return undefined;
+        /* R1: the guard is registered for the whole time the drawer is open,
+           not only while dirty, because root checks submitting -> pending -> dirty. */
+        if (!editorOpen || !regReady) return undefined;
         const reg = registerRef.current;
-        const want = editorOpen && dirty;
-        if (want) {
-          SH51_QA_GUARD.owner = instanceId;
-          try { reg(guardRef.current); } catch { /* the root owns guard storage */ }
-          return () => {
-            if (SH51_QA_GUARD.owner === instanceId) {
-              SH51_QA_GUARD.owner = null;
-              const currentReg = registerRef.current || reg;
-              try { currentReg(null); } catch { /* root may be unmounting */ }
-            }
-          };
+        if (typeof reg !== 'function') return undefined;
+        SH51_QA_GUARD.owner = instanceId;
+        try { reg(guardRef.current); } catch { /* the root owns guard storage */ }
+        return () => {
+          if (SH51_QA_GUARD.owner === instanceId) {
+            SH51_QA_GUARD.owner = null;
+            const currentReg = registerRef.current || reg;
+            try { currentReg(null); } catch { /* root may be unmounting */ }
+          }
+        };
+      }, [editorOpen, regReady, instanceId]);
+
+      React.useEffect(() => {
+        const listener = () => setLedgerTick((value) => (value + 1) % 1000000);
+        SH51_QA_APPLY_LISTENERS.add(listener);
+        return () => { SH51_QA_APPLY_LISTENERS.delete(listener); };
+      }, []);
+
+      React.useEffect(() => {
+        if (!identity) return undefined;
+        const now = Date.now();
+        let deadline = 0;
+        for (const record of Sh51QaApplyRecords(identity)) {
+          if (record.effective !== 'inflight') continue;
+          if (record.boundAt > now && (!deadline || record.boundAt < deadline)) deadline = record.boundAt;
         }
-        if (SH51_QA_GUARD.owner === instanceId) {
-          SH51_QA_GUARD.owner = null;
-          try { reg(null); } catch { /* the root owns guard storage */ }
-        } else if (SH51_QA_GUARD.owner === null) {
-          try { reg(null); } catch { /* the root owns guard storage */ }
-        }
-        return undefined;
-      }, [editorOpen, dirty, scopeKey, identity, regReady]);
+        if (!deadline) return undefined;
+        const timer = setTimeout(() => {
+          setLedgerTick((value) => (value + 1) % 1000000);
+          if (identityRef.current === identity) refreshAuth();
+        }, Math.max(0, deadline - Date.now()) + 30);
+        return () => clearTimeout(timer);
+      }, [ledgerTick, identity]);
 
       React.useEffect(() => {
         const prev = resetKeyRef.current;
@@ -1477,6 +1779,7 @@
         resetKeyRef.current = { scopeKey, identity };
         epochRef.current += 1;
         previewSeqRef.current += 1;
+        busyOwnerRef.current = '';
         busyRef.current = false;
         setBusy(false);
         previewPromiseRef.current = null;
@@ -1576,9 +1879,20 @@
       React.useEffect(() => {
         const pending = pendingReadback;
         if (!pending) return;
+        if (!editorOpen) return;
+        if (pending.identity !== identityRef.current) {
+          pendingReadbackRef.current = null;
+          setPendingReadback(null);
+          return;
+        }
         if (loading) return;
         const currentView = viewCandidate;
         const mismatchNotice = noticeRef.current && noticeRef.current.id === pending.noticeId;
+        if (currentView && currentView.target && currentView.target.individualId && currentView.target.individualId !== pending.identity) {
+          pendingReadbackRef.current = null;
+          setPendingReadback(null);
+          return;
+        }
         if (!currentView || currentView.selectionRequired === true || !currentView.target) {
           if (error && !pending.errorNoted) {
             pending.errorNoted = true;
@@ -1641,13 +1955,61 @@
             text: L(`回读核对：未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；本次写入未确认成功。你的输入已保留，请重新预览后再确认；未自动重放。`, `Readback check: no matching rule was found (${opLabel} → ${modeText}, ${scopeText}); the write is not confirmed. Your input is kept; preview and confirm again. Nothing was replayed.`),
           });
         }
-      }, [pendingReadback, viewCandidate, loading, error]);
+      }, [pendingReadback, viewCandidate, loading, error, editorOpen, identity]);
+
+      React.useEffect(() => {
+        /* R1: verify an unresolved apply only in the open drawer, against the
+           original target identity. A readback match resolves the unknown and
+           replaces the pending state; a mismatch never turns into "unwritten". */
+        if (!editorOpen || loading || error) return;
+        const currentView = viewCandidate;
+        if (!currentView || currentView.selectionRequired === true || !currentView.target) return;
+        const identityNow = currentView.target.individualId;
+        if (!identityNow || identityNow !== identityRef.current) return;
+        const pendingRecords = Sh51QaApplyRecords(identityNow).filter((record) => record.effective === 'unknown');
+        if (!pendingRecords.length) return;
+        const viewLang = langRef.current;
+        for (const record of pendingRecords) {
+          const rule = Sh51QaReadbackRule(currentView, {
+            operation: record.operation, mode: record.mode,
+            expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
+          });
+          if (!rule) continue;
+          Sh51QaApplyDrop(record.key);
+          const opLabel = Sh51QaText(viewLang, rule.operationLabel)
+            || Sh51QaText(viewLang, (Array.isArray(currentView.items) ? currentView.items : []).find((entry) => entry && entry.operation === record.operation)?.label)
+            || record.operation;
+          const channel = record.channelKey ? Sh51QaChannelByKey(currentView.target, record.channelKey) : null;
+          const scopeText = record.channelKey
+            ? `${viewLang === 'zh' ? '通道级' : 'channel-specific'}${channel ? ` · ${Sh51QaChannelText(channel, viewLang)}` : ` · ${record.channelKey}`}`
+            : (viewLang === 'zh' ? '个体级' : 'individual-level');
+          /* The readback proves the draft currently in the editor was written.
+             Only when the draft still equals the applied draft do we adopt it as
+             the new baseline; later edits are never wiped or marked clean. */
+          if (typeof record.draftKey === 'string' && record.draftKey
+            && draftRef.current && Sh51QaDraftKey(draftRef.current) === record.draftKey) {
+            baselineRef.current = record.draftKey;
+            setBaseline(record.draftKey);
+          }
+          const modeText = Sh51QaModeLabel(record.mode, viewLang);
+          const statusText = Sh51QaRuleStatusLabel(rule.status, viewLang);
+          const extra = !['active', 'forbid'].includes(rule.status)
+            ? (viewLang === 'zh' ? '规则已写入，但当前不处于生效状态；请核对暂停层、到期时间或复核条件。' : 'The rule was written but is not currently effective; check pause layers, expiry or review conditions.')
+            : '';
+          setNotice({
+            id: nextNoticeId(), tone: 'ok',
+            text: viewLang === 'zh'
+              ? `回读核对：规则已写入（${opLabel} → ${modeText}，${scopeText}，当前状态：${statusText}）。未自动重放。${extra}`
+              : `Readback check: the rule is written (${opLabel} → ${modeText}, ${scopeText}, current status: ${statusText}). Nothing was replayed. ${extra}`,
+          });
+        }
+      }, [editorOpen, viewCandidate, loading, error, identity, ledgerTick]);
 
       React.useEffect(() => {
         const was = wasOpenRef.current;
         wasOpenRef.current = editorOpen;
         if (editorOpen && !was) {
-          const node = editorRef.current;
+          const node = drawerRef.current || editorRef.current;
           if (node && typeof node.focus === 'function') { try { node.focus(); } catch { /* best effort */ } }
         } else if (!editorOpen && was && returnFocusRef.current) {
           returnFocusRef.current = false;
@@ -1675,6 +2037,8 @@
         draft, draftKey, baseline, draftValidation, draftProblem, itemForDraft, channelsInfo,
         preview, previewState, previewUsable, previewApplicable, previewAction, previewRawItem,
         canPreview, canApplyPreview, notice, staleNote, confirmClose, pendingReadback,
+        submitting, pendingVerification, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
+        drawerRef, onOverlayKeyDown,
         showTargetEntry, targetEntryLabel, moduleEntryAvailable, hasTargetEntry,
         triggerRef, editorRef, keepBtnRef,
         toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, goModule, needTarget,
@@ -1694,6 +2058,15 @@
         h(Sh51Spinner, { size: 15, label: ctrl.L('读取中', 'Loading') }),
         h('span', null, text || ctrl.L('正在读取权限状态…', 'Reading authorization state…')));
     }
+    function Sh51QaCompactError(ctrl) {
+      const raw = String(ctrl.error || 'error');
+      return h('div', { className: 'sh51-qa-spin-row', role: 'alert', style: { flexWrap: 'wrap' } },
+        h(Sh51Icon, { name: 'alert', size: 15 }),
+        h('span', { style: { minWidth: 0, overflowWrap: 'anywhere' } }, ctrl.L('权限状态读取失败：', 'Authorization failed to load: '), h('code', { className: 'sh51-qa-code' }, raw)),
+        ctrl.reloadAvailable
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
+          : null);
+    }
     function Sh51QaErrorNote(ctrl) {
       const raw = String(ctrl.error || 'error');
       const explain = Sh51QaCodeText(ctrl.error, ctrl.lang);
@@ -1703,17 +2076,25 @@
           ctrl.L('授权状态读取失败：', 'Authorization state failed to load: '),
           h('code', { className: 'sh51-qa-code' }, raw), detail,
           ctrl.reloadAvailable
-            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
+            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
             : null));
     }
     function Sh51QaSupportBadges(ctrl, summary, compact = false) {
       if (!summary) return null;
       const badges = [];
+      if (summary.scope && summary.scope !== 'none') {
+        badges.push(h(Sh51Badge, { key: 'scope', tone: 'outline' }, summary.scope === 'individual'
+          ? ctrl.L('个体级', 'Individual-level')
+          : (summary.scope === 'channel' ? ctrl.L('通道级', 'Channel-specific') : ctrl.L('范围混合', 'Mixed scopes'))));
+      }
       if (summary.hasHost) badges.push(h(Sh51Badge, { key: 'host', tone: 'warn', icon: 'alert' }, compact ? ctrl.L('需 DSH 审批', 'Needs DSH approval') : ctrl.L('即使长期允许仍需 DSH 审批', 'Even a long-term allow still needs DSH approval')));
       if (summary.hasModule) badges.push(h(Sh51Badge, { key: 'module', tone: 'warn', icon: 'shield' }, compact ? ctrl.L('需模块授权', 'Needs module auth') : ctrl.L('仍需模块授权（H/J 等）', 'Module authorization still required (H/J etc.)')));
       if (summary.hasPartial) badges.push(h(Sh51Badge, { key: 'partial', tone: 'neutral' }, compact ? ctrl.L('宿主仍受限', 'Host limits apply') : ctrl.L('宿主/外部效果仍受限', 'Host/external effects still limited')));
       if (summary.hasMissing) badges.push(h(Sh51Badge, { key: 'missing', tone: 'neutral' }, compact ? ctrl.L('暂无执行路径', 'No execution path') : ctrl.L('尚无执行路径', 'No execution path yet')));
       if (ctrl.pauseActive) badges.push(h(Sh51Badge, { key: 'pause', tone: 'warn', icon: 'clock' }, compact ? ctrl.L('暂停中', 'Paused') : ctrl.L('暂停层生效中', 'Pause layer active')));
+      if (summary.attention > 0) badges.push(h(Sh51Badge, { key: 'attention', tone: 'warn', icon: 'alert' }, compact ? ctrl.L('有未生效项', 'Needs attention') : ctrl.L('有未生效项', 'Some rules need attention')));
+      if (ctrl.submitting) badges.push(h(Sh51Badge, { key: 'submitting', tone: 'brand', icon: 'refresh' }, compact ? ctrl.L('提交中', 'Submitting') : ctrl.L('正在提交', 'Submitting')));
+      else if (ctrl.pendingVerification) badges.push(h(Sh51Badge, { key: 'pending', tone: 'warn', icon: 'clock' }, compact ? ctrl.L('待核对', 'Pending') : ctrl.L('结果待核对', 'Pending verification')));
       if (badges.length === 0) return null;
       return h('div', { className: `sh51-qa-badges${compact ? ' sh51-qa-badges--inline' : ''}` }, ...badges);
     }
@@ -1737,31 +2118,29 @@
       if (ctrl.noTarget) {
         if (!ctrl.showTargetEntry) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'user', disabled: ctrl.busy, onClick: ctrl.needTarget }, ctrl.targetEntryLabel));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'user', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.needTarget }, ctrl.targetEntryLabel));
       }
       if (ctrl.view && ctrl.target && ctrl.archived) {
         if (!ctrl.moduleEntryAvailable) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'grid', disabled: ctrl.busy, onClick: () => ctrl.goModule('console') }, ctrl.L('打开总控台', 'Open control centre')));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'grid', disabled: ctrl.busy || ctrl.submitting, onClick: () => ctrl.goModule('console') }, ctrl.L('打开总控台', 'Open control centre')));
       }
       if (ctrl.hasView && ctrl.target && !ctrl.hasItems) {
         if (!ctrl.moduleEntryAvailable) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'external', disabled: ctrl.busy, onClick: () => ctrl.goModule(ctrl.card && ctrl.card.id ? ctrl.card.id : '') }, ctrl.L('在模块中设置', 'Open module settings')));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'external', disabled: ctrl.busy || ctrl.submitting, onClick: () => ctrl.goModule(ctrl.card && ctrl.card.id ? ctrl.card.id : '') }, ctrl.L('在模块中设置', 'Open module settings')));
       }
       return null;
     }
     function Sh51QaHeadline(ctrl, compact) {
-      const { L, lang } = ctrl;
+      const { L } = ctrl;
       if (ctrl.error && !ctrl.view) {
         return h('div', { className: 'sh51-qa-summary' }, L('权限状态读取失败（无数据）', 'Authorization state failed to load (no data)'));
       }
       if (ctrl.noTarget) {
         return h('div', { className: 'sh51-qa-summary' }, L('需要先选择可靠的个体/查看对象（当前只读）', 'Choose a reliable individual/view first (currently read-only)'));
       }
-      if (!ctrl.view) {
-        return Sh51QaLoadingRow(ctrl, ctrl.awaiting ? L('正在读取权限状态…', 'Reading authorization state…') : L('正在读取权限状态…', 'Reading authorization state…'));
-      }
+      if (!ctrl.view) return Sh51QaLoadingRow(ctrl);
       if (ctrl.archived) {
         return h('div', { className: 'sh51-qa-summary' }, L('该个体已归档：中心规则只读，不能写入', 'This individual is archived: central rules are read-only'));
       }
@@ -1772,17 +2151,30 @@
     }
     function Sh51QaToggle(ctrl, compact) {
       if (!ctrl.triggerVisible) return null;
-      const label = ctrl.editorOpen
-        ? ctrl.L('收起', 'Close')
-        : (compact ? ctrl.L('编辑权限', 'Edit permissions') : ctrl.L('编辑规则', 'Edit a rule'));
       return h('span', { className: 'sh51-qa-toggle-wrap', ref: ctrl.triggerRef },
         h(Sh51Button, {
           size: compact ? 'sm' : 'md', variant: ctrl.editorOpen ? 'ghost' : 'secondary',
-          icon: ctrl.editorOpen ? 'chevron-down' : 'edit', disabled: ctrl.busy || (!ctrl.editorOpen && !ctrl.canEdit),
+          icon: 'edit', disabled: ctrl.busy || ctrl.submitting || (!ctrl.editorOpen && !ctrl.canEdit),
           'aria-expanded': ctrl.editorOpen ? 'true' : 'false',
           'aria-controls': ctrl.editorVisible ? ctrl.editorId : undefined,
           onClick: ctrl.toggleEditor,
-        }, label));
+        }, ctrl.L('编辑权限', 'Edit permissions')));
+    }
+    function Sh51QaApplyHint(ctrl) {
+      const L = ctrl.L;
+      if (ctrl.submitting) return L('正在提交，请稍候；关闭、遮罩、Esc 与导航暂时禁用。', 'Submitting; please wait. Close, backdrop, Esc and navigation are temporarily disabled.');
+      if (ctrl.previewPendingRecord) return L('该操作结果待核对，暂不重复提交；可重新读取或安全离开。', 'This operation has a pending result and will not be resubmitted; reload or leave safely.');
+      if (!ctrl.previewUsable) {
+        if (ctrl.pendingVerification) return L('结果待核对，离开不会撤销；不会自动重试。', 'The result is pending verification; leaving will not undo it. Nothing is retried automatically.');
+        return ctrl.draftProblem || (ctrl.busy
+          ? L('正在处理中…', 'Working…')
+          : L('两步：先点击「预览差异」查看真实差异与仍需审批；确认后再点击「保存并应用」。', 'Two steps: click “Preview diff” to see the real diff and remaining approvals first; then click “Save and apply” after confirming.'));
+      }
+      if (!ctrl.previewApplicable) return L('该预览受保护，不会写入；请取消并重新选择。', 'This preview is protected and would not be written; cancel and choose again.');
+      if (ctrl.previewAction === 'none') return L('与现有规则相同，无需写入。', 'Matches the existing rule; nothing needs to be written.');
+      if (ctrl.canApplyPreview) return L('预览已展示：确认后点击唯一的主按钮「保存并应用」写入。', 'Preview shown: click the single primary “Save and apply” to write after confirming.');
+      if (ctrl.busy) return L('正在处理中…', 'Working…');
+      return L('授权状态正在读取或暂不可用，稍后再保存并应用。', 'Authorization state is loading or unavailable; save and apply later.');
     }
     function Sh51QaRenderPreview(ctrl) {
       const { lang, L } = ctrl;
@@ -1795,7 +2187,7 @@
         return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（已失效）', 'Authorization preview (invalid)') },
           h(Sh51Note, { tone: 'warn', icon: 'alert' }, Sh51QaPreviewStaleText(state.code, lang)),
           h('div', { className: 'sh51-qa-preview-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
       }
       const targetNow = ctrl.target || {};
       const scopeChannel = diff.channelKey ? Sh51QaChannelByKey(targetNow, diff.channelKey) : null;
@@ -1811,11 +2203,19 @@
       if (Number.isFinite(diff.beforeExpiresAtUtcMs)) beforeBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.beforeExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(diff.beforeExpiresAtUtcMs)})`);
       const afterBits = [];
       if (diff.afterSource) afterBits.push(L('来源：', 'source: ') + diff.afterSource);
-      if (Number.isFinite(diff.afterExpiresAtUtcMs)) afterBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.afterExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(Number.isFinite(diff.afterExpiresAtUtcMs) ? diff.afterExpiresAtUtcMs : 0)})`);
+      if (Number.isFinite(diff.afterExpiresAtUtcMs)) afterBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.afterExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(diff.afterExpiresAtUtcMs)})`);
+      const support = diff.support || (ctrl.itemForDraft && ctrl.itemForDraft.support) || 'unknown';
+      const supportShort = support === 'host-approval-required'
+        ? L('即使长期允许，DSH 仍需逐次审批；本预览不改变 Host 审批。', 'Even with a long-term allow, DSH still asks each time; this preview does not change Host approval.')
+        : support === 'module-gated'
+          ? L('仍需 H/J 等模块自身授权；中心规则不能替代。', 'H/J module authorization is still required; a central rule cannot replace it.')
+          : support === 'local-partial'
+            ? L('宿主/外部效果仍受限，不能视为完全放行。', 'Host/external effects remain limited; not a blanket allow.')
+            : L('仍会检查模块状态、受众、用途与 Host 条件（未知不等于允许）。', 'Module state, audience, purpose and Host conditions are still checked (unknown is not allowed).');
       const notes = [];
       notes.push(h('div', { key: 'note', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('预览不会写入。点击「保存并应用」前请确认目标、范围与差异；Host 会在确认时重新核对目标、渠道、目录修订与模块条件。', 'A preview writes nothing. Before choosing “Save and apply”, confirm the target, scope and diff; the Host re-checks the target, channel, directory revision and module conditions on confirmation.'))));
       if (diff.changes === false || diff.action === 'none') {
-        notes.push(h('div', { key: 'none', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('与现有规则相同，无需写入；可以取消预览或收起。', 'Matches the existing rule; nothing needs to be written. Cancel the preview or close.'))));
+        notes.push(h('div', { key: 'none', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('与现有规则相同，无需写入；可以取消预览或关闭。', 'Matches the existing rule; nothing needs to be written. Cancel the preview or close.'))));
       }
       if (diff.overwrite === true) {
         notes.push(h('div', { key: 'overwrite', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'alert', size: 14 }), h('span', null, L('这会覆盖现有规则', 'This overwrites the existing rule') + (diff.beforeSource ? `（${L('原来源：', 'old source: ')}${diff.beforeSource}）` : '') + (diff.previousMode ? `（${L('原模式：', 'old mode: ')}${Sh51QaModeLabel(diff.previousMode, lang)}）` : '') + '。')));
@@ -1826,11 +2226,20 @@
       if (diff.actionReason) {
         notes.push(h('div', { key: 'reason', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, `${L('规则动作原因：', 'Rule action reason: ')}${diff.actionReason}`)));
       }
-      const support = diff.support || (ctrl.itemForDraft && ctrl.itemForDraft.support) || 'unknown';
-      notes.push(h('div', { key: 'support', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, Sh51QaSupportText(support, lang))));
+      notes.push(h('div', { key: 'support', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, supportShort)));
       if (ctrl.pauseActive) {
         notes.push(h('div', { key: 'pause', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'clock', size: 14 }), h('span', null, L('暂停层当前生效：即使应用该规则，Agent/后台活动仍会被暂停，直到你解除暂停。', 'A pause layer is active: even with this rule applied, Agent/background activity stays paused until you resume it.'))));
       }
+      const technical = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('预览技术详情', 'Preview technical details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('目标 individualId：', 'Target individualId: ')}${String((raw.target && raw.target.individualId) || targetNow.individualId || '—')}${raw.target && raw.target.channelKey ? ` · ${L('目标绑定通道：', 'target bound channel: ')}${raw.target.channelKey}` : ''}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('预览有效至：', 'Preview valid until: ')}${Sh51QaFormatTime(raw.expiresAtUtcMs)} (${Sh51QaFormatUtc(raw.expiresAtUtcMs)})`),
+          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('div', { className: 'sh51-qa-item-meta' }, `${L('授权版本：', 'Authorization revision: ')}${raw.baseRevision}`) : null,
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('请求模式：', 'Requested mode: ')}${Sh51QaModeLabel(diff.requestedMode, lang)} · ${L('beforeStatus：', 'beforeStatus: ')}${diff.beforeStatus || '—'} · ${L('operation：', 'operation: ')}${diff.operation || '—'}`),
+          Array.isArray(raw.stillNeedsApproval) && raw.stillNeedsApproval.length > 0
+            ? h('div', { className: 'sh51-qa-item-meta' }, L('目录中始终需要 DSH 审批的操作（与本次选择无关）：', 'Operations in the catalog that always need DSH approval (unrelated to this selection): '), raw.stillNeedsApproval.map((entry) => `${entry.module} · ${Sh51QaText(lang, entry.label) || entry.operation}${entry.tool ? ` · ${entry.tool}` : ''}`).join(' / '))
+            : null));
       return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（尚未写入）', 'Authorization preview (not written yet)') },
         h('div', { className: 'sh51-qa-preview-head' },
           h('p', { className: 'sh51-qa-preview-title' }, h(Sh51Icon, { name: 'shield', size: 14 }),
@@ -1838,34 +2247,26 @@
             h(Sh51Badge, { tone: 'warn', icon: 'alert' }, L('尚未写入', 'Not written yet'))),
           h(Sh51Badge, { tone: diff.changes ? 'brand' : 'neutral' }, diff.changes ? L('1 项变化', '1 change') : L('无变化', 'No change'))),
         h('dl', { className: 'sh51-qa-diff' },
-          h('dt', null, L('目标', 'Target')), h('dd', null, `${Sh51QaText(lang, raw.target && raw.target.label) || targetNow.label || L('未命名个体', 'Unnamed individual')} · ${L('短 ID', 'short id')} ${String((raw.target && raw.target.individualId) || targetNow.individualId || '').slice(-6) || '—'}`),
-          h('dt', null, L('操作', 'Operation')), h('dd', null, h('span', null, Sh51QaText(lang, diff.label) || diff.operation), ' ', h('code', { className: 'sh51-qa-code' }, diff.operation)),
+          h('dt', null, L('目标', 'Target')), h('dd', null, `${Sh51QaText(lang, raw.target && raw.target.label) || targetNow.label || L('未命名个体', 'Unnamed individual')}`),
+          h('dt', null, L('操作', 'Operation')), h('dd', null, h('span', null, Sh51QaText(lang, diff.label) || diff.operation)),
           h('dt', null, L('范围', 'Scope')), h('dd', null, scopeText),
           h('dt', null, L('当前规则', 'Before')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.before === 'forbid' ? 'error' : (diff.before === 'ask' ? 'warn' : 'outline') }, beforeLabel), beforeBits.length ? h('span', { className: 'sh51-qa-source' }, beforeBits.join(' · ')) : null)),
           h('dt', null, L('应用后', 'After')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.after === 'forbid' ? 'error' : (diff.after === 'ask' ? 'warn' : (diff.after === 'inherit' ? 'outline' : 'brand')) }, afterLabel), requestedDiffers ? h('span', { className: 'sh51-qa-source' }, `${L('请求', 'requested')} ${Sh51QaModeLabel(diff.requestedMode, lang)}`) : null, afterBits.length ? h('span', { className: 'sh51-qa-source' }, afterBits.join(' · ')) : null)),
-          h('dt', null, L('动作', 'Action')), h('dd', null, Sh51QaActionLabel(diff.action, lang)),
-          h('dt', null, L('预览有效至', 'Preview valid until')), h('dd', null, `${Sh51QaFormatTime(raw.expiresAtUtcMs)} (${Sh51QaFormatUtc(raw.expiresAtUtcMs)})`),
-          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dt', { key: 'revdt' }, L('授权版本', 'Authorization revision')) : null,
-          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dd', { key: 'revdd' }, String(raw.baseRevision)) : null),
+          h('dt', null, L('动作', 'Action')), h('dd', null, Sh51QaActionLabel(diff.action, lang))),
         h('div', { className: 'sh51-qa-checks' }, ...notes),
         raw.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, raw.note))) : null,
-        Array.isArray(raw.stillNeedsApproval) && raw.stillNeedsApproval.length > 0
-          ? h('details', { className: 'sh51-qa-details' },
-            h('summary', null, L(`目录中始终需要 DSH 审批的操作（${raw.stillNeedsApproval.length} 项，与本次选择无关）`, `Operations in the catalog that always need DSH approval (${raw.stillNeedsApproval.length}; unrelated to this selection)`)),
-            h('div', { className: 'sh51-qa-details-body' }, ...raw.stillNeedsApproval.map((entry) => h('div', { key: entry.operation, className: 'sh51-qa-item-meta' }, `${entry.module} · ${Sh51QaText(lang, entry.label) || entry.operation}${entry.tool ? ` · ${entry.tool}` : ''}`))))
-          : null,
+        technical,
         h('div', { className: 'sh51-qa-preview-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
-          h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击编辑区底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this editor.'))));
+          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
+          h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击抽屉底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this drawer.'))));
     }
     function Sh51QaRenderEditor(ctrl) {
       const { lang, L, draft, itemForDraft, channelsInfo } = ctrl;
       if (!ctrl.editorVisible || !draft) return null;
-      const disabled = ctrl.busy || !ctrl.canEdit;
+      const disabled = ctrl.busy || ctrl.submitting || !ctrl.canEdit;
       const currentMode = draft.mode || '';
       const channelOptions = Sh51QaChannelOptions(draft, ctrl.target);
       const hasSessionChannel = channelsInfo.hasSession;
-      const operationOptions = ctrl.items;
       const selectedItem = itemForDraft;
       const expiryMs = currentMode === 'timed' ? Sh51QaDateInputToMs(draft.expiryText) : NaN;
       const expiryUtc = Number.isFinite(expiryMs) ? Sh51QaFormatUtc(expiryMs) : '';
@@ -1873,41 +2274,60 @@
         ? `${Sh51QaModeLabel(selectedItem.ruleMode, lang)} · ${Sh51QaRuleScopeText(selectedItem, lang)}${Number.isFinite(selectedItem.expiresAtUtcMs) ? ` · ${L('到期', 'expires')} ${Sh51QaFormatTime(selectedItem.expiresAtUtcMs)}` : ''}`
         : L('无中心规则（沿用模块授权）', 'No central rule (module authorization applies)');
       const selectedSupport = selectedItem && selectedItem.support ? selectedItem.support : 'unknown';
-      let applyHint = '';
-      if (!ctrl.previewUsable) {
-        applyHint = ctrl.draftProblem || (ctrl.busy ? L('正在处理中…', 'Working…') : L('两步：先点击「预览差异」查看真实差异与仍需审批；确认后再点击「保存并应用」。', 'Two steps: click “Preview diff” to see the real diff and remaining approvals first; then click “Save and apply” after confirming.'));
-      } else if (!ctrl.previewApplicable) {
-        applyHint = L('该预览受保护，不会写入；请取消并重新选择。', 'This preview is protected and would not be written; cancel and choose again.');
-      } else if (ctrl.previewAction === 'none') {
-        applyHint = L('与现有规则相同，无需写入。', 'Matches the existing rule; nothing needs to be written.');
-      } else if (ctrl.canApplyPreview) {
-        applyHint = L('预览已展示：确认后点击唯一的主按钮「保存并应用」写入。', 'Preview shown: click the single primary “Save and apply” to write after confirming.');
-      } else if (ctrl.busy) {
-        applyHint = L('正在处理中…', 'Working…');
-      } else {
-        applyHint = L('授权状态正在读取或暂不可用，稍后再保存并应用。', 'Authorization state is loading or unavailable; save and apply later.');
-      }
-      const expiryProblem = currentMode === 'timed' && draft.expiryText && !Number.isFinite(expiryMs)
-        ? L('截止时间格式无效。', 'Invalid expiry time format.') : '';
-      return h('div', { className: 'sh51-qa-editor', id: ctrl.editorId, ref: ctrl.editorRef, tabIndex: -1, role: 'region', 'aria-labelledby': ctrl.editorTitleId },
-        h('div', { className: 'sh51-qa-editor-head' },
-          h('div', { style: { flex: 1, minWidth: 0 } },
-            h('p', { className: 'sh51-qa-editor-title', id: ctrl.editorTitleId }, L('单条规则', 'One rule at a time')),
-            h('p', { className: 'sh51-qa-editor-sub' }, L('单个个体 · 单个操作。先选好模式并预览差异，确认后才写入；不会批量修改、猜测或自动重放。', 'One individual, one operation. Choose a mode and preview the diff; nothing is written until you confirm. No batches, guesses or automatic replays.')))),
+      const expiryProblem = currentMode === 'timed' && draft.expiryText && !Number.isFinite(expiryMs) ? L('截止时间格式无效。', 'Invalid expiry time format.') : '';
+      const readAt = ctrl.view && ctrl.view.checkedAt ? Sh51QaFormatTime(Date.parse(ctrl.view.checkedAt)) : '';
+      const target = ctrl.target || {};
+      const ruleList = ctrl.hasItems ? h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('模块内操作与当前判定', 'Operations in this module and current decisions')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-list-head' }, L('模块内操作', 'Operations in this module'), h('span', { className: 'sh51-qa-subtle' }, L(`${ctrl.items.length} 项${readAt ? ` · 读取于 ${readAt}` : ''}`, `${ctrl.items.length} item(s)${readAt ? ` · read at ${readAt}` : ''}`))),
+          h('ul', { className: 'sh51-qa-list' }, ...ctrl.items.map((item) => {
+            const mode = SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
+            return h('li', { className: 'sh51-qa-item', key: item.operation },
+              h('div', { className: 'sh51-qa-item-row' },
+                h('span', { className: 'sh51-qa-item-name' }, Sh51QaText(lang, item.label) || item.operation),
+                h(Sh51Badge, { tone: mode === 'forbid' ? 'error' : (mode === 'ask' ? 'warn' : (mode ? 'brand' : 'outline')) }, mode ? Sh51QaSummaryModeLabel(mode, lang) : L('未配置', 'Not configured')),
+                h('span', { className: 'sh51-qa-source' }, mode ? L(`来源：中心规则 · ${Sh51QaRuleScopeText(item, lang)}`, `Source: central rule · ${Sh51QaRuleScopeText(item, lang)}`) : L('继承：沿用模块授权（无中心规则）', 'Inherit: module authorization (no central rule)'))),
+              h('div', { className: 'sh51-qa-item-meta' }, `${L('当前判定：', 'Current decision: ')}${Sh51QaDecisionText(item, lang)} · ${Sh51QaModuleStateText(item, lang)}`),
+              h('div', { className: 'sh51-qa-item-meta' }, Sh51QaSupportText(item.support, lang)));
+          }))))
+        : null;
+      const boundary = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('规则边界、审批与说明', 'Rule boundaries, approvals and details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束心海（Agent/后台）发起的操作；你本人在模块界面里的写入不经过这条规则，也不会被它拦截或放开。', 'A central rule constrains only operations initiated by Soulheart (Agent/background); your own writes in the module UI do not go through this rule and are neither blocked nor opened by it.'))),
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaSupportText(selectedSupport, lang))),
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaModeHelp(currentMode, lang))),
+          ctrl.hostNote || (ctrl.summary && ctrl.summary.hasHost)
+            ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'alert', size: 14 }), h('span', null, ctrl.hostNote || L('DSH 的审批只有“每次询问/从不询问”；本插件不能减免或替代。即使长期允许，仍需 DSH 审批的操作会逐次询问。', 'DSH approval is only ask/never; this plugin cannot reduce or replace it. Even with a long-term allow, operations that need DSH approval still ask every time.')))
+            : null,
+          ctrl.pauseActive
+            ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'clock', size: 14 }), h('span', null, L(`暂停层当前生效${ctrl.pauseGlobal ? '（全局）' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? '＋' : ''}${ctrl.pauseIndividual ? '（该个体）' : ''}：即使规则允许，Agent/后台活动仍会被暂停；本页不会解除暂停。`, `A pause layer is active${ctrl.pauseGlobal ? ' (global)' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? ' +' : ''}${ctrl.pauseIndividual ? ' (this individual)' : ''}: even an allowing rule cannot run Agent/background activity while paused; this page never resumes it.`)))
+            : null,
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('层级分开：① 中心规则（本页，只约束心海 Agent/后台）；② 模块授权（H/J 等，仍须满足）；③ control.grants 等模块内条件与受众/用途；④ DSH 宿主审批。它们分别检查，中心规则不会绕过 ②③④；“继承/沿用模块授权”只是没有中心规则的显示来源，不代表允许或拒绝。', 'Separate layers: (1) central rules (this page; Soulheart Agent/background only); (2) module authorization (H/J etc.; still required); (3) module conditions such as control.grants, audience and purpose; (4) DSH Host approval. Each is checked separately and a central rule never bypasses 2–4; “inherit/module authorization applies” only means there is no central rule — it means neither allow nor deny.'))),
+          selectedItem && selectedItem.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, selectedItem.note))) : null));
+      const technical = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('技术详情', 'Technical details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('当前查看个体：', 'Current individual: ')}${ctrl.targetName || '—'} · ${L('短 ID', 'short id')} ${ctrl.targetShort || '—'} · ${ctrl.archived ? L('已归档', 'archived') : L('有效', 'active')}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('原始 individualId：', 'Raw individualId: ')}${target.individualId || '—'} · ${L('绑定通道：', 'Bound channel: ')}${target.channelKey || '—'}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('授权 revision：', 'Authorization revision: ')}${ctrl.view && ctrl.view.revision !== undefined ? ctrl.view.revision : '—'} · ${L('protocol：', 'protocol: ')}${ctrl.view && ctrl.view.semanticsVersion !== undefined ? ctrl.view.semanticsVersion : '—'} · ${L('读取于：', 'read at: ')}${readAt || '—'}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('操作：', 'Operation: ')}${selectedItem ? selectedItem.operation : '—'} · ${L('ruleId：', 'ruleId: ')}${selectedItem && selectedItem.ruleId ? selectedItem.ruleId : '—'} · ${L('code：', 'code: ')}${selectedItem && selectedItem.code ? selectedItem.code : '—'}`),
+          selectedItem ? h('div', { className: 'sh51-qa-item-meta' }, `${L('完整判定：', 'Full decision: ')}${Sh51QaDecisionText(selectedItem, lang)} · ${Sh51QaModuleStateText(selectedItem, lang)}`) : null));
+      return h('div', { className: 'sh51-qa-editor', id: ctrl.editorId, ref: ctrl.editorRef, tabIndex: -1, role: 'region', 'aria-label': L('权限规则编辑区', 'Permission rule editor') },
         h('div', { className: 'sh51-qa-fields' },
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-op` }, L('操作（一次一个）', 'Operation (one at a time)')),
-            operationOptions.length > 1
+            ctrl.items.length > 1
               ? h('select', { id: `${ctrl.domId}-op`, className: 'sh51-select', value: draft.operation, disabled, onChange: (event) => ctrl.changeOperation(event.target.value) },
-                ...operationOptions.map((item) => h('option', { key: item.operation, value: item.operation }, `${Sh51QaText(lang, item.label) || item.operation}`)))
+                ...ctrl.items.map((item) => h('option', { key: item.operation, value: item.operation }, Sh51QaText(lang, item.label) || item.operation)))
               : h('div', { className: 'sh51-qa-static' }, Sh51QaText(lang, selectedItem && selectedItem.label) || draft.operation)),
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-mode` }, L('规则模式', 'Rule mode')),
             h('select', { id: `${ctrl.domId}-mode`, className: 'sh51-select', value: currentMode, disabled, onChange: (event) => ctrl.changeMode(event.target.value) },
               h('option', { value: '', disabled: !!(selectedItem && SH51_QA_MODES.includes(selectedItem.ruleMode)) }, L('沿用模块授权（无中心规则）', 'Inherit module authorization (no central rule)')),
               ...SH51_QA_MODES.map((mode) => h('option', { key: mode, value: mode, disabled: mode === 'session' && !hasSessionChannel }, `${Sh51QaModeLabel(mode, lang)}${mode === 'session' && !hasSessionChannel ? L('（无可靠活跃通道）', ' (no reliable active channel)') : ''}`)))),
-          h('div', { className: 'sh51-field', style: { gridColumn: '1 / -1' } },
-            h('div', { className: 'sh51-help' }, Sh51QaModeHelp(currentMode, lang)),
+          h('div', { className: 'sh51-qa-wide' },
             selectedItem && SH51_QA_MODES.includes(currentMode) && (currentMode === 'session' || currentMode === 'timed' || currentMode === 'longterm')
               ? h('div', { className: 'sh51-qa-problem', role: 'status' }, L('即使设置为长期允许，仍需模块授权、DSH 审批（适用时）；暂停层也可能覆盖。本页不会把它显示为完全放行。', 'Even a long-term allow still depends on module authorization and DSH approval (where applicable), and pause layers may override it; this page never presents it as a blanket allow.'))
               : null,
@@ -1944,120 +2364,148 @@
             : null),
         h('div', { className: 'sh51-qa-ruleline' },
           h('div', null, h('b', null, L('读取时的当前规则：', 'Current rule at read time: ')), currentRuleText),
-          h('div', null, h('b', null, L('当前判定：', 'Current decision: ')), Sh51QaDecisionText(selectedItem, lang)),
-          h('div', null, h('b', null, L('模块条件：', 'Module conditions: ')), Sh51QaModuleStateText(selectedItem, lang)),
-          selectedItem && selectedItem.note ? h('div', null, Sh51QaText(lang, selectedItem.note)) : null),
-        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束心海（Agent/后台）发起的操作；你本人在模块界面里的写入不经过这条规则，也不会被它拦截或放开。', 'A central rule constrains only operations initiated by Soulheart (Agent/background); your own writes in the module UI do not go through this rule and are neither blocked nor opened by it.'))),
-        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaSupportText(selectedSupport, lang))),
+          h('div', null, h('b', null, L('当前判定：', 'Current decision: ')), Sh51QaDecisionLabel(selectedItem, lang)),
+          h('div', null, h('b', null, L('模块条件：', 'Module conditions: ')), Sh51QaModuleStateLabel(selectedItem, lang))),
+        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束 Agent/后台，不拦 owner 在模块 UI 的写入；DSH 审批、模块授权与暂停层仍可能限制。', 'Central rules constrain Agent/background only and do not block owner writes in the module UI; DSH approval, module grants and pause layers may still limit.'))),
         Sh51QaRenderPreview(ctrl),
         ctrl.staleNote ? h('div', { className: 'sh51-qa-live', role: 'status', 'aria-live': 'polite' }, h(Sh51Note, { tone: 'warn', icon: 'alert' }, ctrl.staleNote)) : null,
         ctrl.draftProblem ? h('div', { className: 'sh51-qa-problem', role: 'status' }, ctrl.draftProblem) : null,
-        ctrl.confirmClose
-          ? h('div', { className: 'sh51-qa-confirm', role: 'group', 'aria-label': L('未保存更改确认', 'Unsaved changes confirmation'), onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); ctrl.keepEditing(); } } },
-            h('span', { className: 'sh51-qa-confirm-text' }, L('有未保存的更改或尚未确认的预览。放弃并收起？', 'There are unsaved changes or an unconfirmed preview. Discard and close?')),
-            h('span', { className: 'sh51-qa-note-actions', ref: ctrl.keepBtnRef },
-              h(Sh51Button, { size: 'sm', variant: 'secondary', onClick: ctrl.keepEditing }, L('继续编辑', 'Keep editing')),
-              h(Sh51Button, { size: 'sm', variant: 'danger', onClick: () => ctrl.discard({ returnFocus: true }) }, L('放弃更改', 'Discard changes'))))
-          : h('div', { className: 'sh51-qa-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: !ctrl.canPreview, onClick: () => { void ctrl.runPreview(); } }, ctrl.previewUsable ? L('重新预览', 'Preview again') : L('预览差异', 'Preview diff')),
-            h(Sh51Button, { size: 'sm', variant: 'primary', icon: 'check', disabled: !ctrl.canApplyPreview, 'aria-describedby': ctrl.hintId, onClick: () => { void ctrl.runApply(); } }, L('保存并应用', 'Save and apply')),
-            h('span', { className: 'sh51-qa-actions-note', id: ctrl.hintId }, applyHint)));
+        boundary,
+        ruleList,
+        technical);
+    }
+    function Sh51QaApplyBanner(ctrl) {
+      if (!ctrl.submitting && !ctrl.pendingVerification) return null;
+      const { L } = ctrl;
+      const records = ctrl.identityRecords;
+      const record = ctrl.submitting
+        ? records.find((entry) => entry.effective === 'inflight')
+        : records.find((entry) => entry.effective === 'unknown');
+      const item = record ? ctrl.items.find((entry) => entry.operation === record.operation) : null;
+      const opLabel = record ? (Sh51QaText(ctrl.lang, item && item.label) || record.operation) : '';
+      const scopeText = record && record.channelKey ? L('通道级', 'Channel-specific') : L('个体级', 'Individual-level');
+      const who = ctrl.targetName || L('当前个体', 'current individual');
+      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}`, role: 'status', 'aria-live': 'polite' },
+        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') }) : h(Sh51Icon, { name: 'clock', size: 16 }),
+        h('div', { className: 'sh51-qa-apply-banner-main' },
+          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting ? L('正在提交，请稍候', 'Submitting; please wait') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it')),
+          h('div', { className: 'sh51-qa-apply-banner-sub' }, ctrl.submitting
+            ? L(`${who} · ${opLabel} · ${scopeText}。正在等待 Host 确认；关闭、遮罩、Esc 与切换已暂时禁用。`, `${who} · ${opLabel} · ${scopeText}. Waiting for Host confirmation; close, backdrop, Esc and navigation are temporarily disabled.`)
+            : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`))),
+        !ctrl.submitting
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.busy || ctrl.loading, onClick: ctrl.refreshAuth }, L('重新读取', 'Reload'))
+          : null);
+    }
+    function Sh51QaDrawerContext(ctrl) {
+      const { L, draft, itemForDraft } = ctrl;
+      const opLabel = itemForDraft ? (Sh51QaText(ctrl.lang, itemForDraft.label) || itemForDraft.operation) : (draft && draft.operation ? draft.operation : '—');
+      let scopeText = '—';
+      if (draft) {
+        const channelScoped = draft.scope === 'channel' || draft.mode === 'session';
+        if (channelScoped) {
+          const channel = draft.channelKey ? Sh51QaChannelByKey(ctrl.target, draft.channelKey) : null;
+          scopeText = `${L('通道级', 'Channel-specific')}${channel ? ` · ${Sh51QaChannelText(channel, ctrl.lang)}` : (draft.channelKey ? '' : L(' · 未选择通道', ' · no channel selected'))}`;
+        } else {
+          scopeText = L('个体级', 'Individual-level');
+        }
+      }
+      return h('span', null,
+        L('个体：', 'Individual: '), h('b', null, ctrl.targetName || L('未选择', 'none')), ctrl.targetShort ? ` (#${ctrl.targetShort})` : '',
+        ' · ', L('操作：', 'Operation: '), h('b', null, opLabel),
+        ' · ', L('作用域：', 'Scope: '), h('b', null, scopeText));
+    }
+    function Sh51QaRenderDrawer(ctrl) {
+      if (!ctrl.editorOpen) return null;
+      const { L } = ctrl;
+      const titleId = `${ctrl.domId}-drawer-title`;
+      const contextId = `${ctrl.domId}-drawer-context`;
+      const drawer = h('div', {
+        className: 'sh51-qa-overlay',
+        onMouseDown: (event) => { if (event && event.target === event.currentTarget) ctrl.requestClose(); },
+        onKeyDown: ctrl.onOverlayKeyDown,
+      },
+      h('div', { className: 'sh51-qa-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-describedby': contextId, tabIndex: -1, ref: ctrl.drawerRef },
+        h('div', { className: 'sh51-qa-drawer-head' },
+          h('div', { className: 'sh51-qa-drawer-head-main' },
+            h('p', { className: 'sh51-qa-drawer-kicker' }, `${ctrl.moduleName} · ${L('快速权限', 'Quick permissions')}`),
+            h('h3', { className: 'sh51-qa-drawer-title', id: titleId }, L('编辑权限', 'Edit permissions')),
+            h('p', { className: 'sh51-qa-drawer-context', id: contextId }, Sh51QaDrawerContext(ctrl))),
+          h('button', {
+            type: 'button', className: 'sh51-iconbtn sh51-qa-drawer-close', 'aria-label': L('关闭编辑', 'Close editor'),
+            disabled: ctrl.submitting || ctrl.busy, onClick: ctrl.requestClose,
+          }, h(Sh51Icon, { name: 'close', size: 18 }))),
+        Sh51QaApplyBanner(ctrl),
+        ctrl.notice ? h('div', { style: { padding: '8px 18px 0', flex: 'none' } }, Sh51QaNoticeView(ctrl.notice)) : null,
+        h('div', { className: 'sh51-qa-drawer-body' },
+          !ctrl.editorVisible
+            ? (ctrl.error ? Sh51QaErrorNote(ctrl) : Sh51QaLoadingRow(ctrl, L('正在准备编辑区…', 'Preparing the editor…')))
+            : h('div', { className: 'sh51-qa-editor-wrap' },
+              ctrl.error ? Sh51QaErrorNote(ctrl) : null,
+              Sh51QaRenderEditor(ctrl))),
+        h('div', { className: 'sh51-qa-drawer-foot' },
+          ctrl.confirmClose
+            ? h('div', { className: 'sh51-qa-confirm', role: 'group', 'aria-label': L('未保存更改确认', 'Unsaved changes confirmation'), onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); ctrl.keepEditing(); } } },
+              h('span', { className: 'sh51-qa-confirm-text' }, L('有未保存的更改或尚未确认的预览。放弃并收起？', 'There are unsaved changes or an unconfirmed preview. Discard and close?')),
+              h('span', { className: 'sh51-qa-note-actions', ref: ctrl.keepBtnRef },
+                h(Sh51Button, { size: 'sm', variant: 'secondary', onClick: ctrl.keepEditing }, L('继续编辑', 'Keep editing')),
+                h(Sh51Button, { size: 'sm', variant: 'danger', onClick: () => ctrl.discard({ returnFocus: true }) }, L('放弃更改', 'Discard changes'))))
+            : h('div', { className: 'sh51-qa-actions' },
+              h('span', { className: 'sh51-qa-actions-note', id: ctrl.hintId }, Sh51QaApplyHint(ctrl)),
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: !ctrl.canPreview, onClick: () => { void ctrl.runPreview(); } }, ctrl.previewUsable ? L('重新预览', 'Preview again') : L('预览差异', 'Preview diff')),
+              h(Sh51Button, { size: 'md', variant: 'primary', icon: 'check', disabled: !ctrl.canApplyPreview, 'aria-describedby': ctrl.hintId, onClick: () => { void ctrl.runApply(); } }, L('保存并应用', 'Save and apply'))))));
+      return h(Sh51PortalMount, null, drawer);
     }
     function Sh51QaRenderCard(ctrl) {
       const { L } = ctrl;
-      return h('div', { className: 'sh51-qa sh51-qa--card', role: 'group', 'aria-label': L('权限摘要', 'Permission summary'), onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); } },
-        h('style', null, SH51_QA_STYLE),
-        h('div', { className: 'sh51-qa-bar' },
-          h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 15 })),
-          h('div', { className: 'sh51-qa-bar-main' }, Sh51QaHeadline(ctrl, true)),
-          Sh51QaToggle(ctrl, true)),
-        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
-        ctrl.error ? Sh51QaErrorNote(ctrl) : null,
-        ctrl.view && ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
-        ctrl.noTarget ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.view && ctrl.archived ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.view && ctrl.target && !ctrl.hasItems ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null);
+      return h(React.Fragment, null,
+        h('div', { className: 'sh51-qa sh51-qa--card', role: 'group', 'aria-label': L('权限摘要', 'Permission summary'), onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); } },
+          h('style', null, SH51_QA_STYLE),
+          h('div', { className: 'sh51-qa-bar' },
+            h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 15 })),
+            h('div', { className: 'sh51-qa-bar-main' }, Sh51QaHeadline(ctrl, true)),
+            Sh51QaToggle(ctrl, true)),
+          ctrl.error ? Sh51QaCompactError(ctrl) : null,
+          ctrl.noTarget ? Sh51QaEntryButtons(ctrl, true) : null,
+          ctrl.view && ctrl.archived ? Sh51QaEntryButtons(ctrl, true) : null,
+          ctrl.view && ctrl.target && !ctrl.hasItems ? Sh51QaEntryButtons(ctrl, true) : null),
+        Sh51QaRenderDrawer(ctrl));
     }
     function Sh51QaRenderPanel(ctrl) {
-      const { lang, L } = ctrl;
-      const readAt = ctrl.view && ctrl.view.checkedAt ? Sh51QaFormatTime(Date.parse(ctrl.view.checkedAt)) : '';
-      return h('section', { className: 'sh51-card sh51-qa sh51-qa--panel', 'aria-labelledby': `${ctrl.domId}-title` },
-        h('style', null, SH51_QA_STYLE),
-        h('div', { className: 'sh51-qa-head' },
-          h('div', { className: 'sh51-qa-head-main' },
-            h('div', { className: 'sh51-qa-title-row' },
-              h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 17 })),
-              h('h3', { className: 'sh51-qa-title', id: `${ctrl.domId}-title` }, L('快速权限', 'Quick permissions')),
-              h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName)),
-            h('p', { className: 'sh51-qa-lead' }, L('单鱼、单操作；先预览差异，再由你确认写入。', 'One individual, one operation; preview the diff, then confirm the write yourself.'))),
-          h('div', { className: 'sh51-qa-head-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth, 'aria-busy': ctrl.loading ? 'true' : 'false' }, ctrl.loading ? L('读取中…', 'Loading…') : L('重新读取', 'Reload')),
-            Sh51QaToggle(ctrl, false))),
-        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
-        !ctrl.view && !ctrl.error && !ctrl.noTarget
-          ? h('div', { className: 'sh51-qa-body' }, Sh51QaLoadingRow(ctrl))
-          : null,
-        ctrl.error ? h('div', { className: 'sh51-qa-body' }, Sh51QaErrorNote(ctrl)) : null,
-        ctrl.noTarget
-          ? h('div', { className: 'sh51-qa-body' },
-            h(Sh51Note, { tone: 'info', icon: 'user' },
-              h('span', { className: 'sh51-qa-note-main' }, L('授权按稳定个体 ID 与已验证的通道绑定隔离；没有可靠查看对象时本页只读，不会猜测默认个体或通道。请先在总览/总控台选择查看对象。', 'Authorization is isolated by stable individual id and verified channel binding; without a reliable view this page is read-only and never guesses a default individual or channel. Choose a view in the overview/control centre first.'), Sh51QaEntryButtons(ctrl, false))))
-          : null,
-        ctrl.view && (ctrl.hasView || ctrl.archived) && ctrl.target
-          ? h('div', { className: 'sh51-qa-body' },
-            h('div', { className: 'sh51-qa-target' },
-              h('span', null, L('当前查看个体', 'Current individual'), '：'),
-              h('b', null, ctrl.targetName),
-              h('span', null, `· ${L('短 ID', 'short id')} ${ctrl.targetShort || '—'}`),
-              h('span', null, `· ${ctrl.archived ? L('已归档', 'archived') : L('有效', 'active')}`),
-              h('span', null, `· ${L('绑定通道', 'bound channel')}：${ctrl.targetChannelText || L('未绑定', 'none')}`)),
-            ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
-            ctrl.archived
-              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
-                h('span', { className: 'sh51-qa-note-main' }, L('该个体已归档：中心规则只能查看，不能写入；已打开的预览已作废。', 'This individual is archived: central rules are read-only and cannot be written; any open preview is void.'), Sh51QaEntryButtons(ctrl, false)))
+      const { L } = ctrl;
+      const titleId = `${ctrl.domId}-title`;
+      return h(React.Fragment, null,
+        h('section', { className: 'sh51-card sh51-qa sh51-qa--panel', 'aria-labelledby': titleId },
+          h('style', null, SH51_QA_STYLE),
+          h('div', { className: 'sh51-qa-head' },
+            h('div', { className: 'sh51-qa-head-main' },
+              h('div', { className: 'sh51-qa-title-row' },
+                h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 17 })),
+                h('h3', { className: 'sh51-qa-title', id: titleId }, L('快速权限', 'Quick permissions')),
+                h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName))),
+            h('div', { className: 'sh51-qa-head-actions' },
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
+              Sh51QaToggle(ctrl, false))),
+          h('div', { className: 'sh51-qa-body', style: { marginTop: 8 } },
+            !ctrl.view && !ctrl.error && !ctrl.noTarget ? Sh51QaLoadingRow(ctrl) : null,
+            ctrl.error ? Sh51QaCompactError(ctrl) : null,
+            ctrl.noTarget
+              ? h(Sh51Note, { tone: 'info', icon: 'user' },
+                h('span', { className: 'sh51-qa-note-main' }, L('需要先选择可靠的个体/查看对象；当前只读，不会猜测。', 'Choose a reliable individual/view first; this area is read-only and never guesses.'), Sh51QaEntryButtons(ctrl, false)))
               : null,
-            !ctrl.archived && !ctrl.hasItems
+            ctrl.view && ctrl.target && ctrl.archived
+              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
+                h('span', { className: 'sh51-qa-note-main' }, L('该个体已归档：中心规则只读，不能写入。', 'This individual is archived: central rules are read-only and cannot be written.'), Sh51QaEntryButtons(ctrl, false)))
+              : null,
+            ctrl.view && ctrl.target && !ctrl.archived && !ctrl.hasItems
               ? h(Sh51Note, { tone: 'info', icon: 'info' },
-                h('span', { className: 'sh51-qa-note-main' }, L('本模块没有中心可设置的规则项（例如 B/D/E/continuity，或当前目录没有对应操作）。这里不会写入任何规则；请使用模块自身的设置/授权（沿用模块授权）。', 'This module has no central rule items (for example B/D/E/continuity, or the catalog has no matching operation). Nothing is written here; use the module’s own settings/authorization (module authorization applies).'), Sh51QaEntryButtons(ctrl, false)))
+                h('span', { className: 'sh51-qa-note-main' }, L('本模块没有中心规则项；沿用模块授权。', 'This module has no central rule items; module authorization applies.'), Sh51QaEntryButtons(ctrl, false)))
               : null,
-            ctrl.hasItems ? Sh51QaSummaryLine(ctrl, false) : null,
-            ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null,
-            ctrl.editorOpen
-              ? h('div', { className: 'sh51-qa-extended' },
-            h(Sh51Note, { tone: 'info', icon: 'shield' },
-              h('span', { className: 'sh51-qa-note-main' },
-                L('层级分开：① 中心规则（本页，只约束心海 Agent/后台）；② 模块授权（H/J 等，仍须满足）；③ control.grants 等模块内条件与受众/用途；④ DSH 宿主审批。它们分别检查，中心规则不会绕过 ②③④；“继承/沿用模块授权”只是没有中心规则的显示来源，不代表允许或拒绝。', 'Separate layers: (1) central rules (this page; Soulheart Agent/background only); (2) module authorization (H/J etc.; still required); (3) module conditions such as control.grants, audience and purpose; (4) DSH Host approval. Each is checked separately and a central rule never bypasses 2–4; “inherit/module authorization applies” only means there is no central rule — it means neither allow nor deny.'))),
-            ctrl.pauseActive
-              ? h(Sh51Note, { tone: 'warn', icon: 'clock' },
-                h('span', { className: 'sh51-qa-note-main' }, L(`暂停层当前生效${ctrl.pauseGlobal ? '（全局）' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? '＋' : ''}${ctrl.pauseIndividual ? '（该个体）' : ''}：即使规则允许，Agent/后台活动仍会被暂停；本页不会解除暂停。`, `A pause layer is active${ctrl.pauseGlobal ? ' (global)' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? ' +' : ''}${ctrl.pauseIndividual ? ' (this individual)' : ''}: even an allowing rule cannot run Agent/background activity while paused; this page never resumes it.`)))
-              : null,
-            ctrl.hostNote || (ctrl.summary && ctrl.summary.hasHost)
-              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
-                h('span', { className: 'sh51-qa-note-main' }, ctrl.hostNote || L('DSH 的审批只有“每次询问/从不询问”；本插件不能减免或替代。即使长期允许，仍需 DSH 审批的操作会逐次询问。', 'DSH approval is only ask/never; this plugin cannot reduce or replace it. Even with a long-term allow, operations that need DSH approval still ask every time.')))
-              : null,
-            ctrl.hasItems
-              ? h('div', { className: 'sh51-qa-list-head' }, L('模块内操作', 'Operations in this module'), h('span', { className: 'sh51-qa-subtle' }, L(`${ctrl.items.length} 项${readAt ? ` · 读取于 ${readAt}` : ''}`, `${ctrl.items.length} item(s)${readAt ? ` · read at ${readAt}` : ''}`)))
-              : null,
-            ctrl.hasItems
-              ? h('ul', { className: 'sh51-qa-list' }, ...ctrl.items.map((item) => {
-                const mode = SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
-                return h('li', { className: 'sh51-qa-item', key: item.operation },
-                  h('div', { className: 'sh51-qa-item-row' },
-                    h('span', { className: 'sh51-qa-item-name' }, Sh51QaText(lang, item.label) || item.operation),
-                    h(Sh51Badge, { tone: mode === 'forbid' ? 'error' : (mode === 'ask' ? 'warn' : (mode ? 'brand' : 'outline')) }, mode ? Sh51QaSummaryModeLabel(mode, lang) : L('未配置', 'Not configured')),
-                    h('span', { className: 'sh51-qa-source' }, mode ? L(`来源：中心规则 · ${Sh51QaRuleScopeText(item, lang)}`, `Source: central rule · ${Sh51QaRuleScopeText(item, lang)}`) : L('继承：沿用模块授权（无中心规则）', 'Inherit: module authorization (no central rule)'))),
-                  h('div', { className: 'sh51-qa-item-meta' }, `${L('当前判定：', 'Current decision: ')}${Sh51QaDecisionText(item, lang)} · ${Sh51QaModuleStateText(item, lang)}`),
-                  h('div', { className: 'sh51-qa-item-meta' }, Sh51QaSupportText(item.support, lang)));
-              }))
-              : null)
-              : null)
-          : null);
+            ctrl.hasItems ? Sh51QaSummaryLine(ctrl, false) : null)),
+        Sh51QaRenderDrawer(ctrl));
     }
     function Sh51QaView(ctrl) {
       return ctrl.surface === 'card' ? Sh51QaRenderCard(ctrl) : Sh51QaRenderPanel(ctrl);
     }
-
     function Sh51CardPermission({ card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget }) {
       const ctrl = Sh51QaController({
         card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction,

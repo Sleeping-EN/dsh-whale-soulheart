@@ -191,8 +191,12 @@ test('W5 UI: technical codes, field mapping and raw ids live in .soulheart-advan
   const newFocusCalls = focusCalls.filter((index) => index >= controlCenterStart);
   assert.ok(newFocusCalls.length <= 40, `unexpected 5.1.0 focus calls: ${newFocusCalls.length}`);
   for (const index of newFocusCalls) {
-    const context = source.slice(Math.max(0, index - 900), index + 140);
-    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode/);
+    // R1's QuickAuth drawer wraps its trap in a helper; drawerRef sits just
+    // beyond the old 900-character window, so use a slightly wider one.
+    const context = source.slice(Math.max(0, index - 1300), index + 140);
+    // R1 adds explicit focus into the opened individual-management menu. Its
+    // effect is anchored by menuRef/menuOpen and still stays out of chat.
+    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode|menuRef|menuOpen|menuButtonRef|drawerRef/);
     assert.doesNotMatch(context, /chat-input|message-input|composer|send-button/i);
   }
   // Buttons are real buttons with visible-focus classes, and inputs are labelled with htmlFor/id.

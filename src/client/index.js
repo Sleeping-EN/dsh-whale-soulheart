@@ -17418,7 +17418,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ctx.effect(() => ctx.locale.register(NS, DICTIONARY), 'soulheart.locale');
         const t = ctx.locale.bind(NS);
 
-        function SoulheartPanel() {
+        function SoulheartPanel(slotProps) {
+          const useDocumentPortal = slotProps && typeof slotProps.useDocumentPortal === 'function' ? slotProps.useDocumentPortal : null;
           const active = useActiveLocale(ctx);
           const lang = typeof active === 'string' && active.toLowerCase().startsWith('zh') ? 'zh' : 'en';
           const [data, setData] = React.useState(null);
@@ -17567,6 +17568,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             t, lang, data, loading, error,
             onRefresh: refresh, onReloadDefault: reloadDefault, call,
             onSnapshot: applySnapshot, onActivateView: activateView,
+            useDocumentPortal,
           }));
         }
 
@@ -17594,6 +17596,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-root{height:100%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding-top:var(--dsh-frame-top-clearance,0px);background:var(--dsw-alias-bg-base,#f5f7fb);color:var(--dsw-alias-label-primary,#1f2a44);font-family:inherit;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
 .sh51-root *,.sh51-root *::before,.sh51-root *::after{box-sizing:border-box}
 .sh51-root button,.sh51-root input,.sh51-root select,.sh51-root textarea{font-family:inherit}
+.sh51-portal-surface{color:var(--sh51-text);font-family:inherit;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
+.sh51-portal-surface *,.sh51-portal-surface *::before,.sh51-portal-surface *::after{box-sizing:border-box}
+.sh51-portal-surface button,.sh51-portal-surface input,.sh51-portal-surface select,.sh51-portal-surface textarea{font-family:inherit}
 .sh51-shell{min-height:100%}
 .sh51-topbar{position:sticky;top:0;z-index:80;background:color-mix(in srgb,var(--sh51-bg) 88%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--sh51-border)}
 .sh51-topbar-inner{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3.2vw,36px);min-height:66px;display:flex;align-items:center;gap:18px}
@@ -17845,6 +17850,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h(Sh51Icon, { name: icon || (tone === 'error' || tone === 'warn' ? 'alert' : 'info'), size: 15 }),
         h('div', { style: { minWidth: 0, flex: 1 } }, children));
     }
+    /*
+     * R1 portal bridge. DSH passes `useDocumentPortal` as a standard Slot prop;
+     * the root stores the hook for the current mounted app. Overlays use this
+     * helper so they render into the application document body when available
+     * (avoiding card transforms / container containment), and fall back to the
+     * local fixed overlay in component tests or hosts without the hook.
+     */
+    let SH51_PORTAL_HOOK = null;
+    function Sh51PortalMount({ children }) {
+      const usePortal = SH51_PORTAL_HOOK;
+      const Portal = typeof usePortal === 'function' ? usePortal() : null;
+      return Portal ? h(Portal, null, h('div', { className: 'sh51-portal-surface' }, children)) : (children || null);
+    }
+
     function Sh51Modal({ open, title, subtitle = '', onClose = null, children, footer = null, width = 560, initialFocusRef = null }) {
       const titleId = React.useId();
       const panelRef = React.useRef(null);
@@ -17879,7 +17898,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         };
       }, [open]);
       if (!open) return null;
-      return h('div', {
+      return h(Sh51PortalMount, null, h('div', {
         className: 'sh51-modal-backdrop', onMouseDown: (event) => { if (event.target === event.currentTarget && typeof onClose === 'function') onClose(); },
       }, h('div', {
         className: 'sh51-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabIndex: -1,
@@ -17891,7 +17910,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           subtitle ? h('p', { className: 'sh51-modal-sub' }, subtitle) : null),
         typeof onClose === 'function' ? h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': '关闭 / Close', onClick: onClose }, h(Sh51Icon, { name: 'close', size: 17 })) : null),
       h('div', { className: 'sh51-modal-body' }, children),
-      footer ? h('div', { className: 'sh51-modal-foot' }, footer) : null));
+      footer ? h('div', { className: 'sh51-modal-foot' }, footer) : null)));
     }
     /* Soulheart 5.1.0 control centre — read-only data adaptation and shared definitions. */
     const SH51_VERSION_LABEL = typeof VERSION === 'string' ? VERSION : '5.1.0';
@@ -18134,85 +18153,112 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
     const SH51_HERO_STYLE = `
 .sh51-hero-wrap{container-type:inline-size;container-name:sh51-hero;min-width:0}
-.sh51-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:24px 26px 20px;border:1px solid var(--sh51-border);border-color:color-mix(in srgb,var(--sh51-brand) 16%,var(--sh51-border));color:var(--sh51-text);background:linear-gradient(115deg,var(--sh51-surface),var(--sh51-surface-2));background:linear-gradient(115deg,color-mix(in srgb,#7cc8ff 24%,var(--sh51-surface)),color-mix(in srgb,#8ea8ff 28%,var(--sh51-surface)) 48%,color-mix(in srgb,#b89cff 26%,var(--sh51-surface)));box-shadow:0 16px 44px color-mix(in srgb,var(--sh51-brand) 10%,transparent)}
+.sh51-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:18px 20px 16px;border:1px solid var(--sh51-border);border-color:color-mix(in srgb,var(--sh51-brand) 16%,var(--sh51-border));color:var(--sh51-text);background:linear-gradient(115deg,var(--sh51-surface),var(--sh51-surface-2));background:linear-gradient(115deg,color-mix(in srgb,#7cc8ff 24%,var(--sh51-surface)),color-mix(in srgb,#8ea8ff 28%,var(--sh51-surface)) 48%,color-mix(in srgb,#b89cff 26%,var(--sh51-surface)));box-shadow:0 16px 44px color-mix(in srgb,var(--sh51-brand) 10%,transparent)}
 .sh51-hero-waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;color:var(--sh51-surface)}
-.sh51-hero-alerts{position:relative;display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.sh51-hero-alerts{position:relative;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .sh51-hero-notice-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .sh51-hero-notice-x{appearance:none;border:0;background:transparent;color:inherit;opacity:.75;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .sh51-hero-notice-x:hover{opacity:1;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent)}
 .sh51-hero-notice-x:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
-.sh51-hero-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:22px;align-items:start}
-.sh51-hero-body--single{grid-template-columns:minmax(0,1fr)}
-.sh51-hero-main{display:flex;align-items:flex-start;gap:18px;min-width:0}
-.sh51-hero-avatar{appearance:none;position:relative;flex:none;width:112px;height:112px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-blue,#6c8ff5) 28%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 30%,var(--sh51-surface)));color:var(--sh51-text);display:flex;align-items:center;justify-content:center;overflow:visible;box-shadow:0 0 0 4px color-mix(in srgb,var(--sh51-surface) 78%,transparent),0 12px 30px color-mix(in srgb,var(--sh51-brand) 16%,transparent);font-size:38px;line-height:1;font-weight:700;cursor:pointer}
-.sh51-hero-avatar:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:5px}
+.sh51-hero-row{position:relative;display:flex;align-items:flex-start;gap:16px;min-width:0}
+.sh51-hero-main{min-width:0;flex:1 1 auto}
+.sh51-hero-aside{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;max-width:min(100%,420px);min-width:0}
+.sh51-hero-avatar{appearance:none;position:relative;flex:none;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--sh51-blue,#6c8ff5) 28%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 30%,var(--sh51-surface)));color:var(--sh51-text);display:flex;align-items:center;justify-content:center;overflow:visible;box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-surface) 78%,transparent),0 10px 24px color-mix(in srgb,var(--sh51-brand) 14%,transparent);font-size:32px;line-height:1;font-weight:700;cursor:pointer}
+.sh51-hero-avatar:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:4px}
 .sh51-hero-avatar:disabled{cursor:default;opacity:.72}
 .sh51-hero-avatar--static{cursor:default;box-shadow:none;background:color-mix(in srgb,var(--sh51-surface) 55%,transparent);border:1px dashed var(--sh51-border-strong);color:var(--sh51-muted);font-size:0}
 .sh51-hero-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .sh51-hero-avatar-glyph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;overflow:hidden;user-select:none}
-.sh51-hero-avatar-badge{position:absolute;right:-2px;bottom:2px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sh51-surface);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:0 2px 8px rgba(40,60,110,.12)}
-.sh51-hero-id{min-width:0;flex:1}
-.sh51-hero-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:20px}
+.sh51-hero-avatar-badge{position:absolute;right:-2px;bottom:1px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sh51-surface);color:var(--sh51-text);border:1px solid var(--sh51-border);box-shadow:0 2px 8px rgba(40,60,110,.12)}
+.sh51-hero-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:18px}
 .sh51-hero-kicker{display:inline-flex;align-items:center;gap:6px;font-size:11px;line-height:1.4;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh51-muted)}
 .sh51-hero-kicker--plain{letter-spacing:0;text-transform:none;font-size:11.5px}
-.sh51-hero-kicker-dot{width:7px;height:7px;border-radius:50%;background:var(--sh51-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-brand) 16%,transparent)}
-.sh51-hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;min-width:0}
-.sh51-hero-name{margin:0;font-size:clamp(24px,2.2vw,31px);line-height:1.14;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-kicker-dot{width:7px;height:7px;border-radius:50%;background:var(--sh51-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sh51-brand) 16%,transparent);flex:none}
+.sh51-hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;min-width:0}
+.sh51-hero-name{margin:0;font-size:clamp(24px,2.2vw,31px);line-height:1.14;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text);overflow-wrap:anywhere;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sh51-hero-name-edit{appearance:none;flex:none;width:30px;height:30px;border:1px solid transparent;border-radius:9px;background:color-mix(in srgb,var(--sh51-surface) 46%,transparent);color:var(--sh51-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .sh51-hero-name-edit:hover{background:color-mix(in srgb,var(--sh51-surface) 82%,transparent);color:var(--sh51-text);border-color:var(--sh51-border)}
 .sh51-hero-name-edit:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
-.sh51-hero-targetline{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.sh51-hero-metapill{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 46%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 56%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-muted);min-width:0}
-.sh51-hero-metapill svg{flex:none}
-.sh51-hero-metapill span{min-width:0;overflow-wrap:anywhere}
-.sh51-hero-targetnote{margin-top:9px}
-.sh51-hero-chats{margin-top:12px;min-width:0}
-.sh51-hero-chats-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;line-height:1.45;color:var(--sh51-muted)}
-.sh51-hero-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;min-width:0}
-.sh51-hero-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid color-mix(in srgb,var(--sh51-surface) 42%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);padding:4px 9px;font-size:11px;line-height:1.45;color:var(--sh51-text);min-width:0}
-.sh51-hero-chip svg{flex:none;color:var(--sh51-muted)}
-.sh51-hero-chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(48vw,230px)}
-.sh51-hero-chip-tag{flex:none;font-size:10px;font-weight:700;color:var(--sh51-text)}
-.sh51-hero-chip--current{border-color:color-mix(in srgb,var(--sh51-brand) 36%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-surface) 84%,var(--sh51-brand) 9%)}
-.sh51-hero-chip-more{font-size:10.5px;color:var(--sh51-muted);align-self:center}
-.sh51-hero-chips-note{margin:7px 0 0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.sh51-hero-actions .sh51-btn{background:color-mix(in srgb,var(--sh51-surface) 62%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));box-shadow:none;font-size:11.5px;padding:6px 10px;border-radius:9px}
+.sh51-hero-subline{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-subitem{min-width:0;overflow-wrap:anywhere}
+.sh51-hero-dot{flex:none;width:4px;height:4px;border-radius:50%;background:var(--sh51-muted);opacity:.55}
+.sh51-hero-statusline{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:12px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere;min-width:0}
+.sh51-hero-statusline svg{flex:none;margin-top:2px;color:var(--sh51-ok)}
+.sh51-hero-statusline strong{font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-warnline{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:5px 8px;border-radius:9px;border-left:2px solid var(--sh51-warn);background:color-mix(in srgb,var(--sh51-warn) 10%,var(--sh51-surface));font-size:11px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-warnline svg{flex:none;margin-top:2px;color:var(--sh51-warn)}
+.sh51-hero-mismatch{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--sh51-warn) 30%,var(--sh51-border));border-radius:12px;background:color-mix(in srgb,var(--sh51-surface) 80%,transparent);color:var(--sh51-text);min-width:0}
+.sh51-hero-mismatch--unbound{border-color:color-mix(in srgb,var(--sh51-border) 90%,var(--sh51-brand))}
+.sh51-hero-mismatch--unknown{border-color:color-mix(in srgb,var(--sh51-warn) 40%,var(--sh51-border))}
+.sh51-hero-mismatch-pair{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-hero-mismatch-side{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sh51-hero-mismatch-label{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-hero-mismatch-name{font-size:13px;line-height:1.4;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-mismatch-meta{font-size:10.5px;line-height:1.45;color:var(--sh51-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-mismatch-icon{flex:none;display:flex;align-items:center;padding:0 1px;color:var(--sh51-warn)}
+.sh51-hero-mismatch--unbound .sh51-hero-mismatch-icon{color:var(--sh51-muted)}
+.sh51-hero-mismatch-note{display:flex;align-items:flex-start;gap:6px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--sh51-border) 80%,transparent);font-size:11px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-mismatch-note svg{flex:none;margin-top:2px;color:var(--sh51-warn)}
+.sh51-hero-mismatch--unbound .sh51-hero-mismatch-note svg{color:var(--sh51-muted)}
+.sh51-hero-actiongroup{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:100%;min-width:0}
+.sh51-hero-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:100%}
+.sh51-hero-actions .sh51-btn{background:color-mix(in srgb,var(--sh51-surface) 62%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));box-shadow:none;font-size:11.5px;padding:6px 10px;border-radius:9px;white-space:nowrap}
 .sh51-hero-actions .sh51-btn:hover{background:color-mix(in srgb,var(--sh51-surface) 90%,transparent);border-color:var(--sh51-border-strong)}
-.sh51-hero-side{display:flex;flex-direction:column;gap:10px;min-width:0}
-.sh51-hero-sidecard{border:1px solid color-mix(in srgb,var(--sh51-surface) 38%,var(--sh51-border));border-radius:18px;background:color-mix(in srgb,var(--sh51-surface) 80%,transparent);padding:13px 14px;min-width:0;box-shadow:0 8px 26px color-mix(in srgb,var(--sh51-brand) 7%,transparent)}
-.sh51-hero-conv-head,.sh51-hero-wish-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.sh51-hero-conv-head .sh51-badge,.sh51-hero-wish-head .sh51-badge{margin-left:auto}
-.sh51-hero-conv-where{margin:7px 0 0;font-size:12px;line-height:1.5;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-conv-bound{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-conv-bound svg{flex:none;margin-top:2px;color:var(--sh51-muted)}
-.sh51-hero-compare{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:6px 8px;border-radius:10px;font-size:10.5px;line-height:1.5;background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent);color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-compare svg{flex:none;margin-top:1px}
-.sh51-hero-compare--ok{background:color-mix(in srgb,var(--sh51-ok) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-ok)}
-.sh51-hero-compare--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-warn)}
-.sh51-hero-compare--error{background:color-mix(in srgb,var(--sh51-error) 10%,var(--sh51-surface));color:var(--sh51-text);border-left:2px solid var(--sh51-error)}
-.sh51-hero-conv-note{margin:7px 0 0;font-size:10px;line-height:1.5;color:var(--sh51-muted)}
-.sh51-hero-wish-icon{width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-purple,#9b83ef) 15%,var(--sh51-surface));color:var(--sh51-purple,#9b83ef);flex:none}
-.sh51-hero-collapse{appearance:none;border:0;background:transparent;color:var(--sh51-muted);font:inherit;font-size:10.5px;line-height:1.4;padding:3px 5px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;flex:none}
-.sh51-hero-collapse:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-surface-2) 80%,transparent)}
-.sh51-hero-collapse:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
-.sh51-hero-wish-item{appearance:none;display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;margin-top:9px;padding:8px 9px;border:1px solid color-mix(in srgb,var(--sh51-brand) 20%,var(--sh51-border));border-radius:11px;background:color-mix(in srgb,var(--sh51-surface) 70%,transparent);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.5;cursor:pointer}
-.sh51-hero-wish-item:hover{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:color-mix(in srgb,var(--sh51-brand) 38%,var(--sh51-border))}
-.sh51-hero-wish-item:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
-.sh51-hero-wish-item-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.sh51-hero-wish-source{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.02em;color:var(--sh51-text);overflow-wrap:anywhere}
-.sh51-hero-wish-title{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sh51-hero-wish-item>svg{flex:none;margin-top:3px;color:var(--sh51-muted)}
-.sh51-hero-wish-state{margin:9px 0 0;font-size:11px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-hero-wish-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
-.sh51-hero-wish-foot .sh51-btn{padding:5px 9px;font-size:11px}
-.sh51-hero-wish-hint{font-size:10px;line-height:1.45;color:var(--sh51-muted);margin-left:auto}
-.sh51-hero-foot{position:relative;display:flex;align-items:flex-start;gap:7px;margin-top:14px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
-.sh51-hero-foot svg{flex:none;margin-top:2px}
+.sh51-hero-actions .sh51-btn[aria-expanded="true"]{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:color-mix(in srgb,var(--sh51-brand) 32%,var(--sh51-border));color:var(--sh51-text)}
+.sh51-hero-menu-toggle .sh51-hero-chevron{transition:transform .15s ease}
+.sh51-hero-menu-toggle[aria-expanded="true"] .sh51-hero-chevron{transform:rotate(180deg)}
+.sh51-hero-menu{display:flex;flex-direction:column;gap:3px;min-width:216px;max-width:100%;padding:5px;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-surface);box-shadow:var(--sh51-shadow);box-sizing:border-box}
+.sh51-hero-menu-item{appearance:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--sh51-text);font:inherit;font-size:12px;line-height:1.5;padding:7px 8px;cursor:pointer;min-width:0}
+.sh51-hero-menu-item:hover{background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-hero-menu-item:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:-2px}
+.sh51-hero-menu-item svg{flex:none;color:var(--sh51-muted)}
+.sh51-hero-menu-main{min-width:0;flex:1;overflow-wrap:anywhere}
+.sh51-hero-menu-note{flex:none;font-size:10px;line-height:1.4;color:var(--sh51-muted);white-space:nowrap}
+.sh51-hero-pending{appearance:none;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;border:1px solid color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border));border-radius:999px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.4;padding:4px 9px;text-align:left;min-width:0;cursor:pointer;overflow:hidden}
+.sh51-hero-pending:hover{background:color-mix(in srgb,var(--sh51-surface) 92%,transparent);border-color:var(--sh51-border-strong)}
+.sh51-hero-pending:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-pending--static{cursor:default}
+.sh51-hero-pending--static:hover{background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);border-color:color-mix(in srgb,var(--sh51-surface) 40%,var(--sh51-border))}
+.sh51-hero-pending>svg{flex:none;color:var(--sh51-muted)}
+.sh51-hero-pending-label{flex:none;font-weight:700;white-space:nowrap}
+.sh51-hero-pending-count{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-brand) 11%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-brand) 26%,var(--sh51-border));color:var(--sh51-text);font-size:10px;font-weight:700;line-height:1}
+.sh51-hero-pending-count--warn{background:color-mix(in srgb,var(--sh51-warn) 13%,var(--sh51-surface));border-color:color-mix(in srgb,var(--sh51-warn) 34%,var(--sh51-border))}
+.sh51-hero-pending-item{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sh51-muted)}
+.sh51-hero-pending-sep{flex:none;color:var(--sh51-muted);opacity:.6}
+.sh51-hero-emptyactions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sh51-hero-modal{min-width:0;font-family:inherit;color:var(--sh51-text);font-size:12.5px;line-height:1.6}
+.sh51-hero-ctx{display:flex;flex-direction:column;gap:7px;border:1px solid var(--sh51-border);border-radius:14px;padding:10px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface)),color-mix(in srgb,var(--sh51-purple,#9b83ef) 6%,var(--sh51-surface)));min-width:0}
+.sh51-hero-ctx-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh51-hero-ctx-head .sh51-badge{margin-left:auto}
+.sh51-hero-ctx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;min-width:0}
+.sh51-hero-ctx-cell{min-width:0;display:flex;flex-direction:column;gap:1px}
+.sh51-hero-ctx-label{font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-hero-ctx-name{font-size:13px;line-height:1.45;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-ctx-sub{font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh51-hero-ctx-note{font-size:11px;line-height:1.5;color:var(--sh51-text);padding-top:6px;border-top:1px dashed var(--sh51-border);overflow-wrap:anywhere}
+.sh51-hero-ctx-note--warn{border-top-color:color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border))}
+.sh51-hero-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--sh51-border);padding-bottom:6px}
+.sh51-hero-tab{appearance:none;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--sh51-muted);font:inherit;font-size:12.5px;line-height:1.4;font-weight:600;padding:6px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sh51-hero-tab:hover{color:var(--sh51-text);background:color-mix(in srgb,var(--sh51-surface-2) 70%,transparent)}
+.sh51-hero-tab[aria-selected="true"]{color:var(--sh51-text);background:var(--sh51-surface);border-color:var(--sh51-border);box-shadow:0 1px 2px rgba(35,55,100,.05)}
+.sh51-hero-tab:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-hero-tabpanel{min-width:0}
+.sh51-hero-bindsummary{border:1px solid var(--sh51-border);border-radius:12px;padding:9px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent)}
+.sh51-hero-bindsummary-title{margin:0 0 5px;font-size:12px;font-weight:600;line-height:1.5;color:var(--sh51-text)}
+.sh51-hero-bindsummary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.sh51-hero-bindsummary-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0;font-size:12px;line-height:1.55}
+.sh51-hero-bindsummary-owner{font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-session{color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-ws{color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-hero-bindsummary-sep{color:var(--sh51-muted);opacity:.6}
+.sh51-hero-bindsummary-note{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--sh51-muted)}
 .sh51-hero-legacy{font-size:12.5px;line-height:1.6;color:var(--sh51-text);--sh-font-page:1.75rem;--sh-font-section:1.375rem;--sh-font-title:1.125rem;--sh-font-body:.9375rem;--sh-font-help:.8125rem;--sh-control-border:var(--sh51-border-strong)}
 .sh51-hero-legacy .soulheart-actions>input,.sh51-hero-legacy .soulheart-actions>select{min-height:34px;max-width:100%;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-bg);color:var(--sh51-text);font:inherit;font-size:12px;padding:6px 9px}
 .sh51-hero-legacy .soulheart-actions>input:focus-visible,.sh51-hero-legacy .soulheart-actions>select:focus-visible,.sh51-hero-legacy .soulheart-view-field input:focus-visible,.sh51-hero-legacy .soulheart-view-field select:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:1px}
+.sh51-hero-legacy .soulheart-view-manager{margin-top:0;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--sh51-surface-2) 55%,transparent)}
+.sh51-hero-legacy .soulheart-view-manager>.soulheart-view-row-head{display:none}
+.sh51-hero-legacy #soulheart-417-individuals,.sh51-hero-legacy #soulheart-418-lifecycle{margin-top:0!important;padding:12px 14px}
+.sh51-hero-legacy #soulheart-417-individuals>h3:first-child,.sh51-hero-legacy #soulheart-417-individuals>p.soulheart-source-copy:first-of-type,.sh51-hero-legacy #soulheart-418-lifecycle>h3:first-child,.sh51-hero-legacy #soulheart-418-lifecycle>p.soulheart-source-copy:first-of-type{display:none}
 .sh51-hero-dialog-lead{margin:0 0 10px;font-size:12px;line-height:1.6;color:var(--sh51-muted)}
 .sh51-hero-viewlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
 .sh51-hero-viewitem{appearance:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--sh51-border);border-radius:13px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;padding:10px 11px;cursor:pointer}
@@ -18240,12 +18286,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-hero-resetrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:9px;border-top:1px solid var(--sh51-border)}
 .sh51-hero-resetrow .sh51-small{flex:1;min-width:140px}
 .sh51-hero-warnnote{margin-bottom:10px}
-@container sh51-hero (max-width:840px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
-@container sh51-hero (max-width:560px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
-@container sh51-hero (max-width:400px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}.sh51-hero-chip-label{max-width:min(70vw,230px)}}
-@media (max-width:900px){.sh51-hero-body{grid-template-columns:minmax(0,1fr)}.sh51-hero-side{flex-direction:row;flex-wrap:wrap}.sh51-hero-sidecard{flex:1 1 260px}}
-@media (max-width:640px){.sh51-hero{padding:18px 16px 16px;border-radius:20px}.sh51-hero-main{gap:13px}.sh51-hero-avatar{width:76px;height:76px;font-size:28px}.sh51-hero-avatar-badge{width:25px;height:25px}.sh51-hero-name{font-size:23px}.sh51-hero-side{flex-direction:column}.sh51-hero-sidecard{flex:1 1 auto}.sh51-hero-actions .sh51-btn{flex:1 1 auto}}
-@media (max-width:420px){.sh51-hero-main{flex-direction:column}.sh51-hero-avatar{width:64px;height:64px;font-size:24px}.sh51-hero-name{font-size:21px}.sh51-hero-actions .sh51-btn{flex:1 1 100%;justify-content:flex-start}}
+@container sh51-hero (max-width:820px){.sh51-hero-row{flex-wrap:wrap}.sh51-hero-aside{flex-basis:100%;align-items:stretch;max-width:none}.sh51-hero-actiongroup{align-items:stretch}.sh51-hero-actions{justify-content:flex-start}.sh51-hero-pending{align-self:flex-start}}
+@container sh51-hero (max-width:560px){.sh51-hero{padding:14px 14px 12px;border-radius:20px}.sh51-hero-row{gap:11px}.sh51-hero-avatar{width:60px;height:60px;font-size:28px}.sh51-hero-avatar-badge{width:23px;height:23px}.sh51-hero-name{font-size:23px}.sh51-hero-menu{align-self:stretch;min-width:0}.sh51-hero-actions .sh51-btn{flex:1 1 auto}.sh51-hero-pending{align-self:stretch}.sh51-hero-pending-item{flex:1}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@container sh51-hero (max-width:400px){.sh51-hero-name{font-size:21px}.sh51-hero-avatar{width:52px;height:52px;font-size:24px}.sh51-hero-avatar-badge{width:21px;height:21px}.sh51-hero-row{gap:9px}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.sh51-hero-row{flex-wrap:wrap}.sh51-hero-aside{flex-basis:100%;align-items:stretch;max-width:none}.sh51-hero-actiongroup{align-items:stretch}.sh51-hero-actions{justify-content:flex-start}.sh51-hero-pending{align-self:flex-start}}
+@media (max-width:640px){.sh51-hero{padding:14px 14px 12px;border-radius:20px}.sh51-hero-row{gap:11px}.sh51-hero-avatar{width:60px;height:60px;font-size:28px}.sh51-hero-avatar-badge{width:23px;height:23px}.sh51-hero-name{font-size:23px}.sh51-hero-menu{align-self:stretch;min-width:0}.sh51-hero-actions .sh51-btn{flex:1 1 auto}.sh51-hero-pending{align-self:stretch}.sh51-hero-pending-item{flex:1}}
+@media (max-width:420px){.sh51-hero-name{font-size:21px}.sh51-hero-avatar{width:52px;height:52px;font-size:24px}.sh51-hero-avatar-badge{width:21px;height:21px}.sh51-hero-row{gap:9px}.sh51-hero-ctx-grid{grid-template-columns:minmax(0,1fr)}}
 `;
 
     function sh51HeroSanitize(value, max = 200) {
@@ -18378,6 +18424,28 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return lang === 'zh' ? '仅工作区（未绑定会话）' : 'Workspace only (no session)';
     }
 
+    function sh51HeroSessionDisplay(sessions, sessionId, stored, workspaceName, lang) {
+      const name = sh51HeroSessionName(sessions, sessionId, stored, lang);
+      if (typeof sessionId !== 'string' || !sessionId) return name;
+      const row = sh51HeroSessionRow(sessions, sessionId);
+      if (!row || row.nameConflict !== true || row.nameSource === 'short-id-fallback') return name;
+      const shortId = sessionId.length <= 6 ? sessionId : sessionId.slice(-6);
+      const workspace = workspaceName
+        || (typeof row.workspaceName === 'string' && row.workspaceName)
+        || (lang === 'zh' ? '未知工作区' : 'unknown workspace');
+      return lang === 'zh' ? `${name}（${workspace} · #${shortId}）` : `${name} (${workspace} · #${shortId})`;
+    }
+
+    // Duplicate session names get a short id suffix; the workspace is rendered beside it.
+    function sh51HeroSessionShortDisplay(sessions, sessionId, stored, lang) {
+      const name = sh51HeroSessionName(sessions, sessionId, stored, lang);
+      if (typeof sessionId !== 'string' || !sessionId) return name;
+      const row = sh51HeroSessionRow(sessions, sessionId);
+      if (!row || row.nameConflict !== true || row.nameSource === 'short-id-fallback') return name;
+      const shortId = sessionId.length <= 6 ? sessionId : sessionId.slice(-6);
+      return lang === 'zh' ? `${name}（#${shortId}）` : `${name} (#${shortId})`;
+    }
+
     function sh51HeroPendingEntry(item, lang) {
       if (!item || typeof item !== 'object') return null;
       const text = (value) => {
@@ -18476,7 +18544,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const renameHelpId = `${uid}-rename-help`;
       const renameFormId = `${uid}-rename-form`;
       const avatarInputId = `${uid}-avatar-file`;
-      const pendingBodyId = `${uid}-pending-body`;
+      const menuId = `${uid}-manage-menu`;
 
       const [sessions, setSessions] = React.useState({ byId: new Map(), status: 'idle', total: null, checkedAt: null, error: '' });
       const [dialog, setDialog] = React.useState(null);
@@ -18495,11 +18563,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [actionError, setActionError] = React.useState('');
       const [notice, setNotice] = React.useState('');
       const [avatarBrokenKey, setAvatarBrokenKey] = React.useState('');
-      const [pendingCollapsed, setPendingCollapsed] = React.useState(false);
+      const [menuOpen, setMenuOpen] = React.useState(false);
 
       const closeDialogRef = React.useRef(null);
       const renameInputRef = React.useRef(null);
       const avatarInputRef = React.useRef(null);
+      const menuRef = React.useRef(null);
+      const menuGroupRef = React.useRef(null);
+      const menuButtonRef = React.useRef(null);
+      const manageTabListRef = React.useRef(null);
       const callRef = React.useRef(call);
       callRef.current = call;
       const dataRef = React.useRef(data);
@@ -18522,6 +18594,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const renameOpRef = React.useRef(false);
       const avatarOpRef = React.useRef(false);
       const avatarSeqRef = React.useRef(0);
+      const writeInFlightRef = React.useRef(false);
 
       const dir0 = data && data.consoleDirectory ? data.consoleDirectory : null;
       const dirOk = Boolean(dir0 && dir0.ok === true);
@@ -18574,7 +18647,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         : [];
       const conversationChannel = conversationChannels.find((channel) => channel.status === 'active') || conversationChannels[0] || null;
       const conversationChannelActive = Boolean(conversationChannel && conversationChannel.status === 'active');
-      const conversationChannelKey = conversationChannelActive ? `${conversationChannel.workspaceId}|${conversationChannel.sessionId ?? ''}` : '';
       const conversationIndividual = conversationChannelActive
         ? (individuals.find((item) => item && item.individualId === conversationChannel.individualId) || null) : null;
       const conversationIndividualName = conversationChannelActive
@@ -18582,37 +18654,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           : (conversationChannel.individualId ? `#${String(conversationChannel.individualId).slice(-6)}` : ''))
         : '';
       const conversationRow = conversation ? sh51HeroSessionRow(sessions, conversation.sessionId) : null;
-      const conversationSessionName = conversation
-        ? (conversation.sessionId
-          ? sh51HeroSessionName(sessions, conversation.sessionId, conversation.sessionName || conversation.sessionLabel, lang)
-          : L('仅工作区（未绑定会话）', 'Workspace only (no session)'))
-        : '';
       const conversationWorkspaceName = conversation
         ? (conversation.workspaceName || (conversationRow && conversationRow.workspaceName) || conversation.workspaceId || L('未知工作区', 'Unknown workspace'))
         : '';
-      let scopeBadge = { tone: 'neutral', text: L('未提供', 'Not provided') };
-      if (scopeStatus) {
-        if (!conversation) scopeBadge = { tone: 'warn', text: L('未绑定', 'Not bound') };
-        else if (!conversation.valid || !conversation.workspaceValid) scopeBadge = { tone: 'warn', text: L('需处理', 'Needs attention') };
-        else scopeBadge = { tone: 'ok', text: L('绑定有效', 'Binding valid') };
-      }
       const viewedId = individual ? individual.individualId : (view && (view.fishId || view.individualId) ? (view.fishId || view.individualId) : '');
-      let compare = { tone: 'neutral', icon: 'info', text: L('Host 没有返回可信的当前对话绑定；无法确认当前对话。', 'The Host returned no trusted current-conversation binding, so it cannot be confirmed.') };
-      if (conversation) {
-        if (!conversation.sessionId) {
-          compare = { tone: 'neutral', icon: 'info', text: L('当前对话仅按工作区定位，没有会话可绑定到个体。', 'The current conversation is workspace-only; no session can bind to an individual.') };
-        } else if (!conversationChannelActive) {
-          compare = { tone: 'neutral', icon: 'info', text: conversationChannel
-            ? L('这个会话已解除绑定，当前没有绑定个体。', 'This session was unbound and is not bound to an individual now.')
-            : L('这个会话尚未绑定任何个体。', 'This session is not bound to any individual yet.') };
-        } else if (!viewedId) {
-          compare = { tone: 'neutral', icon: 'info', text: L('已绑定个体，但当前没有可对照的查看个体。', 'An individual is bound, but there is no viewed individual to compare.') };
-        } else if (viewedId === conversationChannel.individualId) {
-          compare = { tone: 'ok', icon: 'check', text: L('与正在查看的鱼是同一个体。', 'It is the same individual you are viewing.') };
-        } else {
-          compare = { tone: 'warn', icon: 'alert', text: L('绑定的不是正在查看的鱼；切换查看对象不会改变这里的绑定。', 'The bound individual differs from the one you are viewing; switching the view does not change this binding.') };
-        }
-      }
+      const conversationSessionDisplay = conversation
+        ? (conversation.sessionId
+          ? sh51HeroSessionDisplay(sessions, conversation.sessionId, conversation.sessionName || conversation.sessionLabel, conversationWorkspaceName, lang)
+          : L('仅工作区（未绑定会话）', 'Workspace only (no session)'))
+        : '';
+      const knownBoundName = conversationChannelActive
+        ? (conversationIndividualName || (conversationChannel.individualId ? `#${String(conversationChannel.individualId).slice(-6)}` : ''))
+        : '';
+      const scopeNeedsAttention = Boolean(scopeStatus && conversation && (!conversation.valid || !conversation.workspaceValid));
 
       React.useEffect(() => {
         let alive = true;
@@ -18655,6 +18709,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const register = registerGuardRef.current;
         if (typeof register !== 'function') return undefined;
         const guard = {
+          isSubmitting: () => Boolean(writeInFlightRef.current),
           isDirty: () => Boolean(draftRef.current && draftRef.current.dirty),
           saveAndLeave: () => handlersRef.current.saveAndLeave(),
           discard: () => handlersRef.current.discard(),
@@ -18664,6 +18719,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           try { register(null); } catch (err) { /* the root owns the guard slot */ }
         };
       }, [dirty]);
+
+      React.useEffect(() => {
+        if (!menuOpen) return undefined;
+        const menu = menuRef.current;
+        if (menu && typeof menu.querySelectorAll === 'function') {
+          const first = menu.querySelectorAll('button')[0];
+          if (first && typeof first.focus === 'function') { try { first.focus(); } catch (err) { /* focus is best-effort */ } }
+        }
+        function onPointerDown(event) {
+          const group = menuGroupRef.current;
+          if (group && typeof group.contains === 'function' && event && event.target && !group.contains(event.target)) setMenuOpen(false);
+        }
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('mousedown', onPointerDown);
+        return () => {
+          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('mousedown', onPointerDown);
+        };
+      }, [menuOpen]);
 
       async function safeRefresh() {
         const fn = refreshRef.current;
@@ -18770,7 +18842,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             await safeRefresh();
             return result;
           }
-          if (opts && opts.closeChrome && dialogRef.current && (dialogRef.current.type === 'chooser' || dialogRef.current.type === 'manager')) closeDialogNow();
+          if (opts && opts.closeChrome && dialogRef.current && (dialogRef.current.type === 'chooser' || dialogRef.current.type === 'manage')) closeDialogNow();
           setNotice(L(`正在查看「${labelForView(targetView)}」。`, `Now viewing “${labelForView(targetView)}”.`));
           return result || { ok: true };
         } finally {
@@ -18799,8 +18871,55 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setActionError('');
           setDiscardAsk(false);
           setResetArm(false);
+          setMenuOpen(false);
           setDialog(next);
         });
+      }
+
+      function focusMenuButton() {
+        const button = menuButtonRef.current;
+        if (button && typeof button.focus === 'function') { try { button.focus(); } catch (err) { /* focus is best-effort */ } }
+      }
+
+      function closeMenu(returnFocus) {
+        setMenuOpen(false);
+        if (returnFocus) focusMenuButton();
+      }
+
+      function onMenuKeyDown(event) {
+        if (!event) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+          closeMenu(true);
+          return;
+        }
+        const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+        if (keys.indexOf(event.key) === -1) return;
+        if (!menuOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+          event.preventDefault();
+          setMenuOpen(true);
+          return;
+        }
+        const menu = menuRef.current;
+        if (!menu || typeof menu.querySelectorAll !== 'function') return;
+        const items = Array.prototype.slice.call(menu.querySelectorAll('button'));
+        if (items.length === 0) return;
+        event.preventDefault();
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        let index = items.indexOf(active);
+        if (event.key === 'ArrowDown') index = index < 0 ? 0 : (index + 1) % items.length;
+        else if (event.key === 'ArrowUp') index = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+        else if (event.key === 'Home') index = 0;
+        else index = items.length - 1;
+        const target = items[index];
+        if (target && typeof target.focus === 'function') { try { target.focus(); } catch (err) { /* focus is best-effort */ } }
+      }
+
+      function openMenuTarget(tab, intent) {
+        focusMenuButton();
+        setMenuOpen(false);
+        openManage(tab, intent);
       }
 
       function openChooser() {
@@ -18808,20 +18927,13 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         openDialog({ type: 'chooser' });
       }
 
-      function openManager(section) {
+      function openManage(tab, intent) {
         if (!dirOk) return;
-        openDialog({ type: 'manager', section: section === 'add' ? 'add' : 'views' });
+        const nextTab = tab === 'bindings' || tab === 'lifecycle' ? tab : 'views';
+        openDialog({ type: 'manage', tab: nextTab, intent: intent === 'add' ? 'add' : 'manage' });
       }
 
-      function openChannels() {
-        if (!dirOk) return;
-        openDialog({ type: 'channels' });
-      }
-
-      function openLifecycle() {
-        if (!dirOk) return;
-        openDialog({ type: 'lifecycle' });
-      }
+      function openBindings() { openManage('bindings', 'manage'); }
 
       function openRename() {
         if (!dirOk || !individual) return;
@@ -18873,25 +18985,31 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return { ok: false };
         }
         renameOpRef.current = true;
+        writeInFlightRef.current = true;
         setRenameBusy(true);
         setRenameError('');
         try {
-          if (typeof callRef.current !== 'function') {
-            setRenameError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
-            return { ok: false };
-          }
-          const payload = { individualId: target.individualId, label: value || null };
-          if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
-          let result;
-          try { result = await callRef.current('console.setIndividualDisplay', payload); }
-          catch (err) {
-            await safeRefresh();
-            if (dialogRef.current && dialogRef.current.type === 'rename') {
-              setRenameError(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对名称后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the name before retrying.`));
-            }
-            return { ok: false };
-          }
-          if (!result || result.ok !== true) {
+    if (typeof callRef.current !== 'function') {
+      setRenameError(L('当前没有可用的 Host 连接；没有保存。', 'No Host connection is available; nothing was saved.'));
+      return { ok: false };
+    }
+    const payload = { individualId: target.individualId, label: value || null };
+    if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
+    let result;
+    try { result = await callRef.current('console.setIndividualDisplay', payload); }
+    catch (err) {
+      // The RPC has settled: submitting is over before the read-back refresh.
+      // Otherwise the root guard would reject this refresh as an in-flight
+      // navigation and the UI would keep showing the stale directory.
+      writeInFlightRef.current = false;
+      await safeRefresh();
+      if (dialogRef.current && dialogRef.current.type === 'rename') {
+        setRenameError(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对名称后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the name before retrying.`));
+      }
+      return { ok: false };
+    }
+    writeInFlightRef.current = false;
+    if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'rename-failed';
             if (code === 'stale-directory') {
               await safeRefresh();
@@ -18907,6 +19025,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return { ok: true };
         } finally {
           renameOpRef.current = false;
+          writeInFlightRef.current = false;
           setRenameBusy(false);
         }
       }
@@ -19026,23 +19145,26 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         }
         const seq = avatarSeqRef.current;
         avatarOpRef.current = true;
+        writeInFlightRef.current = true;
         setAvatarBusy(true);
         setAvatarError('');
         setAvatarWarn('');
         try {
           let result;
-          try {
-            result = await callRef.current('console.avatarApply', {
-              previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
-            });
-          } catch (err) {
-            if (avatarSeqRef.current === seq) {
-              await safeRefresh();
-              setAvatarWarn(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
-            }
-            return { ok: false };
-          }
-          if (avatarSeqRef.current !== seq) return { ok: false };
+    try {
+      result = await callRef.current('console.avatarApply', {
+        previewId: preview.previewId, confirmationToken: preview.confirmationToken, confirm: true,
+      });
+    } catch (err) {
+      writeInFlightRef.current = false;
+      if (avatarSeqRef.current === seq) {
+        await safeRefresh();
+        setAvatarWarn(L(`保存结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The save result is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+      }
+      return { ok: false };
+    }
+    writeInFlightRef.current = false;
+    if (avatarSeqRef.current !== seq) return { ok: false };
           if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'avatar-apply-failed';
             const staleList = ['preview-stale', 'preview-expired', 'preview-not-found', 'confirmation-token-invalid', 'stale-directory'];
@@ -19065,6 +19187,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return { ok: true };
         } finally {
           avatarOpRef.current = false;
+          writeInFlightRef.current = false;
           setAvatarBusy(false);
         }
       }
@@ -19080,20 +19203,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const latestDir = dataRef.current && dataRef.current.consoleDirectory && dataRef.current.consoleDirectory.ok === true
           ? dataRef.current.consoleDirectory : null;
         avatarOpRef.current = true;
+        writeInFlightRef.current = true;
         setAvatarBusy(true);
         setAvatarError('');
         setAvatarWarn('');
         try {
           const payload = { individualId: d.individualId };
           if (latestDir && Number.isInteger(latestDir.directoryRevision)) payload.expectedDirectoryRevision = latestDir.directoryRevision;
-          let result;
-          try { result = await callRef.current('console.avatarReset', payload); }
-          catch (err) {
-            await safeRefresh();
-            setAvatarWarn(L(`恢复默认头像的结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The result of resetting the avatar is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
-            return;
-          }
-          if (!result || result.ok !== true) {
+    let result;
+    try { result = await callRef.current('console.avatarReset', payload); }
+    catch (err) {
+      writeInFlightRef.current = false;
+      await safeRefresh();
+      setAvatarWarn(L(`恢复默认头像的结果未知：${sh51HeroThrownText(err, langRef.current)}。已重新读取目录，请核对当前头像后再决定是否重试。`, `The result of resetting the avatar is unknown: ${sh51HeroThrownText(err, langRef.current)}. The directory was re-read; check the current avatar before retrying.`));
+      return;
+    }
+    writeInFlightRef.current = false;
+    if (!result || result.ok !== true) {
             const code = result && result.code ? result.code : 'avatar-reset-failed';
             if (code === 'stale-directory') {
               await safeRefresh();
@@ -19109,6 +19235,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setNotice(refreshed ? L('头像已恢复默认；已请求刷新面板。', 'Avatar reset to default; a panel refresh was requested.') : L('头像已恢复默认；但刷新请求失败，请手动刷新。', 'Avatar reset to default; the refresh request failed, refresh manually.'));
         } finally {
           avatarOpRef.current = false;
+          writeInFlightRef.current = false;
           setAvatarBusy(false);
         }
       }
@@ -19144,24 +19271,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const targetWorkspaceId = ts.workspaceId || (view && view.target ? view.target.workspaceId : '') || '';
       const targetSessionId = ts.sessionId !== undefined && ts.sessionId !== null ? ts.sessionId : (view && view.target ? view.target.sessionId : null);
       const targetWorkspace = ts.workspaceName || targetWorkspaceId || '';
-      const targetSession = targetSessionId
-        ? sh51HeroSessionName(sessions, targetSessionId, ts.sessionLabel || (view && view.target && view.target.sessionLabel) || '', lang)
-        : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
       const viewCustomLabel = sh51HeroViewCustomLabel(view);
       const viewName = view ? sh51HeroViewName(view, lang) : '';
       const viewRefText = view
         ? (viewCustomLabel ? `${viewCustomLabel} · #${view.number ?? '—'}` : viewName)
         : '';
       const avatarModel = individual ? sh51HeroAvatarModel(individual, avatarBrokenKey, lang, individualName) : null;
-      const boundChannels = individual
-        ? channels.filter((channel) => channel && channel.status === 'active' && channel.individualId === individual.individualId)
-        : [];
-      const orderedChannels = conversationChannelKey
-        ? [...boundChannels].sort((left, right) => Number(`${right.workspaceId}|${right.sessionId ?? ''}` === conversationChannelKey) - Number(`${left.workspaceId}|${left.sessionId ?? ''}` === conversationChannelKey))
-        : boundChannels;
-      const shownChannels = orderedChannels.slice(0, 6);
-      const hiddenChannelCount = Math.max(0, orderedChannels.length - shownChannels.length);
-      const boundCount = boundChannels.length;
+      const boundCount = individual
+        ? channels.filter((channel) => channel && channel.status === 'active' && channel.individualId === individual.individualId).length
+        : 0;
 
       const noViewReasonCode = (resolution && resolution.ok === false ? (resolution.reason || resolution.code || '') : '')
         || (dir0 && dir0.selection ? (dir0.selection.reason || (dir0.selection.status === 'empty' ? 'no-views' : 'choose-a-view')) : '')
@@ -19169,32 +19287,107 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const noViewTitle = viewsCount === 0
         ? L('还没有可查看的鱼', 'No fish to view yet')
         : L('请选择要查看的鱼', 'Choose a fish to view');
-      const noViewReason = sh51HeroReasonText(noViewReasonCode, lang);
+      const noViewReasonText = noViewReasonCode === 'no-views'
+        ? L('还没有可查看的总览；可在“管理 → 接入 / 新增”接入已有个体。', 'No overview to view yet; use “Manage → Connect / add” to connect an individual.')
+        : noViewReasonCode === 'choose-a-view'
+          ? L('请选择一个要查看的对象；不会自动跳到另一条鱼。', 'Choose an object to view; it will not jump to another fish automatically.')
+          : sh51HeroReasonText(noViewReasonCode, lang);
       const dirErrorCode = data && data.consoleDirectory && data.consoleDirectory.ok === false
         ? sh51HeroSanitize(data.consoleDirectory.code || data.consoleDirectory.message || '', 120) : '';
-      const scopeSummary = conversation
-        ? `${conversationWorkspaceName} · ${conversationSessionName}`
-        : '';
-      const conversationTarget = conversationChannelActive
-        ? (conversationIndividualName ? L(`绑定的个体：${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? '（已归档）' : ''}`, `Bound individual: ${conversationIndividualName}${conversationIndividual && conversationIndividual.status === 'archived' ? ' (archived)' : ''}`)
-          : L('已有一个个体绑定，但目录中没有它的记录', 'An individual is bound, but it has no record in the directory'))
-        : '';
-      const sessionDirectoryState = sessions.status === 'error'
-        ? L(`会话目录暂不可用（${sessions.error || 'unavailable'}）；已回退已存名称或短 ID。`, `The session directory is unavailable (${sessions.error || 'unavailable'}); stored names or short IDs are used.`)
-        : sessions.status === 'done'
-          ? L('会话名来自 Host 会话目录（本次只读取一次，不轮询）；缺失时回退已存名称或短 ID，不读取聊天正文。', 'Session names come from the Host session directory (read once, not polled); missing names fall back to stored names or short IDs, never message content.')
-          : sessions.status === 'loading'
-            ? L('正在补充会话显示名；缺失时先显示已存名称或短 ID。', 'Adding session display names; stored names or short IDs are shown meanwhile.')
-            : '';
+      const switchBusy = Boolean(switching);
 
       const renameTarget = dialog && dialog.type === 'rename'
         ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
       const avatarTarget = dialog && dialog.type === 'avatar'
         ? (individuals.find((item) => item && item.individualId === dialog.individualId) || null) : null;
+      /* R1 binding state: same -> one line; different / unbound / unknown -> both sides + consequence. */
+      let bindingKind = 'unknown';
+      let bindingConsequence = '';
+      let bindingLabel = L('未知', 'Unknown');
+      let bindingMeta = L('未取得可信绑定', 'No trusted binding');
+      let bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      if (!dirOk) {
+        bindingKind = 'unknown';
+        bindingLabel = L('未知', 'Unknown');
+        bindingMeta = L('目录不可用', 'Directory unavailable');
+        bindingConsequence = L('总览目录不可用，无法核对当前对话绑定的鱼；不会猜测。', 'The overview directory is unavailable, so the fish bound to this conversation cannot be checked; nothing is guessed.');
+      } else if (!scopeStatus || !conversation) {
+        bindingKind = 'unknown';
+        bindingLabel = L('未知', 'Unknown');
+        bindingMeta = L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = scopeStatus
+          ? L('Host 已返回作用域状态，但没有可信的已绑定工作区/会话；无法确认当前对话绑定的鱼，不会猜测。', 'The Host reported a scope state but no trusted bound workspace/session; the fish bound to this conversation cannot be confirmed and is not guessed.')
+          : L('Host 没有返回可信作用域绑定；无法确认当前对话绑定的鱼，不会猜测。', 'The Host returned no trusted scope binding; the fish bound to this conversation cannot be confirmed and is not guessed.');
+      } else if (scopeNeedsAttention) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L('当前对话的作用域绑定需要处理（工作区或会话未通过 Host 核实）；核对前无法确认它实际绑定的鱼。', 'The scope binding for this conversation needs attention (its workspace or session was not verified by the Host); the fish it actually binds cannot be confirmed until this is resolved.');
+        bindingBadge = { tone: 'warn', text: L('需处理', 'Needs attention') };
+      } else if (!conversation.sessionId) {
+        bindingKind = 'unbound';
+        bindingLabel = L('未绑定', 'Not bound');
+        bindingMeta = L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+        bindingConsequence = L('当前对话只按工作区定位，没有会话可以绑定个体；不会自动绑定或猜测。', 'The current conversation is located by workspace only and has no session that can bind an individual; nothing is bound or guessed automatically.');
+        bindingBadge = { tone: 'neutral', text: L('未绑定', 'Not bound') };
+      } else if (!conversationChannelActive) {
+        bindingKind = 'unbound';
+        bindingLabel = L('未绑定', 'Not bound');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = conversationChannel
+          ? L('当前对话已解除绑定；不会自动恢复。如需重新绑定，请用“绑定”并完成原有确认流程。', 'This conversation was unbound; it is not restored automatically. To bind it again, use “Bind” and the original confirmation flow.')
+          : L('当前对话尚未绑定个体；不会自动绑定。如需绑定，请用“绑定”并完成原有确认流程。', 'This conversation is not bound to an individual yet and is not bound automatically. To bind it, use “Bind” and the original confirmation flow.');
+        bindingBadge = { tone: 'neutral', text: L('未绑定', 'Not bound') };
+      } else if (!viewedId || !targetVerified || !individual) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L(`当前对话绑定的是「${knownBoundName || '未知个体'}」；但正在查看的对象未通过核实或尚未选择，无法确认两者是否一致。`, `This conversation is bound to “${knownBoundName || 'unknown individual'}”, but the viewed object is not verified or not chosen, so consistency cannot be confirmed.`);
+        bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      } else if (!conversationIndividual) {
+        bindingKind = 'unknown';
+        bindingLabel = knownBoundName || L('未知', 'Unknown');
+        bindingMeta = conversationSessionDisplay || L('未取得可信绑定', 'No trusted binding');
+        bindingConsequence = L('当前对话指向的个体不在当前目录中，无法核实身份；不会猜测或自动改绑。', 'The individual this conversation points to is not in the current directory, so identity cannot be verified; nothing is guessed or rebound automatically.');
+        bindingBadge = { tone: 'warn', text: L('未知', 'Unknown') };
+      } else if (viewedId === conversationChannel.individualId) {
+        bindingKind = 'same';
+        bindingLabel = individualName || knownBoundName;
+        bindingMeta = conversationSessionDisplay || L('未命名对话', 'Unnamed conversation');
+        bindingConsequence = '';
+        bindingBadge = { tone: 'ok', text: L('一致', 'Matches') };
+      } else {
+        bindingKind = 'different';
+        bindingLabel = knownBoundName;
+        bindingMeta = conversationSessionDisplay || L('未命名对话', 'Unnamed conversation');
+        bindingConsequence = L(`当前对话实际使用「${knownBoundName}」的显示与个体配置；改名、头像只作用于正在查看的「${individualName}」。切换查看不会改变对话绑定。`, `This conversation actually uses the display and individual settings of “${knownBoundName}”; renaming and avatars apply only to the viewed “${individualName}”. Switching the view does not change this conversation binding.`);
+        bindingBadge = { tone: 'warn', text: L('不一致', 'Different') };
+      }
+      const viewedLabel = individualName || (view ? viewName : '') || (dirOk ? L('未选择', 'Not chosen') : L('未知', 'Unknown'));
+      const viewedMeta = !dirOk
+        ? L('目录不可用', 'Directory unavailable')
+        : (view
+          ? (targetVerified
+            ? `${targetWorkspace || L('工作区未提供', 'workspace not provided')} · ${viewRefText}`
+            : L('目标未核实', 'Target unverified'))
+          : L('尚未选择查看对象', 'No viewed object chosen'));
+
+      const dialogTarget = dialog && dialog.type === 'rename' ? renameTarget : (dialog && dialog.type === 'avatar' ? avatarTarget : null);
+      const dialogTargetBase = dialogTarget
+        ? (typeof dialogTarget.label === 'string' && dialogTarget.label.trim() ? dialogTarget.label.trim() : L('未命名个体', 'Unnamed individual'))
+        : '';
+      const dialogTargetLabel = dialogTarget
+        ? `${dialogTargetBase} · #${String(dialogTarget.individualId).slice(-6)}`
+        : L('（已不在目录中）', '(no longer in the directory)');
+      const dialogBindingWarn = bindingKind === 'different' && knownBoundName
+        ? (lang === 'zh'
+          ? ` 当前对话绑定的是「${knownBoundName}」，这里不会修改它或对话绑定。`
+          : ` This conversation is bound to “${knownBoundName}”; nothing here modifies it or the conversation binding.`)
+        : '';
       const dialogLead = dialog && dialog.type === 'rename'
-        ? L(`当前个体：${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '（已不在目录中）'}。名称写入真实个体显示设置；同名的其他个体会用短 ID 区分。`, `Current individual: ${renameTarget ? sh51IndividualName(renameTarget, lang, individuals) : '(no longer in the directory)'}. The name is written to the real individual display settings; duplicates are distinguished by short ID.`)
+        ? L(`只作用于正在查看的鱼：${dialogTargetLabel}。名称写入真实个体显示设置；同名的其他个体会用短 ID 区分。${dialogBindingWarn}`, `Applies only to the viewed fish: ${dialogTargetLabel}. The name is written to the real individual display settings; duplicates are distinguished by short ID.${dialogBindingWarn}`)
         : dialog && dialog.type === 'avatar'
-          ? L(`当前个体：${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '（已不在目录中）'}。仅支持 PNG / JPEG / WebP，文件不超过 96 KiB；预览确认后才保存到本地，不上传。`, `Current individual: ${avatarTarget ? sh51IndividualName(avatarTarget, lang, individuals) : '(no longer in the directory)'}. PNG / JPEG / WebP only, up to 96 KiB; it is saved locally only after preview confirmation, never uploaded.`)
+          ? L(`只作用于正在查看的鱼：${dialogTargetLabel}。仅支持 PNG / JPEG / WebP，文件不超过 96 KiB；预览确认后才保存到本地，不上传。${dialogBindingWarn}`, `Applies only to the viewed fish: ${dialogTargetLabel}. PNG / JPEG / WebP only, up to 96 KiB; it is saved locally only after preview confirmation, never uploaded.${dialogBindingWarn}`)
           : '';
       const renameValueTrim = renameValue.trim();
       const renameDupCount = renameValueTrim && renameTarget
@@ -19209,14 +19402,54 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ? `${avatarPick.name || L('（未命名文件）', '(unnamed file)')}${typeof avatarPick.size === 'number' && avatarPick.size >= 0 ? ` · ${(avatarPick.size / 1024).toFixed(1)} KiB` : ''}`
         : '';
       const avatarPickPending = Boolean(avatarPick && avatarPick.dataUrl && !avatarPreview && !avatarBusy);
-      const canOpenManager = dirOk;
-      const switchBusy = Boolean(switching);
+
+      const manageTabs = [
+        { id: 'views', label: L('总览', 'Views'), icon: 'grid' },
+        { id: 'bindings', label: L('对话绑定', 'Bindings'), icon: 'link' },
+        { id: 'lifecycle', label: L('个体管理', 'Lifecycle'), icon: 'archive' },
+      ];
+      const manageTab = dialog && dialog.type === 'manage' && manageTabs.some((tab) => tab.id === dialog.tab) ? dialog.tab : 'views';
+      const manageIntent = dialog && dialog.type === 'manage' && dialog.intent === 'add' ? 'add' : 'manage';
+      const manageTabNotes = {
+        views: L('总览写入只影响查看与布局：移除视图不删除鱼、资料或授权，也不停止任务；接入、隐藏、重绑、移除与布局复制仍走下方原有预览/确认。', 'Overview writes only affect viewing and layout: removing a view deletes no fish, data or grant and stops no task; connect, hide, rebind, remove and layout copy keep their original previews/confirmations below.'),
+        bindings: L('绑定只改会话显示的鱼与个体配置；解除绑定 = 只解除该会话与个体的绑定，不删除聊天记录、历史、视图或授权，也不停止任务。', 'A binding only changes the fish a conversation shows and its individual settings; unbinding = removing only that conversation-individual binding. It deletes no chat history, records, views or grants and stops no task.'),
+        lifecycle: L('归档 = 保留数据与历史、阻止新活动；恢复 = 只恢复记录与配置，不自动恢复授权/任务；永久删除 = 只处理归属唯一、可验证的空记录，不可由本插件撤销。', 'Archive = keeps data and history and blocks new activity; restore = restores only the record and settings, never authorizations/tasks automatically; permanent delete = only empty, verifiably attributable records, and cannot be undone by this plugin.'),
+      };
 
       const modalOnClose = () => {
         const closer = closeDialogRef.current;
         if (typeof closer === 'function') closer();
       };
       closeDialogRef.current = requestCloseDialog;
+
+      function changeManageTab(tabId) {
+        const current = dialogRef.current;
+        if (!current || current.type !== 'manage') return;
+        if (!manageTabs.some((tab) => tab.id === tabId)) return;
+        setActionError('');
+        setDialog({ ...current, tab: tabId });
+      }
+
+      function onManageTabKeyDown(event, index) {
+        if (!event) return;
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (keys.indexOf(event.key) === -1) return;
+        event.preventDefault();
+        let next = index;
+        if (event.key === 'ArrowLeft') next = (index - 1 + manageTabs.length) % manageTabs.length;
+        else if (event.key === 'ArrowRight') next = (index + 1) % manageTabs.length;
+        else if (event.key === 'Home') next = 0;
+        else next = manageTabs.length - 1;
+        const target = manageTabs[next];
+        if (!target) return;
+        changeManageTab(target.id);
+        const list = manageTabListRef.current;
+        if (list && typeof list.querySelectorAll === 'function') {
+          const buttons = list.querySelectorAll('button');
+          const focusTarget = buttons[next];
+          if (focusTarget && typeof focusTarget.focus === 'function') { try { focusTarget.focus(); } catch (err) { /* focus is best-effort */ } }
+        }
+      }
 
       const waves = h('svg', {
         className: 'sh51-hero-waves', viewBox: '0 0 1100 240', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false',
@@ -19238,68 +19471,188 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h(Sh51Button, { size: 'sm', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: () => setDiscardAsk(false) }, L('继续编辑', 'Keep editing')),
             h(Sh51Button, { size: 'sm', variant: 'danger', disabled: kind === 'rename' ? renameBusy : avatarBusy, onClick: closeDialogNow }, L('放弃修改', 'Discard changes')))));
 
-      const renderPendingCard = () => {
-        if (typeof onOpenWishes !== 'function' && !pending) return null;
-        const body = [];
-        if (pendingModel.entry) {
-          body.push(h('button', {
-            key: 'item', type: 'button', className: 'sh51-hero-wish-item',
-            disabled: typeof onOpenWishes !== 'function',
-            onClick: openWishes, title: L('打开许愿箱查看待办来源与处理入口', 'Open the wish box for the pending source and handling entry'),
+      const renderManageMenu = () => {
+        if (!dirOk || !menuOpen) return null;
+        const entries = [
+          { key: 'add', label: L('接入 / 新增', 'Connect / add'), icon: 'plus', tab: 'views', intent: 'add' },
+          { key: 'views', label: L('管理总览', 'Manage views'), icon: 'grid', tab: 'views', intent: 'manage' },
+          { key: 'lifecycle', label: L('个体管理', 'Lifecycle'), icon: 'archive', tab: 'lifecycle', intent: 'manage' },
+        ];
+        return h('div', { ref: menuRef, id: menuId, className: 'sh51-hero-menu', role: 'menu', 'aria-label': L('管理菜单', 'Management menu'), onKeyDown: onMenuKeyDown },
+          ...entries.map((entry) => h('button', {
+            key: entry.key, type: 'button', role: 'menuitem', className: 'sh51-hero-menu-item',
+            onClick: () => openMenuTarget(entry.tab, entry.intent),
           },
-          h('span', { className: 'sh51-hero-wish-item-main' },
-            pendingModel.entry.source ? h('span', { className: 'sh51-hero-wish-source' }, pendingModel.entry.source) : null,
-            h('span', { className: 'sh51-hero-wish-title' }, pendingModel.entry.title)),
-          h(Sh51Icon, { name: 'chevron-right', size: 15 })));
-        } else if (pendingModel.stateText) {
-          body.push(h('p', { key: 'state', className: 'sh51-hero-wish-state' }, pendingModel.stateText));
-        }
-        if (pendingModel.partial && pendingModel.entry) {
-          body.push(h('p', { key: 'partial', className: 'sh51-hero-wish-state' }, L(`部分来源读取失败（${pendingModel.unknownSourceCount} 个来源未读取），待办数量可能不完整。`, `Some sources failed (${pendingModel.unknownSourceCount} unread); the pending count may be incomplete.`)));
-        }
-        body.push(h('div', { key: 'foot', className: 'sh51-hero-wish-foot' },
-          typeof onOpenWishes === 'function'
-            ? h(Sh51Button, { size: 'sm', icon: 'wishes', onClick: openWishes }, L('打开许愿箱', 'Open wish box'))
-            : null,
-          h('span', { className: 'sh51-hero-wish-hint' }, L('只展示一条；收起不会丢弃待办', 'Only one item is shown; collapsing keeps it'))));
-        return h('section', { className: 'sh51-hero-sidecard sh51-hero-wish', 'aria-label': L('待办与许愿', 'Pending items and wishes') },
-          h('div', { className: 'sh51-hero-wish-head' },
-            h('span', { className: 'sh51-hero-wish-icon' }, h(Sh51Icon, { name: 'wishes', size: 16 })),
-            h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, L('待办与许愿', 'Pending & wishes')),
-            h(Sh51Badge, { tone: pendingModel.tone, 'aria-label': L(`待办数量：${pendingModel.label}`, `Pending count: ${pendingModel.label}`) }, pendingModel.label),
-            h('button', {
-              type: 'button', className: 'sh51-hero-collapse', 'aria-expanded': !pendingCollapsed, 'aria-controls': pendingBodyId,
-              onClick: () => setPendingCollapsed((value) => !value),
-            }, pendingCollapsed ? L('展开', 'Show') : L('收起', 'Hide'))),
-          h('div', { id: pendingBodyId }, pendingCollapsed ? null : body));
+          h(Sh51Icon, { name: entry.icon, size: 15 }),
+          h('span', { className: 'sh51-hero-menu-main' }, entry.label))));
       };
 
-      const renderConversationCard = () => h('section', { className: 'sh51-hero-sidecard sh51-hero-conv', 'aria-label': L('当前对话绑定的鱼', 'Fish bound to this conversation') },
-        h('div', { className: 'sh51-hero-conv-head' },
-          h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('当前对话绑定的鱼', 'Fish bound to this conversation')),
-          conversation ? h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)
-            : h(Sh51Badge, { tone: scopeBadge.tone }, scopeBadge.text)),
-        conversation
-          ? h(React.Fragment, null,
-            h('p', { className: 'sh51-hero-conv-where', title: `${conversation.workspaceId || ''}${conversation.sessionId ? ` / ${conversation.sessionId}` : ''}` }, scopeSummary),
-            conversationTarget
-              ? h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'user', size: 14 }), h('span', null, conversationTarget))
-              : h('div', { className: 'sh51-hero-conv-bound' }, h(Sh51Icon, { name: 'link', size: 14 }), h('span', null, conversation.sessionId ? L('这个会话当前没有绑定个体。', 'This session has no individual bound right now.') : L('仅工作区，没有会话可以绑定个体。', 'Workspace only; there is no session to bind an individual.'))),
-            h('div', { className: 'sh51-hero-compare' + (compare.tone === 'ok' ? ' sh51-hero-compare--ok' : compare.tone === 'warn' ? ' sh51-hero-compare--warn' : '') },
-              h(Sh51Icon, { name: compare.icon, size: 13 }), h('span', null, compare.text)),
-            conversationRow && conversationRow.availability ? h('p', { className: 'sh51-hero-conv-note' }, `${L('会话状态来源：Host 会话目录', 'Session state source: Host session directory')} · ${conversationRow.live ? L('在线', 'live') : conversationRow.persisted ? L('离线/已持久化', 'offline/persisted') : L('不可用', 'unavailable')}`) : null,
-            h('p', { className: 'sh51-hero-conv-note' }, L('这里读取 Host 的可信作用域绑定（当前对话）；它与上方“正在查看的鱼”是两件事。', 'This reads the Host trusted scope binding (the current conversation); it is separate from the “fish being viewed” above.')))
-          : h('p', { className: 'sh51-hero-conv-note' }, scopeStatus
-            ? L('Host 已返回作用域状态，但没有可信的已绑定的工作区/会话；不猜测当前对话。', 'The Host reported a scope state but no trusted bound workspace/session; the current conversation is not guessed.')
-            : L('Host 没有返回可信作用域绑定；无法确认当前对话绑定的鱼，不猜测。', 'The Host returned no trusted scope binding; the fish bound to this conversation cannot be confirmed and is not guessed.')));
+      const renderPendingLine = () => {
+        if (typeof onOpenWishes !== 'function' && !pending) return null;
+        let detail = '';
+        if (pendingModel.entry) {
+          detail = `${pendingModel.entry.source ? `${pendingModel.entry.source} · ` : ''}${pendingModel.entry.title}`;
+          if (pendingModel.partial) detail += L(' · 部分来源未读取', ' · some sources unread');
+        } else if (pendingModel.partial) {
+          detail = L(`${pendingModel.unknownSourceCount} 个来源未读取`, `${pendingModel.unknownSourceCount} source(s) unread`);
+        } else if (pendingModel.total === 0) {
+          detail = L('暂无待办', 'Nothing pending');
+        } else if (pendingModel.total !== null && pendingModel.total > 0) {
+          detail = L(`${pendingModel.total} 项，打开许愿箱查看`, `${pendingModel.total} item(s), open the wish box`);
+        } else if (pendingModel.loading) {
+          detail = '';
+        }
+        const title = pendingModel.entry ? detail : (pendingModel.stateText || detail);
+        const children = [
+          h(Sh51Icon, { key: 'icon', name: 'wishes', size: 14 }),
+          h('span', { key: 'label', className: 'sh51-hero-pending-label' }, L('待办', 'Pending')),
+          h('span', { key: 'count', className: 'sh51-hero-pending-count' + (pendingModel.tone === 'warn' ? ' sh51-hero-pending-count--warn' : ''), 'aria-label': L(`待办数量：${pendingModel.label}`, `Pending count: ${pendingModel.label}`) }, pendingModel.label),
+        ];
+        if (detail) {
+          children.push(h('span', { key: 'sep', className: 'sh51-hero-pending-sep', 'aria-hidden': 'true' }, '·'));
+          children.push(h('span', { key: 'item', className: 'sh51-hero-pending-item', title }, detail));
+        }
+        const aria = `${L('待办', 'Pending')} ${pendingModel.label}${detail ? ` · ${detail}` : ''}`;
+        return typeof onOpenWishes === 'function'
+          ? h('button', {
+            type: 'button', className: 'sh51-hero-pending', onClick: openWishes,
+            title: L('打开许愿箱查看待办来源与处理入口', 'Open the wish box for the pending source and handling entry'), 'aria-label': aria,
+          }, ...children)
+          : h('span', { className: 'sh51-hero-pending sh51-hero-pending--static', title, 'aria-label': aria }, ...children);
+      };
+
+      const renderAside = () => h('div', { className: 'sh51-hero-aside' },
+        h('div', {
+          className: 'sh51-hero-actiongroup', ref: menuGroupRef,
+          onBlur: (event) => {
+            const next = event && event.relatedTarget;
+            const group = menuGroupRef.current;
+            if (next && group && typeof group.contains === 'function' && !group.contains(next)) setMenuOpen(false);
+          },
+        },
+          h('div', { className: 'sh51-hero-actions', role: 'group', 'aria-label': L('切换、绑定与管理', 'Switch, bind and manage') },
+            dirOk ? h(Sh51Button, {
+              size: 'sm', icon: 'user', disabled: switchBusy, onClick: openChooser,
+              title: L('切换正在查看的鱼（不改对话绑定）', 'Switch the fish being viewed (does not change conversation binding)'),
+            }, L('切换查看', 'Switch view')) : null,
+            dirOk ? h(Sh51Button, {
+              size: 'sm', icon: 'link', disabled: switchBusy, onClick: openBindings,
+              title: L('绑定 / 解除绑定对话；均为原有预览或二次确认', 'Bind / unbind conversations; original preview or two-step confirmation'),
+            }, L('绑定', 'Bind')) : null,
+            dirOk ? h('button', {
+              type: 'button', ref: menuButtonRef, className: 'sh51-btn sh51-btn--sm sh51-hero-menu-toggle',
+              'aria-haspopup': 'menu', 'aria-expanded': menuOpen, 'aria-controls': menuOpen ? menuId : undefined,
+              disabled: switchBusy, onClick: () => setMenuOpen((open) => !open), onKeyDown: onMenuKeyDown,
+              title: L('接入 / 新增、管理总览、个体管理', 'Connect / add, manage views, individual lifecycle'),
+            },
+            h(Sh51Icon, { name: 'more', size: 16 }),
+            L('管理', 'Manage'),
+            h(Sh51Icon, { name: 'chevron-down', size: 13, className: 'sh51-hero-chevron' })) : null,
+            !dirOk && typeof onRefresh === 'function' ? h(Sh51Button, {
+              size: 'sm', icon: 'refresh',
+              onClick: () => { try { void onRefresh(); } catch (err) { /* the root reports refresh errors */ } },
+            }, L('重新读取', 'Reload')) : null,
+            !dirOk && typeof onOpenModule === 'function' ? h(Sh51Button, { size: 'sm', icon: 'grid', onClick: openConsolePage }, L('打开总控台', 'Open Control centre')) : null),
+          renderManageMenu()),
+        renderPendingLine());
+
+      const renderMismatch = () => {
+        const iconName = bindingKind === 'different' ? 'alert' : (bindingKind === 'unbound' ? 'link' : 'info');
+        const viewedTitle = viewedLabel;
+        const viewedMetaText = viewedMeta;
+        const conversationTitle = bindingLabel;
+        const conversationMetaText = bindingMeta;
+        return h('div', { className: `sh51-hero-mismatch sh51-hero-mismatch--${bindingKind}`, role: 'status', 'aria-live': 'polite' },
+          h('div', { className: 'sh51-hero-mismatch-pair' },
+            h('div', { className: 'sh51-hero-mismatch-side' },
+              h('span', { className: 'sh51-hero-mismatch-label' }, L('正在查看的鱼', 'Fish being viewed')),
+              h('span', { className: 'sh51-hero-mismatch-name', title: viewedTitle }, viewedTitle),
+              h('span', { className: 'sh51-hero-mismatch-meta', title: viewedMetaText }, viewedMetaText)),
+            h('span', { className: 'sh51-hero-mismatch-icon', 'aria-hidden': 'true' }, h(Sh51Icon, { name: iconName, size: 15 })),
+            h('div', { className: 'sh51-hero-mismatch-side' },
+              h('span', { className: 'sh51-hero-mismatch-label' }, L('当前对话绑定的鱼', 'Fish bound to this conversation')),
+              h('span', { className: 'sh51-hero-mismatch-name', title: conversationTitle }, conversationTitle),
+              h('span', { className: 'sh51-hero-mismatch-meta', title: conversationMetaText }, conversationMetaText))),
+          h('div', { className: 'sh51-hero-mismatch-note' },
+            h(Sh51Icon, { name: 'info', size: 13 }),
+            h('span', null, bindingConsequence)));
+      };
+
+      const renderAvatarNode = () => {
+        const hasAvatarButton = Boolean(individual);
+        return hasAvatarButton
+          ? h('button', {
+            type: 'button', className: 'sh51-hero-avatar', disabled: switchBusy,
+            'aria-label': L(`更换 ${individualName} 的头像`, `Change avatar for ${individualName}`), title: L('更换头像（真实预览与确认）', 'Change avatar (real preview & confirmation)'),
+            onClick: openAvatar,
+          },
+          avatarModel && avatarModel.kind === 'image'
+            ? h('img', { src: avatarModel.src, alt: '', draggable: false, onError: () => setAvatarBrokenKey(`${individual.individualId}|${avatarModel.src}`) })
+            : h('span', { className: 'sh51-hero-avatar-glyph', 'aria-hidden': 'true' }, avatarModel ? avatarModel.text : ''),
+          h('span', { className: 'sh51-hero-avatar-badge', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'camera', size: 14 })))
+          : h('div', { className: 'sh51-hero-avatar sh51-hero-avatar--static', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'user', size: 30 }));
+      };
+
+      const renderIdentity = () => {
+        const eyebrowBadges = [];
+        if (view) eyebrowBadges.push(h(Sh51Badge, { key: 'target', tone: targetVerified ? 'ok' : 'warn', icon: targetVerified ? 'check' : 'alert' }, targetVerified ? L('目标已核实', 'Target verified') : L('目标未核实', 'Target unverified')));
+        if (individual && individual.status === 'archived') eyebrowBadges.push(h(Sh51Badge, { key: 'archived', tone: 'warn' }, L('已归档', 'archived')));
+        const heading = dirOk
+          ? (individualName || (view ? viewName : noViewTitle))
+          : L('个体目录暂不可用', 'Individual directory unavailable');
+        const sublineParts = [];
+        if (!dirOk) {
+          sublineParts.push(L('这次读取没有返回可靠的总览目录。', 'This read returned no reliable overview directory.'));
+          if (dirErrorCode) sublineParts.push(L(`原因代码：${dirErrorCode}`, `Reason code: ${dirErrorCode}`));
+        } else if (view) {
+          sublineParts.push(`${L('工作区', 'Workspace')}${colon}${targetWorkspace || L('未提供', 'not provided')}`);
+          sublineParts.push(`${L('查看对象', 'View')}${colon}${viewRefText}`);
+          if (individual) sublineParts.push(L(`本鱼绑定 ${boundCount} 个对话`, `${boundCount} conversation(s) bound to this fish`));
+        } else {
+          sublineParts.push(noViewReasonText);
+        }
+        const sublineChildren = [];
+        sublineParts.forEach((part, index) => {
+          if (index > 0) sublineChildren.push(h('span', { key: `dot-${index}`, className: 'sh51-hero-dot', 'aria-hidden': 'true' }));
+          sublineChildren.push(h('span', { key: `part-${index}`, className: 'sh51-hero-subitem' }, part));
+        });
+        const warnlines = [];
+        if (view && !targetVerified) {
+          const reason = String(targetReason || targetReasonCode || L('原因未提供', 'no reason provided')).replace(/[。.;；]\s*$/u, '');
+          warnlines.push(h('div', { key: 'target', className: 'sh51-hero-warnline', role: 'status' },
+            h(Sh51Icon, { name: 'alert', size: 13 }),
+            h('span', null, L(`目标未核实：${reason}；不会自动回退到另一条鱼。`, `Target unverified: ${reason}. There is no automatic fallback to another fish.`))));
+        }
+        if (view && !individual) {
+          warnlines.push(h('div', { key: 'missing', className: 'sh51-hero-warnline', role: 'status' },
+            h(Sh51Icon, { name: 'alert', size: 13 }),
+            h('span', null, L('这个总览指向的个体不在当前目录中；不显示猜测的名字或头像。', 'The individual this view points to is not in the current directory; no guessed name or avatar is shown.'))));
+        }
+        return h('div', { className: 'sh51-hero-main' },
+          h('div', { className: 'sh51-hero-eyebrow' },
+            h('span', { className: 'sh51-hero-kicker' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('正在查看的鱼', 'Fish being viewed')),
+            ...eyebrowBadges),
+          h('div', { className: 'sh51-hero-name-row' },
+            h('h2', { className: 'sh51-hero-name', id: nameId, title: heading }, heading),
+            individual ? h('button', {
+              type: 'button', className: 'sh51-hero-name-edit', 'aria-label': L(`修改 ${individualName} 的显示名称`, `Rename ${individualName}`),
+              title: L('改名（写入真实个体显示设置）', 'Rename (writes the real individual display setting)'), disabled: switchBusy, onClick: openRename,
+            }, h(Sh51Icon, { name: 'edit', size: 15 })) : null),
+          h('p', { className: 'sh51-hero-subline', title: sublineParts.join(' · ') }, ...sublineChildren),
+          ...warnlines,
+          bindingKind === 'same'
+            ? h('p', { className: 'sh51-hero-statusline', role: 'status' },
+              h(Sh51Icon, { name: 'check', size: 13 }),
+              h('span', null, L('当前对话：', 'Current conversation: '), h('strong', null, conversationSessionDisplay || L('未命名对话', 'Unnamed conversation')), L(' · 与正在查看的鱼一致', ' · matches the viewed fish')))
+            : renderMismatch());
+      };
 
       const renderViewTargetMeta = (targetView) => {
         const state = targetView && targetView.targetState ? targetView.targetState : {};
-        const target = targetView && targetView.target ? targetView.target : {};
         if (state.valid === true) {
           const workspace = state.workspaceName || state.workspaceId || L('未知工作区', 'Unknown workspace');
           const session = state.sessionId
-            ? sh51HeroSessionName(sessions, state.sessionId, state.sessionLabel || '', lang)
+            ? sh51HeroSessionDisplay(sessions, state.sessionId, state.sessionLabel || '', workspace, lang)
             : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
           return `${workspace} · ${session}`;
         }
@@ -19309,7 +19662,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const renderViewList = () => {
         if (viewsCount === 0) {
-          return h(Sh51Empty, { icon: 'user', title: L('还没有总览', 'No overviews yet'), copy: L('使用“接入 / 新增”接入已有个体并添加总览；不会自动绑定或创建后台任务。', 'Use “Connect / add” to connect an existing individual and add an overview; nothing is bound or started automatically.') });
+          return h(Sh51Empty, { icon: 'user', title: L('还没有可切换的总览', 'No overview to switch to yet'), copy: L('还没有可切换的总览；可以接入已有个体并新增。', 'There is no overview to switch to yet; connect an existing individual and add one.') },
+            h('div', { className: 'sh51-hero-emptyactions' },
+              h(Sh51Button, { size: 'sm', icon: 'plus', onClick: () => openManage('views', 'add') }, L('接入 / 新增', 'Connect / add'))));
         }
         return h('ul', { className: 'sh51-hero-viewlist' },
           ...views.map((viewRowItem) => {
@@ -19346,7 +19701,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const renderRenameModal = () => {
         const footer = h(React.Fragment, null,
           h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: renameBusy || (discardAsk && renameDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
-          h(Sh51Button, { variant: 'primary', type: 'submit', form: renameFormId, icon: 'check', disabled: !renameDirty || renameBusy || !renameTarget }, renameBusy ? L('正在保存…', 'Saving…') : L('保存名称', 'Save name')));
+          h(Sh51Button, { variant: 'primary', type: 'submit', form: renameFormId, icon: 'check', disabled: !renameDirty || renameBusy || !renameTarget }, renameBusy ? L('正在保存，请稍候…', 'Saving — please wait…') : L('保存名称', 'Save name')));
         const form = h('form', { id: renameFormId, onSubmit: (event) => { event.preventDefault(); void saveRename(); } },
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: renameInputId }, L('显示名称', 'Display name')),
@@ -19358,12 +19713,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             }),
             h('p', { className: 'sh51-hero-formhelp', id: renameHelpId }, L('留空保存会清除显示名，回退为“未命名个体 · 短 ID”。最多 60 个字符；输入会保留到保存成功或你主动放弃。', 'Saving an empty value clears the display name and falls back to “Unnamed individual · short ID”. Up to 60 characters; the input is kept until saving succeeds or you discard it.')),
             renameError ? h(Sh51Note, { tone: 'error', role: 'alert' }, renameError) : null,
-            renameDupCount > 0 ? h(Sh51Note, { tone: 'info' }, L(`目录中已有 ${renameDupCount} 个同名个体。允许重名保存；列表与选择器会用短 ID 区分同名个体。`, `${renameDupCount} other individual(s) already use this name. Duplicates are allowed; lists and pickers distinguish them by short ID.`)) : null,
-            renameTarget ? h('p', { className: 'sh51-hero-formhelp' }, L(`个体短 ID：#${String(renameTarget.individualId).slice(-6)}。改名不会改变个体 ID。`, `Individual short ID: #${String(renameTarget.individualId).slice(-6)}. Renaming does not change the individual ID.`)) : null));
+            renameDupCount > 0 ? h(Sh51Note, { tone: 'info' }, L(`目录中已有 ${renameDupCount} 个同名个体。允许重名保存；列表与选择器会用短 ID 区分同名个体。`, `${renameDupCount} other individual(s) already use this name. Duplicates are allowed; lists and pickers distinguish them by short ID.`)) : null));
         return h(Sh51Modal, {
           open: true, title: L('修改显示名称', 'Rename individual'), subtitle: dialogLead, onClose: modalOnClose, width: 520, initialFocusRef: renameInputRef, footer,
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           discardAsk && renameDirty ? discardNote('rename') : null,
           form));
       };
@@ -19413,11 +19767,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             : h(Sh51Button, { size: 'sm', variant: 'quiet', icon: 'refresh', disabled: avatarBusy || !avatarTarget, onClick: () => { setResetArm(true); setAvatarError(''); setAvatarWarn(''); } }, L('恢复默认头像…', 'Reset avatar…')));
         const footer = h(React.Fragment, null,
           h(Sh51Button, { variant: 'quiet', icon: 'close', disabled: avatarBusy || (discardAsk && avatarDirty), onClick: modalOnClose }, L('取消', 'Cancel')),
-          h(Sh51Button, { variant: 'primary', icon: 'check', disabled: !avatarPreviewReady || avatarBusy || !avatarTarget, onClick: () => { void applyAvatar(); } }, avatarBusy ? L('正在处理…', 'Working…') : L('确认替换头像', 'Confirm avatar')));
+          h(Sh51Button, { variant: 'primary', icon: 'check', disabled: !avatarPreviewReady || avatarBusy || !avatarTarget, onClick: () => { void applyAvatar(); } }, avatarBusy ? L('正在处理，请稍候…', 'Working — please wait…') : L('确认替换头像', 'Confirm avatar')));
         return h(Sh51Modal, {
           open: true, title: L('更换头像', 'Change avatar'), subtitle: dialogLead, onClose: modalOnClose, width: 560, initialFocusRef: avatarInputRef, footer,
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           discardAsk && avatarDirty ? discardNote('avatar') : null,
           avatarError ? h(Sh51Note, { tone: 'error', role: 'alert' }, avatarError) : null,
           avatarWarn ? h(Sh51Note, { tone: 'warn', role: 'status' }, avatarWarn) : null,
@@ -19435,151 +19789,107 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const renderChooserModal = () => h(Sh51Modal, {
         open: true, title: L('切换查看对象', 'Switch viewed individual'),
-        subtitle: L('只改变面板里查看的鱼；不会改变对话绑定、授权、任务或数据，也不会自动回退到另一条鱼。', 'Only the fish viewed in this panel changes; conversation bindings, authorizations, tasks and data are untouched, and there is no fallback to another fish.'),
+        subtitle: L('只切换“正在查看的鱼”；当前对话绑定的鱼不随这里改变，也不会自动回退到另一条鱼。', 'Only the fish being viewed changes; the fish bound to the current conversation is not changed here, and there is no automatic fallback.'),
         onClose: modalOnClose, width: 760,
         footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose, disabled: switchBusy }, L('关闭', 'Close')),
       },
-      h('div', { className: 'sh51-stack' },
+      h('div', { className: 'sh51-hero-modal sh51-stack' },
         actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
-        h('p', { className: 'sh51-hero-dialog-lead' }, L('选择后只切换“正在查看的鱼”。当前对话绑定的鱼由 Host 的通道绑定决定，不随这里的切换改变。', 'Choosing here only switches the fish being viewed. The fish bound to the current conversation is decided by the Host channel binding and does not change here.')),
         renderViewList()));
 
-      const renderManagerModal = () => {
-        const section = dialog && dialog.type === 'manager' ? dialog.section : 'views';
+      const renderModalContext = () => h('div', { className: 'sh51-hero-ctx' },
+        h('div', { className: 'sh51-hero-ctx-head' },
+          h('span', { className: 'sh51-hero-kicker sh51-hero-kicker--plain' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('先核对当前对象', 'Check the current objects first')),
+          h(Sh51Badge, { tone: bindingBadge.tone }, bindingBadge.text)),
+        h('div', { className: 'sh51-hero-ctx-grid' },
+          h('div', { className: 'sh51-hero-ctx-cell' },
+            h('span', { className: 'sh51-hero-ctx-label' }, L('正在查看的鱼', 'Fish being viewed')),
+            h('span', { className: 'sh51-hero-ctx-name', title: viewedLabel }, viewedLabel),
+            h('span', { className: 'sh51-hero-ctx-sub', title: viewedMeta }, viewedMeta)),
+          h('div', { className: 'sh51-hero-ctx-cell' },
+            h('span', { className: 'sh51-hero-ctx-label' }, L('当前对话绑定的鱼', 'Fish bound to this conversation')),
+            h('span', { className: 'sh51-hero-ctx-name', title: bindingLabel }, bindingLabel),
+            h('span', { className: 'sh51-hero-ctx-sub', title: bindingMeta }, bindingMeta))),
+        bindingKind !== 'same' && bindingConsequence
+          ? h('div', { className: 'sh51-hero-ctx-note' + (bindingKind === 'unbound' ? '' : ' sh51-hero-ctx-note--warn') }, bindingConsequence)
+          : null,
+        h('div', { className: 'sh51-hero-ctx-note' }, L('下方每项操作的对象以该行显示的名称、工作区与短 ID 为准，不是只作用于当前查看的鱼；确认前请核对对象。', 'Each operation below targets the object named on its own row (name, workspace and short ID), not only the currently viewed fish. Check the target before confirming.')));
+
+      // R1 summary above the reused legacy bindings panel: shows human names and
+      // disambiguates duplicate sessions with a short id plus the workspace. The
+      // legacy list stays below untouched, so every unbind control remains reachable.
+      const renderBindingsSummary = () => {
+        const activeBindings = channels.filter((channel) => channel && channel.status === 'active');
+        if (activeBindings.length === 0) return null;
+        let hasConflict = false;
+        for (const channel of activeBindings) {
+          const row = channel.sessionId ? sh51HeroSessionRow(sessions, channel.sessionId) : null;
+          if (row && row.nameConflict === true && row.nameSource !== 'short-id-fallback') { hasConflict = true; break; }
+        }
+        return h('div', { className: 'sh51-hero-bindsummary' },
+          h('p', { className: 'sh51-hero-bindsummary-title' }, L(`当前生效的对话绑定（${activeBindings.length}）`, `Active conversation bindings (${activeBindings.length})`)),
+          h('ul', { className: 'sh51-hero-bindsummary-list' }, ...activeBindings.map((channel, index) => {
+            const owner = individuals.find((item) => item && item.individualId === channel.individualId) || null;
+            const ownerText = owner
+              ? sh51IndividualName(owner, lang, individuals)
+              : (channel.individualId ? `#${String(channel.individualId).slice(-6)}` : L('未指定个体', 'No individual'));
+            const row = channel.sessionId ? sh51HeroSessionRow(sessions, channel.sessionId) : null;
+            const workspace = channel.workspaceName || (row && row.workspaceName) || channel.workspaceId || L('未知工作区', 'Unknown workspace');
+            const sessionText = channel.sessionId
+              ? sh51HeroSessionShortDisplay(sessions, channel.sessionId, channel.sessionLabel || channel.sessionName || '', lang)
+              : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
+            return h('li', { key: channel.channelId || `${channel.workspaceId || ''}|${channel.sessionId || ''}|${channel.individualId || index}`, className: 'sh51-hero-bindsummary-item' },
+              h('span', { className: 'sh51-hero-bindsummary-owner' }, ownerText),
+              h('span', { className: 'sh51-hero-bindsummary-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', { className: 'sh51-hero-bindsummary-session' }, sessionText),
+              h('span', { className: 'sh51-hero-bindsummary-sep', 'aria-hidden': 'true' }, '·'),
+              h('span', { className: 'sh51-hero-bindsummary-ws' }, workspace));
+          })),
+          hasConflict
+            ? h('p', { className: 'sh51-hero-bindsummary-note' }, L('重名会话已附短 ID；完整列表与解绑操作在下方。', 'Duplicate sessions include a short ID; the full list with unbind controls is below.'))
+            : null);
+      };
+
+      const renderManageModal = () => {
+        const panel = manageTab === 'views'
+          ? h('div', { className: 'sh51-hero-legacy' },
+            h(ConsoleViewManager, {
+              key: `views:${manageIntent}:${scopeKey || ''}`, lang, data, call,
+              initialSection: manageIntent === 'add' ? 'add' : 'views', onClose: closeDialogNow, onActivateView: handleLegacyActivate,
+              onRefresh, onReloadDefault: safeReloadDefault,
+            }))
+          : manageTab === 'bindings'
+            ? h('div', { className: 'sh51-hero-legacy' },
+              renderBindingsSummary(),
+              h(IndividualChannelSection, { key: `bindings:${scopeKey || ''}`, lang, call, data, onRefresh }))
+            : h('div', { className: 'sh51-hero-legacy' },
+              h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh }));
         return h(Sh51Modal, {
-          open: true,
-          title: section === 'add' ? L('接入 / 新增总览', 'Connect / add overview') : L('管理总览', 'Manage overviews'),
-          subtitle: L('接入已有个体、新增/重命名/隐藏/重绑/移除总览与布局复制都调用原有 Host 流程；需要确认的写入仍走原有预览或确认，不会由本层绕过。切换与关闭弹层不会自动执行任何写入。', 'Connecting existing individuals and adding, renaming, hiding, rebinding or removing overviews and copying layouts all call the original Host flows; writes that need confirmation keep their original preview or confirmation and are never bypassed here. Switching or closing this dialog never writes by itself.'),
+          open: true, title: L('管理与绑定', 'Management & bindings'),
+          subtitle: L('先核对当前鱼与当前对话；切换页签进入总览、对话绑定或个体管理。', 'Check the current fish and conversation first; use the tabs for views, bindings or individual lifecycle.'),
           onClose: modalOnClose, width: 920,
           footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
         },
-        h('div', { className: 'sh51-stack' },
+        h('div', { className: 'sh51-hero-modal sh51-stack' },
           actionError ? h(Sh51Note, { tone: 'error', role: 'alert' }, actionError) : null,
-          h('div', { className: 'sh51-hero-legacy' },
-            h(ConsoleViewManager, {
-              key: `${section}:${scopeKey || ''}`, lang, data, call,
-              initialSection: section, onClose: closeDialogNow, onActivateView: handleLegacyActivate,
-              onRefresh, onReloadDefault: safeReloadDefault,
-            }))));
+          renderModalContext(),
+          h('div', { className: 'sh51-hero-tabs', role: 'tablist', 'aria-label': L('管理内容', 'Management sections'), ref: manageTabListRef },
+            ...manageTabs.map((tab, index) => h('button', {
+              key: tab.id, type: 'button', role: 'tab', id: `${uid}-tab-${tab.id}`,
+              'aria-selected': manageTab === tab.id, 'aria-controls': `${uid}-tabpanel-${tab.id}`,
+              tabIndex: manageTab === tab.id ? 0 : -1, className: 'sh51-hero-tab',
+              onClick: () => changeManageTab(tab.id), onKeyDown: (event) => onManageTabKeyDown(event, index),
+            }, h(Sh51Icon, { name: tab.icon, size: 15 }), tab.label))),
+          h(Sh51Note, { tone: 'info', className: 'sh51-hero-tabnote' }, manageTabNotes[manageTab] || ''),
+          h('div', { className: 'sh51-hero-tabpanel', role: 'tabpanel', id: `${uid}-tabpanel-${manageTab}`, 'aria-labelledby': `${uid}-tab-${manageTab}` }, panel)));
       };
-
-      const renderChannelsModal = () => h(Sh51Modal, {
-        open: true, title: L('绑定与对话', 'Bindings & conversations'),
-        subtitle: L('绑定只决定这段会话显示哪条鱼、使用哪份个体配置；解除绑定不会删除聊天记录、历史、视图或授权，也不停止任务。绑定、解除绑定与新建个体都沿用原有流程（真实预览或二次确认），不会自动执行。', 'A binding only decides which fish a conversation shows and which individual settings it uses. Unbinding never deletes chat history, records, views or grants, and stops no task. Binding, unbinding and creating an individual keep the original flows (real preview or two-step confirmation) and never run automatically.'),
-        onClose: modalOnClose, width: 920,
-        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
-      },
-      h('div', { className: 'sh51-hero-legacy' },
-        h(IndividualChannelSection, { key: `channels:${scopeKey || ''}`, lang, call, data, onRefresh })));
-
-      const renderLifecycleModal = () => h(Sh51Modal, {
-        open: true, title: L('个体管理（归档 / 恢复 / 删除）', 'Individual lifecycle (archive / restore / delete)'),
-        subtitle: L('归档保留数据和历史；恢复只恢复个体记录与配置，不会自动恢复授权、任务或暂停项；永久删除只处理归属唯一、范围明确且可验证的空记录。以上操作都需先预览再确认。', 'Archiving keeps data and history; restoring only restores the individual record and settings and never re-enables authorizations, tasks or pauses automatically; permanent deletion only handles empty, verifiably attributable records. Every action needs a preview and confirmation first.'),
-        onClose: modalOnClose, width: 920,
-        footer: h(Sh51Button, { variant: 'quiet', onClick: modalOnClose }, L('关闭', 'Close')),
-      },
-      h('div', { className: 'sh51-hero-legacy' },
-        h(IndividualLifecycleSection, { key: `lifecycle:${scopeKey || ''}`, lang, call, data, onRefresh })));
-
-      const renderIdentity = () => {
-        const hasAvatarButton = Boolean(individual);
-        const avatarNode = hasAvatarButton
-          ? h('button', {
-            type: 'button', className: 'sh51-hero-avatar', disabled: switchBusy || !canOpenManager,
-            'aria-label': L(`更换 ${individualName} 的头像`, `Change avatar for ${individualName}`), title: L('更换头像（真实预览与确认）', 'Change avatar (real preview & confirmation)'),
-            onClick: openAvatar,
-          },
-          avatarModel && avatarModel.kind === 'image'
-            ? h('img', { src: avatarModel.src, alt: '', draggable: false, onError: () => setAvatarBrokenKey(`${individual.individualId}|${avatarModel.src}`) })
-            : h('span', { className: 'sh51-hero-avatar-glyph', 'aria-hidden': 'true' }, avatarModel ? avatarModel.text : ''),
-          h('span', { className: 'sh51-hero-avatar-badge', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'camera', size: 15 })))
-          : h('div', { className: 'sh51-hero-avatar sh51-hero-avatar--static', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'user', size: 38 }));
-        const eyebrowBadges = [];
-        if (view) eyebrowBadges.push(h(Sh51Badge, { key: 'target', tone: targetVerified ? 'ok' : 'warn', icon: targetVerified ? 'check' : 'alert' }, targetVerified ? L('目标已核实', 'Target verified') : L('目标未核实', 'Target unverified')));
-        if (individual && individual.status === 'archived') eyebrowBadges.push(h(Sh51Badge, { key: 'archived', tone: 'warn' }, L('已归档', 'archived')));
-        const heading = individualName || (view ? viewName : (dirOk ? noViewTitle : L('个体目录暂不可用', 'Individual directory unavailable')));
-        const identity = h('div', { className: 'sh51-hero-id' },
-          h('div', { className: 'sh51-hero-eyebrow' },
-            h('span', { className: 'sh51-hero-kicker' }, h('span', { className: 'sh51-hero-kicker-dot', 'aria-hidden': 'true' }), L('正在查看的鱼', 'Fish being viewed')),
-            ...eyebrowBadges),
-          h('div', { className: 'sh51-hero-name-row' },
-            h('h2', { className: 'sh51-hero-name', id: nameId }, heading),
-            individual ? h('button', {
-              type: 'button', className: 'sh51-hero-name-edit', 'aria-label': L(`修改 ${individualName} 的显示名称`, `Rename ${individualName}`),
-              title: L('改名（写入真实个体显示设置）', 'Rename (writes the real individual display setting)'), onClick: openRename,
-            }, h(Sh51Icon, { name: 'edit', size: 15 })) : null),
-          view
-            ? h('p', { className: 'sh51-hero-targetline' }, `${L('查看对象', 'View')}${colon}${viewRefText}${individual ? '' : ` · ${L('目录中没有对应的个体记录', 'no matching individual record in the directory')}`}`)
-            : h('p', { className: 'sh51-hero-targetline' }, dirOk ? noViewReason : L('这次读取没有返回可靠的总览目录。', 'This read returned no reliable overview directory.')),
-          view ? h('div', { className: 'sh51-hero-meta' },
-            h('span', { className: 'sh51-hero-metapill', title: targetWorkspaceId || undefined }, h(Sh51Icon, { name: 'grid', size: 13 }), h('span', null, `${L('工作区', 'Workspace')}${colon}${targetWorkspace || L('未提供', 'not provided')}`)),
-            h('span', { className: 'sh51-hero-metapill' }, h(Sh51Icon, { name: 'chat', size: 13 }), h('span', null, `${L('会话', 'Session')}${colon}${targetSession}`))) : null,
-          view && !targetVerified
-            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, h('div', null,
-              h('div', { className: 'sh51-strong' }, L('当前查看对象的目标没有通过 Host 核实', 'The viewed target was not verified by the Host')),
-              h('div', { className: 'sh51-small' }, targetReason || targetReasonCode || L('原因未提供。', 'No reason was provided.')),
-              h('div', { className: 'sh51-small' }, L('不会自动回退到另一条鱼；请在“管理总览”中重绑或另选。', 'There is no automatic fallback to another fish; rebind or choose another in Manage overviews.'))))
-            : null,
-          view && !individual
-            ? h(Sh51Note, { tone: 'warn', role: 'status', className: 'sh51-hero-targetnote' }, L('这个总览指向的个体不在当前目录中；不显示猜测的名字、头像或绑定对话。', 'The individual this view points to is not in the current directory; no guessed name, avatar or bound conversations are shown.'))
-            : null,
-          individual ? h('div', { className: 'sh51-hero-chats' },
-            h('div', { className: 'sh51-hero-chats-head' },
-              h(Sh51Icon, { name: 'link', size: 13 }),
-              h('span', null, L(`这条鱼绑定的对话：${boundCount} 个（只列有效绑定）`, `Conversations bound to this fish: ${boundCount} (active bindings only)`))),
-            boundCount === 0
-              ? h('p', { className: 'sh51-hero-chips-note' }, L('尚未绑定任何对话。可在“绑定与对话”里绑定已有会话；一条鱼可绑定多个对话。', 'No conversation is bound yet. Bind an existing session in “Bindings & conversations”; one fish can bind several conversations.'))
-              : h('div', { className: 'sh51-hero-chips' },
-                ...shownChannels.map((channel) => {
-                  const sessionId = typeof channel.sessionId === 'string' ? channel.sessionId : '';
-                  const row = sh51HeroSessionRow(sessions, sessionId);
-                  const sessionName = sessionId
-                    ? sh51HeroSessionName(sessions, sessionId, channel.sessionLabel || channel.displayName || '', lang)
-                    : L('仅工作区（未绑定会话）', 'Workspace only (no session)');
-                  const workspaceName = (row && row.workspaceName) || channel.workspaceName || channel.workspaceId || L('未知工作区', 'Unknown workspace');
-                  const stateText = row
-                    ? (row.live === true ? L('在线', 'live') : row.persisted === true ? L('离线/已持久化', 'offline/persisted') : row.availability === 'unavailable' ? L('不可用', 'unavailable') : L('状态未提供', 'state not provided'))
-                    : L('会话状态未提供', 'session state not provided');
-                  const channelKeyText = `${channel.workspaceId}|${channel.sessionId ?? ''}`;
-                  const isCurrentConversation = conversationChannelKey && channelKeyText === conversationChannelKey;
-                  return h('span', {
-                    key: channel.channelKey || channelKeyText, className: 'sh51-hero-chip' + (isCurrentConversation ? ' sh51-hero-chip--current' : ''),
-                    title: `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
-                    'aria-label': `${workspaceName} · ${sessionName} · ${stateText}${isCurrentConversation ? ` · ${L('当前对话', 'this conversation')}` : ''}`,
-                  },
-                  h(Sh51Icon, { name: 'chat', size: 12 }),
-                  h('span', { className: 'sh51-hero-chip-label' }, sessionName),
-                  isCurrentConversation ? h('span', { className: 'sh51-hero-chip-tag' }, L('当前对话', 'this chat')) : null);
-                }),
-                hiddenChannelCount > 0 ? h('span', { className: 'sh51-hero-chip-more' }, L(`另有 ${hiddenChannelCount} 个；在“绑定与对话”查看`, `${hiddenChannelCount} more; see Bindings & conversations`)) : null),
-            sessionDirectoryState ? h('p', { className: 'sh51-hero-chips-note' }, sessionDirectoryState) : null) : null,
-          h('div', { className: 'sh51-hero-actions', role: 'group', 'aria-label': L('个体与查看对象管理', 'Individual and view management') },
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'user', disabled: switchBusy || viewsCount === 0, onClick: openChooser, title: L('切换正在查看的鱼（不改对话绑定）', 'Switch the fish being viewed (does not change conversation binding)') }, L('切换查看', 'Switch view')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'plus', disabled: switchBusy, onClick: () => openManager('add'), title: L('接入已有个体并添加总览', 'Connect an existing individual and add an overview') }, L('接入 / 新增', 'Connect / add')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'grid', disabled: switchBusy, onClick: () => openManager('views'), title: L('管理总览：命名、隐藏、重绑、移除、复制布局', 'Manage overviews: naming, hiding, rebinding, removing, copying layouts') }, L('管理总览', 'Manage views')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'link', disabled: switchBusy, onClick: openChannels, title: L('绑定 / 解除绑定对话，新建个体；均为真实预览与确认', 'Bind / unbind conversations and create individuals; real previews and confirmations') }, L('绑定与对话', 'Bindings')) : null,
-            dirOk ? h(Sh51Button, { size: 'sm', icon: 'archive', disabled: switchBusy, onClick: openLifecycle, title: L('个体管理：归档、恢复、永久删除（真实预览与确认）', 'Individual lifecycle: archive, restore, permanent delete (real preview & confirmation)') }, L('个体管理', 'Lifecycle')) : null,
-            !dirOk && typeof onRefresh === 'function' ? h(Sh51Button, { size: 'sm', icon: 'refresh', onClick: () => { try { void onRefresh(); } catch (err) { /* the root reports refresh errors */ } } }, L('重新读取', 'Reload')) : null,
-            !dirOk && typeof onOpenModule === 'function' ? h(Sh51Button, { size: 'sm', icon: 'grid', onClick: openConsolePage }, L('打开总控台', 'Open Control centre')) : null));
-        return h('div', { className: 'sh51-hero-main' }, avatarNode, identity);
-      };
-
-      const renderSide = () => h('aside', { className: 'sh51-hero-side' },
-        dirOk ? renderConversationCard() : null,
-        renderPendingCard());
-
-      const renderFooter = () => h('p', { className: 'sh51-hero-foot' },
-        h(Sh51Icon, { name: 'info', size: 13 }),
-        h('span', null, L('切换查看对象只改变面板显示，不会迁移授权、任务或数据；改名与头像写入真实目录。绑定/解除绑定、归档/恢复/删除与总览写入都沿用原有流程（预览、确认或二次确认），不会自动执行，也不会自动恢复授权。', 'Switching the viewed object only changes what this panel shows and never moves authorizations, tasks or data; renaming and avatars write to the real directory. Binding/unbinding, archive/restore/delete and overview writes keep the original flows (preview, confirmation or a second click), run nothing automatically and never restore authorizations automatically.')));
 
       const renderModals = () => {
         if (!dialog) return null;
         if (dialog.type === 'rename') return renderRenameModal();
         if (dialog.type === 'avatar') return renderAvatarModal();
         if (dialog.type === 'chooser') return renderChooserModal();
-        if (dialog.type === 'manager') return renderManagerModal();
-        if (dialog.type === 'channels') return renderChannelsModal();
-        if (dialog.type === 'lifecycle') return renderLifecycleModal();
+        if (dialog.type === 'manage') return renderManageModal();
         return null;
       };
 
@@ -19591,76 +19901,75 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         },
         waves,
         alerts,
-        h('div', { className: 'sh51-hero-body' }, renderIdentity(), renderSide()),
-        renderFooter()),
+        h('div', { className: 'sh51-hero-row' }, renderAvatarNode(), renderIdentity(), renderAside())),
         renderModals());
     }
     /* Soulheart 5.1.0 home — 12 capability cards, category filter, real read-only summaries. Owned by W4. */
 
     const SH51_HOME_STYLE = `
-.sh51-home{container-type:inline-size;container-name:sh51-home;margin-top:22px}
-.sh51-home-sectionhead{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin:4px 0 16px}
-.sh51-home-sectionhead-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0;flex:1 1 260px}
-.sh51-home-title{margin:0;font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text)}
-.sh51-home-count{margin:0;font-size:12px;line-height:1.5;font-weight:500;color:var(--sh51-muted)}
+.sh51-home{container-type:inline-size;container-name:sh51-home;margin-top:10px}
+.sh51-home-sectionhead{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 10px}
+.sh51-home-sectionhead-main{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}
+.sh51-home-title{margin:0;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:var(--sh51-text)}
+.sh51-home-count{margin:0;font-size:12px;line-height:1.4;font-weight:500;color:var(--sh51-muted)}
 .sh51-home-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;max-width:100%}
-.sh51-home-filters{display:inline-flex;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--sh51-border) 70%,transparent);background:color-mix(in srgb,var(--sh51-surface-2) 72%,transparent);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.sh51-home-filters{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid color-mix(in srgb,var(--sh51-border) 70%,transparent);background:color-mix(in srgb,var(--sh51-surface-2) 72%,transparent);max-width:100%;overflow-x:auto;scrollbar-width:none}
 .sh51-home-filters::-webkit-scrollbar{display:none}
-.sh51-home-filter{appearance:none;border:1px solid transparent;background:transparent;color:var(--sh51-muted);font-size:12.5px;line-height:1.35;font-weight:600;padding:6px 13px;border-radius:999px;white-space:nowrap;cursor:pointer;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.sh51-home-filter{appearance:none;border:1px solid transparent;background:transparent;color:var(--sh51-muted);font-size:12.5px;line-height:1.3;font-weight:600;padding:4px 11px;border-radius:999px;white-space:nowrap;cursor:pointer;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
 .sh51-home-filter:hover{color:var(--sh51-text)}
 .sh51-home-filter:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
 .sh51-home-filter[aria-pressed="true"]{background:var(--sh51-surface);border-color:var(--sh51-border);color:var(--sh51-text);box-shadow:0 2px 8px rgba(30,48,90,.10)}
-.sh51-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
-.sh51-cap{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--sh51-border);border-radius:20px;background:var(--sh51-surface);padding:18px 18px 14px;box-shadow:0 1px 2px rgba(35,55,100,.03);transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.sh51-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.sh51-cap{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--sh51-border);border-radius:18px;background:var(--sh51-surface);padding:14px 15px 11px;box-shadow:0 1px 2px rgba(35,55,100,.03);transition:border-color .16s ease,box-shadow .16s ease}
 .sh51-cap::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 8%,transparent),transparent 58%)}
-.sh51-cap:hover{border-color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 36%,var(--sh51-border));box-shadow:var(--sh51-shadow);transform:translateY(-2px)}
+.sh51-cap:hover{border-color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 36%,var(--sh51-border));box-shadow:var(--sh51-shadow)}
 .sh51-cap:focus-within{border-color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 46%,var(--sh51-border))}
-.sh51-cap-main{appearance:none;border:0;background:transparent;color:var(--sh51-text);font:inherit;text-align:left;width:100%;min-width:0;margin:0 0 14px;padding:2px 2px 0;border-radius:12px;display:flex;flex-direction:column;gap:14px;cursor:pointer}
+.sh51-cap-main{appearance:none;border:0;background:transparent;color:var(--sh51-text);font:inherit;text-align:left;width:100%;min-width:0;margin:0 0 10px;padding:0 2px;border-radius:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
 .sh51-cap-main:disabled{cursor:default}
 .sh51-cap-main:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:4px}
 .sh51-cap-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
-.sh51-cap-icon{flex:none;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 76%,var(--sh51-text));background:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 13%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 20%,var(--sh51-border))}
-.sh51-cap-titles{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.sh51-cap-icon{flex:none;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 76%,var(--sh51-text));background:color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 13%,var(--sh51-surface));border:1px solid color-mix(in srgb,var(--sh51-cap-color,var(--sh51-brand)) 20%,var(--sh51-border))}
+.sh51-cap-titles{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .sh51-cap-title-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
-.sh51-cap-title{font-size:14.5px;line-height:1.4;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-cap-title{font-size:14.5px;line-height:1.25;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
 .sh51-cap-module{flex:none;font-size:10px;line-height:1.4;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted);border:1px solid var(--sh51-border);border-radius:6px;padding:1px 5px;background:color-mix(in srgb,var(--sh51-surface-2) 70%,transparent)}
-.sh51-cap-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--sh51-muted);margin-top:2px;transition:color .16s ease,transform .16s ease}
+.sh51-cap-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--sh51-muted);margin-top:1px;transition:color .16s ease,transform .16s ease}
 .sh51-cap:hover .sh51-cap-chevron,.sh51-cap-main:focus-visible .sh51-cap-chevron{color:var(--sh51-cap-color,var(--sh51-brand));transform:translateX(2px)}
 .sh51-cap-dynamic{display:flex;flex-direction:column;gap:0;min-width:0}
-.sh51-cap-value{display:block;min-width:0;font-size:13px;line-height:1.55;font-weight:600;color:var(--sh51-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sh51-cap-more{margin:0 2px 4px;min-width:0;font-size:11.5px;line-height:1.55;color:var(--sh51-muted)}
-.sh51-cap-more-toggle{display:inline-flex;align-items:center;gap:5px;padding:1px 2px;border-radius:6px;cursor:pointer;list-style:none}
+.sh51-cap-value{display:block;min-width:0;font-size:13px;line-height:1.4;font-weight:600;color:var(--sh51-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh51-cap-more{margin:0 2px 2px;min-width:0;font-size:11.5px;line-height:1.4;color:var(--sh51-muted)}
+.sh51-cap-more-toggle{display:inline-flex;align-items:center;gap:5px;padding:0 2px;border-radius:6px;cursor:pointer;list-style:none}
 .sh51-cap-more-toggle::-webkit-details-marker{display:none}
 .sh51-cap-more-toggle::before{content:"+";font-size:11px;line-height:1;font-weight:700}
 .sh51-cap-more[open] .sh51-cap-more-toggle::before{content:"-"}
 .sh51-cap-more-toggle:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
-.sh51-cap-more-copy{margin:5px 0 0;overflow-wrap:anywhere}
+.sh51-cap-more-copy{margin:4px 0 0;overflow-wrap:anywhere}
 .sh51-cap.is-loading .sh51-cap-value{color:var(--sh51-muted);font-weight:500}
 .sh51-cap.is-error .sh51-cap-value{color:var(--sh51-error)}
 .sh51-cap.is-unknown .sh51-cap-value{color:var(--sh51-muted)}
-.sh51-cap-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--sh51-border);display:flex;flex-direction:column;gap:8px;min-width:0}
-.sh51-cap-foot--settings{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.sh51-cap-foot-note{font-size:11.5px;line-height:1.5;color:var(--sh51-muted);min-width:0}
-.sh51-cap-settings{appearance:none;flex:none;border:1px solid var(--sh51-border);border-radius:9px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.35;font-weight:600;padding:5px 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.sh51-cap-foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--sh51-border);display:flex;flex-direction:column;gap:6px;min-width:0}
+.sh51-cap-foot--settings{flex-direction:row;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap}
+.sh51-cap-foot-note{font-size:11.5px;line-height:1.4;color:var(--sh51-muted);min-width:0}
+.sh51-cap-settings{appearance:none;flex:none;border:1px solid var(--sh51-border);border-radius:8px;background:var(--sh51-surface);color:var(--sh51-text);font:inherit;font-size:11.5px;line-height:1.3;font-weight:600;padding:4px 9px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .16s ease,border-color .16s ease,color .16s ease}
 .sh51-cap-settings:hover{background:var(--sh51-surface-2);border-color:var(--sh51-border-strong)}
 .sh51-cap-settings:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
 .sh51-cap-settings:disabled{opacity:.5;cursor:not-allowed}
-.sh51-home-empty{margin:0 0 18px}
-.sh51-home-empty-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
-.sh51-home-empty-meta{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-home-alert{margin:0 0 16px}
-.sh51-home-alert-title{display:block;font-size:12.5px;font-weight:700;line-height:1.5;color:var(--sh51-error)}
-.sh51-home-alert-copy{display:block;margin:3px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
-.sh51-home-alert-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
-.sh51-home-quick{margin-top:22px;border:1px solid var(--sh51-border);border-radius:16px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent);padding:11px 13px;display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap}
+.sh51-home-empty{margin:0 0 12px}
+.sh51-home-empty-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sh51-home-empty-meta{margin:6px 0 0;font-size:11px;line-height:1.45;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-home-alert{margin:0 0 12px}
+.sh51-home-alert-title{display:block;font-size:12.5px;font-weight:700;line-height:1.4;color:var(--sh51-error)}
+.sh51-home-alert-copy{display:block;margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-home-alert-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sh51-home-quick{margin-top:14px;border:1px solid var(--sh51-border);border-radius:16px;background:color-mix(in srgb,var(--sh51-surface) 78%,transparent);padding:9px 12px;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .sh51-home-quick-title{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;line-height:1.4;color:var(--sh51-muted);white-space:nowrap}
 .sh51-home-quick-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin-left:auto}
 .sh51-home-quick-actions .sh51-btn{font-size:12px}
 @media (max-width:1060px){.sh51-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr)}.sh51-home-sectionhead{align-items:flex-start}.sh51-home-tools{width:100%}.sh51-home-filters{width:100%;justify-content:flex-start}.sh51-home-quick-actions{margin-left:0;width:100%}.sh51-home-quick-actions .sh51-btn{flex:1 1 auto}}
+@media (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr);gap:10px}.sh51-home-sectionhead{align-items:flex-start;margin-bottom:8px}.sh51-home-tools{width:100%}.sh51-home-filters{width:100%;justify-content:flex-start;padding:4px}.sh51-home-filter{padding:6px 12px}.sh51-cap{padding:12px 13px 10px;border-radius:16px}.sh51-home-quick-actions{margin-left:0;width:100%}.sh51-home-quick-actions .sh51-btn{flex:1 1 auto}}
 @container sh51-home (max-width:1000px){.sh51-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container sh51-home (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){.sh51-home *,.sh51-home *::before,.sh51-home *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}.sh51-cap:hover{transform:none}}
+@container sh51-home (max-width:640px){.sh51-home-grid{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media (prefers-reduced-motion:reduce){.sh51-home *,.sh51-home *::before,.sh51-home *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}.sh51-cap-chevron{transform:none}}
 `;
 
     function Sh51HomeErrorDetail(error, fallback) {
@@ -19782,7 +20091,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         'aria-describedby': model.help ? `${valueId} ${helpId}` : valueId,
       },
       h('span', { className: 'sh51-cap-head' },
-        h('span', { className: 'sh51-cap-icon' }, h(Sh51Icon, { name: card.icon || 'info', size: 20 })),
+        h('span', { className: 'sh51-cap-icon' }, h(Sh51Icon, { name: card.icon || 'info', size: 18 })),
         h('span', { className: 'sh51-cap-titles' },
           h('span', { className: 'sh51-cap-title-row' },
             h('span', { className: 'sh51-cap-title', id: titleId }, name),
@@ -19996,6 +20305,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     const SH51_QA_INSTANCE_SEQ = { value: 0 };
     const SH51_QA_GUARD = { owner: null };
     const SH51_QA_EDITORS = new Map();
+    /* R1: bounded in-memory ledger for apply calls. Nothing here is persisted. */
+    const SH51_QA_APPLY_BOUND_MS = 20000;
+    const SH51_QA_APPLY_LEDGER = new Map();
+    const SH51_QA_APPLY_LISTENERS = new Set();
 
     const SH51_QA_MODE_LABELS = {
       forbid: ['禁止', 'Forbidden'],
@@ -20173,6 +20486,28 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-qa-checks{display:flex;flex-direction:column;gap:5px;min-width:0}
 .sh51-qa-list-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:var(--sh51-text);margin:0}
 .sh51-qa-subtle{font-size:10.5px;line-height:1.55;color:var(--sh51-muted);font-weight:400}
+.sh51-qa.sh51-qa--panel{padding:14px 16px}
+.sh51-qa-overlay{position:fixed;inset:0;z-index:1150;display:flex;justify-content:flex-end;background:rgba(17,26,48,.42);backdrop-filter:blur(4px);color:var(--dsw-alias-label-primary,#1f2a44);font-family:inherit;font-size:12px;line-height:1.55;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
+.sh51-qa-overlay *,.sh51-qa-overlay *::before,.sh51-qa-overlay *::after{box-sizing:border-box}
+.sh51-qa-overlay button,.sh51-qa-overlay input,.sh51-qa-overlay select,.sh51-qa-overlay textarea{font-family:inherit}
+.sh51-qa-drawer{width:min(100%,580px);height:100%;min-width:0;display:flex;flex-direction:column;background:var(--sh51-overlay);color:var(--sh51-text);border-left:1px solid var(--sh51-border);box-shadow:var(--sh51-shadow-strong);outline:none}
+.sh51-qa-drawer:focus{outline:none}
+.sh51-qa-drawer-head{flex:none;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--sh51-border);min-width:0}
+.sh51-qa-drawer-head-main{flex:1;min-width:0}
+.sh51-qa-drawer-kicker{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-qa-drawer-title{margin:3px 0 0;font-size:16px;line-height:1.35;font-weight:700;color:var(--sh51-text)}
+.sh51-qa-drawer-context{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-qa-drawer-context b{color:var(--sh51-text);font-weight:600}
+.sh51-qa-drawer-close{flex:none}
+.sh51-qa-drawer-body{flex:1;min-height:0;overflow-y:auto;padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.sh51-qa-drawer-foot{flex:none;padding:11px 18px 14px;border-top:1px solid var(--sh51-border);background:var(--sh51-surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.sh51-qa-drawer-foot .sh51-qa-actions{width:100%}
+.sh51-qa-drawer .sh51-qa-editor{margin-top:0;border:0;border-radius:0;background:transparent;padding:0;gap:10px}
+.sh51-qa-apply-banner{border:1px solid color-mix(in srgb,var(--sh51-warn) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-warn) 8%,var(--sh51-surface));border-radius:12px;padding:9px 11px;display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.6;color:var(--sh51-text);min-width:0;overflow-wrap:anywhere}
+.sh51-qa-apply-banner--submitting{border-color:color-mix(in srgb,var(--sh51-brand) 35%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-brand) 7%,var(--sh51-surface))}
+.sh51-qa-apply-banner-main{flex:1;min-width:0}
+.sh51-qa-apply-banner-title{font-weight:700;color:var(--sh51-text)}
+.sh51-qa-apply-banner-sub{font-size:11px;line-height:1.6;color:var(--sh51-muted);margin-top:2px}
 @container sh51qa (max-width: 430px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
@@ -20182,6 +20517,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 @media (max-width:560px){
   .sh51-qa-diff{grid-template-columns:minmax(0,1fr);gap:2px}
   .sh51-qa-diff dt{margin-top:5px}
+  .sh51-qa-drawer{width:100%;border-left:0}
+  .sh51-qa-drawer-head{padding:13px 14px 10px}
+  .sh51-qa-drawer-body{padding:12px 14px 16px}
+  .sh51-qa-drawer-foot{padding:10px 14px 12px}
 }
 `;
     function SH51_QA_STR(lang, pair) {
@@ -20240,6 +20579,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (item && item.basis) parts.push(String(item.basis));
       return parts.join(' · ');
     }
+    function Sh51QaDecisionLabel(item, lang) {
+      return SH51_QA_STR(lang, SH51_QA_DECISION_LABELS[item && item.decision] || SH51_QA_DECISION_LABELS.unknown);
+    }
     function Sh51QaModuleStateText(item, lang) {
       const state = (item && item.moduleState) || {};
       if (!item || item.moduleCheckKnown === false || state.allowed === null || state.allowed === undefined) {
@@ -20249,6 +20591,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       return lang === 'zh'
         ? `模块条件：当前未满足${state.code ? `（${state.code}）` : ''}`
         : `Module conditions: not satisfied${state.code ? ` (${state.code})` : ''}`;
+    }
+    function Sh51QaModuleStateLabel(item, lang) {
+      const state = (item && item.moduleState) || {};
+      if (!item || item.moduleCheckKnown === false || state.allowed === null || state.allowed === undefined) return lang === 'zh' ? '模块条件：未知' : 'Module conditions: unknown';
+      if (state.allowed === true) return lang === 'zh' ? '模块条件：满足' : 'Module conditions: satisfied';
+      return lang === 'zh' ? '模块条件：未满足' : 'Module conditions: not satisfied';
     }
     function Sh51QaSupportText(support, lang) {
       switch (support) {
@@ -20573,6 +20921,98 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (key === 'preview-not-found') return true;
       return !SH51_QA_NO_WRITE_CODES.includes(key);
     }
+    /* R1 in-memory apply ledger. No private content and no persistence. */
+    function Sh51QaApplyKey(identity, operation, channelKey) {
+      return JSON.stringify([String(identity || ''), String(operation || ''), String(channelKey || '')]);
+    }
+    function Sh51QaApplyEffective(record, nowMs) {
+      if (!record) return '';
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      if (record.status === 'inflight' && now >= record.boundAt) return 'unknown';
+      return record.status || '';
+    }
+    function Sh51QaApplyRecords(identity, nowMs) {
+      if (!identity) return [];
+      const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+      const output = [];
+      for (const record of SH51_QA_APPLY_LEDGER.values()) {
+        if (!record || record.identity !== identity) continue;
+        output.push({ ...record, effective: Sh51QaApplyEffective(record, now) });
+      }
+      return output;
+    }
+    function Sh51QaApplyPhase(identity, nowMs) {
+      if (!identity) return '';
+      let pending = false;
+      for (const record of SH51_QA_APPLY_LEDGER.values()) {
+        if (!record || record.identity !== identity) continue;
+        const effective = Sh51QaApplyEffective(record, nowMs);
+        if (effective === 'inflight') return 'inflight';
+        if (effective === 'unknown') pending = true;
+      }
+      return pending ? 'pending' : '';
+    }
+    function Sh51QaApplyNotify() {
+      for (const listener of [...SH51_QA_APPLY_LISTENERS]) {
+        try { listener(); } catch { /* a listener is best-effort */ }
+      }
+    }
+    function Sh51QaApplyPut(record) {
+      if (!record || !record.key) return;
+      SH51_QA_APPLY_LEDGER.set(record.key, record);
+      Sh51QaApplyNotify();
+    }
+    function Sh51QaApplyDrop(key) {
+      if (SH51_QA_APPLY_LEDGER.delete(key)) Sh51QaApplyNotify();
+    }
+    function Sh51QaApplyRecord(key) {
+      return SH51_QA_APPLY_LEDGER.get(key) || null;
+    }
+    function Sh51QaRuleMatchesRecord(view, record) {
+      if (!view || view.selectionRequired === true || !view.target) return false;
+      if (view.target.individualId !== record.identity) return false;
+      return !!Sh51QaReadbackRule(view, {
+        operation: record.operation, mode: record.mode,
+        expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
+      });
+    }
+    function Sh51QaScrollSnapshot(trigger) {
+      const win = typeof window !== 'undefined' ? window : null;
+      const doc = typeof document !== 'undefined' ? document : null;
+      let container = null;
+      let node = trigger && typeof trigger.closest === 'function' ? trigger : null;
+      while (node && (!doc || node !== doc.body)) {
+        let scrollable = false;
+        try {
+          const style = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(node) : null;
+          const overflow = style ? String(style.overflowY || style.overflow || '') : '';
+          scrollable = (node.scrollHeight > node.clientHeight + 1) && (/(auto|scroll|overlay)/.test(overflow) || String(node.className || '').includes('sh51-root'));
+        } catch { scrollable = false; }
+        if (scrollable) { container = node; break; }
+        node = node.parentElement || null;
+      }
+      return {
+        winX: win ? (win.scrollX || win.pageXOffset || 0) : 0,
+        winY: win ? (win.scrollY || win.pageYOffset || 0) : 0,
+        container,
+        containerTop: container ? (container.scrollTop || 0) : 0,
+        containerLeft: container ? (container.scrollLeft || 0) : 0,
+        target: trigger || null,
+      };
+    }
+    function Sh51QaRestoreScroll(snapshot) {
+      if (!snapshot) return;
+      const win = typeof window !== 'undefined' ? window : null;
+      if (win && typeof win.scrollTo === 'function') {
+        try { win.scrollTo(snapshot.winX || 0, snapshot.winY || 0); } catch { /* best effort */ }
+      }
+      if (snapshot.container) {
+        try {
+          snapshot.container.scrollTop = snapshot.containerTop || 0;
+          snapshot.container.scrollLeft = snapshot.containerLeft || 0;
+        } catch { /* best effort */ }
+      }
+    }
     function Sh51QaRuleSummary(items, lang) {
       const list = Array.isArray(items) ? items : [];
       if (list.length === 0) return null;
@@ -20588,11 +21028,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           configured: !!mode,
           scope: mode ? (item.channelKey ? 'channel' : 'individual') : 'none',
           support: item && item.support ? item.support : 'unknown',
+          status: item && item.status ? item.status : '',
+          decision: item && item.decision ? item.decision : '',
+          code: item && item.code ? item.code : '',
         };
       });
       const configured = rows.filter((row) => row.configured);
       const modes = [...new Set(configured.map((row) => row.mode))];
       const total = rows.length;
+      const scopeValues = [...new Set(configured.map((row) => row.scope))];
+      const scope = configured.length === 0 ? 'none' : (scopeValues.length === 1 ? scopeValues[0] : 'mixed');
+      const attentionStatuses = ['paused', 'expired', 'needs-review', 'unknown', 'not-authorized', 'suspended', 'host-limited', 'audience-limited', 'purpose-limited', 'needs-confirmation'];
+      const attention = configured.filter((row) => row.mode !== 'ask' && row.mode !== 'forbid' && attentionStatuses.includes(row.status)).length;
       const hasHost = rows.some((row) => row.support === 'host-approval-required');
       const hasModule = rows.some((row) => row.support === 'module-gated');
       const hasPartial = rows.some((row) => row.support === 'local-partial');
@@ -20629,16 +21076,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const rest = Math.max(0, segments.length - 2) + missing;
         tinyDetail = segments.slice(0, 2).join(' / ') + (rest > 0 ? ` +${rest}` : '');
       }
-      return { state, badge, tone, detail, shortDetail, tinyDetail, rows, configuredCount: configured.length, total, modes, hasHost, hasModule, hasPartial, hasMissing };
+      return { state, badge, tone, detail, shortDetail, tinyDetail, rows, configuredCount: configured.length, total, modes, scope, attention, hasHost, hasModule, hasPartial, hasMissing };
     }
     function Sh51QaClaimOpen(instanceId) {
+      /* R1: a submit in flight can never be replaced. Other drawers may be
+         replaced only when clean, or when their write is already pending
+         verification (the root has already offered safe exit). */
       for (const [id, entry] of SH51_QA_EDITORS) {
         if (id === instanceId) continue;
-        if (typeof entry.isBusyOrDirty === 'function' && entry.isBusyOrDirty()) return false;
+        if (typeof entry.isSubmitting === 'function' && entry.isSubmitting()) return false;
       }
       for (const [id, entry] of SH51_QA_EDITORS) {
         if (id === instanceId) continue;
-        try { if (typeof entry.closeIfClean === 'function') entry.closeIfClean(); } catch { /* another editor closing is best effort */ }
+        if (typeof entry.canReplace === 'function' && !entry.canReplace()) return false;
+      }
+      for (const [id, entry] of SH51_QA_EDITORS) {
+        if (id === instanceId) continue;
+        try { if (typeof entry.closeForReplacement === 'function') entry.closeForReplacement(); } catch { /* another editor closing is best effort */ }
       }
       return true;
     }
@@ -20734,9 +21188,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const [staleNote, setStaleNote] = React.useState('');
       const [confirmClose, setConfirmClose] = React.useState(false);
       const [pendingReadback, setPendingReadback] = React.useState(null);
+      const [ledgerTick, setLedgerTick] = React.useState(0);
 
       const openRef = React.useRef(editorOpen);
       const busyRef = React.useRef(false);
+      const busyOwnerRef = React.useRef('');
       const dirtyRef = React.useRef(false);
       const draftRef = React.useRef(draft);
       const baselineRef = React.useRef(baseline);
@@ -20774,6 +21230,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const prevConfirmRef = React.useRef(false);
       const resetKeyRef = React.useRef(null);
       const guardRef = React.useRef(null);
+      const drawerRef = React.useRef(null);
+      const scrollSnapRef = React.useRef(null);
+      const identityRef = React.useRef('');
 
       openRef.current = editorOpen;
       draftRef.current = draft;
@@ -20796,6 +21255,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       onOpenModuleRef.current = onOpenModule;
       onNeedTargetRef.current = onNeedTarget;
       noticeRef.current = notice;
+      identityRef.current = identity;
 
       const draftKey = draft ? Sh51QaDraftKey(draft) : '';
       const draftModified = !!draft && baseline !== null && draftKey !== baseline;
@@ -20817,9 +21277,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const previewAction = previewRawItem ? previewRawItem.action : '';
       const previewUsable = !!(preview && previewState.ok);
       const previewApplicable = previewUsable && previewState.applicable !== false;
-      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && editorOpen;
+      const identityPhase = identity ? Sh51QaApplyPhase(identity) : '';
+      const identityRecords = identity ? Sh51QaApplyRecords(identity) : [];
+      const submitting = identityPhase === 'inflight';
+      const pendingVerification = identityPhase === 'pending';
+      const previewPendingRecord = preview
+        ? (identityRecords.find((record) => record.effective === 'unknown'
+          && record.operation === preview.operation
+          && (record.channelKey || null) === (preview.channelKey || null)) || null)
+        : null;
+      const canPreview = callable && ready && !!target && !archived && hasItems && !!draft && draftValidation.ok && !busy && !submitting && editorOpen;
       const canApplyPreview = callable && ready && !!target && !archived && hasItems && previewApplicable && previewAction !== 'none'
-        && !(previewRawItem && previewRawItem.protected === true) && !busy && editorOpen;
+        && !(previewRawItem && previewRawItem.protected === true) && !busy && !submitting && !previewPendingRecord && editorOpen;
       const editorVisible = editorOpen && hasItems && hasView && !!target && !selectionRequired;
       const triggerVisible = editorVisible || canEdit || (hasView && hasItems && !!target && !archived);
       const showTargetEntry = targetRequired && hasTargetEntry;
@@ -20830,8 +21299,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (!guardRef.current) {
         guardRef.current = {
           isDirty: () => dirtyRef.current,
+          isSubmitting: () => Sh51QaApplyPhase(identityRef.current) === 'inflight',
+          isPendingVerification: () => Sh51QaApplyPhase(identityRef.current) === 'pending',
           saveAndLeave: () => (typeof saveAndLeave === 'function' ? saveAndLeave() : Promise.resolve({ ok: false, stay: true, reason: '' })),
-          discard: () => { if (typeof discard === 'function') discard(); },
+          discard: () => { if (typeof discard === 'function') return discard(); return false; },
         };
       }
 
@@ -20858,8 +21329,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setPreview(null);
         setStaleNote(Sh51QaPreviewStaleText(code, langRef.current));
       }
-      function closeEditor(returnFocus) {
+      function closeEditor(returnFocus, options) {
+        const opts = options || {};
+        if (!opts.force && Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
         returnFocusRef.current = returnFocus === true;
+        if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
+        scrollSnapRef.current = null;
         openRef.current = false;
         dirtyRef.current = false;
         SH51_QA_EDITORS.delete(instanceId);
@@ -20873,17 +21348,25 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setPreview(null);
         setConfirmClose(false);
         setStaleNote('');
+        setPendingReadback(null);
+        pendingReadbackRef.current = null;
+        return true;
       }
       function discard(options) {
+        /* R1: an apply that has been sent cannot be discarded. */
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
         const returnFocus = !!(options && options.returnFocus === true);
         epochRef.current += 1;
         previewSeqRef.current += 1;
+        busyOwnerRef.current = '';
         busyRef.current = false;
         setBusy(false);
         previewPromiseRef.current = null;
         applyPromiseRef.current = null;
         pendingReadbackRef.current = null;
         markCleanForLeave();
+        if (returnFocus === true) Sh51QaRestoreScroll(scrollSnapRef.current);
+        scrollSnapRef.current = null;
         openRef.current = false;
         returnFocusRef.current = returnFocus;
         draftRef.current = null;
@@ -20897,9 +21380,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setStaleNote('');
         setNotice(null);
         setPendingReadback(null);
+        return true;
       }
       function applyDraftChange(next, staleText) {
         if (!next) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         draftRef.current = next;
         setDraft(next);
         if (previewRef.current) {
@@ -20921,6 +21406,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setNoticeNow('warn', L('另一个权限编辑器有未保存的更改；请先保存或放弃它，再打开这里。', 'Another permission editor has unsaved changes; save or discard it before opening this one.'));
           return false;
         }
+        scrollSnapRef.current = Sh51QaScrollSnapshot(triggerRef.current);
         const seed = Sh51QaSeedDraft(itemsNow, lastOperationRef.current, targetNow);
         if (seed) {
           const key = Sh51QaDraftKey(seed);
@@ -20935,14 +21421,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         openRef.current = true;
         returnFocusRef.current = false;
         setEditorOpen(true);
+        /* R1: reopening reads the authoritative state again. */
+        refreshAuth();
         return true;
       }
       function requestClose() {
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         if (busyRef.current) return;
         if (dirtyRef.current) { setConfirmClose(true); return; }
         closeEditor(true);
       }
       function toggleEditor() {
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return;
         if (busyRef.current) return;
         if (openRef.current) { requestClose(); return; }
         Sh51QaRunAction(requestActionRef.current, () => { openNow(); });
@@ -20951,7 +21441,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setConfirmClose(false);
       }
       function cancelPreview() {
-        if (busyRef.current) return;
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight' || busyRef.current) return;
         previewRef.current = null;
         setPreview(null);
         setStaleNote('');
@@ -20966,6 +21456,36 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const result = reload();
           if (result && typeof result.catch === 'function') result.catch(() => {});
         } catch { /* the hook reports its own error */ }
+      }
+      function onOverlayKeyDown(event) {
+        if (!event) return;
+        if (event.key === 'Escape') {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+          requestClose();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const panel = drawerRef.current;
+        if (!panel || typeof panel.querySelectorAll !== 'function') return;
+        const nodes = [...panel.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+          .filter((node) => (!node.getAttribute || node.getAttribute('aria-hidden') !== 'true')
+            && (typeof node.getClientRects !== 'function' || node.getClientRects().length > 0));
+        if (nodes.length === 0) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (typeof panel.focus === 'function') { try { panel.focus(); } catch { /* best effort */ } }
+          return;
+        }
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        if (event.shiftKey && (active === first || active === panel)) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          try { last.focus(); } catch { /* best effort */ }
+        } else if (!event.shiftKey && active === last) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          try { first.focus(); } catch { /* best effort */ }
+        }
       }
       function goModule(id) {
         const fn = onOpenModuleRef.current;
@@ -21041,6 +21561,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       function runPreview() {
         if (busyRef.current) return Promise.resolve({ ok: false, code: 'busy' });
+        if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return Promise.resolve({ ok: false, code: 'submitting' });
         const targetNow = targetRef.current;
         const itemsNow = itemsRef.current;
         const draftNow = draftRef.current;
@@ -21073,6 +21594,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         setPendingReadback(null);
         setStaleNote('');
         setConfirmClose(false);
+        busyOwnerRef.current = `preview:${seq}`;
         busyRef.current = true;
         setBusy(true);
         setNotice({ id: noticeId, tone: 'info', text: L('正在生成预览…', 'Generating the preview…') });
@@ -21141,12 +21663,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         previewPromiseRef.current = job;
         return job.finally(() => {
           if (previewPromiseRef.current === job) previewPromiseRef.current = null;
-          if (epochRef.current === mine && seq === previewSeqRef.current && mountedRef.current) { busyRef.current = false; setBusy(false); }
+          if (epochRef.current === mine && seq === previewSeqRef.current && mountedRef.current && busyOwnerRef.current === `preview:${seq}`) {
+            busyOwnerRef.current = '';
+            busyRef.current = false;
+            setBusy(false);
+          }
         });
       }
       function runApply(options) {
         const opts = options || {};
-        if (busyRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('正在处理中，请稍候。', 'A request is already running.') });
+        if (busyRef.current) return Promise.resolve({ ok: false, stay: true, code: 'busy', reason: L('正在处理中，请稍候。', 'A request is already running.') });
         const draftNow = draftRef.current;
         const itemsNow = itemsRef.current;
         const targetNow = targetRef.current;
@@ -21154,6 +21680,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const previewNow = previewRef.current;
         if (!callableRef.current || !draftNow || !targetNow || !viewNow) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态尚不可用，无法保存。', 'Authorization state is not available; cannot save.') });
         if (loadingRef.current || errorRef.current) return Promise.resolve({ ok: false, stay: true, reason: L('授权状态正在读取或读取失败，请稍后再试。', 'Authorization state is loading or failed; try again later.') });
+        const identityNow = targetNow.individualId;
+        const phaseNow = Sh51QaApplyPhase(identityNow);
+        if (phaseNow === 'inflight') return Promise.resolve({ ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') });
         const stale = previewNow
           ? Sh51QaPreviewStale({ preview: previewNow, view: viewNow, draft: draftNow, items: itemsNow, target: targetNow, scopeKey: scopeKeyRef.current, nowMs: Date.now() })
           : { ok: false, code: 'preview-missing', applicable: false };
@@ -21171,6 +21700,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           invalidatePreview('preview-malformed');
           return Promise.resolve({ ok: false, stay: true, reason: L('预览不完整，请重新预览。', 'The preview is incomplete; preview again.') });
         }
+        const recordKey = Sh51QaApplyKey(identityNow, previewNow.operation, previewNow.channelKey || null);
+        const existing = Sh51QaApplyRecords(identityNow).find((entry) => entry.key === recordKey);
+        if (existing && existing.effective === 'inflight') return Promise.resolve({ ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') });
+        if (existing && existing.effective === 'unknown') return Promise.resolve({ ok: false, stay: true, pending: true, reason: L('该操作的结果待核对，暂不重复提交；请先核对，或直接离开。', 'This operation has a pending result and will not be resubmitted; verify it or leave.') });
         if (item.action === 'none') {
           previewRef.current = null;
           setPreview(null);
@@ -21179,171 +21712,221 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const key = Sh51QaDraftKey(draftNow);
           baselineRef.current = key;
           setBaseline(key);
-          if (opts.fromSaveAndLeave === true) { closeEditor(false); markCleanForLeave(); } else releaseOwnGuard();
           setNoticeNow('info', L('当前预览与现有规则相同，无需写入；未发生更改。', 'The preview matches the existing rule; nothing was written.'));
+          if (opts.fromSaveAndLeave === true) {
+            closeEditor(false);
+            markCleanForLeave();
+            return Promise.resolve({ ok: true, noop: true, stay: false });
+          }
           return Promise.resolve({ ok: true, noop: true, stay: false });
         }
         const mine = epochRef.current;
         const noticeId = nextNoticeId();
-        busyRef.current = true;
-        setBusy(true);
+        const langNow = langRef.current;
+        const LNow = (zh, en) => (langNow === 'zh' ? zh : en);
+        const now = Date.now();
+        const appliedDraftKey = Sh51QaDraftKey(draftNow);
+        const record = {
+          key: recordKey, identity: identityNow, operation: previewNow.operation, mode: previewNow.mode,
+          expiresAtUtcMs: previewNow.expiresAtUtcMs ?? null, channelKey: previewNow.channelKey || null,
+          previewId: raw.previewId, owner: instanceId, startedAt: now, boundAt: now + SH51_QA_APPLY_BOUND_MS, status: 'inflight',
+          draftKey: appliedDraftKey,
+        };
         pendingReadbackRef.current = null;
         setPendingReadback(null);
         setStaleNote('');
         setConfirmClose(false);
-        setNotice({ id: noticeId, tone: 'info', text: L('正在应用预览并核对结果…', 'Applying the preview and verifying…') });
-        const expectations = {
-          operation: previewNow.operation, mode: previewNow.mode, expiresAtUtcMs: previewNow.expiresAtUtcMs ?? null,
-          channelKey: previewNow.channelKey || null, action: item.action, identity: previewNow.identity,
-          draftKey: Sh51QaDraftKey(draftNow), noticeId,
+        setNotice({ id: noticeId, tone: 'info', text: LNow('正在提交，请稍候…', 'Submitting; please wait…') });
+        busyOwnerRef.current = `apply:${noticeId}`;
+        busyRef.current = true;
+        setBusy(true);
+        Sh51QaApplyPut(record);
+        const uiAlive = () => mountedRef.current && epochRef.current === mine && identityRef.current === identityNow;
+        const currentNoticeIsMine = () => !noticeRef.current || noticeRef.current.id === noticeId;
+        const releaseLocalBusy = () => {
+          if (busyOwnerRef.current !== `apply:${noticeId}`) return;
+          busyOwnerRef.current = '';
+          if (epochRef.current === mine && mountedRef.current) { busyRef.current = false; setBusy(false); }
         };
-        const job = (async () => {
-          let result = null;
-          let failure = null;
-          try {
-            result = await callRef.current('authorization.apply', { previewId: raw.previewId, confirmationToken: raw.confirmationToken, confirm: true });
-          } catch (err) { failure = err; }
-          if (!mountedRef.current || epochRef.current !== mine) {
-            return { ok: false, stay: true, reason: L('目标或作用域已变化，结果不再适用于当前编辑。', 'The target or scope changed; the result no longer applies to this editor.') };
-          }
-          const expectsChange = expectations.action !== 'none';
-          if (!failure && result && result.ok === true) {
-            const changed = result.changed === true;
-            const idempotent = result.idempotent === true;
-            if (changed || idempotent || !expectsChange) {
-              const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
-              const skippedItems = Array.isArray(result.skipped) ? result.skipped : [];
-              const skippedCount = skippedItems.length;
-              const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
-              previewRef.current = null;
-              setPreview(null);
-              setStaleNote('');
-              setConfirmClose(false);
-              baselineRef.current = expectations.draftKey;
-              setBaseline(expectations.draftKey);
-              releaseOwnGuard();
-              const close = opts.fromSaveAndLeave === true || (surface === 'card');
-              if (close) closeEditor(opts.fromSaveAndLeave === true ? false : true);
-              const skipNote = skippedCount > 0
-                ? L(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`)
-                : '';
-              setNotice({
-                id: noticeId, tone: 'info',
-                text: idempotent
-                  ? L(`服务端表示该预览此前已应用（幂等）；正在回读核对（revision ${result.revision ?? '—'}）。`, `The server reports this preview was already applied (idempotent); verifying by readback (revision ${result.revision ?? '—'}).`)
-                  : L(`已应用（服务端确认）：applied ${appliedCount}${skipNote}，revision ${result.revision ?? '—'}。正在回读核对…`, `Applied (server-confirmed): applied ${appliedCount}${skipNote}, revision ${result.revision ?? '—'}. Verifying by readback…`),
-              });
-              const reload = reloadRef.current;
-              const oldView = rawViewRef.current;
-              let reloaded = false;
-              if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-              if (!mountedRef.current || epochRef.current !== mine) return { ok: true, stay: false };
-              const outer = refreshOuterRef.current;
-              if (typeof outer === 'function') {
-                try { const r = outer(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch { /* outer refresh is optional */ }
-              }
-              const pending = {
-                kind: 'success', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-                expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-                appliedCount, skippedCount, changed, idempotent, revision: result.revision ?? null, errorNoted: false,
-              };
-              pendingReadbackRef.current = pending;
-              setPendingReadback(pending);
-              if (!reloaded) {
-                pending.errorNoted = true;
-                setNotice({ id: noticeId, tone: 'warn', code: 'readback-unavailable', text: L(`已应用（服务端确认），但回读失败或当前不可用；请重新读取授权状态核对（applied ${appliedCount}，skipped ${skippedCount}，revision ${result.revision ?? '—'}）。`, `Applied (server-confirmed), but readback failed or is unavailable; reload to verify (applied ${appliedCount}, skipped ${skippedCount}, revision ${result.revision ?? '—'}).`) });
-              }
-              return { ok: true, stay: false };
-            }
-            /* Host returned ok but wrote nothing while a real change was expected: do not claim success. */
-            const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
-            const skippedCount = Array.isArray(result.skipped) ? result.skipped.length : 0;
+        const reloadNow = () => {
+          const reload = reloadRef.current;
+          if (typeof reload !== 'function') return;
+          try { const result = reload(); if (result && typeof result.catch === 'function') result.catch(() => {}); } catch { /* optional */ }
+        };
+        const dropOwnRecord = () => {
+          const current = Sh51QaApplyRecord(recordKey);
+          if (current === record) Sh51QaApplyDrop(recordKey);
+        };
+        const markUnknown = () => {
+          if (record.status !== 'inflight') return;
+          record.status = 'unknown';
+          if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+          else Sh51QaApplyNotify();
+        };
+        const clearOldPreview = () => {
+          if (previewRef.current === previewNow) {
             previewRef.current = null;
             setPreview(null);
             setStaleNote('');
-            const oldView = rawViewRef.current;
-            let reloaded = false;
-            const reload = reloadRef.current;
-            if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-            if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
-            const pending = {
-              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-              errorNoted: false,
-            };
-            pendingReadbackRef.current = pending;
-            setPendingReadback(pending);
-            setNotice({ id: noticeId, tone: 'warn', code: 'not-applied', text: reloaded
-              ? L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；已重新读取授权状态并等待核对，你的输入已保留，未自动重试。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); authorization state reloaded and awaiting verification. Your input is kept; nothing was retried.`)
-              : L(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；回读失败，请重新读取核对，你的输入已保留。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); readback failed, reload to verify. Your input is kept.`) });
-            return { ok: false, stay: true, reason: L('Host 返回成功但未写入任何更改。', 'The Host returned success but did not write any change.') };
+            setConfirmClose(false);
           }
-          let code = '';
-          let detail = '';
-          let unknown = true;
-          if (failure) {
-            code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'host-unreachable';
-            detail = Sh51QaErrorText(failure, '');
-          } else {
-            code = (result && result.code) ? String(result.code) : 'apply-failed';
-            detail = result && result.message ? Sh51QaText(lang, result.message) : '';
-            unknown = Sh51QaApplyUnknown(code, result);
-          }
-          previewRef.current = null;
-          setPreview(null);
-          setStaleNote('');
-          setConfirmClose(false);
-          const explain = Sh51QaCodeText(code, lang);
-          const detailPart = detail ? ` · ${detail}` : '';
-          const knownText = L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；已重新读取授权状态。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Authorization state reloaded.`);
-          const unknownText = L(`写入结果未知（${code}）：${explain || detail || '无法确认是否已写入'}${explain && detail ? detailPart : ''}。正在重新读取授权状态核对；不会自动重试或重放，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}): ${explain || detail || 'cannot confirm whether it was written'}${explain && detail ? detailPart : ''}. Reloading to verify; nothing is retried or replayed automatically, the old preview is void, and your input is kept.`);
-          setNotice({ id: noticeId, tone: unknown ? 'warn' : 'error', code, text: unknown ? unknownText : knownText });
-          const oldView = rawViewRef.current;
-          const reload = reloadRef.current;
-          let reloaded = false;
-          if (typeof reload === 'function') { try { await reload(); reloaded = true; } catch { reloaded = false; } }
-          if (!mountedRef.current || epochRef.current !== mine) return { ok: false, stay: true, reason: L('目标或作用域已变化，已停留在当前编辑。', 'The target or scope changed; staying in this editor.') };
-          if (unknown) {
-            const pending = {
-              kind: 'unknown', noticeId, oldView, operation: expectations.operation, mode: expectations.mode,
-              expiresAtUtcMs: expectations.expiresAtUtcMs, channelKey: expectations.channelKey, identity: expectations.identity,
-              errorNoted: false,
-            };
-            pendingReadbackRef.current = pending;
-            setPendingReadback(pending);
-            if (!reloaded) {
-              pending.errorNoted = true;
-              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}），且回读失败或当前不可用。请重新读取授权状态核对；不会自动重试，旧预览已作废，你的输入已保留。`, `Write result unknown (${code}), and readback failed or is unavailable. Reload to verify; nothing is retried automatically, the old preview is void, and your input is kept.`) });
-            } else {
-              setNotice({ id: noticeId, tone: 'warn', code, text: L(`写入结果未知（${code}）；已重新读取授权状态，正在核对规则是否写入。不会自动重试，你的输入已保留。`, `Write result unknown (${code}); authorization state reloaded and the rule is being checked. Nothing is retried automatically; your input is kept.`) });
+        };
+        let timer = null;
+        let callerDone = false;
+        let resolveOutcome = null;
+        const outcome = new Promise((resolve) => { resolveOutcome = resolve; });
+        const finishCaller = (value) => {
+          if (callerDone) return;
+          callerDone = true;
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (resolveOutcome) resolveOutcome(value);
+        };
+        const pendingReason = () => LNow('结果待核对，离开不会撤销。', 'The result is pending verification; leaving will not undo it.');
+        const handleSuccess = (result) => {
+          const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+          dropOwnRecord();
+          const appliedCount = result && Array.isArray(result.applied) ? result.applied.length : 0;
+          const skippedItems = result && Array.isArray(result.skipped) ? result.skipped : [];
+          const skippedCount = skippedItems.length;
+          const skipReasons = skippedItems.map((entry) => (entry && (entry.action || entry.reason)) || 'skip').filter(Boolean).slice(0, 3).join('/');
+          const idempotent = !!(result && result.idempotent === true);
+          const sameDraft = Sh51QaDraftKey(draftRef.current || {}) === appliedDraftKey;
+          if (uiAlive()) {
+            if (wasCurrent || currentNoticeIsMine()) {
+              const skipNote = skippedCount > 0 ? LNow(`，skipped ${skippedCount}${skipReasons ? `（${skipReasons}）` : ''}`, `, skipped ${skippedCount}${skipReasons ? ` (${skipReasons})` : ''}`) : '';
+              if (sameDraft) {
+                clearOldPreview();
+                baselineRef.current = appliedDraftKey;
+                setBaseline(appliedDraftKey);
+                setNotice({
+                  id: noticeId, tone: 'info',
+                  text: idempotent
+                    ? LNow(`服务端表示该预览此前已应用（幂等）；正在回读核对（revision ${result.revision ?? '—'}）。`, `The server reports this preview was already applied (idempotent); verifying by readback (revision ${result.revision ?? '—'}).`)
+                    : LNow(`已应用（服务端确认）：applied ${appliedCount}${skipNote}，revision ${result.revision ?? '—'}。正在回读核对；不会因回读失败而误报未写入。`, `Applied (server-confirmed): applied ${appliedCount}${skipNote}, revision ${result.revision ?? '—'}. Verifying by readback; a readback failure will not be reported as unwritten.`),
+                });
+                const pending = {
+                  kind: 'success', noticeId, oldView: rawViewRef.current, identity: identityNow,
+                  operation: record.operation, mode: record.mode, expiresAtUtcMs: record.expiresAtUtcMs, channelKey: record.channelKey,
+                  appliedCount, skippedCount, changed: !!(result && result.changed === true), idempotent,
+                  revision: result && result.revision !== undefined ? result.revision : null, errorNoted: false,
+                };
+                pendingReadbackRef.current = pending;
+                setPendingReadback(pending);
+              } else {
+                setNotice({ id: noticeId, tone: 'info', text: LNow('此前提交的规则已由 Host 确认写入。你在这之后修改的内容尚未保存；请核对后重新预览。', 'The earlier rule was confirmed written by the Host. Changes you made afterwards are not saved; review and preview again.') });
+              }
             }
-          } else if (!reloaded) {
-            setNotice({ id: noticeId, tone: 'error', code, text: L(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；回读失败，请重新读取授权状态核对。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept. Readback failed; reload to verify.`) });
+            releaseLocalBusy();
           }
-          return { ok: false, stay: true, reason: explain || detail || code };
-        })();
-        applyPromiseRef.current = job;
-        return job.finally(() => {
-          if (applyPromiseRef.current === job) applyPromiseRef.current = null;
-          if (epochRef.current === mine && mountedRef.current) { busyRef.current = false; setBusy(false); }
+          reloadNow();
+          const outer = refreshOuterRef.current;
+          if (typeof outer === 'function') {
+            try { const extra = outer(); if (extra && typeof extra.catch === 'function') extra.catch(() => {}); } catch { /* outer refresh is optional */ }
+          }
+          if (opts.fromSaveAndLeave === true) {
+            if (uiAlive()) closeEditor(false);
+            finishCaller({ ok: true, stay: false });
+          } else {
+            finishCaller({ ok: true, stay: false });
+          }
+        };
+        const handleKnownFailure = (code, detail) => {
+          dropOwnRecord();
+          if (uiAlive()) {
+            if (currentNoticeIsMine()) {
+              clearOldPreview();
+              const explain = Sh51QaCodeText(code, langNow);
+              const detailPart = detail ? ` · ${detail}` : '';
+              setNotice({ id: noticeId, tone: 'error', code, text: LNow(`应用失败（${code}）：${explain || 'Host 拒绝了本次写入'}${detailPart}。未写入，你的输入已保留；旧预览已作废，可重新预览。`, `Apply failed (${code}): ${explain || 'the Host rejected this write'}${detailPart}. Nothing was written; your input is kept; the old preview is void and can be previewed again.`) });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, reason: Sh51QaCodeText(code, langNow) || detail || code });
+        };
+        const handleUnknown = (code, detail) => {
+          const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+          markUnknown();
+          if (uiAlive()) {
+            if (wasCurrent || currentNoticeIsMine()) {
+              clearOldPreview();
+              const explain = Sh51QaCodeText(code, langNow);
+              const detailPart = detail ? ` · ${detail}` : '';
+              setNotice({ id: noticeId, tone: 'warn', code: code || 'pending-verification', text: LNow(`结果待核对，离开不会撤销。写入结果未知${code ? `（${code}）` : ''}${explain ? `：${explain}` : ''}${detailPart}。正在按原目标重新读取授权状态；不会自动重试或重放，你的输入已保留。`, `The result is pending verification; leaving will not undo it. The write result is unknown${code ? ` (${code})` : ''}${explain ? `: ${explain}` : ''}${detailPart}. Authorization state is being reloaded for the original target; nothing is retried or replayed automatically, and your input is kept.`) });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, pending: true, reason: pendingReason() });
+        };
+        timer = setTimeout(() => {
+          timer = null;
+          if (record.status === 'inflight') {
+            record.status = 'unknown';
+            if (Sh51QaApplyRecord(recordKey) === record) Sh51QaApplyPut(record);
+            else Sh51QaApplyNotify();
+          }
+          if (uiAlive()) {
+            if (currentNoticeIsMine()) {
+              clearOldPreview();
+              setNotice({ id: noticeId, tone: 'warn', code: 'pending-verification', text: LNow('正在提交已超时；结果待核对，离开不会撤销。已按原目标重新读取授权状态；不会自动重试或重放，你的输入已保留。', 'Submission timed out; the result is pending verification and leaving will not undo it. Authorization state is being reloaded for the original target; nothing is retried or replayed automatically, and your input is kept.') });
+            }
+            releaseLocalBusy();
+          }
+          reloadNow();
+          finishCaller({ ok: false, stay: true, pending: true, reason: LNow('正在提交已超时；结果待核对，离开不会撤销。', 'Submission timed out; the result is pending verification and leaving will not undo it.') });
+        }, SH51_QA_APPLY_BOUND_MS);
+        let transport = null;
+        try {
+          transport = callRef.current('authorization.apply', { previewId: raw.previewId, confirmationToken: raw.confirmationToken, confirm: true });
+        } catch (failure) {
+          transport = Promise.reject(failure);
+        }
+        Promise.resolve(transport).then((result) => {
+          const ok = result && result.ok === true;
+          const changed = !!(result && result.changed === true);
+          const idempotent = !!(result && result.idempotent === true);
+          if (ok && (changed || idempotent)) { handleSuccess(result); return; }
+          if (ok) {
+            /* Host said ok but wrote nothing; never claim success. */
+            const wasCurrent = Sh51QaApplyRecord(recordKey) === record;
+            markUnknown();
+            if (uiAlive()) {
+              if (wasCurrent || currentNoticeIsMine()) {
+                clearOldPreview();
+                const appliedCount = Array.isArray(result.applied) ? result.applied.length : 0;
+                const skippedCount = Array.isArray(result.skipped) ? result.skipped.length : 0;
+                setNotice({ id: noticeId, tone: 'warn', code: 'not-applied', text: LNow(`Host 返回成功但没有写入任何更改（applied ${appliedCount}，skipped ${skippedCount}）；结果待核对，离开不会撤销。正在按原目标重新读取授权状态；你的输入已保留，不会自动重试。`, `The Host returned success but wrote nothing (applied ${appliedCount}, skipped ${skippedCount}); the result is pending verification and leaving will not undo it. Authorization state is being reloaded for the original target; your input is kept and nothing is retried automatically.`) });
+              }
+              releaseLocalBusy();
+            }
+            reloadNow();
+            finishCaller({ ok: false, stay: true, pending: true, reason: pendingReason() });
+            return;
+          }
+          const code = (result && result.code) ? String(result.code) : 'apply-failed';
+          const detail = result && result.message ? Sh51QaText(langNow, result.message) : '';
+          if (Sh51QaApplyUnknown(code, result)) handleUnknown(code, detail);
+          else handleKnownFailure(code, detail);
+        }, (failure) => {
+          const code = (failure && typeof failure === 'object' && failure.code ? String(failure.code) : '') || 'host-unreachable';
+          const detail = Sh51QaErrorText(failure, '');
+          handleUnknown(code, detail);
         });
+        return outcome;
       }
       async function saveAndLeave() {
         if (!openRef.current) return { ok: true };
+        const identityNow = identityRef.current || '';
+        const phaseNow = Sh51QaApplyPhase(identityNow);
+        if (phaseNow === 'inflight') {
+          return { ok: false, stay: true, submitting: true, reason: L('正在提交，请稍候。', 'Submitting; please wait.') };
+        }
+        if (phaseNow === 'pending') {
+          return { ok: false, stay: true, pending: true, reason: L('结果待核对，离开不会撤销。本次不会自动重试；请直接安全离开或继续编辑。', 'The result is pending verification; leaving will not undo it. This action will not retry automatically; leave safely or keep editing.') };
+        }
         if (!dirtyRef.current && !previewRef.current) { closeEditor(false); return { ok: true }; }
         if (busyRef.current) {
-          if (applyPromiseRef.current) {
-            let outcome = null;
-            try { outcome = await applyPromiseRef.current; } catch { outcome = null; }
-            if (outcome && outcome.ok === true) {
-              /* The apply was already explicitly confirmed; the in-flight job kept the
-                 panel open. Close it now so "save and leave" really leaves cleanly. */
-              closeEditor(false);
-              markCleanForLeave();
-              return { ok: true };
-            }
-            return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
-          }
           if (previewPromiseRef.current) {
             try { await previewPromiseRef.current; } catch { /* reported in the editor */ }
             return { ok: false, stay: true, reason: L('预览正在生成或已生成；请先查看差异，确认后再点击「保存并应用」。', 'The preview is being prepared or is ready; review the diff and confirm with “Save and apply” before leaving.') };
@@ -21382,7 +21965,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             markCleanForLeave();
             return { ok: true };
           }
-          return { ok: false, stay: true, reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
+          return { ok: false, stay: true, ...(outcome && outcome.pending ? { pending: true } : {}), reason: (outcome && outcome.reason) || L('应用未成功，留在当前编辑。', 'The change was not applied; staying in the editor.') };
         }
         const result = await runPreview();
         if (result && result.ok === true) {
@@ -21408,6 +21991,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           mountedRef.current = false;
           epochRef.current += 1;
           SH51_QA_EDITORS.delete(instanceId);
+          /* R1: an unmount is an external interruption. The request may still
+             reach the Host, so the record becomes "pending verification" rather
+             than staying "submitting" forever in another mounted instance. */
+          for (const record of SH51_QA_APPLY_LEDGER.values()) {
+            if (record && record.owner === instanceId && record.status === 'inflight') {
+              record.status = 'unknown';
+              if (SH51_QA_APPLY_LEDGER.get(record.key) === record) Sh51QaApplyPut(record);
+              else Sh51QaApplyNotify();
+            }
+          }
           if (SH51_QA_GUARD.owner === instanceId) {
             SH51_QA_GUARD.owner = null;
             const reg = registerRef.current;
@@ -21419,11 +22012,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       React.useEffect(() => {
         if (!editorOpen || !hasItems) return undefined;
         const entry = {
-          isBusyOrDirty: () => !!(busyRef.current || dirtyRef.current),
-          closeIfClean: () => {
-            if (busyRef.current || dirtyRef.current) return false;
-            closeEditor(false);
-            return true;
+          isSubmitting: () => Sh51QaApplyPhase(identityRef.current) === 'inflight',
+          isPending: () => Sh51QaApplyPhase(identityRef.current) === 'pending',
+          isDirty: () => !!dirtyRef.current,
+          canReplace: () => Sh51QaApplyPhase(identityRef.current) !== 'inflight'
+            && (!dirtyRef.current || Sh51QaApplyPhase(identityRef.current) === 'pending'),
+          closeForReplacement: () => {
+            if (Sh51QaApplyPhase(identityRef.current) === 'inflight') return false;
+            return closeEditor(false);
           },
         };
         SH51_QA_EDITORS.set(instanceId, entry);
@@ -21432,28 +22028,43 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const regReady = typeof registerEditorGuard === 'function';
       React.useEffect(() => {
-        if (!regReady) return undefined;
+        /* R1: the guard is registered for the whole time the drawer is open,
+           not only while dirty, because root checks submitting -> pending -> dirty. */
+        if (!editorOpen || !regReady) return undefined;
         const reg = registerRef.current;
-        const want = editorOpen && dirty;
-        if (want) {
-          SH51_QA_GUARD.owner = instanceId;
-          try { reg(guardRef.current); } catch { /* the root owns guard storage */ }
-          return () => {
-            if (SH51_QA_GUARD.owner === instanceId) {
-              SH51_QA_GUARD.owner = null;
-              const currentReg = registerRef.current || reg;
-              try { currentReg(null); } catch { /* root may be unmounting */ }
-            }
-          };
+        if (typeof reg !== 'function') return undefined;
+        SH51_QA_GUARD.owner = instanceId;
+        try { reg(guardRef.current); } catch { /* the root owns guard storage */ }
+        return () => {
+          if (SH51_QA_GUARD.owner === instanceId) {
+            SH51_QA_GUARD.owner = null;
+            const currentReg = registerRef.current || reg;
+            try { currentReg(null); } catch { /* root may be unmounting */ }
+          }
+        };
+      }, [editorOpen, regReady, instanceId]);
+
+      React.useEffect(() => {
+        const listener = () => setLedgerTick((value) => (value + 1) % 1000000);
+        SH51_QA_APPLY_LISTENERS.add(listener);
+        return () => { SH51_QA_APPLY_LISTENERS.delete(listener); };
+      }, []);
+
+      React.useEffect(() => {
+        if (!identity) return undefined;
+        const now = Date.now();
+        let deadline = 0;
+        for (const record of Sh51QaApplyRecords(identity)) {
+          if (record.effective !== 'inflight') continue;
+          if (record.boundAt > now && (!deadline || record.boundAt < deadline)) deadline = record.boundAt;
         }
-        if (SH51_QA_GUARD.owner === instanceId) {
-          SH51_QA_GUARD.owner = null;
-          try { reg(null); } catch { /* the root owns guard storage */ }
-        } else if (SH51_QA_GUARD.owner === null) {
-          try { reg(null); } catch { /* the root owns guard storage */ }
-        }
-        return undefined;
-      }, [editorOpen, dirty, scopeKey, identity, regReady]);
+        if (!deadline) return undefined;
+        const timer = setTimeout(() => {
+          setLedgerTick((value) => (value + 1) % 1000000);
+          if (identityRef.current === identity) refreshAuth();
+        }, Math.max(0, deadline - Date.now()) + 30);
+        return () => clearTimeout(timer);
+      }, [ledgerTick, identity]);
 
       React.useEffect(() => {
         const prev = resetKeyRef.current;
@@ -21463,6 +22074,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         resetKeyRef.current = { scopeKey, identity };
         epochRef.current += 1;
         previewSeqRef.current += 1;
+        busyOwnerRef.current = '';
         busyRef.current = false;
         setBusy(false);
         previewPromiseRef.current = null;
@@ -21562,9 +22174,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       React.useEffect(() => {
         const pending = pendingReadback;
         if (!pending) return;
+        if (!editorOpen) return;
+        if (pending.identity !== identityRef.current) {
+          pendingReadbackRef.current = null;
+          setPendingReadback(null);
+          return;
+        }
         if (loading) return;
         const currentView = viewCandidate;
         const mismatchNotice = noticeRef.current && noticeRef.current.id === pending.noticeId;
+        if (currentView && currentView.target && currentView.target.individualId && currentView.target.individualId !== pending.identity) {
+          pendingReadbackRef.current = null;
+          setPendingReadback(null);
+          return;
+        }
         if (!currentView || currentView.selectionRequired === true || !currentView.target) {
           if (error && !pending.errorNoted) {
             pending.errorNoted = true;
@@ -21627,13 +22250,61 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             text: L(`回读核对：未看到匹配规则（${opLabel} → ${modeText}，${scopeText}）；本次写入未确认成功。你的输入已保留，请重新预览后再确认；未自动重放。`, `Readback check: no matching rule was found (${opLabel} → ${modeText}, ${scopeText}); the write is not confirmed. Your input is kept; preview and confirm again. Nothing was replayed.`),
           });
         }
-      }, [pendingReadback, viewCandidate, loading, error]);
+      }, [pendingReadback, viewCandidate, loading, error, editorOpen, identity]);
+
+      React.useEffect(() => {
+        /* R1: verify an unresolved apply only in the open drawer, against the
+           original target identity. A readback match resolves the unknown and
+           replaces the pending state; a mismatch never turns into "unwritten". */
+        if (!editorOpen || loading || error) return;
+        const currentView = viewCandidate;
+        if (!currentView || currentView.selectionRequired === true || !currentView.target) return;
+        const identityNow = currentView.target.individualId;
+        if (!identityNow || identityNow !== identityRef.current) return;
+        const pendingRecords = Sh51QaApplyRecords(identityNow).filter((record) => record.effective === 'unknown');
+        if (!pendingRecords.length) return;
+        const viewLang = langRef.current;
+        for (const record of pendingRecords) {
+          const rule = Sh51QaReadbackRule(currentView, {
+            operation: record.operation, mode: record.mode,
+            expiresAtUtcMs: record.expiresAtUtcMs ?? null, channelKey: record.channelKey || null,
+          });
+          if (!rule) continue;
+          Sh51QaApplyDrop(record.key);
+          const opLabel = Sh51QaText(viewLang, rule.operationLabel)
+            || Sh51QaText(viewLang, (Array.isArray(currentView.items) ? currentView.items : []).find((entry) => entry && entry.operation === record.operation)?.label)
+            || record.operation;
+          const channel = record.channelKey ? Sh51QaChannelByKey(currentView.target, record.channelKey) : null;
+          const scopeText = record.channelKey
+            ? `${viewLang === 'zh' ? '通道级' : 'channel-specific'}${channel ? ` · ${Sh51QaChannelText(channel, viewLang)}` : ` · ${record.channelKey}`}`
+            : (viewLang === 'zh' ? '个体级' : 'individual-level');
+          /* The readback proves the draft currently in the editor was written.
+             Only when the draft still equals the applied draft do we adopt it as
+             the new baseline; later edits are never wiped or marked clean. */
+          if (typeof record.draftKey === 'string' && record.draftKey
+            && draftRef.current && Sh51QaDraftKey(draftRef.current) === record.draftKey) {
+            baselineRef.current = record.draftKey;
+            setBaseline(record.draftKey);
+          }
+          const modeText = Sh51QaModeLabel(record.mode, viewLang);
+          const statusText = Sh51QaRuleStatusLabel(rule.status, viewLang);
+          const extra = !['active', 'forbid'].includes(rule.status)
+            ? (viewLang === 'zh' ? '规则已写入，但当前不处于生效状态；请核对暂停层、到期时间或复核条件。' : 'The rule was written but is not currently effective; check pause layers, expiry or review conditions.')
+            : '';
+          setNotice({
+            id: nextNoticeId(), tone: 'ok',
+            text: viewLang === 'zh'
+              ? `回读核对：规则已写入（${opLabel} → ${modeText}，${scopeText}，当前状态：${statusText}）。未自动重放。${extra}`
+              : `Readback check: the rule is written (${opLabel} → ${modeText}, ${scopeText}, current status: ${statusText}). Nothing was replayed. ${extra}`,
+          });
+        }
+      }, [editorOpen, viewCandidate, loading, error, identity, ledgerTick]);
 
       React.useEffect(() => {
         const was = wasOpenRef.current;
         wasOpenRef.current = editorOpen;
         if (editorOpen && !was) {
-          const node = editorRef.current;
+          const node = drawerRef.current || editorRef.current;
           if (node && typeof node.focus === 'function') { try { node.focus(); } catch { /* best effort */ } }
         } else if (!editorOpen && was && returnFocusRef.current) {
           returnFocusRef.current = false;
@@ -21661,6 +22332,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         draft, draftKey, baseline, draftValidation, draftProblem, itemForDraft, channelsInfo,
         preview, previewState, previewUsable, previewApplicable, previewAction, previewRawItem,
         canPreview, canApplyPreview, notice, staleNote, confirmClose, pendingReadback,
+        submitting, pendingVerification, identityPhase, identityRecords, previewPendingRecord, ledgerTick,
+        drawerRef, onOverlayKeyDown,
         showTargetEntry, targetEntryLabel, moduleEntryAvailable, hasTargetEntry,
         triggerRef, editorRef, keepBtnRef,
         toggleEditor, requestClose, discard, keepEditing, cancelPreview, refreshAuth, goModule, needTarget,
@@ -21680,6 +22353,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h(Sh51Spinner, { size: 15, label: ctrl.L('读取中', 'Loading') }),
         h('span', null, text || ctrl.L('正在读取权限状态…', 'Reading authorization state…')));
     }
+    function Sh51QaCompactError(ctrl) {
+      const raw = String(ctrl.error || 'error');
+      return h('div', { className: 'sh51-qa-spin-row', role: 'alert', style: { flexWrap: 'wrap' } },
+        h(Sh51Icon, { name: 'alert', size: 15 }),
+        h('span', { style: { minWidth: 0, overflowWrap: 'anywhere' } }, ctrl.L('权限状态读取失败：', 'Authorization failed to load: '), h('code', { className: 'sh51-qa-code' }, raw)),
+        ctrl.reloadAvailable
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重试', 'Retry'))
+          : null);
+    }
     function Sh51QaErrorNote(ctrl) {
       const raw = String(ctrl.error || 'error');
       const explain = Sh51QaCodeText(ctrl.error, ctrl.lang);
@@ -21689,17 +22371,25 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           ctrl.L('授权状态读取失败：', 'Authorization state failed to load: '),
           h('code', { className: 'sh51-qa-code' }, raw), detail,
           ctrl.reloadAvailable
-            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
+            ? h('span', { className: 'sh51-qa-note-actions' }, h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || ctrl.submitting, onClick: ctrl.refreshAuth }, ctrl.L('重新读取', 'Reload')))
             : null));
     }
     function Sh51QaSupportBadges(ctrl, summary, compact = false) {
       if (!summary) return null;
       const badges = [];
+      if (summary.scope && summary.scope !== 'none') {
+        badges.push(h(Sh51Badge, { key: 'scope', tone: 'outline' }, summary.scope === 'individual'
+          ? ctrl.L('个体级', 'Individual-level')
+          : (summary.scope === 'channel' ? ctrl.L('通道级', 'Channel-specific') : ctrl.L('范围混合', 'Mixed scopes'))));
+      }
       if (summary.hasHost) badges.push(h(Sh51Badge, { key: 'host', tone: 'warn', icon: 'alert' }, compact ? ctrl.L('需 DSH 审批', 'Needs DSH approval') : ctrl.L('即使长期允许仍需 DSH 审批', 'Even a long-term allow still needs DSH approval')));
       if (summary.hasModule) badges.push(h(Sh51Badge, { key: 'module', tone: 'warn', icon: 'shield' }, compact ? ctrl.L('需模块授权', 'Needs module auth') : ctrl.L('仍需模块授权（H/J 等）', 'Module authorization still required (H/J etc.)')));
       if (summary.hasPartial) badges.push(h(Sh51Badge, { key: 'partial', tone: 'neutral' }, compact ? ctrl.L('宿主仍受限', 'Host limits apply') : ctrl.L('宿主/外部效果仍受限', 'Host/external effects still limited')));
       if (summary.hasMissing) badges.push(h(Sh51Badge, { key: 'missing', tone: 'neutral' }, compact ? ctrl.L('暂无执行路径', 'No execution path') : ctrl.L('尚无执行路径', 'No execution path yet')));
       if (ctrl.pauseActive) badges.push(h(Sh51Badge, { key: 'pause', tone: 'warn', icon: 'clock' }, compact ? ctrl.L('暂停中', 'Paused') : ctrl.L('暂停层生效中', 'Pause layer active')));
+      if (summary.attention > 0) badges.push(h(Sh51Badge, { key: 'attention', tone: 'warn', icon: 'alert' }, compact ? ctrl.L('有未生效项', 'Needs attention') : ctrl.L('有未生效项', 'Some rules need attention')));
+      if (ctrl.submitting) badges.push(h(Sh51Badge, { key: 'submitting', tone: 'brand', icon: 'refresh' }, compact ? ctrl.L('提交中', 'Submitting') : ctrl.L('正在提交', 'Submitting')));
+      else if (ctrl.pendingVerification) badges.push(h(Sh51Badge, { key: 'pending', tone: 'warn', icon: 'clock' }, compact ? ctrl.L('待核对', 'Pending') : ctrl.L('结果待核对', 'Pending verification')));
       if (badges.length === 0) return null;
       return h('div', { className: `sh51-qa-badges${compact ? ' sh51-qa-badges--inline' : ''}` }, ...badges);
     }
@@ -21723,31 +22413,29 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (ctrl.noTarget) {
         if (!ctrl.showTargetEntry) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'user', disabled: ctrl.busy, onClick: ctrl.needTarget }, ctrl.targetEntryLabel));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'user', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.needTarget }, ctrl.targetEntryLabel));
       }
       if (ctrl.view && ctrl.target && ctrl.archived) {
         if (!ctrl.moduleEntryAvailable) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'grid', disabled: ctrl.busy, onClick: () => ctrl.goModule('console') }, ctrl.L('打开总控台', 'Open control centre')));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'grid', disabled: ctrl.busy || ctrl.submitting, onClick: () => ctrl.goModule('console') }, ctrl.L('打开总控台', 'Open control centre')));
       }
       if (ctrl.hasView && ctrl.target && !ctrl.hasItems) {
         if (!ctrl.moduleEntryAvailable) return null;
         return h('span', { className: 'sh51-qa-note-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'external', disabled: ctrl.busy, onClick: () => ctrl.goModule(ctrl.card && ctrl.card.id ? ctrl.card.id : '') }, ctrl.L('在模块中设置', 'Open module settings')));
+          h(Sh51Button, { size: 'sm', variant: 'secondary', icon: 'external', disabled: ctrl.busy || ctrl.submitting, onClick: () => ctrl.goModule(ctrl.card && ctrl.card.id ? ctrl.card.id : '') }, ctrl.L('在模块中设置', 'Open module settings')));
       }
       return null;
     }
     function Sh51QaHeadline(ctrl, compact) {
-      const { L, lang } = ctrl;
+      const { L } = ctrl;
       if (ctrl.error && !ctrl.view) {
         return h('div', { className: 'sh51-qa-summary' }, L('权限状态读取失败（无数据）', 'Authorization state failed to load (no data)'));
       }
       if (ctrl.noTarget) {
         return h('div', { className: 'sh51-qa-summary' }, L('需要先选择可靠的个体/查看对象（当前只读）', 'Choose a reliable individual/view first (currently read-only)'));
       }
-      if (!ctrl.view) {
-        return Sh51QaLoadingRow(ctrl, ctrl.awaiting ? L('正在读取权限状态…', 'Reading authorization state…') : L('正在读取权限状态…', 'Reading authorization state…'));
-      }
+      if (!ctrl.view) return Sh51QaLoadingRow(ctrl);
       if (ctrl.archived) {
         return h('div', { className: 'sh51-qa-summary' }, L('该个体已归档：中心规则只读，不能写入', 'This individual is archived: central rules are read-only'));
       }
@@ -21758,17 +22446,30 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     }
     function Sh51QaToggle(ctrl, compact) {
       if (!ctrl.triggerVisible) return null;
-      const label = ctrl.editorOpen
-        ? ctrl.L('收起', 'Close')
-        : (compact ? ctrl.L('编辑权限', 'Edit permissions') : ctrl.L('编辑规则', 'Edit a rule'));
       return h('span', { className: 'sh51-qa-toggle-wrap', ref: ctrl.triggerRef },
         h(Sh51Button, {
           size: compact ? 'sm' : 'md', variant: ctrl.editorOpen ? 'ghost' : 'secondary',
-          icon: ctrl.editorOpen ? 'chevron-down' : 'edit', disabled: ctrl.busy || (!ctrl.editorOpen && !ctrl.canEdit),
+          icon: 'edit', disabled: ctrl.busy || ctrl.submitting || (!ctrl.editorOpen && !ctrl.canEdit),
           'aria-expanded': ctrl.editorOpen ? 'true' : 'false',
           'aria-controls': ctrl.editorVisible ? ctrl.editorId : undefined,
           onClick: ctrl.toggleEditor,
-        }, label));
+        }, ctrl.L('编辑权限', 'Edit permissions')));
+    }
+    function Sh51QaApplyHint(ctrl) {
+      const L = ctrl.L;
+      if (ctrl.submitting) return L('正在提交，请稍候；关闭、遮罩、Esc 与导航暂时禁用。', 'Submitting; please wait. Close, backdrop, Esc and navigation are temporarily disabled.');
+      if (ctrl.previewPendingRecord) return L('该操作结果待核对，暂不重复提交；可重新读取或安全离开。', 'This operation has a pending result and will not be resubmitted; reload or leave safely.');
+      if (!ctrl.previewUsable) {
+        if (ctrl.pendingVerification) return L('结果待核对，离开不会撤销；不会自动重试。', 'The result is pending verification; leaving will not undo it. Nothing is retried automatically.');
+        return ctrl.draftProblem || (ctrl.busy
+          ? L('正在处理中…', 'Working…')
+          : L('两步：先点击「预览差异」查看真实差异与仍需审批；确认后再点击「保存并应用」。', 'Two steps: click “Preview diff” to see the real diff and remaining approvals first; then click “Save and apply” after confirming.'));
+      }
+      if (!ctrl.previewApplicable) return L('该预览受保护，不会写入；请取消并重新选择。', 'This preview is protected and would not be written; cancel and choose again.');
+      if (ctrl.previewAction === 'none') return L('与现有规则相同，无需写入。', 'Matches the existing rule; nothing needs to be written.');
+      if (ctrl.canApplyPreview) return L('预览已展示：确认后点击唯一的主按钮「保存并应用」写入。', 'Preview shown: click the single primary “Save and apply” to write after confirming.');
+      if (ctrl.busy) return L('正在处理中…', 'Working…');
+      return L('授权状态正在读取或暂不可用，稍后再保存并应用。', 'Authorization state is loading or unavailable; save and apply later.');
     }
     function Sh51QaRenderPreview(ctrl) {
       const { lang, L } = ctrl;
@@ -21781,7 +22482,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（已失效）', 'Authorization preview (invalid)') },
           h(Sh51Note, { tone: 'warn', icon: 'alert' }, Sh51QaPreviewStaleText(state.code, lang)),
           h('div', { className: 'sh51-qa-preview-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
+            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview'))));
       }
       const targetNow = ctrl.target || {};
       const scopeChannel = diff.channelKey ? Sh51QaChannelByKey(targetNow, diff.channelKey) : null;
@@ -21797,11 +22498,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (Number.isFinite(diff.beforeExpiresAtUtcMs)) beforeBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.beforeExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(diff.beforeExpiresAtUtcMs)})`);
       const afterBits = [];
       if (diff.afterSource) afterBits.push(L('来源：', 'source: ') + diff.afterSource);
-      if (Number.isFinite(diff.afterExpiresAtUtcMs)) afterBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.afterExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(Number.isFinite(diff.afterExpiresAtUtcMs) ? diff.afterExpiresAtUtcMs : 0)})`);
+      if (Number.isFinite(diff.afterExpiresAtUtcMs)) afterBits.push(L('到期：', 'expires: ') + Sh51QaFormatTime(diff.afterExpiresAtUtcMs) + ` (${Sh51QaFormatUtc(diff.afterExpiresAtUtcMs)})`);
+      const support = diff.support || (ctrl.itemForDraft && ctrl.itemForDraft.support) || 'unknown';
+      const supportShort = support === 'host-approval-required'
+        ? L('即使长期允许，DSH 仍需逐次审批；本预览不改变 Host 审批。', 'Even with a long-term allow, DSH still asks each time; this preview does not change Host approval.')
+        : support === 'module-gated'
+          ? L('仍需 H/J 等模块自身授权；中心规则不能替代。', 'H/J module authorization is still required; a central rule cannot replace it.')
+          : support === 'local-partial'
+            ? L('宿主/外部效果仍受限，不能视为完全放行。', 'Host/external effects remain limited; not a blanket allow.')
+            : L('仍会检查模块状态、受众、用途与 Host 条件（未知不等于允许）。', 'Module state, audience, purpose and Host conditions are still checked (unknown is not allowed).');
       const notes = [];
       notes.push(h('div', { key: 'note', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('预览不会写入。点击「保存并应用」前请确认目标、范围与差异；Host 会在确认时重新核对目标、渠道、目录修订与模块条件。', 'A preview writes nothing. Before choosing “Save and apply”, confirm the target, scope and diff; the Host re-checks the target, channel, directory revision and module conditions on confirmation.'))));
       if (diff.changes === false || diff.action === 'none') {
-        notes.push(h('div', { key: 'none', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('与现有规则相同，无需写入；可以取消预览或收起。', 'Matches the existing rule; nothing needs to be written. Cancel the preview or close.'))));
+        notes.push(h('div', { key: 'none', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, L('与现有规则相同，无需写入；可以取消预览或关闭。', 'Matches the existing rule; nothing needs to be written. Cancel the preview or close.'))));
       }
       if (diff.overwrite === true) {
         notes.push(h('div', { key: 'overwrite', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'alert', size: 14 }), h('span', null, L('这会覆盖现有规则', 'This overwrites the existing rule') + (diff.beforeSource ? `（${L('原来源：', 'old source: ')}${diff.beforeSource}）` : '') + (diff.previousMode ? `（${L('原模式：', 'old mode: ')}${Sh51QaModeLabel(diff.previousMode, lang)}）` : '') + '。')));
@@ -21812,11 +22521,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (diff.actionReason) {
         notes.push(h('div', { key: 'reason', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, `${L('规则动作原因：', 'Rule action reason: ')}${diff.actionReason}`)));
       }
-      const support = diff.support || (ctrl.itemForDraft && ctrl.itemForDraft.support) || 'unknown';
-      notes.push(h('div', { key: 'support', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, Sh51QaSupportText(support, lang))));
+      notes.push(h('div', { key: 'support', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, supportShort)));
       if (ctrl.pauseActive) {
         notes.push(h('div', { key: 'pause', className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'clock', size: 14 }), h('span', null, L('暂停层当前生效：即使应用该规则，Agent/后台活动仍会被暂停，直到你解除暂停。', 'A pause layer is active: even with this rule applied, Agent/background activity stays paused until you resume it.'))));
       }
+      const technical = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('预览技术详情', 'Preview technical details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('目标 individualId：', 'Target individualId: ')}${String((raw.target && raw.target.individualId) || targetNow.individualId || '—')}${raw.target && raw.target.channelKey ? ` · ${L('目标绑定通道：', 'target bound channel: ')}${raw.target.channelKey}` : ''}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('预览有效至：', 'Preview valid until: ')}${Sh51QaFormatTime(raw.expiresAtUtcMs)} (${Sh51QaFormatUtc(raw.expiresAtUtcMs)})`),
+          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('div', { className: 'sh51-qa-item-meta' }, `${L('授权版本：', 'Authorization revision: ')}${raw.baseRevision}`) : null,
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('请求模式：', 'Requested mode: ')}${Sh51QaModeLabel(diff.requestedMode, lang)} · ${L('beforeStatus：', 'beforeStatus: ')}${diff.beforeStatus || '—'} · ${L('operation：', 'operation: ')}${diff.operation || '—'}`),
+          Array.isArray(raw.stillNeedsApproval) && raw.stillNeedsApproval.length > 0
+            ? h('div', { className: 'sh51-qa-item-meta' }, L('目录中始终需要 DSH 审批的操作（与本次选择无关）：', 'Operations in the catalog that always need DSH approval (unrelated to this selection): '), raw.stillNeedsApproval.map((entry) => `${entry.module} · ${Sh51QaText(lang, entry.label) || entry.operation}${entry.tool ? ` · ${entry.tool}` : ''}`).join(' / '))
+            : null));
       return h('div', { className: 'sh51-qa-preview', role: 'region', 'aria-label': L('授权预览（尚未写入）', 'Authorization preview (not written yet)') },
         h('div', { className: 'sh51-qa-preview-head' },
           h('p', { className: 'sh51-qa-preview-title' }, h(Sh51Icon, { name: 'shield', size: 14 }),
@@ -21824,34 +22542,26 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h(Sh51Badge, { tone: 'warn', icon: 'alert' }, L('尚未写入', 'Not written yet'))),
           h(Sh51Badge, { tone: diff.changes ? 'brand' : 'neutral' }, diff.changes ? L('1 项变化', '1 change') : L('无变化', 'No change'))),
         h('dl', { className: 'sh51-qa-diff' },
-          h('dt', null, L('目标', 'Target')), h('dd', null, `${Sh51QaText(lang, raw.target && raw.target.label) || targetNow.label || L('未命名个体', 'Unnamed individual')} · ${L('短 ID', 'short id')} ${String((raw.target && raw.target.individualId) || targetNow.individualId || '').slice(-6) || '—'}`),
-          h('dt', null, L('操作', 'Operation')), h('dd', null, h('span', null, Sh51QaText(lang, diff.label) || diff.operation), ' ', h('code', { className: 'sh51-qa-code' }, diff.operation)),
+          h('dt', null, L('目标', 'Target')), h('dd', null, `${Sh51QaText(lang, raw.target && raw.target.label) || targetNow.label || L('未命名个体', 'Unnamed individual')}`),
+          h('dt', null, L('操作', 'Operation')), h('dd', null, h('span', null, Sh51QaText(lang, diff.label) || diff.operation)),
           h('dt', null, L('范围', 'Scope')), h('dd', null, scopeText),
           h('dt', null, L('当前规则', 'Before')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.before === 'forbid' ? 'error' : (diff.before === 'ask' ? 'warn' : 'outline') }, beforeLabel), beforeBits.length ? h('span', { className: 'sh51-qa-source' }, beforeBits.join(' · ')) : null)),
           h('dt', null, L('应用后', 'After')), h('dd', null, h('span', { className: 'sh51-qa-arrow' }, h(Sh51Badge, { tone: diff.after === 'forbid' ? 'error' : (diff.after === 'ask' ? 'warn' : (diff.after === 'inherit' ? 'outline' : 'brand')) }, afterLabel), requestedDiffers ? h('span', { className: 'sh51-qa-source' }, `${L('请求', 'requested')} ${Sh51QaModeLabel(diff.requestedMode, lang)}`) : null, afterBits.length ? h('span', { className: 'sh51-qa-source' }, afterBits.join(' · ')) : null)),
-          h('dt', null, L('动作', 'Action')), h('dd', null, Sh51QaActionLabel(diff.action, lang)),
-          h('dt', null, L('预览有效至', 'Preview valid until')), h('dd', null, `${Sh51QaFormatTime(raw.expiresAtUtcMs)} (${Sh51QaFormatUtc(raw.expiresAtUtcMs)})`),
-          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dt', { key: 'revdt' }, L('授权版本', 'Authorization revision')) : null,
-          raw.baseRevision !== null && raw.baseRevision !== undefined ? h('dd', { key: 'revdd' }, String(raw.baseRevision)) : null),
+          h('dt', null, L('动作', 'Action')), h('dd', null, Sh51QaActionLabel(diff.action, lang))),
         h('div', { className: 'sh51-qa-checks' }, ...notes),
         raw.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, raw.note))) : null,
-        Array.isArray(raw.stillNeedsApproval) && raw.stillNeedsApproval.length > 0
-          ? h('details', { className: 'sh51-qa-details' },
-            h('summary', null, L(`目录中始终需要 DSH 审批的操作（${raw.stillNeedsApproval.length} 项，与本次选择无关）`, `Operations in the catalog that always need DSH approval (${raw.stillNeedsApproval.length}; unrelated to this selection)`)),
-            h('div', { className: 'sh51-qa-details-body' }, ...raw.stillNeedsApproval.map((entry) => h('div', { key: entry.operation, className: 'sh51-qa-item-meta' }, `${entry.module} · ${Sh51QaText(lang, entry.label) || entry.operation}${entry.tool ? ` · ${entry.tool}` : ''}`))))
-          : null,
+        technical,
         h('div', { className: 'sh51-qa-preview-actions' },
-          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
-          h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击编辑区底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this editor.'))));
+          h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'close', disabled: ctrl.busy || ctrl.submitting, onClick: ctrl.cancelPreview }, L('取消预览', 'Cancel preview')),
+          h('span', { className: 'sh51-qa-preview-note' }, L('确认会写入：请查看上方差异后，点击抽屉底部唯一的「保存并应用」。', 'Confirm to write: review the diff above, then click the single “Save and apply” at the bottom of this drawer.'))));
     }
     function Sh51QaRenderEditor(ctrl) {
       const { lang, L, draft, itemForDraft, channelsInfo } = ctrl;
       if (!ctrl.editorVisible || !draft) return null;
-      const disabled = ctrl.busy || !ctrl.canEdit;
+      const disabled = ctrl.busy || ctrl.submitting || !ctrl.canEdit;
       const currentMode = draft.mode || '';
       const channelOptions = Sh51QaChannelOptions(draft, ctrl.target);
       const hasSessionChannel = channelsInfo.hasSession;
-      const operationOptions = ctrl.items;
       const selectedItem = itemForDraft;
       const expiryMs = currentMode === 'timed' ? Sh51QaDateInputToMs(draft.expiryText) : NaN;
       const expiryUtc = Number.isFinite(expiryMs) ? Sh51QaFormatUtc(expiryMs) : '';
@@ -21859,41 +22569,60 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ? `${Sh51QaModeLabel(selectedItem.ruleMode, lang)} · ${Sh51QaRuleScopeText(selectedItem, lang)}${Number.isFinite(selectedItem.expiresAtUtcMs) ? ` · ${L('到期', 'expires')} ${Sh51QaFormatTime(selectedItem.expiresAtUtcMs)}` : ''}`
         : L('无中心规则（沿用模块授权）', 'No central rule (module authorization applies)');
       const selectedSupport = selectedItem && selectedItem.support ? selectedItem.support : 'unknown';
-      let applyHint = '';
-      if (!ctrl.previewUsable) {
-        applyHint = ctrl.draftProblem || (ctrl.busy ? L('正在处理中…', 'Working…') : L('两步：先点击「预览差异」查看真实差异与仍需审批；确认后再点击「保存并应用」。', 'Two steps: click “Preview diff” to see the real diff and remaining approvals first; then click “Save and apply” after confirming.'));
-      } else if (!ctrl.previewApplicable) {
-        applyHint = L('该预览受保护，不会写入；请取消并重新选择。', 'This preview is protected and would not be written; cancel and choose again.');
-      } else if (ctrl.previewAction === 'none') {
-        applyHint = L('与现有规则相同，无需写入。', 'Matches the existing rule; nothing needs to be written.');
-      } else if (ctrl.canApplyPreview) {
-        applyHint = L('预览已展示：确认后点击唯一的主按钮「保存并应用」写入。', 'Preview shown: click the single primary “Save and apply” to write after confirming.');
-      } else if (ctrl.busy) {
-        applyHint = L('正在处理中…', 'Working…');
-      } else {
-        applyHint = L('授权状态正在读取或暂不可用，稍后再保存并应用。', 'Authorization state is loading or unavailable; save and apply later.');
-      }
-      const expiryProblem = currentMode === 'timed' && draft.expiryText && !Number.isFinite(expiryMs)
-        ? L('截止时间格式无效。', 'Invalid expiry time format.') : '';
-      return h('div', { className: 'sh51-qa-editor', id: ctrl.editorId, ref: ctrl.editorRef, tabIndex: -1, role: 'region', 'aria-labelledby': ctrl.editorTitleId },
-        h('div', { className: 'sh51-qa-editor-head' },
-          h('div', { style: { flex: 1, minWidth: 0 } },
-            h('p', { className: 'sh51-qa-editor-title', id: ctrl.editorTitleId }, L('单条规则', 'One rule at a time')),
-            h('p', { className: 'sh51-qa-editor-sub' }, L('单个个体 · 单个操作。先选好模式并预览差异，确认后才写入；不会批量修改、猜测或自动重放。', 'One individual, one operation. Choose a mode and preview the diff; nothing is written until you confirm. No batches, guesses or automatic replays.')))),
+      const expiryProblem = currentMode === 'timed' && draft.expiryText && !Number.isFinite(expiryMs) ? L('截止时间格式无效。', 'Invalid expiry time format.') : '';
+      const readAt = ctrl.view && ctrl.view.checkedAt ? Sh51QaFormatTime(Date.parse(ctrl.view.checkedAt)) : '';
+      const target = ctrl.target || {};
+      const ruleList = ctrl.hasItems ? h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('模块内操作与当前判定', 'Operations in this module and current decisions')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-list-head' }, L('模块内操作', 'Operations in this module'), h('span', { className: 'sh51-qa-subtle' }, L(`${ctrl.items.length} 项${readAt ? ` · 读取于 ${readAt}` : ''}`, `${ctrl.items.length} item(s)${readAt ? ` · read at ${readAt}` : ''}`))),
+          h('ul', { className: 'sh51-qa-list' }, ...ctrl.items.map((item) => {
+            const mode = SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
+            return h('li', { className: 'sh51-qa-item', key: item.operation },
+              h('div', { className: 'sh51-qa-item-row' },
+                h('span', { className: 'sh51-qa-item-name' }, Sh51QaText(lang, item.label) || item.operation),
+                h(Sh51Badge, { tone: mode === 'forbid' ? 'error' : (mode === 'ask' ? 'warn' : (mode ? 'brand' : 'outline')) }, mode ? Sh51QaSummaryModeLabel(mode, lang) : L('未配置', 'Not configured')),
+                h('span', { className: 'sh51-qa-source' }, mode ? L(`来源：中心规则 · ${Sh51QaRuleScopeText(item, lang)}`, `Source: central rule · ${Sh51QaRuleScopeText(item, lang)}`) : L('继承：沿用模块授权（无中心规则）', 'Inherit: module authorization (no central rule)'))),
+              h('div', { className: 'sh51-qa-item-meta' }, `${L('当前判定：', 'Current decision: ')}${Sh51QaDecisionText(item, lang)} · ${Sh51QaModuleStateText(item, lang)}`),
+              h('div', { className: 'sh51-qa-item-meta' }, Sh51QaSupportText(item.support, lang)));
+          }))))
+        : null;
+      const boundary = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('规则边界、审批与说明', 'Rule boundaries, approvals and details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束心海（Agent/后台）发起的操作；你本人在模块界面里的写入不经过这条规则，也不会被它拦截或放开。', 'A central rule constrains only operations initiated by Soulheart (Agent/background); your own writes in the module UI do not go through this rule and are neither blocked nor opened by it.'))),
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaSupportText(selectedSupport, lang))),
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaModeHelp(currentMode, lang))),
+          ctrl.hostNote || (ctrl.summary && ctrl.summary.hasHost)
+            ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'alert', size: 14 }), h('span', null, ctrl.hostNote || L('DSH 的审批只有“每次询问/从不询问”；本插件不能减免或替代。即使长期允许，仍需 DSH 审批的操作会逐次询问。', 'DSH approval is only ask/never; this plugin cannot reduce or replace it. Even with a long-term allow, operations that need DSH approval still ask every time.')))
+            : null,
+          ctrl.pauseActive
+            ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'clock', size: 14 }), h('span', null, L(`暂停层当前生效${ctrl.pauseGlobal ? '（全局）' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? '＋' : ''}${ctrl.pauseIndividual ? '（该个体）' : ''}：即使规则允许，Agent/后台活动仍会被暂停；本页不会解除暂停。`, `A pause layer is active${ctrl.pauseGlobal ? ' (global)' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? ' +' : ''}${ctrl.pauseIndividual ? ' (this individual)' : ''}: even an allowing rule cannot run Agent/background activity while paused; this page never resumes it.`)))
+            : null,
+          h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('层级分开：① 中心规则（本页，只约束心海 Agent/后台）；② 模块授权（H/J 等，仍须满足）；③ control.grants 等模块内条件与受众/用途；④ DSH 宿主审批。它们分别检查，中心规则不会绕过 ②③④；“继承/沿用模块授权”只是没有中心规则的显示来源，不代表允许或拒绝。', 'Separate layers: (1) central rules (this page; Soulheart Agent/background only); (2) module authorization (H/J etc.; still required); (3) module conditions such as control.grants, audience and purpose; (4) DSH Host approval. Each is checked separately and a central rule never bypasses 2–4; “inherit/module authorization applies” only means there is no central rule — it means neither allow nor deny.'))),
+          selectedItem && selectedItem.note ? h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaText(lang, selectedItem.note))) : null));
+      const technical = h('details', { className: 'sh51-qa-details' },
+        h('summary', null, L('技术详情', 'Technical details')),
+        h('div', { className: 'sh51-qa-details-body' },
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('当前查看个体：', 'Current individual: ')}${ctrl.targetName || '—'} · ${L('短 ID', 'short id')} ${ctrl.targetShort || '—'} · ${ctrl.archived ? L('已归档', 'archived') : L('有效', 'active')}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('原始 individualId：', 'Raw individualId: ')}${target.individualId || '—'} · ${L('绑定通道：', 'Bound channel: ')}${target.channelKey || '—'}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('授权 revision：', 'Authorization revision: ')}${ctrl.view && ctrl.view.revision !== undefined ? ctrl.view.revision : '—'} · ${L('protocol：', 'protocol: ')}${ctrl.view && ctrl.view.semanticsVersion !== undefined ? ctrl.view.semanticsVersion : '—'} · ${L('读取于：', 'read at: ')}${readAt || '—'}`),
+          h('div', { className: 'sh51-qa-item-meta' }, `${L('操作：', 'Operation: ')}${selectedItem ? selectedItem.operation : '—'} · ${L('ruleId：', 'ruleId: ')}${selectedItem && selectedItem.ruleId ? selectedItem.ruleId : '—'} · ${L('code：', 'code: ')}${selectedItem && selectedItem.code ? selectedItem.code : '—'}`),
+          selectedItem ? h('div', { className: 'sh51-qa-item-meta' }, `${L('完整判定：', 'Full decision: ')}${Sh51QaDecisionText(selectedItem, lang)} · ${Sh51QaModuleStateText(selectedItem, lang)}`) : null));
+      return h('div', { className: 'sh51-qa-editor', id: ctrl.editorId, ref: ctrl.editorRef, tabIndex: -1, role: 'region', 'aria-label': L('权限规则编辑区', 'Permission rule editor') },
         h('div', { className: 'sh51-qa-fields' },
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-op` }, L('操作（一次一个）', 'Operation (one at a time)')),
-            operationOptions.length > 1
+            ctrl.items.length > 1
               ? h('select', { id: `${ctrl.domId}-op`, className: 'sh51-select', value: draft.operation, disabled, onChange: (event) => ctrl.changeOperation(event.target.value) },
-                ...operationOptions.map((item) => h('option', { key: item.operation, value: item.operation }, `${Sh51QaText(lang, item.label) || item.operation}`)))
+                ...ctrl.items.map((item) => h('option', { key: item.operation, value: item.operation }, Sh51QaText(lang, item.label) || item.operation)))
               : h('div', { className: 'sh51-qa-static' }, Sh51QaText(lang, selectedItem && selectedItem.label) || draft.operation)),
           h('div', { className: 'sh51-field' },
             h('label', { className: 'sh51-label', htmlFor: `${ctrl.domId}-mode` }, L('规则模式', 'Rule mode')),
             h('select', { id: `${ctrl.domId}-mode`, className: 'sh51-select', value: currentMode, disabled, onChange: (event) => ctrl.changeMode(event.target.value) },
               h('option', { value: '', disabled: !!(selectedItem && SH51_QA_MODES.includes(selectedItem.ruleMode)) }, L('沿用模块授权（无中心规则）', 'Inherit module authorization (no central rule)')),
               ...SH51_QA_MODES.map((mode) => h('option', { key: mode, value: mode, disabled: mode === 'session' && !hasSessionChannel }, `${Sh51QaModeLabel(mode, lang)}${mode === 'session' && !hasSessionChannel ? L('（无可靠活跃通道）', ' (no reliable active channel)') : ''}`)))),
-          h('div', { className: 'sh51-field', style: { gridColumn: '1 / -1' } },
-            h('div', { className: 'sh51-help' }, Sh51QaModeHelp(currentMode, lang)),
+          h('div', { className: 'sh51-qa-wide' },
             selectedItem && SH51_QA_MODES.includes(currentMode) && (currentMode === 'session' || currentMode === 'timed' || currentMode === 'longterm')
               ? h('div', { className: 'sh51-qa-problem', role: 'status' }, L('即使设置为长期允许，仍需模块授权、DSH 审批（适用时）；暂停层也可能覆盖。本页不会把它显示为完全放行。', 'Even a long-term allow still depends on module authorization and DSH approval (where applicable), and pause layers may override it; this page never presents it as a blanket allow.'))
               : null,
@@ -21930,120 +22659,148 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             : null),
         h('div', { className: 'sh51-qa-ruleline' },
           h('div', null, h('b', null, L('读取时的当前规则：', 'Current rule at read time: ')), currentRuleText),
-          h('div', null, h('b', null, L('当前判定：', 'Current decision: ')), Sh51QaDecisionText(selectedItem, lang)),
-          h('div', null, h('b', null, L('模块条件：', 'Module conditions: ')), Sh51QaModuleStateText(selectedItem, lang)),
-          selectedItem && selectedItem.note ? h('div', null, Sh51QaText(lang, selectedItem.note)) : null),
-        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束心海（Agent/后台）发起的操作；你本人在模块界面里的写入不经过这条规则，也不会被它拦截或放开。', 'A central rule constrains only operations initiated by Soulheart (Agent/background); your own writes in the module UI do not go through this rule and are neither blocked nor opened by it.'))),
-        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'info', size: 14 }), h('span', null, Sh51QaSupportText(selectedSupport, lang))),
+          h('div', null, h('b', null, L('当前判定：', 'Current decision: ')), Sh51QaDecisionLabel(selectedItem, lang)),
+          h('div', null, h('b', null, L('模块条件：', 'Module conditions: ')), Sh51QaModuleStateLabel(selectedItem, lang))),
+        h('div', { className: 'sh51-qa-check' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('中心规则只约束 Agent/后台，不拦 owner 在模块 UI 的写入；DSH 审批、模块授权与暂停层仍可能限制。', 'Central rules constrain Agent/background only and do not block owner writes in the module UI; DSH approval, module grants and pause layers may still limit.'))),
         Sh51QaRenderPreview(ctrl),
         ctrl.staleNote ? h('div', { className: 'sh51-qa-live', role: 'status', 'aria-live': 'polite' }, h(Sh51Note, { tone: 'warn', icon: 'alert' }, ctrl.staleNote)) : null,
         ctrl.draftProblem ? h('div', { className: 'sh51-qa-problem', role: 'status' }, ctrl.draftProblem) : null,
-        ctrl.confirmClose
-          ? h('div', { className: 'sh51-qa-confirm', role: 'group', 'aria-label': L('未保存更改确认', 'Unsaved changes confirmation'), onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); ctrl.keepEditing(); } } },
-            h('span', { className: 'sh51-qa-confirm-text' }, L('有未保存的更改或尚未确认的预览。放弃并收起？', 'There are unsaved changes or an unconfirmed preview. Discard and close?')),
-            h('span', { className: 'sh51-qa-note-actions', ref: ctrl.keepBtnRef },
-              h(Sh51Button, { size: 'sm', variant: 'secondary', onClick: ctrl.keepEditing }, L('继续编辑', 'Keep editing')),
-              h(Sh51Button, { size: 'sm', variant: 'danger', onClick: () => ctrl.discard({ returnFocus: true }) }, L('放弃更改', 'Discard changes'))))
-          : h('div', { className: 'sh51-qa-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: !ctrl.canPreview, onClick: () => { void ctrl.runPreview(); } }, ctrl.previewUsable ? L('重新预览', 'Preview again') : L('预览差异', 'Preview diff')),
-            h(Sh51Button, { size: 'sm', variant: 'primary', icon: 'check', disabled: !ctrl.canApplyPreview, 'aria-describedby': ctrl.hintId, onClick: () => { void ctrl.runApply(); } }, L('保存并应用', 'Save and apply')),
-            h('span', { className: 'sh51-qa-actions-note', id: ctrl.hintId }, applyHint)));
+        boundary,
+        ruleList,
+        technical);
+    }
+    function Sh51QaApplyBanner(ctrl) {
+      if (!ctrl.submitting && !ctrl.pendingVerification) return null;
+      const { L } = ctrl;
+      const records = ctrl.identityRecords;
+      const record = ctrl.submitting
+        ? records.find((entry) => entry.effective === 'inflight')
+        : records.find((entry) => entry.effective === 'unknown');
+      const item = record ? ctrl.items.find((entry) => entry.operation === record.operation) : null;
+      const opLabel = record ? (Sh51QaText(ctrl.lang, item && item.label) || record.operation) : '';
+      const scopeText = record && record.channelKey ? L('通道级', 'Channel-specific') : L('个体级', 'Individual-level');
+      const who = ctrl.targetName || L('当前个体', 'current individual');
+      return h('div', { className: `sh51-qa-apply-banner${ctrl.submitting ? ' sh51-qa-apply-banner--submitting' : ''}`, role: 'status', 'aria-live': 'polite' },
+        ctrl.submitting ? h(Sh51Spinner, { size: 16, label: L('正在提交', 'Submitting') }) : h(Sh51Icon, { name: 'clock', size: 16 }),
+        h('div', { className: 'sh51-qa-apply-banner-main' },
+          h('div', { className: 'sh51-qa-apply-banner-title' }, ctrl.submitting ? L('正在提交，请稍候', 'Submitting; please wait') : L('结果待核对，离开不会撤销', 'Pending verification; leaving will not undo it')),
+          h('div', { className: 'sh51-qa-apply-banner-sub' }, ctrl.submitting
+            ? L(`${who} · ${opLabel} · ${scopeText}。正在等待 Host 确认；关闭、遮罩、Esc 与切换已暂时禁用。`, `${who} · ${opLabel} · ${scopeText}. Waiting for Host confirmation; close, backdrop, Esc and navigation are temporarily disabled.`)
+            : L(`${who} · ${opLabel} · ${scopeText}。不会自动重试或重放；可按原目标回读，或安全离开（离开不会撤销）。`, `${who} · ${opLabel} · ${scopeText}. Nothing is retried or replayed automatically; read back for the original target or leave safely (leaving will not undo it).`))),
+        !ctrl.submitting
+          ? h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.busy || ctrl.loading, onClick: ctrl.refreshAuth }, L('重新读取', 'Reload'))
+          : null);
+    }
+    function Sh51QaDrawerContext(ctrl) {
+      const { L, draft, itemForDraft } = ctrl;
+      const opLabel = itemForDraft ? (Sh51QaText(ctrl.lang, itemForDraft.label) || itemForDraft.operation) : (draft && draft.operation ? draft.operation : '—');
+      let scopeText = '—';
+      if (draft) {
+        const channelScoped = draft.scope === 'channel' || draft.mode === 'session';
+        if (channelScoped) {
+          const channel = draft.channelKey ? Sh51QaChannelByKey(ctrl.target, draft.channelKey) : null;
+          scopeText = `${L('通道级', 'Channel-specific')}${channel ? ` · ${Sh51QaChannelText(channel, ctrl.lang)}` : (draft.channelKey ? '' : L(' · 未选择通道', ' · no channel selected'))}`;
+        } else {
+          scopeText = L('个体级', 'Individual-level');
+        }
+      }
+      return h('span', null,
+        L('个体：', 'Individual: '), h('b', null, ctrl.targetName || L('未选择', 'none')), ctrl.targetShort ? ` (#${ctrl.targetShort})` : '',
+        ' · ', L('操作：', 'Operation: '), h('b', null, opLabel),
+        ' · ', L('作用域：', 'Scope: '), h('b', null, scopeText));
+    }
+    function Sh51QaRenderDrawer(ctrl) {
+      if (!ctrl.editorOpen) return null;
+      const { L } = ctrl;
+      const titleId = `${ctrl.domId}-drawer-title`;
+      const contextId = `${ctrl.domId}-drawer-context`;
+      const drawer = h('div', {
+        className: 'sh51-qa-overlay',
+        onMouseDown: (event) => { if (event && event.target === event.currentTarget) ctrl.requestClose(); },
+        onKeyDown: ctrl.onOverlayKeyDown,
+      },
+      h('div', { className: 'sh51-qa-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-describedby': contextId, tabIndex: -1, ref: ctrl.drawerRef },
+        h('div', { className: 'sh51-qa-drawer-head' },
+          h('div', { className: 'sh51-qa-drawer-head-main' },
+            h('p', { className: 'sh51-qa-drawer-kicker' }, `${ctrl.moduleName} · ${L('快速权限', 'Quick permissions')}`),
+            h('h3', { className: 'sh51-qa-drawer-title', id: titleId }, L('编辑权限', 'Edit permissions')),
+            h('p', { className: 'sh51-qa-drawer-context', id: contextId }, Sh51QaDrawerContext(ctrl))),
+          h('button', {
+            type: 'button', className: 'sh51-iconbtn sh51-qa-drawer-close', 'aria-label': L('关闭编辑', 'Close editor'),
+            disabled: ctrl.submitting || ctrl.busy, onClick: ctrl.requestClose,
+          }, h(Sh51Icon, { name: 'close', size: 18 }))),
+        Sh51QaApplyBanner(ctrl),
+        ctrl.notice ? h('div', { style: { padding: '8px 18px 0', flex: 'none' } }, Sh51QaNoticeView(ctrl.notice)) : null,
+        h('div', { className: 'sh51-qa-drawer-body' },
+          !ctrl.editorVisible
+            ? (ctrl.error ? Sh51QaErrorNote(ctrl) : Sh51QaLoadingRow(ctrl, L('正在准备编辑区…', 'Preparing the editor…')))
+            : h('div', { className: 'sh51-qa-editor-wrap' },
+              ctrl.error ? Sh51QaErrorNote(ctrl) : null,
+              Sh51QaRenderEditor(ctrl))),
+        h('div', { className: 'sh51-qa-drawer-foot' },
+          ctrl.confirmClose
+            ? h('div', { className: 'sh51-qa-confirm', role: 'group', 'aria-label': L('未保存更改确认', 'Unsaved changes confirmation'), onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); ctrl.keepEditing(); } } },
+              h('span', { className: 'sh51-qa-confirm-text' }, L('有未保存的更改或尚未确认的预览。放弃并收起？', 'There are unsaved changes or an unconfirmed preview. Discard and close?')),
+              h('span', { className: 'sh51-qa-note-actions', ref: ctrl.keepBtnRef },
+                h(Sh51Button, { size: 'sm', variant: 'secondary', onClick: ctrl.keepEditing }, L('继续编辑', 'Keep editing')),
+                h(Sh51Button, { size: 'sm', variant: 'danger', onClick: () => ctrl.discard({ returnFocus: true }) }, L('放弃更改', 'Discard changes'))))
+            : h('div', { className: 'sh51-qa-actions' },
+              h('span', { className: 'sh51-qa-actions-note', id: ctrl.hintId }, Sh51QaApplyHint(ctrl)),
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: !ctrl.canPreview, onClick: () => { void ctrl.runPreview(); } }, ctrl.previewUsable ? L('重新预览', 'Preview again') : L('预览差异', 'Preview diff')),
+              h(Sh51Button, { size: 'md', variant: 'primary', icon: 'check', disabled: !ctrl.canApplyPreview, 'aria-describedby': ctrl.hintId, onClick: () => { void ctrl.runApply(); } }, L('保存并应用', 'Save and apply'))))));
+      return h(Sh51PortalMount, null, drawer);
     }
     function Sh51QaRenderCard(ctrl) {
       const { L } = ctrl;
-      return h('div', { className: 'sh51-qa sh51-qa--card', role: 'group', 'aria-label': L('权限摘要', 'Permission summary'), onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); } },
-        h('style', null, SH51_QA_STYLE),
-        h('div', { className: 'sh51-qa-bar' },
-          h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 15 })),
-          h('div', { className: 'sh51-qa-bar-main' }, Sh51QaHeadline(ctrl, true)),
-          Sh51QaToggle(ctrl, true)),
-        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
-        ctrl.error ? Sh51QaErrorNote(ctrl) : null,
-        ctrl.view && ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
-        ctrl.noTarget ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.view && ctrl.archived ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.view && ctrl.target && !ctrl.hasItems ? Sh51QaEntryButtons(ctrl, true) : null,
-        ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null);
+      return h(React.Fragment, null,
+        h('div', { className: 'sh51-qa sh51-qa--card', role: 'group', 'aria-label': L('权限摘要', 'Permission summary'), onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); } },
+          h('style', null, SH51_QA_STYLE),
+          h('div', { className: 'sh51-qa-bar' },
+            h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 15 })),
+            h('div', { className: 'sh51-qa-bar-main' }, Sh51QaHeadline(ctrl, true)),
+            Sh51QaToggle(ctrl, true)),
+          ctrl.error ? Sh51QaCompactError(ctrl) : null,
+          ctrl.noTarget ? Sh51QaEntryButtons(ctrl, true) : null,
+          ctrl.view && ctrl.archived ? Sh51QaEntryButtons(ctrl, true) : null,
+          ctrl.view && ctrl.target && !ctrl.hasItems ? Sh51QaEntryButtons(ctrl, true) : null),
+        Sh51QaRenderDrawer(ctrl));
     }
     function Sh51QaRenderPanel(ctrl) {
-      const { lang, L } = ctrl;
-      const readAt = ctrl.view && ctrl.view.checkedAt ? Sh51QaFormatTime(Date.parse(ctrl.view.checkedAt)) : '';
-      return h('section', { className: 'sh51-card sh51-qa sh51-qa--panel', 'aria-labelledby': `${ctrl.domId}-title` },
-        h('style', null, SH51_QA_STYLE),
-        h('div', { className: 'sh51-qa-head' },
-          h('div', { className: 'sh51-qa-head-main' },
-            h('div', { className: 'sh51-qa-title-row' },
-              h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 17 })),
-              h('h3', { className: 'sh51-qa-title', id: `${ctrl.domId}-title` }, L('快速权限', 'Quick permissions')),
-              h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName)),
-            h('p', { className: 'sh51-qa-lead' }, L('单鱼、单操作；先预览差异，再由你确认写入。', 'One individual, one operation; preview the diff, then confirm the write yourself.'))),
-          h('div', { className: 'sh51-qa-head-actions' },
-            h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', disabled: ctrl.loading || ctrl.busy || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth, 'aria-busy': ctrl.loading ? 'true' : 'false' }, ctrl.loading ? L('读取中…', 'Loading…') : L('重新读取', 'Reload')),
-            Sh51QaToggle(ctrl, false))),
-        ctrl.notice ? Sh51QaNoticeView(ctrl.notice) : null,
-        !ctrl.view && !ctrl.error && !ctrl.noTarget
-          ? h('div', { className: 'sh51-qa-body' }, Sh51QaLoadingRow(ctrl))
-          : null,
-        ctrl.error ? h('div', { className: 'sh51-qa-body' }, Sh51QaErrorNote(ctrl)) : null,
-        ctrl.noTarget
-          ? h('div', { className: 'sh51-qa-body' },
-            h(Sh51Note, { tone: 'info', icon: 'user' },
-              h('span', { className: 'sh51-qa-note-main' }, L('授权按稳定个体 ID 与已验证的通道绑定隔离；没有可靠查看对象时本页只读，不会猜测默认个体或通道。请先在总览/总控台选择查看对象。', 'Authorization is isolated by stable individual id and verified channel binding; without a reliable view this page is read-only and never guesses a default individual or channel. Choose a view in the overview/control centre first.'), Sh51QaEntryButtons(ctrl, false))))
-          : null,
-        ctrl.view && (ctrl.hasView || ctrl.archived) && ctrl.target
-          ? h('div', { className: 'sh51-qa-body' },
-            h('div', { className: 'sh51-qa-target' },
-              h('span', null, L('当前查看个体', 'Current individual'), '：'),
-              h('b', null, ctrl.targetName),
-              h('span', null, `· ${L('短 ID', 'short id')} ${ctrl.targetShort || '—'}`),
-              h('span', null, `· ${ctrl.archived ? L('已归档', 'archived') : L('有效', 'active')}`),
-              h('span', null, `· ${L('绑定通道', 'bound channel')}：${ctrl.targetChannelText || L('未绑定', 'none')}`)),
-            ctrl.loading ? Sh51QaLoadingRow(ctrl, L('正在重新读取授权状态…', 'Reloading authorization state…')) : null,
-            ctrl.archived
-              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
-                h('span', { className: 'sh51-qa-note-main' }, L('该个体已归档：中心规则只能查看，不能写入；已打开的预览已作废。', 'This individual is archived: central rules are read-only and cannot be written; any open preview is void.'), Sh51QaEntryButtons(ctrl, false)))
+      const { L } = ctrl;
+      const titleId = `${ctrl.domId}-title`;
+      return h(React.Fragment, null,
+        h('section', { className: 'sh51-card sh51-qa sh51-qa--panel', 'aria-labelledby': titleId },
+          h('style', null, SH51_QA_STYLE),
+          h('div', { className: 'sh51-qa-head' },
+            h('div', { className: 'sh51-qa-head-main' },
+              h('div', { className: 'sh51-qa-title-row' },
+                h('span', { className: 'sh51-qa-icon' }, h(Sh51Icon, { name: 'shield', size: 17 })),
+                h('h3', { className: 'sh51-qa-title', id: titleId }, L('快速权限', 'Quick permissions')),
+                h('span', { className: 'sh51-qa-kicker' }, ctrl.moduleName))),
+            h('div', { className: 'sh51-qa-head-actions' },
+              h(Sh51Button, { size: 'sm', variant: 'ghost', icon: 'refresh', iconOnly: true, 'aria-label': L('重新读取权限状态', 'Reload permission state'), disabled: ctrl.loading || ctrl.busy || ctrl.submitting || !ctrl.reloadAvailable, onClick: ctrl.refreshAuth }),
+              Sh51QaToggle(ctrl, false))),
+          h('div', { className: 'sh51-qa-body', style: { marginTop: 8 } },
+            !ctrl.view && !ctrl.error && !ctrl.noTarget ? Sh51QaLoadingRow(ctrl) : null,
+            ctrl.error ? Sh51QaCompactError(ctrl) : null,
+            ctrl.noTarget
+              ? h(Sh51Note, { tone: 'info', icon: 'user' },
+                h('span', { className: 'sh51-qa-note-main' }, L('需要先选择可靠的个体/查看对象；当前只读，不会猜测。', 'Choose a reliable individual/view first; this area is read-only and never guesses.'), Sh51QaEntryButtons(ctrl, false)))
               : null,
-            !ctrl.archived && !ctrl.hasItems
+            ctrl.view && ctrl.target && ctrl.archived
+              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
+                h('span', { className: 'sh51-qa-note-main' }, L('该个体已归档：中心规则只读，不能写入。', 'This individual is archived: central rules are read-only and cannot be written.'), Sh51QaEntryButtons(ctrl, false)))
+              : null,
+            ctrl.view && ctrl.target && !ctrl.archived && !ctrl.hasItems
               ? h(Sh51Note, { tone: 'info', icon: 'info' },
-                h('span', { className: 'sh51-qa-note-main' }, L('本模块没有中心可设置的规则项（例如 B/D/E/continuity，或当前目录没有对应操作）。这里不会写入任何规则；请使用模块自身的设置/授权（沿用模块授权）。', 'This module has no central rule items (for example B/D/E/continuity, or the catalog has no matching operation). Nothing is written here; use the module’s own settings/authorization (module authorization applies).'), Sh51QaEntryButtons(ctrl, false)))
+                h('span', { className: 'sh51-qa-note-main' }, L('本模块没有中心规则项；沿用模块授权。', 'This module has no central rule items; module authorization applies.'), Sh51QaEntryButtons(ctrl, false)))
               : null,
-            ctrl.hasItems ? Sh51QaSummaryLine(ctrl, false) : null,
-            ctrl.editorVisible ? Sh51QaRenderEditor(ctrl) : null,
-            ctrl.editorOpen
-              ? h('div', { className: 'sh51-qa-extended' },
-            h(Sh51Note, { tone: 'info', icon: 'shield' },
-              h('span', { className: 'sh51-qa-note-main' },
-                L('层级分开：① 中心规则（本页，只约束心海 Agent/后台）；② 模块授权（H/J 等，仍须满足）；③ control.grants 等模块内条件与受众/用途；④ DSH 宿主审批。它们分别检查，中心规则不会绕过 ②③④；“继承/沿用模块授权”只是没有中心规则的显示来源，不代表允许或拒绝。', 'Separate layers: (1) central rules (this page; Soulheart Agent/background only); (2) module authorization (H/J etc.; still required); (3) module conditions such as control.grants, audience and purpose; (4) DSH Host approval. Each is checked separately and a central rule never bypasses 2–4; “inherit/module authorization applies” only means there is no central rule — it means neither allow nor deny.'))),
-            ctrl.pauseActive
-              ? h(Sh51Note, { tone: 'warn', icon: 'clock' },
-                h('span', { className: 'sh51-qa-note-main' }, L(`暂停层当前生效${ctrl.pauseGlobal ? '（全局）' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? '＋' : ''}${ctrl.pauseIndividual ? '（该个体）' : ''}：即使规则允许，Agent/后台活动仍会被暂停；本页不会解除暂停。`, `A pause layer is active${ctrl.pauseGlobal ? ' (global)' : ''}${ctrl.pauseGlobal && ctrl.pauseIndividual ? ' +' : ''}${ctrl.pauseIndividual ? ' (this individual)' : ''}: even an allowing rule cannot run Agent/background activity while paused; this page never resumes it.`)))
-              : null,
-            ctrl.hostNote || (ctrl.summary && ctrl.summary.hasHost)
-              ? h(Sh51Note, { tone: 'warn', icon: 'alert' },
-                h('span', { className: 'sh51-qa-note-main' }, ctrl.hostNote || L('DSH 的审批只有“每次询问/从不询问”；本插件不能减免或替代。即使长期允许，仍需 DSH 审批的操作会逐次询问。', 'DSH approval is only ask/never; this plugin cannot reduce or replace it. Even with a long-term allow, operations that need DSH approval still ask every time.')))
-              : null,
-            ctrl.hasItems
-              ? h('div', { className: 'sh51-qa-list-head' }, L('模块内操作', 'Operations in this module'), h('span', { className: 'sh51-qa-subtle' }, L(`${ctrl.items.length} 项${readAt ? ` · 读取于 ${readAt}` : ''}`, `${ctrl.items.length} item(s)${readAt ? ` · read at ${readAt}` : ''}`)))
-              : null,
-            ctrl.hasItems
-              ? h('ul', { className: 'sh51-qa-list' }, ...ctrl.items.map((item) => {
-                const mode = SH51_QA_MODES.includes(item.ruleMode) ? item.ruleMode : '';
-                return h('li', { className: 'sh51-qa-item', key: item.operation },
-                  h('div', { className: 'sh51-qa-item-row' },
-                    h('span', { className: 'sh51-qa-item-name' }, Sh51QaText(lang, item.label) || item.operation),
-                    h(Sh51Badge, { tone: mode === 'forbid' ? 'error' : (mode === 'ask' ? 'warn' : (mode ? 'brand' : 'outline')) }, mode ? Sh51QaSummaryModeLabel(mode, lang) : L('未配置', 'Not configured')),
-                    h('span', { className: 'sh51-qa-source' }, mode ? L(`来源：中心规则 · ${Sh51QaRuleScopeText(item, lang)}`, `Source: central rule · ${Sh51QaRuleScopeText(item, lang)}`) : L('继承：沿用模块授权（无中心规则）', 'Inherit: module authorization (no central rule)'))),
-                  h('div', { className: 'sh51-qa-item-meta' }, `${L('当前判定：', 'Current decision: ')}${Sh51QaDecisionText(item, lang)} · ${Sh51QaModuleStateText(item, lang)}`),
-                  h('div', { className: 'sh51-qa-item-meta' }, Sh51QaSupportText(item.support, lang)));
-              }))
-              : null)
-              : null)
-          : null);
+            ctrl.hasItems ? Sh51QaSummaryLine(ctrl, false) : null)),
+        Sh51QaRenderDrawer(ctrl));
     }
     function Sh51QaView(ctrl) {
       return ctrl.surface === 'card' ? Sh51QaRenderCard(ctrl) : Sh51QaRenderPanel(ctrl);
     }
-
     function Sh51CardPermission({ card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction, scopeKey, onOpenModule, onNeedTarget }) {
       const ctrl = Sh51QaController({
         card, lang, data, call, auth, authLoading, authError, reloadAuth, registerEditorGuard, requestAction,
@@ -23112,8 +23869,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-approvals-alert-list li+li{margin-top:3px}
 .sh51-approvals-footer{margin:22px 0 0;font-size:11px;line-height:1.65;color:var(--sh51-muted)}
 .sh51-approvals-empty-wrap{margin-top:16px}
+.sh51-approvals-zero{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 0;border:1px solid color-mix(in srgb,var(--sh51-ok) 28%,var(--sh51-border));border-radius:var(--sh51-radius);padding:14px 16px;background:color-mix(in srgb,var(--sh51-ok) 6%,var(--sh51-surface));min-width:0}
+.sh51-approvals-zero-icon{flex:none;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-ok) 12%,var(--sh51-surface));color:var(--sh51-ok)}
+.sh51-approvals-zero-main{flex:1 1 250px;min-width:0}
+.sh51-approvals-zero-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-approvals-zero-title{margin:0;font-size:14px;line-height:1.4;font-weight:700;color:var(--sh51-text)}
+.sh51-approvals-zero-copy{margin:3px 0 0;font-size:11.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-zero>.sh51-btn{flex:none}
+.sh51-approvals-sources-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.sh51-approvals-sources-panel{margin-top:8px;min-width:0}
+.sh51-approvals-zero-sources{display:flex;flex-direction:column;gap:8px;margin-top:12px;min-width:0}
+.sh51-approvals-zero-sources-panel{margin-top:2px;min-width:0}
+.sh51-approvals-sources-panel[hidden],.sh51-approvals-zero-sources-panel[hidden]{display:none}
 @media (max-width:760px){.sh51-approvals-tally{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.sh51-approvals-item-foot{align-items:stretch}.sh51-approvals-item-open{margin-left:0;width:100%}.sh51-approvals-item-time{white-space:normal}}
+@media (max-width:560px){.sh51-approvals-item-foot{align-items:stretch}.sh51-approvals-item-open{margin-left:0;width:100%}.sh51-approvals-item-time{white-space:normal}.sh51-approvals-zero{align-items:flex-start}.sh51-approvals-zero>.sh51-btn{width:100%}}
 `;
     function Sh51ApprovalsItemCard({ item, lang, onOpenLegacy }) {
       const L = sh51Lang(lang);
@@ -23170,6 +23939,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             title: canOpen ? L('到原页面处理', 'Handle on the original page') : L('根未提供旧页入口', 'The root provided no legacy-page entry'),
           }, section.actionLabel || L('打开原处理', 'Open original handler'))));
     }
+    function Sh51ApprovalsSourceGrid({ sections, lang, onOpenLegacy }) {
+      const list = Array.isArray(sections) ? sections : [];
+      if (list.length === 0) return null;
+      return h('div', { className: 'sh51-approvals-source-grid' },
+        ...list.map((section) => h(Sh51ApprovalsSourceCard, {
+          key: section.id || section.source, section, lang, onOpenLegacy,
+        })));
+    }
     function Sh51ApprovalsSkeleton({ lang }) {
       const L = sh51Lang(lang);
       return h('div', { className: 'sh51-approvals-skeleton', role: 'status', 'aria-live': 'polite' },
@@ -23188,6 +23965,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const titleId = React.useId();
       const [retrying, setRetrying] = React.useState(false);
       const [retryError, setRetryError] = React.useState('');
+      const [sourcesOpen, setSourcesOpen] = React.useState(false);
+      const [zeroSourcesOpen, setZeroSourcesOpen] = React.useState(false);
       const pendingReady = Boolean(pending && typeof pending === 'object');
       const sections = pendingReady && Array.isArray(pending.sections) ? pending.sections : [];
       const legacyClaims = pendingReady && Array.isArray(pending.legacyClaims) ? pending.legacyClaims : [];
@@ -23232,6 +24011,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       let tallyCopy = '';
       if (!pendingReady) tallyCopy = L('待办数据尚未接入。', 'Pending data is not wired.');
       else if (initialLoading) tallyCopy = L('正在读取待办来源，尚未得出数量。', 'Reading pending sources; the count is not available yet.');
+      else if (hasSnapshot && sections.length === 0) tallyCopy = L('没有收到来源分组，待办数未知；不能当作 0。', 'No source sections were returned; the pending count is unknown and is not zero.');
       else if (total !== null) tallyCopy = total === 0
         ? L('读取请求均成功，没有失败来源；当前没有待处理项。', 'All read requests succeeded with no failed source; there are no pending items.')
         : L('读取请求均成功，没有失败来源。每项都在原页面处理。', 'All read requests succeeded with no failed source. Each item is handled on its original page.');
@@ -23245,7 +24025,17 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         metaLines.push({ key: 'legacy', icon: 'archive', text: L(`旧资料分区 ${legacyClaims.length} 条（不计入待办）`, `Legacy section: ${legacyClaims.length} entry(ies) (not counted)`) });
         if (unknownSources.length) metaLines.push({ key: 'unknown', icon: 'alert', text: L(`${unknownSources.length} 个来源未知`, `${unknownSources.length} source(s) unknown`) });
       }
-      const showEmpty = hasSnapshot && errors.length === 0 && total === 0;
+      const zeroHealthy = hasSnapshot && errors.length === 0 && total === 0 && sections.length > 0
+        && sections.every((section) => section && section.state === 'ok');
+      const zeroSources = sections.filter((section) => section && section.state === 'ok' && section.count === 0);
+      const activeSources = sections.filter((section) => !(section && section.state === 'ok' && section.count === 0));
+      const sourceToggleLabel = sourcesOpen
+        ? L(`收起来源（${sections.length}）`, `Hide sources (${sections.length})`)
+        : L(`查看来源（${sections.length}）`, `View sources (${sections.length})`);
+      const sourceToggleIcon = sourcesOpen ? 'chevron-down' : 'chevron-right';
+      const zeroSourceToggleLabel = zeroSourcesOpen
+        ? L(`收起 ${zeroSources.length} 个 0 项来源`, `Hide ${zeroSources.length} zero-item source${zeroSources.length === 1 ? '' : 's'}`)
+        : L(`另有 ${zeroSources.length} 个来源为 0 项`, `${zeroSources.length} more source${zeroSources.length === 1 ? '' : 's'} with 0 items`);
       const itemSections = hasSnapshot ? sections.filter((section) => section && Array.isArray(section.items) && section.items.length > 0) : [];
       const legacyErrorText = legacyErrors.map((error) => `${Sh51PendingSourceLabel(error.source, lang)}${error.code ? ` (${error.code})` : ''}`).join(' · ');
       return h('div', { className: 'sh51-page sh51-approvals-page', 'aria-labelledby': titleId, 'aria-busy': initialLoading ? 'true' : undefined },
@@ -23266,19 +24056,32 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('p', { className: 'sh51-body-copy' }, L('只在原页面处理：本页只读汇总，不执行同意或拒绝，也不记录通用申请、不做批量审批；同意请求不等于已经执行。', 'Handled only on the original pages: this page is a read-only summary. It does not approve or reject, keeps no generic request log and does no batch approval; a request is never treated as executed.'))),
         retryError ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
           h('span', null, L('刷新请求失败：', 'Refresh request failed: ') + retryError)) : null,
-        h('section', { className: 'sh51-approvals-tally', role: 'status', 'aria-live': 'polite' },
-          h('div', null,
-            h('p', { className: 'sh51-approvals-tally-label' }, L('待处理项', 'Pending items')),
-            initialLoading
-              ? h('div', { className: 'sh51-skeleton sh51-approvals-sk-number', 'aria-hidden': 'true' })
-              : (total === null
-                ? h('p', { className: 'sh51-approvals-tally-unknown' }, pendingReady ? '?' : '—')
-                : h('p', { className: 'sh51-approvals-tally-number' }, String(total))),
-            h('p', { className: 'sh51-approvals-tally-copy' }, tallyCopy),
-            currentName ? h('p', { className: 'sh51-approvals-tally-copy' }, L(`当前查看：${currentName}`, `Currently viewing: ${currentName}`)) : null),
-          h('div', { className: 'sh51-approvals-tally-meta' },
-            ...metaLines.map((line) => h('p', { className: 'sh51-approvals-meta-line', key: line.key },
-              h(Sh51Icon, { name: line.icon, size: 12 }), h('span', null, line.text))))),
+        zeroHealthy
+          ? h('section', { id: 'sh51-approvals-zero', className: 'sh51-approvals-zero' },
+            h('span', { className: 'sh51-approvals-zero-icon', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'check', size: 19 })),
+            h('div', { className: 'sh51-approvals-zero-main', role: 'status', 'aria-live': 'polite' },
+              h('div', { className: 'sh51-approvals-zero-head' },
+                h('h2', { className: 'sh51-approvals-zero-title' }, L('没有待处理的请求', 'No pending requests')),
+                h(Sh51Badge, { tone: 'ok', icon: 'check' }, L('0 项', '0 items'))),
+              h('p', { className: 'sh51-approvals-zero-copy' }, L('所有来源读取正常。旧资料认领单独列在下方；本页不执行任何决定。', 'All sources were read successfully. Legacy claims are listed separately below; this page takes no action.'))),
+            h(Sh51Button, {
+              id: 'sh51-approvals-sources-toggle', variant: 'secondary', size: 'sm', icon: sourceToggleIcon,
+              'aria-expanded': sourcesOpen, 'aria-controls': 'sh51-approvals-sources-panel',
+              onClick: () => setSourcesOpen((value) => !value),
+            }, sourceToggleLabel))
+          : h('section', { className: 'sh51-approvals-tally', role: 'status', 'aria-live': 'polite' },
+            h('div', null,
+              h('p', { className: 'sh51-approvals-tally-label' }, L('待处理项', 'Pending items')),
+              initialLoading
+                ? h('div', { className: 'sh51-skeleton sh51-approvals-sk-number', 'aria-hidden': 'true' })
+                : ((hasSnapshot && sections.length === 0) || total === null
+                  ? h('p', { className: 'sh51-approvals-tally-unknown' }, pendingReady ? '?' : '—')
+                  : h('p', { className: 'sh51-approvals-tally-number' }, String(total))),
+              h('p', { className: 'sh51-approvals-tally-copy' }, tallyCopy),
+              currentName ? h('p', { className: 'sh51-approvals-tally-copy' }, L(`当前查看：${currentName}`, `Currently viewing: ${currentName}`)) : null),
+            h('div', { className: 'sh51-approvals-tally-meta' },
+              ...metaLines.map((line) => h('p', { className: 'sh51-approvals-meta-line', key: line.key },
+                h(Sh51Icon, { name: line.icon, size: 12 }), h('span', null, line.text))))),
         !pendingReady ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
           h('div', null,
             h('p', { className: 'sh51-approvals-alert-title' }, L('待办数据尚未接入', 'Pending data is not wired')),
@@ -23301,23 +24104,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('div', { className: 'sh51-row', style: { marginTop: '8px' } },
               h(Sh51Button, { variant: 'secondary', size: 'sm', icon: 'refresh', disabled: refreshing || !canRefresh, onClick: () => { void requestReload(); } }, refreshing ? L('读取中…', 'Reading…') : L('重试读取', 'Retry'))))) : null,
         hasSnapshot ? h(React.Fragment, null,
-          sections.length > 0 ? h(React.Fragment, null,
-            h(Sh51SectionHead, {
-              title: L('来源状态', 'Source status'),
-              sub: L('五个待办来源逐一读取；失败只影响该来源，并在上方与来源卡中标记为未知。', 'The five pending sources are read one by one; a failure affects only that source and is marked unknown above and on its card.'),
-            }),
-            h('div', { className: 'sh51-approvals-source-grid' },
-              ...sections.map((section) => h(Sh51ApprovalsSourceCard, {
-                key: section.id || section.source, section, lang, onOpenLegacy,
-              })))) : h(Sh51Note, { tone: 'warn', icon: 'alert' },
-            h('span', null, L('没有收到来源分组；无法确认待办状态。', 'No source section was returned; the pending state cannot be confirmed.'))),
-          showEmpty ? h('div', { className: 'sh51-approvals-empty-wrap' },
-            h(Sh51Empty, {
-              icon: 'wishes',
-              title: L('没有待处理的请求', 'No pending requests'),
-              copy: L('只汇总可持久、可核实的来源。临时分析、人设许愿、总览一句话许愿和动态心跳方案不算待办；旧资料认领在下方单列。', 'Only durable, verifiable sources are aggregated. Temporary analysis, persona wishes, one-line overview wishes and dynamic heartbeat plans are not pending items; legacy claims are listed separately below.'),
-            })) : null,
-          !showEmpty && errors.length > 0 && itemSections.length === 0 ? h('p', { className: 'sh51-approvals-footer' }, L('由于有来源未读取，当前不能确认没有待办；请查看上方错误并重试。', 'Some sources were not read, so this page cannot confirm there is nothing pending; review the errors above and retry.')) : null,
           itemSections.map((section) => {
             const safe = String(section.source || section.id || 'section').replace(/[^a-zA-Z0-9_-]+/g, '-');
             const headingId = `${titleId}-${safe}`;
@@ -23329,6 +24115,41 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               h('ul', { className: 'sh51-approvals-items' },
                 ...section.items.map((item) => h(Sh51ApprovalsItemCard, { key: item.key || item.id, item, lang, onOpenLegacy }))));
           }),
+          !zeroHealthy && errors.length > 0 && itemSections.length === 0 ? h('p', { className: 'sh51-approvals-footer' }, L('由于有来源未读取，当前不能确认没有待办；请查看上方错误并重试。', 'Some sources were not read, so this page cannot confirm there is nothing pending; review the errors above and retry.')) : null,
+          sections.length > 0 ? h(React.Fragment, null,
+            !zeroHealthy ? h('div', { className: 'sh51-approvals-sources-bar' },
+              h(Sh51Button, {
+                id: 'sh51-approvals-sources-toggle', variant: 'secondary', size: 'sm', icon: sourceToggleIcon,
+                'aria-expanded': sourcesOpen, 'aria-controls': 'sh51-approvals-sources-panel',
+                onClick: () => setSourcesOpen((value) => !value),
+              }, sourceToggleLabel)) : null,
+            h('div', {
+              id: 'sh51-approvals-sources-panel', className: 'sh51-approvals-sources-panel', hidden: !sourcesOpen,
+              role: 'region', 'aria-label': L('来源状态', 'Source status'),
+            },
+              h(Sh51SectionHead, {
+                title: L('来源状态', 'Source status'),
+                sub: zeroHealthy
+                  ? L('五个待办来源逐一读取，全部为 0 项。', 'The five pending sources were read one by one; all returned zero items.')
+                  : L('五个待办来源逐一读取；失败只影响该来源并标为未知；零计数来源在下方收起。', 'The five pending sources are read one by one; a failure affects only that source and is marked unknown; zero-count sources are collapsed below.'),
+              }),
+              zeroHealthy
+                ? h(Sh51ApprovalsSourceGrid, { sections, lang, onOpenLegacy })
+                : h(React.Fragment, null,
+                  activeSources.length > 0
+                    ? h(Sh51ApprovalsSourceGrid, { sections: activeSources, lang, onOpenLegacy })
+                    : h('p', { className: 'sh51-approvals-source-copy' }, L('待办来源均报告 0 项；未知来源见上方。', 'All pending sources report 0 items; unknown sources are listed above.')),
+                  zeroSources.length > 0 ? h('div', { className: 'sh51-approvals-zero-sources' },
+                    h(Sh51Button, {
+                      id: 'sh51-approvals-zero-sources-toggle', variant: 'quiet', size: 'sm', icon: zeroSourcesOpen ? 'chevron-down' : 'chevron-right',
+                      'aria-expanded': zeroSourcesOpen, 'aria-controls': 'sh51-approvals-zero-sources-panel',
+                      onClick: () => setZeroSourcesOpen((value) => !value),
+                    }, zeroSourceToggleLabel),
+                    h('div', {
+                      id: 'sh51-approvals-zero-sources-panel', className: 'sh51-approvals-zero-sources-panel', hidden: !zeroSourcesOpen,
+                      role: 'group', 'aria-label': L('零计数来源', 'Zero-count sources'),
+                    }, h(Sh51ApprovalsSourceGrid, { sections: zeroSources, lang, onOpenLegacy }))) : null))) : h(Sh51Note, { tone: 'warn', icon: 'alert' },
+            h('span', null, L('没有收到来源分组；无法确认待办状态。', 'No source section was returned; the pending state cannot be confirmed.'))),
           h('section', { className: 'sh51-approvals-group', 'aria-labelledby': `${titleId}-legacy` },
             h(Sh51SectionHead, {
               title: L('旧资料认领', 'Legacy data claims'),
@@ -23388,7 +24209,30 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-quiet-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--sh51-border)}
 .sh51-quiet-readmeta{flex:1 1 160px;min-width:0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
 .sh51-quiet-foot .sh51-btn{flex:none}
-@media (max-width:560px){.sh51-quiet-grid{gap:10px}.sh51-quiet-card{padding:13px 13px 11px 14px;border-radius:14px}.sh51-quiet-fact{grid-template-columns:56px minmax(0,1fr);gap:6px}.sh51-quiet-title{font-size:13.5px}}
+.sh51-quiet-headline{margin:0;font-size:13px;line-height:1.55;font-weight:650;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-quiet-impact{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-impact-label{font-weight:700;color:var(--sh51-text)}
+.sh51-quiet-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-quiet-meta span{overflow-wrap:anywhere}
+.sh51-quiet-next{display:flex;flex-direction:column;gap:3px;border:1px solid color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 24%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 5%,var(--sh51-surface));border-radius:11px;padding:8px 10px}
+.sh51-quiet-next-label{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted)}
+.sh51-quiet-details{border-top:1px solid var(--sh51-border);padding-top:7px}
+.sh51-quiet-details summary{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);border-radius:6px;outline:none}
+.sh51-quiet-details summary .sh51-quiet-readmeta{flex:0 1 auto;margin-left:auto;text-align:right}
+.sh51-quiet-details summary:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-quiet-details-body{display:flex;flex-direction:column;gap:7px;margin-top:7px}
+.sh51-quiet-details-body .sh51-quiet-fact{border-top:1px dashed color-mix(in srgb,var(--sh51-border) 80%,transparent);padding-top:6px}
+.sh51-quiet-details-body .sh51-quiet-fact:first-child{border-top:0;padding-top:0}
+.sh51-quiet-card--active{background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 4%,var(--sh51-surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 16%,transparent),0 1px 2px rgba(35,55,100,.025)}
+.sh51-quiet-card--compact{padding:12px 13px 10px 15px;gap:8px;border-radius:14px}
+.sh51-quiet-card--compact .sh51-quiet-mark{width:30px;height:30px;border-radius:10px}
+.sh51-quiet-card--compact .sh51-quiet-title{font-size:13px}
+.sh51-quiet-card--compact .sh51-quiet-headline{font-size:12px}
+.sh51-quiet-grid--active{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
+.sh51-quiet-group{margin-bottom:4px}
+.sh51-quiet-group .sh51-quiet-grid{margin-bottom:6px}
+.sh51-quiet-card .sh51-quiet-foot{justify-content:flex-end}
+@media (max-width:560px){.sh51-quiet-grid{gap:10px}.sh51-quiet-card{padding:13px 13px 11px 14px;border-radius:14px}.sh51-quiet-card--compact{padding:11px 12px 9px 13px}.sh51-quiet-fact{grid-template-columns:56px minmax(0,1fr);gap:6px}.sh51-quiet-title{font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){.sh51-quiet-card,.sh51-quiet-summary{animation:none;transition:none}}
 `;
     function Sh51QuietL(lang, zh, en) { return lang === 'zh' ? zh : en; }
@@ -23504,13 +24348,31 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (kind === 'override') return Sh51QuietL(lang, '覆盖为另一时段', 'Override with another window');
       return Sh51QuietText(kind) || Sh51QuietL(lang, '未知', 'unknown');
     }
+    function Sh51QuietClockMinutes(value) {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(Sh51QuietText(value));
+      if (!match) return null;
+      return Number(match[1]) * 60 + Number(match[2]);
+    }
+    function Sh51QuietSleepWindowText(sleepAt, wakeAt, lang) {
+      const start = Sh51QuietText(sleepAt) || '—';
+      const end = Sh51QuietText(wakeAt) || '—';
+      const startMinutes = Sh51QuietClockMinutes(sleepAt);
+      const endMinutes = Sh51QuietClockMinutes(wakeAt);
+      const crosses = startMinutes !== null && endMinutes !== null && startMinutes > endMinutes;
+      return `${start}–${end}${crosses ? Sh51QuietL(lang, '（跨午夜）', ' (crosses midnight)') : ''}`;
+    }
     function Sh51QuietWindowsText(windows, lang) {
       const list = Array.isArray(windows) ? windows.filter((item) => item && (item.start || item.end)) : [];
       if (!list.length) return '';
       return list.map((item) => {
         const start = Sh51QuietText(item.start) || '—';
         const end = Sh51QuietText(item.end) || '—';
-        return `${start}–${end}${start === end ? Sh51QuietL(lang, '（全天）', ' (all day)') : ''}`;
+        const startMinutes = Sh51QuietClockMinutes(item.start);
+        const endMinutes = Sh51QuietClockMinutes(item.end);
+        const same = startMinutes !== null && endMinutes !== null ? startMinutes === endMinutes : start === end;
+        const crosses = !same && startMinutes !== null && endMinutes !== null && startMinutes > endMinutes;
+        const suffix = same ? Sh51QuietL(lang, '（全天）', ' (all day)') : crosses ? Sh51QuietL(lang, '（跨午夜）', ' (crosses midnight)') : '';
+        return `${start}–${end}${suffix}`;
       }).join(Sh51QuietL(lang, '，', ', '));
     }
     function Sh51QuietPolicyLines(quiet, lang) {
@@ -23548,6 +24410,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const routineMissing = routineStatus === 'missing';
       const routineKnown = Boolean(routineValid || routineMissing);
       const hbPresent = Boolean(hb && typeof hb === 'object' && typeof hb.phase === 'string');
+      const dynamic = hbPresent && hb.dynamic && typeof hb.dynamic === 'object' ? hb.dynamic : null;
+      const activePlan = dynamic?.activePlan && typeof dynamic.activePlan === 'object' ? dynamic.activePlan : null;
+      const savedPlan = dynamic?.plan && typeof dynamic.plan === 'object' ? dynamic.plan : null;
+      const activePauseKnown = Boolean(activePlan && typeof activePlan.pauseDuringSleep === 'boolean');
+      const activePauseOn = activePauseKnown && activePlan.pauseDuringSleep === true;
       if (routine && (routineStatus === 'invalid' || routineStatus === 'unreadable')) {
         issues.push({ tone: 'warn', text: L(`A 作息不可读：status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`, `A routine unreadable: status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`) });
       } else if (!routine && data) {
@@ -23557,7 +24424,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       if (routineValid) {
         const config = routine.config;
-        statusLines.push(L(`A 作息：睡眠窗 ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'}（${config.timeZone ?? '时区未提供'}）`, `A routine: sleep window ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'} (${config.timeZone ?? 'time zone not provided'})`));
+        statusLines.push(L(`A 作息：睡眠窗 ${Sh51QuietSleepWindowText(config.sleepAt, config.wakeAt, lang)}（${config.timeZone ?? '时区未提供'}）`, `A routine: sleep window ${Sh51QuietSleepWindowText(config.sleepAt, config.wakeAt, lang)} (${config.timeZone ?? 'time zone not provided'})`));
         const overrides = Array.isArray(config.overrides) ? config.overrides.length : 0;
         if (overrides > 0) statusLines.push(L(`按日期覆盖：已保存 ${overrides} 条（来源只读）`, `Date overrides saved: ${overrides} (read-only from source)`));
       } else if (routineMissing) {
@@ -23572,9 +24439,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const reasonText = hb.reason ? ` (${hb.reason})` : '';
         const modeText = hb.mode === 'dynamic' ? L('动态方案', 'dynamic plan') : hb.mode === 'fixed' ? L('固定周期', 'fixed interval') : L('未提供', 'not provided');
         statusLines.push(L(`心跳阶段：${phaseText}${reasonText}；模式：${modeText}`, `Heartbeat phase: ${phaseText}${reasonText}; mode: ${modeText}`));
-        const dynamic = hb.dynamic && typeof hb.dynamic === 'object' ? hb.dynamic : null;
-        const activePlan = dynamic?.activePlan && typeof dynamic.activePlan === 'object' ? dynamic.activePlan : null;
-        const savedPlan = dynamic?.plan && typeof dynamic.plan === 'object' ? dynamic.plan : null;
         if (hb.mode === 'dynamic') {
           if (activePlan && typeof activePlan.pauseDuringSleep === 'boolean') {
             statusLines.push(L(`动态心跳睡眠暂停（当前运行方案）：${activePlan.pauseDuringSleep ? '开启（睡眠窗内顺延）' : '关闭'}`, `Dynamic heartbeat sleep pause (running plan): ${activePlan.pauseDuringSleep ? 'on (deferred inside the sleep window)' : 'off'}`));
@@ -23603,9 +24467,31 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       if (!routine && !hbPresent) { readTone = 'unread'; stateKnown = false; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }; }
       else {
         stateKnown = Boolean(routineKnown && hbPresent);
+        if (stateKnown && hbPresent && hb.phase === 'active' && !['dynamic', 'fixed'].includes(hb.mode)) stateKnown = false;
+        if (stateKnown && hbPresent && hb.mode === 'dynamic' && hb.phase === 'active' && !activePauseKnown) stateKnown = false;
         readTone = stateKnown ? 'ok' : 'partial';
         badge = hbPresent ? Sh51QuietPhaseBadge(hb.phase, lang) : { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
       }
+      const activeNow = stateKnown && routineValid && hbPresent && hb.phase === 'active' && hb.mode === 'dynamic' && activePauseOn;
+      const group = stateKnown ? (activeNow ? 'active' : 'inactive') : 'unknown';
+      if (group === 'active') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'moon' };
+      else if (group === 'inactive') {
+        if (routineMissing) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
+        else if (hbPresent && hb.phase !== 'active') badge = Sh51QuietPhaseBadge(hb.phase, lang);
+        else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) badge = { label: L('未开启睡眠暂停', 'Sleep pause off'), tone: 'outline', icon: 'moon' };
+        else if (hbPresent && hb.mode === 'fixed') badge = { label: L('固定周期', 'Fixed interval'), tone: 'outline', icon: 'clock' };
+        else badge = { label: L('未生效', 'Not active'), tone: 'outline', icon: 'clock' };
+      } else badge = readTone === 'unread'
+        ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }
+        : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+      let headline;
+      if (activeNow) headline = L(`睡眠窗 ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}；动态心跳运行中，睡眠窗内顺延`, `Sleep window ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}; dynamic heartbeat is running and defers inside the sleep window`);
+      else if (!stateKnown) headline = L('睡眠窗或动态心跳的当前状态未完整读取', 'The current sleep window or dynamic heartbeat state was not fully read');
+      else if (routineMissing) headline = L('A 作息未配置；没有可用的睡眠窗', 'A routine is not configured; no sleep window is available');
+      else if (hbPresent && hb.phase !== 'active') headline = L(`心跳${Sh51QuietPhaseLabel(hb.phase, lang)}；睡眠窗动态顺延未运行`, `Heartbeat ${Sh51QuietPhaseLabel(hb.phase, lang)}; the dynamic sleep-window deferral is not running`);
+      else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) headline = L('动态心跳运行中；睡眠窗内不暂停（pauseDuringSleep=false）', 'Dynamic heartbeat is running; no sleep-window pause (pauseDuringSleep=false)');
+      else if (hbPresent && hb.mode === 'fixed') headline = L('当前为固定周期心跳；不使用动态睡眠暂停', 'The heartbeat uses a fixed interval; no dynamic sleep pause');
+      else headline = L('A 作息睡眠窗动态顺延未生效', 'The A routine sleep-window dynamic deferral is not active');
 
       if (routineValid) {
         const forecast = routine.forecast;
@@ -23632,7 +24518,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       return {
         id: 'routine', module: 'A', accent: '#e5577e', icon: 'activity', legacyId: 'routine',
+        group,
         title: L('睡眠窗内的动态心跳', 'Dynamic heartbeat inside the sleep window'),
+        headline,
+        impact: L('仅影响 A 动态心跳（睡眠窗内顺延到醒来）；固定周期、一次性调整、A3 交付门不由此项推算。', 'Only affects the A dynamic heartbeat (deferred to waking inside the sleep window); fixed intervals, one-shot adjustments and the A3 delivery gate are not inferred here.'),
+        sourceShort: L('A 作息与心跳', 'A routine & heartbeat'),
+        scopeShort: L('A 作息：全安装；心跳：绑定会话', 'A routine: installation-wide; heartbeat: bound to a session'),
         sourceName: L('A 作息与心跳 · a-routine.json / heartbeatRuntime', 'A routine & heartbeat · a-routine.json / heartbeatRuntime'),
         description: L('A 作息睡眠窗与动态心跳的 pauseDuringSleep。动态方案在睡眠窗内顺延到醒来；固定周期、一次性调整与交付门不在这里推算。', 'A routine sleep window and the dynamic heartbeat pauseDuringSleep flag. A dynamic plan defers to waking; fixed intervals, one-shot adjustments and delivery gates are not inferred here.'),
         scope: L(`A 作息：全安装；心跳：${hbPresent ? (hb.sessionId ? `绑定会话 #${Sh51QuietShort(hb.sessionId)}` : '未绑定会话（来源未返回）') : '未读取'}`, `A routine: installation-wide; heartbeat: ${hbPresent ? (hb.sessionId ? `bound to session #${Sh51QuietShort(hb.sessionId)}` : 'no bound session (source did not return one)') : 'not read'}`),
@@ -23692,9 +24583,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('今晚不记梦：未读取（不推断为关闭）。', 'No-dream-tonight: not read (not treated as off).'));
       }
+      const group = loading ? 'unknown' : known ? (tonight.suppressionActive === true ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`今晚不记梦：已开启${tonight?.nightDate ? `（${tonight.nightDate}）` : ''}`, `No-dream-tonight: on${tonight?.nightDate ? ` (${tonight.nightDate})` : ''}`)
+        : group === 'inactive' ? L('今晚不记梦：未开启', 'No-dream-tonight: not enabled')
+          : readTone === 'loading' ? L('今晚不记梦：读取中…', 'No-dream-tonight: reading…') : L('今晚不记梦：未知', 'No-dream-tonight: unknown');
       return {
         id: 'sleep', module: 'B', accent: '#7763d8', icon: 'moon', legacyId: 'sleep',
+        group,
         title: L('今晚不记梦', 'No dreams tonight'),
+        headline,
+        impact: L('仅阻止当晚自动 life 模拟梦；不影响手动睡眠记录、A 心跳、G/GContact 或用户发言。', 'Only suppresses automatic life-simulated dreams for that night; it does not affect manual sleep records, A heartbeat, G/GContact or user messages.'),
+        sourceShort: L('B 睡眠与梦境', 'B sleep & dreams'),
+        scopeShort: L('工作区（每 workspace 一份）', 'Workspace (one per workspace)'),
         sourceName: L('B 睡眠与梦境 · sleepSummary / sleep.view', 'B sleep & dreams · sleepSummary / sleep.view'),
         description: L('今晚不记梦只阻止当晚自动 life 模拟梦；睡眠记录是手动记录，A 作息只作计划参考，不代表正在睡觉。', 'No-dream-tonight only suppresses automatic life-simulated dreams for that night. Sleep sessions are recorded manually; the A routine is only a plan reference, not evidence of sleeping.'),
         scope: L(`工作区（每 workspace 一份）；今晚抑制按夜晚日期与时区${ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`, `Workspace (one per workspace); tonight’s suppression follows the night date and time zone${ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`),
@@ -23748,7 +24649,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (phase === 'active') {
           if (!policy) badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
           else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('生效中', 'Active')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('已启用', 'Enabled')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
           else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else badge = Sh51QuietPhaseBadge(phase, lang);
         if (view.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
@@ -23775,15 +24676,40 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           statusLines.push(L(`命中静默/限额时：${defer}（policy.defer）`, `When quiet/limit applies: ${defer} (policy.defer)`));
         }
         if (phase === 'active' && Number.isFinite(view.nextEvaluationAtUtcMs)) {
-          nextLines.push(L(`下一次可提醒评估（来源返回；不是静默边界）：${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`, `Next eligible-reminder evaluation (source; not a quiet boundary): ${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`));
-          nextLines.push(L('静默边界：来源未返回（以原设置为准）', 'Quiet boundary: not returned by the source (the original setting applies)'));
-        } else {
-          nextLines.push(Sh51QuietNextFallback(lang));
+          statusLines.push(L(`下一次可提醒评估（来源返回；不是静默边界）：${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`, `Next eligible-reminder evaluation (source; not a quiet boundary): ${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`));
         }
+        nextLines.push(Sh51QuietNextFallback(lang));
       }
+      const finalPolicy = view?.policy && typeof view.policy === 'object' ? view.policy : null;
+      const finalQuiet = finalPolicy?.quiet && typeof finalPolicy.quiet === 'object' ? finalPolicy.quiet : null;
+      const finalPhase = view?.phase;
+      let group = 'unknown';
+      let headline;
+      if (loading) headline = L('G 静默：读取中…', 'G quiet: reading…');
+      else if (!view) headline = readTone === 'failed' ? L('G 静默：读取失败', 'G quiet: read failed') : L('G 静默：未读取', 'G quiet: not read');
+      else if (!view.ownerRequired && finalPhase === 'active' && finalPolicy && finalQuiet && typeof finalQuiet.mode === 'string' && finalQuiet.mode !== 'none') {
+        group = 'active';
+        const windows = Sh51QuietWindowsText(finalQuiet.windows, lang);
+        headline = L(`静默模式：${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+      } else if (!view.ownerRequired && finalPhase && finalPhase !== 'active' && ['paused', 'off', 'stopped', 'stop-pending'].includes(finalPhase)) {
+        group = 'inactive';
+        headline = L(`G ${Sh51QuietPhaseLabel(finalPhase, lang)}；静默规则未运行`, `G ${Sh51QuietPhaseLabel(finalPhase, lang)}; the quiet rule is not running`);
+      } else if (!view.ownerRequired && finalPhase === 'active' && finalPolicy && finalQuiet && finalQuiet.mode === 'none') {
+        group = 'inactive';
+        headline = L('G 已启用，但未设静默（mode=none）', 'G is active, but quiet is none (mode=none)');
+      } else if (view.ownerRequired) headline = L('归属不一致；G 策略未读取', 'Owner mismatch; the G policy was not read');
+      else headline = L('G 静默：状态未完整读取', 'G quiet: state was not fully read');
+      if (group === 'unknown' && !loading && readTone === 'ok') readTone = 'partial';
+      if (group === 'inactive' && finalPhase === 'active' && finalQuiet && finalQuiet.mode === 'none') badge = { label: L('未设静默', 'Quiet none'), tone: 'outline', icon: 'chat' };
+      else if (group === 'unknown' && !view?.ownerRequired && !loading) badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
       return {
         id: 'g', module: 'G', accent: '#4b73df', icon: 'chat', legacyId: 'g',
+        group,
         title: L('主动沟通静默（G 本地提醒）', 'Proactive quiet (G local reminders)'),
+        headline,
+        impact: L('仅影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言；与 GContact 独立。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages; independent of GContact.'),
+        sourceShort: L('G 主动沟通', 'G proactive communication'),
+        scopeShort: view?.scope ? L(`工作区 × 会话 × 受众 ${view.scope.contextAudience || '未提供'}`, `Workspace × session × audience ${view.scope.contextAudience || 'not provided'}`) : L('会话级（scope 未返回）', 'Session-level (scope not returned)'),
         sourceName: L('G 主动沟通 · gProactive / g.view', 'G proactive communication · gProactive / g.view'),
         description: L('只影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言。G 与 GContact 是两套独立策略，默认关闭。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages. G and GContact are two independent policies, off by default.'),
         scope: view?.scope ? L(`工作区 × 会话 × 受众 ${view.scope.contextAudience || '未提供'}（G 与 GContact 各自独立）`, `Workspace × session × audience ${view.scope.contextAudience || 'not provided'} (G and GContact are independent)`) : L('会话级（来源未返回 scope）', 'Session-level (source did not return scope)'),
@@ -23855,7 +24781,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         else if (phase === 'active') {
           if (quietNow?.active === true) badge = { label: L('静默中', 'In quiet hours'), tone: 'brand', icon: 'moon' };
           else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('已启用', 'Enabled'), tone: 'brand', icon: 'chat' };
           else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else if (phase === 'off' && configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
         else badge = Sh51QuietPhaseBadge(phase, lang);
@@ -23901,12 +24827,57 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
       const scope = status?.scope || view?.scope || view?.policy?.target || null;
       const audience = scope?.contextAudience;
+      const phaseKnownForGroup = Boolean(phase);
+      const modeKnownForGroup = Boolean(quiet && typeof quiet.mode === 'string');
+      let group = 'unknown';
+      let headline;
+      if (loading && !anyData) headline = L('GContact 静默：读取中…', 'GContact quiet: reading…');
+      else if (!anyData) headline = readTone === 'failed' ? L('GContact 静默：读取失败', 'GContact quiet: read failed') : L('GContact 静默：未读取', 'GContact quiet: not read');
+      else if (ownerBlocked) headline = L('归属不一致；GContact 策略未读取', 'Owner mismatch; the GContact policy was not read');
+      else {
+        const knownActive = phase === 'active' && (Boolean(temporaryPause) || quietNow?.active === true || (modeKnownForGroup && quiet.mode !== 'none'));
+        const knownInactive = configured === false
+          || (phaseKnownForGroup && phase !== 'active')
+          || (phase === 'active' && modeKnownForGroup && quiet.mode === 'none' && !temporaryPause && quietNow?.active !== true);
+        if (knownActive) {
+          group = 'active';
+          if (temporaryPause) {
+            const until = temporaryPause.untilLocal
+              ? `${temporaryPause.untilLocal}${temporaryPause.timeZone ? ` (${temporaryPause.timeZone})` : ''}`
+              : Sh51QuietMoment(temporaryPause.untilUtcMs, lang, pauseZone);
+            headline = L(`临时暂停至 ${until || '时间未提供'}`, `Temporarily paused until ${until || 'time not provided'}`);
+          } else if (quietNow?.active === true) {
+            headline = L(`当前处于静默时段${quiet?.mode ? `（${Sh51QuietModeLabel(quiet.mode, lang)}）` : ''}`, `Quiet hours are active now${quiet?.mode ? ` (${Sh51QuietModeLabel(quiet.mode, lang)})` : ''}`);
+          } else {
+            const windows = Sh51QuietWindowsText(quiet?.windows, lang);
+            headline = L(`静默模式：${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+          }
+        } else if (knownInactive) {
+          group = 'inactive';
+          if (configured === false) headline = L('GContact 尚未配置', 'GContact is not configured');
+          else if (phaseKnownForGroup && phase !== 'active') headline = L(`GContact ${Sh51QuietPhaseLabel(phase, lang)}；静默未运行`, `GContact ${Sh51QuietPhaseLabel(phase, lang)}; quiet is not running`);
+          else headline = L('GContact 已启用，但未设静默', 'GContact is active, but quiet is none');
+        } else headline = L('GContact 静默：状态未完整读取', 'GContact quiet: state was not fully read');
+      }
+      if (group === 'inactive') {
+        if (configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
+        else if (phaseKnownForGroup && phase !== 'active') badge = Sh51QuietPhaseBadge(phase, lang);
+        else if (phase === 'active' && quiet && quiet.mode === 'none') badge = { label: L('未设静默', 'Quiet none'), tone: 'outline', icon: 'chat' };
+      } else if (group === 'unknown' && !ownerBlocked) {
+        if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        else badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
+      }
       const rpcUsed = [];
       if (statusEntry && statusEntry.status === 'ok') rpcUsed.push({ label: 'gContact.status', at: statusEntry.at });
       if (viewEntry && viewEntry.status === 'ok') rpcUsed.push({ label: 'gContact.view', at: viewEntry.at });
       return {
         id: 'gcontact', module: 'GContact', accent: '#2f8fbf', icon: 'chat', legacyId: 'g',
+        group,
         title: L('主动联系静默（GContact 扩展）', 'Proactive contact quiet (GContact extension)'),
+        headline,
+        impact: L('仅影响 GContact 主动联系（临时暂停、静默时段与频率）；不影响旧 G、A 心跳、自主生活或用户发言。', 'Only affects GContact proactive contact (temporary pause, quiet windows and frequency); it does not affect legacy G, A heartbeat, autonomous life or user messages.'),
+        sourceShort: L('GContact 联系通道', 'GContact channel'),
+        scopeShort: L(`工作区 × 会话 × 受众 ${audience || '未提供'}（独立于旧 G）`, `Workspace × session × audience ${audience || 'not provided'} (independent of legacy G)`),
         sourceName: L('G 联系通道 · gContactStatus / gContact.view（只读）', 'G contact channel · gContactStatus / gContact.view (read-only)'),
         description: L('GContact 是独立于旧版 G 的主动联系授权：检查临时暂停、静默时段与例外、频率等。仅影响主动联系，不影响 A 心跳、自主生活或用户发言；默认关闭，默认时区 UTC。', 'GContact is a proactive-contact authorization separate from legacy G: it checks temporary pauses, quiet windows and exceptions, frequency and more. It only affects proactive contact, never A heartbeat, autonomous life or user messages; off by default, default time zone UTC.'),
         scope: L(`工作区 × 会话 × 受众 ${audience || '未提供'}（GContact 独立于旧 G）`, `Workspace × session × audience ${audience || 'not provided'} (GContact is independent of legacy G)`),
@@ -23981,9 +24952,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('纪念日静默：未读取（不推断为关闭）。', 'Anniversary quiet: not read (not treated as off).'));
       }
+      const group = view && eventsKnown ? (silentActive.length > 0 ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`已启用静默的活跃事件：${silentActive.length} 条`, `Active events with quiet enabled: ${silentActive.length}`)
+        : group === 'inactive'
+          ? L(`无启用的静默事件${silentOther.length > 0 ? `；非活跃静默 ${silentOther.length} 条` : ''}`, `No active event with quiet enabled${silentOther.length > 0 ? `; ${silentOther.length} non-active quiet event(s)` : ''}`)
+          : readTone === 'loading' ? L('纪念日静默：读取中…', 'Anniversary quiet: reading…') : L('纪念日静默：未知', 'Anniversary quiet: unknown');
       return {
         id: 'dates', module: 'E', accent: '#c06a9f', icon: 'calendar', legacyId: 'dates',
+        group,
         title: L('纪念日静默（不产生提醒）', 'Anniversary quiet (no reminders)'),
+        headline,
+        impact: L('仅让启用了静默的单条纪念日不产生提醒（不进入 G 日期提醒）；不影响其他纪念日，也不是时间窗。', 'Only disables reminders for individual anniversaries with quiet enabled (not offered to G date reminders); other anniversaries are unaffected, and this is not a time window.'),
+        sourceShort: L('E 纪念日', 'E anniversaries'),
+        scopeShort: L(`工作区 × ${view?.scope?.contextAudience || 'owner'}；按单条事件`, `Workspace × ${view?.scope?.contextAudience || 'owner'}; applied per event`),
         sourceName: L('E 纪念日 · datesSummary / dates.view', 'E anniversaries · datesSummary / dates.view'),
         description: L('静默是事件级布尔：silent=true 的纪念日不产生提醒（不进入 G 日期提醒）；不是时间窗。隐藏事件标题在本页不读取。', 'Quiet is a per-event boolean: an anniversary with silent=true produces no reminder (it is not offered to G date reminders); it is not a time window. Hidden event titles are not read on this page.'),
         scope: L(`工作区 × ${view?.scope?.contextAudience || 'owner'}；按单条事件生效${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`, `Workspace × ${view?.scope?.contextAudience || 'owner'}; applied per event${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`),
@@ -24017,6 +24999,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         ? L(`D 计划摘要：计划 ${summary.planCount ?? '—'}（进行中 ${summary.activePlanCount ?? '—'} · 暂停 ${summary.pausedPlanCount ?? '—'}）· 待确认提案 ${summary.draftProposalCount ?? '—'} · 兴趣 ${summary.interestCount ?? '—'}（来源返回）`, `D day-plan summary: ${summary.planCount ?? '—'} plans (${summary.activePlanCount ?? '—'} active · ${summary.pausedPlanCount ?? '—'} paused) · ${summary.draftProposalCount ?? '—'} pending proposals · ${summary.interestCount ?? '—'} interests (from source)`)
         : '';
       let timeZone = L('未提供', 'Not provided');
+      let dayCounts = null;
       if (view) {
         const listsKnown = Array.isArray(view.habits) && Array.isArray(view.exceptions);
         if (!listsKnown) {
@@ -24037,9 +25020,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const override = confirmed.filter((item) => item.kind === 'override');
           const activeHabits = habits.filter((item) => item && item.status === 'active');
           const pausedHabits = habits.filter((item) => item && item.status === 'paused');
-          badge = confirmed.length > 0
-            ? { label: L(`单日例外 ${confirmed.length} 条`, `Single-day exceptions: ${confirmed.length}`), tone: 'brand', icon: 'sun' }
-            : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
+          dayCounts = { confirmed: confirmed.length, leave: leave.length, skip: skip.length, override: override.length, pending: pending.length, quiet: leave.length + skip.length };
+          badge = leave.length + skip.length > 0
+            ? { label: L(`单日休假/跳过 ${leave.length + skip.length} 条`, `Single-day leave/skip: ${leave.length + skip.length}`), tone: 'brand', icon: 'sun' }
+            : override.length > 0
+              ? { label: L(`单日覆盖 ${override.length} 条`, `Single-day overrides: ${override.length}`), tone: 'outline', icon: 'sun' }
+              : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
           if (summaryLine) statusLines.push(summaryLine);
           statusLines.push(L(`已确认单日例外：${confirmed.length} 条（休假 ${leave.length} · 跳过 ${skip.length} · 覆盖 ${override.length}）`, `Confirmed single-day exceptions: ${confirmed.length} (leave ${leave.length} · skip ${skip.length} · override ${override.length})`));
           if (pending.length || cancelled.length) statusLines.push(L(`待确认例外：${pending.length} 条；已取消：${cancelled.length} 条`, `Pending exceptions: ${pending.length}; cancelled: ${cancelled.length}`));
@@ -24069,9 +25055,20 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         statusLines.push(L('单日例外：未读取（不推断为没有例外/关闭）。', 'Single-day exceptions: not read (not treated as none/off).'));
       }
       const ownerText = ownerId === 'owner' ? L('负责人（owner）', 'Owner (owner)') : L(`个体 #${Sh51QuietShort(ownerId)}`, `individual #${Sh51QuietShort(ownerId)}`);
+      const group = dayCounts ? (dayCounts.quiet > 0 ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`已确认休假/跳过：${dayCounts.quiet} 条（休假 ${dayCounts.leave} · 跳过 ${dayCounts.skip}）${dayCounts.override > 0 ? `；另有覆盖 ${dayCounts.override} 条` : ''}`, `Confirmed leave/skip: ${dayCounts.quiet} (leave ${dayCounts.leave} · skip ${dayCounts.skip})${dayCounts.override > 0 ? `; plus ${dayCounts.override} override(s)` : ''}`)
+        : group === 'inactive'
+          ? L(`未发现已确认的休假/跳过${dayCounts.override > 0 ? `；覆盖 ${dayCounts.override} 条` : ''}${dayCounts.pending > 0 ? `；待确认 ${dayCounts.pending} 条` : ''}`, `No confirmed leave/skip${dayCounts.override > 0 ? `; ${dayCounts.override} override(s)` : ''}${dayCounts.pending > 0 ? `; ${dayCounts.pending} pending` : ''}`)
+          : readTone === 'loading' ? L('单日例外：读取中…', 'Single-day exceptions: reading…') : L('单日例外：未知', 'Single-day exceptions: unknown');
       return {
         id: 'days', module: 'D', accent: '#d47a45', icon: 'sun', legacyId: 'days',
+        group,
         title: L('小日子 · 单日休假 / 跳过', 'Small days · single-day leave / skip'),
+        headline,
+        impact: L('单日例外只让对应习惯在指定日期不生效或替换时段；不改 A 作息，也不影响其他习惯或日期。', 'Single-day exceptions only disable the matching habit or replace its window on the specified date; they do not change A routine or affect other habits or dates.'),
+        sourceShort: L('D 小日子', 'D small days'),
+        scopeShort: L('工作区 × 负责人（owner）', 'Workspace × owner'),
         sourceName: L('D 小日子 · dayPlanSummary / habit.view', 'D small days · dayPlanSummary / habit.view'),
         description: L('休假/跳过让对应习惯当天不生效，覆盖则替换时段；都只是单日例外，不改 A 作息。来源只返回例外日期，不返回切换时刻。', 'Leave/skip disable the matching habit for that day, and override replaces its window; all are single-day exceptions and never change A routine. The source returns exception dates but no switch time.'),
         scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}；单日例外不改 A 作息`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}; single-day exceptions do not change A routine`),
@@ -24137,7 +25134,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           statusLines.push(L(`睡眠时段行为：${Sh51QuietSleepDuringLabel(during, lang)}`, `Sleep-window behaviour: ${Sh51QuietSleepDuringLabel(during, lang)}`));
           if (policy.sleep && Number.isFinite(policy.sleep.minIntervalMs)) statusLines.push(L(`睡眠低频最小间隔：${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}（policy.sleep.minIntervalMs）`, `Minimum low-frequency interval during sleep: ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)} (policy.sleep.minIntervalMs)`));
           const fallbackSleep = policy.schedule?.sleepAt || policy.schedule?.wakeAt
-            ? L(`策略内回退时段 ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'}（policy.schedule）`, `policy fallback window ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'} (policy.schedule)`)
+            ? L(`策略内回退时段 ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)}（policy.schedule）`, `policy fallback window ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)} (policy.schedule)`)
             : '';
           statusLines.push(L(`睡眠窗：沿用当前 A 作息（lifeSleepAt 优先当前 routine${fallbackSleep ? `；${fallbackSleep}` : ''}）；不是 life 自己的独立时间窗。`, `Sleep window: follows the current A routine (lifeSleepAt prefers the current routine${fallbackSleep ? `; ${fallbackSleep}` : ''}); it is not a separate life window.`));
           statusLines.push(L('此刻是否处于睡眠窗：来源未返回（本页不推算）。', 'Sleeping right now: not returned by the source (not derived on this page).'));
@@ -24151,16 +25148,35 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           issues.push({ tone: 'warn', text: L('life 策略未读取（policy=null）；不推断为关闭。', 'life policy not read (policy=null); this is not treated as off.') });
         }
         const opportunity = life.nextOpportunity;
-        if (opportunity && opportunity.known === false) nextLines.push(L('下一次活动：未提供（来源 nextOpportunity.known=false；不推算）', 'Next activity: not provided (source nextOpportunity.known=false; not derived)'));
-        else nextLines.push(Sh51QuietNextFallback(lang));
+        if (opportunity && opportunity.known === false) statusLines.push(L('下一次活动：来源 nextOpportunity.known=false（未提供，不推算）', 'Next activity: source nextOpportunity.known=false (not provided; not derived)'));
+        nextLines.push(Sh51QuietNextFallback(lang));
       }
       const policy = life?.policy && typeof life.policy === 'object' ? life.policy : null;
+      const lifePhase = life?.phase;
+      const lifeDuring = policy?.sleep?.during;
+      const group = stateKnown ? (lifePhase === 'active' && typeof lifeDuring === 'string' ? 'active' : 'inactive') : 'unknown';
+      let headline;
+      if (group === 'active') {
+        const interval = lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `；最小间隔 ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : '';
+        headline = L(`睡眠时段：${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${interval}`, `Sleep window: ${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `; minimum interval ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : ''}`);
+      } else if (group === 'inactive') {
+        if (life?.configured === false) headline = L('当前作用域未配置 life 策略', 'No life policy configured in this scope');
+        else headline = L(`阶段：${Sh51QuietPhaseLabel(lifePhase, lang)}；睡眠时段行为未运行`, `Phase: ${Sh51QuietPhaseLabel(lifePhase, lang)}; sleep-window behaviour is not running`);
+      } else if (life?.ownerRequired) headline = L('归属不一致；life 策略未读取', 'Owner mismatch; the life policy was not read');
+      else headline = readTone === 'loading' ? L('life 睡眠时段行为：读取中…', 'life sleep-window behaviour: reading…') : L('life 睡眠时段行为：未读取', 'life sleep-window behaviour: not read');
       const scopeBits = ctx.diaryScope
         ? L(`工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × 会话 #${Sh51QuietShort(ctx.diaryScope.sessionId)} × 受众 ${policy?.contextAudience || 'owner'}`, `workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × session #${Sh51QuietShort(ctx.diaryScope.sessionId)} × audience ${policy?.contextAudience || 'owner'}`)
         : L('当前没有可信的会话作用域', 'no trusted session scope right now');
       return {
         id: 'life', module: 'life', accent: '#d77e48', icon: 'coffee', legacyId: 'life',
+        group,
         title: L('自主生活 · 睡眠时段行为', 'Autonomous life · sleep-window behaviour'),
+        headline,
+        impact: L('在 A 作息睡眠窗内停止所有自动活动或只做低频内部活动；沿用 A 作息窗口（不是 life 独立时间窗）；不影响用户发言或授权。', 'Inside the A routine sleep window, it stops all automatic activity or only performs low-frequency internal activity; it uses the A routine window (not a separate life window) and does not affect user messages or authorization.'),
+        sourceShort: L('life 自主生活', 'life autonomous life'),
+        scopeShort: ctx.diaryScope
+          ? L(`工作区 × 会话 × 受众 ${policy?.contextAudience || 'owner'}（单槽策略）`, `Workspace × session × audience ${policy?.contextAudience || 'owner'} (single-slot policy)`)
+          : L('当前没有可信的会话作用域', 'No trusted session scope right now'),
         sourceName: L('life 自主生活 · autonomousLife / life.view', 'life autonomous life · autonomousLife / life.view'),
         description: L('life 在 A 作息睡眠窗内：停止所有自动活动，或只做低频内部活动（仍由 A 心跳机会触发）。睡眠窗沿用 A 作息；本页只读，不推算下一次活动。', 'Inside the A routine sleep window, life either stops all automatic activity or only performs low-frequency internal activity (still triggered by A heartbeat opportunities). The sleep window follows A routine; this page is read-only and does not derive the next activity.'),
         scope: L(`${scopeBits}（单槽策略；目标写在策略内）`, `${scopeBits} (single-slot policy; target stored in the policy)`),
@@ -24224,9 +25240,26 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
       }
       const policy = aut?.policy && typeof aut.policy === 'object' ? aut.policy : null;
+      const restingNow = Boolean(aut && (aut.phase === 'resting' || (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0)));
+      const group = stateKnown ? (restingNow ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0
+          ? L(`休息中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Resting until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`)
+          : L('休息中（结束时间未读取）', 'Resting (end time not read)'))
+        : group === 'inactive'
+          ? (aut.phase === 'active' ? L('当前未休息（自主行为阶段：生效中）', 'Not resting right now (autonomy phase: active)') : L(`阶段：${Sh51QuietPhaseLabel(aut.phase, lang)}；当前无休息`, `Phase: ${Sh51QuietPhaseLabel(aut.phase, lang)}; no rest right now`))
+          : readTone === 'loading' ? L('休息状态：读取中…', 'Rest state: reading…') : L('休息状态：未读取', 'Rest state: not read');
+      if (group === 'active') badge = { label: L('已休息', 'Resting'), tone: 'brand', icon: 'moon' };
+      else if (group === 'inactive' && aut?.phase === 'active') badge = { label: L('未休息', 'Not resting'), tone: 'outline', icon: 'clock' };
+      else if (group === 'unknown' && !loading) badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
       return {
         id: 'autonomy', module: 'autonomy', accent: '#0f8f8a', icon: 'activity', legacyId: 'autonomy',
+        group,
         title: L('自主行为 · 休息（30 分钟）', 'Autonomy · rest (30 minutes)'),
+        headline,
+        impact: L('休息是手动运行状态（30 分钟、可提前结束），不是时间窗；暂停/休息不撤销授权；不影响 life 自主生活。', 'Rest is a manual runtime state (30 minutes, endable early), not a time window; pausing/resting does not revoke authorization and does not affect life.'),
+        sourceShort: L('autonomy 自主行为', 'autonomy'),
+        scopeShort: L('安装级单槽；目标写在策略内', 'Installation-level single slot; target stored in the policy'),
         sourceName: L('autonomy 自主行为 · autonomy / autonomy.view', 'autonomy · autonomy / autonomy.view'),
         description: L('休息 30 分钟/提前结束休息是手动运行状态，不是时间窗；暂停不等于撤销授权。与 life 自主生活是两套，本页只读，不调用 rest/endRest。', 'Resting for 30 minutes / ending rest early is a manual runtime state, not a time window; a pause does not revoke authorization. This is separate from life; this page is read-only and never calls rest/endRest.'),
         scope: policy
@@ -24244,12 +25277,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const issues = []; const statusLines = []; const nextLines = [];
       let auth = null; let control = null; let authEntry = null; let controlEntry = null; let loading = false;
       let readTone = 'unread'; let stateKnown = false; let badge;
+      let group = 'unknown'; let headline;
       if (!target) {
         readTone = 'unread'; stateKnown = false;
         badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         issues.push({ tone: 'warn', text: L('未读取：没有可靠的当前查看对象；不推断为未暂停。请先在总览选择有效的查看对象。', 'Not read: no reliable current view target; this is not treated as unpaused. Select a valid view in Overview first.') });
         statusLines.push(L('控制暂停与授权暂停层：未读取（没有可靠查看对象）。', 'Control pause and authorization pause layers: not read (no reliable view target).'));
         nextLines.push(Sh51QuietNextFallback(lang));
+        group = 'unknown';
+        headline = L('暂停状态：未读取（没有可靠查看对象）', 'Pause state: not read (no reliable view target)');
       } else {
         const authPlanned = Boolean(ctx.canCall);
         const controlPlanned = Boolean(ctx.canCall && ctx.controlSessionKnown && target.viewId);
@@ -24345,6 +25381,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' }
           : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         readTone = loading ? 'loading' : (stateKnown ? 'ok' : ((auth || control) ? 'partial' : (badge.tone === 'error' ? 'failed' : 'unread')));
+        const consoleActive = pausedByControl > 0 || authGlobalActive || authIndividualActive;
+        group = consoleActive ? 'active' : (stateKnown ? 'inactive' : 'unknown');
+        if (group === 'active') {
+          if (pausedByControl > 0 && (authGlobalActive || authIndividualActive)) headline = L(`control 已暂停 ${pausedByControl} 项；授权暂停层生效中`, `control paused: ${pausedByControl} item(s); authorization pause layer is active`);
+          else if (pausedByControl > 0) headline = L(`control 已暂停 ${pausedByControl} 项`, `control paused: ${pausedByControl} item(s)`);
+          else headline = L(`授权暂停层生效中${authGlobalActive ? '（全局）' : ''}${authIndividualActive ? '（当前个体）' : ''}`, `Authorization pause layer is active${authGlobalActive ? ' (global)' : ''}${authIndividualActive ? ' (current individual)' : ''}`);
+        } else if (group === 'inactive') {
+          badge = { label: L('未发现生效暂停', 'No active pause'), tone: 'outline', icon: 'lock' };
+          headline = L('未发现生效中的暂停', 'No active pause found');
+        } else {
+          if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+          else if (auth || control) badge = { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
+          else badge = ((authEntry && authEntry.status === 'failed') || (controlEntry && controlEntry.status === 'failed'))
+            ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' }
+            : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+          headline = loading ? L('暂停状态：读取中…', 'Pause state: reading…') : L('暂停状态：未完整读取', 'Pause state: not fully read');
+        }
         nextLines.push(Sh51QuietNextFallback(lang));
       }
       const rpcUsed = [];
@@ -24355,7 +25408,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         : L('当前查看对象未确定', 'current view target not determined');
       return {
         id: 'console', module: 'console', accent: '#5b6fd6', icon: 'lock', legacyId: 'console',
+        group,
         title: L('控制暂停与授权暂停层', 'Control pause and authorization pause layer'),
+        headline,
+        impact: L('control 仅暂停当前查看对象的可暂停项（仅本进程可恢复）；authorization 暂停层按全局/个体暂停活动；console 视图切换不暂停授权；不影响其他目标。', 'control pauses only pausable items for the current view (resumable only in this process); the authorization pause layer pauses activity globally or for one individual; switching console views pauses no authorization; other targets are unaffected.'),
+        sourceShort: L('总控台 / 授权中心', 'Control centre / authorization centre'),
+        scopeShort: L('当前查看对象；暂停层：全局 + 当前个体', 'Current view; pause layer: global + current individual'),
         sourceName: L('总控台 / 长期授权中心 · control.status + authorization.view（只读）', 'Control centre / authorization centre · control.status + authorization.view (read-only)'),
         description: L('两套不同层次的暂停：control 只暂停当前查看对象可暂停的模块项（仅本次运行可恢复，记录不持久化）；authorization 暂停层按全局/个体暂停活动，恢复前需重新核对。console 视图切换不暂停任何授权；本页不调用暂停/恢复。', 'Two different pause layers: control pauses only pausable module items for the current view (resumable only in this run; the record is not persisted); the authorization pause layer pauses activity globally or for one individual and re-checks before resuming. Switching console views pauses no authorization; this page calls neither pause nor resume.'),
         scope: L(`${targetBits}；暂停层：全局 + 当前个体`, `${targetBits}; pause layer: global + current individual`),
@@ -24389,6 +25447,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         else if (entry.status === 'failed') { const text = Sh51QuietCallError('mood.conversationView', entry, lang); if (text) issues.push({ tone: 'error', text }); }
         else issues.push({ tone: 'warn', text: L('未读取 mood.conversationView（未发起）；不推断为共享或关闭。', 'mood.conversationView not read (not launched); this is not treated as shared or off.') });
       }
+      let moodCurrentDisabled = false;
+      let moodCurrentEntry = null;
       if (loading) {
         readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
         statusLines.push(L('正在读取对话共享读写例外…', 'Reading conversation sharing exceptions…'));
@@ -24407,6 +25467,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             : exceptions.filter((item) => item && item.disabled === true).map((item) => item.session_id || item.sessionId).filter(Boolean);
           const currentEntry = sessionId ? exceptions.find((item) => item && (item.session_id === sessionId || item.sessionId === sessionId)) || null : null;
           const currentDisabled = Boolean(currentEntry?.disabled === true || (sessionId && disabledIds.includes(sessionId)));
+          moodCurrentEntry = currentEntry;
+          moodCurrentDisabled = currentDisabled;
           stateKnown = Boolean(sessionId);
           readTone = stateKnown ? 'ok' : 'partial';
           if (!sessionId) {
@@ -24430,9 +25492,21 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('对话共享读写：未读取（不推断为共享/关闭）。', 'Conversation sharing: not read (not treated as shared or off).'));
       }
+      const group = stateKnown ? (moodCurrentDisabled ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L('本对话共享读写：已关闭', 'This conversation’s sharing is off')
+        : group === 'inactive'
+          ? L(`本对话共享读写：共享${moodCurrentEntry ? '（显式例外条目）' : '（默认）'}`, `This conversation’s sharing: shared${moodCurrentEntry ? ' (explicit exception entry)' : ' (default)'}`)
+          : readTone === 'loading' ? L('本对话共享读写：读取中…', 'This conversation’s sharing: reading…')
+            : readTone === 'failed' || readTone === 'unread' ? L('本对话共享读写：未读取', 'This conversation’s sharing: not read') : L('本对话共享读写：未知', 'This conversation’s sharing: unknown');
       return {
         id: 'mood', module: 'mood', accent: '#e59a25', icon: 'smile', legacyId: 'mood',
+        group,
         title: L('心情 · 对话共享读写例外', 'Mood · conversation sharing exception'),
+        headline,
+        impact: L('只影响这条鱼×这个对话的共享读写；其他鱼和对话不受影响；不复制、删除或迁移记录，用户账本不受影响。', 'Only affects sharing for this fish × this conversation; other fish and conversations are unaffected; no record is copied, deleted or migrated and the user ledger is unaffected.'),
+        sourceShort: L('C 心情', 'C mood'),
+        scopeShort: L('工作区 × 对话 × 个体（owner）', 'Workspace × conversation × individual (owner)'),
         sourceName: L('C 心情 · mood.conversationView（只读）', 'C mood · mood.conversationView (read-only)'),
         description: L('关闭只针对“这条鱼 × 这个对话”的共享读写；其他对话和其他鱼不受影响。不会复制、删除或迁移任何记录，用户账本不受影响；这里只读，不调用设置接口。', 'Turning it off affects only this fish × this conversation; other conversations and fish are unaffected. No record is copied, deleted or migrated and the user ledger is unaffected; this page is read-only and calls no setter.'),
         scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' 未提供'} × 对话${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' 未提供'} × 个体${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' 未提供'}（owner）`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' not provided'} × conversation${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' not provided'} × individual${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' not provided'} (owner)`),
@@ -24448,7 +25522,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       return {
         id: 'guide', module: 'guide', accent: '#5c7a94', icon: 'book', legacyId: 'guide',
+        group: 'explain',
         title: L('向导说明：不改动静默', 'Guide statement: quiet is not changed'),
+        headline: L('“作息睡眠窗和主动联系的静默由各自页面管理；本向导不改动。”', '“Routine sleep windows and proactive-contact quiet rules stay on their own pages; this wizard changes neither.”'),
+        impact: L('说明项：不授权、不启用、不暂停、不改动任何静默；需要修改时到对应原页单独确认。', 'Explanation: grants nothing, enables nothing, pauses nothing and alters no quiet setting; make changes on the matching original page.'),
+        sourceShort: L('使用引导', 'Guide'),
+        scopeShort: L('全局说明', 'Global explanation'),
         sourceName: L('使用引导 / 五问向导（Q5 · 静默）说明', 'Guide / five-question wizard (Q5 · Quiet) statement'),
         description: L('向导只解释入口，不授权、不启用、不暂停、不修改静默。此卡是说明项，不是运行时状态读取。', 'The wizard only explains entry points: it grants nothing, enables nothing, pauses nothing and alters no quiet setting. This card is explanatory, not a runtime status read.'),
         scope: L('全局说明（不创建任何开关或策略）', 'Global explanation (creates no switch or policy)'),
@@ -24482,8 +25561,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
     function Sh51QuietSummary({ lang, cards, data, extra }) {
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       const counts = { ok: 0, partial: 0, failed: 0, unread: 0, loading: 0, explain: 0, unknown: 0 };
+      const groups = { active: 0, inactive: 0, unknown: 0, explain: 0 };
       let runtimeTotal = 0;
       for (const card of cards) {
+        if (Object.prototype.hasOwnProperty.call(groups, card.group)) groups[card.group] += 1;
+        else groups.unknown += 1;
         if (card.readTone === 'explain') counts.explain += 1;
         else {
           runtimeTotal += 1;
@@ -24497,29 +25579,37 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         : (extra?.status === 'loading' || extra?.status === 'idle' ? L('读取中…', 'Reading…') : L('无（未发起补充读取）', 'None (no supplemental reads)'));
       const stats = [
         h(Sh51Badge, { key: 'total', tone: 'brand' }, L(`来源 ${cards.length}（运行状态 ${runtimeTotal} · 说明 ${counts.explain}）`, `Sources ${cards.length} (runtime ${runtimeTotal} · explanation ${counts.explain})`)),
-        h(Sh51Badge, { key: 'ok', tone: counts.ok > 0 ? 'ok' : 'neutral', icon: 'check' }, L(`完整读取 ${counts.ok}`, `Fully read ${counts.ok}`)),
-        h(Sh51Badge, { key: 'partial', tone: counts.partial > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`部分读取 ${counts.partial}`, `Partially read ${counts.partial}`)),
-        h(Sh51Badge, { key: 'failed', tone: counts.failed > 0 ? 'error' : 'neutral', icon: 'alert' }, L(`读取失败 ${counts.failed}`, `Read failed ${counts.failed}`)),
-        h(Sh51Badge, { key: 'unread', tone: counts.unread > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未读取 ${counts.unread}`, `Not read ${counts.unread}`)),
+        h(Sh51Badge, { key: 'active', tone: groups.active > 0 ? 'brand' : 'neutral', icon: 'activity' }, L(`生效中 ${groups.active}`, `Active ${groups.active}`)),
+        h(Sh51Badge, { key: 'inactive', tone: 'outline' }, L(`未生效/未启用 ${groups.inactive}`, `Not active ${groups.inactive}`)),
+        h(Sh51Badge, { key: 'unknown', tone: groups.unknown > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未知 ${groups.unknown}`, `Unknown ${groups.unknown}`)),
+        h(Sh51Badge, { key: 'explain', tone: 'neutral', icon: 'book' }, L(`说明 ${groups.explain}`, `Explanation ${groups.explain}`)),
       ];
-      if (counts.loading > 0) stats.push(h(Sh51Badge, { key: 'loading', tone: 'brand', icon: 'refresh' }, L(`读取中 ${counts.loading}`, `Reading ${counts.loading}`)));
-      if (counts.unknown > 0) stats.push(h(Sh51Badge, { key: 'unknown', tone: 'warn', icon: 'alert' }, L(`状态未知 ${counts.unknown}`, `State unknown ${counts.unknown}`)));
+      const readStats = L(
+        `完整读取 ${counts.ok} · 部分读取 ${counts.partial} · 读取失败 ${counts.failed} · 未读取 ${counts.unread}${counts.loading > 0 ? ` · 读取中 ${counts.loading}` : ''}${counts.unknown > 0 ? ` · 状态未知 ${counts.unknown}` : ''}`,
+        `Fully read ${counts.ok} · partially read ${counts.partial} · read failed ${counts.failed} · not read ${counts.unread}${counts.loading > 0 ? ` · reading ${counts.loading}` : ''}${counts.unknown > 0 ? ` · state unknown ${counts.unknown}` : ''}`,
+      );
       return h(Sh51Card, { as: 'section', className: 'sh51-quiet-summary', 'aria-label': L('静默来源读取摘要', 'Quiet-source read summary') },
         h('div', { className: 'sh51-quiet-stats' }, ...stats),
-        h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'}`)),
-        h('p', { className: 'sh51-quiet-legend' }, L('完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
+        h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'} · ${readStats}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'} · ${readStats}`)),
+        h('p', { className: 'sh51-quiet-legend' }, L('分组按各来源真实状态；完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Groups reflect each source’s real state. Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
     }
 
     function Sh51QuietSourceCard({ model, lang, idBase, onOpenLegacy }) {
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       const titleId = `${idBase}-sh51-quiet-${model.id}`;
       const canOpen = typeof onOpenLegacy === 'function';
+      const group = model.group || 'unknown';
+      const active = group === 'active';
+      const compact = !active;
       const readText = model.readTone === 'loading'
         ? L('读取中…', 'Reading…')
         : (model.readAtText ? `${L('读取：', 'Read: ')}${model.readAtText}` : (model.readTone === 'explain' ? L('说明项（无运行时读取）', 'Explanation (no runtime read)') : L('读取时间未提供', 'Read time not provided')));
+      const statusList = model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')];
+      const nextList = model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)];
       const fact = (key, label, content) => h('div', { key, className: 'sh51-quiet-fact' }, h('dt', null, label), h('dd', null, content));
+      const cardClass = `sh51-quiet-card sh51-quiet-card--${group}${active ? ' sh51-quiet-card--active' : ''}${compact ? ' sh51-quiet-card--compact' : ''}`;
       return h('article', {
-        className: 'sh51-quiet-card', 'data-sh51-quiet': model.id, 'data-sh51-quiet-read': model.readTone,
+        className: cardClass, 'data-sh51-quiet': model.id, 'data-sh51-quiet-read': model.readTone, 'data-sh51-quiet-group': group,
         'aria-labelledby': titleId, style: { '--sh51-quiet-accent': model.accent },
       },
         h('div', { className: 'sh51-quiet-card-head' },
@@ -24527,23 +25617,38 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('div', { className: 'sh51-quiet-head-main' },
             h('div', { className: 'sh51-quiet-tags' },
               h('span', { className: 'sh51-quiet-module' }, model.module),
-              h('span', { className: 'sh51-quiet-source' }, model.sourceName)),
+              h('span', { className: 'sh51-quiet-source' }, model.sourceShort || model.sourceName)),
             h('h3', { className: 'sh51-quiet-title', id: titleId }, model.title)),
           h(Sh51Badge, { tone: model.badge?.tone || 'neutral', icon: model.badge?.icon || null, className: 'sh51-quiet-badge' }, model.badge?.label || L('未知', 'Unknown'))),
-        h('p', { className: 'sh51-quiet-desc' }, model.description),
-        h('dl', { className: 'sh51-quiet-facts' },
-          fact('source', L('来源', 'Source'), model.sourceName),
-          fact('scope', L('作用域', 'Scope'), model.scope),
-          fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
-          fact('status', L('当前状态', 'Current state'), (model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
-          fact('next', L('下一次变化', 'Next change'), (model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line)))),
+        h('p', { className: 'sh51-quiet-headline' }, model.headline || L('状态未知', 'State unknown')),
+        h('p', { className: 'sh51-quiet-impact' },
+          h('span', { className: 'sh51-quiet-impact-label' }, L('影响：', 'Impact: ')),
+          model.impact || ''),
+        h('div', { className: 'sh51-quiet-meta' },
+          h('span', null, L('作用域：', 'Scope: '), model.scopeShort || model.scope),
+          h('span', null, L('时区：', 'Time zone: '), model.timeZone || L('未提供', 'Not provided'))),
         model.issues && model.issues.length
           ? h('div', { className: 'sh51-quiet-issues' }, ...model.issues.map((issue, index) => h(Sh51Note, {
               key: index, tone: issue.tone === 'error' ? 'error' : 'warn', role: issue.tone === 'error' ? 'alert' : 'status',
             }, issue.text)))
           : null,
+        active ? h('div', { className: 'sh51-quiet-next' },
+          h('span', { className: 'sh51-quiet-next-label' }, L('下一次变化（仅来源明确返回时显示）', 'Next change (shown only when the source returns it)')),
+          ...nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))) : null,
+        h('details', { className: 'sh51-quiet-details' },
+          h('summary', null,
+            h('span', null, L('详细信息 / 技术字段', 'Details / technical fields')),
+            h('span', { className: 'sh51-quiet-readmeta' }, readText)),
+          h('div', { className: 'sh51-quiet-details-body' },
+            h('dl', { className: 'sh51-quiet-facts' },
+              fact('source', L('来源字段 / RPC', 'Source fields / RPC'), model.sourceName),
+              fact('scope', L('作用域（含短标识）', 'Scope (with short ids)'), model.scope),
+              fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
+              fact('status', L('当前状态明细', 'Current state details'), statusList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+              fact('next', L('下一次变化', 'Next change'), nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+              fact('description', L('补充说明', 'Additional notes'), model.description),
+              fact('read', L('读取时间', 'Read time'), readText)))),
         h('div', { className: 'sh51-quiet-foot' },
-          h('span', { className: 'sh51-quiet-readmeta' }, readText),
           h(Sh51Button, {
             variant: 'secondary', size: 'sm', icon: 'chevron-right', disabled: !canOpen,
             onClick: canOpen ? () => onOpenLegacy(model.legacyId) : undefined,
@@ -24670,6 +25775,17 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const liveText = refreshing
         ? L('正在重新读取', 'Re-reading')
         : activeExtra.status === 'loading' ? L('正在读取补充来源', 'Reading supplemental sources') : L('读取完成', 'Read complete');
+      const groupSpec = [
+        { id: 'active', zh: '生效中', en: 'Active', subZh: '按真实字段判定为已启用/生效的来源（不代表此刻一定命中静默或例外日期）；按各自作用域独立生效，不合并为统一策略。', subEn: 'Sources judged enabled/active from real fields (this does not mean quiet hours or an exception date is happening right now); each applies in its own scope and is not merged into a unified policy.' },
+        { id: 'inactive', zh: '未生效 / 未启用', en: 'Not active / Not enabled', subZh: '当前未生效或未启用的来源；需要时到原设置页修改。', subEn: 'Sources that are not active or not enabled right now; change them on their original setting pages.' },
+        { id: 'unknown', zh: '未知', en: 'Unknown', subZh: '未能完整读取或无法确认的来源；未知不当作关闭，也不当作生效。', subEn: 'Sources that were not fully read or cannot be confirmed; unknown is neither off nor active.' },
+        { id: 'explain', zh: '说明', en: 'Explanation', subZh: '说明项不创建开关，不参与生效/未生效统计。', subEn: 'Explanatory items create no switch and are not counted as active or inactive.' },
+      ];
+      const renderGroups = groupSpec.map((spec) => {
+        const list = cards.filter((card) => (card.group || 'unknown') === spec.id);
+        return { ...spec, cards: list, title: L(`${spec.zh}（${list.length}）`, `${spec.en} (${list.length})`), sub: L(spec.subZh, spec.subEn) };
+      });
+      const pendingLoading = cards.some((card) => card.readTone === 'loading');
       return h('div', { className: 'sh51-page sh51-quiet-page' },
         h('style', null, SH51_QUIET_STYLE),
         h('div', { className: 'sh51-page-head' },
@@ -24686,11 +25802,26 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         refreshError ? h(Sh51Note, { tone: 'error', role: 'alert' }, refreshError) : null,
         !data ? h(Sh51Note, { tone: 'warn', role: 'status' }, L('未收到快照数据；快照类来源显示为未读取。未读取不等于关闭，本页仍只发起不依赖快照的只读补充读取。', 'No snapshot data was received; snapshot-based sources are shown as not read. Not read is not off; this page still performs only read-only supplemental reads that do not depend on the snapshot.')) : null,
         h(Sh51QuietSummary, { lang, cards, data, extra: activeExtra }),
-        h(Sh51SectionHead, {
-          title: L(`${cards.length} 条来源（逐项只读）`, `${cards.length} sources (read-only, one by one)`),
-          sub: L('来源色仅用于识别；每个来源保留自己的作用域、状态、下一次变化与去原设置入口。未知/未读取不当作关闭。', 'Source colours are for identification only; every source keeps its own scope, state, next change and original-setting entry. Unknown / not read is not treated as off.'),
-        }),
-        h('div', { className: 'sh51-quiet-grid' }, ...cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy }))));
+        ...renderGroups.map((group) => {
+          if (group.cards.length === 0 && group.id !== 'active') return null;
+          const headingId = `${idBase}-quiet-group-${group.id}`;
+          const content = group.cards.length > 0
+            ? h('div', { className: `sh51-quiet-grid${group.id === 'active' ? ' sh51-quiet-grid--active' : ''}` },
+              ...group.cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy })))
+            : h(Sh51Empty, {
+              icon: 'quiet',
+              title: L('当前没有可确认生效的来源', 'No source is confirmed active right now'),
+              copy: pendingLoading
+                ? L('部分来源仍在读取中，结果随后更新；本页不据此推断统一静默。', 'Some sources are still being read and may update; this page does not infer a unified quiet state from that.')
+                : L('未生效/未启用、未知和说明见下方；本页不据此推断统一静默。', 'Not active / not enabled, unknown and explanation sources are below; this page does not infer a unified quiet state from that.'),
+            });
+          return h('section', {
+            key: group.id, className: 'sh51-quiet-group', role: 'region', 'aria-labelledby': headingId,
+            'data-sh51-quiet-group-section': group.id,
+          },
+            h(Sh51SectionHead, { title: group.title, sub: group.sub, id: headingId }),
+            content);
+        }));
     }
     /* Soulheart 5.1.0 — H legacy JSON copy import (W8). Scope: only this part. */
     // ---- Sh51Mi helpers begin ----
@@ -25062,13 +26193,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const cleared = Boolean(base.preview || base.confirm || base.selected.size > 0);
           if (!cleared) return { ...base, sourceInput: value, error: null };
           return { ...base, sourceInput: value, error: null, preview: null, confirm: null, selected: new Set(), page: 1,
-            needsRepreview: false, unknownReadback: null, notice: { code: 'source-changed' } };
+            needsRepreview: base.needsRepreview === true, unknownReadback: base.unknownReadback || null,
+            notice: { code: 'source-changed' } };
         }
         case 'input-selected': {
           const next = Sh51MiInitialState(base.sourceInput);
           next.raw = typeof action.raw === 'string' ? action.raw : '';
           next.fileName = typeof action.fileName === 'string' ? action.fileName : '';
           next.fileSize = Number.isFinite(action.fileSize) ? action.fileSize : 0;
+          // An unknown apply outcome stays pending until a successful fresh
+          // preview (or an explicit discard) verifies the current state; picking
+          // another file must not silently turn it into "no pending work".
+          next.needsRepreview = base.needsRepreview === true;
+          next.unknownReadback = base.unknownReadback || null;
           next.notice = action.hadSelection ? { code: 'input-changed-cleared' } : null;
           return next;
         }
@@ -25081,8 +26218,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const nextNotice = action.preserveNotice ? base.notice
             : (action.repreview && had ? { code: 'repreview-cleared' } : null);
           return { ...base, preview: null, confirm: null, selected: new Set(), error: null,
-            notice: nextNotice, page: action.repreview ? 1 : base.page, needsRepreview: false,
-            unknownReadback: null };
+            notice: nextNotice, page: action.repreview ? 1 : base.page };
         }
         case 'preview-succeeded': {
           const cleared = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared')
@@ -25093,7 +26229,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         case 'preview-failed': {
           const keepNotice = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared');
           return { ...base, preview: null, confirm: null, selected: new Set(), error: action.error || null,
-            notice: keepNotice ? base.notice : null, needsRepreview: false, unknownReadback: null };
+            notice: keepNotice ? base.notice : null };
         }
         case 'prepare-started':
           return { ...base, confirm: null, error: null, notice: null };
@@ -25105,6 +26241,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return { ...base, confirm: null, error: null, notice: null };
         case 'confirm-invalidated':
           return { ...base, confirm: null, error: action.error || null, notice: null };
+        case 'guard-discard': {
+          const wasPending = base.needsRepreview === true;
+          const hadConfirm = Boolean(base.confirm);
+          const unknownError = Boolean(base.error && (base.error.code === 'apply-result-unknown' || base.error.code === 'repreview-required'));
+          return { ...base, confirm: null, needsRepreview: false, unknownReadback: null,
+            error: wasPending || unknownError ? null : base.error,
+            notice: wasPending ? { code: 'guard-discarded' } : (hadConfirm ? null : base.notice) };
+        }
         case 'selection-add': {
           const allowed = new Set(Sh51MiEligibleIds(base.preview));
           const next = Sh51MiAddSelection(base.selected, action.ids, allowed);
@@ -25183,6 +26327,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 .sh51-mi-fact{display:flex;gap:8px;align-items:baseline;min-width:0}
 .sh51-mi-fact dt{flex:none;font-size:11px;line-height:1.55;color:var(--sh51-muted)}
 .sh51-mi-fact dd{margin:0;min-width:0;font-size:11.5px;line-height:1.55;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-keyline{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-keyline strong{color:var(--sh51-text);font-weight:600}
+.sh51-mi-keyfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0 0}
+.sh51-mi-keyfact{display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:8px 10px}
+.sh51-mi-keyfact dt{font-size:10.5px;line-height:1.45;color:var(--sh51-muted)}
+.sh51-mi-keyfact dd{margin:0;font-size:12.5px;line-height:1.5;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-keyfact--auth{background:color-mix(in srgb,var(--sh51-warn) 7%,var(--sh51-bg));border-color:color-mix(in srgb,var(--sh51-warn) 25%,var(--sh51-border))}
+.sh51-mi-details{margin:10px 0 0;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:8px 11px}
+.sh51-mi-details>summary{cursor:pointer;font-size:11.5px;line-height:1.55;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere;outline-offset:2px}
+.sh51-mi-details>summary:focus-visible{outline:2px solid var(--sh51-brand)}
+.sh51-mi-details[open]>summary{margin-bottom:6px}
+.sh51-mi-details .sh51-mi-facts{margin-top:4px}
+.sh51-mi-details+.sh51-mi-details{margin-top:8px}
 .sh51-mi-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0 8px}
 .sh51-mi-toolbar .sh51-field{flex:1 1 210px}
 .sh51-mi-toolbar .sh51-field--status{flex:0 1 190px}
@@ -25242,7 +26399,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 @media (prefers-reduced-motion:reduce){.sh51-mi *,.sh51-mi *::before,.sh51-mi *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 `;
 
-    function Sh51MemoryImportPanel({ lang, data, call, onRefresh, scopeKey, requestAction }) {
+    function Sh51MemoryImportPanel({ lang, data, call, onRefresh, scopeKey, requestAction, registerEditorGuard }) {
       // requestAction is kept for the frozen prop contract. This panel performs
       // no navigation; navigation guards belong to the root's route actions.
       const L = (zh, en) => lang === 'zh' ? zh : en;
@@ -25275,6 +26432,28 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const epochRef = React.useRef(0);
       const opRef = React.useRef(0);
       const batchSeqRef = React.useRef(0);
+      // R1 write-feedback guard: h.legacyApply in flight vs. unknown outcome
+      // awaiting verification. Methods read refs so the root sees the state
+      // synchronously before/after awaits, independent of React render timing.
+      const applyInFlightRef = React.useRef(false);
+      const pendingVerificationRef = React.useRef(false);
+      const editorGuardRef = React.useRef(null);
+      if (!editorGuardRef.current) {
+        editorGuardRef.current = {
+          isDirty: () => false,
+          saveAndLeave: () => Promise.resolve({ ok: false, stay: true, reason: 'h-import-no-save-and-leave' }),
+          discard: () => {
+            if (applyInFlightRef.current) return;
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'guard-discard' });
+          },
+          isSubmitting: () => applyInFlightRef.current === true,
+          isPendingVerification: () => pendingVerificationRef.current === true,
+        };
+      }
+      const hasRegisterGuard = typeof registerEditorGuard === 'function';
+      const registerGuardRef = React.useRef(registerEditorGuard);
+      registerGuardRef.current = registerEditorGuard;
       const uid = String(React.useId()).replace(/[^a-zA-Z0-9_-]/g, '');
       const idBase = `sh51-mi-${uid}`;
       const ids = {
@@ -25317,6 +26496,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         opRef.current += 1;
         busyRef.current = '';
         setBusy('');
+        pendingVerificationRef.current = false;
         const hadWork = Boolean(stateRef.current.raw || stateRef.current.preview
           || stateRef.current.selected.size > 0 || stateRef.current.confirm || stateRef.current.lastResult);
         dispatch({ type: 'scope-changed', silent: !hadWork });
@@ -25333,6 +26513,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         batchSeqRef.current += 1;
         busyRef.current = '';
       }, []);
+
+      React.useEffect(() => {
+        if (!hasRegisterGuard) return undefined;
+        const register = registerGuardRef.current;
+        if (typeof register !== 'function') return undefined;
+        try { register(editorGuardRef.current); } catch { /* the root owns guard storage */ }
+        return () => {
+          try { register(null); } catch { /* the root may be unmounting */ }
+        };
+      }, [hasRegisterGuard]);
 
       const confirmOpen = Boolean(state.confirm);
       const confirmExpiresAt = state.confirm?.preview?.expiresAtUtcMs;
@@ -25379,7 +26569,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           dispatch({ type: 'preview-started', repreview: false, hadSelection, preserveNotice: true });
           const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: read.text, sourceLibraryId: sourceInput });
           if (epoch !== epochRef.current || opRef.current !== token) return;
-          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          if (result && result.ok === true) {
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'preview-succeeded', preview: result });
+          }
           else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
         } catch (error) {
           if (epoch === epochRef.current && opRef.current === token) {
@@ -25406,7 +26599,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         try {
           const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: current.raw, sourceLibraryId: current.sourceInput });
           if (epoch !== epochRef.current || opRef.current !== token) return;
-          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          if (result && result.ok === true) {
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'preview-succeeded', preview: result });
+          }
           else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
         } catch (error) {
           if (epoch === epochRef.current && opRef.current === token) {
@@ -25498,6 +26694,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       async function confirmApply() {
         const currentScope = scopeRef.current; const current = stateRef.current;
         if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        if (current.needsRepreview) {
+          dispatch({ type: 'show-error', error: { code: 'repreview-required', source: 'local' } });
+          return;
+        }
         const conf = current.confirm;
         const guard = Sh51MiApplyGuard(conf, {
           selectedIds: current.selected, resetKey: resetKeyRef.current, workspaceId: currentScope.workspaceId,
@@ -25508,6 +26708,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return;
         }
         const token = ++opRef.current;
+        // Synchronously entering "submitting" before the await lets the root's
+        // guard block navigation/discard from the very first click.
+        applyInFlightRef.current = true;
         busyRef.current = 'apply'; setBusy('apply');
         dispatch({ type: 'apply-started' });
         let result = null; let thrown = null;
@@ -25519,7 +26722,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             rawText: current.raw,
             confirm: true,
           });
-        } catch (error) { thrown = error; }
+        } catch (error) { thrown = error; } finally { applyInFlightRef.current = false; }
         if (opRef.current !== token) return;
         if (!thrown && result && result.ok === true && typeof result.batchId === 'string' && result.batchId) {
           const lastResult = {
@@ -25538,6 +26741,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             audience: conf.audience, authorizationRestored: conf.authorizationRestored,
             appliedAt: Date.now(), readback: null,
           };
+          pendingVerificationRef.current = false;
+          busyRef.current = 'readback'; setBusy('readback');
           dispatch({ type: 'apply-succeeded', lastResult });
           let readback = null;
           try { readback = await loadBatches(currentScope); }
@@ -25556,6 +26761,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           return;
         }
         if (!thrown && result && result.ok === false) {
+          pendingVerificationRef.current = false;
           dispatch({ type: 'apply-failed', error: Sh51MiHostError(result, 'h-legacy-apply-failed') });
           if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
           return;
@@ -25563,6 +26769,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         // Unknown outcome: never replay. Keep input and selection, clear the
         // confirmation token via reducer, read batches and refresh for readback.
         const cause = thrown ? Sh51MiThrownError(thrown, '') : null;
+        pendingVerificationRef.current = true;
+        busyRef.current = 'readback'; setBusy('readback');
         dispatch({ type: 'apply-unknown', error: {
           code: 'apply-result-unknown', source: thrown ? 'transport' : 'host',
           message: cause && cause.message ? cause.message : '',
@@ -25628,6 +26836,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const authorizationText = (value) => value === false ? L('false（不继承/不恢复旧授权；旧授权保持 inactive）', 'false (old grants not inherited or restored; they stay inactive)')
         : value === true ? L('true（与安全规则不符）', 'true (conflicts with the safety rule)')
           : L('—（Host 未返回该字段；本页不写授权）', '— (field absent; this page writes no grants)');
+      const authorizationShort = (value) => value === false ? L('不继承/不恢复（旧授权保持 inactive）', 'Not inherited/restored (old grants stay inactive)')
+        : value === true ? L('true（与安全规则不符）', 'true (conflicts with the safety rule)')
+          : L('—（Host 未返回；本页不写授权）', '— (field absent; this page writes no grants)');
       const completeText = (value) => value === true ? L('是（Host：完整副本）', 'Yes (Host: complete copy)') : value === false ? L('否', 'No') : '—';
       const cv = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value)
         : (typeof value === 'boolean' ? (value ? 'true' : 'false') : '—');
@@ -25638,6 +26849,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         return h('div', { className: 'sh51-mi-fact', key: label },
           h('dt', null, label),
           h('dd', null, value === null || value === undefined || value === '' ? '—' : value));
+      }
+
+      function keyFact(label, value, extraClass = '', useCode = false) {
+        return h('div', { className: `sh51-mi-keyfact${extraClass ? ` ${extraClass}` : ''}`, key: label },
+          h('dt', null, label),
+          h('dd', null, useCode ? h('code', { className: 'sh51-mi-batchid' }, value) : value));
       }
 
       function errorBlock(error) {
@@ -25669,11 +26886,12 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           case 'scope-changed': return L('作用域或当前查看对象已变化：已清空本地输入、预览与选择；请在新作用域下重新选择文件。', 'Scope or current view changed: local input, preview and selection were cleared; choose the file again in the new scope.');
           case 'source-changed': return L('来源库标识已变化：原预览与选择已清空（原始文本仍保留）；请重新预览。', 'Source library changed: the preview and selection were cleared (raw text kept); preview again.');
           case 'input-changed-cleared': return L('已切换来源文件：原预览与选择已清空，正在请求新预览。', 'Source file changed: the previous preview and selection were cleared; requesting a fresh preview.');
-          case 'repreview-cleared': return L('正在重新预览：已清空之前的预览与选择，未写入任何内容。', 'Previewing again: the previous preview and selection were cleared; nothing was written.');
+          case 'repreview-cleared': return L('正在重新预览：已清空之前的预览、全部已选（包括筛选外已选）与待确认令牌；未写入任何内容。', 'Previewing again: the previous preview, all selected items (including those outside the filter) and the confirmation token were cleared; nothing was written.');
           case 'preview-ready': return notice.cleared
             ? L('预览已更新（未写入）；原选择已清空。', 'Preview refreshed (nothing written); the previous selection was cleared.')
             : L('预览完成，未写入任何内容。', 'Preview complete; nothing was written.');
           case 'confirm-ready': return L('已生成新的预览与确认令牌；尚未写入，请核对后确认。', 'A fresh preview and confirmation token were created; nothing written yet — review and confirm.');
+          case 'guard-discarded': return L('已放弃本地待核对/待确认状态；已提交的导入不会被撤销，离开或重开后以 Host 批次回读为准。', 'Local pending-verification/confirmation state was discarded; a submitted import is not rolled back — after leaving or reopening, rely on the Host batch readback.');
           default: return '';
         }
       }
@@ -25685,13 +26903,43 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }
 
       function busyLine() {
-        if (!busy) return null;
+        if (!busy || busy === 'apply') return null;
         const text = busy === 'read' ? L('正在读取本地文件（UTF-8 校验中）…', 'Reading the local file (checking UTF-8)…')
           : busy === 'preview' ? L('正在请求 Host 预览（不写入）…', 'Requesting the Host preview (nothing written)…')
             : busy === 'prepare' ? L('正在按选中条目重新预览并生成确认令牌…', 'Previewing the selection again and creating a confirmation token…')
-              : L('正在提交导入并等待 Host 结果（不会重复提交）…', 'Submitting the import and awaiting the Host result (never replayed automatically)…');
+              : busy === 'readback' ? L('导入请求已返回，正在回读 Host 批次并刷新（不会再次提交导入）…', 'The import request returned; reading Host batches back and refreshing (no second import request)…')
+                : '';
+        if (!text) return null;
         return h('div', { className: 'sh51-mi-loading', role: 'status', 'aria-live': 'polite' },
           h(Sh51Spinner, { label: text, size: 16 }), h('span', { 'aria-hidden': 'true' }, text));
+      }
+
+      function submittingBanner() {
+        if (busy !== 'apply') return null;
+        return h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
+          h('div', null,
+            h('p', { className: 'sh51-mi-note-title' }, L('正在提交，请稍候', 'Submitting, please wait')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('Host 尚未返回。提交中不能离开、切换查看对象、返回、搜索跳转、放弃或关闭；重复点击会被忽略，本页只提交一次，不会自动重发。',
+                'The Host has not answered yet. While submitting you cannot leave, switch the view, go back, jump via search, discard or close; repeat clicks are ignored, this page submits once and never replays automatically.'))));
+      }
+
+      function repreviewHelp() {
+        if (state.selected.size === 0) {
+          return L('重新预览会清空当前预览与待确认令牌（当前没有已选条目）；不会写入任何内容。',
+            'Previewing again clears the current preview and confirmation token (there are no selected items); nothing is written.');
+        }
+        return L(`重新预览会清空当前预览、全部已选 ${state.selected.size} 条（其中筛选外已选 ${selection.outsideFilter} 条）与待确认令牌；不会写入任何内容。`,
+          `Previewing again clears the current preview, all ${state.selected.size} selected item(s) (${selection.outsideFilter} outside the current filter) and the confirmation token; nothing is written.`);
+      }
+
+      function reopenBatchSummary() {
+        if (state.raw || state.preview || state.confirm || state.needsRepreview || state.lastResult) return null;
+        if (batches.loading || batches.error || batches.items.length === 0) return null;
+        const latest = batches.items[0] || {};
+        return h(Sh51Note, { tone: 'info', icon: 'archive', role: 'status' },
+          L(`已按当前作用域回读 Host 权威批次 ${batches.items.length} 条；最近 ${latest.id || '—'}（${latest.status || '—'} · 导入 ${cv(latest.importedCount)} · 跳过 ${cv(latest.skippedCount)}）。离开或重开后以此为准；未找到不代表未导入。`,
+            `Host authoritative batches read back for this scope: ${batches.items.length}; latest ${latest.id || '—'} (${latest.status || '—'} · imported ${cv(latest.importedCount)} · skipped ${cv(latest.skippedCount)}). After leaving or reopening, rely on this list; finding no batch does not prove an import failed.`));
       }
 
       function previewPanel() {
@@ -25711,24 +26959,29 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
           fact(L('格式', 'Format'), preview.format || '—'),
           fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('适配器', 'Adapter'), `${preview.adapterId || '—'}${preview.adapterVersion !== undefined && preview.adapterVersion !== null ? ` · v${preview.adapterVersion}` : ''}`),
           fact(L('声明 / 收到', 'Declared / received'), `${preview.declaredTotal ?? '—'} / ${preview.received ?? items.length}`),
           fact(L('完整性', 'Completeness'), completeText(preview.complete)),
           fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), audienceText),
-          fact(L('旧授权', 'Old grants'), authorizationText(preview.authorizationRestored)),
           fact(L('问题 / 警告', 'Issues / warnings'), Array.isArray(preview.issues) ? String(preview.issues.length) : '—'),
         ];
         return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.previewTitle },
           h('div', { className: 'sh51-mi-subhead' },
-            h('h3', { id: ids.previewTitle, className: 'sh51-mi-subtitle' }, L('Host 预览（未写入）', 'Host preview (nothing written)')),
-            preview.format ? h(Sh51Badge, { tone: 'brand' }, String(preview.format)) : null),
+            h('h3', { id: ids.previewTitle, className: 'sh51-mi-subtitle' }, L('Host 预览（未写入）', 'Host preview (nothing written)'))),
           h('div', { className: 'sh51-mi-counts' }, tiles.map((tile) => h('div', { key: tile.key, className: `sh51-mi-count${tile.tone ? ` sh51-mi-count--${tile.tone}` : ''}` },
             h('span', { className: 'sh51-mi-count-n' }, cv(tile.value)),
             h('span', { className: 'sh51-mi-count-l' }, tile.label)))),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
-          h('p', { className: 'sh51-mi-copy' },
-            L('全部条目均由 Host 预览返回，本页不在本地解析或生成条目。相似建议仅提示、不合并；同 ID 改文不覆盖；重复、冲突、无效条目不可勾选。',
-              'Every item comes from the Host preview; this page neither parses nor synthesizes items locally. Similarity hints are never merged; changed same-ID items are not overwritten; duplicate, conflicting and invalid items cannot be selected.')),
+          h('p', { className: 'sh51-mi-keyline' },
+            h('strong', null, L('归属（Host 实际受众）：', 'Ownership (actual Host audience): ')), audienceText,
+            ' · ',
+            h('strong', null, L('旧授权：', 'Old grants: ')), authorizationShort(preview.authorizationRestored)),
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L(`来源文件与技术明细${state.fileName ? `（${Sh51MiClip(state.fileName, 48)}）` : ''}`,
+              `Source file & technical details${state.fileName ? ` (${Sh51MiClip(state.fileName, 48)})` : ''}`)),
+            h('dl', { className: 'sh51-mi-facts' }, facts),
+            h('p', { className: 'sh51-mi-copy' },
+              L('全部条目均由 Host 预览返回，本页不在本地解析或生成条目。相似建议仅提示、不合并；同 ID 改文不覆盖；重复、冲突、无效条目不可勾选。',
+                'Every item comes from the Host preview; this page neither parses nor synthesizes items locally. Similarity hints are never merged; changed same-ID items are not overwritten; duplicate, conflicting and invalid items cannot be selected.'))),
           previewItemsAll === 0
             ? h('div', { style: { marginTop: '10px' } },
               h(Sh51Empty, { icon: 'memory', title: L('这个副本没有条目', 'This copy contains no items'), copy: L('Host 预览返回 0 条；不能提交导入。', 'The Host preview returned 0 items; nothing can be submitted.') }))
@@ -25875,6 +27128,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             ? h('div', { style: { marginBottom: '10px' } },
               h(Sh51Note, { tone: 'warn', icon: 'alert' }, L('此预览没有可导入的 new 条目：重复、改文、冲突、无效条目都不能提交；如需导入请更换副本或来源库。', 'This preview has no importable new items: duplicate, changed, conflicting and invalid items cannot be submitted; use another copy or source library if needed.')))
             : null,
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, {
+              variant: 'primary', icon: 'upload',
+              disabled: locked || !state.preview || state.selected.size === 0 || selectedImportableNow === 0 || Boolean(state.confirm) || state.needsRepreview || !state.raw,
+              onClick: () => void prepareImport(),
+            }, L(`预览/导入选中（${selection.total} 条）`, `Preview / import selected (${selection.total})`)),
+            state.confirm
+              ? h('span', { className: 'sh51-help' }, L('已生成确认预览，请在上方确认区核对确认或返回修改选择。', 'A confirmation preview is waiting in the confirm area above; review and confirm or go back to change the selection.'))
+              : h('span', { className: 'sh51-help' },
+                state.needsRepreview ? L('上次导入结果待核对：需先重新预览确认状态后才能再次提交。', 'The previous import result is pending verification: preview again before any further submit.')
+                  : selection.total === 0 ? L('零选中禁止提交：请先勾选 new 条目。', 'An empty selection cannot be submitted: select new items first.')
+                    : L(`将请求一次新的 Host 预览并生成确认令牌；尚未写入。`, 'This requests a fresh Host preview and a confirmation token; nothing is written yet.'))),
           filtered.length === 0
             ? h(Sh51Empty, { icon: 'filter', title: L('当前筛选没有匹配条目', 'No items match the current filter'),
               copy: L(`共 ${items.length} 条，当前筛选为 0 条。清空或调整筛选后继续；已选 ${selection.total} 条（筛选外 ${selection.outsideFilter} 条）。`,
@@ -25894,19 +27159,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                 L('下一页', 'Next'), h(Sh51Icon, { name: 'chevron-right', size: 14 })))),
           h('p', { className: 'sh51-mi-copy' },
             L('选择跨页保留（按稳定 externalId 的 Set）；切换来源库、切换文件、重新预览或作用域/当前查看对象变化时清空并提示。',
-              'Selection is kept across pages (a Set keyed by stable externalId); it is cleared with a notice when the source library, file, preview or scope/current view changes.')),
-          h('div', { className: 'sh51-mi-actions' },
-            h(Sh51Button, {
-              variant: 'primary', icon: 'upload',
-              disabled: locked || !state.preview || state.selected.size === 0 || selectedImportableNow === 0 || Boolean(state.confirm) || state.needsRepreview || !state.raw,
-              onClick: () => void prepareImport(),
-            }, L(`预览/导入选中（${selection.total} 条）`, `Preview / import selected (${selection.total})`)),
-            state.confirm
-              ? h('span', { className: 'sh51-help' }, L('已生成确认预览，请在下方核对确认或返回修改选择。', 'A confirmation preview is waiting below; review and confirm or go back to change the selection.'))
-              : h('span', { className: 'sh51-help' },
-                state.needsRepreview ? L('上次导入结果未知：需先重新预览确认状态后才能再次提交。', 'The previous import result is unknown: preview again before any further submit.')
-                  : selection.total === 0 ? L('零选中禁止提交：请先勾选 new 条目。', 'An empty selection cannot be submitted: select new items first.')
-                    : L(`将请求一次新的 Host 预览并生成确认令牌；尚未写入。`, 'This requests a fresh Host preview and a confirmation token; nothing is written yet.'))));
+              'Selection is kept across pages (a Set keyed by stable externalId); it is cleared with a notice when the source library, file, preview or scope/current view changes.')));
       }
 
       function confirmPanel() {
@@ -25923,15 +27176,17 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const expiresAt = Number(preview.expiresAtUtcMs);
         const expired = Number.isFinite(expiresAt) && nowMs > expiresAt;
         const primary = conf.primaryCounts && typeof conf.primaryCounts === 'object' ? conf.primaryCounts : {};
+        const confirmAudience = Array.isArray(preview.target?.audience) && preview.target.audience.length
+          ? preview.target.audience.join(', ')
+          : (Array.isArray(conf.audience) && conf.audience.length ? conf.audience.join(', ') : '—');
         const facts = [
           fact(L('来源文件', 'Source file'), conf.fileName ? Sh51MiClip(conf.fileName, 120) : '—'),
           fact(L('大小', 'Size'), Sh51MiFormatBytes(conf.fileSize)),
           fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
           fact(L('格式', 'Format'), preview.format || '—'),
           fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('适配器', 'Adapter'), `${preview.adapterId || '—'}${preview.adapterVersion !== undefined && preview.adapterVersion !== null ? ` · v${preview.adapterVersion}` : ''}`),
           fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || conf.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), Array.isArray(preview.target?.audience) && preview.target.audience.length ? preview.target.audience.join(', ') : '—'),
-          fact(L('旧授权', 'Old grants'), authorizationText(conf.authorizationRestored)),
           fact(L('已有状态（主预览）', 'Existing statuses (first preview)'),
             `${L('重复', 'Duplicate')} ${cv(primary.duplicate)} · ${L('改文', 'Changed')} ${cv(primary.changed)} · ${L('冲突', 'Conflicting')} ${cv(primary.conflicting)} · ${L('无效', 'Invalid')} ${cv(primary.invalid)}`),
           fact(L('相似建议', 'Similarity hints'), L(`${cv(conf.similarCount)} 条有建议（仅提示，不合并）`, `${cv(conf.similarCount)} item(s) have hints (hints only, never merged)`)),
@@ -25942,13 +27197,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             h('h3', { id: ids.confirmTitle, className: 'sh51-mi-subtitle' }, L('确认导入（先核对，尚未写入）', 'Confirm import (review first; nothing written yet)')),
             h(Sh51Badge, { tone: expired ? 'warn' : 'brand', icon: expired ? 'alert' : 'shield' },
               expired ? L('预览已过期', 'Preview expired') : L('等待确认', 'Awaiting confirmation'))),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
-          h('p', { className: 'sh51-mi-copy' },
-            L('处理规则：只导入新预览中仍为 new 且可勾选的条目；原样重复、同 ID 改文、冲突、无效与本次未选中的条目都不导入、不合并、不覆盖。相似建议仅提示，不合并。默认按 Host 预览的 target.audience 归属（本页不传受众，Host 默认 owner）；不写 ownerId、不恢复旧授权（旧授权保持 inactive）；未认领不向任何个体/鱼开放。',
-              'Rules: only items still new and selectable in the fresh preview are imported; duplicate, changed, conflicting, invalid and unselected items are not imported, merged or overwritten. Similarity hints never merge. Ownership follows the Host preview target.audience (this page sends no audience; the Host default is owner); no ownerId is written and old grants are never restored (they stay inactive); nothing is opened to any individual or fish before a separate claim.')),
-          h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' },
-            L(`本轮已选 ${selectedSet.size} 条；新预览中可导入 ${importableCount} 条（以 Host 的 counts.selected 与 items 为准）。`,
-              `${selectedSet.size} selected; ${importableCount} importable in the fresh preview (per Host counts.selected and items).`)),
+          h('dl', { className: 'sh51-mi-keyfacts' },
+            keyFact(L('已选总数', 'Selected total'), L(`${selectedSet.size} 条`, String(selectedSet.size))),
+            keyFact(L('筛选外已选（当前筛选）', 'Selected outside the current filter'), L(`${selection.outsideFilter} 条`, String(selection.outsideFilter))),
+            keyFact(L('新预览可导入', 'Importable in fresh preview'), L(`${importableCount} 条`, String(importableCount))),
+            keyFact(L('归属（Host 实际受众）', 'Ownership (actual Host audience)'), confirmAudience),
+            keyFact(L('旧授权', 'Old grants'), authorizationShort(conf.authorizationRestored), 'sh51-mi-keyfact--auth')),
+          expired
+            ? h('div', { style: { marginTop: '10px' } },
+              h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('预览已过期：确认按钮已禁用。请返回修改选择后重新预览；不会重放旧确认令牌。', 'The preview expired: confirming is disabled. Go back and preview again; the old confirmation token is never replayed.')))
+            : null,
           droppedItems.length > 0
             ? h('div', { style: { marginTop: '8px' } },
               h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`以下 ${droppedItems.length} 条已不再是可导入的 new 条目（不会写入）：`, `These ${droppedItems.length} selected item(s) are no longer importable new items (none will be written):`)),
@@ -25959,9 +27217,26 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           missingIds.length > 0
             ? h('p', { className: 'sh51-mi-copy' }, L(`注意：${missingIds.length} 个已选 ID 未出现在新预览中（不会写入）。请返回修改选择后重新预览。`, `Note: ${missingIds.length} selected ID(s) are absent from the fresh preview (none will be written). Go back, adjust and preview again.`))
             : null,
+          h('p', { className: 'sh51-mi-copy' },
+            L('只导入新预览中仍为 new 且可勾选的条目；原样重复、同 ID 改文、冲突、无效与未选中的条目不写入、不合并、不覆盖。相似建议仅提示，不合并。',
+              'Only items still new and selectable in the fresh preview are imported; duplicate, changed, conflicting, invalid and unselected items are not written, merged or overwritten. Similarity hints never merge.')),
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, { variant: 'primary', icon: 'check', disabled: locked || expired || importableCount === 0,
+              onClick: () => void confirmApply() },
+            busy === 'apply' ? L('正在提交，请稍候…', 'Submitting, please wait…') : L(`确认导入 ${importableCount} 条`, `Confirm import of ${importableCount} item(s)`)),
+            h(Sh51Button, { variant: 'quiet', disabled: locked, onClick: () => dispatch({ type: 'confirm-cancel' }) },
+              L('返回修改选择（不写入）', 'Back to selection (write nothing)'))),
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L('处理规则与归属说明', 'Rules and ownership notes')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('原样重复、同 ID 改文、冲突、无效与本次未选中的条目都不导入、不合并、不覆盖。默认按 Host 预览的 target.audience 归属（本页不传受众，Host 默认 owner）；不写 ownerId、不恢复旧授权（旧授权保持 inactive）；未认领不向任何个体/鱼开放。',
+                'Duplicate, changed, conflicting, invalid and unselected items are not imported, merged or overwritten. Ownership follows the Host preview target.audience (this page sends no audience; the Host default is owner); no ownerId is written and old grants are never restored (they stay inactive); nothing is opened to any individual or fish before a separate claim.')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('仅点击“确认导入”会调用一次 h.legacyApply，并携带 previewId、confirmationToken、rawText 与 confirm:true；提交中不能离开、切换、返回或放弃，双击/在途请求会被忽略，结果未知时不会自动重放。',
+                'Only “Confirm import” calls h.legacyApply, once, with previewId, confirmationToken, rawText and confirm:true; while submitting you cannot leave, switch, go back or discard, double-clicks/in-flight requests are ignored, and an unknown outcome is never replayed.'))),
           importableItems.length > 0
-            ? h('div', { style: { marginTop: '8px' } },
-              h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`将导入的条目（前 ${Math.min(importableItems.length, 50)} / ${importableItems.length} 条）`, `Items to import (first ${Math.min(importableItems.length, 50)} of ${importableItems.length})`)),
+            ? h('details', { className: 'sh51-mi-details' },
+              h('summary', null, L(`将导入的条目（前 ${Math.min(importableItems.length, 50)} / ${importableItems.length} 条）`, `Items to import (first ${Math.min(importableItems.length, 50)} of ${importableItems.length})`)),
               h('ul', { className: 'sh51-mi-selectedlist', 'aria-label': L('将导入的条目', 'Items to import') },
                 importableItems.slice(0, 50).map((item) => h('li', { key: `keep-${item.index}-${item.externalId}`, className: 'sh51-mi-selecteditem' },
                   h('code', null, Sh51MiClip(item.externalId, 60)),
@@ -25969,19 +27244,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                   h('span', { className: 'sh51-muted' }, `${typeof item.kind === 'string' && item.kind ? item.kind : '—'} · ${Sh51MiStatusLabel(item.status, lang)}`)))),
               importableItems.length > 50 ? h('p', { className: 'sh51-mi-copy' }, L(`其余 ${importableItems.length - 50} 条未逐条列出；导入数量与结果以 Host 返回为准。`, `The remaining ${importableItems.length - 50} item(s) are not listed; counts and results come from the Host.`)) : null)
             : null,
-          expired
-            ? h('div', { style: { marginTop: '10px' } },
-              h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('预览已过期：确认按钮已禁用。请返回修改选择后重新预览；不会重放旧确认令牌。', 'The preview expired: confirming is disabled. Go back and preview again; the old confirmation token is never replayed.')))
-            : null,
-          h('div', { className: 'sh51-mi-actions' },
-            h(Sh51Button, { variant: 'primary', icon: 'check', disabled: locked || expired || importableCount === 0,
-              onClick: () => void confirmApply() },
-            busy === 'apply' ? L('正在导入并回读…', 'Importing and reading back…') : L(`确认导入 ${importableCount} 条`, `Confirm import of ${importableCount} item(s)`)),
-            h(Sh51Button, { variant: 'quiet', disabled: locked, onClick: () => dispatch({ type: 'confirm-cancel' }) },
-              L('返回修改选择（不写入）', 'Back to selection (write nothing)'))),
-          h('p', { className: 'sh51-mi-copy' },
-            L('仅点击“确认导入”会调用 h.legacyApply，并携带 previewId、confirmationToken、rawText 与 confirm:true；双击/在途请求会被忽略，结果未知时不会自动重放。',
-              'Only “Confirm import” calls h.legacyApply, with previewId, confirmationToken, rawText and confirm:true; double-clicks/in-flight requests are ignored and an unknown outcome is never replayed.')));
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L(`来源文件与技术明细${conf.fileName ? `（${Sh51MiClip(conf.fileName, 48)}）` : ''}`,
+              `Source file & technical details${conf.fileName ? ` (${Sh51MiClip(conf.fileName, 48)})` : ''}`)),
+            h('dl', { className: 'sh51-mi-facts' }, facts)));
       }
 
       function resultPanel() {
@@ -26014,18 +27280,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const hostCounts = result.counts && typeof result.counts === 'object'
           ? `${L('选中', 'selected')} ${cv(result.counts.selected)} · ${L('有效', 'valid')} ${cv(result.counts.valid)} · ${L('总数', 'total')} ${cv(result.counts.total)}`
           : '—';
+        const resultAudience = Array.isArray(result.audience) && result.audience.length
+          ? result.audience.join(', ')
+          : (Array.isArray(result.target?.audience) && result.target.audience.length ? result.target.audience.join(', ') : '—');
         const facts = [
-          fact(L('批次 ID', 'Batch ID'), result.batchId),
-          fact(L('导入', 'Imported'), cv(result.imported)),
-          fact(L('跳过', 'Skipped'), cv(result.skipped)),
           fact(L('索引清理', 'Index cleanup'), result.indexCleanup || '—'),
           fact(L('来源库', 'Source library'), result.sourceLibraryId || '—'),
           fact(L('来源文件', 'Source file'), result.fileName ? Sh51MiClip(result.fileName, 120) : '—'),
           fact(L('本次选中', 'Selected this round'), cv(result.selectedCount)),
           fact(L('Host 计数', 'Host counts'), hostCounts),
           fact(L('目标工作区', 'Target workspace'), result.target?.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), Array.isArray(result.audience) && result.audience.length ? result.audience.join(', ') : '—'),
-          fact(L('旧授权', 'Old grants'), authorizationText(result.authorizationRestored)),
           fact(L('完成时间', 'Completed at'), Sh51MiFormatTime(result.appliedAt)),
           fact(L('适配器', 'Adapter'), result.adapterId || '—'),
         ];
@@ -26036,8 +27300,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h('p', { className: 'sh51-mi-result-lead', role: 'status' },
             L(`Host 返回 ok；导入 ${cv(result.imported)} 条、跳过 ${cv(result.skipped)} 条，批次 ${result.batchId}。本页没有再次提交。`,
               `Host returned ok; imported ${cv(result.imported)}, skipped ${cv(result.skipped)}, batch ${result.batchId}. This page did not submit again.`)),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
+          h('dl', { className: 'sh51-mi-keyfacts sh51-mi-keyfacts--result' },
+            keyFact(L('批次', 'Batch'), result.batchId, '', true),
+            keyFact(L('导入', 'Imported'), L(`${cv(result.imported)} 条`, cv(result.imported))),
+            keyFact(L('跳过', 'Skipped'), L(`${cv(result.skipped)} 条`, cv(result.skipped))),
+            keyFact(L('归属（Host 实际受众）', 'Ownership (actual Host audience)'), resultAudience),
+            keyFact(L('旧授权', 'Old grants'), authorizationShort(result.authorizationRestored), 'sh51-mi-keyfact--auth')),
           readbackNode,
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L('技术明细', 'Technical details')),
+            h('dl', { className: 'sh51-mi-facts' }, facts)),
           h('p', { className: 'sh51-mi-copy' },
             L('后续：撤销批次、查看 H 条目与旧资料认领（legacyClaim）请走旧 H 面板或其入口；认领是独立流程，不授予权限。本页不写 ownerId、不恢复旧授权；旧授权保持 inactive，未认领不向鱼开放。',
               'Next: use the legacy H panel or its entry points for batch undo, H entries and legacy claims (legacyClaim); a claim is a separate flow that grants no permissions. This page writes no ownerId and restores no old grants; they stay inactive and nothing is opened to fish before a claim.')));
@@ -26046,11 +27318,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       function unknownReadbackPanel() {
         if (!state.needsRepreview) return null;
         const info = state.unknownReadback;
+        const title = L('结果待核对，离开不会撤销', 'Result pending verification; leaving will not undo it');
+        const explain = L('导入结果未知：本页不会自动重发，也不凭界面推断失败；离开或重开不会撤销已提交内容，重开后以 Host 权威批次为准。',
+          'Import result unknown: this page never replays automatically and never infers failure from the UI; leaving or reopening does not roll back submitted content, and the next open reads the authoritative Host batches.');
         if (!info) {
-          return h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
-            h('p', { className: 'sh51-mi-loading' },
-              h(Sh51Spinner, { label: L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'), size: 14 }),
-              h('span', { 'aria-hidden': 'true' }, L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'))));
+          return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果待核对：批次回读', 'Import result pending verification: batch readback') },
+            h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
+              h('div', null,
+                h('p', { className: 'sh51-mi-note-title' }, title),
+                h('p', { className: 'sh51-mi-copy' }, explain),
+                h('p', { className: 'sh51-mi-loading' },
+                  h(Sh51Spinner, { label: L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'), size: 14 }),
+                  h('span', { 'aria-hidden': 'true' }, L('正在按原目标回读批次以核对导入结果…', 'Reading batches for the original target to verify the import result…'))))));
         }
         const lines = [];
         if (!info.ok) {
@@ -26077,16 +27356,18 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             lines.push(`${batch.id} · ${batch.status || '—'} · ${L('导入', 'imported')} ${cv(batch.importedCount)} · ${Sh51MiFormatIso(batch.createdAt)}`);
           }
         }
-        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果未知：批次回读', 'Import result unknown: batch readback') },
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果待核对：批次回读', 'Import result pending verification: batch readback') },
           h(Sh51Note, { tone: 'warn', icon: 'alert', role: 'status' },
             h('div', null,
-              h('p', { className: 'sh51-mi-note-title' }, L('导入结果未知：已回读批次，未重复提交', 'Import result unknown: batches read back, nothing resubmitted')),
+              h('p', { className: 'sh51-mi-note-title' }, title),
+              h('p', { className: 'sh51-mi-copy' }, explain),
               h('ul', { className: 'sh51-mi-bullets' }, lines.map((line, index) => h('li', { key: index }, line))))),
           h('div', { className: 'sh51-mi-actions' },
             h(Sh51Button, { variant: 'primary', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
               L('重新预览以核对状态（清空选择）', 'Preview again to verify (clears selection)')),
             h(Sh51Button, { variant: 'quiet', icon: 'refresh', disabled: !scope || !canCall || Boolean(busy) || batches.loading,
-              onClick: handleReloadBatches }, L('回读批次', 'Reload batches'))));
+              onClick: handleReloadBatches }, L('回读批次', 'Reload batches'))),
+          h('p', { className: 'sh51-mi-copy' }, repreviewHelp()));
       }
 
       function batchesPanel() {
@@ -26121,8 +27402,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                   `${L('创建', 'Created')} ${Sh51MiFormatIso(batch?.createdAt)} · ${L('应用', 'Applied')} ${Sh51MiFormatIso(batch?.appliedAt)} · ${L('撤销', 'Undone')} ${Sh51MiFormatIso(batch?.undoneAt)}`));
             })),
           h('p', { className: 'sh51-mi-copy' },
-            L('只读回读。批次撤销、H 整库恢复/隔离恢复、旧资料认领（legacyClaim）与故障接管不在此页；它们保留旧流程，本页不调用。',
-              'Read-only readback. Batch undo, whole-H/isolated restore, legacy claims (legacyClaim) and takeover are not on this page; they keep their legacy flows and this page does not call them.')));
+            L('只读回读。离开或重开后，以这里的 Host 权威批次为准；未找到不代表未导入，本页不会自动重发，也不凭界面推断失败。批次撤销、H 整库恢复/隔离恢复、旧资料认领（legacyClaim）与故障接管不在此页；它们保留旧流程，本页不调用。',
+              'Read-only readback. After leaving or reopening, rely on these authoritative Host batches; finding no batch does not prove an import failed, this page never resends automatically and never infers failure from the UI. Batch undo, whole-H/isolated restore, legacy claims (legacyClaim) and takeover are not on this page; they keep their legacy flows and this page does not call them.')));
       }
 
       const largeMiB = Math.round(SH51_MI_LARGE_FILE_BYTES / (1024 * 1024));
@@ -26140,6 +27421,14 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       !scope ? h(Sh51Note, { tone: 'warn', icon: 'lock' },
         L('当前没有可信的 Host 工作区作用域（需要 data.diaryContext 的 workspaceId 与 sessionId）。读取与提交已禁用；请先在旧 H 页面确认当前工作区与会话。',
           'No trusted Host workspace scope is available (data.diaryContext needs workspaceId and sessionId). Reading and submission are disabled; confirm the current workspace and session in the legacy H page first.')) : null,
+      submittingBanner(),
+      busyLine(),
+      errorBlock(state.error),
+      renderNotice(),
+      unknownReadbackPanel(),
+      confirmPanel(),
+      resultPanel(),
+      reopenBatchSummary(),
       h(Sh51Note, { tone: 'info', icon: 'info' },
         h('div', null,
           h('p', { className: 'sh51-mi-note-title' }, L('本页只做旧 dsh-memory-engine JSON 副本导入', 'This page only imports a legacy dsh-memory-engine JSON copy')),
@@ -26150,10 +27439,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               'Whole-H export/isolated restore, batch undo, J knowledge, archives and takeover stay in the legacy flows; this page neither offers nor calls them.')),
             h('li', null, L('导入只使用 Host 的 h.legacyPreview 与 h.legacyApply；不写 ownerId，不继承/恢复旧授权（旧授权保持 inactive）。',
               'Import uses only the Host’s h.legacyPreview and h.legacyApply; it writes no ownerId and never inherits/restores old authorizations (old grants stay inactive).'))))),
-      busyLine(),
-      errorBlock(state.error),
-      renderNotice(),
-      unknownReadbackPanel(),
       h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.inputTitle },
         h('div', { className: 'sh51-mi-subhead' },
           h('h3', { id: ids.inputTitle, className: 'sh51-mi-subtitle' }, L('选择来源文件', 'Choose the source file')),
@@ -26192,12 +27477,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('div', { className: 'sh51-mi-actions' },
           h(Sh51Button, { size: 'sm', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
             L('重新预览文件（清空选择）', 'Preview the file again (clears selection)')),
-          h('span', { className: 'sh51-help' },
-            L('预览不写入；此按钮会丢弃当前预览与选择。', 'Previewing writes nothing; this button discards the current preview and selection.')))),
+          h('span', { className: 'sh51-help' }, repreviewHelp()))),
       previewPanel(),
       previewList(),
-      confirmPanel(),
-      resultPanel(),
       batchesPanel());
     }
     /* Soulheart 5.1.0 control centre — shell, routing, legacy page mapping and accessibility. */
@@ -26241,6 +27523,16 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             lead ? h('p', { className: 'sh51-page-lead' }, lead) : null),
           actions ? h('div', { className: 'sh51-page-actions' }, actions) : null),
         children);
+    }
+    /* R1 shared write-feedback phase for both editors (QuickAuth and H import). */
+    function sh51GuardPhase(guard) {
+      if (!guard) return 'idle';
+      try {
+        if (typeof guard.isSubmitting === 'function' && guard.isSubmitting()) return 'submitting';
+        if (typeof guard.isPendingVerification === 'function' && guard.isPendingVerification()) return 'verifying';
+        if (typeof guard.isDirty === 'function' && guard.isDirty()) return 'dirty';
+      } catch { /* a broken guard must not freeze navigation */ }
+      return 'idle';
     }
     function Sh51SearchOverlay({ open, onClose, onChoose, items, lang, t }) {
       const L = sh51Lang(lang);
@@ -26337,7 +27629,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h('span', { className: 'sh51-setting-name' }, entry.label[lang] || entry.label.zh),
         h('span', { className: 'sh51-setting-copy' }, entry.copy[lang] || entry.copy.zh)))));
     }
-    function Sh51AllFunctionsPage({ lang, t, data, uiPrefs, onOpenPage, onOpenModule, onOpenConsole }) {
+    function Sh51AllFunctionsPage({ lang, t, data, uiPrefs, onOpenPage, onOpenModule }) {
       const L = sh51Lang(lang);
       const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
       const groups = Array.isArray(directory?.groups) && directory.groups.length ? directory.groups : SOULHEART_NAV_FALLBACK;
@@ -26381,11 +27673,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               h(Sh51Icon, { name: 'chevron-right', size: 14 })))));
       }),
       h('section', { className: 'sh51-group-block', 'aria-labelledby': 'sh51-all-console-cards' },
-        h('h2', { className: 'sh51-group-title', id: 'sh51-all-console-cards' }, L('23 张 Console 卡片', '23 Console cards'), h('span', { className: 'sh51-group-count' }, L('仍在总控台展示与管理', 'Still displayed and managed in Control centre'))),
-        h('p', { className: 'sh51-body-copy', style: { marginBottom: 10 } }, L('卡片不是独立页面；可配置显示与顺序的总览卡片继续由原总控台管理。点击查看总控台。', 'Cards are not standalone pages; overview cards with configurable visibility and order are still managed in the original Control centre. Open it to view them.')),
-        h('div', { className: 'sh51-row' }, h(Sh51Button, { icon: 'grid', onClick: onOpenConsole }, L('打开总控台', 'Open Control centre')), h('span', { className: 'sh51-small sh51-muted' }, L('只读索引，不更改卡片显示', 'Read-only index; does not change card visibility'))),
+        h('h2', { className: 'sh51-group-title', id: 'sh51-all-console-cards' }, L('23 张 Console 卡片', '23 Console cards'), h('span', { className: 'sh51-group-count' }, L('仍在总览页展示与管理', 'Still displayed and managed in Overview'))),
+        h('p', { className: 'sh51-body-copy', style: { marginBottom: 10 } }, L('卡片不是独立页面；可配置显示与顺序的 Console 卡片继续由原“总览”页展示和管理。点击打开总览。', 'Cards are not standalone pages; Console cards with configurable visibility and order are still shown and managed on the original Overview page. Click to open Overview.')),
+        h('div', { className: 'sh51-row' }, h(Sh51Button, { icon: 'grid', onClick: () => onOpenPage('overview') }, L('打开总览', 'Open Overview')), h('span', { className: 'sh51-small sh51-muted' }, L('只读索引，不更改卡片显示', 'Read-only index; does not change card visibility'))),
         h('details', { style: { marginTop: 10 } }, h('summary', { className: 'sh51-small', style: { cursor: 'pointer' } }, L('展开 23 张卡片名称', 'Show 23 card names')),
-          h('div', { className: 'sh51-function-grid', style: { marginTop: 9 } }, ...CONSOLE_CARDS.map((def) => h('button', { key: def.id, type: 'button', className: 'sh51-function-row', onClick: onOpenConsole },
+          h('div', { className: 'sh51-function-grid', style: { marginTop: 9 } }, ...CONSOLE_CARDS.map((def) => h('button', { key: def.id, type: 'button', className: 'sh51-function-row', onClick: () => onOpenPage('overview') },
             h('span', { className: 'sh51-function-letter' }, def.moduleId === 'core' ? '·' : def.moduleId),
             h('span', { className: 'sh51-function-main' }, h('span', { className: 'sh51-function-name' }, t(def.titleKey), hiddenCards.includes(def.id) ? h(Sh51Badge, { tone: 'outline' }, L('已隐藏', 'Hidden')) : null)),
             h(Sh51Icon, { name: 'chevron-right', size: 14 }))))))
@@ -26423,11 +27715,66 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         default: return h(Sh51Empty, { icon: 'info', title: lang === 'zh' ? '未找到这个旧页面' : 'Legacy page not found', copy: String(page) });
       }
     }
+    const SH51_MODULE_STYLE = `
+.sh51-module-brief{display:flex;flex-direction:column;gap:11px;border:1px solid var(--sh51-border);border-radius:16px;background:var(--sh51-surface);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(35,55,100,.03)}
+.sh51-module-brief-main{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sh51-module-brief-copy{min-width:0;flex:1 1 320px}
+.sh51-module-brief-label{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-module-brief-value{margin:4px 0 0;font-size:19px;line-height:1.35;font-weight:700;letter-spacing:-.015em;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-module-brief-help{margin:5px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-module-brief-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-module-brief-next{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;line-height:1.55;color:var(--sh51-muted);border-top:1px solid var(--sh51-border);padding-top:10px}
+.sh51-module-brief-next b{color:var(--sh51-text);font-weight:600}
+.sh51-module-quick-wrap{margin-bottom:12px}
+.sh51-module-legacy{margin-top:12px;border:1px solid var(--sh51-border);border-radius:14px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);overflow:hidden}
+.sh51-module-legacy>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:12.5px;line-height:1.45;font-weight:700;color:var(--sh51-text)}
+.sh51-module-legacy>summary::-webkit-details-marker{display:none}
+.sh51-module-legacy>summary::before{content:"+";font-weight:700;color:var(--sh51-brand);font-size:14px}
+.sh51-module-legacy[open]>summary::before{content:"−"}
+.sh51-module-legacy>summary:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:-2px}
+.sh51-module-legacy-hint{margin-left:auto;font-size:10.5px;font-weight:400;color:var(--sh51-muted);white-space:nowrap}
+.sh51-module-legacy-body{padding:4px 14px 14px}
+.sh51-module-legacy-body>.sh51-legacy-panel{margin-top:0}
+.sh51-module-legacy-back{margin:0 0 9px;font-size:11.5px;line-height:1.6;color:var(--sh51-muted)}
+@media (max-width:640px){.sh51-module-brief{padding:12px}.sh51-module-brief-value{font-size:17px}.sh51-module-brief-actions{width:100%}.sh51-module-legacy-hint{display:none}}
+`;
+    function Sh51ModuleBrief({ card, lang, t, data, loading, error, refreshing, onRefresh, legacyOpen, onToggleLegacy }) {
+      const L = sh51Lang(lang);
+      const model = Sh51HomeCardModel(card, { t, lang, data, loading, error });
+      const state = model && model.state ? model.state : 'unknown';
+      const tone = state === 'error' ? 'error' : state === 'unknown' ? 'warn' : state === 'loading' ? 'neutral' : 'ok';
+      const stateLabel = state === 'error' ? L('读取失败', 'Read failed') : state === 'unknown' ? L('部分未知', 'Partly unknown') : state === 'loading' ? L('读取中', 'Loading') : L('已读取', 'Loaded');
+      const value = model && model.value ? model.value : L('状态暂不可用', 'Status unavailable');
+      const help = model && model.help && model.help !== value ? model.help : '';
+      const icon = card.icon || 'info';
+      const color = card.color || 'var(--sh51-brand)';
+      return h('section', {
+        className: 'sh51-module-brief', 'data-sh51-module-brief': '1', 'aria-label': L(`${card.name[lang] || card.name.zh} 模块概览`, `${card.name[lang] || card.name.en} module overview`),
+      }, h('style', null, SH51_MODULE_STYLE),
+      h('div', { className: 'sh51-module-brief-main' },
+        h('div', { className: 'sh51-module-brief-copy' },
+          h('p', { className: 'sh51-module-brief-label' }, h(Sh51Icon, { name: icon, size: 13, style: { color, verticalAlign: '-2px', marginRight: 5 } }), L('当前状态', 'Current status')),
+          h('p', { className: 'sh51-module-brief-value' }, value),
+          help ? h('p', { className: 'sh51-module-brief-help' }, help) : null),
+        h(Sh51Badge, { tone }, stateLabel)),
+      h('div', { className: 'sh51-module-brief-actions' },
+        h(Sh51Button, { size: 'sm', icon: 'refresh', disabled: loading || refreshing, onClick: onRefresh }, loading || refreshing ? L('刷新中…', 'Refreshing…') : L('刷新状态', 'Refresh status')),
+        h(Sh51Button, { size: 'sm', variant: 'quiet', icon: legacyOpen ? 'chevron-down' : 'chevron-right', 'aria-expanded': legacyOpen ? 'true' : 'false', 'aria-controls': `sh51-module-legacy-${card.id}`, onClick: () => onToggleLegacy(!legacyOpen) }, legacyOpen ? L('收起完整旧面板', 'Collapse full legacy panel') : L('打开完整旧面板', 'Open full legacy panel'))),
+      card.hasQuickAuth === true
+        ? h('p', { className: 'sh51-module-brief-next' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('权限摘要与“编辑权限”见下方；中心规则只约束心海，不替代模块授权或 DSH 审批。', 'Permission summary and Edit permissions are below; central rules constrain Soulheart only and do not replace module authorization or DSH approval.')))
+        : h('p', { className: 'sh51-module-brief-next' }, h(Sh51Icon, { name: 'settings', size: 14 }), h('span', null, L('此模块没有中心快捷规则；请在“完整旧面板”或模块设置里查看真实授权与配置。', 'No central quick rule exists for this module; view the real authorization and settings in the full legacy panel or module settings.'))));
+    }
     function Sh51ModulePage({ route, props, quickAuth, onOpenHImport, onSwitchSub }) {
-      const { lang, t, data, call, onRefresh, loading, error, onSnapshot, onReloadDefault, onGo, uiPrefs, onPreferences, scopeKey, onBack, onHome, onOpenAll } = props;
+      const { lang, t, data, call, onRefresh, refreshing, loading, error, onSnapshot, onReloadDefault, onGo, uiPrefs, onPreferences, scopeKey, onBack, onHome, onOpenAll } = props;
       const L = sh51Lang(lang);
       const card = sh51CardById(route.id);
+      const [legacyOpen, setLegacyOpen] = React.useState(false);
+      const legacyRef = React.useRef(null);
       if (!card) return h(Sh51Page, { title: L('未找到能力入口', 'Capability not found'), onBack, backLabel: L('返回', 'Back') }, h(Sh51Empty, { icon: 'info', title: L('未知的能力卡', 'Unknown capability card'), copy: String(route.id) }));
+      const toggleLegacy = (open) => {
+        setLegacyOpen(Boolean(open));
+        if (open && legacyRef.current) setTimeout(() => { try { legacyRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch { /* scrolling is best-effort */ } }, 60);
+      };
       const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
       const isAutonomy = card.id === 'life' && route.sub === 'autonomy';
       const page = isAutonomy ? 'autonomy' : card.page;
@@ -26450,12 +27797,22 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           h(Sh51Button, { variant: isAutonomy ? 'primary' : 'ghost', size: 'sm', icon: 'activity', 'aria-pressed': isAutonomy, onClick: () => onSwitchSub('autonomy') }, L('自主行为（独立入口）', 'Autonomy (separate entry)')),
           h('span', { className: 'sh51-small sh51-muted' }, L('两者共用自主生活卡入口，原页面与规则分开。', 'Both share this card entry; pages and rules stay separate.'))));
       }
-      if (card.hasQuickAuth) content.push(h('div', { key: 'quick-auth' }, h(Sh51QuickAuthPanel, {
+      content.push(h('div', { key: 'module-brief' }, h(Sh51ModuleBrief, {
+        card, lang, t, data, loading, error, refreshing, onRefresh, legacyOpen, onToggleLegacy: toggleLegacy,
+      })));
+      if (card.hasQuickAuth) content.push(h('div', { key: 'quick-auth', className: 'sh51-module-quick-wrap' }, h(Sh51QuickAuthPanel, {
         card, lang, data, call, auth: quickAuth.auth, authLoading: quickAuth.authLoading, authError: quickAuth.authError,
         reloadAuth: quickAuth.reloadAuth, registerEditorGuard: quickAuth.registerEditorGuard, requestAction: quickAuth.requestAction,
         scopeKey, onRefresh: quickAuth.onRefresh, onOpenModule: quickAuth.onOpenModule, onNeedTarget: quickAuth.onNeedTarget,
       })));
-      content.push(h('div', { key: `legacy-${page}`, className: 'sh51-legacy-panel' }, h(Sh51SectionBoundary, { lang, label: `${card.id}/${page}` }, h(Sh51LegacyPanel, { page, props: legacyProps }))));
+      content.push(h('details', {
+        key: `legacy-${page}`, className: 'sh51-module-legacy', id: `sh51-module-legacy-${card.id}`, open: legacyOpen, ref: legacyRef,
+        onToggle: (event) => { const next = Boolean(event.currentTarget.open); if (next !== legacyOpen) setLegacyOpen(next); },
+      },
+      h('summary', null, L('完整旧面板 · 原功能与原始字段', 'Full legacy panel · original functions and raw fields'), h('span', { className: 'sh51-module-legacy-hint' }, legacyOpen ? L('点击收起', 'click to collapse') : L('点击展开', 'click to expand'))),
+      h('div', { className: 'sh51-module-legacy-body' },
+        h('p', { className: 'sh51-module-legacy-back' }, L('这里保留原页面全部功能、原始 ID、UTC 时间、协议名与历史记录；它们的下方布局与写入确认方式不改。', 'The original page keeps every function, raw ID, UTC time, protocol name and history below; its layout and write confirmations are unchanged.')),
+        h('div', { className: 'sh51-legacy-panel' }, h(Sh51SectionBoundary, { lang, label: `${card.id}/${page}` }, h(Sh51LegacyPanel, { page, props: legacyProps }))))));
       return h(React.Fragment, null, head, ...content);
     }
     function Sh51LegacyPage({ page, props }) {
@@ -26480,12 +27837,15 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         h(Sh51SectionBoundary, { lang, label: `legacy/${page}` },
           h(Sh51LegacyPanel, { page, props: { ...props, t, lang, data, loading, error, onRefresh, onGo, onLoadDefault: props.onReloadDefault } })));
     }
-    function Sh51Root({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
-      const L = sh51Lang(lang);
+    function Sh51Root({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView, useDocumentPortal = null }) {
+      const L = React.useCallback((zh, en) => (lang === 'zh' ? zh : en), [lang]);
+      SH51_PORTAL_HOOK = typeof useDocumentPortal === 'function' ? useDocumentPortal : null;
       const rootRef = React.useRef(null);
       const routeRef = React.useRef({ name: 'home' });
       const historyRef = React.useRef([]);
       const guardRef = React.useRef(null);
+      const langRef = React.useRef(lang);
+      langRef.current = lang;
       const [route, setRoute] = React.useState({ name: 'home' });
       const [searchOpen, setSearchOpen] = React.useState(false);
       const [scopeOpen, setScopeOpen] = React.useState(false);
@@ -26513,7 +27873,6 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       }, [toast]);
       React.useEffect(() => {
         if (!didMountRef.current) { didMountRef.current = true; return; }
-        guardRef.current = null;
         const timer = setTimeout(() => {
           const root = rootRef.current;
           if (!root) return;
@@ -26527,7 +27886,8 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (typeof window === 'undefined' || !window.addEventListener) return undefined;
         const onBeforeUnload = (event) => {
           const guard = guardRef.current;
-          if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) { event.preventDefault(); event.returnValue = ''; return ''; }
+          const phase = sh51GuardPhase(guard);
+          if (phase === 'submitting' || phase === 'verifying' || phase === 'dirty') { event.preventDefault(); event.returnValue = ''; return ''; }
           return undefined;
         };
         window.addEventListener('beforeunload', onBeforeUnload);
@@ -26537,6 +27897,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         const onKeyDown = (event) => {
           if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'k') {
             event.preventDefault();
+            if (sh51GuardPhase(guardRef.current) === 'submitting') {
+              const L0 = sh51Lang(langRef.current);
+              setToast({ kind: 'info', text: L0('正在提交，请稍候。结果核对前不会离开或重复提交。', 'Submitting — please wait. You cannot leave or submit again until the result is checked.') });
+              return;
+            }
             setSearchOpen(true);
           }
         };
@@ -26546,9 +27911,19 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
 
       const requestAction = React.useCallback((action) => {
         const guard = guardRef.current;
-        if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) {
+        const phase = sh51GuardPhase(guard);
+        if (phase === 'submitting') {
+          setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会离开或重复提交。', 'Submitting — please wait. You cannot leave or submit again until the result is checked.') });
+          return false;
+        }
+        if (phase === 'verifying') {
           setGuardError('');
-          setGuardModal({ action });
+          setGuardModal({ action, mode: 'verifying' });
+          return false;
+        }
+        if (phase === 'dirty') {
+          setGuardError('');
+          setGuardModal({ action, mode: 'dirty' });
           return false;
         }
         try {
@@ -26558,7 +27933,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') });
         }
         return true;
-      }, []);
+      }, [L]);
       const registerEditorGuard = React.useCallback((guard) => { guardRef.current = guard || null; }, []);
       const navigateRaw = React.useCallback((next, replace = false) => {
         if (!next) return;
@@ -26599,11 +27974,23 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
       const guardedBack = React.useCallback(() => requestAction(goBackRaw), [requestAction, goBackRaw]);
       const guardedHome = React.useCallback(() => requestAction(() => navigateRaw({ name: 'home' })), [requestAction, navigateRaw]);
       const guardedScope = React.useCallback(() => requestAction(() => setScopeOpen(true)), [requestAction]);
+      const guardedOpenSearch = React.useCallback(() => {
+        if (sh51GuardPhase(guardRef.current) === 'submitting') {
+          setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会打开搜索或离开。', 'Submitting — please wait. Search and navigation stay blocked until the result is checked.') });
+          return false;
+        }
+        setSearchOpen(true);
+        return true;
+      }, [L]);
       const guardContinue = () => { if (!guardBusy) { setGuardModal(null); setGuardError(''); } };
       const guardDiscard = () => {
         if (guardBusy) return;
         const pending = guardModal;
         const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('正在提交，请稍候；提交中不能放弃修改。', 'Submitting — please wait; the edit cannot be discarded while a submit is in flight.'));
+          return;
+        }
         try { if (guard && typeof guard.discard === 'function') guard.discard(); } catch { /* discard must not trap navigation */ }
         guardRef.current = null;
         setGuardModal(null); setGuardError('');
@@ -26618,6 +28005,10 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
         if (guardBusy) return;
         const pending = guardModal;
         const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('正在提交，请稍候；提交中不能离开或重复提交。', 'Submitting — please wait; you cannot leave or submit again while a submit is in flight.'));
+          return;
+        }
         if (!guard || typeof guard.saveAndLeave !== 'function') { setGuardError(L('当前编辑没有可用的保存操作。', 'No save action is available for this edit.')); return; }
         setGuardBusy(true); setGuardError('');
         try {
@@ -26625,6 +28016,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           if (result && result.ok === true) {
             guardRef.current = null;
             setGuardModal(null);
+            if (result.message) setToast({ kind: 'ok', text: String(result.message) });
             if (pending?.action) {
               const outcome = pending.action();
               if (outcome && typeof outcome.catch === 'function') outcome.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
@@ -26637,16 +28029,40 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           setGuardError(sh51ErrorText(err, L('保存失败，已留在当前编辑。', 'Save failed; you are still editing.')));
         } finally { setGuardBusy(false); }
       };
-      const handleRefresh = async () => {
-        if (refreshing || typeof onRefresh !== 'function') return;
-        setRefreshing(true);
-        try {
-          await onRefresh();
-          setRefreshTick((value) => value + 1);
-        } catch (err) {
-          setToast({ kind: 'error', text: sh51ErrorText(err, 'refresh-failed') });
-        } finally { setRefreshing(false); }
+      const guardPendingLeave = () => {
+        if (guardBusy) return;
+        const pending = guardModal;
+        const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('仍在提交，请稍候。', 'The submit is still in flight; please wait.'));
+          return;
+        }
+        try { if (guard && typeof guard.discard === 'function') guard.discard(); } catch { /* leaving must not be trapped */ }
+        guardRef.current = null;
+        setGuardModal(null); setGuardError('');
+        if (pending?.action) {
+          try {
+            const result = pending.action();
+            if (result && typeof result.catch === 'function') result.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
+          } catch (err) { setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }); }
+        }
       };
+  const handleRefresh = async () => {
+    if (sh51GuardPhase(guardRef.current) === 'submitting') {
+      setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会刷新或离开。', 'Submitting — please wait. Refreshing and leaving are blocked until the result is checked.') });
+      return { ok: false, blocked: true, reason: 'submitting' };
+    }
+    if (refreshing || typeof onRefresh !== 'function') return { ok: false, blocked: true, reason: refreshing ? 'refreshing' : 'unavailable' };
+    setRefreshing(true);
+    try {
+      await onRefresh();
+      setRefreshTick((value) => value + 1);
+      return { ok: true };
+    } catch (err) {
+      setToast({ kind: 'error', text: sh51ErrorText(err, 'refresh-failed') });
+      return { ok: false, code: 'refresh-failed' };
+    } finally { setRefreshing(false); }
+  };
 
       const currentTarget = React.useMemo(() => sh51CurrentTarget(data), [data]);
       const auth = useSh51Authorization(lang, call, currentTarget, refreshTick);
@@ -26714,9 +28130,9 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           const hidden = Array.isArray(uiPrefs?.hiddenCards) && uiPrefs.hiddenCards.includes(def.id);
           items.push({
             key: `console-card:${def.id}`, kind: 'console-card', group: L('Console 卡片（23 张）', 'Console cards (23)'), title: t(def.titleKey),
-            subtitle: L('原总控台卡片', 'Original Control centre card'), icon: 'grid', badges: [L('总控台', 'Control centre'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
+            subtitle: L('原总览卡片', 'Original Overview card'), icon: 'grid', badges: [L('总览', 'Overview'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
             search: [def.id, def.moduleId, t(def.titleKey), t(def.descriptionKey)].join(' ').toLowerCase(),
-            action: { type: 'page', id: 'console' },
+            action: { type: 'page', id: 'overview' },
           });
         }
         return items;
@@ -26764,11 +28180,11 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
           case 'quiet': return h(Sh51QuietPage, { lang, t, data: safeData, call, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
           case 'wishes': return h(Sh51ApprovalsPage, { lang, data: safeData, call, pending, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
           case 'settings': return h(Sh51SettingsPage, { lang, onOpenPage: guardedOpenPage });
-          case 'all': return h(Sh51AllFunctionsPage, { lang, t, data: safeData, uiPrefs, onOpenPage: guardedOpenPage, onOpenModule: guardedOpenTarget, onOpenConsole: guardedOpenTarget.bind(null, 'console') });
+          case 'all': return h(Sh51AllFunctionsPage, { lang, t, data: safeData, uiPrefs, onOpenPage: guardedOpenPage, onOpenModule: guardedOpenTarget });
           case 'module': {
             const props = {
               lang, t, data: safeData, loading, error, call, onRefresh: handleRefresh, onReloadDefault, onSnapshot, onGo: guardedOpenPage,
-              uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome, onOpenAll: guardedOpenTarget.bind(null, 'all'),
+              refreshing, uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome, onOpenAll: guardedOpenTarget.bind(null, 'all'),
             };
             return h(Sh51ModulePage, {
               route, props,
@@ -26786,7 +28202,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
               lead: L('在这里读取旧 JSON 副本、跨页勾选 new 条目并经真实预览确认导入；结果与批次可回读。导入不写 ownerId、不恢复旧授权。', 'Read a legacy JSON copy, select new items across pages, then import through real preview confirmation; results and batches can be read back. Import writes no ownerId and restores no old grant.'),
               crumbs: [{ label: L('个体总览', 'Individual overview'), onClick: guardedHome }, { label: L('H 记忆', 'H memory'), onClick: () => guardedOpenPage('h') }, { label: L('导入旧副本', 'Import legacy copy'), current: true }],
               onBack: guardedBack, backLabel: L('返回', 'Back'),
-            }, h(Sh51MemoryImportPanel, { lang, data: safeData, call, onRefresh: handleRefresh, scopeKey: sh51ScopeKey(safeData), requestAction }));
+            }, h(Sh51MemoryImportPanel, { lang, data: safeData, call, onRefresh: handleRefresh, scopeKey: sh51ScopeKey(safeData), requestAction, registerEditorGuard }));
           }
           case 'page': {
             const page = route.id;
@@ -26818,7 +28234,7 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
                   pendingBadge ? h('span', { className: `sh51-tab-badge ${pendingErrors.length > 0 || !pendingKnown ? 'warn' : ''}`.trim(), 'aria-label': pendingKnown ? L(`${pendingCount} 项待处理${pendingErrors.length ? '，部分来源未知' : ''}`, `${pendingCount} pending${pendingErrors.length ? ', some sources unknown' : ''}`) : L('待处理数量未知', 'Pending count unknown'), title: pendingKnown ? L(`${pendingCount} 项待处理`, `${pendingCount} pending`) : L('待办来源尚未全部读取', 'Not all pending sources have loaded') }, pendingBadge) : null)),
               h('div', { className: 'sh51-top-actions' },
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('作用域与绑定（真实确认流程）', 'Scope and binding (real confirmation flow)'), 'aria-label': L('作用域与绑定', 'Scope and binding'), onClick: guardedScope }, h(Sh51Icon, { name: 'link', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('作用域', 'Scope'))),
-                h('button', { type: 'button', className: 'sh51-search-trigger', 'aria-label': L('搜索功能', 'Search features'), title: L('搜索功能（Ctrl/⌘ K）', 'Search features (Ctrl/⌘ K)'), onClick: () => setSearchOpen(true) },
+                h('button', { type: 'button', className: 'sh51-search-trigger', 'aria-label': L('搜索功能', 'Search features'), title: L('搜索功能（Ctrl/⌘ K）', 'Search features (Ctrl/⌘ K)'), onClick: guardedOpenSearch },
                   h('span', { className: 'sh51-search-trigger-main' }, h(Sh51Icon, { name: 'search', size: 16 }), h('span', { className: 'sh51-search-trigger-label' }, L('搜索', 'Search'))), h('span', { className: 'sh51-kbd' }, '⌘K')),
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('设置', 'Settings'), 'aria-label': L('设置', 'Settings'), 'aria-current': topSection === 'settings' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'settings') }, h(Sh51Icon, { name: 'settings', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('设置', 'Settings'))),
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('全部功能', 'All features'), 'aria-label': L('全部功能', 'All features'), 'aria-current': topSection === 'all' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'all') }, h(Sh51Icon, { name: 'grid', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('全部功能', 'All'))),
@@ -26832,23 +28248,36 @@ const SOULHEART_CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 12) + Dat
             toast ? h('div', { className: `sh51-toast ${toast.kind === 'error' ? 'sh51-toast--error' : toast.kind === 'ok' ? 'sh51-toast--ok' : ''}`.trim(), role: toast.kind === 'error' ? 'alert' : 'status', 'aria-live': 'polite' },
               h(Sh51Icon, { name: toast.kind === 'error' ? 'alert' : 'info', size: 15 }), h('div', { style: { flex: 1, minWidth: 0 } }, toast.text),
               h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': L('关闭提示', 'Dismiss'), onClick: () => setToast(null) }, h(Sh51Icon, { name: 'close', size: 14 }))) : null)),
-        h(Sh51SearchOverlay, { open: searchOpen, onClose: () => setSearchOpen(false), onChoose: chooseSearch, items: searchItems, lang, t }),
+        h(Sh51PortalMount, null, h(Sh51SearchOverlay, { open: searchOpen, onClose: () => setSearchOpen(false), onChoose: chooseSearch, items: searchItems, lang, t })),
         h(Sh51Modal, {
           open: scopeOpen, title: L('作用域与绑定', 'Scope and binding'), subtitle: L('这里显示真实的 Host 作用域确认流程；不会自动绑定、猜默认或跨鱼恢复草稿。', 'This is the real Host scope confirmation flow; nothing is auto-bound, defaulted or restored across individuals.'),
           onClose: () => setScopeOpen(false), width: 720,
           footer: h(Sh51Button, { onClick: () => setScopeOpen(false) }, L('关闭', 'Close')),
         }, h('div', { className: 'sh51-legacy-panel' }, h(ScopeBanner, { t, lang, data: data || {}, call, onSnapshot, onRefresh: handleRefresh }))),
         h(Sh51Modal, {
-          open: Boolean(guardModal), title: L('有未保存的权限修改', 'Unsaved permission changes'),
-          subtitle: L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
+          open: Boolean(guardModal),
+          title: guardModal && guardModal.mode === 'verifying'
+            ? L('写入结果待核对', 'Write result pending verification')
+            : L('有未保存的权限修改', 'Unsaved permission changes'),
+          subtitle: guardModal && guardModal.mode === 'verifying'
+            ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
+            : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
           onClose: guardContinue, width: 520,
-          footer: h(React.Fragment, null,
-            h(Sh51Button, { variant: 'ghost', disabled: guardBusy, onClick: guardContinue }, L('继续编辑', 'Keep editing')),
-            h(Sh51Button, { variant: 'danger', disabled: guardBusy, onClick: guardDiscard }, L('放弃修改', 'Discard changes')),
-            h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardSaveAndLeave }, guardBusy ? L('正在核对…', 'Checking…') : L('保存并离开', 'Save and leave'))),
-        }, h('div', { className: 'sh51-stack' },
-          guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
-          h(Sh51Note, { tone: 'info' }, L('“保存并离开”会走真实的 preview → 确认 → apply。若还需要核对新预览或 DSH 审批，会留在当前编辑页，不会绕过确认。', '“Save and leave” goes through the real preview → confirmation → apply. If a new preview or DSH approval still needs review, you stay in the editor; confirmation is never skipped.')))));
+          footer: guardModal && guardModal.mode === 'verifying'
+            ? h(React.Fragment, null,
+              h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardContinue }, L('留在这里核对', 'Stay and verify')),
+              h(Sh51Button, { variant: 'quiet', disabled: guardBusy, onClick: guardPendingLeave }, L('仍然离开', 'Leave anyway')))
+            : h(React.Fragment, null,
+              h(Sh51Button, { variant: 'ghost', disabled: guardBusy, onClick: guardContinue }, L('继续编辑', 'Keep editing')),
+              h(Sh51Button, { variant: 'danger', disabled: guardBusy, onClick: guardDiscard }, L('放弃修改', 'Discard changes')),
+              h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardSaveAndLeave }, guardBusy ? L('正在核对…', 'Checking…') : L('保存并离开', 'Save and leave'))),
+        }, guardModal && guardModal.mode === 'verifying'
+          ? h('div', { className: 'sh51-stack' },
+            guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
+            h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('结果待核对，离开不会撤销已经发出的提交。重新打开页面会读取真实的规则或导入批次；不会自动重发，也不会把结果重放到另一条鱼。', 'The result is pending verification; leaving will not undo a submitted write. Reopening reads the real rules or import batches; nothing is re-sent or applied to another individual automatically.')))
+          : h('div', { className: 'sh51-stack' },
+            guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
+            h(Sh51Note, { tone: 'info' }, L('“保存并离开”会走真实的 preview → 确认 → apply。若还需要核对新预览或 DSH 审批，会留在当前编辑页，不会绕过确认。', '“Save and leave” goes through the real preview → confirmation → apply. If a new preview or DSH approval still needs review, you stay in the editor; confirmation is never skipped.')))));
     }
 
     return plugin;

@@ -70,8 +70,12 @@ test('R2-04: state refresh paths contain no automatic focus into chat, form subm
   const newFocusCalls = focusCalls.filter((index) => index >= controlCenterStart);
   assert.ok(newFocusCalls.length <= 40, `unexpected 5.1.0 focus calls: ${newFocusCalls.length}`);
   for (const index of newFocusCalls) {
-    const context = source.slice(Math.max(0, index - 900), index + 140);
-    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode/,
+    // R1's QuickAuth drawer wraps its trap in a helper; drawerRef sits just
+    // beyond the old 900-character window, so use a slightly wider one.
+    const context = source.slice(Math.max(0, index - 1300), index + 140);
+    // R1 adds explicit focus into the opened individual-management menu. Its
+    // effect is anchored by menuRef/menuOpen and still stays out of chat.
+    assert.match(context, /Sh51|sh51-|panelRef|restoreRef|inputRef|heading|editorRef|returnFocusRef|triggerRef|keepBtnRef|focusNode|menuRef|menuOpen|menuButtonRef|drawerRef/,
       '5.1.0 focus calls belong to its explicit shell, search or modal focus management');
     assert.doesNotMatch(context, /chat-input|message-input|composer|send-button/i,
       '5.1.0 focus management must not focus the chat composer or send controls');

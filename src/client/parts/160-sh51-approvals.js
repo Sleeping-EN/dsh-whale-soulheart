@@ -1052,8 +1052,20 @@
 .sh51-approvals-alert-list li+li{margin-top:3px}
 .sh51-approvals-footer{margin:22px 0 0;font-size:11px;line-height:1.65;color:var(--sh51-muted)}
 .sh51-approvals-empty-wrap{margin-top:16px}
+.sh51-approvals-zero{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 0;border:1px solid color-mix(in srgb,var(--sh51-ok) 28%,var(--sh51-border));border-radius:var(--sh51-radius);padding:14px 16px;background:color-mix(in srgb,var(--sh51-ok) 6%,var(--sh51-surface));min-width:0}
+.sh51-approvals-zero-icon{flex:none;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--sh51-ok) 12%,var(--sh51-surface));color:var(--sh51-ok)}
+.sh51-approvals-zero-main{flex:1 1 250px;min-width:0}
+.sh51-approvals-zero-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-approvals-zero-title{margin:0;font-size:14px;line-height:1.4;font-weight:700;color:var(--sh51-text)}
+.sh51-approvals-zero-copy{margin:3px 0 0;font-size:11.5px;line-height:1.55;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-approvals-zero>.sh51-btn{flex:none}
+.sh51-approvals-sources-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.sh51-approvals-sources-panel{margin-top:8px;min-width:0}
+.sh51-approvals-zero-sources{display:flex;flex-direction:column;gap:8px;margin-top:12px;min-width:0}
+.sh51-approvals-zero-sources-panel{margin-top:2px;min-width:0}
+.sh51-approvals-sources-panel[hidden],.sh51-approvals-zero-sources-panel[hidden]{display:none}
 @media (max-width:760px){.sh51-approvals-tally{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.sh51-approvals-item-foot{align-items:stretch}.sh51-approvals-item-open{margin-left:0;width:100%}.sh51-approvals-item-time{white-space:normal}}
+@media (max-width:560px){.sh51-approvals-item-foot{align-items:stretch}.sh51-approvals-item-open{margin-left:0;width:100%}.sh51-approvals-item-time{white-space:normal}.sh51-approvals-zero{align-items:flex-start}.sh51-approvals-zero>.sh51-btn{width:100%}}
 `;
     function Sh51ApprovalsItemCard({ item, lang, onOpenLegacy }) {
       const L = sh51Lang(lang);
@@ -1110,6 +1122,14 @@
             title: canOpen ? L('到原页面处理', 'Handle on the original page') : L('根未提供旧页入口', 'The root provided no legacy-page entry'),
           }, section.actionLabel || L('打开原处理', 'Open original handler'))));
     }
+    function Sh51ApprovalsSourceGrid({ sections, lang, onOpenLegacy }) {
+      const list = Array.isArray(sections) ? sections : [];
+      if (list.length === 0) return null;
+      return h('div', { className: 'sh51-approvals-source-grid' },
+        ...list.map((section) => h(Sh51ApprovalsSourceCard, {
+          key: section.id || section.source, section, lang, onOpenLegacy,
+        })));
+    }
     function Sh51ApprovalsSkeleton({ lang }) {
       const L = sh51Lang(lang);
       return h('div', { className: 'sh51-approvals-skeleton', role: 'status', 'aria-live': 'polite' },
@@ -1128,6 +1148,8 @@
       const titleId = React.useId();
       const [retrying, setRetrying] = React.useState(false);
       const [retryError, setRetryError] = React.useState('');
+      const [sourcesOpen, setSourcesOpen] = React.useState(false);
+      const [zeroSourcesOpen, setZeroSourcesOpen] = React.useState(false);
       const pendingReady = Boolean(pending && typeof pending === 'object');
       const sections = pendingReady && Array.isArray(pending.sections) ? pending.sections : [];
       const legacyClaims = pendingReady && Array.isArray(pending.legacyClaims) ? pending.legacyClaims : [];
@@ -1172,6 +1194,7 @@
       let tallyCopy = '';
       if (!pendingReady) tallyCopy = L('待办数据尚未接入。', 'Pending data is not wired.');
       else if (initialLoading) tallyCopy = L('正在读取待办来源，尚未得出数量。', 'Reading pending sources; the count is not available yet.');
+      else if (hasSnapshot && sections.length === 0) tallyCopy = L('没有收到来源分组，待办数未知；不能当作 0。', 'No source sections were returned; the pending count is unknown and is not zero.');
       else if (total !== null) tallyCopy = total === 0
         ? L('读取请求均成功，没有失败来源；当前没有待处理项。', 'All read requests succeeded with no failed source; there are no pending items.')
         : L('读取请求均成功，没有失败来源。每项都在原页面处理。', 'All read requests succeeded with no failed source. Each item is handled on its original page.');
@@ -1185,7 +1208,17 @@
         metaLines.push({ key: 'legacy', icon: 'archive', text: L(`旧资料分区 ${legacyClaims.length} 条（不计入待办）`, `Legacy section: ${legacyClaims.length} entry(ies) (not counted)`) });
         if (unknownSources.length) metaLines.push({ key: 'unknown', icon: 'alert', text: L(`${unknownSources.length} 个来源未知`, `${unknownSources.length} source(s) unknown`) });
       }
-      const showEmpty = hasSnapshot && errors.length === 0 && total === 0;
+      const zeroHealthy = hasSnapshot && errors.length === 0 && total === 0 && sections.length > 0
+        && sections.every((section) => section && section.state === 'ok');
+      const zeroSources = sections.filter((section) => section && section.state === 'ok' && section.count === 0);
+      const activeSources = sections.filter((section) => !(section && section.state === 'ok' && section.count === 0));
+      const sourceToggleLabel = sourcesOpen
+        ? L(`收起来源（${sections.length}）`, `Hide sources (${sections.length})`)
+        : L(`查看来源（${sections.length}）`, `View sources (${sections.length})`);
+      const sourceToggleIcon = sourcesOpen ? 'chevron-down' : 'chevron-right';
+      const zeroSourceToggleLabel = zeroSourcesOpen
+        ? L(`收起 ${zeroSources.length} 个 0 项来源`, `Hide ${zeroSources.length} zero-item source${zeroSources.length === 1 ? '' : 's'}`)
+        : L(`另有 ${zeroSources.length} 个来源为 0 项`, `${zeroSources.length} more source${zeroSources.length === 1 ? '' : 's'} with 0 items`);
       const itemSections = hasSnapshot ? sections.filter((section) => section && Array.isArray(section.items) && section.items.length > 0) : [];
       const legacyErrorText = legacyErrors.map((error) => `${Sh51PendingSourceLabel(error.source, lang)}${error.code ? ` (${error.code})` : ''}`).join(' · ');
       return h('div', { className: 'sh51-page sh51-approvals-page', 'aria-labelledby': titleId, 'aria-busy': initialLoading ? 'true' : undefined },
@@ -1206,19 +1239,32 @@
           h('p', { className: 'sh51-body-copy' }, L('只在原页面处理：本页只读汇总，不执行同意或拒绝，也不记录通用申请、不做批量审批；同意请求不等于已经执行。', 'Handled only on the original pages: this page is a read-only summary. It does not approve or reject, keeps no generic request log and does no batch approval; a request is never treated as executed.'))),
         retryError ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
           h('span', null, L('刷新请求失败：', 'Refresh request failed: ') + retryError)) : null,
-        h('section', { className: 'sh51-approvals-tally', role: 'status', 'aria-live': 'polite' },
-          h('div', null,
-            h('p', { className: 'sh51-approvals-tally-label' }, L('待处理项', 'Pending items')),
-            initialLoading
-              ? h('div', { className: 'sh51-skeleton sh51-approvals-sk-number', 'aria-hidden': 'true' })
-              : (total === null
-                ? h('p', { className: 'sh51-approvals-tally-unknown' }, pendingReady ? '?' : '—')
-                : h('p', { className: 'sh51-approvals-tally-number' }, String(total))),
-            h('p', { className: 'sh51-approvals-tally-copy' }, tallyCopy),
-            currentName ? h('p', { className: 'sh51-approvals-tally-copy' }, L(`当前查看：${currentName}`, `Currently viewing: ${currentName}`)) : null),
-          h('div', { className: 'sh51-approvals-tally-meta' },
-            ...metaLines.map((line) => h('p', { className: 'sh51-approvals-meta-line', key: line.key },
-              h(Sh51Icon, { name: line.icon, size: 12 }), h('span', null, line.text))))),
+        zeroHealthy
+          ? h('section', { id: 'sh51-approvals-zero', className: 'sh51-approvals-zero' },
+            h('span', { className: 'sh51-approvals-zero-icon', 'aria-hidden': 'true' }, h(Sh51Icon, { name: 'check', size: 19 })),
+            h('div', { className: 'sh51-approvals-zero-main', role: 'status', 'aria-live': 'polite' },
+              h('div', { className: 'sh51-approvals-zero-head' },
+                h('h2', { className: 'sh51-approvals-zero-title' }, L('没有待处理的请求', 'No pending requests')),
+                h(Sh51Badge, { tone: 'ok', icon: 'check' }, L('0 项', '0 items'))),
+              h('p', { className: 'sh51-approvals-zero-copy' }, L('所有来源读取正常。旧资料认领单独列在下方；本页不执行任何决定。', 'All sources were read successfully. Legacy claims are listed separately below; this page takes no action.'))),
+            h(Sh51Button, {
+              id: 'sh51-approvals-sources-toggle', variant: 'secondary', size: 'sm', icon: sourceToggleIcon,
+              'aria-expanded': sourcesOpen, 'aria-controls': 'sh51-approvals-sources-panel',
+              onClick: () => setSourcesOpen((value) => !value),
+            }, sourceToggleLabel))
+          : h('section', { className: 'sh51-approvals-tally', role: 'status', 'aria-live': 'polite' },
+            h('div', null,
+              h('p', { className: 'sh51-approvals-tally-label' }, L('待处理项', 'Pending items')),
+              initialLoading
+                ? h('div', { className: 'sh51-skeleton sh51-approvals-sk-number', 'aria-hidden': 'true' })
+                : ((hasSnapshot && sections.length === 0) || total === null
+                  ? h('p', { className: 'sh51-approvals-tally-unknown' }, pendingReady ? '?' : '—')
+                  : h('p', { className: 'sh51-approvals-tally-number' }, String(total))),
+              h('p', { className: 'sh51-approvals-tally-copy' }, tallyCopy),
+              currentName ? h('p', { className: 'sh51-approvals-tally-copy' }, L(`当前查看：${currentName}`, `Currently viewing: ${currentName}`)) : null),
+            h('div', { className: 'sh51-approvals-tally-meta' },
+              ...metaLines.map((line) => h('p', { className: 'sh51-approvals-meta-line', key: line.key },
+                h(Sh51Icon, { name: line.icon, size: 12 }), h('span', null, line.text))))),
         !pendingReady ? h(Sh51Note, { tone: 'error', icon: 'alert', role: 'alert', className: 'sh51-approvals-alert' },
           h('div', null,
             h('p', { className: 'sh51-approvals-alert-title' }, L('待办数据尚未接入', 'Pending data is not wired')),
@@ -1241,23 +1287,6 @@
             h('div', { className: 'sh51-row', style: { marginTop: '8px' } },
               h(Sh51Button, { variant: 'secondary', size: 'sm', icon: 'refresh', disabled: refreshing || !canRefresh, onClick: () => { void requestReload(); } }, refreshing ? L('读取中…', 'Reading…') : L('重试读取', 'Retry'))))) : null,
         hasSnapshot ? h(React.Fragment, null,
-          sections.length > 0 ? h(React.Fragment, null,
-            h(Sh51SectionHead, {
-              title: L('来源状态', 'Source status'),
-              sub: L('五个待办来源逐一读取；失败只影响该来源，并在上方与来源卡中标记为未知。', 'The five pending sources are read one by one; a failure affects only that source and is marked unknown above and on its card.'),
-            }),
-            h('div', { className: 'sh51-approvals-source-grid' },
-              ...sections.map((section) => h(Sh51ApprovalsSourceCard, {
-                key: section.id || section.source, section, lang, onOpenLegacy,
-              })))) : h(Sh51Note, { tone: 'warn', icon: 'alert' },
-            h('span', null, L('没有收到来源分组；无法确认待办状态。', 'No source section was returned; the pending state cannot be confirmed.'))),
-          showEmpty ? h('div', { className: 'sh51-approvals-empty-wrap' },
-            h(Sh51Empty, {
-              icon: 'wishes',
-              title: L('没有待处理的请求', 'No pending requests'),
-              copy: L('只汇总可持久、可核实的来源。临时分析、人设许愿、总览一句话许愿和动态心跳方案不算待办；旧资料认领在下方单列。', 'Only durable, verifiable sources are aggregated. Temporary analysis, persona wishes, one-line overview wishes and dynamic heartbeat plans are not pending items; legacy claims are listed separately below.'),
-            })) : null,
-          !showEmpty && errors.length > 0 && itemSections.length === 0 ? h('p', { className: 'sh51-approvals-footer' }, L('由于有来源未读取，当前不能确认没有待办；请查看上方错误并重试。', 'Some sources were not read, so this page cannot confirm there is nothing pending; review the errors above and retry.')) : null,
           itemSections.map((section) => {
             const safe = String(section.source || section.id || 'section').replace(/[^a-zA-Z0-9_-]+/g, '-');
             const headingId = `${titleId}-${safe}`;
@@ -1269,6 +1298,41 @@
               h('ul', { className: 'sh51-approvals-items' },
                 ...section.items.map((item) => h(Sh51ApprovalsItemCard, { key: item.key || item.id, item, lang, onOpenLegacy }))));
           }),
+          !zeroHealthy && errors.length > 0 && itemSections.length === 0 ? h('p', { className: 'sh51-approvals-footer' }, L('由于有来源未读取，当前不能确认没有待办；请查看上方错误并重试。', 'Some sources were not read, so this page cannot confirm there is nothing pending; review the errors above and retry.')) : null,
+          sections.length > 0 ? h(React.Fragment, null,
+            !zeroHealthy ? h('div', { className: 'sh51-approvals-sources-bar' },
+              h(Sh51Button, {
+                id: 'sh51-approvals-sources-toggle', variant: 'secondary', size: 'sm', icon: sourceToggleIcon,
+                'aria-expanded': sourcesOpen, 'aria-controls': 'sh51-approvals-sources-panel',
+                onClick: () => setSourcesOpen((value) => !value),
+              }, sourceToggleLabel)) : null,
+            h('div', {
+              id: 'sh51-approvals-sources-panel', className: 'sh51-approvals-sources-panel', hidden: !sourcesOpen,
+              role: 'region', 'aria-label': L('来源状态', 'Source status'),
+            },
+              h(Sh51SectionHead, {
+                title: L('来源状态', 'Source status'),
+                sub: zeroHealthy
+                  ? L('五个待办来源逐一读取，全部为 0 项。', 'The five pending sources were read one by one; all returned zero items.')
+                  : L('五个待办来源逐一读取；失败只影响该来源并标为未知；零计数来源在下方收起。', 'The five pending sources are read one by one; a failure affects only that source and is marked unknown; zero-count sources are collapsed below.'),
+              }),
+              zeroHealthy
+                ? h(Sh51ApprovalsSourceGrid, { sections, lang, onOpenLegacy })
+                : h(React.Fragment, null,
+                  activeSources.length > 0
+                    ? h(Sh51ApprovalsSourceGrid, { sections: activeSources, lang, onOpenLegacy })
+                    : h('p', { className: 'sh51-approvals-source-copy' }, L('待办来源均报告 0 项；未知来源见上方。', 'All pending sources report 0 items; unknown sources are listed above.')),
+                  zeroSources.length > 0 ? h('div', { className: 'sh51-approvals-zero-sources' },
+                    h(Sh51Button, {
+                      id: 'sh51-approvals-zero-sources-toggle', variant: 'quiet', size: 'sm', icon: zeroSourcesOpen ? 'chevron-down' : 'chevron-right',
+                      'aria-expanded': zeroSourcesOpen, 'aria-controls': 'sh51-approvals-zero-sources-panel',
+                      onClick: () => setZeroSourcesOpen((value) => !value),
+                    }, zeroSourceToggleLabel),
+                    h('div', {
+                      id: 'sh51-approvals-zero-sources-panel', className: 'sh51-approvals-zero-sources-panel', hidden: !zeroSourcesOpen,
+                      role: 'group', 'aria-label': L('零计数来源', 'Zero-count sources'),
+                    }, h(Sh51ApprovalsSourceGrid, { sections: zeroSources, lang, onOpenLegacy }))) : null))) : h(Sh51Note, { tone: 'warn', icon: 'alert' },
+            h('span', null, L('没有收到来源分组；无法确认待办状态。', 'No source section was returned; the pending state cannot be confirmed.'))),
           h('section', { className: 'sh51-approvals-group', 'aria-labelledby': `${titleId}-legacy` },
             h(Sh51SectionHead, {
               title: L('旧资料认领', 'Legacy data claims'),

@@ -32,7 +32,30 @@
 .sh51-quiet-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--sh51-border)}
 .sh51-quiet-readmeta{flex:1 1 160px;min-width:0;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);overflow-wrap:anywhere}
 .sh51-quiet-foot .sh51-btn{flex:none}
-@media (max-width:560px){.sh51-quiet-grid{gap:10px}.sh51-quiet-card{padding:13px 13px 11px 14px;border-radius:14px}.sh51-quiet-fact{grid-template-columns:56px minmax(0,1fr);gap:6px}.sh51-quiet-title{font-size:13.5px}}
+.sh51-quiet-headline{margin:0;font-size:13px;line-height:1.55;font-weight:650;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-quiet-impact{margin:0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-quiet-impact-label{font-weight:700;color:var(--sh51-text)}
+.sh51-quiet-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;line-height:1.55;color:var(--sh51-muted)}
+.sh51-quiet-meta span{overflow-wrap:anywhere}
+.sh51-quiet-next{display:flex;flex-direction:column;gap:3px;border:1px solid color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 24%,var(--sh51-border));background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 5%,var(--sh51-surface));border-radius:11px;padding:8px 10px}
+.sh51-quiet-next-label{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--sh51-muted)}
+.sh51-quiet-details{border-top:1px solid var(--sh51-border);padding-top:7px}
+.sh51-quiet-details summary{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer;font-size:10.5px;line-height:1.5;color:var(--sh51-muted);border-radius:6px;outline:none}
+.sh51-quiet-details summary .sh51-quiet-readmeta{flex:0 1 auto;margin-left:auto;text-align:right}
+.sh51-quiet-details summary:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:2px}
+.sh51-quiet-details-body{display:flex;flex-direction:column;gap:7px;margin-top:7px}
+.sh51-quiet-details-body .sh51-quiet-fact{border-top:1px dashed color-mix(in srgb,var(--sh51-border) 80%,transparent);padding-top:6px}
+.sh51-quiet-details-body .sh51-quiet-fact:first-child{border-top:0;padding-top:0}
+.sh51-quiet-card--active{background:color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 4%,var(--sh51-surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sh51-quiet-accent,var(--sh51-brand)) 16%,transparent),0 1px 2px rgba(35,55,100,.025)}
+.sh51-quiet-card--compact{padding:12px 13px 10px 15px;gap:8px;border-radius:14px}
+.sh51-quiet-card--compact .sh51-quiet-mark{width:30px;height:30px;border-radius:10px}
+.sh51-quiet-card--compact .sh51-quiet-title{font-size:13px}
+.sh51-quiet-card--compact .sh51-quiet-headline{font-size:12px}
+.sh51-quiet-grid--active{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
+.sh51-quiet-group{margin-bottom:4px}
+.sh51-quiet-group .sh51-quiet-grid{margin-bottom:6px}
+.sh51-quiet-card .sh51-quiet-foot{justify-content:flex-end}
+@media (max-width:560px){.sh51-quiet-grid{gap:10px}.sh51-quiet-card{padding:13px 13px 11px 14px;border-radius:14px}.sh51-quiet-card--compact{padding:11px 12px 9px 13px}.sh51-quiet-fact{grid-template-columns:56px minmax(0,1fr);gap:6px}.sh51-quiet-title{font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){.sh51-quiet-card,.sh51-quiet-summary{animation:none;transition:none}}
 `;
     function Sh51QuietL(lang, zh, en) { return lang === 'zh' ? zh : en; }
@@ -148,13 +171,31 @@
       if (kind === 'override') return Sh51QuietL(lang, '覆盖为另一时段', 'Override with another window');
       return Sh51QuietText(kind) || Sh51QuietL(lang, '未知', 'unknown');
     }
+    function Sh51QuietClockMinutes(value) {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(Sh51QuietText(value));
+      if (!match) return null;
+      return Number(match[1]) * 60 + Number(match[2]);
+    }
+    function Sh51QuietSleepWindowText(sleepAt, wakeAt, lang) {
+      const start = Sh51QuietText(sleepAt) || '—';
+      const end = Sh51QuietText(wakeAt) || '—';
+      const startMinutes = Sh51QuietClockMinutes(sleepAt);
+      const endMinutes = Sh51QuietClockMinutes(wakeAt);
+      const crosses = startMinutes !== null && endMinutes !== null && startMinutes > endMinutes;
+      return `${start}–${end}${crosses ? Sh51QuietL(lang, '（跨午夜）', ' (crosses midnight)') : ''}`;
+    }
     function Sh51QuietWindowsText(windows, lang) {
       const list = Array.isArray(windows) ? windows.filter((item) => item && (item.start || item.end)) : [];
       if (!list.length) return '';
       return list.map((item) => {
         const start = Sh51QuietText(item.start) || '—';
         const end = Sh51QuietText(item.end) || '—';
-        return `${start}–${end}${start === end ? Sh51QuietL(lang, '（全天）', ' (all day)') : ''}`;
+        const startMinutes = Sh51QuietClockMinutes(item.start);
+        const endMinutes = Sh51QuietClockMinutes(item.end);
+        const same = startMinutes !== null && endMinutes !== null ? startMinutes === endMinutes : start === end;
+        const crosses = !same && startMinutes !== null && endMinutes !== null && startMinutes > endMinutes;
+        const suffix = same ? Sh51QuietL(lang, '（全天）', ' (all day)') : crosses ? Sh51QuietL(lang, '（跨午夜）', ' (crosses midnight)') : '';
+        return `${start}–${end}${suffix}`;
       }).join(Sh51QuietL(lang, '，', ', '));
     }
     function Sh51QuietPolicyLines(quiet, lang) {
@@ -192,6 +233,11 @@
       const routineMissing = routineStatus === 'missing';
       const routineKnown = Boolean(routineValid || routineMissing);
       const hbPresent = Boolean(hb && typeof hb === 'object' && typeof hb.phase === 'string');
+      const dynamic = hbPresent && hb.dynamic && typeof hb.dynamic === 'object' ? hb.dynamic : null;
+      const activePlan = dynamic?.activePlan && typeof dynamic.activePlan === 'object' ? dynamic.activePlan : null;
+      const savedPlan = dynamic?.plan && typeof dynamic.plan === 'object' ? dynamic.plan : null;
+      const activePauseKnown = Boolean(activePlan && typeof activePlan.pauseDuringSleep === 'boolean');
+      const activePauseOn = activePauseKnown && activePlan.pauseDuringSleep === true;
       if (routine && (routineStatus === 'invalid' || routineStatus === 'unreadable')) {
         issues.push({ tone: 'warn', text: L(`A 作息不可读：status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`, `A routine unreadable: status=${routineStatus}${routine?.code ? ` · ${routine.code}` : ''}`) });
       } else if (!routine && data) {
@@ -201,7 +247,7 @@
 
       if (routineValid) {
         const config = routine.config;
-        statusLines.push(L(`A 作息：睡眠窗 ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'}（${config.timeZone ?? '时区未提供'}）`, `A routine: sleep window ${config.sleepAt ?? '—'}–${config.wakeAt ?? '—'} (${config.timeZone ?? 'time zone not provided'})`));
+        statusLines.push(L(`A 作息：睡眠窗 ${Sh51QuietSleepWindowText(config.sleepAt, config.wakeAt, lang)}（${config.timeZone ?? '时区未提供'}）`, `A routine: sleep window ${Sh51QuietSleepWindowText(config.sleepAt, config.wakeAt, lang)} (${config.timeZone ?? 'time zone not provided'})`));
         const overrides = Array.isArray(config.overrides) ? config.overrides.length : 0;
         if (overrides > 0) statusLines.push(L(`按日期覆盖：已保存 ${overrides} 条（来源只读）`, `Date overrides saved: ${overrides} (read-only from source)`));
       } else if (routineMissing) {
@@ -216,9 +262,6 @@
         const reasonText = hb.reason ? ` (${hb.reason})` : '';
         const modeText = hb.mode === 'dynamic' ? L('动态方案', 'dynamic plan') : hb.mode === 'fixed' ? L('固定周期', 'fixed interval') : L('未提供', 'not provided');
         statusLines.push(L(`心跳阶段：${phaseText}${reasonText}；模式：${modeText}`, `Heartbeat phase: ${phaseText}${reasonText}; mode: ${modeText}`));
-        const dynamic = hb.dynamic && typeof hb.dynamic === 'object' ? hb.dynamic : null;
-        const activePlan = dynamic?.activePlan && typeof dynamic.activePlan === 'object' ? dynamic.activePlan : null;
-        const savedPlan = dynamic?.plan && typeof dynamic.plan === 'object' ? dynamic.plan : null;
         if (hb.mode === 'dynamic') {
           if (activePlan && typeof activePlan.pauseDuringSleep === 'boolean') {
             statusLines.push(L(`动态心跳睡眠暂停（当前运行方案）：${activePlan.pauseDuringSleep ? '开启（睡眠窗内顺延）' : '关闭'}`, `Dynamic heartbeat sleep pause (running plan): ${activePlan.pauseDuringSleep ? 'on (deferred inside the sleep window)' : 'off'}`));
@@ -247,9 +290,31 @@
       if (!routine && !hbPresent) { readTone = 'unread'; stateKnown = false; badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }; }
       else {
         stateKnown = Boolean(routineKnown && hbPresent);
+        if (stateKnown && hbPresent && hb.phase === 'active' && !['dynamic', 'fixed'].includes(hb.mode)) stateKnown = false;
+        if (stateKnown && hbPresent && hb.mode === 'dynamic' && hb.phase === 'active' && !activePauseKnown) stateKnown = false;
         readTone = stateKnown ? 'ok' : 'partial';
         badge = hbPresent ? Sh51QuietPhaseBadge(hb.phase, lang) : { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
       }
+      const activeNow = stateKnown && routineValid && hbPresent && hb.phase === 'active' && hb.mode === 'dynamic' && activePauseOn;
+      const group = stateKnown ? (activeNow ? 'active' : 'inactive') : 'unknown';
+      if (group === 'active') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'moon' };
+      else if (group === 'inactive') {
+        if (routineMissing) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
+        else if (hbPresent && hb.phase !== 'active') badge = Sh51QuietPhaseBadge(hb.phase, lang);
+        else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) badge = { label: L('未开启睡眠暂停', 'Sleep pause off'), tone: 'outline', icon: 'moon' };
+        else if (hbPresent && hb.mode === 'fixed') badge = { label: L('固定周期', 'Fixed interval'), tone: 'outline', icon: 'clock' };
+        else badge = { label: L('未生效', 'Not active'), tone: 'outline', icon: 'clock' };
+      } else badge = readTone === 'unread'
+        ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' }
+        : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' };
+      let headline;
+      if (activeNow) headline = L(`睡眠窗 ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}；动态心跳运行中，睡眠窗内顺延`, `Sleep window ${Sh51QuietSleepWindowText(routine.config.sleepAt, routine.config.wakeAt, lang)}; dynamic heartbeat is running and defers inside the sleep window`);
+      else if (!stateKnown) headline = L('睡眠窗或动态心跳的当前状态未完整读取', 'The current sleep window or dynamic heartbeat state was not fully read');
+      else if (routineMissing) headline = L('A 作息未配置；没有可用的睡眠窗', 'A routine is not configured; no sleep window is available');
+      else if (hbPresent && hb.phase !== 'active') headline = L(`心跳${Sh51QuietPhaseLabel(hb.phase, lang)}；睡眠窗动态顺延未运行`, `Heartbeat ${Sh51QuietPhaseLabel(hb.phase, lang)}; the dynamic sleep-window deferral is not running`);
+      else if (hbPresent && hb.mode === 'dynamic' && activePauseKnown && activePlan.pauseDuringSleep === false) headline = L('动态心跳运行中；睡眠窗内不暂停（pauseDuringSleep=false）', 'Dynamic heartbeat is running; no sleep-window pause (pauseDuringSleep=false)');
+      else if (hbPresent && hb.mode === 'fixed') headline = L('当前为固定周期心跳；不使用动态睡眠暂停', 'The heartbeat uses a fixed interval; no dynamic sleep pause');
+      else headline = L('A 作息睡眠窗动态顺延未生效', 'The A routine sleep-window dynamic deferral is not active');
 
       if (routineValid) {
         const forecast = routine.forecast;
@@ -276,7 +341,12 @@
 
       return {
         id: 'routine', module: 'A', accent: '#e5577e', icon: 'activity', legacyId: 'routine',
+        group,
         title: L('睡眠窗内的动态心跳', 'Dynamic heartbeat inside the sleep window'),
+        headline,
+        impact: L('仅影响 A 动态心跳（睡眠窗内顺延到醒来）；固定周期、一次性调整、A3 交付门不由此项推算。', 'Only affects the A dynamic heartbeat (deferred to waking inside the sleep window); fixed intervals, one-shot adjustments and the A3 delivery gate are not inferred here.'),
+        sourceShort: L('A 作息与心跳', 'A routine & heartbeat'),
+        scopeShort: L('A 作息：全安装；心跳：绑定会话', 'A routine: installation-wide; heartbeat: bound to a session'),
         sourceName: L('A 作息与心跳 · a-routine.json / heartbeatRuntime', 'A routine & heartbeat · a-routine.json / heartbeatRuntime'),
         description: L('A 作息睡眠窗与动态心跳的 pauseDuringSleep。动态方案在睡眠窗内顺延到醒来；固定周期、一次性调整与交付门不在这里推算。', 'A routine sleep window and the dynamic heartbeat pauseDuringSleep flag. A dynamic plan defers to waking; fixed intervals, one-shot adjustments and delivery gates are not inferred here.'),
         scope: L(`A 作息：全安装；心跳：${hbPresent ? (hb.sessionId ? `绑定会话 #${Sh51QuietShort(hb.sessionId)}` : '未绑定会话（来源未返回）') : '未读取'}`, `A routine: installation-wide; heartbeat: ${hbPresent ? (hb.sessionId ? `bound to session #${Sh51QuietShort(hb.sessionId)}` : 'no bound session (source did not return one)') : 'not read'}`),
@@ -336,9 +406,19 @@
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('今晚不记梦：未读取（不推断为关闭）。', 'No-dream-tonight: not read (not treated as off).'));
       }
+      const group = loading ? 'unknown' : known ? (tonight.suppressionActive === true ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`今晚不记梦：已开启${tonight?.nightDate ? `（${tonight.nightDate}）` : ''}`, `No-dream-tonight: on${tonight?.nightDate ? ` (${tonight.nightDate})` : ''}`)
+        : group === 'inactive' ? L('今晚不记梦：未开启', 'No-dream-tonight: not enabled')
+          : readTone === 'loading' ? L('今晚不记梦：读取中…', 'No-dream-tonight: reading…') : L('今晚不记梦：未知', 'No-dream-tonight: unknown');
       return {
         id: 'sleep', module: 'B', accent: '#7763d8', icon: 'moon', legacyId: 'sleep',
+        group,
         title: L('今晚不记梦', 'No dreams tonight'),
+        headline,
+        impact: L('仅阻止当晚自动 life 模拟梦；不影响手动睡眠记录、A 心跳、G/GContact 或用户发言。', 'Only suppresses automatic life-simulated dreams for that night; it does not affect manual sleep records, A heartbeat, G/GContact or user messages.'),
+        sourceShort: L('B 睡眠与梦境', 'B sleep & dreams'),
+        scopeShort: L('工作区（每 workspace 一份）', 'Workspace (one per workspace)'),
         sourceName: L('B 睡眠与梦境 · sleepSummary / sleep.view', 'B sleep & dreams · sleepSummary / sleep.view'),
         description: L('今晚不记梦只阻止当晚自动 life 模拟梦；睡眠记录是手动记录，A 作息只作计划参考，不代表正在睡觉。', 'No-dream-tonight only suppresses automatic life-simulated dreams for that night. Sleep sessions are recorded manually; the A routine is only a plan reference, not evidence of sleeping.'),
         scope: L(`工作区（每 workspace 一份）；今晚抑制按夜晚日期与时区${ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`, `Workspace (one per workspace); tonight’s suppression follows the night date and time zone${ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)}` : ''}`),
@@ -392,7 +472,7 @@
         if (phase === 'active') {
           if (!policy) badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
           else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('生效中', 'Active')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: `${L('已启用', 'Enabled')} · ${Sh51QuietModeLabel(quiet.mode, lang)}`, tone: 'brand', icon: 'chat' };
           else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else badge = Sh51QuietPhaseBadge(phase, lang);
         if (view.ownerRequired) badge = { label: L('归属不一致', 'Owner mismatch'), tone: 'warn', icon: 'alert' };
@@ -419,15 +499,40 @@
           statusLines.push(L(`命中静默/限额时：${defer}（policy.defer）`, `When quiet/limit applies: ${defer} (policy.defer)`));
         }
         if (phase === 'active' && Number.isFinite(view.nextEvaluationAtUtcMs)) {
-          nextLines.push(L(`下一次可提醒评估（来源返回；不是静默边界）：${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`, `Next eligible-reminder evaluation (source; not a quiet boundary): ${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`));
-          nextLines.push(L('静默边界：来源未返回（以原设置为准）', 'Quiet boundary: not returned by the source (the original setting applies)'));
-        } else {
-          nextLines.push(Sh51QuietNextFallback(lang));
+          statusLines.push(L(`下一次可提醒评估（来源返回；不是静默边界）：${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`, `Next eligible-reminder evaluation (source; not a quiet boundary): ${Sh51QuietMoment(view.nextEvaluationAtUtcMs, lang, policy?.timeZone)}`));
         }
+        nextLines.push(Sh51QuietNextFallback(lang));
       }
+      const finalPolicy = view?.policy && typeof view.policy === 'object' ? view.policy : null;
+      const finalQuiet = finalPolicy?.quiet && typeof finalPolicy.quiet === 'object' ? finalPolicy.quiet : null;
+      const finalPhase = view?.phase;
+      let group = 'unknown';
+      let headline;
+      if (loading) headline = L('G 静默：读取中…', 'G quiet: reading…');
+      else if (!view) headline = readTone === 'failed' ? L('G 静默：读取失败', 'G quiet: read failed') : L('G 静默：未读取', 'G quiet: not read');
+      else if (!view.ownerRequired && finalPhase === 'active' && finalPolicy && finalQuiet && typeof finalQuiet.mode === 'string' && finalQuiet.mode !== 'none') {
+        group = 'active';
+        const windows = Sh51QuietWindowsText(finalQuiet.windows, lang);
+        headline = L(`静默模式：${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(finalQuiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+      } else if (!view.ownerRequired && finalPhase && finalPhase !== 'active' && ['paused', 'off', 'stopped', 'stop-pending'].includes(finalPhase)) {
+        group = 'inactive';
+        headline = L(`G ${Sh51QuietPhaseLabel(finalPhase, lang)}；静默规则未运行`, `G ${Sh51QuietPhaseLabel(finalPhase, lang)}; the quiet rule is not running`);
+      } else if (!view.ownerRequired && finalPhase === 'active' && finalPolicy && finalQuiet && finalQuiet.mode === 'none') {
+        group = 'inactive';
+        headline = L('G 已启用，但未设静默（mode=none）', 'G is active, but quiet is none (mode=none)');
+      } else if (view.ownerRequired) headline = L('归属不一致；G 策略未读取', 'Owner mismatch; the G policy was not read');
+      else headline = L('G 静默：状态未完整读取', 'G quiet: state was not fully read');
+      if (group === 'unknown' && !loading && readTone === 'ok') readTone = 'partial';
+      if (group === 'inactive' && finalPhase === 'active' && finalQuiet && finalQuiet.mode === 'none') badge = { label: L('未设静默', 'Quiet none'), tone: 'outline', icon: 'chat' };
+      else if (group === 'unknown' && !view?.ownerRequired && !loading) badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
       return {
         id: 'g', module: 'G', accent: '#4b73df', icon: 'chat', legacyId: 'g',
+        group,
         title: L('主动沟通静默（G 本地提醒）', 'Proactive quiet (G local reminders)'),
+        headline,
+        impact: L('仅影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言；与 GContact 独立。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages; independent of GContact.'),
+        sourceShort: L('G 主动沟通', 'G proactive communication'),
+        scopeShort: view?.scope ? L(`工作区 × 会话 × 受众 ${view.scope.contextAudience || '未提供'}`, `Workspace × session × audience ${view.scope.contextAudience || 'not provided'}`) : L('会话级（scope 未返回）', 'Session-level (scope not returned)'),
         sourceName: L('G 主动沟通 · gProactive / g.view', 'G proactive communication · gProactive / g.view'),
         description: L('只影响旧版 G 的本地提醒候选与投递；不约束 A 心跳、自主生活、F 日记或你的发言。G 与 GContact 是两套独立策略，默认关闭。', 'Only affects legacy G local reminder candidates and delivery; it does not constrain A heartbeat, autonomous life, F diary or your messages. G and GContact are two independent policies, off by default.'),
         scope: view?.scope ? L(`工作区 × 会话 × 受众 ${view.scope.contextAudience || '未提供'}（G 与 GContact 各自独立）`, `Workspace × session × audience ${view.scope.contextAudience || 'not provided'} (G and GContact are independent)`) : L('会话级（来源未返回 scope）', 'Session-level (source did not return scope)'),
@@ -499,7 +604,7 @@
         else if (phase === 'active') {
           if (quietNow?.active === true) badge = { label: L('静默中', 'In quiet hours'), tone: 'brand', icon: 'moon' };
           else if (quiet && quiet.mode === 'none') badge = { label: L('生效中（未设静默）', 'Active (quiet none)'), tone: 'brand', icon: 'chat' };
-          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('生效中', 'Active'), tone: 'brand', icon: 'chat' };
+          else if (quiet && typeof quiet.mode === 'string') badge = { label: L('已启用', 'Enabled'), tone: 'brand', icon: 'chat' };
           else badge = { label: L('生效中（静默未读取）', 'Active (quiet not read)'), tone: 'warn', icon: 'chat' };
         } else if (phase === 'off' && configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
         else badge = Sh51QuietPhaseBadge(phase, lang);
@@ -545,12 +650,57 @@
       }
       const scope = status?.scope || view?.scope || view?.policy?.target || null;
       const audience = scope?.contextAudience;
+      const phaseKnownForGroup = Boolean(phase);
+      const modeKnownForGroup = Boolean(quiet && typeof quiet.mode === 'string');
+      let group = 'unknown';
+      let headline;
+      if (loading && !anyData) headline = L('GContact 静默：读取中…', 'GContact quiet: reading…');
+      else if (!anyData) headline = readTone === 'failed' ? L('GContact 静默：读取失败', 'GContact quiet: read failed') : L('GContact 静默：未读取', 'GContact quiet: not read');
+      else if (ownerBlocked) headline = L('归属不一致；GContact 策略未读取', 'Owner mismatch; the GContact policy was not read');
+      else {
+        const knownActive = phase === 'active' && (Boolean(temporaryPause) || quietNow?.active === true || (modeKnownForGroup && quiet.mode !== 'none'));
+        const knownInactive = configured === false
+          || (phaseKnownForGroup && phase !== 'active')
+          || (phase === 'active' && modeKnownForGroup && quiet.mode === 'none' && !temporaryPause && quietNow?.active !== true);
+        if (knownActive) {
+          group = 'active';
+          if (temporaryPause) {
+            const until = temporaryPause.untilLocal
+              ? `${temporaryPause.untilLocal}${temporaryPause.timeZone ? ` (${temporaryPause.timeZone})` : ''}`
+              : Sh51QuietMoment(temporaryPause.untilUtcMs, lang, pauseZone);
+            headline = L(`临时暂停至 ${until || '时间未提供'}`, `Temporarily paused until ${until || 'time not provided'}`);
+          } else if (quietNow?.active === true) {
+            headline = L(`当前处于静默时段${quiet?.mode ? `（${Sh51QuietModeLabel(quiet.mode, lang)}）` : ''}`, `Quiet hours are active now${quiet?.mode ? ` (${Sh51QuietModeLabel(quiet.mode, lang)})` : ''}`);
+          } else {
+            const windows = Sh51QuietWindowsText(quiet?.windows, lang);
+            headline = L(`静默模式：${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `；时段 ${windows}` : ''}`, `Quiet mode: ${Sh51QuietModeLabel(quiet.mode, lang)}${windows ? `; windows ${windows}` : ''}`);
+          }
+        } else if (knownInactive) {
+          group = 'inactive';
+          if (configured === false) headline = L('GContact 尚未配置', 'GContact is not configured');
+          else if (phaseKnownForGroup && phase !== 'active') headline = L(`GContact ${Sh51QuietPhaseLabel(phase, lang)}；静默未运行`, `GContact ${Sh51QuietPhaseLabel(phase, lang)}; quiet is not running`);
+          else headline = L('GContact 已启用，但未设静默', 'GContact is active, but quiet is none');
+        } else headline = L('GContact 静默：状态未完整读取', 'GContact quiet: state was not fully read');
+      }
+      if (group === 'inactive') {
+        if (configured === false) badge = { label: L('未配置', 'Not configured'), tone: 'outline', icon: 'clock' };
+        else if (phaseKnownForGroup && phase !== 'active') badge = Sh51QuietPhaseBadge(phase, lang);
+        else if (phase === 'active' && quiet && quiet.mode === 'none') badge = { label: L('未设静默', 'Quiet none'), tone: 'outline', icon: 'chat' };
+      } else if (group === 'unknown' && !ownerBlocked) {
+        if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+        else badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
+      }
       const rpcUsed = [];
       if (statusEntry && statusEntry.status === 'ok') rpcUsed.push({ label: 'gContact.status', at: statusEntry.at });
       if (viewEntry && viewEntry.status === 'ok') rpcUsed.push({ label: 'gContact.view', at: viewEntry.at });
       return {
         id: 'gcontact', module: 'GContact', accent: '#2f8fbf', icon: 'chat', legacyId: 'g',
+        group,
         title: L('主动联系静默（GContact 扩展）', 'Proactive contact quiet (GContact extension)'),
+        headline,
+        impact: L('仅影响 GContact 主动联系（临时暂停、静默时段与频率）；不影响旧 G、A 心跳、自主生活或用户发言。', 'Only affects GContact proactive contact (temporary pause, quiet windows and frequency); it does not affect legacy G, A heartbeat, autonomous life or user messages.'),
+        sourceShort: L('GContact 联系通道', 'GContact channel'),
+        scopeShort: L(`工作区 × 会话 × 受众 ${audience || '未提供'}（独立于旧 G）`, `Workspace × session × audience ${audience || 'not provided'} (independent of legacy G)`),
         sourceName: L('G 联系通道 · gContactStatus / gContact.view（只读）', 'G contact channel · gContactStatus / gContact.view (read-only)'),
         description: L('GContact 是独立于旧版 G 的主动联系授权：检查临时暂停、静默时段与例外、频率等。仅影响主动联系，不影响 A 心跳、自主生活或用户发言；默认关闭，默认时区 UTC。', 'GContact is a proactive-contact authorization separate from legacy G: it checks temporary pauses, quiet windows and exceptions, frequency and more. It only affects proactive contact, never A heartbeat, autonomous life or user messages; off by default, default time zone UTC.'),
         scope: L(`工作区 × 会话 × 受众 ${audience || '未提供'}（GContact 独立于旧 G）`, `Workspace × session × audience ${audience || 'not provided'} (GContact is independent of legacy G)`),
@@ -625,9 +775,20 @@
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('纪念日静默：未读取（不推断为关闭）。', 'Anniversary quiet: not read (not treated as off).'));
       }
+      const group = view && eventsKnown ? (silentActive.length > 0 ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`已启用静默的活跃事件：${silentActive.length} 条`, `Active events with quiet enabled: ${silentActive.length}`)
+        : group === 'inactive'
+          ? L(`无启用的静默事件${silentOther.length > 0 ? `；非活跃静默 ${silentOther.length} 条` : ''}`, `No active event with quiet enabled${silentOther.length > 0 ? `; ${silentOther.length} non-active quiet event(s)` : ''}`)
+          : readTone === 'loading' ? L('纪念日静默：读取中…', 'Anniversary quiet: reading…') : L('纪念日静默：未知', 'Anniversary quiet: unknown');
       return {
         id: 'dates', module: 'E', accent: '#c06a9f', icon: 'calendar', legacyId: 'dates',
+        group,
         title: L('纪念日静默（不产生提醒）', 'Anniversary quiet (no reminders)'),
+        headline,
+        impact: L('仅让启用了静默的单条纪念日不产生提醒（不进入 G 日期提醒）；不影响其他纪念日，也不是时间窗。', 'Only disables reminders for individual anniversaries with quiet enabled (not offered to G date reminders); other anniversaries are unaffected, and this is not a time window.'),
+        sourceShort: L('E 纪念日', 'E anniversaries'),
+        scopeShort: L(`工作区 × ${view?.scope?.contextAudience || 'owner'}；按单条事件`, `Workspace × ${view?.scope?.contextAudience || 'owner'}; applied per event`),
         sourceName: L('E 纪念日 · datesSummary / dates.view', 'E anniversaries · datesSummary / dates.view'),
         description: L('静默是事件级布尔：silent=true 的纪念日不产生提醒（不进入 G 日期提醒）；不是时间窗。隐藏事件标题在本页不读取。', 'Quiet is a per-event boolean: an anniversary with silent=true produces no reminder (it is not offered to G date reminders); it is not a time window. Hidden event titles are not read on this page.'),
         scope: L(`工作区 × ${view?.scope?.contextAudience || 'owner'}；按单条事件生效${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · 工作区 #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`, `Workspace × ${view?.scope?.contextAudience || 'owner'}; applied per event${view?.scope?.workspaceId || ctx.diaryScope?.workspaceId ? ` · workspace #${Sh51QuietShort(view?.scope?.workspaceId || ctx.diaryScope?.workspaceId)}` : ''}`),
@@ -661,6 +822,7 @@
         ? L(`D 计划摘要：计划 ${summary.planCount ?? '—'}（进行中 ${summary.activePlanCount ?? '—'} · 暂停 ${summary.pausedPlanCount ?? '—'}）· 待确认提案 ${summary.draftProposalCount ?? '—'} · 兴趣 ${summary.interestCount ?? '—'}（来源返回）`, `D day-plan summary: ${summary.planCount ?? '—'} plans (${summary.activePlanCount ?? '—'} active · ${summary.pausedPlanCount ?? '—'} paused) · ${summary.draftProposalCount ?? '—'} pending proposals · ${summary.interestCount ?? '—'} interests (from source)`)
         : '';
       let timeZone = L('未提供', 'Not provided');
+      let dayCounts = null;
       if (view) {
         const listsKnown = Array.isArray(view.habits) && Array.isArray(view.exceptions);
         if (!listsKnown) {
@@ -681,9 +843,12 @@
           const override = confirmed.filter((item) => item.kind === 'override');
           const activeHabits = habits.filter((item) => item && item.status === 'active');
           const pausedHabits = habits.filter((item) => item && item.status === 'paused');
-          badge = confirmed.length > 0
-            ? { label: L(`单日例外 ${confirmed.length} 条`, `Single-day exceptions: ${confirmed.length}`), tone: 'brand', icon: 'sun' }
-            : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
+          dayCounts = { confirmed: confirmed.length, leave: leave.length, skip: skip.length, override: override.length, pending: pending.length, quiet: leave.length + skip.length };
+          badge = leave.length + skip.length > 0
+            ? { label: L(`单日休假/跳过 ${leave.length + skip.length} 条`, `Single-day leave/skip: ${leave.length + skip.length}`), tone: 'brand', icon: 'sun' }
+            : override.length > 0
+              ? { label: L(`单日覆盖 ${override.length} 条`, `Single-day overrides: ${override.length}`), tone: 'outline', icon: 'sun' }
+              : { label: L('无已确认例外', 'No confirmed exceptions'), tone: 'outline', icon: 'sun' };
           if (summaryLine) statusLines.push(summaryLine);
           statusLines.push(L(`已确认单日例外：${confirmed.length} 条（休假 ${leave.length} · 跳过 ${skip.length} · 覆盖 ${override.length}）`, `Confirmed single-day exceptions: ${confirmed.length} (leave ${leave.length} · skip ${skip.length} · override ${override.length})`));
           if (pending.length || cancelled.length) statusLines.push(L(`待确认例外：${pending.length} 条；已取消：${cancelled.length} 条`, `Pending exceptions: ${pending.length}; cancelled: ${cancelled.length}`));
@@ -713,9 +878,20 @@
         statusLines.push(L('单日例外：未读取（不推断为没有例外/关闭）。', 'Single-day exceptions: not read (not treated as none/off).'));
       }
       const ownerText = ownerId === 'owner' ? L('负责人（owner）', 'Owner (owner)') : L(`个体 #${Sh51QuietShort(ownerId)}`, `individual #${Sh51QuietShort(ownerId)}`);
+      const group = dayCounts ? (dayCounts.quiet > 0 ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L(`已确认休假/跳过：${dayCounts.quiet} 条（休假 ${dayCounts.leave} · 跳过 ${dayCounts.skip}）${dayCounts.override > 0 ? `；另有覆盖 ${dayCounts.override} 条` : ''}`, `Confirmed leave/skip: ${dayCounts.quiet} (leave ${dayCounts.leave} · skip ${dayCounts.skip})${dayCounts.override > 0 ? `; plus ${dayCounts.override} override(s)` : ''}`)
+        : group === 'inactive'
+          ? L(`未发现已确认的休假/跳过${dayCounts.override > 0 ? `；覆盖 ${dayCounts.override} 条` : ''}${dayCounts.pending > 0 ? `；待确认 ${dayCounts.pending} 条` : ''}`, `No confirmed leave/skip${dayCounts.override > 0 ? `; ${dayCounts.override} override(s)` : ''}${dayCounts.pending > 0 ? `; ${dayCounts.pending} pending` : ''}`)
+          : readTone === 'loading' ? L('单日例外：读取中…', 'Single-day exceptions: reading…') : L('单日例外：未知', 'Single-day exceptions: unknown');
       return {
         id: 'days', module: 'D', accent: '#d47a45', icon: 'sun', legacyId: 'days',
+        group,
         title: L('小日子 · 单日休假 / 跳过', 'Small days · single-day leave / skip'),
+        headline,
+        impact: L('单日例外只让对应习惯在指定日期不生效或替换时段；不改 A 作息，也不影响其他习惯或日期。', 'Single-day exceptions only disable the matching habit or replace its window on the specified date; they do not change A routine or affect other habits or dates.'),
+        sourceShort: L('D 小日子', 'D small days'),
+        scopeShort: L('工作区 × 负责人（owner）', 'Workspace × owner'),
         sourceName: L('D 小日子 · dayPlanSummary / habit.view', 'D small days · dayPlanSummary / habit.view'),
         description: L('休假/跳过让对应习惯当天不生效，覆盖则替换时段；都只是单日例外，不改 A 作息。来源只返回例外日期，不返回切换时刻。', 'Leave/skip disable the matching habit for that day, and override replaces its window; all are single-day exceptions and never change A routine. The source returns exception dates but no switch time.'),
         scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}；单日例外不改 A 作息`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ''} × ${ownerText}; single-day exceptions do not change A routine`),
@@ -781,7 +957,7 @@
           statusLines.push(L(`睡眠时段行为：${Sh51QuietSleepDuringLabel(during, lang)}`, `Sleep-window behaviour: ${Sh51QuietSleepDuringLabel(during, lang)}`));
           if (policy.sleep && Number.isFinite(policy.sleep.minIntervalMs)) statusLines.push(L(`睡眠低频最小间隔：${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}（policy.sleep.minIntervalMs）`, `Minimum low-frequency interval during sleep: ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)} (policy.sleep.minIntervalMs)`));
           const fallbackSleep = policy.schedule?.sleepAt || policy.schedule?.wakeAt
-            ? L(`策略内回退时段 ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'}（policy.schedule）`, `policy fallback window ${policy.schedule?.sleepAt ?? '—'}–${policy.schedule?.wakeAt ?? '—'} (policy.schedule)`)
+            ? L(`策略内回退时段 ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)}（policy.schedule）`, `policy fallback window ${Sh51QuietSleepWindowText(policy.schedule?.sleepAt, policy.schedule?.wakeAt, lang)} (policy.schedule)`)
             : '';
           statusLines.push(L(`睡眠窗：沿用当前 A 作息（lifeSleepAt 优先当前 routine${fallbackSleep ? `；${fallbackSleep}` : ''}）；不是 life 自己的独立时间窗。`, `Sleep window: follows the current A routine (lifeSleepAt prefers the current routine${fallbackSleep ? `; ${fallbackSleep}` : ''}); it is not a separate life window.`));
           statusLines.push(L('此刻是否处于睡眠窗：来源未返回（本页不推算）。', 'Sleeping right now: not returned by the source (not derived on this page).'));
@@ -795,16 +971,35 @@
           issues.push({ tone: 'warn', text: L('life 策略未读取（policy=null）；不推断为关闭。', 'life policy not read (policy=null); this is not treated as off.') });
         }
         const opportunity = life.nextOpportunity;
-        if (opportunity && opportunity.known === false) nextLines.push(L('下一次活动：未提供（来源 nextOpportunity.known=false；不推算）', 'Next activity: not provided (source nextOpportunity.known=false; not derived)'));
-        else nextLines.push(Sh51QuietNextFallback(lang));
+        if (opportunity && opportunity.known === false) statusLines.push(L('下一次活动：来源 nextOpportunity.known=false（未提供，不推算）', 'Next activity: source nextOpportunity.known=false (not provided; not derived)'));
+        nextLines.push(Sh51QuietNextFallback(lang));
       }
       const policy = life?.policy && typeof life.policy === 'object' ? life.policy : null;
+      const lifePhase = life?.phase;
+      const lifeDuring = policy?.sleep?.during;
+      const group = stateKnown ? (lifePhase === 'active' && typeof lifeDuring === 'string' ? 'active' : 'inactive') : 'unknown';
+      let headline;
+      if (group === 'active') {
+        const interval = lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `；最小间隔 ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : '';
+        headline = L(`睡眠时段：${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${interval}`, `Sleep window: ${Sh51QuietSleepDuringLabel(lifeDuring, lang)}${lifeDuring === 'low-frequency' && Number.isFinite(policy?.sleep?.minIntervalMs) ? `; minimum interval ${Sh51QuietDuration(policy.sleep.minIntervalMs, lang)}` : ''}`);
+      } else if (group === 'inactive') {
+        if (life?.configured === false) headline = L('当前作用域未配置 life 策略', 'No life policy configured in this scope');
+        else headline = L(`阶段：${Sh51QuietPhaseLabel(lifePhase, lang)}；睡眠时段行为未运行`, `Phase: ${Sh51QuietPhaseLabel(lifePhase, lang)}; sleep-window behaviour is not running`);
+      } else if (life?.ownerRequired) headline = L('归属不一致；life 策略未读取', 'Owner mismatch; the life policy was not read');
+      else headline = readTone === 'loading' ? L('life 睡眠时段行为：读取中…', 'life sleep-window behaviour: reading…') : L('life 睡眠时段行为：未读取', 'life sleep-window behaviour: not read');
       const scopeBits = ctx.diaryScope
         ? L(`工作区 #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × 会话 #${Sh51QuietShort(ctx.diaryScope.sessionId)} × 受众 ${policy?.contextAudience || 'owner'}`, `workspace #${Sh51QuietShort(ctx.diaryScope.workspaceId)} × session #${Sh51QuietShort(ctx.diaryScope.sessionId)} × audience ${policy?.contextAudience || 'owner'}`)
         : L('当前没有可信的会话作用域', 'no trusted session scope right now');
       return {
         id: 'life', module: 'life', accent: '#d77e48', icon: 'coffee', legacyId: 'life',
+        group,
         title: L('自主生活 · 睡眠时段行为', 'Autonomous life · sleep-window behaviour'),
+        headline,
+        impact: L('在 A 作息睡眠窗内停止所有自动活动或只做低频内部活动；沿用 A 作息窗口（不是 life 独立时间窗）；不影响用户发言或授权。', 'Inside the A routine sleep window, it stops all automatic activity or only performs low-frequency internal activity; it uses the A routine window (not a separate life window) and does not affect user messages or authorization.'),
+        sourceShort: L('life 自主生活', 'life autonomous life'),
+        scopeShort: ctx.diaryScope
+          ? L(`工作区 × 会话 × 受众 ${policy?.contextAudience || 'owner'}（单槽策略）`, `Workspace × session × audience ${policy?.contextAudience || 'owner'} (single-slot policy)`)
+          : L('当前没有可信的会话作用域', 'No trusted session scope right now'),
         sourceName: L('life 自主生活 · autonomousLife / life.view', 'life autonomous life · autonomousLife / life.view'),
         description: L('life 在 A 作息睡眠窗内：停止所有自动活动，或只做低频内部活动（仍由 A 心跳机会触发）。睡眠窗沿用 A 作息；本页只读，不推算下一次活动。', 'Inside the A routine sleep window, life either stops all automatic activity or only performs low-frequency internal activity (still triggered by A heartbeat opportunities). The sleep window follows A routine; this page is read-only and does not derive the next activity.'),
         scope: L(`${scopeBits}（单槽策略；目标写在策略内）`, `${scopeBits} (single-slot policy; target stored in the policy)`),
@@ -868,9 +1063,26 @@
         if (!nextLines.length) nextLines.push(Sh51QuietNextFallback(lang));
       }
       const policy = aut?.policy && typeof aut.policy === 'object' ? aut.policy : null;
+      const restingNow = Boolean(aut && (aut.phase === 'resting' || (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0)));
+      const group = stateKnown ? (restingNow ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? (Number.isFinite(aut.restUntilUtcMs) && aut.restUntilUtcMs > 0
+          ? L(`休息中，至 ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`, `Resting until ${Sh51QuietMoment(aut.restUntilUtcMs, lang, policy?.routine?.timeZone)}`)
+          : L('休息中（结束时间未读取）', 'Resting (end time not read)'))
+        : group === 'inactive'
+          ? (aut.phase === 'active' ? L('当前未休息（自主行为阶段：生效中）', 'Not resting right now (autonomy phase: active)') : L(`阶段：${Sh51QuietPhaseLabel(aut.phase, lang)}；当前无休息`, `Phase: ${Sh51QuietPhaseLabel(aut.phase, lang)}; no rest right now`))
+          : readTone === 'loading' ? L('休息状态：读取中…', 'Rest state: reading…') : L('休息状态：未读取', 'Rest state: not read');
+      if (group === 'active') badge = { label: L('已休息', 'Resting'), tone: 'brand', icon: 'moon' };
+      else if (group === 'inactive' && aut?.phase === 'active') badge = { label: L('未休息', 'Not resting'), tone: 'outline', icon: 'clock' };
+      else if (group === 'unknown' && !loading) badge = readTone === 'unread' ? { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' } : (readTone === 'failed' ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未知', 'Unknown'), tone: 'warn', icon: 'alert' });
       return {
         id: 'autonomy', module: 'autonomy', accent: '#0f8f8a', icon: 'activity', legacyId: 'autonomy',
+        group,
         title: L('自主行为 · 休息（30 分钟）', 'Autonomy · rest (30 minutes)'),
+        headline,
+        impact: L('休息是手动运行状态（30 分钟、可提前结束），不是时间窗；暂停/休息不撤销授权；不影响 life 自主生活。', 'Rest is a manual runtime state (30 minutes, endable early), not a time window; pausing/resting does not revoke authorization and does not affect life.'),
+        sourceShort: L('autonomy 自主行为', 'autonomy'),
+        scopeShort: L('安装级单槽；目标写在策略内', 'Installation-level single slot; target stored in the policy'),
         sourceName: L('autonomy 自主行为 · autonomy / autonomy.view', 'autonomy · autonomy / autonomy.view'),
         description: L('休息 30 分钟/提前结束休息是手动运行状态，不是时间窗；暂停不等于撤销授权。与 life 自主生活是两套，本页只读，不调用 rest/endRest。', 'Resting for 30 minutes / ending rest early is a manual runtime state, not a time window; a pause does not revoke authorization. This is separate from life; this page is read-only and never calls rest/endRest.'),
         scope: policy
@@ -888,12 +1100,15 @@
       const issues = []; const statusLines = []; const nextLines = [];
       let auth = null; let control = null; let authEntry = null; let controlEntry = null; let loading = false;
       let readTone = 'unread'; let stateKnown = false; let badge;
+      let group = 'unknown'; let headline;
       if (!target) {
         readTone = 'unread'; stateKnown = false;
         badge = { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         issues.push({ tone: 'warn', text: L('未读取：没有可靠的当前查看对象；不推断为未暂停。请先在总览选择有效的查看对象。', 'Not read: no reliable current view target; this is not treated as unpaused. Select a valid view in Overview first.') });
         statusLines.push(L('控制暂停与授权暂停层：未读取（没有可靠查看对象）。', 'Control pause and authorization pause layers: not read (no reliable view target).'));
         nextLines.push(Sh51QuietNextFallback(lang));
+        group = 'unknown';
+        headline = L('暂停状态：未读取（没有可靠查看对象）', 'Pause state: not read (no reliable view target)');
       } else {
         const authPlanned = Boolean(ctx.canCall);
         const controlPlanned = Boolean(ctx.canCall && ctx.controlSessionKnown && target.viewId);
@@ -989,6 +1204,23 @@
           ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' }
           : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         readTone = loading ? 'loading' : (stateKnown ? 'ok' : ((auth || control) ? 'partial' : (badge.tone === 'error' ? 'failed' : 'unread')));
+        const consoleActive = pausedByControl > 0 || authGlobalActive || authIndividualActive;
+        group = consoleActive ? 'active' : (stateKnown ? 'inactive' : 'unknown');
+        if (group === 'active') {
+          if (pausedByControl > 0 && (authGlobalActive || authIndividualActive)) headline = L(`control 已暂停 ${pausedByControl} 项；授权暂停层生效中`, `control paused: ${pausedByControl} item(s); authorization pause layer is active`);
+          else if (pausedByControl > 0) headline = L(`control 已暂停 ${pausedByControl} 项`, `control paused: ${pausedByControl} item(s)`);
+          else headline = L(`授权暂停层生效中${authGlobalActive ? '（全局）' : ''}${authIndividualActive ? '（当前个体）' : ''}`, `Authorization pause layer is active${authGlobalActive ? ' (global)' : ''}${authIndividualActive ? ' (current individual)' : ''}`);
+        } else if (group === 'inactive') {
+          badge = { label: L('未发现生效暂停', 'No active pause'), tone: 'outline', icon: 'lock' };
+          headline = L('未发现生效中的暂停', 'No active pause found');
+        } else {
+          if (loading) badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
+          else if (auth || control) badge = { label: L('部分读取', 'Partially read'), tone: 'warn', icon: 'clock' };
+          else badge = ((authEntry && authEntry.status === 'failed') || (controlEntry && controlEntry.status === 'failed'))
+            ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' }
+            : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
+          headline = loading ? L('暂停状态：读取中…', 'Pause state: reading…') : L('暂停状态：未完整读取', 'Pause state: not fully read');
+        }
         nextLines.push(Sh51QuietNextFallback(lang));
       }
       const rpcUsed = [];
@@ -999,7 +1231,12 @@
         : L('当前查看对象未确定', 'current view target not determined');
       return {
         id: 'console', module: 'console', accent: '#5b6fd6', icon: 'lock', legacyId: 'console',
+        group,
         title: L('控制暂停与授权暂停层', 'Control pause and authorization pause layer'),
+        headline,
+        impact: L('control 仅暂停当前查看对象的可暂停项（仅本进程可恢复）；authorization 暂停层按全局/个体暂停活动；console 视图切换不暂停授权；不影响其他目标。', 'control pauses only pausable items for the current view (resumable only in this process); the authorization pause layer pauses activity globally or for one individual; switching console views pauses no authorization; other targets are unaffected.'),
+        sourceShort: L('总控台 / 授权中心', 'Control centre / authorization centre'),
+        scopeShort: L('当前查看对象；暂停层：全局 + 当前个体', 'Current view; pause layer: global + current individual'),
         sourceName: L('总控台 / 长期授权中心 · control.status + authorization.view（只读）', 'Control centre / authorization centre · control.status + authorization.view (read-only)'),
         description: L('两套不同层次的暂停：control 只暂停当前查看对象可暂停的模块项（仅本次运行可恢复，记录不持久化）；authorization 暂停层按全局/个体暂停活动，恢复前需重新核对。console 视图切换不暂停任何授权；本页不调用暂停/恢复。', 'Two different pause layers: control pauses only pausable module items for the current view (resumable only in this run; the record is not persisted); the authorization pause layer pauses activity globally or for one individual and re-checks before resuming. Switching console views pauses no authorization; this page calls neither pause nor resume.'),
         scope: L(`${targetBits}；暂停层：全局 + 当前个体`, `${targetBits}; pause layer: global + current individual`),
@@ -1033,6 +1270,8 @@
         else if (entry.status === 'failed') { const text = Sh51QuietCallError('mood.conversationView', entry, lang); if (text) issues.push({ tone: 'error', text }); }
         else issues.push({ tone: 'warn', text: L('未读取 mood.conversationView（未发起）；不推断为共享或关闭。', 'mood.conversationView not read (not launched); this is not treated as shared or off.') });
       }
+      let moodCurrentDisabled = false;
+      let moodCurrentEntry = null;
       if (loading) {
         readTone = 'loading'; badge = { label: L('读取中…', 'Reading…'), tone: 'outline', icon: 'clock' };
         statusLines.push(L('正在读取对话共享读写例外…', 'Reading conversation sharing exceptions…'));
@@ -1051,6 +1290,8 @@
             : exceptions.filter((item) => item && item.disabled === true).map((item) => item.session_id || item.sessionId).filter(Boolean);
           const currentEntry = sessionId ? exceptions.find((item) => item && (item.session_id === sessionId || item.sessionId === sessionId)) || null : null;
           const currentDisabled = Boolean(currentEntry?.disabled === true || (sessionId && disabledIds.includes(sessionId)));
+          moodCurrentEntry = currentEntry;
+          moodCurrentDisabled = currentDisabled;
           stateKnown = Boolean(sessionId);
           readTone = stateKnown ? 'ok' : 'partial';
           if (!sessionId) {
@@ -1074,9 +1315,21 @@
         badge = failed ? { label: L('读取失败', 'Read failed'), tone: 'error', icon: 'alert' } : { label: L('未读取', 'Not read'), tone: 'warn', icon: 'clock' };
         statusLines.push(L('对话共享读写：未读取（不推断为共享/关闭）。', 'Conversation sharing: not read (not treated as shared or off).'));
       }
+      const group = stateKnown ? (moodCurrentDisabled ? 'active' : 'inactive') : 'unknown';
+      const headline = group === 'active'
+        ? L('本对话共享读写：已关闭', 'This conversation’s sharing is off')
+        : group === 'inactive'
+          ? L(`本对话共享读写：共享${moodCurrentEntry ? '（显式例外条目）' : '（默认）'}`, `This conversation’s sharing: shared${moodCurrentEntry ? ' (explicit exception entry)' : ' (default)'}`)
+          : readTone === 'loading' ? L('本对话共享读写：读取中…', 'This conversation’s sharing: reading…')
+            : readTone === 'failed' || readTone === 'unread' ? L('本对话共享读写：未读取', 'This conversation’s sharing: not read') : L('本对话共享读写：未知', 'This conversation’s sharing: unknown');
       return {
         id: 'mood', module: 'mood', accent: '#e59a25', icon: 'smile', legacyId: 'mood',
+        group,
         title: L('心情 · 对话共享读写例外', 'Mood · conversation sharing exception'),
+        headline,
+        impact: L('只影响这条鱼×这个对话的共享读写；其他鱼和对话不受影响；不复制、删除或迁移记录，用户账本不受影响。', 'Only affects sharing for this fish × this conversation; other fish and conversations are unaffected; no record is copied, deleted or migrated and the user ledger is unaffected.'),
+        sourceShort: L('C 心情', 'C mood'),
+        scopeShort: L('工作区 × 对话 × 个体（owner）', 'Workspace × conversation × individual (owner)'),
         sourceName: L('C 心情 · mood.conversationView（只读）', 'C mood · mood.conversationView (read-only)'),
         description: L('关闭只针对“这条鱼 × 这个对话”的共享读写；其他对话和其他鱼不受影响。不会复制、删除或迁移任何记录，用户账本不受影响；这里只读，不调用设置接口。', 'Turning it off affects only this fish × this conversation; other conversations and fish are unaffected. No record is copied, deleted or migrated and the user ledger is unaffected; this page is read-only and calls no setter.'),
         scope: L(`工作区${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' 未提供'} × 对话${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' 未提供'} × 个体${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' 未提供'}（owner）`, `Workspace${workspaceId ? ` #${Sh51QuietShort(workspaceId)}` : ' not provided'} × conversation${sessionId ? ` #${Sh51QuietShort(sessionId)}` : ' not provided'} × individual${ownerId ? ` #${Sh51QuietShort(ownerId)}` : ' not provided'} (owner)`),
@@ -1092,7 +1345,12 @@
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       return {
         id: 'guide', module: 'guide', accent: '#5c7a94', icon: 'book', legacyId: 'guide',
+        group: 'explain',
         title: L('向导说明：不改动静默', 'Guide statement: quiet is not changed'),
+        headline: L('“作息睡眠窗和主动联系的静默由各自页面管理；本向导不改动。”', '“Routine sleep windows and proactive-contact quiet rules stay on their own pages; this wizard changes neither.”'),
+        impact: L('说明项：不授权、不启用、不暂停、不改动任何静默；需要修改时到对应原页单独确认。', 'Explanation: grants nothing, enables nothing, pauses nothing and alters no quiet setting; make changes on the matching original page.'),
+        sourceShort: L('使用引导', 'Guide'),
+        scopeShort: L('全局说明', 'Global explanation'),
         sourceName: L('使用引导 / 五问向导（Q5 · 静默）说明', 'Guide / five-question wizard (Q5 · Quiet) statement'),
         description: L('向导只解释入口，不授权、不启用、不暂停、不修改静默。此卡是说明项，不是运行时状态读取。', 'The wizard only explains entry points: it grants nothing, enables nothing, pauses nothing and alters no quiet setting. This card is explanatory, not a runtime status read.'),
         scope: L('全局说明（不创建任何开关或策略）', 'Global explanation (creates no switch or policy)'),
@@ -1126,8 +1384,11 @@
     function Sh51QuietSummary({ lang, cards, data, extra }) {
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       const counts = { ok: 0, partial: 0, failed: 0, unread: 0, loading: 0, explain: 0, unknown: 0 };
+      const groups = { active: 0, inactive: 0, unknown: 0, explain: 0 };
       let runtimeTotal = 0;
       for (const card of cards) {
+        if (Object.prototype.hasOwnProperty.call(groups, card.group)) groups[card.group] += 1;
+        else groups.unknown += 1;
         if (card.readTone === 'explain') counts.explain += 1;
         else {
           runtimeTotal += 1;
@@ -1141,29 +1402,37 @@
         : (extra?.status === 'loading' || extra?.status === 'idle' ? L('读取中…', 'Reading…') : L('无（未发起补充读取）', 'None (no supplemental reads)'));
       const stats = [
         h(Sh51Badge, { key: 'total', tone: 'brand' }, L(`来源 ${cards.length}（运行状态 ${runtimeTotal} · 说明 ${counts.explain}）`, `Sources ${cards.length} (runtime ${runtimeTotal} · explanation ${counts.explain})`)),
-        h(Sh51Badge, { key: 'ok', tone: counts.ok > 0 ? 'ok' : 'neutral', icon: 'check' }, L(`完整读取 ${counts.ok}`, `Fully read ${counts.ok}`)),
-        h(Sh51Badge, { key: 'partial', tone: counts.partial > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`部分读取 ${counts.partial}`, `Partially read ${counts.partial}`)),
-        h(Sh51Badge, { key: 'failed', tone: counts.failed > 0 ? 'error' : 'neutral', icon: 'alert' }, L(`读取失败 ${counts.failed}`, `Read failed ${counts.failed}`)),
-        h(Sh51Badge, { key: 'unread', tone: counts.unread > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未读取 ${counts.unread}`, `Not read ${counts.unread}`)),
+        h(Sh51Badge, { key: 'active', tone: groups.active > 0 ? 'brand' : 'neutral', icon: 'activity' }, L(`生效中 ${groups.active}`, `Active ${groups.active}`)),
+        h(Sh51Badge, { key: 'inactive', tone: 'outline' }, L(`未生效/未启用 ${groups.inactive}`, `Not active ${groups.inactive}`)),
+        h(Sh51Badge, { key: 'unknown', tone: groups.unknown > 0 ? 'warn' : 'neutral', icon: 'clock' }, L(`未知 ${groups.unknown}`, `Unknown ${groups.unknown}`)),
+        h(Sh51Badge, { key: 'explain', tone: 'neutral', icon: 'book' }, L(`说明 ${groups.explain}`, `Explanation ${groups.explain}`)),
       ];
-      if (counts.loading > 0) stats.push(h(Sh51Badge, { key: 'loading', tone: 'brand', icon: 'refresh' }, L(`读取中 ${counts.loading}`, `Reading ${counts.loading}`)));
-      if (counts.unknown > 0) stats.push(h(Sh51Badge, { key: 'unknown', tone: 'warn', icon: 'alert' }, L(`状态未知 ${counts.unknown}`, `State unknown ${counts.unknown}`)));
+      const readStats = L(
+        `完整读取 ${counts.ok} · 部分读取 ${counts.partial} · 读取失败 ${counts.failed} · 未读取 ${counts.unread}${counts.loading > 0 ? ` · 读取中 ${counts.loading}` : ''}${counts.unknown > 0 ? ` · 状态未知 ${counts.unknown}` : ''}`,
+        `Fully read ${counts.ok} · partially read ${counts.partial} · read failed ${counts.failed} · not read ${counts.unread}${counts.loading > 0 ? ` · reading ${counts.loading}` : ''}${counts.unknown > 0 ? ` · state unknown ${counts.unknown}` : ''}`,
+      );
       return h(Sh51Card, { as: 'section', className: 'sh51-quiet-summary', 'aria-label': L('静默来源读取摘要', 'Quiet-source read summary') },
         h('div', { className: 'sh51-quiet-stats' }, ...stats),
-        h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'}`)),
-        h('p', { className: 'sh51-quiet-legend' }, L('完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
+        h('p', { className: 'sh51-quiet-time' }, L(`快照读取：${snapshotTime || '未提供'} · 本页补充读取：${extraTime || '未提供'} · ${readStats}`, `Snapshot read: ${snapshotTime || 'not provided'} · supplemental reads on this page: ${extraTime || 'not provided'} · ${readStats}`)),
+        h('p', { className: 'sh51-quiet-legend' }, L('分组按各来源真实状态；完整读取只表示取到该来源的真实字段，不表示它处于静默；未知/未读取不等于关闭。下一次变化只在来源明确返回时显示，本页不推算。来源色仅用于识别，不代表统一策略。', 'Groups reflect each source’s real state. Fully read only means the source’s real fields were obtained; it does not mean the source is quiet. Unknown / not read is not off. A next change is shown only when the source explicitly returns it; nothing is derived here. Source colours are for identification only and imply no unified policy.')));
     }
 
     function Sh51QuietSourceCard({ model, lang, idBase, onOpenLegacy }) {
       const L = (zh, en) => Sh51QuietL(lang, zh, en);
       const titleId = `${idBase}-sh51-quiet-${model.id}`;
       const canOpen = typeof onOpenLegacy === 'function';
+      const group = model.group || 'unknown';
+      const active = group === 'active';
+      const compact = !active;
       const readText = model.readTone === 'loading'
         ? L('读取中…', 'Reading…')
         : (model.readAtText ? `${L('读取：', 'Read: ')}${model.readAtText}` : (model.readTone === 'explain' ? L('说明项（无运行时读取）', 'Explanation (no runtime read)') : L('读取时间未提供', 'Read time not provided')));
+      const statusList = model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')];
+      const nextList = model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)];
       const fact = (key, label, content) => h('div', { key, className: 'sh51-quiet-fact' }, h('dt', null, label), h('dd', null, content));
+      const cardClass = `sh51-quiet-card sh51-quiet-card--${group}${active ? ' sh51-quiet-card--active' : ''}${compact ? ' sh51-quiet-card--compact' : ''}`;
       return h('article', {
-        className: 'sh51-quiet-card', 'data-sh51-quiet': model.id, 'data-sh51-quiet-read': model.readTone,
+        className: cardClass, 'data-sh51-quiet': model.id, 'data-sh51-quiet-read': model.readTone, 'data-sh51-quiet-group': group,
         'aria-labelledby': titleId, style: { '--sh51-quiet-accent': model.accent },
       },
         h('div', { className: 'sh51-quiet-card-head' },
@@ -1171,23 +1440,38 @@
           h('div', { className: 'sh51-quiet-head-main' },
             h('div', { className: 'sh51-quiet-tags' },
               h('span', { className: 'sh51-quiet-module' }, model.module),
-              h('span', { className: 'sh51-quiet-source' }, model.sourceName)),
+              h('span', { className: 'sh51-quiet-source' }, model.sourceShort || model.sourceName)),
             h('h3', { className: 'sh51-quiet-title', id: titleId }, model.title)),
           h(Sh51Badge, { tone: model.badge?.tone || 'neutral', icon: model.badge?.icon || null, className: 'sh51-quiet-badge' }, model.badge?.label || L('未知', 'Unknown'))),
-        h('p', { className: 'sh51-quiet-desc' }, model.description),
-        h('dl', { className: 'sh51-quiet-facts' },
-          fact('source', L('来源', 'Source'), model.sourceName),
-          fact('scope', L('作用域', 'Scope'), model.scope),
-          fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
-          fact('status', L('当前状态', 'Current state'), (model.statusLines && model.statusLines.length ? model.statusLines : [L('未知', 'Unknown')]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
-          fact('next', L('下一次变化', 'Next change'), (model.nextLines && model.nextLines.length ? model.nextLines : [Sh51QuietNextFallback(lang)]).map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line)))),
+        h('p', { className: 'sh51-quiet-headline' }, model.headline || L('状态未知', 'State unknown')),
+        h('p', { className: 'sh51-quiet-impact' },
+          h('span', { className: 'sh51-quiet-impact-label' }, L('影响：', 'Impact: ')),
+          model.impact || ''),
+        h('div', { className: 'sh51-quiet-meta' },
+          h('span', null, L('作用域：', 'Scope: '), model.scopeShort || model.scope),
+          h('span', null, L('时区：', 'Time zone: '), model.timeZone || L('未提供', 'Not provided'))),
         model.issues && model.issues.length
           ? h('div', { className: 'sh51-quiet-issues' }, ...model.issues.map((issue, index) => h(Sh51Note, {
               key: index, tone: issue.tone === 'error' ? 'error' : 'warn', role: issue.tone === 'error' ? 'alert' : 'status',
             }, issue.text)))
           : null,
+        active ? h('div', { className: 'sh51-quiet-next' },
+          h('span', { className: 'sh51-quiet-next-label' }, L('下一次变化（仅来源明确返回时显示）', 'Next change (shown only when the source returns it)')),
+          ...nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))) : null,
+        h('details', { className: 'sh51-quiet-details' },
+          h('summary', null,
+            h('span', null, L('详细信息 / 技术字段', 'Details / technical fields')),
+            h('span', { className: 'sh51-quiet-readmeta' }, readText)),
+          h('div', { className: 'sh51-quiet-details-body' },
+            h('dl', { className: 'sh51-quiet-facts' },
+              fact('source', L('来源字段 / RPC', 'Source fields / RPC'), model.sourceName),
+              fact('scope', L('作用域（含短标识）', 'Scope (with short ids)'), model.scope),
+              fact('timezone', L('时区', 'Time zone'), model.timeZone || L('未提供', 'Not provided')),
+              fact('status', L('当前状态明细', 'Current state details'), statusList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+              fact('next', L('下一次变化', 'Next change'), nextList.map((line, index) => h('p', { key: index, className: 'sh51-quiet-line' }, line))),
+              fact('description', L('补充说明', 'Additional notes'), model.description),
+              fact('read', L('读取时间', 'Read time'), readText)))),
         h('div', { className: 'sh51-quiet-foot' },
-          h('span', { className: 'sh51-quiet-readmeta' }, readText),
           h(Sh51Button, {
             variant: 'secondary', size: 'sm', icon: 'chevron-right', disabled: !canOpen,
             onClick: canOpen ? () => onOpenLegacy(model.legacyId) : undefined,
@@ -1314,6 +1598,17 @@
       const liveText = refreshing
         ? L('正在重新读取', 'Re-reading')
         : activeExtra.status === 'loading' ? L('正在读取补充来源', 'Reading supplemental sources') : L('读取完成', 'Read complete');
+      const groupSpec = [
+        { id: 'active', zh: '生效中', en: 'Active', subZh: '按真实字段判定为已启用/生效的来源（不代表此刻一定命中静默或例外日期）；按各自作用域独立生效，不合并为统一策略。', subEn: 'Sources judged enabled/active from real fields (this does not mean quiet hours or an exception date is happening right now); each applies in its own scope and is not merged into a unified policy.' },
+        { id: 'inactive', zh: '未生效 / 未启用', en: 'Not active / Not enabled', subZh: '当前未生效或未启用的来源；需要时到原设置页修改。', subEn: 'Sources that are not active or not enabled right now; change them on their original setting pages.' },
+        { id: 'unknown', zh: '未知', en: 'Unknown', subZh: '未能完整读取或无法确认的来源；未知不当作关闭，也不当作生效。', subEn: 'Sources that were not fully read or cannot be confirmed; unknown is neither off nor active.' },
+        { id: 'explain', zh: '说明', en: 'Explanation', subZh: '说明项不创建开关，不参与生效/未生效统计。', subEn: 'Explanatory items create no switch and are not counted as active or inactive.' },
+      ];
+      const renderGroups = groupSpec.map((spec) => {
+        const list = cards.filter((card) => (card.group || 'unknown') === spec.id);
+        return { ...spec, cards: list, title: L(`${spec.zh}（${list.length}）`, `${spec.en} (${list.length})`), sub: L(spec.subZh, spec.subEn) };
+      });
+      const pendingLoading = cards.some((card) => card.readTone === 'loading');
       return h('div', { className: 'sh51-page sh51-quiet-page' },
         h('style', null, SH51_QUIET_STYLE),
         h('div', { className: 'sh51-page-head' },
@@ -1330,9 +1625,24 @@
         refreshError ? h(Sh51Note, { tone: 'error', role: 'alert' }, refreshError) : null,
         !data ? h(Sh51Note, { tone: 'warn', role: 'status' }, L('未收到快照数据；快照类来源显示为未读取。未读取不等于关闭，本页仍只发起不依赖快照的只读补充读取。', 'No snapshot data was received; snapshot-based sources are shown as not read. Not read is not off; this page still performs only read-only supplemental reads that do not depend on the snapshot.')) : null,
         h(Sh51QuietSummary, { lang, cards, data, extra: activeExtra }),
-        h(Sh51SectionHead, {
-          title: L(`${cards.length} 条来源（逐项只读）`, `${cards.length} sources (read-only, one by one)`),
-          sub: L('来源色仅用于识别；每个来源保留自己的作用域、状态、下一次变化与去原设置入口。未知/未读取不当作关闭。', 'Source colours are for identification only; every source keeps its own scope, state, next change and original-setting entry. Unknown / not read is not treated as off.'),
-        }),
-        h('div', { className: 'sh51-quiet-grid' }, ...cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy }))));
+        ...renderGroups.map((group) => {
+          if (group.cards.length === 0 && group.id !== 'active') return null;
+          const headingId = `${idBase}-quiet-group-${group.id}`;
+          const content = group.cards.length > 0
+            ? h('div', { className: `sh51-quiet-grid${group.id === 'active' ? ' sh51-quiet-grid--active' : ''}` },
+              ...group.cards.map((model) => h(Sh51QuietSourceCard, { key: model.id, model, lang, idBase, onOpenLegacy })))
+            : h(Sh51Empty, {
+              icon: 'quiet',
+              title: L('当前没有可确认生效的来源', 'No source is confirmed active right now'),
+              copy: pendingLoading
+                ? L('部分来源仍在读取中，结果随后更新；本页不据此推断统一静默。', 'Some sources are still being read and may update; this page does not infer a unified quiet state from that.')
+                : L('未生效/未启用、未知和说明见下方；本页不据此推断统一静默。', 'Not active / not enabled, unknown and explanation sources are below; this page does not infer a unified quiet state from that.'),
+            });
+          return h('section', {
+            key: group.id, className: 'sh51-quiet-group', role: 'region', 'aria-labelledby': headingId,
+            'data-sh51-quiet-group-section': group.id,
+          },
+            h(Sh51SectionHead, { title: group.title, sub: group.sub, id: headingId }),
+            content);
+        }));
     }

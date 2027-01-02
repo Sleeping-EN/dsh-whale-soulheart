@@ -27,7 +27,8 @@
         ctx.effect(() => ctx.locale.register(NS, DICTIONARY), 'soulheart.locale');
         const t = ctx.locale.bind(NS);
 
-        function SoulheartPanel() {
+        function SoulheartPanel(slotProps) {
+          const useDocumentPortal = slotProps && typeof slotProps.useDocumentPortal === 'function' ? slotProps.useDocumentPortal : null;
           const active = useActiveLocale(ctx);
           const lang = typeof active === 'string' && active.toLowerCase().startsWith('zh') ? 'zh' : 'en';
           const [data, setData] = React.useState(null);
@@ -176,6 +177,7 @@
             t, lang, data, loading, error,
             onRefresh: refresh, onReloadDefault: reloadDefault, call,
             onSnapshot: applySnapshot, onActivateView: activateView,
+            useDocumentPortal,
           }));
         }
 

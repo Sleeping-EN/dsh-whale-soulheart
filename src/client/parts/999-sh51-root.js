@@ -40,6 +40,16 @@
           actions ? h('div', { className: 'sh51-page-actions' }, actions) : null),
         children);
     }
+    /* R1 shared write-feedback phase for both editors (QuickAuth and H import). */
+    function sh51GuardPhase(guard) {
+      if (!guard) return 'idle';
+      try {
+        if (typeof guard.isSubmitting === 'function' && guard.isSubmitting()) return 'submitting';
+        if (typeof guard.isPendingVerification === 'function' && guard.isPendingVerification()) return 'verifying';
+        if (typeof guard.isDirty === 'function' && guard.isDirty()) return 'dirty';
+      } catch { /* a broken guard must not freeze navigation */ }
+      return 'idle';
+    }
     function Sh51SearchOverlay({ open, onClose, onChoose, items, lang, t }) {
       const L = sh51Lang(lang);
       const [query, setQuery] = React.useState('');
@@ -135,7 +145,7 @@
         h('span', { className: 'sh51-setting-name' }, entry.label[lang] || entry.label.zh),
         h('span', { className: 'sh51-setting-copy' }, entry.copy[lang] || entry.copy.zh)))));
     }
-    function Sh51AllFunctionsPage({ lang, t, data, uiPrefs, onOpenPage, onOpenModule, onOpenConsole }) {
+    function Sh51AllFunctionsPage({ lang, t, data, uiPrefs, onOpenPage, onOpenModule }) {
       const L = sh51Lang(lang);
       const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
       const groups = Array.isArray(directory?.groups) && directory.groups.length ? directory.groups : SOULHEART_NAV_FALLBACK;
@@ -179,11 +189,11 @@
               h(Sh51Icon, { name: 'chevron-right', size: 14 })))));
       }),
       h('section', { className: 'sh51-group-block', 'aria-labelledby': 'sh51-all-console-cards' },
-        h('h2', { className: 'sh51-group-title', id: 'sh51-all-console-cards' }, L('23 张 Console 卡片', '23 Console cards'), h('span', { className: 'sh51-group-count' }, L('仍在总控台展示与管理', 'Still displayed and managed in Control centre'))),
-        h('p', { className: 'sh51-body-copy', style: { marginBottom: 10 } }, L('卡片不是独立页面；可配置显示与顺序的总览卡片继续由原总控台管理。点击查看总控台。', 'Cards are not standalone pages; overview cards with configurable visibility and order are still managed in the original Control centre. Open it to view them.')),
-        h('div', { className: 'sh51-row' }, h(Sh51Button, { icon: 'grid', onClick: onOpenConsole }, L('打开总控台', 'Open Control centre')), h('span', { className: 'sh51-small sh51-muted' }, L('只读索引，不更改卡片显示', 'Read-only index; does not change card visibility'))),
+        h('h2', { className: 'sh51-group-title', id: 'sh51-all-console-cards' }, L('23 张 Console 卡片', '23 Console cards'), h('span', { className: 'sh51-group-count' }, L('仍在总览页展示与管理', 'Still displayed and managed in Overview'))),
+        h('p', { className: 'sh51-body-copy', style: { marginBottom: 10 } }, L('卡片不是独立页面；可配置显示与顺序的 Console 卡片继续由原“总览”页展示和管理。点击打开总览。', 'Cards are not standalone pages; Console cards with configurable visibility and order are still shown and managed on the original Overview page. Click to open Overview.')),
+        h('div', { className: 'sh51-row' }, h(Sh51Button, { icon: 'grid', onClick: () => onOpenPage('overview') }, L('打开总览', 'Open Overview')), h('span', { className: 'sh51-small sh51-muted' }, L('只读索引，不更改卡片显示', 'Read-only index; does not change card visibility'))),
         h('details', { style: { marginTop: 10 } }, h('summary', { className: 'sh51-small', style: { cursor: 'pointer' } }, L('展开 23 张卡片名称', 'Show 23 card names')),
-          h('div', { className: 'sh51-function-grid', style: { marginTop: 9 } }, ...CONSOLE_CARDS.map((def) => h('button', { key: def.id, type: 'button', className: 'sh51-function-row', onClick: onOpenConsole },
+          h('div', { className: 'sh51-function-grid', style: { marginTop: 9 } }, ...CONSOLE_CARDS.map((def) => h('button', { key: def.id, type: 'button', className: 'sh51-function-row', onClick: () => onOpenPage('overview') },
             h('span', { className: 'sh51-function-letter' }, def.moduleId === 'core' ? '·' : def.moduleId),
             h('span', { className: 'sh51-function-main' }, h('span', { className: 'sh51-function-name' }, t(def.titleKey), hiddenCards.includes(def.id) ? h(Sh51Badge, { tone: 'outline' }, L('已隐藏', 'Hidden')) : null)),
             h(Sh51Icon, { name: 'chevron-right', size: 14 }))))))
@@ -221,11 +231,66 @@
         default: return h(Sh51Empty, { icon: 'info', title: lang === 'zh' ? '未找到这个旧页面' : 'Legacy page not found', copy: String(page) });
       }
     }
+    const SH51_MODULE_STYLE = `
+.sh51-module-brief{display:flex;flex-direction:column;gap:11px;border:1px solid var(--sh51-border);border-radius:16px;background:var(--sh51-surface);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(35,55,100,.03)}
+.sh51-module-brief-main{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sh51-module-brief-copy{min-width:0;flex:1 1 320px}
+.sh51-module-brief-label{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--sh51-muted)}
+.sh51-module-brief-value{margin:4px 0 0;font-size:19px;line-height:1.35;font-weight:700;letter-spacing:-.015em;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-module-brief-help{margin:5px 0 0;font-size:12px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-module-brief-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh51-module-brief-next{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;line-height:1.55;color:var(--sh51-muted);border-top:1px solid var(--sh51-border);padding-top:10px}
+.sh51-module-brief-next b{color:var(--sh51-text);font-weight:600}
+.sh51-module-quick-wrap{margin-bottom:12px}
+.sh51-module-legacy{margin-top:12px;border:1px solid var(--sh51-border);border-radius:14px;background:color-mix(in srgb,var(--sh51-surface) 72%,transparent);overflow:hidden}
+.sh51-module-legacy>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:12.5px;line-height:1.45;font-weight:700;color:var(--sh51-text)}
+.sh51-module-legacy>summary::-webkit-details-marker{display:none}
+.sh51-module-legacy>summary::before{content:"+";font-weight:700;color:var(--sh51-brand);font-size:14px}
+.sh51-module-legacy[open]>summary::before{content:"−"}
+.sh51-module-legacy>summary:focus-visible{outline:2px solid var(--sh51-brand);outline-offset:-2px}
+.sh51-module-legacy-hint{margin-left:auto;font-size:10.5px;font-weight:400;color:var(--sh51-muted);white-space:nowrap}
+.sh51-module-legacy-body{padding:4px 14px 14px}
+.sh51-module-legacy-body>.sh51-legacy-panel{margin-top:0}
+.sh51-module-legacy-back{margin:0 0 9px;font-size:11.5px;line-height:1.6;color:var(--sh51-muted)}
+@media (max-width:640px){.sh51-module-brief{padding:12px}.sh51-module-brief-value{font-size:17px}.sh51-module-brief-actions{width:100%}.sh51-module-legacy-hint{display:none}}
+`;
+    function Sh51ModuleBrief({ card, lang, t, data, loading, error, refreshing, onRefresh, legacyOpen, onToggleLegacy }) {
+      const L = sh51Lang(lang);
+      const model = Sh51HomeCardModel(card, { t, lang, data, loading, error });
+      const state = model && model.state ? model.state : 'unknown';
+      const tone = state === 'error' ? 'error' : state === 'unknown' ? 'warn' : state === 'loading' ? 'neutral' : 'ok';
+      const stateLabel = state === 'error' ? L('读取失败', 'Read failed') : state === 'unknown' ? L('部分未知', 'Partly unknown') : state === 'loading' ? L('读取中', 'Loading') : L('已读取', 'Loaded');
+      const value = model && model.value ? model.value : L('状态暂不可用', 'Status unavailable');
+      const help = model && model.help && model.help !== value ? model.help : '';
+      const icon = card.icon || 'info';
+      const color = card.color || 'var(--sh51-brand)';
+      return h('section', {
+        className: 'sh51-module-brief', 'data-sh51-module-brief': '1', 'aria-label': L(`${card.name[lang] || card.name.zh} 模块概览`, `${card.name[lang] || card.name.en} module overview`),
+      }, h('style', null, SH51_MODULE_STYLE),
+      h('div', { className: 'sh51-module-brief-main' },
+        h('div', { className: 'sh51-module-brief-copy' },
+          h('p', { className: 'sh51-module-brief-label' }, h(Sh51Icon, { name: icon, size: 13, style: { color, verticalAlign: '-2px', marginRight: 5 } }), L('当前状态', 'Current status')),
+          h('p', { className: 'sh51-module-brief-value' }, value),
+          help ? h('p', { className: 'sh51-module-brief-help' }, help) : null),
+        h(Sh51Badge, { tone }, stateLabel)),
+      h('div', { className: 'sh51-module-brief-actions' },
+        h(Sh51Button, { size: 'sm', icon: 'refresh', disabled: loading || refreshing, onClick: onRefresh }, loading || refreshing ? L('刷新中…', 'Refreshing…') : L('刷新状态', 'Refresh status')),
+        h(Sh51Button, { size: 'sm', variant: 'quiet', icon: legacyOpen ? 'chevron-down' : 'chevron-right', 'aria-expanded': legacyOpen ? 'true' : 'false', 'aria-controls': `sh51-module-legacy-${card.id}`, onClick: () => onToggleLegacy(!legacyOpen) }, legacyOpen ? L('收起完整旧面板', 'Collapse full legacy panel') : L('打开完整旧面板', 'Open full legacy panel'))),
+      card.hasQuickAuth === true
+        ? h('p', { className: 'sh51-module-brief-next' }, h(Sh51Icon, { name: 'shield', size: 14 }), h('span', null, L('权限摘要与“编辑权限”见下方；中心规则只约束心海，不替代模块授权或 DSH 审批。', 'Permission summary and Edit permissions are below; central rules constrain Soulheart only and do not replace module authorization or DSH approval.')))
+        : h('p', { className: 'sh51-module-brief-next' }, h(Sh51Icon, { name: 'settings', size: 14 }), h('span', null, L('此模块没有中心快捷规则；请在“完整旧面板”或模块设置里查看真实授权与配置。', 'No central quick rule exists for this module; view the real authorization and settings in the full legacy panel or module settings.'))));
+    }
     function Sh51ModulePage({ route, props, quickAuth, onOpenHImport, onSwitchSub }) {
-      const { lang, t, data, call, onRefresh, loading, error, onSnapshot, onReloadDefault, onGo, uiPrefs, onPreferences, scopeKey, onBack, onHome, onOpenAll } = props;
+      const { lang, t, data, call, onRefresh, refreshing, loading, error, onSnapshot, onReloadDefault, onGo, uiPrefs, onPreferences, scopeKey, onBack, onHome, onOpenAll } = props;
       const L = sh51Lang(lang);
       const card = sh51CardById(route.id);
+      const [legacyOpen, setLegacyOpen] = React.useState(false);
+      const legacyRef = React.useRef(null);
       if (!card) return h(Sh51Page, { title: L('未找到能力入口', 'Capability not found'), onBack, backLabel: L('返回', 'Back') }, h(Sh51Empty, { icon: 'info', title: L('未知的能力卡', 'Unknown capability card'), copy: String(route.id) }));
+      const toggleLegacy = (open) => {
+        setLegacyOpen(Boolean(open));
+        if (open && legacyRef.current) setTimeout(() => { try { legacyRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch { /* scrolling is best-effort */ } }, 60);
+      };
       const directory = data?.featureDirectory?.pages?.length ? data.featureDirectory : FEATURE_DIRECTORY;
       const isAutonomy = card.id === 'life' && route.sub === 'autonomy';
       const page = isAutonomy ? 'autonomy' : card.page;
@@ -248,12 +313,22 @@
           h(Sh51Button, { variant: isAutonomy ? 'primary' : 'ghost', size: 'sm', icon: 'activity', 'aria-pressed': isAutonomy, onClick: () => onSwitchSub('autonomy') }, L('自主行为（独立入口）', 'Autonomy (separate entry)')),
           h('span', { className: 'sh51-small sh51-muted' }, L('两者共用自主生活卡入口，原页面与规则分开。', 'Both share this card entry; pages and rules stay separate.'))));
       }
-      if (card.hasQuickAuth) content.push(h('div', { key: 'quick-auth' }, h(Sh51QuickAuthPanel, {
+      content.push(h('div', { key: 'module-brief' }, h(Sh51ModuleBrief, {
+        card, lang, t, data, loading, error, refreshing, onRefresh, legacyOpen, onToggleLegacy: toggleLegacy,
+      })));
+      if (card.hasQuickAuth) content.push(h('div', { key: 'quick-auth', className: 'sh51-module-quick-wrap' }, h(Sh51QuickAuthPanel, {
         card, lang, data, call, auth: quickAuth.auth, authLoading: quickAuth.authLoading, authError: quickAuth.authError,
         reloadAuth: quickAuth.reloadAuth, registerEditorGuard: quickAuth.registerEditorGuard, requestAction: quickAuth.requestAction,
         scopeKey, onRefresh: quickAuth.onRefresh, onOpenModule: quickAuth.onOpenModule, onNeedTarget: quickAuth.onNeedTarget,
       })));
-      content.push(h('div', { key: `legacy-${page}`, className: 'sh51-legacy-panel' }, h(Sh51SectionBoundary, { lang, label: `${card.id}/${page}` }, h(Sh51LegacyPanel, { page, props: legacyProps }))));
+      content.push(h('details', {
+        key: `legacy-${page}`, className: 'sh51-module-legacy', id: `sh51-module-legacy-${card.id}`, open: legacyOpen, ref: legacyRef,
+        onToggle: (event) => { const next = Boolean(event.currentTarget.open); if (next !== legacyOpen) setLegacyOpen(next); },
+      },
+      h('summary', null, L('完整旧面板 · 原功能与原始字段', 'Full legacy panel · original functions and raw fields'), h('span', { className: 'sh51-module-legacy-hint' }, legacyOpen ? L('点击收起', 'click to collapse') : L('点击展开', 'click to expand'))),
+      h('div', { className: 'sh51-module-legacy-body' },
+        h('p', { className: 'sh51-module-legacy-back' }, L('这里保留原页面全部功能、原始 ID、UTC 时间、协议名与历史记录；它们的下方布局与写入确认方式不改。', 'The original page keeps every function, raw ID, UTC time, protocol name and history below; its layout and write confirmations are unchanged.')),
+        h('div', { className: 'sh51-legacy-panel' }, h(Sh51SectionBoundary, { lang, label: `${card.id}/${page}` }, h(Sh51LegacyPanel, { page, props: legacyProps }))))));
       return h(React.Fragment, null, head, ...content);
     }
     function Sh51LegacyPage({ page, props }) {
@@ -278,12 +353,15 @@
         h(Sh51SectionBoundary, { lang, label: `legacy/${page}` },
           h(Sh51LegacyPanel, { page, props: { ...props, t, lang, data, loading, error, onRefresh, onGo, onLoadDefault: props.onReloadDefault } })));
     }
-    function Sh51Root({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView }) {
-      const L = sh51Lang(lang);
+    function Sh51Root({ t, lang, data, loading, error, onRefresh, onReloadDefault, call, onSnapshot, onActivateView, useDocumentPortal = null }) {
+      const L = React.useCallback((zh, en) => (lang === 'zh' ? zh : en), [lang]);
+      SH51_PORTAL_HOOK = typeof useDocumentPortal === 'function' ? useDocumentPortal : null;
       const rootRef = React.useRef(null);
       const routeRef = React.useRef({ name: 'home' });
       const historyRef = React.useRef([]);
       const guardRef = React.useRef(null);
+      const langRef = React.useRef(lang);
+      langRef.current = lang;
       const [route, setRoute] = React.useState({ name: 'home' });
       const [searchOpen, setSearchOpen] = React.useState(false);
       const [scopeOpen, setScopeOpen] = React.useState(false);
@@ -311,7 +389,6 @@
       }, [toast]);
       React.useEffect(() => {
         if (!didMountRef.current) { didMountRef.current = true; return; }
-        guardRef.current = null;
         const timer = setTimeout(() => {
           const root = rootRef.current;
           if (!root) return;
@@ -325,7 +402,8 @@
         if (typeof window === 'undefined' || !window.addEventListener) return undefined;
         const onBeforeUnload = (event) => {
           const guard = guardRef.current;
-          if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) { event.preventDefault(); event.returnValue = ''; return ''; }
+          const phase = sh51GuardPhase(guard);
+          if (phase === 'submitting' || phase === 'verifying' || phase === 'dirty') { event.preventDefault(); event.returnValue = ''; return ''; }
           return undefined;
         };
         window.addEventListener('beforeunload', onBeforeUnload);
@@ -335,6 +413,11 @@
         const onKeyDown = (event) => {
           if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'k') {
             event.preventDefault();
+            if (sh51GuardPhase(guardRef.current) === 'submitting') {
+              const L0 = sh51Lang(langRef.current);
+              setToast({ kind: 'info', text: L0('正在提交，请稍候。结果核对前不会离开或重复提交。', 'Submitting — please wait. You cannot leave or submit again until the result is checked.') });
+              return;
+            }
             setSearchOpen(true);
           }
         };
@@ -344,9 +427,19 @@
 
       const requestAction = React.useCallback((action) => {
         const guard = guardRef.current;
-        if (guard && typeof guard.isDirty === 'function' && guard.isDirty()) {
+        const phase = sh51GuardPhase(guard);
+        if (phase === 'submitting') {
+          setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会离开或重复提交。', 'Submitting — please wait. You cannot leave or submit again until the result is checked.') });
+          return false;
+        }
+        if (phase === 'verifying') {
           setGuardError('');
-          setGuardModal({ action });
+          setGuardModal({ action, mode: 'verifying' });
+          return false;
+        }
+        if (phase === 'dirty') {
+          setGuardError('');
+          setGuardModal({ action, mode: 'dirty' });
           return false;
         }
         try {
@@ -356,7 +449,7 @@
           setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') });
         }
         return true;
-      }, []);
+      }, [L]);
       const registerEditorGuard = React.useCallback((guard) => { guardRef.current = guard || null; }, []);
       const navigateRaw = React.useCallback((next, replace = false) => {
         if (!next) return;
@@ -397,11 +490,23 @@
       const guardedBack = React.useCallback(() => requestAction(goBackRaw), [requestAction, goBackRaw]);
       const guardedHome = React.useCallback(() => requestAction(() => navigateRaw({ name: 'home' })), [requestAction, navigateRaw]);
       const guardedScope = React.useCallback(() => requestAction(() => setScopeOpen(true)), [requestAction]);
+      const guardedOpenSearch = React.useCallback(() => {
+        if (sh51GuardPhase(guardRef.current) === 'submitting') {
+          setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会打开搜索或离开。', 'Submitting — please wait. Search and navigation stay blocked until the result is checked.') });
+          return false;
+        }
+        setSearchOpen(true);
+        return true;
+      }, [L]);
       const guardContinue = () => { if (!guardBusy) { setGuardModal(null); setGuardError(''); } };
       const guardDiscard = () => {
         if (guardBusy) return;
         const pending = guardModal;
         const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('正在提交，请稍候；提交中不能放弃修改。', 'Submitting — please wait; the edit cannot be discarded while a submit is in flight.'));
+          return;
+        }
         try { if (guard && typeof guard.discard === 'function') guard.discard(); } catch { /* discard must not trap navigation */ }
         guardRef.current = null;
         setGuardModal(null); setGuardError('');
@@ -416,6 +521,10 @@
         if (guardBusy) return;
         const pending = guardModal;
         const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('正在提交，请稍候；提交中不能离开或重复提交。', 'Submitting — please wait; you cannot leave or submit again while a submit is in flight.'));
+          return;
+        }
         if (!guard || typeof guard.saveAndLeave !== 'function') { setGuardError(L('当前编辑没有可用的保存操作。', 'No save action is available for this edit.')); return; }
         setGuardBusy(true); setGuardError('');
         try {
@@ -423,6 +532,7 @@
           if (result && result.ok === true) {
             guardRef.current = null;
             setGuardModal(null);
+            if (result.message) setToast({ kind: 'ok', text: String(result.message) });
             if (pending?.action) {
               const outcome = pending.action();
               if (outcome && typeof outcome.catch === 'function') outcome.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
@@ -435,16 +545,40 @@
           setGuardError(sh51ErrorText(err, L('保存失败，已留在当前编辑。', 'Save failed; you are still editing.')));
         } finally { setGuardBusy(false); }
       };
-      const handleRefresh = async () => {
-        if (refreshing || typeof onRefresh !== 'function') return;
-        setRefreshing(true);
-        try {
-          await onRefresh();
-          setRefreshTick((value) => value + 1);
-        } catch (err) {
-          setToast({ kind: 'error', text: sh51ErrorText(err, 'refresh-failed') });
-        } finally { setRefreshing(false); }
+      const guardPendingLeave = () => {
+        if (guardBusy) return;
+        const pending = guardModal;
+        const guard = guardRef.current;
+        if (sh51GuardPhase(guard) === 'submitting') {
+          setGuardError(L('仍在提交，请稍候。', 'The submit is still in flight; please wait.'));
+          return;
+        }
+        try { if (guard && typeof guard.discard === 'function') guard.discard(); } catch { /* leaving must not be trapped */ }
+        guardRef.current = null;
+        setGuardModal(null); setGuardError('');
+        if (pending?.action) {
+          try {
+            const result = pending.action();
+            if (result && typeof result.catch === 'function') result.catch((err) => setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }));
+          } catch (err) { setToast({ kind: 'error', text: sh51ErrorText(err, 'action-failed') }); }
+        }
       };
+  const handleRefresh = async () => {
+    if (sh51GuardPhase(guardRef.current) === 'submitting') {
+      setToast({ kind: 'info', text: L('正在提交，请稍候。结果核对前不会刷新或离开。', 'Submitting — please wait. Refreshing and leaving are blocked until the result is checked.') });
+      return { ok: false, blocked: true, reason: 'submitting' };
+    }
+    if (refreshing || typeof onRefresh !== 'function') return { ok: false, blocked: true, reason: refreshing ? 'refreshing' : 'unavailable' };
+    setRefreshing(true);
+    try {
+      await onRefresh();
+      setRefreshTick((value) => value + 1);
+      return { ok: true };
+    } catch (err) {
+      setToast({ kind: 'error', text: sh51ErrorText(err, 'refresh-failed') });
+      return { ok: false, code: 'refresh-failed' };
+    } finally { setRefreshing(false); }
+  };
 
       const currentTarget = React.useMemo(() => sh51CurrentTarget(data), [data]);
       const auth = useSh51Authorization(lang, call, currentTarget, refreshTick);
@@ -512,9 +646,9 @@
           const hidden = Array.isArray(uiPrefs?.hiddenCards) && uiPrefs.hiddenCards.includes(def.id);
           items.push({
             key: `console-card:${def.id}`, kind: 'console-card', group: L('Console 卡片（23 张）', 'Console cards (23)'), title: t(def.titleKey),
-            subtitle: L('原总控台卡片', 'Original Control centre card'), icon: 'grid', badges: [L('总控台', 'Control centre'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
+            subtitle: L('原总览卡片', 'Original Overview card'), icon: 'grid', badges: [L('总览', 'Overview'), ...(hidden ? [L('已隐藏', 'Hidden')] : [])], common: false,
             search: [def.id, def.moduleId, t(def.titleKey), t(def.descriptionKey)].join(' ').toLowerCase(),
-            action: { type: 'page', id: 'console' },
+            action: { type: 'page', id: 'overview' },
           });
         }
         return items;
@@ -562,11 +696,11 @@
           case 'quiet': return h(Sh51QuietPage, { lang, t, data: safeData, call, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
           case 'wishes': return h(Sh51ApprovalsPage, { lang, data: safeData, call, pending, onRefresh: handleRefresh, onOpenLegacy: guardedOpenPage, scopeKey: sh51ScopeKey(safeData) });
           case 'settings': return h(Sh51SettingsPage, { lang, onOpenPage: guardedOpenPage });
-          case 'all': return h(Sh51AllFunctionsPage, { lang, t, data: safeData, uiPrefs, onOpenPage: guardedOpenPage, onOpenModule: guardedOpenTarget, onOpenConsole: guardedOpenTarget.bind(null, 'console') });
+          case 'all': return h(Sh51AllFunctionsPage, { lang, t, data: safeData, uiPrefs, onOpenPage: guardedOpenPage, onOpenModule: guardedOpenTarget });
           case 'module': {
             const props = {
               lang, t, data: safeData, loading, error, call, onRefresh: handleRefresh, onReloadDefault, onSnapshot, onGo: guardedOpenPage,
-              uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome, onOpenAll: guardedOpenTarget.bind(null, 'all'),
+              refreshing, uiPrefs, onPreferences: setUiPrefs, scopeKey: sh51ScopeKey(safeData), onBack: guardedBack, onHome: guardedHome, onOpenAll: guardedOpenTarget.bind(null, 'all'),
             };
             return h(Sh51ModulePage, {
               route, props,
@@ -584,7 +718,7 @@
               lead: L('在这里读取旧 JSON 副本、跨页勾选 new 条目并经真实预览确认导入；结果与批次可回读。导入不写 ownerId、不恢复旧授权。', 'Read a legacy JSON copy, select new items across pages, then import through real preview confirmation; results and batches can be read back. Import writes no ownerId and restores no old grant.'),
               crumbs: [{ label: L('个体总览', 'Individual overview'), onClick: guardedHome }, { label: L('H 记忆', 'H memory'), onClick: () => guardedOpenPage('h') }, { label: L('导入旧副本', 'Import legacy copy'), current: true }],
               onBack: guardedBack, backLabel: L('返回', 'Back'),
-            }, h(Sh51MemoryImportPanel, { lang, data: safeData, call, onRefresh: handleRefresh, scopeKey: sh51ScopeKey(safeData), requestAction }));
+            }, h(Sh51MemoryImportPanel, { lang, data: safeData, call, onRefresh: handleRefresh, scopeKey: sh51ScopeKey(safeData), requestAction, registerEditorGuard }));
           }
           case 'page': {
             const page = route.id;
@@ -616,7 +750,7 @@
                   pendingBadge ? h('span', { className: `sh51-tab-badge ${pendingErrors.length > 0 || !pendingKnown ? 'warn' : ''}`.trim(), 'aria-label': pendingKnown ? L(`${pendingCount} 项待处理${pendingErrors.length ? '，部分来源未知' : ''}`, `${pendingCount} pending${pendingErrors.length ? ', some sources unknown' : ''}`) : L('待处理数量未知', 'Pending count unknown'), title: pendingKnown ? L(`${pendingCount} 项待处理`, `${pendingCount} pending`) : L('待办来源尚未全部读取', 'Not all pending sources have loaded') }, pendingBadge) : null)),
               h('div', { className: 'sh51-top-actions' },
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('作用域与绑定（真实确认流程）', 'Scope and binding (real confirmation flow)'), 'aria-label': L('作用域与绑定', 'Scope and binding'), onClick: guardedScope }, h(Sh51Icon, { name: 'link', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('作用域', 'Scope'))),
-                h('button', { type: 'button', className: 'sh51-search-trigger', 'aria-label': L('搜索功能', 'Search features'), title: L('搜索功能（Ctrl/⌘ K）', 'Search features (Ctrl/⌘ K)'), onClick: () => setSearchOpen(true) },
+                h('button', { type: 'button', className: 'sh51-search-trigger', 'aria-label': L('搜索功能', 'Search features'), title: L('搜索功能（Ctrl/⌘ K）', 'Search features (Ctrl/⌘ K)'), onClick: guardedOpenSearch },
                   h('span', { className: 'sh51-search-trigger-main' }, h(Sh51Icon, { name: 'search', size: 16 }), h('span', { className: 'sh51-search-trigger-label' }, L('搜索', 'Search'))), h('span', { className: 'sh51-kbd' }, '⌘K')),
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('设置', 'Settings'), 'aria-label': L('设置', 'Settings'), 'aria-current': topSection === 'settings' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'settings') }, h(Sh51Icon, { name: 'settings', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('设置', 'Settings'))),
                 h('button', { type: 'button', className: 'sh51-iconbtn has-label', title: L('全部功能', 'All features'), 'aria-label': L('全部功能', 'All features'), 'aria-current': topSection === 'all' ? 'page' : undefined, onClick: guardedOpenTarget.bind(null, 'all') }, h(Sh51Icon, { name: 'grid', size: 16 }), h('span', { className: 'sh51-top-action-label' }, L('全部功能', 'All'))),
@@ -630,21 +764,34 @@
             toast ? h('div', { className: `sh51-toast ${toast.kind === 'error' ? 'sh51-toast--error' : toast.kind === 'ok' ? 'sh51-toast--ok' : ''}`.trim(), role: toast.kind === 'error' ? 'alert' : 'status', 'aria-live': 'polite' },
               h(Sh51Icon, { name: toast.kind === 'error' ? 'alert' : 'info', size: 15 }), h('div', { style: { flex: 1, minWidth: 0 } }, toast.text),
               h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': L('关闭提示', 'Dismiss'), onClick: () => setToast(null) }, h(Sh51Icon, { name: 'close', size: 14 }))) : null)),
-        h(Sh51SearchOverlay, { open: searchOpen, onClose: () => setSearchOpen(false), onChoose: chooseSearch, items: searchItems, lang, t }),
+        h(Sh51PortalMount, null, h(Sh51SearchOverlay, { open: searchOpen, onClose: () => setSearchOpen(false), onChoose: chooseSearch, items: searchItems, lang, t })),
         h(Sh51Modal, {
           open: scopeOpen, title: L('作用域与绑定', 'Scope and binding'), subtitle: L('这里显示真实的 Host 作用域确认流程；不会自动绑定、猜默认或跨鱼恢复草稿。', 'This is the real Host scope confirmation flow; nothing is auto-bound, defaulted or restored across individuals.'),
           onClose: () => setScopeOpen(false), width: 720,
           footer: h(Sh51Button, { onClick: () => setScopeOpen(false) }, L('关闭', 'Close')),
         }, h('div', { className: 'sh51-legacy-panel' }, h(ScopeBanner, { t, lang, data: data || {}, call, onSnapshot, onRefresh: handleRefresh }))),
         h(Sh51Modal, {
-          open: Boolean(guardModal), title: L('有未保存的权限修改', 'Unsaved permission changes'),
-          subtitle: L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
+          open: Boolean(guardModal),
+          title: guardModal && guardModal.mode === 'verifying'
+            ? L('写入结果待核对', 'Write result pending verification')
+            : L('有未保存的权限修改', 'Unsaved permission changes'),
+          subtitle: guardModal && guardModal.mode === 'verifying'
+            ? L('结果待核对，离开不会撤销。请先留在这里回读原目标；也可以选择仍然离开，之后重新打开会读取真实状态。', 'The result is pending verification; leaving will not undo the write. Stay to read back the original target, or leave now — reopening will read the authoritative state.')
+            : L('离开前请选择如何处理当前规则编辑。', 'Choose what to do with the current rule edit before leaving.'),
           onClose: guardContinue, width: 520,
-          footer: h(React.Fragment, null,
-            h(Sh51Button, { variant: 'ghost', disabled: guardBusy, onClick: guardContinue }, L('继续编辑', 'Keep editing')),
-            h(Sh51Button, { variant: 'danger', disabled: guardBusy, onClick: guardDiscard }, L('放弃修改', 'Discard changes')),
-            h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardSaveAndLeave }, guardBusy ? L('正在核对…', 'Checking…') : L('保存并离开', 'Save and leave'))),
-        }, h('div', { className: 'sh51-stack' },
-          guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
-          h(Sh51Note, { tone: 'info' }, L('“保存并离开”会走真实的 preview → 确认 → apply。若还需要核对新预览或 DSH 审批，会留在当前编辑页，不会绕过确认。', '“Save and leave” goes through the real preview → confirmation → apply. If a new preview or DSH approval still needs review, you stay in the editor; confirmation is never skipped.')))));
+          footer: guardModal && guardModal.mode === 'verifying'
+            ? h(React.Fragment, null,
+              h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardContinue }, L('留在这里核对', 'Stay and verify')),
+              h(Sh51Button, { variant: 'quiet', disabled: guardBusy, onClick: guardPendingLeave }, L('仍然离开', 'Leave anyway')))
+            : h(React.Fragment, null,
+              h(Sh51Button, { variant: 'ghost', disabled: guardBusy, onClick: guardContinue }, L('继续编辑', 'Keep editing')),
+              h(Sh51Button, { variant: 'danger', disabled: guardBusy, onClick: guardDiscard }, L('放弃修改', 'Discard changes')),
+              h(Sh51Button, { variant: 'primary', disabled: guardBusy, onClick: guardSaveAndLeave }, guardBusy ? L('正在核对…', 'Checking…') : L('保存并离开', 'Save and leave'))),
+        }, guardModal && guardModal.mode === 'verifying'
+          ? h('div', { className: 'sh51-stack' },
+            guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
+            h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('结果待核对，离开不会撤销已经发出的提交。重新打开页面会读取真实的规则或导入批次；不会自动重发，也不会把结果重放到另一条鱼。', 'The result is pending verification; leaving will not undo a submitted write. Reopening reads the real rules or import batches; nothing is re-sent or applied to another individual automatically.')))
+          : h('div', { className: 'sh51-stack' },
+            guardError ? h(Sh51Note, { tone: 'error', role: 'alert' }, guardError) : null,
+            h(Sh51Note, { tone: 'info' }, L('“保存并离开”会走真实的 preview → 确认 → apply。若还需要核对新预览或 DSH 审批，会留在当前编辑页，不会绕过确认。', '“Save and leave” goes through the real preview → confirmation → apply. If a new preview or DSH approval still needs review, you stay in the editor; confirmation is never skipped.')))));
     }

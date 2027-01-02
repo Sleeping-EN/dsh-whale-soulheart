@@ -3,6 +3,9 @@
 .sh51-root{height:100%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding-top:var(--dsh-frame-top-clearance,0px);background:var(--dsw-alias-bg-base,#f5f7fb);color:var(--dsw-alias-label-primary,#1f2a44);font-family:inherit;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
 .sh51-root *,.sh51-root *::before,.sh51-root *::after{box-sizing:border-box}
 .sh51-root button,.sh51-root input,.sh51-root select,.sh51-root textarea{font-family:inherit}
+.sh51-portal-surface{color:var(--sh51-text);font-family:inherit;-webkit-font-smoothing:antialiased;--sh51-bg:var(--dsw-alias-bg-base,#f5f7fb);--sh51-surface:var(--dsw-alias-bg-layer-1,#ffffff);--sh51-surface-2:var(--dsw-alias-bg-layer-2,#eef2f9);--sh51-overlay:var(--dsw-alias-bg-overlay,#ffffff);--sh51-border:var(--dsw-alias-border-l1,rgba(106,127,173,.18));--sh51-border-strong:var(--dsw-alias-border-l2,rgba(106,127,173,.3));--sh51-text:var(--dsw-alias-label-primary,#1f2a44);--sh51-muted:var(--dsw-alias-label-secondary,#66748f);--sh51-brand:var(--dsw-alias-brand-primary,#4c7cf3);--sh51-error:var(--dsw-alias-state-error-primary,#d14343);--sh51-idle:var(--dsw-alias-state-idle-primary,#8793a8);--sh51-ok:var(--dsw-alias-state-success-primary,#1f9d72);--sh51-warn:var(--dsw-alias-state-warn-primary,#d58a1c);--sh51-blue:#6c8ff5;--sh51-purple:#9b83ef;--sh51-radius:18px;--sh51-shadow:0 12px 34px rgba(48,72,128,.08),0 2px 8px rgba(48,72,128,.035);--sh51-shadow-strong:0 24px 70px rgba(30,48,90,.2)}
+.sh51-portal-surface *,.sh51-portal-surface *::before,.sh51-portal-surface *::after{box-sizing:border-box}
+.sh51-portal-surface button,.sh51-portal-surface input,.sh51-portal-surface select,.sh51-portal-surface textarea{font-family:inherit}
 .sh51-shell{min-height:100%}
 .sh51-topbar{position:sticky;top:0;z-index:80;background:color-mix(in srgb,var(--sh51-bg) 88%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--sh51-border)}
 .sh51-topbar-inner{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3.2vw,36px);min-height:66px;display:flex;align-items:center;gap:18px}
@@ -254,6 +257,20 @@
         h(Sh51Icon, { name: icon || (tone === 'error' || tone === 'warn' ? 'alert' : 'info'), size: 15 }),
         h('div', { style: { minWidth: 0, flex: 1 } }, children));
     }
+    /*
+     * R1 portal bridge. DSH passes `useDocumentPortal` as a standard Slot prop;
+     * the root stores the hook for the current mounted app. Overlays use this
+     * helper so they render into the application document body when available
+     * (avoiding card transforms / container containment), and fall back to the
+     * local fixed overlay in component tests or hosts without the hook.
+     */
+    let SH51_PORTAL_HOOK = null;
+    function Sh51PortalMount({ children }) {
+      const usePortal = SH51_PORTAL_HOOK;
+      const Portal = typeof usePortal === 'function' ? usePortal() : null;
+      return Portal ? h(Portal, null, h('div', { className: 'sh51-portal-surface' }, children)) : (children || null);
+    }
+
     function Sh51Modal({ open, title, subtitle = '', onClose = null, children, footer = null, width = 560, initialFocusRef = null }) {
       const titleId = React.useId();
       const panelRef = React.useRef(null);
@@ -288,7 +305,7 @@
         };
       }, [open]);
       if (!open) return null;
-      return h('div', {
+      return h(Sh51PortalMount, null, h('div', {
         className: 'sh51-modal-backdrop', onMouseDown: (event) => { if (event.target === event.currentTarget && typeof onClose === 'function') onClose(); },
       }, h('div', {
         className: 'sh51-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabIndex: -1,
@@ -300,5 +317,5 @@
           subtitle ? h('p', { className: 'sh51-modal-sub' }, subtitle) : null),
         typeof onClose === 'function' ? h('button', { type: 'button', className: 'sh51-iconbtn', 'aria-label': '关闭 / Close', onClick: onClose }, h(Sh51Icon, { name: 'close', size: 17 })) : null),
       h('div', { className: 'sh51-modal-body' }, children),
-      footer ? h('div', { className: 'sh51-modal-foot' }, footer) : null));
+      footer ? h('div', { className: 'sh51-modal-foot' }, footer) : null)));
     }

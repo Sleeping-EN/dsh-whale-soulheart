@@ -368,13 +368,19 @@
           const cleared = Boolean(base.preview || base.confirm || base.selected.size > 0);
           if (!cleared) return { ...base, sourceInput: value, error: null };
           return { ...base, sourceInput: value, error: null, preview: null, confirm: null, selected: new Set(), page: 1,
-            needsRepreview: false, unknownReadback: null, notice: { code: 'source-changed' } };
+            needsRepreview: base.needsRepreview === true, unknownReadback: base.unknownReadback || null,
+            notice: { code: 'source-changed' } };
         }
         case 'input-selected': {
           const next = Sh51MiInitialState(base.sourceInput);
           next.raw = typeof action.raw === 'string' ? action.raw : '';
           next.fileName = typeof action.fileName === 'string' ? action.fileName : '';
           next.fileSize = Number.isFinite(action.fileSize) ? action.fileSize : 0;
+          // An unknown apply outcome stays pending until a successful fresh
+          // preview (or an explicit discard) verifies the current state; picking
+          // another file must not silently turn it into "no pending work".
+          next.needsRepreview = base.needsRepreview === true;
+          next.unknownReadback = base.unknownReadback || null;
           next.notice = action.hadSelection ? { code: 'input-changed-cleared' } : null;
           return next;
         }
@@ -387,8 +393,7 @@
           const nextNotice = action.preserveNotice ? base.notice
             : (action.repreview && had ? { code: 'repreview-cleared' } : null);
           return { ...base, preview: null, confirm: null, selected: new Set(), error: null,
-            notice: nextNotice, page: action.repreview ? 1 : base.page, needsRepreview: false,
-            unknownReadback: null };
+            notice: nextNotice, page: action.repreview ? 1 : base.page };
         }
         case 'preview-succeeded': {
           const cleared = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared')
@@ -399,7 +404,7 @@
         case 'preview-failed': {
           const keepNotice = base.notice && (base.notice.code === 'input-changed-cleared' || base.notice.code === 'repreview-cleared');
           return { ...base, preview: null, confirm: null, selected: new Set(), error: action.error || null,
-            notice: keepNotice ? base.notice : null, needsRepreview: false, unknownReadback: null };
+            notice: keepNotice ? base.notice : null };
         }
         case 'prepare-started':
           return { ...base, confirm: null, error: null, notice: null };
@@ -411,6 +416,14 @@
           return { ...base, confirm: null, error: null, notice: null };
         case 'confirm-invalidated':
           return { ...base, confirm: null, error: action.error || null, notice: null };
+        case 'guard-discard': {
+          const wasPending = base.needsRepreview === true;
+          const hadConfirm = Boolean(base.confirm);
+          const unknownError = Boolean(base.error && (base.error.code === 'apply-result-unknown' || base.error.code === 'repreview-required'));
+          return { ...base, confirm: null, needsRepreview: false, unknownReadback: null,
+            error: wasPending || unknownError ? null : base.error,
+            notice: wasPending ? { code: 'guard-discarded' } : (hadConfirm ? null : base.notice) };
+        }
         case 'selection-add': {
           const allowed = new Set(Sh51MiEligibleIds(base.preview));
           const next = Sh51MiAddSelection(base.selected, action.ids, allowed);
@@ -489,6 +502,19 @@
 .sh51-mi-fact{display:flex;gap:8px;align-items:baseline;min-width:0}
 .sh51-mi-fact dt{flex:none;font-size:11px;line-height:1.55;color:var(--sh51-muted)}
 .sh51-mi-fact dd{margin:0;min-width:0;font-size:11.5px;line-height:1.55;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-keyline{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--sh51-muted);overflow-wrap:anywhere}
+.sh51-mi-keyline strong{color:var(--sh51-text);font-weight:600}
+.sh51-mi-keyfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0 0}
+.sh51-mi-keyfact{display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:8px 10px}
+.sh51-mi-keyfact dt{font-size:10.5px;line-height:1.45;color:var(--sh51-muted)}
+.sh51-mi-keyfact dd{margin:0;font-size:12.5px;line-height:1.5;font-weight:700;color:var(--sh51-text);overflow-wrap:anywhere}
+.sh51-mi-keyfact--auth{background:color-mix(in srgb,var(--sh51-warn) 7%,var(--sh51-bg));border-color:color-mix(in srgb,var(--sh51-warn) 25%,var(--sh51-border))}
+.sh51-mi-details{margin:10px 0 0;border:1px solid var(--sh51-border);border-radius:12px;background:var(--sh51-bg);padding:8px 11px}
+.sh51-mi-details>summary{cursor:pointer;font-size:11.5px;line-height:1.55;font-weight:600;color:var(--sh51-text);overflow-wrap:anywhere;outline-offset:2px}
+.sh51-mi-details>summary:focus-visible{outline:2px solid var(--sh51-brand)}
+.sh51-mi-details[open]>summary{margin-bottom:6px}
+.sh51-mi-details .sh51-mi-facts{margin-top:4px}
+.sh51-mi-details+.sh51-mi-details{margin-top:8px}
 .sh51-mi-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0 8px}
 .sh51-mi-toolbar .sh51-field{flex:1 1 210px}
 .sh51-mi-toolbar .sh51-field--status{flex:0 1 190px}
@@ -548,7 +574,7 @@
 @media (prefers-reduced-motion:reduce){.sh51-mi *,.sh51-mi *::before,.sh51-mi *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 `;
 
-    function Sh51MemoryImportPanel({ lang, data, call, onRefresh, scopeKey, requestAction }) {
+    function Sh51MemoryImportPanel({ lang, data, call, onRefresh, scopeKey, requestAction, registerEditorGuard }) {
       // requestAction is kept for the frozen prop contract. This panel performs
       // no navigation; navigation guards belong to the root's route actions.
       const L = (zh, en) => lang === 'zh' ? zh : en;
@@ -581,6 +607,28 @@
       const epochRef = React.useRef(0);
       const opRef = React.useRef(0);
       const batchSeqRef = React.useRef(0);
+      // R1 write-feedback guard: h.legacyApply in flight vs. unknown outcome
+      // awaiting verification. Methods read refs so the root sees the state
+      // synchronously before/after awaits, independent of React render timing.
+      const applyInFlightRef = React.useRef(false);
+      const pendingVerificationRef = React.useRef(false);
+      const editorGuardRef = React.useRef(null);
+      if (!editorGuardRef.current) {
+        editorGuardRef.current = {
+          isDirty: () => false,
+          saveAndLeave: () => Promise.resolve({ ok: false, stay: true, reason: 'h-import-no-save-and-leave' }),
+          discard: () => {
+            if (applyInFlightRef.current) return;
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'guard-discard' });
+          },
+          isSubmitting: () => applyInFlightRef.current === true,
+          isPendingVerification: () => pendingVerificationRef.current === true,
+        };
+      }
+      const hasRegisterGuard = typeof registerEditorGuard === 'function';
+      const registerGuardRef = React.useRef(registerEditorGuard);
+      registerGuardRef.current = registerEditorGuard;
       const uid = String(React.useId()).replace(/[^a-zA-Z0-9_-]/g, '');
       const idBase = `sh51-mi-${uid}`;
       const ids = {
@@ -623,6 +671,7 @@
         opRef.current += 1;
         busyRef.current = '';
         setBusy('');
+        pendingVerificationRef.current = false;
         const hadWork = Boolean(stateRef.current.raw || stateRef.current.preview
           || stateRef.current.selected.size > 0 || stateRef.current.confirm || stateRef.current.lastResult);
         dispatch({ type: 'scope-changed', silent: !hadWork });
@@ -639,6 +688,16 @@
         batchSeqRef.current += 1;
         busyRef.current = '';
       }, []);
+
+      React.useEffect(() => {
+        if (!hasRegisterGuard) return undefined;
+        const register = registerGuardRef.current;
+        if (typeof register !== 'function') return undefined;
+        try { register(editorGuardRef.current); } catch { /* the root owns guard storage */ }
+        return () => {
+          try { register(null); } catch { /* the root may be unmounting */ }
+        };
+      }, [hasRegisterGuard]);
 
       const confirmOpen = Boolean(state.confirm);
       const confirmExpiresAt = state.confirm?.preview?.expiresAtUtcMs;
@@ -685,7 +744,10 @@
           dispatch({ type: 'preview-started', repreview: false, hadSelection, preserveNotice: true });
           const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: read.text, sourceLibraryId: sourceInput });
           if (epoch !== epochRef.current || opRef.current !== token) return;
-          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          if (result && result.ok === true) {
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'preview-succeeded', preview: result });
+          }
           else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
         } catch (error) {
           if (epoch === epochRef.current && opRef.current === token) {
@@ -712,7 +774,10 @@
         try {
           const result = await callRef.current('h.legacyPreview', { ...currentScope, rawText: current.raw, sourceLibraryId: current.sourceInput });
           if (epoch !== epochRef.current || opRef.current !== token) return;
-          if (result && result.ok === true) dispatch({ type: 'preview-succeeded', preview: result });
+          if (result && result.ok === true) {
+            pendingVerificationRef.current = false;
+            dispatch({ type: 'preview-succeeded', preview: result });
+          }
           else dispatch({ type: 'preview-failed', error: Sh51MiHostError(result, 'h-legacy-preview-failed') });
         } catch (error) {
           if (epoch === epochRef.current && opRef.current === token) {
@@ -804,6 +869,10 @@
       async function confirmApply() {
         const currentScope = scopeRef.current; const current = stateRef.current;
         if (!currentScope || busyRef.current || typeof callRef.current !== 'function') return;
+        if (current.needsRepreview) {
+          dispatch({ type: 'show-error', error: { code: 'repreview-required', source: 'local' } });
+          return;
+        }
         const conf = current.confirm;
         const guard = Sh51MiApplyGuard(conf, {
           selectedIds: current.selected, resetKey: resetKeyRef.current, workspaceId: currentScope.workspaceId,
@@ -814,6 +883,9 @@
           return;
         }
         const token = ++opRef.current;
+        // Synchronously entering "submitting" before the await lets the root's
+        // guard block navigation/discard from the very first click.
+        applyInFlightRef.current = true;
         busyRef.current = 'apply'; setBusy('apply');
         dispatch({ type: 'apply-started' });
         let result = null; let thrown = null;
@@ -825,7 +897,7 @@
             rawText: current.raw,
             confirm: true,
           });
-        } catch (error) { thrown = error; }
+        } catch (error) { thrown = error; } finally { applyInFlightRef.current = false; }
         if (opRef.current !== token) return;
         if (!thrown && result && result.ok === true && typeof result.batchId === 'string' && result.batchId) {
           const lastResult = {
@@ -844,6 +916,8 @@
             audience: conf.audience, authorizationRestored: conf.authorizationRestored,
             appliedAt: Date.now(), readback: null,
           };
+          pendingVerificationRef.current = false;
+          busyRef.current = 'readback'; setBusy('readback');
           dispatch({ type: 'apply-succeeded', lastResult });
           let readback = null;
           try { readback = await loadBatches(currentScope); }
@@ -862,6 +936,7 @@
           return;
         }
         if (!thrown && result && result.ok === false) {
+          pendingVerificationRef.current = false;
           dispatch({ type: 'apply-failed', error: Sh51MiHostError(result, 'h-legacy-apply-failed') });
           if (opRef.current === token) { busyRef.current = ''; setBusy(''); }
           return;
@@ -869,6 +944,8 @@
         // Unknown outcome: never replay. Keep input and selection, clear the
         // confirmation token via reducer, read batches and refresh for readback.
         const cause = thrown ? Sh51MiThrownError(thrown, '') : null;
+        pendingVerificationRef.current = true;
+        busyRef.current = 'readback'; setBusy('readback');
         dispatch({ type: 'apply-unknown', error: {
           code: 'apply-result-unknown', source: thrown ? 'transport' : 'host',
           message: cause && cause.message ? cause.message : '',
@@ -934,6 +1011,9 @@
       const authorizationText = (value) => value === false ? L('false（不继承/不恢复旧授权；旧授权保持 inactive）', 'false (old grants not inherited or restored; they stay inactive)')
         : value === true ? L('true（与安全规则不符）', 'true (conflicts with the safety rule)')
           : L('—（Host 未返回该字段；本页不写授权）', '— (field absent; this page writes no grants)');
+      const authorizationShort = (value) => value === false ? L('不继承/不恢复（旧授权保持 inactive）', 'Not inherited/restored (old grants stay inactive)')
+        : value === true ? L('true（与安全规则不符）', 'true (conflicts with the safety rule)')
+          : L('—（Host 未返回；本页不写授权）', '— (field absent; this page writes no grants)');
       const completeText = (value) => value === true ? L('是（Host：完整副本）', 'Yes (Host: complete copy)') : value === false ? L('否', 'No') : '—';
       const cv = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value)
         : (typeof value === 'boolean' ? (value ? 'true' : 'false') : '—');
@@ -944,6 +1024,12 @@
         return h('div', { className: 'sh51-mi-fact', key: label },
           h('dt', null, label),
           h('dd', null, value === null || value === undefined || value === '' ? '—' : value));
+      }
+
+      function keyFact(label, value, extraClass = '', useCode = false) {
+        return h('div', { className: `sh51-mi-keyfact${extraClass ? ` ${extraClass}` : ''}`, key: label },
+          h('dt', null, label),
+          h('dd', null, useCode ? h('code', { className: 'sh51-mi-batchid' }, value) : value));
       }
 
       function errorBlock(error) {
@@ -975,11 +1061,12 @@
           case 'scope-changed': return L('作用域或当前查看对象已变化：已清空本地输入、预览与选择；请在新作用域下重新选择文件。', 'Scope or current view changed: local input, preview and selection were cleared; choose the file again in the new scope.');
           case 'source-changed': return L('来源库标识已变化：原预览与选择已清空（原始文本仍保留）；请重新预览。', 'Source library changed: the preview and selection were cleared (raw text kept); preview again.');
           case 'input-changed-cleared': return L('已切换来源文件：原预览与选择已清空，正在请求新预览。', 'Source file changed: the previous preview and selection were cleared; requesting a fresh preview.');
-          case 'repreview-cleared': return L('正在重新预览：已清空之前的预览与选择，未写入任何内容。', 'Previewing again: the previous preview and selection were cleared; nothing was written.');
+          case 'repreview-cleared': return L('正在重新预览：已清空之前的预览、全部已选（包括筛选外已选）与待确认令牌；未写入任何内容。', 'Previewing again: the previous preview, all selected items (including those outside the filter) and the confirmation token were cleared; nothing was written.');
           case 'preview-ready': return notice.cleared
             ? L('预览已更新（未写入）；原选择已清空。', 'Preview refreshed (nothing written); the previous selection was cleared.')
             : L('预览完成，未写入任何内容。', 'Preview complete; nothing was written.');
           case 'confirm-ready': return L('已生成新的预览与确认令牌；尚未写入，请核对后确认。', 'A fresh preview and confirmation token were created; nothing written yet — review and confirm.');
+          case 'guard-discarded': return L('已放弃本地待核对/待确认状态；已提交的导入不会被撤销，离开或重开后以 Host 批次回读为准。', 'Local pending-verification/confirmation state was discarded; a submitted import is not rolled back — after leaving or reopening, rely on the Host batch readback.');
           default: return '';
         }
       }
@@ -991,13 +1078,43 @@
       }
 
       function busyLine() {
-        if (!busy) return null;
+        if (!busy || busy === 'apply') return null;
         const text = busy === 'read' ? L('正在读取本地文件（UTF-8 校验中）…', 'Reading the local file (checking UTF-8)…')
           : busy === 'preview' ? L('正在请求 Host 预览（不写入）…', 'Requesting the Host preview (nothing written)…')
             : busy === 'prepare' ? L('正在按选中条目重新预览并生成确认令牌…', 'Previewing the selection again and creating a confirmation token…')
-              : L('正在提交导入并等待 Host 结果（不会重复提交）…', 'Submitting the import and awaiting the Host result (never replayed automatically)…');
+              : busy === 'readback' ? L('导入请求已返回，正在回读 Host 批次并刷新（不会再次提交导入）…', 'The import request returned; reading Host batches back and refreshing (no second import request)…')
+                : '';
+        if (!text) return null;
         return h('div', { className: 'sh51-mi-loading', role: 'status', 'aria-live': 'polite' },
           h(Sh51Spinner, { label: text, size: 16 }), h('span', { 'aria-hidden': 'true' }, text));
+      }
+
+      function submittingBanner() {
+        if (busy !== 'apply') return null;
+        return h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
+          h('div', null,
+            h('p', { className: 'sh51-mi-note-title' }, L('正在提交，请稍候', 'Submitting, please wait')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('Host 尚未返回。提交中不能离开、切换查看对象、返回、搜索跳转、放弃或关闭；重复点击会被忽略，本页只提交一次，不会自动重发。',
+                'The Host has not answered yet. While submitting you cannot leave, switch the view, go back, jump via search, discard or close; repeat clicks are ignored, this page submits once and never replays automatically.'))));
+      }
+
+      function repreviewHelp() {
+        if (state.selected.size === 0) {
+          return L('重新预览会清空当前预览与待确认令牌（当前没有已选条目）；不会写入任何内容。',
+            'Previewing again clears the current preview and confirmation token (there are no selected items); nothing is written.');
+        }
+        return L(`重新预览会清空当前预览、全部已选 ${state.selected.size} 条（其中筛选外已选 ${selection.outsideFilter} 条）与待确认令牌；不会写入任何内容。`,
+          `Previewing again clears the current preview, all ${state.selected.size} selected item(s) (${selection.outsideFilter} outside the current filter) and the confirmation token; nothing is written.`);
+      }
+
+      function reopenBatchSummary() {
+        if (state.raw || state.preview || state.confirm || state.needsRepreview || state.lastResult) return null;
+        if (batches.loading || batches.error || batches.items.length === 0) return null;
+        const latest = batches.items[0] || {};
+        return h(Sh51Note, { tone: 'info', icon: 'archive', role: 'status' },
+          L(`已按当前作用域回读 Host 权威批次 ${batches.items.length} 条；最近 ${latest.id || '—'}（${latest.status || '—'} · 导入 ${cv(latest.importedCount)} · 跳过 ${cv(latest.skippedCount)}）。离开或重开后以此为准；未找到不代表未导入。`,
+            `Host authoritative batches read back for this scope: ${batches.items.length}; latest ${latest.id || '—'} (${latest.status || '—'} · imported ${cv(latest.importedCount)} · skipped ${cv(latest.skippedCount)}). After leaving or reopening, rely on this list; finding no batch does not prove an import failed.`));
       }
 
       function previewPanel() {
@@ -1017,24 +1134,29 @@
           fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
           fact(L('格式', 'Format'), preview.format || '—'),
           fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('适配器', 'Adapter'), `${preview.adapterId || '—'}${preview.adapterVersion !== undefined && preview.adapterVersion !== null ? ` · v${preview.adapterVersion}` : ''}`),
           fact(L('声明 / 收到', 'Declared / received'), `${preview.declaredTotal ?? '—'} / ${preview.received ?? items.length}`),
           fact(L('完整性', 'Completeness'), completeText(preview.complete)),
           fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), audienceText),
-          fact(L('旧授权', 'Old grants'), authorizationText(preview.authorizationRestored)),
           fact(L('问题 / 警告', 'Issues / warnings'), Array.isArray(preview.issues) ? String(preview.issues.length) : '—'),
         ];
         return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.previewTitle },
           h('div', { className: 'sh51-mi-subhead' },
-            h('h3', { id: ids.previewTitle, className: 'sh51-mi-subtitle' }, L('Host 预览（未写入）', 'Host preview (nothing written)')),
-            preview.format ? h(Sh51Badge, { tone: 'brand' }, String(preview.format)) : null),
+            h('h3', { id: ids.previewTitle, className: 'sh51-mi-subtitle' }, L('Host 预览（未写入）', 'Host preview (nothing written)'))),
           h('div', { className: 'sh51-mi-counts' }, tiles.map((tile) => h('div', { key: tile.key, className: `sh51-mi-count${tile.tone ? ` sh51-mi-count--${tile.tone}` : ''}` },
             h('span', { className: 'sh51-mi-count-n' }, cv(tile.value)),
             h('span', { className: 'sh51-mi-count-l' }, tile.label)))),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
-          h('p', { className: 'sh51-mi-copy' },
-            L('全部条目均由 Host 预览返回，本页不在本地解析或生成条目。相似建议仅提示、不合并；同 ID 改文不覆盖；重复、冲突、无效条目不可勾选。',
-              'Every item comes from the Host preview; this page neither parses nor synthesizes items locally. Similarity hints are never merged; changed same-ID items are not overwritten; duplicate, conflicting and invalid items cannot be selected.')),
+          h('p', { className: 'sh51-mi-keyline' },
+            h('strong', null, L('归属（Host 实际受众）：', 'Ownership (actual Host audience): ')), audienceText,
+            ' · ',
+            h('strong', null, L('旧授权：', 'Old grants: ')), authorizationShort(preview.authorizationRestored)),
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L(`来源文件与技术明细${state.fileName ? `（${Sh51MiClip(state.fileName, 48)}）` : ''}`,
+              `Source file & technical details${state.fileName ? ` (${Sh51MiClip(state.fileName, 48)})` : ''}`)),
+            h('dl', { className: 'sh51-mi-facts' }, facts),
+            h('p', { className: 'sh51-mi-copy' },
+              L('全部条目均由 Host 预览返回，本页不在本地解析或生成条目。相似建议仅提示、不合并；同 ID 改文不覆盖；重复、冲突、无效条目不可勾选。',
+                'Every item comes from the Host preview; this page neither parses nor synthesizes items locally. Similarity hints are never merged; changed same-ID items are not overwritten; duplicate, conflicting and invalid items cannot be selected.'))),
           previewItemsAll === 0
             ? h('div', { style: { marginTop: '10px' } },
               h(Sh51Empty, { icon: 'memory', title: L('这个副本没有条目', 'This copy contains no items'), copy: L('Host 预览返回 0 条；不能提交导入。', 'The Host preview returned 0 items; nothing can be submitted.') }))
@@ -1181,6 +1303,18 @@
             ? h('div', { style: { marginBottom: '10px' } },
               h(Sh51Note, { tone: 'warn', icon: 'alert' }, L('此预览没有可导入的 new 条目：重复、改文、冲突、无效条目都不能提交；如需导入请更换副本或来源库。', 'This preview has no importable new items: duplicate, changed, conflicting and invalid items cannot be submitted; use another copy or source library if needed.')))
             : null,
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, {
+              variant: 'primary', icon: 'upload',
+              disabled: locked || !state.preview || state.selected.size === 0 || selectedImportableNow === 0 || Boolean(state.confirm) || state.needsRepreview || !state.raw,
+              onClick: () => void prepareImport(),
+            }, L(`预览/导入选中（${selection.total} 条）`, `Preview / import selected (${selection.total})`)),
+            state.confirm
+              ? h('span', { className: 'sh51-help' }, L('已生成确认预览，请在上方确认区核对确认或返回修改选择。', 'A confirmation preview is waiting in the confirm area above; review and confirm or go back to change the selection.'))
+              : h('span', { className: 'sh51-help' },
+                state.needsRepreview ? L('上次导入结果待核对：需先重新预览确认状态后才能再次提交。', 'The previous import result is pending verification: preview again before any further submit.')
+                  : selection.total === 0 ? L('零选中禁止提交：请先勾选 new 条目。', 'An empty selection cannot be submitted: select new items first.')
+                    : L(`将请求一次新的 Host 预览并生成确认令牌；尚未写入。`, 'This requests a fresh Host preview and a confirmation token; nothing is written yet.'))),
           filtered.length === 0
             ? h(Sh51Empty, { icon: 'filter', title: L('当前筛选没有匹配条目', 'No items match the current filter'),
               copy: L(`共 ${items.length} 条，当前筛选为 0 条。清空或调整筛选后继续；已选 ${selection.total} 条（筛选外 ${selection.outsideFilter} 条）。`,
@@ -1200,19 +1334,7 @@
                 L('下一页', 'Next'), h(Sh51Icon, { name: 'chevron-right', size: 14 })))),
           h('p', { className: 'sh51-mi-copy' },
             L('选择跨页保留（按稳定 externalId 的 Set）；切换来源库、切换文件、重新预览或作用域/当前查看对象变化时清空并提示。',
-              'Selection is kept across pages (a Set keyed by stable externalId); it is cleared with a notice when the source library, file, preview or scope/current view changes.')),
-          h('div', { className: 'sh51-mi-actions' },
-            h(Sh51Button, {
-              variant: 'primary', icon: 'upload',
-              disabled: locked || !state.preview || state.selected.size === 0 || selectedImportableNow === 0 || Boolean(state.confirm) || state.needsRepreview || !state.raw,
-              onClick: () => void prepareImport(),
-            }, L(`预览/导入选中（${selection.total} 条）`, `Preview / import selected (${selection.total})`)),
-            state.confirm
-              ? h('span', { className: 'sh51-help' }, L('已生成确认预览，请在下方核对确认或返回修改选择。', 'A confirmation preview is waiting below; review and confirm or go back to change the selection.'))
-              : h('span', { className: 'sh51-help' },
-                state.needsRepreview ? L('上次导入结果未知：需先重新预览确认状态后才能再次提交。', 'The previous import result is unknown: preview again before any further submit.')
-                  : selection.total === 0 ? L('零选中禁止提交：请先勾选 new 条目。', 'An empty selection cannot be submitted: select new items first.')
-                    : L(`将请求一次新的 Host 预览并生成确认令牌；尚未写入。`, 'This requests a fresh Host preview and a confirmation token; nothing is written yet.'))));
+              'Selection is kept across pages (a Set keyed by stable externalId); it is cleared with a notice when the source library, file, preview or scope/current view changes.')));
       }
 
       function confirmPanel() {
@@ -1229,15 +1351,17 @@
         const expiresAt = Number(preview.expiresAtUtcMs);
         const expired = Number.isFinite(expiresAt) && nowMs > expiresAt;
         const primary = conf.primaryCounts && typeof conf.primaryCounts === 'object' ? conf.primaryCounts : {};
+        const confirmAudience = Array.isArray(preview.target?.audience) && preview.target.audience.length
+          ? preview.target.audience.join(', ')
+          : (Array.isArray(conf.audience) && conf.audience.length ? conf.audience.join(', ') : '—');
         const facts = [
           fact(L('来源文件', 'Source file'), conf.fileName ? Sh51MiClip(conf.fileName, 120) : '—'),
           fact(L('大小', 'Size'), Sh51MiFormatBytes(conf.fileSize)),
           fact(L('来源库', 'Source library'), preview.sourceLibraryId || '—'),
           fact(L('格式', 'Format'), preview.format || '—'),
           fact(L('摘要', 'Digest'), digestText(preview.fileDigest)),
+          fact(L('适配器', 'Adapter'), `${preview.adapterId || '—'}${preview.adapterVersion !== undefined && preview.adapterVersion !== null ? ` · v${preview.adapterVersion}` : ''}`),
           fact(L('目标工作区', 'Target workspace'), preview.target?.workspaceId || conf.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), Array.isArray(preview.target?.audience) && preview.target.audience.length ? preview.target.audience.join(', ') : '—'),
-          fact(L('旧授权', 'Old grants'), authorizationText(conf.authorizationRestored)),
           fact(L('已有状态（主预览）', 'Existing statuses (first preview)'),
             `${L('重复', 'Duplicate')} ${cv(primary.duplicate)} · ${L('改文', 'Changed')} ${cv(primary.changed)} · ${L('冲突', 'Conflicting')} ${cv(primary.conflicting)} · ${L('无效', 'Invalid')} ${cv(primary.invalid)}`),
           fact(L('相似建议', 'Similarity hints'), L(`${cv(conf.similarCount)} 条有建议（仅提示，不合并）`, `${cv(conf.similarCount)} item(s) have hints (hints only, never merged)`)),
@@ -1248,13 +1372,16 @@
             h('h3', { id: ids.confirmTitle, className: 'sh51-mi-subtitle' }, L('确认导入（先核对，尚未写入）', 'Confirm import (review first; nothing written yet)')),
             h(Sh51Badge, { tone: expired ? 'warn' : 'brand', icon: expired ? 'alert' : 'shield' },
               expired ? L('预览已过期', 'Preview expired') : L('等待确认', 'Awaiting confirmation'))),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
-          h('p', { className: 'sh51-mi-copy' },
-            L('处理规则：只导入新预览中仍为 new 且可勾选的条目；原样重复、同 ID 改文、冲突、无效与本次未选中的条目都不导入、不合并、不覆盖。相似建议仅提示，不合并。默认按 Host 预览的 target.audience 归属（本页不传受众，Host 默认 owner）；不写 ownerId、不恢复旧授权（旧授权保持 inactive）；未认领不向任何个体/鱼开放。',
-              'Rules: only items still new and selectable in the fresh preview are imported; duplicate, changed, conflicting, invalid and unselected items are not imported, merged or overwritten. Similarity hints never merge. Ownership follows the Host preview target.audience (this page sends no audience; the Host default is owner); no ownerId is written and old grants are never restored (they stay inactive); nothing is opened to any individual or fish before a separate claim.')),
-          h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' },
-            L(`本轮已选 ${selectedSet.size} 条；新预览中可导入 ${importableCount} 条（以 Host 的 counts.selected 与 items 为准）。`,
-              `${selectedSet.size} selected; ${importableCount} importable in the fresh preview (per Host counts.selected and items).`)),
+          h('dl', { className: 'sh51-mi-keyfacts' },
+            keyFact(L('已选总数', 'Selected total'), L(`${selectedSet.size} 条`, String(selectedSet.size))),
+            keyFact(L('筛选外已选（当前筛选）', 'Selected outside the current filter'), L(`${selection.outsideFilter} 条`, String(selection.outsideFilter))),
+            keyFact(L('新预览可导入', 'Importable in fresh preview'), L(`${importableCount} 条`, String(importableCount))),
+            keyFact(L('归属（Host 实际受众）', 'Ownership (actual Host audience)'), confirmAudience),
+            keyFact(L('旧授权', 'Old grants'), authorizationShort(conf.authorizationRestored), 'sh51-mi-keyfact--auth')),
+          expired
+            ? h('div', { style: { marginTop: '10px' } },
+              h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('预览已过期：确认按钮已禁用。请返回修改选择后重新预览；不会重放旧确认令牌。', 'The preview expired: confirming is disabled. Go back and preview again; the old confirmation token is never replayed.')))
+            : null,
           droppedItems.length > 0
             ? h('div', { style: { marginTop: '8px' } },
               h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`以下 ${droppedItems.length} 条已不再是可导入的 new 条目（不会写入）：`, `These ${droppedItems.length} selected item(s) are no longer importable new items (none will be written):`)),
@@ -1265,9 +1392,26 @@
           missingIds.length > 0
             ? h('p', { className: 'sh51-mi-copy' }, L(`注意：${missingIds.length} 个已选 ID 未出现在新预览中（不会写入）。请返回修改选择后重新预览。`, `Note: ${missingIds.length} selected ID(s) are absent from the fresh preview (none will be written). Go back, adjust and preview again.`))
             : null,
+          h('p', { className: 'sh51-mi-copy' },
+            L('只导入新预览中仍为 new 且可勾选的条目；原样重复、同 ID 改文、冲突、无效与未选中的条目不写入、不合并、不覆盖。相似建议仅提示，不合并。',
+              'Only items still new and selectable in the fresh preview are imported; duplicate, changed, conflicting, invalid and unselected items are not written, merged or overwritten. Similarity hints never merge.')),
+          h('div', { className: 'sh51-mi-actions' },
+            h(Sh51Button, { variant: 'primary', icon: 'check', disabled: locked || expired || importableCount === 0,
+              onClick: () => void confirmApply() },
+            busy === 'apply' ? L('正在提交，请稍候…', 'Submitting, please wait…') : L(`确认导入 ${importableCount} 条`, `Confirm import of ${importableCount} item(s)`)),
+            h(Sh51Button, { variant: 'quiet', disabled: locked, onClick: () => dispatch({ type: 'confirm-cancel' }) },
+              L('返回修改选择（不写入）', 'Back to selection (write nothing)'))),
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L('处理规则与归属说明', 'Rules and ownership notes')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('原样重复、同 ID 改文、冲突、无效与本次未选中的条目都不导入、不合并、不覆盖。默认按 Host 预览的 target.audience 归属（本页不传受众，Host 默认 owner）；不写 ownerId、不恢复旧授权（旧授权保持 inactive）；未认领不向任何个体/鱼开放。',
+                'Duplicate, changed, conflicting, invalid and unselected items are not imported, merged or overwritten. Ownership follows the Host preview target.audience (this page sends no audience; the Host default is owner); no ownerId is written and old grants are never restored (they stay inactive); nothing is opened to any individual or fish before a separate claim.')),
+            h('p', { className: 'sh51-mi-copy' },
+              L('仅点击“确认导入”会调用一次 h.legacyApply，并携带 previewId、confirmationToken、rawText 与 confirm:true；提交中不能离开、切换、返回或放弃，双击/在途请求会被忽略，结果未知时不会自动重放。',
+                'Only “Confirm import” calls h.legacyApply, once, with previewId, confirmationToken, rawText and confirm:true; while submitting you cannot leave, switch, go back or discard, double-clicks/in-flight requests are ignored, and an unknown outcome is never replayed.'))),
           importableItems.length > 0
-            ? h('div', { style: { marginTop: '8px' } },
-              h('p', { className: 'sh51-mi-copy sh51-mi-copy--strong' }, L(`将导入的条目（前 ${Math.min(importableItems.length, 50)} / ${importableItems.length} 条）`, `Items to import (first ${Math.min(importableItems.length, 50)} of ${importableItems.length})`)),
+            ? h('details', { className: 'sh51-mi-details' },
+              h('summary', null, L(`将导入的条目（前 ${Math.min(importableItems.length, 50)} / ${importableItems.length} 条）`, `Items to import (first ${Math.min(importableItems.length, 50)} of ${importableItems.length})`)),
               h('ul', { className: 'sh51-mi-selectedlist', 'aria-label': L('将导入的条目', 'Items to import') },
                 importableItems.slice(0, 50).map((item) => h('li', { key: `keep-${item.index}-${item.externalId}`, className: 'sh51-mi-selecteditem' },
                   h('code', null, Sh51MiClip(item.externalId, 60)),
@@ -1275,19 +1419,10 @@
                   h('span', { className: 'sh51-muted' }, `${typeof item.kind === 'string' && item.kind ? item.kind : '—'} · ${Sh51MiStatusLabel(item.status, lang)}`)))),
               importableItems.length > 50 ? h('p', { className: 'sh51-mi-copy' }, L(`其余 ${importableItems.length - 50} 条未逐条列出；导入数量与结果以 Host 返回为准。`, `The remaining ${importableItems.length - 50} item(s) are not listed; counts and results come from the Host.`)) : null)
             : null,
-          expired
-            ? h('div', { style: { marginTop: '10px' } },
-              h(Sh51Note, { tone: 'warn', icon: 'clock' }, L('预览已过期：确认按钮已禁用。请返回修改选择后重新预览；不会重放旧确认令牌。', 'The preview expired: confirming is disabled. Go back and preview again; the old confirmation token is never replayed.')))
-            : null,
-          h('div', { className: 'sh51-mi-actions' },
-            h(Sh51Button, { variant: 'primary', icon: 'check', disabled: locked || expired || importableCount === 0,
-              onClick: () => void confirmApply() },
-            busy === 'apply' ? L('正在导入并回读…', 'Importing and reading back…') : L(`确认导入 ${importableCount} 条`, `Confirm import of ${importableCount} item(s)`)),
-            h(Sh51Button, { variant: 'quiet', disabled: locked, onClick: () => dispatch({ type: 'confirm-cancel' }) },
-              L('返回修改选择（不写入）', 'Back to selection (write nothing)'))),
-          h('p', { className: 'sh51-mi-copy' },
-            L('仅点击“确认导入”会调用 h.legacyApply，并携带 previewId、confirmationToken、rawText 与 confirm:true；双击/在途请求会被忽略，结果未知时不会自动重放。',
-              'Only “Confirm import” calls h.legacyApply, with previewId, confirmationToken, rawText and confirm:true; double-clicks/in-flight requests are ignored and an unknown outcome is never replayed.')));
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L(`来源文件与技术明细${conf.fileName ? `（${Sh51MiClip(conf.fileName, 48)}）` : ''}`,
+              `Source file & technical details${conf.fileName ? ` (${Sh51MiClip(conf.fileName, 48)})` : ''}`)),
+            h('dl', { className: 'sh51-mi-facts' }, facts)));
       }
 
       function resultPanel() {
@@ -1320,18 +1455,16 @@
         const hostCounts = result.counts && typeof result.counts === 'object'
           ? `${L('选中', 'selected')} ${cv(result.counts.selected)} · ${L('有效', 'valid')} ${cv(result.counts.valid)} · ${L('总数', 'total')} ${cv(result.counts.total)}`
           : '—';
+        const resultAudience = Array.isArray(result.audience) && result.audience.length
+          ? result.audience.join(', ')
+          : (Array.isArray(result.target?.audience) && result.target.audience.length ? result.target.audience.join(', ') : '—');
         const facts = [
-          fact(L('批次 ID', 'Batch ID'), result.batchId),
-          fact(L('导入', 'Imported'), cv(result.imported)),
-          fact(L('跳过', 'Skipped'), cv(result.skipped)),
           fact(L('索引清理', 'Index cleanup'), result.indexCleanup || '—'),
           fact(L('来源库', 'Source library'), result.sourceLibraryId || '—'),
           fact(L('来源文件', 'Source file'), result.fileName ? Sh51MiClip(result.fileName, 120) : '—'),
           fact(L('本次选中', 'Selected this round'), cv(result.selectedCount)),
           fact(L('Host 计数', 'Host counts'), hostCounts),
           fact(L('目标工作区', 'Target workspace'), result.target?.workspaceId || '—'),
-          fact(L('默认受众', 'Default audience'), Array.isArray(result.audience) && result.audience.length ? result.audience.join(', ') : '—'),
-          fact(L('旧授权', 'Old grants'), authorizationText(result.authorizationRestored)),
           fact(L('完成时间', 'Completed at'), Sh51MiFormatTime(result.appliedAt)),
           fact(L('适配器', 'Adapter'), result.adapterId || '—'),
         ];
@@ -1342,8 +1475,16 @@
           h('p', { className: 'sh51-mi-result-lead', role: 'status' },
             L(`Host 返回 ok；导入 ${cv(result.imported)} 条、跳过 ${cv(result.skipped)} 条，批次 ${result.batchId}。本页没有再次提交。`,
               `Host returned ok; imported ${cv(result.imported)}, skipped ${cv(result.skipped)}, batch ${result.batchId}. This page did not submit again.`)),
-          h('dl', { className: 'sh51-mi-facts' }, facts),
+          h('dl', { className: 'sh51-mi-keyfacts sh51-mi-keyfacts--result' },
+            keyFact(L('批次', 'Batch'), result.batchId, '', true),
+            keyFact(L('导入', 'Imported'), L(`${cv(result.imported)} 条`, cv(result.imported))),
+            keyFact(L('跳过', 'Skipped'), L(`${cv(result.skipped)} 条`, cv(result.skipped))),
+            keyFact(L('归属（Host 实际受众）', 'Ownership (actual Host audience)'), resultAudience),
+            keyFact(L('旧授权', 'Old grants'), authorizationShort(result.authorizationRestored), 'sh51-mi-keyfact--auth')),
           readbackNode,
+          h('details', { className: 'sh51-mi-details' },
+            h('summary', null, L('技术明细', 'Technical details')),
+            h('dl', { className: 'sh51-mi-facts' }, facts)),
           h('p', { className: 'sh51-mi-copy' },
             L('后续：撤销批次、查看 H 条目与旧资料认领（legacyClaim）请走旧 H 面板或其入口；认领是独立流程，不授予权限。本页不写 ownerId、不恢复旧授权；旧授权保持 inactive，未认领不向鱼开放。',
               'Next: use the legacy H panel or its entry points for batch undo, H entries and legacy claims (legacyClaim); a claim is a separate flow that grants no permissions. This page writes no ownerId and restores no old grants; they stay inactive and nothing is opened to fish before a claim.')));
@@ -1352,11 +1493,18 @@
       function unknownReadbackPanel() {
         if (!state.needsRepreview) return null;
         const info = state.unknownReadback;
+        const title = L('结果待核对，离开不会撤销', 'Result pending verification; leaving will not undo it');
+        const explain = L('导入结果未知：本页不会自动重发，也不凭界面推断失败；离开或重开不会撤销已提交内容，重开后以 Host 权威批次为准。',
+          'Import result unknown: this page never replays automatically and never infers failure from the UI; leaving or reopening does not roll back submitted content, and the next open reads the authoritative Host batches.');
         if (!info) {
-          return h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
-            h('p', { className: 'sh51-mi-loading' },
-              h(Sh51Spinner, { label: L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'), size: 14 }),
-              h('span', { 'aria-hidden': 'true' }, L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'))));
+          return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果待核对：批次回读', 'Import result pending verification: batch readback') },
+            h(Sh51Note, { tone: 'warn', icon: 'clock', role: 'status' },
+              h('div', null,
+                h('p', { className: 'sh51-mi-note-title' }, title),
+                h('p', { className: 'sh51-mi-copy' }, explain),
+                h('p', { className: 'sh51-mi-loading' },
+                  h(Sh51Spinner, { label: L('正在回读批次以核对导入结果…', 'Reading batches back to verify the import result…'), size: 14 }),
+                  h('span', { 'aria-hidden': 'true' }, L('正在按原目标回读批次以核对导入结果…', 'Reading batches for the original target to verify the import result…'))))));
         }
         const lines = [];
         if (!info.ok) {
@@ -1383,16 +1531,18 @@
             lines.push(`${batch.id} · ${batch.status || '—'} · ${L('导入', 'imported')} ${cv(batch.importedCount)} · ${Sh51MiFormatIso(batch.createdAt)}`);
           }
         }
-        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果未知：批次回读', 'Import result unknown: batch readback') },
+        return h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', role: 'region', 'aria-label': L('导入结果待核对：批次回读', 'Import result pending verification: batch readback') },
           h(Sh51Note, { tone: 'warn', icon: 'alert', role: 'status' },
             h('div', null,
-              h('p', { className: 'sh51-mi-note-title' }, L('导入结果未知：已回读批次，未重复提交', 'Import result unknown: batches read back, nothing resubmitted')),
+              h('p', { className: 'sh51-mi-note-title' }, title),
+              h('p', { className: 'sh51-mi-copy' }, explain),
               h('ul', { className: 'sh51-mi-bullets' }, lines.map((line, index) => h('li', { key: index }, line))))),
           h('div', { className: 'sh51-mi-actions' },
             h(Sh51Button, { variant: 'primary', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
               L('重新预览以核对状态（清空选择）', 'Preview again to verify (clears selection)')),
             h(Sh51Button, { variant: 'quiet', icon: 'refresh', disabled: !scope || !canCall || Boolean(busy) || batches.loading,
-              onClick: handleReloadBatches }, L('回读批次', 'Reload batches'))));
+              onClick: handleReloadBatches }, L('回读批次', 'Reload batches'))),
+          h('p', { className: 'sh51-mi-copy' }, repreviewHelp()));
       }
 
       function batchesPanel() {
@@ -1427,8 +1577,8 @@
                   `${L('创建', 'Created')} ${Sh51MiFormatIso(batch?.createdAt)} · ${L('应用', 'Applied')} ${Sh51MiFormatIso(batch?.appliedAt)} · ${L('撤销', 'Undone')} ${Sh51MiFormatIso(batch?.undoneAt)}`));
             })),
           h('p', { className: 'sh51-mi-copy' },
-            L('只读回读。批次撤销、H 整库恢复/隔离恢复、旧资料认领（legacyClaim）与故障接管不在此页；它们保留旧流程，本页不调用。',
-              'Read-only readback. Batch undo, whole-H/isolated restore, legacy claims (legacyClaim) and takeover are not on this page; they keep their legacy flows and this page does not call them.')));
+            L('只读回读。离开或重开后，以这里的 Host 权威批次为准；未找到不代表未导入，本页不会自动重发，也不凭界面推断失败。批次撤销、H 整库恢复/隔离恢复、旧资料认领（legacyClaim）与故障接管不在此页；它们保留旧流程，本页不调用。',
+              'Read-only readback. After leaving or reopening, rely on these authoritative Host batches; finding no batch does not prove an import failed, this page never resends automatically and never infers failure from the UI. Batch undo, whole-H/isolated restore, legacy claims (legacyClaim) and takeover are not on this page; they keep their legacy flows and this page does not call them.')));
       }
 
       const largeMiB = Math.round(SH51_MI_LARGE_FILE_BYTES / (1024 * 1024));
@@ -1446,6 +1596,14 @@
       !scope ? h(Sh51Note, { tone: 'warn', icon: 'lock' },
         L('当前没有可信的 Host 工作区作用域（需要 data.diaryContext 的 workspaceId 与 sessionId）。读取与提交已禁用；请先在旧 H 页面确认当前工作区与会话。',
           'No trusted Host workspace scope is available (data.diaryContext needs workspaceId and sessionId). Reading and submission are disabled; confirm the current workspace and session in the legacy H page first.')) : null,
+      submittingBanner(),
+      busyLine(),
+      errorBlock(state.error),
+      renderNotice(),
+      unknownReadbackPanel(),
+      confirmPanel(),
+      resultPanel(),
+      reopenBatchSummary(),
       h(Sh51Note, { tone: 'info', icon: 'info' },
         h('div', null,
           h('p', { className: 'sh51-mi-note-title' }, L('本页只做旧 dsh-memory-engine JSON 副本导入', 'This page only imports a legacy dsh-memory-engine JSON copy')),
@@ -1456,10 +1614,6 @@
               'Whole-H export/isolated restore, batch undo, J knowledge, archives and takeover stay in the legacy flows; this page neither offers nor calls them.')),
             h('li', null, L('导入只使用 Host 的 h.legacyPreview 与 h.legacyApply；不写 ownerId，不继承/恢复旧授权（旧授权保持 inactive）。',
               'Import uses only the Host’s h.legacyPreview and h.legacyApply; it writes no ownerId and never inherits/restores old authorizations (old grants stay inactive).'))))),
-      busyLine(),
-      errorBlock(state.error),
-      renderNotice(),
-      unknownReadbackPanel(),
       h(Sh51Card, { as: 'section', className: 'sh51-mi-panel', 'aria-labelledby': ids.inputTitle },
         h('div', { className: 'sh51-mi-subhead' },
           h('h3', { id: ids.inputTitle, className: 'sh51-mi-subtitle' }, L('选择来源文件', 'Choose the source file')),
@@ -1498,11 +1652,8 @@
         h('div', { className: 'sh51-mi-actions' },
           h(Sh51Button, { size: 'sm', icon: 'refresh', disabled: locked || !state.raw, onClick: () => void runPrimaryPreview(true) },
             L('重新预览文件（清空选择）', 'Preview the file again (clears selection)')),
-          h('span', { className: 'sh51-help' },
-            L('预览不写入；此按钮会丢弃当前预览与选择。', 'Previewing writes nothing; this button discards the current preview and selection.')))),
+          h('span', { className: 'sh51-help' }, repreviewHelp()))),
       previewPanel(),
       previewList(),
-      confirmPanel(),
-      resultPanel(),
       batchesPanel());
     }
